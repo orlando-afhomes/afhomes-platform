@@ -1919,6 +1919,15 @@ extend type Contract {
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "Contract.status", purpose: QUERY_COUNT)
   """
+  ✨ Count the number of rows in the `Contract` table where the `vipMonth` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  vipMonth_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "Contract.vipMonth", purpose: QUERY_COUNT)
+  """
   ✨ Count the number of rows in the `Contract` table where the `vipNumber` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
   """
   vipNumber_count(
@@ -1927,6 +1936,15 @@ extend type Contract {
     """
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "Contract.vipNumber", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `Contract` table where the `vipSequence` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  vipSequence_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "Contract.vipSequence", purpose: QUERY_COUNT)
   """
   ✨ Sum the `collectionVersion` field in the `Contract` table.
   """
@@ -1946,6 +1964,15 @@ extend type Contract {
     distinct: Boolean = false
   ): Int64 @fdc_generated(from: "Contract.priceCentavos", purpose: QUERY_SUM)
   """
+  ✨ Sum the `vipSequence` field in the `Contract` table.
+  """
+  vipSequence_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "Contract.vipSequence", purpose: QUERY_SUM)
+  """
   ✨ Average the `collectionVersion` field in the `Contract` table.
   """
   collectionVersion_avg(
@@ -1963,6 +1990,15 @@ extend type Contract {
     """
     distinct: Boolean = false
   ): Float @fdc_generated(from: "Contract.priceCentavos", purpose: QUERY_AVG)
+  """
+  ✨ Average the `vipSequence` field in the `Contract` table.
+  """
+  vipSequence_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "Contract.vipSequence", purpose: QUERY_AVG)
   """
   ✨ Minimum of the `collectionVersion` field in the `Contract` table.
   """
@@ -1984,6 +2020,10 @@ extend type Contract {
   """
   signedAgreementRecordedDate_min: Date @fdc_generated(from: "Contract.signedAgreementRecordedDate", purpose: QUERY_MIN)
   """
+  ✨ Minimum of the `vipSequence` field in the `Contract` table.
+  """
+  vipSequence_min: Int @fdc_generated(from: "Contract.vipSequence", purpose: QUERY_MIN)
+  """
   ✨ Maximum of the `collectionVersion` field in the `Contract` table.
   """
   collectionVersion_max: Int @fdc_generated(from: "Contract.collectionVersion", purpose: QUERY_MAX)
@@ -2003,6 +2043,10 @@ extend type Contract {
   ✨ Maximum of the `signedAgreementRecordedDate` field in the `Contract` table.
   """
   signedAgreementRecordedDate_max: Date @fdc_generated(from: "Contract.signedAgreementRecordedDate", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `vipSequence` field in the `Contract` table.
+  """
+  vipSequence_max: Int @fdc_generated(from: "Contract.vipSequence", purpose: QUERY_MAX)
   """
   A generated field that is used for caching results in SDKs.
   """
@@ -5454,6 +5498,81 @@ extend type Membership {
   A generated field that is used for caching results in SDKs.
   """
   _id: ID! @fdc_generated(from: "Membership.id", purpose: ENTITY_ID)
+}
+extend type MonthLock {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "MonthLock", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `MonthLock` table.
+  """
+  _count: Int! @fdc_generated(from: "MonthLock.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `MonthLock` table where the `closedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  closedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "MonthLock.closedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `MonthLock` table where the `month` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  month_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "MonthLock.month", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `MonthLock` table where the `version` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  version_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "MonthLock.version", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `version` field in the `MonthLock` table.
+  """
+  version_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "MonthLock.version", purpose: QUERY_SUM)
+  """
+  ✨ Average the `version` field in the `MonthLock` table.
+  """
+  version_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "MonthLock.version", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `closedAt` field in the `MonthLock` table.
+  """
+  closedAt_min: Timestamp @fdc_generated(from: "MonthLock.closedAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `version` field in the `MonthLock` table.
+  """
+  version_min: Int @fdc_generated(from: "MonthLock.version", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `closedAt` field in the `MonthLock` table.
+  """
+  closedAt_max: Timestamp @fdc_generated(from: "MonthLock.closedAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `version` field in the `MonthLock` table.
+  """
+  version_max: Int @fdc_generated(from: "MonthLock.version", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "MonthLock.month", purpose: ENTITY_ID)
 }
 extend type MonthSwitchSignOff {
   """

@@ -2,8 +2,12 @@ import "server-only";
 import { getDataConnect } from "firebase-admin/data-connect";
 import { getAdminApp } from "@/server/firebase-admin";
 
-// Must match dataconnect/dataconnect.yaml.
-const CONNECTOR_CONFIG = { location: "asia-southeast1", serviceId: "afhomes" };
+// Local defaults match dataconnect/dataconnect.yaml. Staging overrides both through its
+// environment file; the Admin SDK reads the same service the deployed connector uses.
+const CONNECTOR_CONFIG = {
+  location: process.env.DATA_CONNECT_LOCATION ?? "asia-southeast1",
+  serviceId: process.env.DATA_CONNECT_SERVICE_ID ?? "afhomes",
+};
 
 type Variables = Record<string, unknown>;
 

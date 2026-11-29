@@ -1,0 +1,17 @@
+{
+  "dataconnect": {
+    "source": "dataconnect"
+  },
+  "storage": {
+    "rules": "storage.rules"
+  },
+  "emulators": {
+    "singleProjectMode": true,
+    "auth": { "port": 9296 },
+    "dataconnect": { "port": 9596 },
+    "storage": { "port": 9297 },
+    "hub": { "port": 4496 },
+    "logging": { "port": 4596 },
+    "ui": { "enabled": false }
+  }
+}

@@ -1,10 +1,14 @@
 // Seeds the LOCAL SQL Connect emulator with the true Super Admin and confirmed reference data.
 // Run: npm run db:seed        (true data only; the emulator must be running: npm run emulators)
 // Run: npm run db:seed:fixtures (synthetic pilot records for emulator test suites)
-// Safety: refuses any host except localhost and any project not starting with "demo-".
-// Each run wipes the pilot tables first, so running it twice gives the same counts.
+// Run: npm run db:seed:staging  (synthetic pilot records for the approved staging project; reads .env.staging)
+// Safety: local mode refuses any host except localhost and any project not starting with "demo-".
+// Staging mode accepts only the approved project (src/data/seed/target-guard.ts) and needs a separate
+// --confirm-clear=afhomes-staging, because each run wipes the pilot tables and replaces the seed accounts.
+// Example: npm run db:seed:staging -- --confirm-clear=afhomes-staging
 import { DEV_IDENTITIES } from "@/data/seed/dev-identities";
 import { SEED_ACCOUNTS } from "@/data/seed/dev-credentials";
+import { assertSeedTarget } from "@/data/seed/target-guard";
 import { buildPaymentSchemes, buildProducts } from "@/data/seed/catalog";
 import { buildSeed } from "@/data/seed/index";
 import { buildDepartments, buildRoles } from "@/data/seed/organization";
@@ -19,25 +23,35 @@ import { DEFAULT_IGP_GRANT_TIER_RULES, seedIgpCatalog } from "@/modules/igp/type
 import { addYearsToDate, manilaToday } from "@/shared/lib/dates";
 import { centavosToInt64 } from "@/server/money";
 import { getAuth } from "firebase-admin/auth";
+import { getDataConnect } from "firebase-admin/data-connect";
 import { getStorage } from "firebase-admin/storage";
 import { getAdminApp } from "@/server/firebase-admin";
 
 const PROJECT = process.env.FIREBASE_PROJECT_ID ?? "demo-afhomes";
 const HOST = process.env.DATA_CONNECT_EMULATOR_HOST ?? "127.0.0.1:9399";
-const SERVICE = "afhomes";
-const LOCATION = "asia-southeast1";
+const SERVICE = process.env.DATA_CONNECT_SERVICE_ID ?? "afhomes";
+const LOCATION = process.env.DATA_CONNECT_LOCATION ?? "asia-southeast1";
 const DRY = process.argv.includes("--dry");
 // True data by default; `--fixtures` loads the synthetic pilot records used by emulator test suites.
 const FIXTURES = process.argv.includes("--fixtures");
 const CLEAN = !FIXTURES;
+// Staging is an explicit, confirmed mode. It never runs from the local env file.
+const STAGING = process.argv.includes("--staging");
+const STAGING_PROJECT = process.env.STAGING_PROJECT_ID;
+const STAGING_PASSWORD = process.env.STAGING_SEED_PASSWORD;
+const CONFIRM_CLEAR = process.argv.find((arg) => arg.startsWith("--confirm-clear="))?.slice("--confirm-clear=".length);
 
-if (!PROJECT.startsWith("demo-")) throw new Error(`Refusing to seed project "${PROJECT}": only demo- projects are allowed.`);
-if (!/^(127\.0\.0\.1|localhost|\[::1\]):\d+$/.test(HOST)) throw new Error(`Refusing to seed host "${HOST}": only the local emulator is allowed.`);
+assertSeedTarget({ staging: STAGING, project: PROJECT, stagingProject: STAGING_PROJECT, host: HOST, stagingPassword: STAGING_PASSWORD, confirmClear: CONFIRM_CLEAR, dry: DRY });
 
 type Json = Record<string, unknown>;
 const endpoint = `http://${HOST}/v1/projects/${PROJECT}/locations/${LOCATION}/services/${SERVICE}:executeGraphql`;
+const stagingService = STAGING ? getDataConnect({ location: LOCATION, serviceId: SERVICE }, getAdminApp()) : null;
 
 async function gql(query: string, variables?: Json): Promise<Json> {
+  if (stagingService) {
+    const result = await stagingService.executeGraphql<Json, Json>(query, variables ? { variables } : undefined);
+    return result.data;
+  }
   const response = await fetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: "Bearer owner" },
@@ -102,23 +116,28 @@ const referenceEntries = seedReferenceEntries();
 const printTemplates = PRINT_TEMPLATES;
 
 if (DRY) {
-  console.log(JSON.stringify({ mode: CLEAN ? "clean" : "fixtures", userAccounts: identities.length, members: members.length, customers: customers.length, contracts: contracts.length, sales: sales.length, payments: payments.length, tierLevels: tierLevels.length, products: products.length, paymentSchemes: paymentSchemes.length, experiences: experiences.length, outlets: outlets.length, referenceEntries: referenceEntries.length, printTemplates: printTemplates.length }));
+  console.log(JSON.stringify({ mode: STAGING ? "staging" : CLEAN ? "clean" : "fixtures", project: PROJECT, service: SERVICE, location: LOCATION, userAccounts: identities.length, members: members.length, customers: customers.length, contracts: contracts.length, sales: sales.length, payments: payments.length, tierLevels: tierLevels.length, products: products.length, paymentSchemes: paymentSchemes.length, experiences: experiences.length, outlets: outlets.length, referenceEntries: referenceEntries.length, printTemplates: printTemplates.length }));
   process.exit(0);
 }
 
-const TABLES_TO_WIPE = ["reconciliationEntry", "monthSwitchSignOff", "commissionClawback", "commissionPayoutList", "commission", "allowanceReview", "commissionRateSetting", "vipPositionRate", "paymentAdjustment", "closedMonth", "unmatchedReceipt", "receiptImportBatch", "igpBuyerMembership", "igpHistoryBatch", "igpSale", "igpAccreditation", "igpUnit", "igpProject", "igpSettings", "accreditationNumber", "accreditation", "registrationApplication", "seatVacancy", "product", "paymentScheme", "tierLevel", "experience", "outlet", "referenceEntry", "printTemplate", "payment", "saleAdjustment", "sale", "contract", "customer", "auditEvent", "idempotencyRecord", "roleAssignment", "accountStatusEvent", "userAccount", "staffMember", "departmentRole", "department"];
+const TABLES_TO_WIPE = ["reconciliationEntry", "monthSwitchSignOff", "commissionClawback", "commissionPayoutList", "commission", "allowanceReview", "commissionRateSetting", "vipPositionRate", "paymentAdjustment", "closedMonth", "monthLock", "unmatchedReceipt", "receiptImportBatch", "igpBuyerMembership", "igpHistoryBatch", "igpSale", "igpAccreditation", "igpUnit", "igpProject", "igpSettings", "accreditationNumber", "accreditation", "registrationApplication", "seatVacancy", "product", "paymentScheme", "tierLevel", "experience", "outlet", "referenceEntry", "printTemplate", "payment", "saleAdjustment", "sale", "contract", "customer", "auditEvent", "idempotencyRecord", "roleAssignment", "accountStatusEvent", "userAccount", "staffMember", "departmentRole", "department"];
 for (const table of TABLES_TO_WIPE) await gql(`mutation { ${table}_deleteMany(all: true) }`);
 // Members reference themselves, so break the parent links before deleting them.
 await gql(`mutation { member_updateMany(all: true, data: { parentId: null }) }`);
 await gql(`mutation { member_deleteMany(all: true) }`);
 
 // Receipt files live in private storage, not in the SQL tables. Clear them so a reseed is a true reset.
-try {
-  const bucket = getStorage(getAdminApp()).bucket(process.env.FIREBASE_STORAGE_BUCKET ?? `${PROJECT}.appspot.com`);
-  const [files] = await bucket.getFiles({ prefix: "payments/" });
-  await Promise.all(files.map((file) => file.delete().catch(() => undefined)));
-} catch (error) {
-  console.warn(`Receipt files were not cleared: ${error instanceof Error ? error.message : String(error)}`);
+// Staging v1.0 has no Storage: the pilot deliberately uses no attachments.
+if (STAGING) {
+  console.log("Staging mode: skipping receipt-file cleanup because v1.0 uses no file storage.");
+} else {
+  try {
+    const bucket = getStorage(getAdminApp()).bucket(process.env.FIREBASE_STORAGE_BUCKET ?? `${PROJECT}.appspot.com`);
+    const [files] = await bucket.getFiles({ prefix: "payments/" });
+    await Promise.all(files.map((file) => file.delete().catch(() => undefined)));
+  } catch (error) {
+    console.warn(`Receipt files were not cleared: ${error instanceof Error ? error.message : String(error)}`);
+  }
 }
 
 // Confirmed reference data (docs 05 and 06). It is configuration, not sample records: both seeds load it.
@@ -298,14 +317,28 @@ if (!CLEAN) {
 // Sign-in identities and roles. Each account also gets a Firebase Auth emulator user
 // (uid = the sample identity id) and is linked to it by `firebaseUid`.
 const auth = getAuth(getAdminApp());
-const existingAuthUsers = await auth.listUsers(1000);
-if (existingAuthUsers.users.length) await auth.deleteUsers(existingAuthUsers.users.map((user) => user.uid));
+// Hosted staging replaces only the seed's own accounts; the emulator is wiped completely.
+const seedUids = new Set(identities.map((identity) => identity.id));
+const seedEmails = new Set(SEED_ACCOUNTS.map((account) => account.email.toLowerCase()));
+const staleUids: string[] = [];
+let pageToken: string | undefined;
+do {
+  const page = await auth.listUsers(1000, pageToken);
+  for (const user of page.users) {
+    if (!STAGING || seedUids.has(user.uid) || seedEmails.has((user.email ?? "").toLowerCase())) staleUids.push(user.uid);
+  }
+  pageToken = page.pageToken;
+} while (pageToken);
+if (staleUids.length) {
+  if (STAGING) console.log(`Replacing ${staleUids.length} existing staging seed Auth users.`);
+  for (let index = 0; index < staleUids.length; index += 1000) await auth.deleteUsers(staleUids.slice(index, index + 1000));
+}
 
 const userIds = new Map<string, string>();
 for (const identity of identities) {
   const account = SEED_ACCOUNTS.find((row) => row.identityId === identity.id);
   if (!account) throw new Error(`No sample sign-in account for ${identity.id}.`);
-  await auth.createUser({ uid: identity.id, email: account.email, password: account.password, displayName: identity.displayName });
+  await auth.createUser({ uid: identity.id, email: account.email, password: STAGING ? STAGING_PASSWORD! : account.password, displayName: identity.displayName });
   const id = await insert("UserAccount", "userAccount", clean({
     firebaseUid: identity.id,
     email: account.email,

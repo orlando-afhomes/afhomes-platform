@@ -1,28 +1,21 @@
 // @vitest-environment node
-// Runs against the LOCAL emulators (npm run emulators, then npm run db:seed:fixtures).
+// Runs against the DISPOSABLE test emulators (npm run emulators:test, then npm run db:seed:test).
 // Skipped automatically when the emulators are not running.
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
 import { getGrantedModuleIds, getGrantedOperations, hasOperationPermission } from "@/modules/identity/permissions";
 import type { DevIdentity } from "@/modules/identity/types";
+import { TEST_EMULATOR_HOSTS, emulatorsUp as testEmulatorsUp } from "@/server/testing/emulator";
 
 process.env.FIREBASE_PROJECT_ID = "demo-afhomes";
-process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
-process.env.DATA_CONNECT_EMULATOR_HOST = "127.0.0.1:9399";
+process.env.FIREBASE_AUTH_EMULATOR_HOST = TEST_EMULATOR_HOSTS.auth;
+process.env.DATA_CONNECT_EMULATOR_HOST = TEST_EMULATOR_HOSTS.dataconnect;
 
-const AUTH = "http://127.0.0.1:9099";
-const DB = "http://127.0.0.1:9399/v1/projects/demo-afhomes/locations/asia-southeast1/services/afhomes";
+const AUTH = `http://${TEST_EMULATOR_HOSTS.auth}`;
+const DB = `http://${TEST_EMULATOR_HOSTS.dataconnect}/v1/projects/demo-afhomes/locations/asia-southeast1/services/afhomes`;
 const ORIGIN = "http://localhost:3000";
 
-async function up(url: string) {
-  try {
-    await fetch(url, { signal: AbortSignal.timeout(1500) });
-    return true;
-  } catch {
-    return false;
-  }
-}
-const emulatorsUp = (await up(AUTH)) && (await up(DB));
+const emulatorsUp = await testEmulatorsUp();
 
 // Sample sign-in password comes from the seed's own account list, never typed here.
 const { SEED_ACCOUNTS } = await import("@/data/seed/dev-credentials");

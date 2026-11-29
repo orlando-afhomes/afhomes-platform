@@ -111,81 +111,90 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 # Latest Session Snapshot
 
 ## 1. Session Metadata
-- Saved at: 2026-11-29 09:42 +08:00 (Asia/Manila).
+- Saved at: 2026-11-29 14:25 +08:00 (Asia/Manila).
 - Repository: afhomes-platform (`C:\Users\SSD-ORLANDO\Documents\Project\afhomes-platform`).
 - Branch: `full-stack` (verified).
-- HEAD: `d821855` (`d821855453db880d11b182f125c3aec1b6dbd93a`, "feat: retire prototype screens as stubs and add sales-network roles", 2026-11-28 19:48:34 +08:00).
+- HEAD: `ad3c48b` (`ad3c48b3f72e97f47858d48b9aa945710b540ed7`, "feat: add help center and staging documentation", 2026-11-29 11:22:56 +08:00) — unchanged; all staging changes are uncommitted.
 - Tool and model: OpenCode; harness reports DeepSeek V4.1 Flash (`opencode-go/deepseek-v4.1-flash`) — not independently verified. Permission mode not verified.
-- Context note: no compaction in this session; all context is from work performed in this run. Nothing fabricated.
-- Session objective: review and clean the documentation, fix the review findings, and remove confirmed unused code.
-- Development phase: full-stack local build, post-F9. `d821855` is the last commit; the current docs/code cleanup is uncommitted.
+- Context note: this session resumed from the prior Help Center snapshot, performed the Staging v1.0 read-only review, local gate, approved provisioning, and started the staging verification. No compaction during this segment; the Plan-mode interlude made no file changes.
+- Session objective: provision and verify Staging v1.0 for `afhomes-staging` (Spark, `asia-east1`) and save a resumable handoff.
+- Development phase: Staging v1.0 — hosted project, schema, Auth, and synthetic seed are live; the four v1.0 checks are partly run, with the access check blocked by a verification-script response assumption.
 
 ## 2. Current Project State
-- The local full-stack build at `d821855` is the baseline: Next.js App Router, `/api/v1`, server services, Firebase Auth/Data Connect/Storage emulators, HTTP repositories and seed scripts.
-- Documentation now describes the local full-stack runtime; the 2026-11-26 Redemption retirement is recorded across the active docs; branch, Zod, permission and architecture statements were corrected.
-- Code cleanup removed 9 confirmed unused files and the unused `NEXT_PUBLIC_DATA_MODE` setting. `src/modules/finance/application/reconcile-contract.ts` was restored because `full-stack-phase-plan.md` and `delivery-plan.md` still reference it as the porting source.
-- The 7 retired-module stubs (customer portal, Redemption/Promo/GSD/member-QR components) remain intentionally.
-- Review report: 18 findings, all resolved, 0 open. Latest run `48cc93c6`.
+- `afhomes-staging` (project number `898478989943`) is on the **Spark** plan and already existed before this session; it had no web app, no SQL Connect service, and no Auth users.
+- Web app `AFHomes Web` created; Email/Password Auth enabled; public client config captured in `.env.staging`.
+- SQL Connect service `afhomes` created in `asia-east1`; Cloud SQL instance `afhomes-staging-instance`; database `afhomes`; schema deployed 2026-11-29. Trial started 2026-11-29 (90 days; exact console expiry still to be copied).
+- Dedicated service account `afhomes-staging-runtime@afhomes-staging.iam.gserviceaccount.com` has Firebase Authentication Admin and Firebase SQL Connect API Data Admin (Beta). Its JSON key is at `C:\Users\SSD-ORLANDO\.config\afhomes\staging-service-account.json` (outside the repo; do not copy).
+- Synthetic staging seed loaded: 17 user accounts, 15 members, 40 customers, 28 contracts, 28 sales, 84 payments, 3 tier levels, 3 products, 4 payment schemes, 3 experiences, 5 outlets, 20 reference entries, 8 print templates, 19 role assignments, 21 sale adjustments.
+- The staging-connected app is running at `http://localhost:3000` (detached hidden console, PID 5628). `/login` returns 200; `/api/v1/session` returns 401 without a session.
+- Local emulators remain running on 9099/9399/9199; the local dev server on port 3000 was stopped to free Next's single dev-server lock. The local emulator database was reseeded with fixtures and is intact.
+- Architecture unchanged: Next.js App Router, `/api/v1`, centralized server services, Firebase Admin SDK, SQL Connect.
 
 ## 3. Important Decisions
-- Docs were fixed in place; no Markdown files were moved or renamed.
-- `AGENTS.md` and `CLAUDE.md` were updated with explicit owner approval; the Git policy is unchanged.
-- Business rules 01/09/10/11/12/14 received status-only retirement notes; no business rules changed.
-- Code cleanup was limited to the audit candidates. 9 files were deleted; `reconcile-contract.ts` was retained/restored because active planning docs reference it; the 7 retired stubs stay.
-- No source behavior changed by the cleanup; the only code change is deletion of unused files plus the restored reference file (content-identical to HEAD).
-- Live Redemption and Services remain disabled. No Git writes were performed.
+- Owner approved Spark trial in `asia-east1`, project `afhomes-staging`, a dedicated service-account key, completing the local gate first, and the full staging setup.
+- No billing upgrade: project remains Spark; no App Hosting, Cloud Run, Firebase Storage, Supabase, or Vercel in v1.0.
+- The app's SQL Connect region/service are now env-driven; local defaults remain `asia-southeast1` / `afhomes`.
+- Staging uses a separate `dataconnect-staging` config and a copy of the reviewed schema; the local `dataconnect/dataconnect.yaml` stays local.
+- The app uses raw Admin SDK GraphQL, so no connector deployment is required. The copied `accounts.gql` is stale (`userAccounts` does not compile) and was not deployed.
+- The staging seed is guarded by `STAGING_PROJECT_ID` + `--confirm-staging`; it uses the Admin SDK and a staging-only password from `.env.staging`.
+- The controlled-failure hook in `src/server/services/common.ts` is inert unless `FIREBASE_PROJECT_ID=afhomes-staging`, `NODE_ENV != production`, and `AFHOMES_STAGING_FAULT` matches an audit action. It has not been exercised yet.
+- No Git writes; owner review and commit remain required. Final v1.0 sign-off remains the owner's.
 
 ## 4. Completed Work
-- `/load` restored the prior snapshot; the tree was clean at `d821855`.
-- Docs review found 5 issues; docs cleanup updated 30 documents (entry docs, AGENTS/CLAUDE, development guides, business-rule status notes, implementation records) and resolved them (`1c1790d5`).
-- Follow-up review found 3 residual issues (`a64abadf`); verification confirmed them (`7fd18c3d`); all 3 were fixed (`README.md` seed/test split, frontend permission caveat, architecture status lines) and resolved (`917585bc`); final docs review passed (`3946ea4e`).
-- Code cleanup removed 9 files: `public-content-repository.ts`, `experiences/rules.ts`, `customer-import-how-it-works.tsx`, `customer-import-tabs.tsx`, `igp-history-import.tsx`, `linked-business-records.tsx`, `sales-network-row-actions.tsx`, `field.tsx`, `tooltip.tsx`; removed `NEXT_PUBLIC_DATA_MODE` from `scripts/api-local.env`; restored `reconcile-contract.ts`.
-- Code-cleanup review `48cc93c6`: no new findings.
-- Verification: typecheck passed; lint passed 846 files; full non-emulator suite 144 files / 1,149 tests passed; `git diff --check` exit 0; Markdown link audit 245/0.
-- Build not run. Emulator suites not rerun. Browser QA not run.
+- Read-only review: `AGENTS.md`, v1.0 guide, staging guides, deployment/database docs, `firebase.json`, `dataconnect/dataconnect.yaml`, `src/server/db.ts`, `src/server/firebase-admin.ts`, `scripts/dev-api.mjs`, `scripts/seed-local-db.ts`, `package.json`.
+- Verified official trial terms: Spark 90 days, one instance per project lifetime, ~8,000–8,300 ops/day, 330 MiB egress, no backups/HA/private IP; `asia-southeast1`/`asia-southeast2` not Spark-trial eligible; `asia-east1` eligible.
+- Local gate: `npm run db:seed:fixtures` succeeded; full `npm test` 1,253 passed / 7 failed in 5 files; each failing file passed alone with a fresh seed (`views` 7/7, `pilot` 9/9, `reconciliation-f8` 3/3, `session` 11/11, `report-pdf` 2/2 with longer timeout); typecheck, lint (852 files), and build (166 routes) passed.
+- Code/config changes: `src/server/db.ts` env-driven connector config; `scripts/dev-api.mjs` `--env` support; `package.json` `dev:staging` and `db:seed:staging`; `scripts/seed-local-db.ts` guarded staging mode; `src/server/services/common.ts` staging fault hook; new `dataconnect-staging/dataconnect.yaml`, `dataconnect-staging/schema/schema.gql`, `dataconnect-staging/connector/*`, and `firebase.staging.json`.
+- Firebase: logged in as `orlandodelacruz.afhomes@gmail.com`; inspected `afhomes-staging`; created web app; enabled Email/Password; created SQL Connect service + Spark instance; created service account + key; deployed schema (`dataconnect:sql:migrate --force`, then `deploy --only dataconnect:afhomes:schema`).
+- Created untracked `.env.staging` with public config, project/region/service, staging test password, and credential path; no emulator hosts. Verified Data Connect read access and Auth admin access.
+- Ran `npm run db:seed:staging` successfully.
+- Started the staging app; confirmed `/login` 200 and `/api/v1/session` 401.
+- Wrote temporary git-ignored `workflow/staging-v1-verify.mjs` to run access/flow/overlap/fault checks against staging.
 
 ## 5. Git Working Tree
-- Staged: none (`git diff --cached --stat` empty).
-- Unstaged: 31 modified documentation files (27 under `docs/` plus `AGENTS.md`, `CLAUDE.md`, `PRODUCT.md` and `README.md`), `scripts/api-local.env`, 9 deleted source files, and `workflow/save-session.md` (this snapshot).
-- Untracked: none.
-- Deleted: the 9 files listed in section 4.
-- Restored: `src/modules/finance/application/reconcile-contract.ts` — content-identical to HEAD (`git diff` empty); `git status` shows a stat-only `M` because the file was recreated.
-- Pre-existing: `workflow/save-session.md` was already modified by the prior `/save`; this run replaces its snapshot.
-- Unfinished: owner review and commit. No agent Git writes.
+- Staged: none.
+- Unstaged modified (this session): `package.json`, `scripts/dev-api.mjs`, `scripts/seed-local-db.ts`, `src/server/db.ts`, `src/server/services/common.ts`.
+- Pre-existing unstaged: `workflow/save-session.md` (prior `/save`; this run replaces its snapshot).
+- Untracked (this session): `dataconnect-staging/connector/accounts.gql`, `dataconnect-staging/connector/connector.yaml`, `dataconnect-staging/dataconnect.yaml`, `dataconnect-staging/schema/schema.gql`, `firebase.staging.json`, `staging-dev.log` (temporary log; delete before commit).
+- Ignored/untracked (this session): `.env.staging`, `workflow/staging-v1-verify.mjs`; not shown by `git ls-files --others --exclude-standard`.
+- Deleted or renamed: none.
+- HEAD remains `ad3c48b`; no commits or branches created by the agent.
 
 ## 6. Pending Tasks
-- Owner: run `npm run build`, review the diff, and commit. No agent commit.
-- After the commit, run `/save` again so the snapshot matches the new HEAD; this snapshot is pre-commit.
-- Optional: decide whether to remove the 7 retired-module stubs; they are retained by the F9 decision and need owner approval.
-- Optional: clean the remaining stale `src/data/mock/` references in `scripts/check-architecture.mjs`, `scripts/check-architecture.test.mjs` and the `seed-local-db.ts` comment. Not removed.
-- No open review findings.
+- Fix `workflow/staging-v1-verify.mjs` access check: `GET /api/v1/contracts?limit=500` returned no `.items` in the script, so scope selection failed with `A=? B=?`. Inspect the actual response shape/status and rerun access.
+- Run the staging flow check: customer → contract → sale approval → Clerk receipt entry → Finance approval → collections delta.
+- Run the overlapping-approval check: two simultaneous verifications of one receipt → one 200, one 409, one `PAYMENT_VERIFIED` audit, one counted amount.
+- Run the controlled-failure check: restart the staging app with `AFHOMES_STAGING_FAULT=PAYMENT_VERIFIED`, approve a submitted receipt, confirm 500 `staging_fault`, unchanged receipt/contract/collections, and no audit event; restart without the flag.
+- Record the tested revision, trial dates, actual results, and blockers in `docs/implementation/02-full-stack/02-staging/v1.0/verification-record.md` (not yet created).
+- Owner: review and commit the staging changes; delete `staging-dev.log`; confirm the Spark trial expiry date; final v1.0 sign-off.
+- Audit append-only SQL trigger remains unapplied on the Spark instance (no `psql`/Cloud SQL access); v2.0 hardening item.
+- Full parallel `npm test` remains red from shared-emulator-DB interference; isolated reruns pass.
 
 ## 7. Verification State
-- Tests: full non-emulator suite 144 files / 1,149 tests passed (implementation run, before the unreferenced reference file was restored). Emulator suites: not rerun.
-- Lint: `npm run lint` passed, architecture check 846 files.
-- Typecheck: `node node_modules/typescript/bin/tsc --noEmit --incremental false` passed.
-- Build: not performed.
-- Browser QA: not performed.
-- Link audit: 245 relative links, 0 broken (docs pass).
-- Known failures: none open. The restored file is unreferenced; typecheck/lint passed with it restored.
-- Checks not performed: production build, emulator suites, browser walkthroughs, full server suite.
+- Local: `npm run db:seed:fixtures` succeeded; full `npm test` 1,253 passed / 7 failed in 5 files; failing files pass individually with a fresh seed; typecheck passed; lint/architecture 852 files; build 166 routes.
+- Staging connectivity: Data Connect read query succeeded (`tierLevels` 0 before seed); Auth `listUsers` succeeded (0 before seed).
+- Staging seed: succeeded with the counts in section 2.
+- Staging app: `/login` 200; `/api/v1/session` 401 without a session.
+- Access check: **not completed** — script error `No disjoint seeded contract found for the scope check. A=? B=?`; no confirmed product defect yet.
+- Flow/overlap/fault checks: **not performed**.
+- Browser QA of staging: **not performed**; API-based checks were planned.
+- Exact Spark trial expiry: **not recorded**; start date 2026-11-29, 90-day term.
 
 ## 8. Next Session Instructions
-- First action: run `/load`; confirm branch `full-stack`, HEAD, and the working tree. If the owner committed, expect a new HEAD and a clean tree.
-- Owner action before commit: run `npm run build`; then review and commit. Do not let an agent stage or commit.
-- If the owner commits, run `/save` again to replace this pre-commit snapshot.
-- Files to inspect on next need: `README.md`, `AGENTS.md`, `CLAUDE.md`, `docs/development/frontend.md`, `docs/development/architecture.md`, `docs/review/implementation-review.md`, `scripts/api-local.env`, `src/modules/finance/application/reconcile-contract.ts`.
-- Required approvals: owner commit; any build/deploy beyond local; live Redemption/Services; deleting the 7 stubs.
-- Warnings: no agent Git writes; 9 files are intentionally deleted; `reconcile-contract.ts` must stay for the documented future port; every seed variant clears local tables.
+- First action: run `/load`; confirm branch `full-stack`, HEAD `ad3c48b`, and the working tree. The staging app may still be running on port 3000 (PID 5628).
+- Inspect `workflow/staging-v1-verify.mjs` and the actual `GET /api/v1/contracts` response before rerunning access. The script uses real Firebase sign-in and the staging API; it is git-ignored.
+- Files to inspect: `dataconnect-staging/dataconnect.yaml`, `dataconnect-staging/schema/schema.gql`, `firebase.staging.json`, `.env.staging` (secret; do not print), `src/server/services/common.ts`, `scripts/seed-local-db.ts`, `scripts/dev-api.mjs`, `src/server/db.ts`.
+- Required approvals: owner review/commit; controlled-failure test (in approved scope); cleanup of `staging-dev.log`; final v1.0 sign-off.
+- Warnings: `.env.staging` and the service-account key are secrets outside Git; do not print or commit them. Do not reseed staging casually (Spark ~8,000 ops/day). Do not run a second `next dev` while the staging server holds the lock. No Git writes.
 
 ## 9. Execution Recommendation
-- Phase: cleanup complete; owner review/commit.
+- Phase: Staging v1.0 hosted verification.
 - Current mode: Build (harness; permission mode not verified).
-- Recommended next mode: Build for the build check; Plan for the next feature or staging.
+- Recommended next mode: QA/verification.
 - Current model: harness reports DeepSeek V4.1 Flash — not independently verified.
 - Recommended model: Sonnet 5.5, medium.
 - Effort: medium.
 - Ultracode: OFF.
-- Token optimization: targeted reads; run the build once; no full-repo scans; no emulator reseed.
-- Reason: docs and code cleanup are green with 0 open findings; the remaining risk is the build/commit and the first hosted environment, not local code.
+- Token optimization: targeted reads; use the staging verification script; do not rerun the full local suite or reseed staging; inspect the contracts response once.
+- Reason: the hosted project, schema, Auth, seed, and local staging server are ready; the remaining work is the four verification checks and the record, not implementation.
 <!-- SESSION_SNAPSHOT_END -->

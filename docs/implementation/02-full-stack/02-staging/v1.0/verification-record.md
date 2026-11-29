@@ -1,0 +1,60 @@
+# Staging v1.0 verification record
+
+[Staging v1.0](README.md) · [Staging index](../README.md)
+
+This record lists what was tested, on which revision, with what result, and what is left. It is evidence for the owner's sign-off. It is not the sign-off.
+
+## Tested revision
+
+- Branch `full-stack`, base commit `ad3c48b3f72e97f47858d48b9aa945710b540ed7`.
+- **Tested commit: not committed yet.** The tested code is the base commit plus uncommitted changes (27 changed files in `src`, `scripts`, `dataconnect`, `dataconnect-staging`, `package.json` and the Firebase configuration files). Working-tree fingerprint: `ea5bbaa4081f8881` (first 16 characters of a SHA-256 over `git diff HEAD` plus the untracked files in those paths, taken on 2026-11-29 after the last change). After the owner commits the reviewed changes, add the commit ID here, and test again if the code changed.
+- The app ran from this working copy on the tester's computer (`npm run dev:staging`, with the fault flag only for the forced-failure check) against hosted Firebase Auth and SQL Connect. No hosted copy of the app was tested.
+
+## Environment
+
+- Firebase project `afhomes-staging`, Spark plan, region `asia-east1`, SQL Connect service `afhomes`, Cloud SQL instance `afhomes-staging-instance`.
+- Trial start: 2026-11-29. **Trial expiry: February 27, 2027.** Copied on 2026-11-29 from the Firebase console, SQL Connect, Schema page, which reads: "You have a Cloud SQL no-cost trial. To avoid archiving, please upgrade project by Feb 27, 2027."
+- Schema deployed for this run: the reviewed schema plus two additions made during v1.0 testing. (1) `Contract.vipMonth` and `Contract.vipSequence` with a unique constraint on the pair, which reserves each monthly VIP Number sequence in the database. (2) The `MonthLock` table, which makes a receipt approval, a payout confirmation and a month close change the same month row first.
+- All data is synthetic. No file storage was used in these checks.
+
+## Results on `afhomes-staging` (fresh run, 2026-11-29, on the fingerprint above)
+
+| Check | Result | Evidence |
+|---|---|---|
+| Staff access | Pass | Administrator, Finance, Clerk and both sellers signed in; the deactivated account was refused (403 `no_access`); a seller could open their own contract (200) and not another seller's (404). |
+| Full sales flow | Pass | Customer, contract, sale approval, receipt entry and Finance approval. The collections total rose by exactly the receipt (₱15,000.00), one receipt counted, and the sale became Confirmed. |
+| Duplicate receipt approval | Pass | Two approvals at the same moment: one 200 and one 409, the receipt counted once (collections rose by exactly ₱10,000.00). |
+| Forced failure | Pass | The approval returned 500 `staging_fault`. The receipt stayed submitted, the contract version did not change (2 before and after), no audit event was written and the collections total did not change. |
+| Receipt approval while the month closes | Pass in both orders | Close first (month 2025-08): the close returned 201, all four approvals returned 200, the four receipts (₱22,000.00) were counted in the next open month, the frozen totals were 0 and that month's total rose by exactly ₱22,000.00. Approvals first (close started 7 seconds later, month 2025-03): all four receipts counted in the closed month and the frozen totals equal ₱22,000.00. |
+| Payout confirmation against the month close | Pass in all three orders | Payout first: counted in its own month and inside the frozen totals (₱2,700.00). Close first: counted in the next open month and not in the closed totals (0). Both at once: the frozen totals (₱5,400.00) equal the payouts counted in that month. |
+
+The month-close and payout checks require the close to return 201, every approval or confirmation to return its expected status, every receipt or payout to be counted exactly once in the closed month or the next open month, and the destination month's live total to rise by exactly the amounts counted there. Matching zero totals cannot pass by themselves.
+
+Also checked on staging earlier on 2026-11-29: three contracts issued during the run took sequences 4, 5 and 6 of the November 2026 month, after the seeded numbers, with no repeat.
+
+## Local evidence for the same code
+
+- Typecheck and lint pass (853 files); the non-emulator unit tests pass (148 files, 1,166 tests).
+- `npm run test:emulators` now refuses to run when a required test emulator is down. With the disposable emulators stopped it exited with code 1 and named the missing emulators (Auth, SQL Connect and Storage). With the emulators running but no fixtures it refuses and says to run `npm run db:seed:test`. The script also fails a run that passes with skipped tests (this check exists in the script and was not triggered in these runs). Inside the suites, the required mode makes a missing emulator throw instead of skipping; a plain `vitest run` still skips them, by design.
+- With the disposable emulators started and seeded, the receipt, payout and VIP sequence race tests all ran and passed in required mode (3 files, 4 tests, none skipped). The full command then passed: 23 files, 109 tests, none skipped.
+- The ordinary (practice) emulator was not used: before and after it still held 48 contracts and no closed months.
+
+## Test data left on staging
+
+- Sixteen past months are closed: 2025-03 to 2026-05 and 2026-10. Closed months cannot be reopened through the app. A staging reseed (`npm run db:seed:staging -- --confirm-clear=afhomes-staging`) clears them.
+- Synthetic customers, contracts, sales, receipts and six paid commissions from the checks remain.
+
+## Review for v1.0 sign-off
+
+The [v1.0 guide](README.md) now has five steps: the project and database, staff access, the pilot from the tester's computer, hosting on Vercel with private Supabase Storage after owner approval, and this record.
+
+- **Met (steps 1 to 3 and the record):** access, the sales flow, duplicate approval, forced failure, month close and payout close pass on the hosted database, on the current code. Three real problems were found by these checks and fixed: the VIP Number sequence race, the month close against receipt approval, and the month close against payout confirmation. The emulator test command can no longer pass without running.
+- **Not met (step 4): v1.0 is not ready for sign-off.** Hosting the pilot on Vercel, the browser walkthrough on the hosted preview, and the private Supabase file upload, download and denied-access checks have not been done. They need the owner's approval for hosting, billing and external access first.
+- **To confirm with the owner before step 4:** `AGENTS.md` section 3 lists private Cloud Storage for Firebase for file storage and Vercel for the authorized demo only; it does not mention Supabase Storage. The v1.0 guide asks for Supabase Storage. Confirm this is intended, and update `AGENTS.md` or the guide so they agree.
+- **For the owner now:**
+  - Commit the reviewed changes, then add the commit ID above. The tested code is not committed.
+  - Decide whether the closed test months on staging are acceptable or should be cleared by a reseed.
+- **Open findings to review before opening the hosted v1.0 preview** (see `docs/review/implementation-review.md`): sale status changes without a concurrency guard; guarded updates without a row-count check; contract cancellation ignoring an existing membership; unscoped referral lookup; no rate limiting on the public endpoints; no security headers. The public endpoints and security headers matter most once a hosted copy of the app is opened to anyone.
+- **Separate checks:** Firebase App Hosting and private Cloud Storage for Firebase belong to v2.0. Load testing has not been performed. The staging seed and the forced-failure hook are test tools and must not be used outside `afhomes-staging`.
+
+Recommendation: do not sign off v1.0 yet. Steps 1 to 3 have passing evidence. Record the hosted preview and private storage results and the committed revision before requesting sign-off. The sign-off is the owner's decision.

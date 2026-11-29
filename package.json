@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "node scripts/dev-api.mjs",
+    "dev:staging": "node scripts/dev-api.mjs --env .env.staging",
     "build": "next build",
     "start": "next start",
     "lint": "eslint && node scripts/check-architecture.mjs",
@@ -11,9 +12,13 @@
     "check:architecture": "node scripts/check-architecture.mjs",
     "test:architecture": "node --test scripts/check-architecture.test.mjs",
     "emulators": "firebase emulators:start --only auth,dataconnect,storage --project demo-afhomes",
+    "emulators:test": "firebase emulators:start --only auth,dataconnect,storage --project demo-afhomes --config firebase.test.json",
+    "test:emulators": "node scripts/test-emulators.mjs",
     "db:seed": "node --env-file=scripts/api-local.env node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/seed-local-db.ts",
     "db:seed:clean": "node --env-file=scripts/api-local.env node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/seed-local-db.ts --clean",
     "db:seed:fixtures": "node --env-file=scripts/api-local.env node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/seed-local-db.ts --fixtures",
+    "db:seed:test": "node --env-file=scripts/api-test.env node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/seed-local-db.ts --fixtures",
+    "db:seed:staging": "node --env-file=.env.staging node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/seed-local-db.ts --staging --fixtures",
     "db:backfill:sales-roles": "node --env-file=scripts/api-local.env node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/backfill-sales-roles.ts"
   },
   "dependencies": {

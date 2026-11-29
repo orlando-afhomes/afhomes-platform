@@ -124,7 +124,10 @@ type Customer @table {
   dateOfBirth: Date
 }
 
-type Contract @table {
+# vipMonth + vipSequence reserve each monthly VIP Number sequence (doc 06 section 6.1) in the database: two contracts
+# issued at the same moment, even with different tiers or payment codes, cannot both take the same sequence.
+# Numbers issued before this column existed keep both columns empty and are never renumbered.
+type Contract @table @unique(fields: ["vipMonth", "vipSequence"]) {
   customer: Customer!
   productCode: String!
   priceCentavos: Int64!
@@ -134,6 +137,9 @@ type Contract @table {
   raNumber: String
   # Official VIP Number, issued once and never reused.
   vipNumber: String @unique
+  # YYMM of the Manila month the number was issued in, and its running sequence within that month.
+  vipMonth: String
+  vipSequence: Int
   signedAgreementRecordedDate: Date
   sellerMember: Member
   createdAt: Timestamp!
@@ -176,6 +182,15 @@ type PaymentAdjustment @table {
 }
 
 # A month whose totals were frozen; receipts dated in it are counted in the first open month.
+# One row per Manila month that has seen a receipt approval or a close. Both change this row first, so they commit one
+# after the other: an approval cannot land in a month after its totals were frozen, and a close cannot freeze totals
+# that an approval has already changed. version counts the changes; closedAt is set when the month closes.
+type MonthLock @table(key: ["month"]) {
+  month: String!
+  version: Int! @default(value: 0)
+  closedAt: Timestamp
+}
+
 type ClosedMonth @table {
   month: String! @unique
   closedAt: Timestamp!

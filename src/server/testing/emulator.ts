@@ -3,15 +3,22 @@ import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 
 export const ORIGIN = "http://localhost:3000";
-const AUTH = "http://127.0.0.1:9099";
-const DB = "http://127.0.0.1:9399/v1/projects/demo-afhomes/locations/asia-southeast1/services/afhomes";
 
-/** Call before any server module is imported: points the Admin SDK at the emulators. */
+/**
+ * The suites run against a DISPOSABLE emulator instance (npm run emulators:test, then npm run db:seed:test) on its own
+ * ports, never the developer's ordinary emulators (9099, 9399, 9199). A test can then create, close and clear
+ * whatever it needs without touching practice data, and a restart of the test instance gives a clean database.
+ */
+export const TEST_EMULATOR_HOSTS = { auth: "127.0.0.1:9296", dataconnect: "127.0.0.1:9596", storage: "127.0.0.1:9297" } as const;
+const AUTH = `http://${TEST_EMULATOR_HOSTS.auth}`;
+const DB = `http://${TEST_EMULATOR_HOSTS.dataconnect}/v1/projects/demo-afhomes/locations/asia-southeast1/services/afhomes`;
+
+/** Call before any server module is imported: points the Admin SDK at the disposable test emulators. */
 export function configureEmulatorEnv() {
   process.env.FIREBASE_PROJECT_ID = "demo-afhomes";
-  process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
-  process.env.DATA_CONNECT_EMULATOR_HOST = "127.0.0.1:9399";
-  process.env.FIREBASE_STORAGE_EMULATOR_HOST = "127.0.0.1:9199";
+  process.env.FIREBASE_AUTH_EMULATOR_HOST = TEST_EMULATOR_HOSTS.auth;
+  process.env.DATA_CONNECT_EMULATOR_HOST = TEST_EMULATOR_HOSTS.dataconnect;
+  process.env.FIREBASE_STORAGE_EMULATOR_HOST = TEST_EMULATOR_HOSTS.storage;
   process.env.FIREBASE_STORAGE_BUCKET = "demo-afhomes.appspot.com";
 }
 
@@ -23,13 +30,23 @@ async function reachable(url: string) {
     return false;
   }
 }
+/**
+ * Whether the test emulators answer. `npm run test:emulators` sets AFHOMES_REQUIRE_TEST_EMULATORS, and then a missing
+ * emulator makes the suite throw instead of skipping, so a run can never pass without having run.
+ */
 export async function emulatorsUp() {
-  return (await reachable(AUTH)) && (await reachable(DB));
+  const up = (await reachable(AUTH)) && (await reachable(DB));
+  if (!up && process.env.AFHOMES_REQUIRE_TEST_EMULATORS === "1") {
+    throw new Error("The disposable test emulators are required but not running. Start them with `npm run emulators:test` and `npm run db:seed:test`.");
+  }
+  return up;
 }
 
 /** The Storage emulator is only needed by the evidence tests. */
 export async function storageEmulatorUp() {
-  return reachable("http://127.0.0.1:9199");
+  const up = await reachable(`http://${TEST_EMULATOR_HOSTS.storage}`);
+  if (!up && process.env.AFHOMES_REQUIRE_TEST_EMULATORS === "1") throw new Error("The disposable test Storage emulator is required but not running.");
+  return up;
 }
 
 type RouteHandler = (request: NextRequest, context: { params: Promise<Record<string, string>> }) => Promise<Response>;

@@ -7,7 +7,7 @@ import { applyBasisPoints } from "@/shared/lib/money";
 import { clawbackBalance, commissionStageAmounts, meetsPayoutRelease, payoutReleaseDateFor, planClawbackOffsets } from "@/modules/commissions/rules";
 import { calculateAllowances, SHIPPED_ALLOWANCE_TERMS, type AllowanceReview, type AllowanceReviewInput } from "@/modules/commissions/allowances";
 import { assembleAllowanceInputs as assembleInputs } from "@/modules/commissions/allowance-assembly";
-import { buildVipNumber } from "@/modules/membership/rules";
+import { buildVipNumber, nextVipSequence, vipMonthPrefix } from "@/modules/membership/rules";
 import { VIP_CLOSED_DEAL_THRESHOLD_BP } from "@/modules/sales/rules";
 import type { Payment } from "@/modules/finance/types";
 import { totalVerifiedCentavos } from "@/modules/finance/rules";
@@ -258,7 +258,7 @@ export function clawbackRecoveryFx(effects: CommissionEffects, actor: Actor, cla
 }
 
 // ---------------------------------------------------------------- VIP Number issuance (doc 06 sections 3, 5 and 6)
-export type IssuanceReadiness = { vipNumber: string; rates: FrozenCommissionRate[] } | { blocker: string } | null;
+export type IssuanceReadiness = { vipNumber: string; vipMonth: string; vipSequence: number; rates: FrozenCommissionRate[] } | { blocker: string } | null;
 
 /**
  * Builds the VIP Number when the F4 blockers are gone: approved sale, signed agreement on file, the first
@@ -291,17 +291,33 @@ export function vipIssuance(
   }
   if (!contract.paymentCode) return { blocker: "Record the approved card level and payment code before issuing the number." };
   const issueDate = today();
-  const prefix = `${issueDate.slice(2, 4)}${issueDate.slice(5, 7)}${issueDate.slice(8, 10)}`;
-  const highest = issuedNumbers.reduce((max, number) => (number.startsWith(prefix) ? Math.max(max, Number(number.slice(6, 11)) || 0) : max), 0);
-  return { vipNumber: buildVipNumber(issueDate, highest + 1, contract.productCode, contract.paymentCode, contract.classification as "S" | "N"), rates };
+  const vipSequence = nextVipSequence(issuedNumbers, issueDate);
+  return { vipNumber: buildVipNumber(issueDate, vipSequence, contract.productCode, contract.paymentCode, contract.classification as "S" | "N"), vipMonth: vipMonthPrefix(issueDate), vipSequence, rates };
+}
+
+/**
+ * True when another contract already holds this month's sequence (or the same number). The database reserves each
+ * monthly sequence with a unique constraint on the contract's month and sequence, so the caller scans again and
+ * takes the next one.
+ */
+export function isVipNumberTaken(error: unknown): boolean {
+  return (uniqueViolation(error) ?? "").startsWith("contract_vip");
+}
+
+/** Every VIP Number already issued in the current Manila month: the input to the one monthly allocator. */
+export async function loadMonthVipNumbers(): Promise<string[]> {
+  const rows = await listAll<{ vipNumber: string | null }>("contracts", "vipNumber", { where: `{ vipNumber: { startsWith: $p } }`, variableDefinitions: "$p: String!", variables: { p: vipMonthPrefix(today()) } });
+  return rows.map((row) => row.vipNumber ?? "").filter(Boolean);
 }
 
 /** Appends the issuance writes for a ready number to the caller's transaction. The RA number keeps its
  *  existing value when one is recorded; otherwise the VIP Number becomes it (mock business-effects parity). */
-export function issueVipNumberFx(effects: CommissionEffects, actor: Actor, contractId: string, sale: Sale, issuance: { vipNumber: string; rates: FrozenCommissionRate[] }, raNumber: string | null): void {
-  effects.definitions.push("$vipContract: UUID!", "$vipNumber: String!", ...(raNumber ? [] : ["$vipRa: String!"]), "$vipDetails: Any!");
+export function issueVipNumberFx(effects: CommissionEffects, actor: Actor, contractId: string, sale: Sale, issuance: { vipNumber: string; vipMonth: string; vipSequence: number; rates: FrozenCommissionRate[] }, raNumber: string | null): void {
+  effects.definitions.push("$vipContract: UUID!", "$vipNumber: String!", "$vipMonth: String!", "$vipSequence: Int!", ...(raNumber ? [] : ["$vipRa: String!"]), "$vipDetails: Any!");
   effects.variables["vipContract"] = contractId;
   effects.variables["vipNumber"] = issuance.vipNumber;
+  effects.variables["vipMonth"] = issuance.vipMonth;
+  effects.variables["vipSequence"] = issuance.vipSequence;
   if (!raNumber) effects.variables["vipRa"] = issuance.vipNumber;
   // The loaded Sale spreads its `details`; the type does not restate them.
   const saleDetails = sale as Sale & { details?: Record<string, unknown>; team?: unknown[]; expiryReminders?: unknown[] };
@@ -313,7 +329,7 @@ export function issueVipNumberFx(effects: CommissionEffects, actor: Actor, contr
     ...(saleDetails.expiryReminders ? { expiryReminders: saleDetails.expiryReminders } : {}),
   };
   effects.fields.push(
-    `vip: contract_updateMany(where: { id: { eq: $vipContract } }, data: { vipNumber: $vipNumber${raNumber ? "" : ", raNumber: $vipRa"} })`,
+    `vip: contract_updateMany(where: { id: { eq: $vipContract } }, data: { vipNumber: $vipNumber, vipMonth: $vipMonth, vipSequence: $vipSequence${raNumber ? "" : ", raNumber: $vipRa"} })`,
     "vipSale: sale_updateMany(where: { contract: { id: { eq: $vipContract } } }, data: { details: $vipDetails })",
   );
   effects.audits.push({ action: BUSINESS_AUDIT_ACTIONS.VIP_NUMBER_ISSUED, entityType: "contract", entityId: contractId, details: { module: "contracts", newValue: issuance.vipNumber, displayReference: issuance.vipNumber, relatedRecordIds: [sale.id] } });
@@ -408,36 +424,40 @@ export async function setClawbackAddendum(actor: Actor, memberId: string, signed
 async function issueReadyVipNumbers(actor: Actor, memberId: string, role: "DSC" | "DRI"): Promise<void> {
   const sales = await listAll<{ id: string; contract: Ref; sellerMember: Ref; referrerMember: Ref }>("sales", "id contract { id } sellerMember { id } referrerMember { id }");
   const targets = sales.filter((row) => (role === "DSC" ? row.sellerMember?.id : row.referrerMember?.id) === memberId && row.contract);
-  const numberPrefix = `${today().slice(2, 4)}${today().slice(5, 7)}${today().slice(8, 10)}`;
   for (const target of targets) {
-    const read = await dbRead<{ contract: { id: string; status: string; vipNumber: string | null; raNumber: string | null; signedAgreementRecordedDate: string | null; productCode: string; classification: string; collectionVersion: number; details: Record<string, unknown> | null } | null }>(
-      `query($id: UUID!) { contract(id: $id) { id status vipNumber raNumber signedAgreementRecordedDate productCode classification collectionVersion details } }`, { id: target.contract!.id });
-    const contract = read.contract;
-    if (!contract || contract.vipNumber || !contract.signedAgreementRecordedDate) continue;
-    const sale = await loadSaleForContract(contract.id);
-    if (!sale?.sale.approval) continue;
-    const payments = await loadPaymentsOfContract(contract.id, sale.sale.id);
-    const [settings, issued] = await Promise.all([loadCommissionRateSettings(), listAll<{ vipNumber: string | null }>("contracts", "vipNumber", { where: `{ vipNumber: { startsWith: $p } }`, variableDefinitions: "$p: String!", variables: { p: numberPrefix } })]);
-    const issuance = vipIssuance(
-      { ...contract, ...(contract.details ?? {}) } as never, sale.sale, payments, settings, issued.map((row) => row.vipNumber ?? "").filter(Boolean),
-    );
-    if (!issuance || "blocker" in issuance) continue;
-    const effects = commissionEffects();
-    effects.definitions.push("$cVersion: Int!");
-    effects.variables["cVersion"] = contract.collectionVersion;
-    issueVipNumberFx(effects, actor, contract.id, sale.sale, issuance, contract.raNumber ?? null);
-    effects.fields.push('cGuard: contract_updateMany(where: { id: { eq: $vipContract }, collectionVersion: { eq: $cVersion } }, data: { collectionVersion_update: { inc: 1 } })\nquery @redact { cg: contract(id: $vipContract) @check(expr: "response.cGuard == 1", message: "STALE_CONTRACT") { id } }');
-    await transact(actor, {
-      variableDefinitions: effects.definitions.join(", "),
-      fields: effects.fields.join("\n"),
-      variables: effects.variables,
-      audit: effects.audits,
-      markers: { STALE_CONTRACT: conflict("stale_contract", "The contract changed at the same time. Try again.") },
-    }).catch((error) => {
-      // Another contract took the number first; the next rate change or receipt retries with a fresh scan.
-      if (uniqueViolation(error) === "contract_vipNumber_uidx") return undefined;
-      throw error;
-    });
+    // Another contract can take the next sequence between the scan and the write; scan again and take the following one.
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const read = await dbRead<{ contract: { id: string; status: string; vipNumber: string | null; raNumber: string | null; signedAgreementRecordedDate: string | null; productCode: string; classification: string; collectionVersion: number; details: Record<string, unknown> | null } | null }>(
+        `query($id: UUID!) { contract(id: $id) { id status vipNumber raNumber signedAgreementRecordedDate productCode classification collectionVersion details } }`, { id: target.contract!.id });
+      const contract = read.contract;
+      if (!contract || contract.vipNumber || !contract.signedAgreementRecordedDate) break;
+      const sale = await loadSaleForContract(contract.id);
+      if (!sale?.sale.approval) break;
+      const payments = await loadPaymentsOfContract(contract.id, sale.sale.id);
+      const [settings, issued] = await Promise.all([loadCommissionRateSettings(), loadMonthVipNumbers()]);
+      const issuance = vipIssuance(
+        { ...contract, ...(contract.details ?? {}) } as never, sale.sale, payments, settings, issued,
+      );
+      if (!issuance || "blocker" in issuance) break;
+      const effects = commissionEffects();
+      effects.definitions.push("$cVersion: Int!");
+      effects.variables["cVersion"] = contract.collectionVersion;
+      issueVipNumberFx(effects, actor, contract.id, sale.sale, issuance, contract.raNumber ?? null);
+      effects.fields.push('cGuard: contract_updateMany(where: { id: { eq: $vipContract }, collectionVersion: { eq: $cVersion } }, data: { collectionVersion_update: { inc: 1 } })\nquery @redact { cg: contract(id: $vipContract) @check(expr: "response.cGuard == 1", message: "STALE_CONTRACT") { id } }');
+      try {
+        await transact(actor, {
+          variableDefinitions: effects.definitions.join(", "),
+          fields: effects.fields.join("\n"),
+          variables: effects.variables,
+          audit: effects.audits,
+          markers: { STALE_CONTRACT: conflict("stale_contract", "The contract changed at the same time. Try again.") },
+        });
+      } catch (error) {
+        if (isVipNumberTaken(error) && attempt < 2) continue;
+        if (!isVipNumberTaken(error)) throw error;
+      }
+      break;
+    }
   }
 }
 
@@ -916,31 +936,46 @@ export async function confirmPayout(actor: Actor, id: string): Promise<Commissio
   if (commission.status !== "approved" && commission.status !== "on_hold") throw conflict("not_confirmable", "Only an approved or held commission with an initiated payout can be confirmed.");
   if (commission.status === "approved") await requireConfirmedSale(commission);
   const history = eventOf(commission, actor.userId, BUSINESS_AUDIT_ACTIONS.COMMISSION_PAID);
-  const closed = await listAll<{ month: string }>("closedMonths", "month");
-  const countedDate = firstOpenDate(closed, commission.payout.payoutDate);
-  // Confirming a payout on a held commission treats it as paid and raises the clawback in the same transaction (doc 08 §11.6).
-  const effects = commissionEffects();
-  if (commission.status === "on_hold" && commission.holdTrigger) {
-    const state = await loadSaleCommissionState(commission.saleId);
-    const held = state.commissions.find((item) => item.id === commission.id);
-    if (held) {
-      held.status = "paid";
-      held.payout = commission.payout;
-      applyCommissionTriggerFx(effects, actor, state, { saleId: commission.saleId, trigger: commission.holdTrigger, date: today(), stages: [commission.stage ?? "stage1"] });
+  // The payout's counted month is locked like a receipt approval's: a month that closed meanwhile refuses the
+  // confirmation, and it is read again and counted in the first open month.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const closed = await listAll<{ month: string }>("closedMonths", "month");
+    const countedDate = firstOpenDate(closed, commission.payout.payoutDate);
+    // Confirming a payout on a held commission treats it as paid and raises the clawback in the same transaction (doc 08 §11.6).
+    const effects = commissionEffects();
+    if (commission.status === "on_hold" && commission.holdTrigger) {
+      const state = await loadSaleCommissionState(commission.saleId);
+      const held = state.commissions.find((item) => item.id === commission.id);
+      if (held) {
+        held.status = "paid";
+        held.payout = commission.payout;
+        applyCommissionTriggerFx(effects, actor, state, { saleId: commission.saleId, trigger: commission.holdTrigger, date: today(), stages: [commission.stage ?? "stage1"] });
+      }
+    }
+    try {
+      await transact(actor, {
+        variableDefinitions: ["$id: UUID!", "$at: Timestamp!", "$cd: Date!", "$cm: String!", "$h: Any!", ...effects.definitions].join(", "),
+        fields: [
+          "monthLock: monthLock_upsert(data: { month: $cm })",
+          "monthBump: monthLock_updateMany(where: { month: { eq: $cm }, closedAt: { isNull: true } }, data: { version_update: { inc: 1 } })",
+          'row: commission_updateMany(where: { id: { eq: $id }, payoutInitiatedAt: { isNull: false }, payoutConfirmedAt: { isNull: true } }, data: { status: "paid", payoutConfirmedAt: $at, payoutCountedDate: $cd, history: $h })',
+          ...effects.fields,
+          'query @redact { m: monthLock(key: { month: $cm }) @check(expr: "response.monthBump == 1", message: "MONTH_CLOSED") { month } c: commission(id: $id) @check(expr: "response.row == 1", message: "ALREADY_DECIDED") { id } }',
+        ].join("\n"),
+        variables: { id, at: nowIso(), cd: countedDate, cm: countedDate.slice(0, 7), h: history, ...effects.variables },
+        audit: [{ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_PAID, entityType: "commission", entityId: id, details: { module: "commissions", previousValue: commission.status, newValue: "paid" } }, ...effects.audits],
+        markers: {
+          ALREADY_DECIDED: conflict("already_decided", "This payout was decided by someone else."),
+          MONTH_CLOSED: conflict("retry", "The month closed while this payout was being confirmed."),
+        },
+      });
+      return viewOf((await loadCommission(id))!, await viewContext());
+    } catch (error) {
+      if (error instanceof Error && "code" in error && (error as { code: string }).code === "retry" && attempt < 2) continue;
+      throw error;
     }
   }
-  await transact(actor, {
-    variableDefinitions: ["$id: UUID!", "$at: Timestamp!", "$cd: Date!", "$h: Any!", ...effects.definitions].join(", "),
-    fields: [
-      'row: commission_updateMany(where: { id: { eq: $id }, payoutInitiatedAt: { isNull: false }, payoutConfirmedAt: { isNull: true } }, data: { status: "paid", payoutConfirmedAt: $at, payoutCountedDate: $cd, history: $h })',
-      ...effects.fields,
-      'query @redact { c: commission(id: $id) @check(expr: "response.row == 1", message: "ALREADY_DECIDED") { id } }',
-    ].join("\n"),
-    variables: { id, at: nowIso(), cd: countedDate, h: history, ...effects.variables },
-    audit: [{ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_PAID, entityType: "commission", entityId: id, details: { module: "commissions", previousValue: commission.status, newValue: "paid" } }, ...effects.audits],
-    markers: { ALREADY_DECIDED: conflict("already_decided", "This payout was decided by someone else.") },
-  });
-  return viewOf((await loadCommission(id))!, await viewContext());
+  throw conflict("busy", "This payout is busy. Try again in a moment.");
 }
 
 /** Doc 08 §11.6: record every ready commission on an approved list with one payout instruction; failures are skipped and reported. */

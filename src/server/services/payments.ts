@@ -19,7 +19,7 @@ import {
   loadNumbersWithPrefix, loadPayment, loadPaymentsOfContract, loadSaleForContract, loadVerifiedPayments,
 } from "@/server/repositories/records";
 import { conflict, invalid, newId, notFound, nowIso, today, transact, type AuditSpec } from "@/server/services/common";
-import { applyCommissionTriggerFx, commissionEffects, holdUnpaidCommissionsFx, issueVipNumberFx, loadSaleCommissionState, payoutListOf, releaseCommissionsFx, restoreDefaultedCommissionsFx, vipIssuance } from "@/server/services/commissions";
+import { applyCommissionTriggerFx, commissionEffects, holdUnpaidCommissionsFx, issueVipNumberFx, loadSaleCommissionState, payoutListOf, releaseCommissionsFx, restoreDefaultedCommissionsFx, isVipNumberTaken, loadMonthVipNumbers, vipIssuance } from "@/server/services/commissions";
 import { ensureMembershipFx } from "@/server/services/membership";
 import { isFullySettled } from "@/modules/finance/rules";
 
@@ -170,9 +170,9 @@ export async function verifyPayment(actor: Actor, id: string, options: { excepti
       if (!frozen && !contract.vipNumber) {
         const [settings, issued] = await Promise.all([
           loadCommissionRateSettings(),
-          listAll<{ vipNumber: string | null }>("contracts", "vipNumber", { where: `{ vipNumber: { startsWith: $p } }`, variableDefinitions: "$p: String!", variables: { p: `${today().slice(2, 4)}${today().slice(5, 7)}${today().slice(8, 10)}` } }),
+          loadMonthVipNumbers(),
         ]);
-        const issuance = vipIssuance(contract, sale, [...others, verified], settings, issued.map((row) => row.vipNumber ?? "").filter(Boolean));
+        const issuance = vipIssuance(contract, sale, [...others, verified], settings, issued);
         if (issuance && "vipNumber" in issuance) {
           issueVipNumberFx(fx, actor, contract.id, sale, issuance, contract.raNumber ?? null);
           frozen = issuance.rates;
@@ -209,15 +209,19 @@ export async function verifyPayment(actor: Actor, id: string, options: { excepti
     }
 
     const definitions = [
-      "$payment: UUID!", "$contract: UUID!", "$version: Int!", "$verifier: UUID!", "$verifiedAt: Timestamp!", "$verifiedDate: Date!", "$countedDate: Date!", "$details: Any!",
+      "$payment: UUID!", "$contract: UUID!", "$version: Int!", "$verifier: UUID!", "$verifiedAt: Timestamp!", "$verifiedDate: Date!", "$countedDate: Date!", "$countedMonth: String!", "$details: Any!",
       (confirmSale || reinstated) ? "$sale: UUID!, $confirmedDate: Date!" : "", adjustment ? "$adjDate: Date!, $adjAmount: Int64!, $adjKind: String!, $adjReason: String!" : "",
     ].filter(Boolean).join(", ");
-    const fields = `bump: contract_updateMany(where: { id: { eq: $contract }, collectionVersion: { eq: $version } }, data: { collectionVersion_update: { inc: 1 } })
+    // The counted month's row is changed first: a month that closed meanwhile refuses the approval (it is retried into the next open month).
+    const fields = `monthLock: monthLock_upsert(data: { month: $countedMonth })
+monthBump: monthLock_updateMany(where: { month: { eq: $countedMonth }, closedAt: { isNull: true } }, data: { version_update: { inc: 1 } })
+bump: contract_updateMany(where: { id: { eq: $contract }, collectionVersion: { eq: $version } }, data: { collectionVersion_update: { inc: 1 } })
 verified: payment_updateMany(where: { id: { eq: $payment }, status: { in: ["submitted", "under_review"] } }, data: { status: "verified", verifiedById: $verifier, verifiedAt: $verifiedAt, verifiedDate: $verifiedDate, countedDate: $countedDate, details: $details })
 ${confirmSale ? `confirmSale: sale_updateMany(where: { id: { eq: $sale }, status: { eq: "pending" } }, data: { status: "confirmed", confirmedDate: $confirmedDate, financialHold: false })` : ""}
 ${reinstated ? `reinstate: sale_updateMany(where: { id: { eq: $sale }, status: { eq: "defaulted" } }, data: { status: ${adjustment ? '"confirmed"' : '"pending"'}, ${adjustment ? "confirmedDate: $confirmedDate, " : ""}financialHold: false })` : ""}
 ${adjustment ? `adjustment: saleAdjustment_insert(data: { saleId: $sale, date: $adjDate, amountCentavos: $adjAmount, kind: $adjKind, reason: $adjReason, actorId: $verifier })` : ""}
 query @redact {
+  m: monthLock(key: { month: $countedMonth }) @check(expr: "response.monthBump == 1", message: "MONTH_CLOSED") { month }
   c: contract(id: $contract) @check(expr: "response.bump == 1", message: "STALE_CONTRACT") { id }
   p: payment(id: $payment) @check(expr: "response.verified == 1", message: "NOT_VERIFIABLE") { id }
 ${confirmSale ? `  s: sale(id: $sale) @check(expr: "response.confirmSale == 1", message: "STALE_SALE") { id }` : ""}
@@ -235,7 +239,7 @@ ${reinstated ? `  r: sale(id: $sale) @check(expr: "response.reinstate == 1", mes
         variableDefinitions: [definitions, ...fx.definitions].filter(Boolean).join(", "),
         fields: [fields, ...fx.fields].join("\n"),
         variables: {
-          payment: payment.id, contract: contract.id, version, verifier: actor.userId, verifiedAt, verifiedDate: verified.verifiedDate, countedDate: verified.countedDate, details,
+          payment: payment.id, contract: contract.id, version, verifier: actor.userId, verifiedAt, verifiedDate: verified.verifiedDate, countedDate: verified.countedDate, countedMonth: verified.countedDate!.slice(0, 7), details,
           ...((confirmSale || reinstated) ? { sale: sale.id, confirmedDate: adjustment?.confirmedDate ?? milestone?.date ?? today() } : {}),
           ...(adjustment ? { adjDate: adjustment.date, adjAmount: centavosToInt64(adjustment.amountCentavos), adjKind: adjustment.kind, adjReason: adjustment.reason } : {}),
           ...fx.variables,
@@ -245,12 +249,13 @@ ${reinstated ? `  r: sale(id: $sale) @check(expr: "response.reinstate == 1", mes
           NOT_VERIFIABLE: conflict("not_verifiable", "This payment was already decided."),
           STALE_CONTRACT: conflict("retry", "Another receipt on this contract was decided at the same time."),
           STALE_SALE: conflict("retry", "The sale changed at the same time."),
+          MONTH_CLOSED: conflict("retry", "The month closed while this receipt was being approved."),
         },
       });
       return { payment: verified, saleStatus: adjustment ? "confirmed" : reinstated ? "pending" : sale.status };
     } catch (error) {
-      // Another contract took the next VIP Number first: the retry re-scans and allocates the following sequence.
-      if (uniqueViolation(error) === "contract_vipNumber_uidx" && attempt < 2) continue;
+      // Another contract took this month's next VIP sequence first: the retry re-scans and allocates the following one.
+      if (isVipNumberTaken(error) && attempt < 2) continue;
       // A receipt on the same contract was decided at the same moment: read the totals again and decide again.
       if (error instanceof Error && "code" in error && (error as { code: string }).code === "retry" && attempt < 2) continue;
       throw error;
@@ -459,32 +464,53 @@ export async function listClosedMonths(actor: Actor): Promise<ClosedMonth[]> {
 export async function closeMonth(actor: Actor, month: string): Promise<ClosedMonth> {
   requireOperation(actor, "contracts.approve");
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || month >= today().slice(0, 7)) throw invalid("Select a month that has ended.", { month: "Select a month that has ended." });
-  const existing = await dbRead<{ closedMonths: Array<{ snapshot: ClosedMonth | null }> }>(`query($m: String!) { closedMonths(where: { month: { eq: $m } }, limit: 1) { snapshot } }`, { m: month });
-  if (existing.closedMonths[0]?.snapshot) return existing.closedMonths[0].snapshot;
-  const [payments, adjustmentRows, commissions, allowanceReviews, lists] = await Promise.all([
-    loadVerifiedPayments(),
-    listAll<{ id: string; date: string; amountCentavos: string; kind: string; reason: string; actor: { id: string } | null }>("saleAdjustments", "id date amountCentavos kind reason actor { id }"),
-    loadCommissions(),
-    loadAllowanceReviews(),
-    loadCommissionPayoutLists(),
-  ]);
-  const adjustments = adjustmentRows.map((row) => ({ id: row.id, date: row.date, amountCentavos: int64ToCentavos(row.amountCentavos), kind: row.kind as "confirmation" | "reversal" | "reconfirmation" | "amendment", reason: row.reason, actorId: row.actor?.id ?? "" }));
-  const snapshot = closedMonthSnapshot({ sales: [{ adjustments }], payments, commissions, allowanceReviews }, month, nowIso(), actor.userId);
-  // F6: closing the month makes the system prepare that month's payout list (2026-11-16 amendment), prepared by the system.
-  const payoutList = payoutListOf(month, commissions, lists, null);
-  await transact(actor, {
-    variableDefinitions: payoutList ? "$d: ClosedMonth_Data!, $pl: CommissionPayoutList_Data!" : "$d: ClosedMonth_Data!",
-    fields: ["month: closedMonth_insert(data: $d)", ...(payoutList ? ["payoutList: commissionPayoutList_insert(data: $pl)"] : [])].join("\n"),
-    variables: {
-      d: { id: newId(), month, closedAt: snapshot.closedAt, closedById: actor.userId, snapshot },
-      ...(payoutList ? { pl: payoutList.data } : {}),
-    },
-    audit: [
-      { action: BUSINESS_AUDIT_ACTIONS.MONTH_CLOSED, entityType: "closed-month", entityId: month, details: { module: "finance", newValue: "closed" } },
-      ...(payoutList ? [{ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_PAYOUT_LIST_PREPARED, entityType: "commission", entityId: String(payoutList.data.id), details: { module: "commissions", newValue: month, relatedRecordIds: payoutList.commissionIds } } satisfies AuditSpec] : []),
-    ],
-  });
-  return snapshot;
+  // A receipt approval and this close change the month's lock row first, so they commit one after the other.
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const existing = await dbRead<{ closedMonths: Array<{ snapshot: ClosedMonth | null }> }>(`query($m: String!) { closedMonths(where: { month: { eq: $m } }, limit: 1) { snapshot } }`, { m: month });
+    if (existing.closedMonths[0]?.snapshot) return existing.closedMonths[0].snapshot;
+    const lock = await dbRead<{ monthLock: { version: number } | null }>(`query($m: String!) { monthLock(key: { month: $m }) { version } }`, { m: month });
+    const lockVersion = lock.monthLock?.version ?? 0;
+    const [payments, adjustmentRows, commissions, allowanceReviews, lists] = await Promise.all([
+      loadVerifiedPayments(),
+      listAll<{ id: string; date: string; amountCentavos: string; kind: string; reason: string; actor: { id: string } | null }>("saleAdjustments", "id date amountCentavos kind reason actor { id }"),
+      loadCommissions(),
+      loadAllowanceReviews(),
+      loadCommissionPayoutLists(),
+    ]);
+    const adjustments = adjustmentRows.map((row) => ({ id: row.id, date: row.date, amountCentavos: int64ToCentavos(row.amountCentavos), kind: row.kind as "confirmation" | "reversal" | "reconfirmation" | "amendment", reason: row.reason, actorId: row.actor?.id ?? "" }));
+    const snapshot = closedMonthSnapshot({ sales: [{ adjustments }], payments, commissions, allowanceReviews }, month, nowIso(), actor.userId);
+    // F6: closing the month makes the system prepare that month's payout list (2026-11-16 amendment), prepared by the system.
+    const payoutList = payoutListOf(month, commissions, lists, null);
+    try {
+      await transact(actor, {
+        variableDefinitions: `${payoutList ? "$d: ClosedMonth_Data!, $pl: CommissionPayoutList_Data!" : "$d: ClosedMonth_Data!"}, $m: String!, $lockVersion: Int!, $closedAt: Timestamp!`,
+        // The month's lock row changes first, only if no receipt was approved in it since the totals were read.
+        fields: [
+          "monthLock: monthLock_upsert(data: { month: $m })",
+          "monthClose: monthLock_updateMany(where: { month: { eq: $m }, version: { eq: $lockVersion }, closedAt: { isNull: true } }, data: { closedAt: $closedAt, version_update: { inc: 1 } })",
+          "month: closedMonth_insert(data: $d)",
+          ...(payoutList ? ["payoutList: commissionPayoutList_insert(data: $pl)"] : []),
+          'query @redact { l: monthLock(key: { month: $m }) @check(expr: "response.monthClose == 1", message: "MONTH_CHANGED") { month } }',
+        ].join("\n"),
+        variables: {
+          d: { id: newId(), month, closedAt: snapshot.closedAt, closedById: actor.userId, snapshot },
+          m: month, lockVersion, closedAt: snapshot.closedAt,
+          ...(payoutList ? { pl: payoutList.data } : {}),
+        },
+        audit: [
+          { action: BUSINESS_AUDIT_ACTIONS.MONTH_CLOSED, entityType: "closed-month", entityId: month, details: { module: "finance", newValue: "closed" } },
+          ...(payoutList ? [{ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_PAYOUT_LIST_PREPARED, entityType: "commission", entityId: String(payoutList.data.id), details: { module: "commissions", newValue: month, relatedRecordIds: payoutList.commissionIds } } satisfies AuditSpec] : []),
+        ],
+        markers: { MONTH_CHANGED: conflict("retry", "A receipt was approved in this month while it was closing.") },
+      });
+      return snapshot;
+    } catch (error) {
+      // A receipt was approved in this month (or the month closed) since the totals were read: read them again.
+      if ((error instanceof Error && "code" in error && (error as { code: string }).code === "retry") || (uniqueViolation(error) ?? "").startsWith("closedMonth")) continue;
+      throw error;
+    }
+  }
+  throw conflict("busy", "Receipts are being approved in this month. Try again in a moment.");
 }
 
 // ---------------------------------------------------------------- unmatched receipts

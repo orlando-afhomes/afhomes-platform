@@ -17,7 +17,21 @@ export function buildVipNumber(date: string, sequence: number, tierCode: string,
   return `${date.slice(2).replaceAll("-", "")}${String(sequence).padStart(5, "0")}${tierCode}${paymentCode}${classification}`;
 }
 
-export type ActivationCheck = { eligible: boolean; reasons: string[] };
+/** The YYMM part every VIP Number issued in the Manila calendar month of `date` starts with. */
+export function vipMonthPrefix(date: string): string {
+  return `${date.slice(2, 4)}${date.slice(5, 7)}`;
+}
+
+/**
+ * Next NNNNN for a number issued on `date` (doc 06 section 6.1): one running sequence per Manila calendar
+ * month, continuing across days and restarting at 00001 only when a new month starts.
+ */
+export function nextVipSequence(issuedNumbers: readonly string[], date: string): number {
+  const month = vipMonthPrefix(date);
+  return issuedNumbers.reduce((max, number) => (number.startsWith(month) ? Math.max(max, Number(number.slice(6, 11)) || 0) : max), 0) + 1;
+}
+
+export type ActivationCheck ={ eligible: boolean; reasons: string[] };
 
 /** Activation needs a finalized contract, full verified settlement, and a valid RA (06 sections 4.1 and 7.1). */
 export function checkActivationEligibility(contract: Contract, payments: readonly Payment[]): ActivationCheck {

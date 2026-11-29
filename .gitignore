@@ -48,3 +48,6 @@ pglite-debug.log
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Temporary report written by `npm run test:emulators`
+.test-emulators-report.json

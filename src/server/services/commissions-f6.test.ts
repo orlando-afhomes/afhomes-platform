@@ -73,7 +73,9 @@ describe.skipIf(!up)("commissions end to end (emulators)", () => {
     }
     for (const saleId of createdSaleIds) await db.dbWrite(`mutation($id: UUID!) { sale_delete(id: $id) }`, { id: saleId }).catch(() => undefined);
     for (const id of payoutListIds) await db.dbWrite(`mutation($id: UUID!) { commissionPayoutList_delete(id: $id) }`, { id }).catch(() => undefined);
+    // The month this test closed: its closed-month row and the lock row that closing created.
     if (closedMonthKey) await db.dbWrite(`mutation($m: String!) { closedMonth_deleteMany(where: { month: { eq: $m } }) }`, { m: closedMonthKey }).catch(() => undefined);
+    if (closedMonthKey) await db.dbWrite(`mutation($m: String!) { monthLock_deleteMany(where: { month: { eq: $m } }) }`, { m: closedMonthKey }).catch(() => undefined);
     if (allowanceReviewId) await db.dbWrite(`mutation($id: UUID!) { allowanceReview_delete(id: $id) }`, { id: allowanceReviewId }).catch(() => undefined);
     for (const contractId of createdContractIds) await db.dbWrite(`mutation($id: UUID!) { contract_delete(id: $id) }`, { id: contractId }).catch(() => undefined);
     for (const memberId of createdMemberIds) {

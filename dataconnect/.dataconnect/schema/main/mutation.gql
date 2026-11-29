@@ -243,6 +243,15 @@ extend type Mutation {
     data: Membership_Data!
   ): Membership_KeyOutput! @fdc_generated(from: "Membership", purpose: INSERT_SINGLE)
   """
+  ✨ Insert a single `MonthLock` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  monthLock_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: MonthLock_Data!
+  ): MonthLock_KeyOutput! @fdc_generated(from: "MonthLock", purpose: INSERT_SINGLE)
+  """
   ✨ Insert a single `MonthSwitchSignOff` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
   monthSwitchSignOff_insert(
@@ -692,6 +701,15 @@ extend type Mutation {
     """
     data: [Membership_Data!]!
   ): [Membership_KeyOutput!]! @fdc_generated(from: "Membership", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `MonthLock` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  monthLock_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [MonthLock_Data!]!
+  ): [MonthLock_KeyOutput!]! @fdc_generated(from: "MonthLock", purpose: INSERT_MULTIPLE)
   """
   ✨ Insert `MonthSwitchSignOff` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
@@ -1143,6 +1161,15 @@ extend type Mutation {
     data: Membership_Data!
   ): Membership_KeyOutput! @fdc_generated(from: "Membership", purpose: UPSERT_SINGLE)
   """
+  ✨ Insert or update a single `MonthLock` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `MonthLock`.
+  """
+  monthLock_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: MonthLock_Data!
+  ): MonthLock_KeyOutput! @fdc_generated(from: "MonthLock", purpose: UPSERT_SINGLE)
+  """
   ✨ Insert or update a single `MonthSwitchSignOff` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `MonthSwitchSignOff`.
   """
   monthSwitchSignOff_upsert(
@@ -1592,6 +1619,15 @@ extend type Mutation {
     """
     data: [Membership_Data!]!
   ): [Membership_KeyOutput!]! @fdc_generated(from: "Membership", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `MonthLock` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `MonthLock`.
+  """
+  monthLock_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [MonthLock_Data!]!
+  ): [MonthLock_KeyOutput!]! @fdc_generated(from: "MonthLock", purpose: UPSERT_MULTIPLE)
   """
   ✨ Insert or update `MonthSwitchSignOff` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `MonthSwitchSignOff`.
   """
@@ -2437,6 +2473,25 @@ extend type Mutation {
     """
     data: Membership_Data!
   ): Membership_KeyOutput @fdc_generated(from: "Membership", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `MonthLock` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `MonthLock` or `null` if not found.
+  """
+  monthLock_update(
+    """
+    The key used to identify the object.
+    """
+    key: MonthLock_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: MonthLock_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: MonthLock_Data!
+  ): MonthLock_KeyOutput @fdc_generated(from: "MonthLock", purpose: UPDATE_SINGLE)
   """
   ✨ Update a single `MonthSwitchSignOff` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `MonthSwitchSignOff` or `null` if not found.
   """
@@ -3488,6 +3543,25 @@ extend type Mutation {
     data: Membership_Data!
   ): Int! @fdc_generated(from: "Membership", purpose: UPDATE_MULTIPLE)
   """
+  ✨ Update `MonthLock` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  monthLock_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: MonthLock_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: MonthLock_Data!
+  ): Int! @fdc_generated(from: "MonthLock", purpose: UPDATE_MULTIPLE)
+  """
   ✨ Update `MonthSwitchSignOff` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
   """
   monthSwitchSignOff_updateMany(
@@ -4428,6 +4502,20 @@ extend type Mutation {
     first: Membership_FirstRow
   ): Membership_KeyOutput @fdc_generated(from: "Membership", purpose: DELETE_SINGLE)
   """
+  ✨ Delete a single `MonthLock` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  monthLock_delete(
+    """
+    The key used to identify the object.
+    """
+    key: MonthLock_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: MonthLock_FirstRow
+  ): MonthLock_KeyOutput @fdc_generated(from: "MonthLock", purpose: DELETE_SINGLE)
+  """
   ✨ Delete a single `MonthSwitchSignOff` based on `id`, `key` or `first` and return its key (or `null` if not found).
   """
   monthSwitchSignOff_delete(
@@ -5227,6 +5315,20 @@ extend type Mutation {
     """
     all: Boolean = false
   ): Int! @fdc_generated(from: "Membership", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `MonthLock` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  monthLock_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: MonthLock_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "MonthLock", purpose: DELETE_MULTIPLE)
   """
   ✨ Delete `MonthSwitchSignOff` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
   """

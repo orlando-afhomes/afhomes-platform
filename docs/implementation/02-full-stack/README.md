@@ -11,7 +11,7 @@ This is the entry point for work from localhost through production. The local fu
 | 02 | [Staging](02-staging/README.md) | An online database pilot followed by a hosted release rehearsal |
 | 03 | [Production](03-production/README.md) | Approved imports, one launch for all approved modules, and maintenance instructions |
 
-[Staging v1.0](02-staging/v1.0/README.md) connects the local app to the online staging database. [Staging v2.0](02-staging/v2.0/README.md) adds online hosting and private file storage after v1.0 sign-off and approval for billing and deployment.
+[Staging v1.0](02-staging/v1.0/README.md) starts with the online staging database, then verifies a Vercel pilot with private Supabase Storage. [Staging v2.0](02-staging/v2.0/README.md) rehearses Firebase App Hosting and private Cloud Storage for Firebase after v1.0 sign-off and approval for billing and deployment.
 
 The [delivery plan](delivery-plan.md) holds the detailed steps still to build after the verified localhost pilot, with the rules every step follows, the open owner decisions, and the approvals each step needs. The [full-stack phase plan](full-stack-phase-plan.md) gives the branch model, the seed modes and the phase-by-phase order from the frozen prototype to the no-mock application.
 
@@ -22,8 +22,8 @@ The [delivery plan](delivery-plan.md) holds the detailed steps still to build af
 | App and API | Existing Next.js App Router app and Node.js. Zod validation and thin `/api/v1` Route Handlers when authorized. | Same application and API using a test Firebase project. | Same application and API using the company production project. |
 | Database | Firebase SQL Connect Emulator with its integrated local database. | SQL Connect and Cloud SQL for PostgreSQL. Start on the Spark trial once the pilot is ready. | SQL Connect and Cloud SQL for PostgreSQL on Blaze. |
 | Sign-in and access | Firebase Auth Emulator and synthetic staff identities. | Firebase Auth with test accounts and dedicated server identity. | Firebase Auth with approved staff accounts and dedicated server identity. |
-| Files | Firebase Storage Emulator with sample documents. | Private Firebase Storage in v2.0 after billing approval. | Private Cloud Storage for Firebase. |
-| Hosting | Local Next.js server. | Local Next.js in v1.0. Firebase App Hosting in v2.0 after approval. Cloud Run is the fallback in the same Google project. | Firebase App Hosting if it passes staging. Use the verified Cloud Run setup otherwise. |
+| Files | Firebase Storage Emulator with sample documents. | Private Supabase Storage for sample files in v1.0. Private Firebase Storage in v2.0 after billing approval. | Private Cloud Storage for Firebase. |
+| Hosting | Local Next.js server. | Local Next.js followed by an approved Vercel preview in v1.0. Firebase App Hosting in v2.0 after approval. Cloud Run is the fallback in the same Google project. | Firebase App Hosting if it passes staging. Use the verified Cloud Run setup otherwise. |
 
 [Firebase Emulator Suite](https://firebase.google.com/docs/emulator-suite) · [SQL Connect pricing and trial](https://firebase.google.com/docs/sql-connect/pricing) · [App Hosting support schedule](https://firebase.google.com/docs/app-hosting/frameworks-tooling)
 

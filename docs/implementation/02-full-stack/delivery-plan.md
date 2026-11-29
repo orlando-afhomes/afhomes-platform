@@ -184,7 +184,7 @@ After group 8, follow [guide 06](01-localhost/06-local-verification.md) and add:
 
 Needs owner approval for project setup, trial provisioning, billing and deployment. Use synthetic data only.
 
-1. **[Staging v1.0](02-staging/v1.0/README.md).** Run Next.js locally against staging Firebase Auth and SQL Connect with sample data. Verify role scope, the version guard under concurrent requests, transaction rollback, paging, unique-index retries, and duplicate-request handling. Record the results and obtain owner sign-off.
+1. **[Staging v1.0](02-staging/v1.0/README.md).** Run Next.js locally against staging Firebase Auth and SQL Connect with sample data. Verify role scope, the version guard under concurrent requests, transaction rollback, paging, unique-index retries, and duplicate-request handling. After owner approval, verify the hosted Vercel pilot on an eligible plan and private Supabase Storage with sample files. Record the results and obtain owner sign-off.
 2. **[Staging v2.0](02-staging/v2.0/README.md).** After v1.0 sign-off and billing and deployment approval, rehearse Firebase App Hosting with private Firebase Storage, with Cloud Run as the fallback. Verify the full workflows, sample imports, recovery, and rollback before staging sign-off. Region, domain, sizing, and cost require owner decisions.
 
 ## 8. Production plan ([production guides](03-production/README.md))

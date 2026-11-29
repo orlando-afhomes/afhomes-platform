@@ -51,6 +51,7 @@ describe.skipIf(!up)("audit read and reconciliation end to end (emulators)", () 
     await db.dbWrite(`mutation($p: String!) { reconciliationEntry_deleteMany(where: { period: { eq: $p } }) }`, { p: month }).catch(() => undefined);
     await db.dbWrite(`mutation($m: String!) { monthSwitchSignOff_deleteMany(where: { month: { eq: $m } }) }`, { m: month }).catch(() => undefined);
     await db.dbWrite(`mutation($m: String!) { closedMonth_deleteMany(where: { month: { eq: $m } }) }`, { m: month }).catch(() => undefined);
+    await db.dbWrite(`mutation($m: String!) { monthLock_deleteMany(where: { month: { eq: $m } }) }`, { m: month }).catch(() => undefined);
     for (const id of reviewIds) await db.dbWrite(`mutation($id: UUID!) { allowanceReview_delete(id: $id) }`, { id }).catch(() => undefined);
     await db.dbWrite(`mutation($e: String!) { auditEvent_deleteMany(where: { entityId: { eq: $e } }) }`, { e: marker }).catch(() => undefined);
     for (const id of entryIds) await db.dbWrite(`mutation($e: String!) { auditEvent_deleteMany(where: { entityId: { eq: $e } }) }`, { e: id }).catch(() => undefined);

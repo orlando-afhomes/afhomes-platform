@@ -1,0 +1,9 @@
+{
+  "dataconnect": {
+    "source": "dataconnect-staging"
+  },
+  "emulators": {
+    "singleProjectMode": true,
+    "dataconnect": { "port": 9499 }
+  }
+}

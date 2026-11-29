@@ -77,6 +77,7 @@ describe.skipIf(!up)("finance receipt decisions and closed months (emulators)", 
       await db.dbWrite(`mutation($id: UUID!) { contract_delete(id: $id) }`, { id: contractId }).catch(() => undefined);
     }
     if (closedMonthCreated) await db.dbWrite(`mutation { closedMonth_deleteMany(where: { month: { eq: "2026-08" } }) }`).catch(() => undefined);
+    if (closedMonthCreated) await db.dbWrite(`mutation { monthLock_deleteMany(where: { month: { eq: "2026-08" } }) }`).catch(() => undefined);
   });
 
   it("returns, resubmits, rejects and verifies a receipt", async () => {

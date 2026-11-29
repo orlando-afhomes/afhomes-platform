@@ -22,7 +22,7 @@ import { contractColumns, loadContract, loadContractsOfCustomer, loadCustomer, l
 import { loadPaymentSchemes, loadProducts } from "@/server/repositories/catalog";
 import { conflict, invalid, newId, notFound, nowIso, today, transact, type AuditSpec } from "@/server/services/common";
 import { ApiError } from "@/server/api/errors";
-import { applyCommissionTriggerFx, commissionEffects, issueVipNumberFx, loadSaleCommissionState, vipIssuance } from "@/server/services/commissions";
+import { applyCommissionTriggerFx, commissionEffects, isVipNumberTaken, issueVipNumberFx, loadMonthVipNumbers, loadSaleCommissionState, vipIssuance } from "@/server/services/commissions";
 import { ensureMembershipFx } from "@/server/services/membership";
 import { isFullySettled } from "@/modules/finance/rules";
 
@@ -472,6 +472,17 @@ export async function resolvePaymentCode(actor: Actor, id: string, approvalRefer
  * already gone: approved sale, signed agreement, verified first scheduled payment and approved rates (F6).
  */
 export async function recordSignedAgreement(actor: Actor, id: string): Promise<Contract> {
+  // Another contract can take this month's next VIP sequence between the scan and the write: scan again, take the following one.
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await recordSignedAgreementOnce(actor, id);
+    } catch (error) {
+      if (!isVipNumberTaken(error) || attempt >= 2) throw error;
+    }
+  }
+}
+
+async function recordSignedAgreementOnce(actor: Actor, id: string): Promise<Contract> {
   requireOperation(actor, "contracts.approve");
   const { contract, version } = await visibleContract(actor, id);
   if (contract.vipNumber) return contract;
@@ -497,9 +508,9 @@ export async function recordSignedAgreement(actor: Actor, id: string): Promise<C
   if (!contract.vipNumber) {
     const [rateSettings, issued] = await Promise.all([
       loadCommissionRateSettings(),
-      listAll<{ vipNumber: string | null }>("contracts", "vipNumber"),
+      loadMonthVipNumbers(),
     ]);
-    const issuance = vipIssuance(contract, sale.sale, payments, rateSettings, issued.map((row) => row.vipNumber ?? "").filter(Boolean));
+    const issuance = vipIssuance(contract, sale.sale, payments, rateSettings, issued);
     if (issuance && "vipNumber" in issuance) {
       contract.vipNumber = issuance.vipNumber;
       contract.raNumber ??= issuance.vipNumber;

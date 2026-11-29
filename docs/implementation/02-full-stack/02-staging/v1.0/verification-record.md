@@ -7,7 +7,8 @@ This record lists what was tested, on which revision, with what result, and what
 ## Tested revision
 
 - Branch `full-stack`, base commit `ad3c48b3f72e97f47858d48b9aa945710b540ed7`.
-- **Tested commit: not committed yet.** The tested code is the base commit plus uncommitted changes (27 changed files in `src`, `scripts`, `dataconnect`, `dataconnect-staging`, `package.json` and the Firebase configuration files). Working-tree fingerprint: `ea5bbaa4081f8881` (first 16 characters of a SHA-256 over `git diff HEAD` plus the untracked files in those paths, taken on 2026-11-29 after the last change). After the owner commits the reviewed changes, add the commit ID here, and test again if the code changed.
+- **Tested commit: `08f7b976ecd26f00f603c00b1fce8bc852342730`** ("feat: add staging environment and concurrency tests", branch `full-stack`, 2026-11-29 17:40 +08:00). The checks ran on the working tree before it was committed. After the commit, `git diff HEAD` over `src`, `scripts`, `dataconnect/schema`, `dataconnect/connector`, `dataconnect-staging`, `package.json` and the Firebase configuration files is empty and no file in those paths is untracked, so the tested code is the committed code. The working-tree fingerprint taken at test time was `ea5bbaa4081f8881` (first 16 characters of a SHA-256 over `git diff HEAD` against the base commit plus the untracked files in those paths; it identifies the tree that was tested and cannot be recomputed from the commit alone).
+- The commit also contains `staging-dev.log`, a 20-line local server log. It held no keys or tokens when checked earlier; consider removing it from the repository.
 - The app ran from this working copy on the tester's computer (`npm run dev:staging`, with the fault flag only for the forced-failure check) against hosted Firebase Auth and SQL Connect. No hosted copy of the app was tested.
 
 ## Environment
@@ -52,9 +53,8 @@ The [v1.0 guide](README.md) now has five steps: the project and database, staff 
 - **Not met (step 4): v1.0 is not ready for sign-off.** Hosting the pilot on Vercel, the browser walkthrough on the hosted preview, and the private Supabase file upload, download and denied-access checks have not been done. They need the owner's approval for hosting, billing and external access first.
 - **To confirm with the owner before step 4:** `AGENTS.md` section 3 lists private Cloud Storage for Firebase for file storage and Vercel for the authorized demo only; it does not mention Supabase Storage. The v1.0 guide asks for Supabase Storage. Confirm this is intended, and update `AGENTS.md` or the guide so they agree.
 - **For the owner now:**
-  - Commit the reviewed changes, then add the commit ID above. The tested code is not committed.
   - Decide whether the closed test months on staging are acceptable or should be cleared by a reseed.
 - **Open findings to review before opening the hosted v1.0 preview** (see `docs/review/implementation-review.md`): sale status changes without a concurrency guard; guarded updates without a row-count check; contract cancellation ignoring an existing membership; unscoped referral lookup; no rate limiting on the public endpoints; no security headers. The public endpoints and security headers matter most once a hosted copy of the app is opened to anyone.
 - **Separate checks:** Firebase App Hosting and private Cloud Storage for Firebase belong to v2.0. Load testing has not been performed. The staging seed and the forced-failure hook are test tools and must not be used outside `afhomes-staging`.
 
-Recommendation: do not sign off v1.0 yet. Steps 1 to 3 have passing evidence. Record the hosted preview and private storage results and the committed revision before requesting sign-off. The sign-off is the owner's decision.
+Recommendation: do not sign off v1.0 yet. Steps 1 to 3 have passing evidence. Record the hosted preview and private storage results (step 4) before requesting sign-off. The sign-off is the owner's decision.

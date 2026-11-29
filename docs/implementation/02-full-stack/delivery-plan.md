@@ -184,13 +184,8 @@ After group 8, follow [guide 06](01-localhost/06-local-verification.md) and add:
 
 Needs owner approval for project setup, trial provisioning, billing and deployment. Use synthetic data only.
 
-1. **Prototype demo (optional).** Vercel preview in mock mode (default). No backend.
-2. **Project and database trial.** New test-only Firebase project; Spark trial; deploy the schema from `dataconnect/`; seed.
-3. **Hosted proofs.** Re-run the Step C checks on real hosted PostgreSQL: the version guard under real concurrency, `@check` rollback, `@transaction` behavior, the 100-row list cap and paging, unique-index retries, idempotency under simultaneous requests. If any guarantee cannot be shown, raise an architecture decision (the open check in the [decision register](../decisions-and-gaps.md)).
-4. **Auth.** Real Firebase Auth with test accounts, session cookie settings (secure, same-site), authorized domains, MFA for privileged roles if decided, password reset email delivery.
-5. **Storage.** Private Cloud Storage bucket, server-only access, upload limits, the download checks from Step D.
-6. **Hosting.** Firebase App Hosting for the current Next.js build; Cloud Run in the same project is the fallback. Verify cookies, `proxy.ts`, route handlers, environment variables and cold start. Region, domain, sizing and cost need owner decisions.
-7. **Release rehearsal.** Deploy the full approved scope, run an import rehearsal with a sanitized set, test backup and restore, and write the sign-off.
+1. **[Staging v1.0](02-staging/v1.0/README.md).** Run Next.js locally against staging Firebase Auth and SQL Connect with sample data. Verify role scope, the version guard under concurrent requests, transaction rollback, paging, unique-index retries, and duplicate-request handling. Record the results and obtain owner sign-off.
+2. **[Staging v2.0](02-staging/v2.0/README.md).** After v1.0 sign-off and billing and deployment approval, rehearse Firebase App Hosting with private Firebase Storage, with Cloud Run as the fallback. Verify the full workflows, sample imports, recovery, and rollback before staging sign-off. Region, domain, sizing, and cost require owner decisions.
 
 ## 8. Production plan ([production guides](03-production/README.md))
 

@@ -1,6 +1,6 @@
 # 05 · Staging Release Rehearsal and Sign-Off
 
-[Staging index](README.md) · Previous: [Hosting and deployment](04-hosting-and-deployment.md) · Next environment: [Production](../03-production/README.md)
+[Staging v2.0](v2.0/README.md) · Previous: [Hosting and deployment](04-hosting-and-deployment.md) · Next environment: [Production](../03-production/README.md)
 
 ## Start when
 

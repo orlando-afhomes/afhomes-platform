@@ -40,6 +40,16 @@ Configure platform networking and ingress so staging is limited to approved test
 
 [Cloud Run secret configuration](https://docs.cloud.google.com/run/docs/configuring/services/secrets) · [Firebase Auth server sessions](https://firebase.google.com/docs/auth/admin/manage-cookies) · [Security guide](security.md)
 
+### Help Center links
+
+The public Help Center at `/help` uses three separate settings:
+
+- `NEXT_PUBLIC_HELP_CENTER_FORM_URL` is the published Google Form responders open. It is public by design; an invalid or missing value shows the official `/contact` link instead of **Submit a Ticket**.
+- `HELP_CENTER_REVIEW_URL` is the private Google Forms Responses tab. Keep it server-only; never give it a `NEXT_PUBLIC_` name.
+- `HELP_CENTER_REVIEWER_ACCOUNT_ID` is the AFHomes user account ID allowed to open that review link. The account must also hold an active Super Administrator role.
+
+Only `https://docs.google.com/forms/...` and `https://forms.gle/...` links are accepted. The review link is not included in page code or the session response; `/api/v1/help/review` re-checks the signed-in account and role on every open. Google Forms holds the tickets, so the application stores no ticket records. Creating the forms, enabling response notifications, disabling the public response summary, and approving production use remain owner actions.
+
 ## 5. Schema releases, imports, and storage
 
 Deploy reviewed SQL Connect schema and connector revisions. Check constraints, index changes, and application/schema compatibility with staged records before applying a production change. Keep schema and business-data changes explicit and independently authorized. App deployment must not trigger a destructive migration.

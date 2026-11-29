@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown, LogOut, Menu as MenuIcon, User } from "lucide-react";
+import { ChevronDown, ClipboardList, ExternalLink, LifeBuoy, LogOut, Menu as MenuIcon, User } from "lucide-react";
 import { AdminBrand } from "./admin-brand";
 import { AdminMobileNav } from "./admin-mobile-nav";
 import { NotificationsMenu } from "./notifications-menu";
 import { useLogout } from "../use-logout";
 import { useAdminUser } from "../use-admin-user";
+import { useAccessSnapshot } from "@/data/access-snapshot";
 import { Avatar, AvatarFallback } from "@/shared/ui/avatar";
 import { Button } from "@/shared/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
@@ -27,6 +28,7 @@ export function AdminHeader({
   onCollapse: (value: boolean) => void;
 }) {
   const user = useAdminUser();
+  const access = useAccessSnapshot();
   const { logout, dialog } = useLogout();
   const now = new Date();
   // Mock identity labels read "Name · Role"; the greeting uses the name only.
@@ -81,6 +83,19 @@ export function AdminHeader({
             <DropdownMenuItem render={<Link href="/admin/account" />} className="tw:min-h-11 tw:sm:min-h-8">
               <User aria-hidden="true" /> My Account
             </DropdownMenuItem>
+            <DropdownMenuItem render={<Link href="/help" />} className="tw:min-h-11 tw:sm:min-h-8">
+              <LifeBuoy aria-hidden="true" /> Help Center
+            </DropdownMenuItem>
+            {access.helpReview ? (
+              <DropdownMenuItem
+                render={<a href="/api/v1/help/review" target="_blank" rel="noopener noreferrer" />}
+                className="tw:min-h-11 tw:sm:min-h-8"
+              >
+                <ClipboardList aria-hidden="true" /> Review Tickets
+                <span className="tw:sr-only"> (opens in a new tab)</span>
+                <ExternalLink aria-hidden="true" className="tw:ml-auto tw:size-3.5 tw:text-muted-foreground" />
+              </DropdownMenuItem>
+            ) : null}
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onClick={logout} className="tw:min-h-11 tw:sm:min-h-8">
               <LogOut aria-hidden="true" /> Log Out

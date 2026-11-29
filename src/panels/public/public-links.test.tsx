@@ -58,6 +58,20 @@ describe("public sign-in and verification links", () => {
     expect(await screen.findByRole("link", { name: /Verify Accreditation/ })).toHaveAttribute("href", "/verify");
   });
 
+  it("links the Help Center from Explore and from the footer", async () => {
+    const user = userEvent.setup();
+    const header = render(<PublicHeader />);
+    await user.click(header.container.querySelector(".site-header__dropdown-button--explore") as HTMLElement);
+    const helpLinks = await screen.findAllByRole("link", { name: /Help Center/ });
+    expect(helpLinks.length).toBeGreaterThan(0);
+    for (const link of helpLinks) expect(link).toHaveAttribute("href", "/help");
+    header.unmount();
+
+    const footer = render(<PublicFooter />);
+    expect(footer.container.querySelector('.site-footer a[href="/help"]')).toHaveTextContent("Help Center");
+    expect(routeExists("/help")).toBe(true);
+  });
+
   it("limits the footer staff-only note to the Staff Login and Sales Sign-In links", () => {
     const { container } = render(<PublicFooter />);
     const note = container.querySelector(".site-footer__access-note");

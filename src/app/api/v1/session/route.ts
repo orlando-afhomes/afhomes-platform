@@ -9,6 +9,7 @@ import { getGrantedModuleIds, getGrantedOperations } from "@/modules/identity/pe
 import { RECENT_SIGN_IN_SECONDS, SESSION_COOKIE, SESSION_MAX_AGE_SECONDS } from "@/server/auth/session-constants";
 import { recordAudit } from "@/server/audit";
 import { getAdminApp } from "@/server/firebase-admin";
+import { canReviewHelpTickets } from "@/server/help-center";
 
 const SignInBody = z.object({
   idToken: z.string().min(20).max(8000),
@@ -37,6 +38,8 @@ function sessionBody(actor: Actor) {
     identity: actor.identity,
     modules: [...getGrantedModuleIds(actor.identity)],
     operations: [...getGrantedOperations(actor.identity)],
+    // Presentation flag only; the review route re-checks the account and role on every open.
+    helpReview: canReviewHelpTickets(actor),
   };
 }
 

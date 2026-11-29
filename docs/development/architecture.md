@@ -262,7 +262,7 @@ The staff Redemption prototype was retired on 2026-11-26 (doc 10 amendment); liv
 
 ## 24. Files and Media
 
-Use Cloud Storage for Firebase in production for documents and files. Store metadata and authorized parent-record links in PostgreSQL. Validate file type, size, access, private downloads, recovery, retention, and audit. Use the Storage Emulator locally and follow the [staging guide](../implementation/02-full-stack/02-staging/03-backend-api-and-file-storage.md) for the optional private sample bucket.
+Use Cloud Storage for Firebase in production for documents and files. Store metadata and authorized parent-record links in PostgreSQL. Validate file type, size, access, private downloads, recovery, retention, and audit. Use the Storage Emulator locally and follow the [staging guide](../implementation/02-full-stack/02-staging/03-backend-api-and-file-storage.md) for the staging sequence and its private file verification.
 
 ---
 

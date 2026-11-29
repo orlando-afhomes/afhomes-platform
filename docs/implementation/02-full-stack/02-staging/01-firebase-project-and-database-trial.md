@@ -1,6 +1,6 @@
 # 01 · Staging Project and Database Trial
 
-[Staging index](README.md) · Previous: [Optional prototype demo](00-vercel-prototype-demo.md) · Next: [Staff access and credentials](02-staff-access-and-server-credentials.md)
+[Staging v1.0](v1.0/README.md) · Next: [Staff access and credentials](02-staff-access-and-server-credentials.md)
 
 ## Start when
 

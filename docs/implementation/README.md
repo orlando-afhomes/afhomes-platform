@@ -11,6 +11,10 @@ Index of the implementation records, organized by phase. It does not authorize a
 
 Shared record: [`decisions-and-gaps.md`](decisions-and-gaps.md), the decision register for all phases.
 
+## Feature plans
+
+- [AFHomes Help Center](help-center.md) — public and Staff Panel ticket submission through Google Forms, with private review for Orlando Dela Cruz.
+
 ## Folder rules
 
 1. Top level folders are phases, numbered `NN-name/`. A future phase, such as a customer portal or a mobile app, becomes the next numbered folder only when the owner authorizes it. Do not create empty phase folders in advance.

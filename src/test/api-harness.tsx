@@ -20,18 +20,26 @@ export function identityById(id: string): DevIdentity {
   return identity;
 }
 
+/** Optional session capabilities a test can turn on. */
+export type SessionOptions = { helpReview?: boolean };
+
 /** The /api/v1/session body for an identity, with the grants the server would answer. */
-export function sessionBody(identityId: string) {
+export function sessionBody(identityId: string, options: SessionOptions = {}) {
   const identity = identityById(identityId);
-  return { identity, modules: [...getGrantedModuleIds(identity)], operations: [...getGrantedOperations(identity)] };
+  return {
+    identity,
+    modules: [...getGrantedModuleIds(identity)],
+    operations: [...getGrantedOperations(identity)],
+    helpReview: options.helpReview === true,
+  };
 }
 
 /**
  * Installs a fetch stub for the API: the session route answers with the identity's grants,
  * handled routes answer from `handler`, and everything else answers an empty page.
  */
-export function stubApi(identityId: string, handler?: ApiHandler) {
-  const session = sessionBody(identityId);
+export function stubApi(identityId: string, handler?: ApiHandler, options: SessionOptions = {}) {
+  const session = sessionBody(identityId, options);
   const fetchMock = vi.fn(async (input?: RequestInfo | URL, init?: RequestInit) => {
     const raw = typeof input === "string"
       ? input
@@ -59,7 +67,7 @@ export function ApiWrapper({ children }: { children: ReactNode; identityId?: str
 }
 
 /** Renders under the real session provider with the API stubbed for `identityId`. */
-export function renderWithApi(ui: ReactNode, identityId = "dev-admin", handler?: ApiHandler): RenderResult {
-  stubApi(identityId, handler);
+export function renderWithApi(ui: ReactNode, identityId = "dev-admin", handler?: ApiHandler, options: SessionOptions = {}): RenderResult {
+  stubApi(identityId, handler, options);
   return render(<ApiWrapper identityId={identityId}>{ui}</ApiWrapper>);
 }

@@ -18,6 +18,7 @@ const NAV_ITEMS: SiteNavItem[] = [
       { ...MAIN_NAV[4], description: "Answers to common questions" }, // FAQ
       { ...MAIN_NAV[5], description: "News and stories from AFhomes" }, // Blog
       { ...MAIN_NAV[7], description: "Promo Points offers and rewards" }, // Offers
+      { href: "/help", label: "Help Center", description: "Get help with the website or Staff Panel" },
       { href: "/verify", label: "Verify Accreditation", description: "Check a seller's accreditation by AA number" },
     ],
   },

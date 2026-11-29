@@ -70,7 +70,7 @@ Distinguish Implemented (authorized technical work exists), Verified (required t
 | Technical phase | Environment guide | What carries forward |
 | --- | --- | --- |
 | 0 Documentation | [Stack alignment](../implementation/02-full-stack/00-documentation-transition.md) | Agreed architecture and working documentation |
-| 1 Frontend foundation | [Prototype checklist](../implementation/README.md) and [optional Vercel preview](../implementation/02-full-stack/02-staging/00-vercel-prototype-demo.md) | Working sample-data build |
+| 1 Frontend foundation | [Prototype checklist](../implementation/README.md) | Working sample-data build |
 | 2 Database foundation | [Localhost database](../implementation/02-full-stack/01-localhost/01-database-and-emulators.md) | Schema, typed connector, and reproducible test data |
 | 3 Backend foundation | [Localhost backend and API](../implementation/02-full-stack/01-localhost/README.md) | Auth, authorization, audit, and first integrated workflow |
 | 4 Business modules | [Module order](../implementation/02-full-stack/01-localhost/05-approved-business-modules.md) | All approved business operations and tests |

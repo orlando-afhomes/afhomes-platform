@@ -19,8 +19,8 @@ export function useAccessSnapshot() {
     queryKey: [...ACCESS_QUERY_KEY, identity.id, identity.status, identity.roles, identity.roleAssignments ?? null],
     queryFn: async ({ signal }) => {
       // The server session already answers with the grant tables it enforces.
-      const session = await apiFetch<{ modules: AdminModuleId[]; operations: AdminOperation[] }>("/session", { signal });
-      return { modules: session.modules, operations: session.operations, genealogyIds: [] as string[] };
+      const session = await apiFetch<{ modules: AdminModuleId[]; operations: AdminOperation[]; helpReview?: boolean }>("/session", { signal });
+      return { modules: session.modules, operations: session.operations, genealogyIds: [] as string[], helpReview: session.helpReview === true };
     },
     retry: false,
     gcTime: 0,
@@ -32,6 +32,7 @@ export function useAccessSnapshot() {
     modules: ready && query.data ? new Set(query.data.modules) : EMPTY_MODULES,
     operations: ready && query.data ? new Set(query.data.operations) : EMPTY_OPERATIONS,
     genealogyIds: ready && query.data ? new Set(query.data.genealogyIds) : EMPTY_IDS,
+    helpReview: ready && query.data ? query.data.helpReview : false,
   }), [ready, query.data]);
   return { ...query, ready, ...access };
 }

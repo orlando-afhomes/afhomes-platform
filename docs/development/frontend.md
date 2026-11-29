@@ -2,7 +2,7 @@
 
 > Authoritative frontend architecture and design specification for the AFHomes Platform.
 > Read `docs/development/architecture.md` for system architecture and `docs/business-rules/` (01–14) for authoritative business behavior.
-> This document is the frontend design reference. The prototype in `src/` implements much of it on typed in-memory mock data; where this document and the code differ, trust the code and `AGENTS.md` section 8.
+> This document is the frontend design reference. The local full-stack build implements much of it against the Firebase emulators and `/api/v1`; where this document and the code differ, trust the code and `AGENTS.md` section 8.
 
 ---
 
@@ -25,12 +25,12 @@ It is specific to AFHomes, not a generic React guide.
 | Styling | Tailwind CSS 4 utilities plus namespaced regular CSS per feature |
 | Additional styling | None (no CSS Modules, no new project-authored CSS-in-JS) |
 | UI foundation | shadcn/ui on Base UI primitives; TanStack Table; Lucide (Ant Design was removed in commit 22c9b4f; see `AGENTS.md` section 8) |
-| Validation | Zod (approved; not yet used in `src/`) |
+| Validation | Zod for `/api/v1` contracts and shared schemas; form migration pending |
 | Client asynchronous state | TanStack Query |
 | Local UI state | React state/hooks |
-| Data access | Typed repository and API adapter interfaces |
-| Frontend development | Frontend-first using mock data |
-| Mock storage | Centralized browser-scoped in-memory store |
+| Data access | Typed repository and HTTP API adapter interfaces |
+| Frontend development | Full-stack against `/api/v1`; the frozen prototype branch keeps the frontend-first history |
+| Local data | SQL Connect Emulator through `/api/v1` |
 | REST integration | `/api/v1` |
 | Backend | Server-side services within the Next.js application |
 | Production database | PostgreSQL through server-side Firebase SQL Connect |
@@ -40,13 +40,13 @@ It is specific to AFHomes, not a generic React guide.
 
 Next.js App Router is the approved target frontend framework. The repository's current implementation status must be verified separately; absence of installed application code does not change the approved decision.
 
-Zod is the selected validation approach (installed, not yet used in `src/`; current validation is hand-written, for example `src/modules/customers/field-validation.ts`), subject to normal dependency compatibility verification. Do not introduce a different validation framework without authorization.
+Zod is the selected validation approach and validates the `/api/v1` contracts and shared schemas; form validation remains hand-written, for example `src/modules/customers/field-validation.ts`. Do not introduce a different validation framework without authorization.
 
 ---
 
 ## 3. Current Repository Status
 
-The repository contains a working Next.js frontend with typed in-memory mock data. Every screen now uses the shadcn/ui on Base UI foundation (`src/shared/ui/`); Ant Design was removed in commit 22c9b4f (`AGENTS.md` section 8). Verify versions in `package.json`.
+The repository contains the local full-stack build: a Next.js frontend, `/api/v1` and the Firebase emulators. Every screen uses the shadcn/ui on Base UI foundation (`src/shared/ui/`); Ant Design was removed in commit 22c9b4f (`AGENTS.md` section 8). Verify versions in `package.json`.
 
 ---
 
@@ -56,7 +56,7 @@ The repository contains a working Next.js frontend with typed in-memory mock dat
 2. Feature-based organization over route-file bloat.
 3. Shared domain contracts; no duplicated business logic.
 4. Typed interfaces throughout.
-5. Centralized mock data during frontend-first development.
+5. Typed HTTP repositories and `/api/v1`; no browser-memory business data.
 6. Backend authorization is authoritative; UI visibility is not security.
 7. Repository adapters isolate data access.
 8. Panel-scoped design identities.
@@ -249,7 +249,7 @@ Route files thin; compose feature pages. Route groups organize layouts. Avoid co
 
 ## 21. State Management
 
-Three types: local UI state (React state/hooks), asynchronous data state (TanStack Query), canonical business data (centralized mock store during dev; authenticated backend API + persistent data in production). TanStack Query caches are not permanent source of financial/membership truth. Do not store important server business records only in local React state.
+Three types: local UI state (React state/hooks), asynchronous data state (TanStack Query), canonical business data (authenticated backend API and persistent data; local emulators in development). TanStack Query caches are not permanent source of financial/membership truth. Do not store important server business records only in local React state.
 
 ---
 
@@ -259,47 +259,47 @@ Query key organization, feature-specific hooks, typed results, mutation handling
 
 ---
 
-## 23. Centralized Mock Data Architecture
+## 23. Local Data Architecture
 
-One centralized, browser-scoped, in-memory mock business data store. Rules: synthetic seed records only; no real customer info; no localStorage/IndexedDB persistence; reset to initial synthetic seed state on full browser refresh; use repository adapters; components do not directly mutate seed arrays; consistent identifiers across related records.
+The local full-stack build uses HTTP repositories under `src/data/http/` that call `/api/v1`; the server persists through the SQL Connect Emulator. The browser-memory mock store was removed in F9. Rules: synthetic seed records only; no real customer info; use `db:seed:fixtures` for test records; use repository adapters; components never mutate the database directly; consistent identifiers across related records.
 
 ### 23.1 Next.js runtime boundary
 
-A module-level store in server runtime is not equivalent to browser-scoped mock store. Do not use a mutable server singleton that could share mock user data across HTTP requests/sessions. Document isolation-safe browser-scoped development approach consistent with App Router. Do not claim server module state automatically resets on browser refresh.
+Server data access stays in `src/server/`; do not create mutable server singletons that share business records across requests. Use the typed repositories and SQL Connect operations. TanStack Query caches are not the source of truth.
 
 ### 23.2 Synthetic data relationships
 
-Mock data supports realistic relationships among staff/roles, Sales Network, genealogy, accreditations, customers, VIP products, contracts, sales, finance records, commissions, memberships, Stay Points, audit events.
+The fixture seed supports realistic relationships among staff/roles, Sales Network, genealogy, accreditations, customers, VIP products, contracts, sales, finance records, commissions, memberships, Stay Points and audit events.
 
-### 23.3 Demo identity switching
+### 23.3 Development identities
 
-Support simulated authorized users: Super Admin, Admin, Finance, Staff, SVD, SSM, SM, OST. Role switching is development-only; never exposed as production impersonation. Changing identities invalidates permission-sensitive caches.
+The local seed creates synthetic Firebase Auth identities for Super Admin, Admin, Finance, Staff, SVD, SSM, SM and OST. They are development fixtures, never production impersonation. Changing identity invalidates permission-sensitive caches.
 
-### 23.4 Mock data service behavior
+### 23.4 Repository and service behavior
 
-Mock repository supports CRUD simulations where authorized, filtering, search, pagination, related-record lookup, simulated async operations, validation outcomes, domain state transitions, error scenarios, permission-aware results, audit simulations. Mock store must follow same domain contracts as intended backend; not an independent business-rule authority.
+HTTP repositories support authorized CRUD, filtering, search, pagination, related-record lookup, validation outcomes, domain state transitions, error scenarios, permission-aware results and audit events. The server enforces the same domain contracts; the client is not a business-rule authority.
 
 ---
 
 ## 24. Repository Contracts and API Adapters
 
-Frontend communicates through typed data access contracts. Document repository interfaces, mock adapters, HTTP API adapters, typed inputs/outputs, domain service interfaces, error handling, cache integration.
+Frontend communicates through typed data access contracts. Document repository interfaces, HTTP API adapters, typed inputs/outputs, domain service interfaces, error handling, cache integration.
 
-Mock data flow: Feature UI → Frontend Hook/Application Interface → Repository Contract → Mock Adapter → Centralized In-Memory Mock Store.
+Local data flow: Feature UI → Frontend Hook/Application Interface → Repository Contract → HTTP Adapter → `/api/v1` → verified Firebase session → AFHomes authorization → domain service → server-side SQL Connect repository → SQL Connect Emulator.
 
 Production API flow: feature UI → frontend hook and HTTP adapter → REST `/api/v1` → verified Firebase session → AFHomes authorization → domain service → server-side SQL Connect repository → PostgreSQL.
 
 Frontend components use the AFHomes API to access protected business records.
 
-### Mock-to-real migration
+### Adapter migration
 
-Preserve stable interfaces when replacing mock adapters with live API adapters. Avoid rewriting every component, recreating business rules in hooks, duplicate source-of-truth stores, inconsistent identifiers, incompatible error handling, stale permission-sensitive caches.
+Preserve stable interfaces when replacing adapters. Avoid rewriting every component, recreating business rules in hooks, duplicate source-of-truth stores, inconsistent identifiers, incompatible error handling, stale permission-sensitive caches.
 
 ---
 
 ## 25. Type Safety and Validation
 
-TypeScript throughout frontend. Domain types from shared contracts; avoid conflicting versions per feature. Zod for forms, input constraints, shared API payloads, client-side validation, type inference, data boundary validation. Client validation improves UX; server validation authoritative. Do not allow valid frontend form to bypass backend eligibility checks.
+TypeScript throughout frontend. Domain types from shared contracts; avoid conflicting versions per feature. Zod for shared API payloads and future form contracts; current form validation is hand-written. Client validation improves UX; server validation authoritative. Do not allow a valid frontend form to bypass backend eligibility checks.
 
 Do not make frontend-calculated financial values authoritative. UI may display provisional amounts, calculated previews, pending summaries. Authoritative payment, commission, activation, points outcomes follow backend business rules.
 
@@ -411,7 +411,7 @@ Frontend consumes versioned API `/api/v1`. Document integration architecture for
 
 ### 39.1 Integration migration
 
-Use mock adapters for the prototype. Integrate real API adapters in the approved module sequence while keeping feature interfaces stable. Privileged Firebase and SQL Connect code belongs on the server.
+Use the HTTP adapters and the local emulators. Integrate hosted adapters in the approved environment sequence while keeping feature interfaces stable. Privileged Firebase and SQL Connect code belongs on the server.
 
 ### 39.2 Secure server integration
 
@@ -435,13 +435,13 @@ Department edit/save/cancel, staff edit/save/cancel, search, filter, sort, and d
 
 Department create/edit, staff create/edit, search/filter/sort, employee counts, and profile view are implemented. Department Head assignment and staff employment-status editing were removed because canonical eligibility/policy is undefined. Department active/archived status is supported. Tests: 5 department + 5 staff repo tests + 4 RTL interaction tests.
 
-Organization Management is implemented at `/admin/organization` with departments and staff tabs. Departments support create/edit, search, filter, sort, and employee counts. Staff supports create/edit, search, filter, sort, and profile view. Repositories enforce authorization (super_admin/admin/hr). Tests: 5 department + 5 staff repository tests. No backend/DB/auth.
+Organization Management is implemented at `/admin/organization` with departments and staff tabs. Departments support create/edit, search, filter, sort, and employee counts. Staff supports create/edit, search, filter, sort, and profile view. Repositories enforce authorization (super_admin/admin/hr). Tests: 5 department + 5 staff repository tests. That phase had no backend/DB/auth; the current local build includes them.
 
 ## 40.7 Account Management (Frontend)
 
-Account status transitions are enforced in `MockAccountRepository` via `ACCOUNT_STATUS_TRANSITIONS`. Protected Super Administrator accounts cannot be modified by non-super-admin actors. Super Administrator role assignment/revocation is restricted to super-admin actors. Dashboard KPI cards remain gated by module grants. (R3 corrections applied.)
+Account status transitions are enforced in the organization service via `ACCOUNT_STATUS_TRANSITIONS`. Protected Super Administrator accounts cannot be modified by non-super-admin actors. Super Administrator role assignment/revocation is restricted to super-admin actors. Dashboard KPI cards remain gated by module grants. (R3 corrections applied.)
 
-Account Management is part of **Staff & Access** at `/admin/organization/staff` (`/admin/accounts` remains only as a hidden, permission-guarded compatibility route: holders of the `accounts` grant are forwarded to `/admin/organization/staff?view=account`, the Account-only view; everyone else sees an access restriction; it is never listed in the navigation). One directory lists employees with their linked accounts plus accounts that no staff record links to, with All / Employees / Account only / Pending chips. Every row action (Edit, Activate, System roles, Change status, suspend/deactivate, Delete) lives in the row's three-dots menu; Delete is always listed and is disabled with the reason when blocked. New accounts are created only through **Add staff**, which provisions a linked Pending account; Super Admin/Admin may also grant system roles to it there. Account columns, chips, activation, system-role assignment/revocation, status transitions, and are gated by the non-delegable `accounts` module grant (Super Admin/Admin only); Staff holders see employees and linked-account status, with suspend/deactivate only. Hard deletion of accounts and staff records is disabled for everyone: Delete stays visible but unavailable, with the reason shown as visible text in the menu, until the owner approves the archive and retention policy (open item R8, doc 01 section 8). Rejected deletions change nothing and write no audit event. All of this runs over the centralized in-memory mock store. Forms use inline validation and duplicate-email checks. Dashboard KPI cards are gated by their own module grants (sales-network/customers). No backend, auth, or database work is included.
+Account Management is part of **Staff & Access** at `/admin/organization/staff` (`/admin/accounts` remains only as a hidden, permission-guarded compatibility route: holders of the `accounts` grant are forwarded to `/admin/organization/staff?view=account`, the Account-only view; everyone else sees an access restriction; it is never listed in the navigation). One directory lists employees with their linked accounts plus accounts that no staff record links to, with All / Employees / Account only / Pending chips. Every row action (Edit, Activate, System roles, Change status, suspend/deactivate, Delete) lives in the row's three-dots menu; Delete is always listed and is disabled with the reason when blocked. New accounts are created only through **Add staff**, which provisions a linked Pending account; Super Admin/Admin may also grant system roles to it there. Account columns, chips, activation, system-role assignment/revocation, status transitions, and are gated by the non-delegable `accounts` module grant (Super Admin/Admin only); Staff holders see employees and linked-account status, with suspend/deactivate only. Hard deletion of accounts and staff records is disabled for everyone: Delete stays visible but unavailable, with the reason shown as visible text in the menu, until the owner approves the archive and retention policy (open item R8, doc 01 section 8). Rejected deletions change nothing and write no audit event. This now runs over the HTTP repositories and `/api/v1`; the backend, auth and database are part of the local full-stack build. Forms use inline validation and duplicate-email checks. Dashboard KPI cards are gated by their own module grants (sales-network/customers).
 
 ## 40.6 Dashboard and Analytics (Frontend)
 
@@ -474,15 +474,15 @@ R3 aligns the resolver with the approved scoped baseline. Super Admin/Admin rece
 
 Phase 1B-B04-R1 reconciled grants with canonical docs: Super Admin/Admin receive Dashboard plus Organization and Accounts; HR receives Dashboard plus Organization; Finance receives Dashboard plus Finance; SVD/SSM/SM/IST/OST receive Dashboard plus Sales Network. All other modules (accreditation, customers, VIP products, sales, commissions, membership, stay points, reports, audit logs) are denied by default pending canonical grants, except that owner decision (2026-11-10) grants Super Admin the union of every role's grants including Finance. Dashboard is a neutral landing page, not a business-module permission.
 
-Role-aware navigation is resolved in `src/modules/identity/permissions.ts` and consumed through `useRoleAwareAdminNavigation`. Effective active roles are derived from the existing mock identity model, including multiple active roles and inactive assignments. Grants are deny-by-default; inactive accounts receive no modules. Super Admin holds the union of every role's module and operation grants, including Finance (owner decision, 2026-11-10); Admin receives the provisional module set without Finance; HR, Finance, and Sales Network roles receive only the documented/approved subsets. Desktop and mobile navigation share the same filtered result. Breadcrumbs are filtered through `getRoleAwareAdminBreadcrumbs`. These grants are simulated frontend defaults pending the canonical role matrix; backend authorization remains authoritative. No backend, database, or authentication work is included.
+Role-aware navigation is resolved in `src/modules/identity/permissions.ts` and consumed through `useRoleAwareAdminNavigation`. Effective active roles are derived from the signed-in account and its active assignments, including multiple active roles and inactive assignments. Grants are deny-by-default; inactive accounts receive no modules. Super Admin holds the union of every role's module and operation grants, including Finance (owner decision, 2026-11-10); Admin receives the provisional module set without Finance; HR, Finance, and Sales Network roles receive only the documented/approved subsets. Desktop and mobile navigation share the same filtered result. Breadcrumbs are filtered through `getRoleAwareAdminBreadcrumbs`. The server enforces the same grants; navigation is presentation only. The grants remain provisional pending the canonical role matrix (see `role-module-permission-matrix-proposal.md`).
 
 ## 40.1 Navigation System (Phase 1B-B03)
 
-The Admin navigation is centralized in `src/panels/admin/navigation.ts`. It defines available and future module entries, recursive availability filtering, normalized route matching (`normalizePath`, `isAdminNavItemActive`), and breadcrumb resolution (`getAdminBreadcrumbs`). Only available destinations render as links; future modules remain unavailable until implemented. Nested groups are supported through `AdminNavList` and `NavGroup`, with accessible disclosure controls and `aria-current`. Unknown routes use the global `src/app/not-found.tsx`. Navigation rendering accepts a filtered item list so future role-aware filtering (B04) can be added without changing rendering components. Mock providers and store behavior are unchanged.
+The Admin navigation is centralized in `src/panels/admin/navigation.ts`. It defines available and future module entries, recursive availability filtering, normalized route matching (`normalizePath`, `isAdminNavItemActive`), and breadcrumb resolution (`getAdminBreadcrumbs`). Only available destinations render as links; future modules remain unavailable until implemented. Nested groups are supported through `AdminNavList` and `NavGroup`, with accessible disclosure controls and `aria-current`. Unknown routes use the global `src/app/not-found.tsx`. Navigation rendering accepts a filtered item list so role-aware filtering can be added without changing rendering components. The historical mock providers are gone; the current data layer is HTTP and emulator-backed.
 
 ## 41. Frontend Testing Strategy
 
-Approved initial method is frontend-first and manual-first. Production readiness requires automated verification. Relevant tests: component behavior, navigation, forms, validation, mock repository behavior, permission-aware UI, data visibility, Finance workflow presentation, customer draft behavior, Sales Network genealogy, VIP status presentation, commission lifecycle states, Stay Points balance presentation, loading/error states, accessibility, responsive behavior, API integration, security-sensitive cache clearing. Refer to `docs/development/testing.md`. Do not claim test suites exist or have passed unless verified.
+The initial method was frontend-first and manual-first. Production readiness requires automated verification. Relevant tests: component behavior, navigation, forms, validation, HTTP repository behavior, permission-aware UI, data visibility, Finance workflow presentation, customer draft behavior, Sales Network genealogy, VIP status presentation, commission lifecycle states, Stay Points balance presentation, loading/error states, accessibility, responsive behavior, API integration, security-sensitive cache clearing. Refer to `docs/development/testing.md`. Do not claim test suites exist or have passed unless verified.
 
 ---
 
@@ -507,9 +507,9 @@ Align with `implementation.md`. Phase 0 documentation; Phase 1 frontend foundati
 11. No business rules duplicated unnecessarily in components.
 12. Protected business records are accessed through the AFHomes API.
 13. No client-side production secrets.
-14. Centralized mock store during frontend-first development.
-15. No localStorage persistence for mock business data.
-16. Mock data resets on full browser refresh.
+14. Typed HTTP repositories and `/api/v1` as the data path.
+15. No browser persistence of business records; TanStack Query is cache only.
+16. Local database records survive browser refresh; the frozen prototype branch is the only mock mode.
 17. Development identities never become production authentication.
 18. Permission-aware navigation.
 19. Server-side authorization remains authoritative.
@@ -527,7 +527,7 @@ Align with `implementation.md`. Phase 0 documentation; Phase 1 frontend foundati
 31. Reports use approved source metrics.
 32. Public verification respects disclosure restrictions.
 33. Public CMS architecture remains supported.
-34. Live Redemption remains disabled; the staff prototype is authorized under the 2026-11-17 status.
+34. Live Redemption remains disabled; the staff prototype was retired on 2026-11-26.
 35. Services remains disabled.
 36. Customer Portal is a future implementation phase.
 37. Mobile is a future implementation phase.
@@ -569,7 +569,7 @@ Align with `implementation.md`. Phase 0 documentation; Phase 1 frontend foundati
 - [ ] Zod.
 - [ ] TanStack Query.
 - [ ] Typed API adapters.
-- [ ] Centralized mock store.
+- [ ] HTTP repositories and emulator-backed data.
 
 ### Panels
 - [ ] Admin/Operations.
@@ -595,13 +595,13 @@ Align with `implementation.md`. Phase 0 documentation; Phase 1 frontend foundati
 - [ ] Stay Points.
 - [ ] Reports.
 - [ ] Audit.
-- [ ] Redemption staff prototype authorized; live use disabled.
+- [ ] Redemption staff prototype retired 2026-11-26; live use disabled.
 - [ ] Disabled Services.
 
 ### Data and Security
-- [ ] Mock reset on refresh.
-- [ ] No mock localStorage persistence.
-- [ ] No direct seed mutation in components.
+- [ ] Local database records survive browser refresh.
+- [ ] No browser persistence of business records; TanStack Query is cache only.
+- [ ] No direct database mutation in components.
 - [ ] Cache isolation.
 - [ ] Server-authoritative validation.
 - [ ] RBAC.
@@ -627,15 +627,15 @@ Only mark criteria complete if actually documented. Documentation completion is 
 ## Completion Report
 
 - **File created/updated:** `docs/development/frontend.md` (rewritten/expanded).
-- **Frontend architecture coverage:** Next.js App Router, React/TypeScript, folder structure, panel architecture, UI design system, state management, mock data, typed adapters, API integration, security, frontend testing.
+- **Frontend architecture coverage:** Next.js App Router, React/TypeScript, folder structure, panel architecture, UI design system, state management, HTTP data and API integration, typed adapters, security, frontend testing.
 - **Portal coverage:** Admin/Operations, Public, IST, OST, Future Customer.
-- **Business module coverage:** Organization/Roles, Sales Network, Genealogy, Accreditation, Customers, VIP Products, Contracts, Sales, Finance, Commissions, Membership, Stay Points, Reports, Audit, Redemption staff prototype, disabled Services.
+- **Business module coverage:** Organization/Roles, Sales Network, Genealogy, Accreditation, Customers, VIP Products, Contracts, Sales, Finance, Commissions, Membership, Stay Points, Reports, Audit, retired Redemption staff prototype (historical), disabled Services.
 - **Cross-document consistency:** Aligned with architecture.md and business rules 01–14. No material conflicts.
 - **Frontend implementation readiness:** Sufficient direction for future Phase 1 frontend task. Material unresolved dependencies: auth framework compatibility, exact API contracts, storage provider selection, feature flag mechanism.
 - **Validation results:** Markdown structure validated; relative links verified; architecture and business-rule consistency checked; git diff inspection performed.
-- **Execution safety:** Application code modified: No. Application scaffold created: No. Database modified: No. APIs implemented: No. Other documentation modified: No. New development files created: No. Git commit: No. Git push: No. Git merge: No. Deployment: No. Redemption live use enabled: No; staff prototype authorized 2026-11-17. Services enabled: No.
+- **Execution safety:** Application code modified: No. Application scaffold created: No. Database modified: No. APIs implemented: No. Other documentation modified: No. New development files created: No. Git commit: No. Git push: No. Git merge: No. Deployment: No. Redemption live use enabled: No; staff prototype retired 2026-11-26. Services enabled: No.
 
-Historical note: this stop point applied before Phase 1 implementation. The frontend prototype now exists; backend, database and deployment still require authorization.
+Historical note: this stop point applied before Phase 1 implementation. The local full-stack build now exists; staging, production and deployment still require authorization. Status note (2026-11-28): the local build is committed as `d821855`; the Redemption staff prototype was retired on 2026-11-26 (doc 10 amendment).
 
 ## 41. Official UI Component Standard — shadcn/ui on Base UI (supersedes Ant Design first, effective November 8, 2026)
 

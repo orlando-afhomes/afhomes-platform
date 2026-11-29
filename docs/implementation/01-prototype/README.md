@@ -108,7 +108,7 @@ The public route skeletons require the route group in FP13. Without it, a route 
 
 ## November 12 rule alignment
 
-Start by verifying the contracts list, duplicate Customer ID recovery, dashboard activity, and pagination. Then align customer registration and seller attribution, VIP number issuance and commission month close, and the Annual Welcome Gift. Verify each approved slice before the next. Use synthetic data and preserve issued numbers and paid amounts. IGP planning covers approved sale and receipt handling and the document checklist; band 0 above ₱9,000,000, SUPERSEDED=Replaced and the grant card level are decided in doc 14 section 5, the buyer membership record is built, and only grant Stay-Point benefits remain undefined by company papers. Live Redemption stays disabled; the staff prototype is authorized under the 2026-11-17 status. See the [decision register](../decisions-and-gaps.md) for the pending company, Finance, and legal inputs.
+Start by verifying the contracts list, duplicate Customer ID recovery, dashboard activity, and pagination. Then align customer registration and seller attribution, VIP number issuance and commission month close, and the Annual Welcome Gift. Verify each approved slice before the next. Use synthetic data and preserve issued numbers and paid amounts. IGP planning covers approved sale and receipt handling and the document checklist; band 0 above ₱9,000,000, SUPERSEDED=Replaced and the grant card level are decided in doc 14 section 5, the buyer membership record is built, and only grant Stay-Point benefits remain undefined by company papers. Live Redemption stays disabled; the staff prototype was retired on 2026-11-26. See the [decision register](../decisions-and-gaps.md) for the pending company, Finance, and legal inputs.
 
 ### IGP prototype build sequence
 
@@ -147,5 +147,5 @@ Taken from the atlas and not re-checked in code: every other AS-IS statement. Tr
 - Frontend first, typed in-memory mock data, no persisted business records (`AGENTS.md` section 4).
 - UI follows `AGENTS.md` section 8: shadcn/ui on Base UI, Tailwind CSS 4, no new Ant Design usage.
 - Business rules are referenced by path and section, never copied. No prices, rates or policies are invented. Unresolved items stay unresolved.
-- Live Redemption and Services stay disabled; the staff Redemption prototype is authorized.
+- Live Redemption and Services stay disabled; the staff Redemption prototype was retired on 2026-11-26.
 - Only the owner stages, commits and pushes.

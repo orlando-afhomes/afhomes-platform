@@ -381,9 +381,9 @@ Use document 12. Document a centralized logical audit architecture. Relevant aud
 
 ## 18. Redemption Prototype and Disabled Services
 
-The staff Redemption prototype is authorized (2026-11-17) with synthetic data and sample points-per-night values; live Redemption and customer submissions require separate authorization. **Services: Disabled.**
+The staff Redemption prototype was retired on 2026-11-26 (doc 10 amendment); live Redemption and customer submissions remain disabled and require separate authorization. **Services: Disabled.**
 
-Backend architecture must support future live activation without exposing live workflows. Do not remove the authorized prototype route.
+Backend architecture must support future live activation without exposing live workflows. The retired prototype remains a not-connected stub; do not re-enable it without owner authorization.
 
 ### 18.1 Feature flag enforcement
 
@@ -551,7 +551,7 @@ Use validated server configuration. Fail safely when required configuration is m
 
 ### 26.5 Feature flags
 
-Live Redemption and Services must default to disabled unless explicitly authorized; the staff Redemption prototype is authorized. Feature flags must be enforced by protected backend operations.
+Live Redemption and Services must default to disabled unless explicitly authorized; the staff prototype was retired on 2026-11-26. Feature flags must be enforced by protected backend operations.
 
 ---
 
@@ -653,7 +653,7 @@ Use the [implementation phase mapping](implementation.md) and [Full-stack enviro
 36. No double-counting of sales.
 37. Audit events preserve significant historical state changes.
 38. Disabled modules are blocked server-side.
-39. Live Redemption remains disabled; the staff prototype is authorized under the 2026-11-17 status.
+39. Live Redemption remains disabled; the staff prototype was retired on 2026-11-26 (doc 10 amendment).
 40. Services remains disabled.
 41. Public APIs disclose only authorized information.
 42. Sensitive customer and financial data remain protected.
@@ -736,7 +736,7 @@ Check this guide against architecture, frontend, database, security, testing, im
 - [ ] Stay Points.
 - [ ] Reports.
 - [ ] Audit.
-- [ ] Redemption staff prototype authorized; live use disabled.
+- [ ] Redemption staff prototype retired 2026-11-26; live use disabled.
 - [ ] Disabled Services.
 
 ### Operational Correctness
@@ -783,7 +783,7 @@ Check the single runtime, API contracts, module and auth boundaries, SQL Connect
 > This report describes the earlier backend documentation review. The infrastructure choices in it are superseded.
 
 ### A. Repository Verification
-- Actual repository: `afhomes-platform`; branch: `develop`; initial working tree held untracked docs/workflow files. At the time of writing this was a documentation-only repository; the current repository now contains a frontend prototype.
+- Actual repository: `afhomes-platform`; branch: `develop`; initial working tree held untracked docs/workflow files. At the time of writing this was a documentation-only repository; the current repository contains the local full-stack build.
 
 ### B. Document Updated
 - `docs/development/backend.md` (comprehensively rewritten/expanded).
@@ -827,7 +827,7 @@ Markdown validation, link validation, Mermaid validation, cross-document review,
 - Git push: No.
 - Git merge: No.
 - Deployment: No.
-- Redemption live use enabled: No; staff prototype authorized 2026-11-17.
+- Redemption live use enabled: No; staff prototype retired 2026-11-26.
 - Services enabled: No.
 - Production data migrated: No.
 

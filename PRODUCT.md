@@ -19,7 +19,7 @@ The AFhomes public website presents AFhomes Group of Companies: a hospitality an
 ## Operating Context
 - Destinations: Hotspring & Ecofarm Resort (flagship, 60 hectares, built phase by phase), Smart Wellness Hotel (grand opening November 2026), ALM Japanese Restaurant (open now).
 - VIP Privilege Card tiers: Bronze, Silver, Gold. Card figures come from `src/modules/public-site/content/vip.ts`.
-- The app is frontend-first with mock data; the public site content is typed data in `src/modules/public-site/content/`.
+- The app is a local full-stack build; the public site content is typed data in `src/modules/public-site/content/`.
 
 ## Capabilities and Constraints
 - Stack is fixed by `AGENTS.md` section 8: shadcn/ui on Base UI, Tailwind CSS 4, namespaced custom CSS, Lucide. No Ant Design, no CSS Modules, no new component system.

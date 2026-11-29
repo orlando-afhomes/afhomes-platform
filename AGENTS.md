@@ -57,7 +57,7 @@ An earlier unexplained commit/push on `develop` reinforced this policy. Never tr
 
 ## 1. Project Identity and Repository Verification
 
-- Official name: **AFHomes Platform**. Company-facing UI spelling: **AFhomes**. Repository: `afhomes-platform`. Expected branch: `develop`. Reported remote: `https://github.com/orlando-afhomes/afhomes-platform.git` (verify, do not assume).
+- Official name: **AFHomes Platform**. Company-facing UI spelling: **AFhomes**. Repository: `afhomes-platform`. Active development branch: `full-stack` (the `develop` branch holds the verified localhost pilot; `prototype` is frozen). Reported remote: `https://github.com/orlando-afhomes/afhomes-platform.git` (verify, do not assume).
 - This is a new standalone application. Do not confuse it with the older Supabase-based AFHomes app, `ClaudAfhomes/AFhomes-ecofarm-v2`, the earlier MongoDB conversion experiment, or the older `claud/develop`, `claud/clean-develop`, `orly/develop` branches. Do not use an older repository as an implementation source without explicit owner authorization.
 - Do not introduce V1/V2/V3/2.0 into application branding or canonical business-rule titles. Technical API versioning such as `/api/v1` is allowed.
 - Before authorized file changes, verify `pwd`, `git branch --show-current`, `git status --short`. If the directory or branch is unexpected, STOP and report.
@@ -93,19 +93,19 @@ Single Next.js application: **Panel-Based + Feature-Based Modular Monolith**. Ve
 |---|---|
 | Framework | Next.js App Router, React, TypeScript |
 | UI | shadcn/ui on Base UI primitives + Tailwind CSS 4 + namespaced custom CSS; TanStack Table; Lucide. Ant Design was removed in commit 22c9b4f (see section 8) |
-| Validation | Zod (installed, not yet imported in `src/`; approved target for contracts and forms) |
+| Validation | Zod (used for `/api/v1` contracts and shared schemas; form migration pending) |
 | Frontend async state | TanStack Query |
 | Tests | Vitest + Testing Library |
-| REST API (future) | `/api/v1` via Next.js Route Handlers |
-| Authentication (future) | Firebase Auth, verified by the Next.js server |
+| REST API | `/api/v1` via Next.js Route Handlers (local build; hosted environments planned) |
+| Authentication | Firebase Auth, verified by the Next.js server (local emulator; hosted planned) |
 | Authorization | Centralized RBAC plus record-level restrictions |
-| Database (future) | Firebase SQL Connect with PostgreSQL. SQL Connect Emulator locally, separate Cloud SQL for PostgreSQL instances for staging and production. |
-| File storage (future) | Firebase Storage Emulator locally, private Cloud Storage for Firebase in production |
-| Hosting (future) | Vercel for the authorized demo. Firebase App Hosting for production if staging verifies it, Cloud Run fallback in the same Google project. |
+| Database | Firebase SQL Connect with PostgreSQL. SQL Connect Emulator locally, separate Cloud SQL for PostgreSQL instances for staging and production. |
+| File storage | Firebase Storage Emulator locally, private Cloud Storage for Firebase in production |
+| Hosting | Vercel for the authorized demo. Firebase App Hosting for production if staging verifies it, Cloud Run fallback in the same Google project. |
 
 Do not introduce a separate Express or NestJS backend, microservices, separate frontend/backend repositories, Kubernetes, Turborepo, or unnecessary distributed infrastructure.
 
-Source layout: `src/app/` (routes, layouts), `src/panels/` (panel UI), `src/modules/` (domain contracts, validation, rules), `src/data/` (typed contracts and mock/HTTP adapters), `src/shared/` (composed shared components, forms, hooks, providers, utilities; `src/shared/ui/` for reusable shadcn/ui primitives), `src/theme/` (design tokens). `src/server/` and `src/config/` are planned and may not exist yet. Do not restructure existing files unnecessarily, generate empty files or directories in advance, or create files outside the authorized task.
+Source layout: `src/app/` (routes, layouts), `src/panels/` (panel UI), `src/modules/` (domain contracts, validation, rules), `src/data/` (typed contracts, HTTP repositories and seed data), `src/shared/` (composed shared components, forms, hooks, providers, utilities; `src/shared/ui/` for reusable shadcn/ui primitives), `src/theme/` (design tokens). `src/server/` holds the server services, API, auth and repositories; `src/config/` is planned and may not exist yet. Do not restructure existing files unnecessarily, generate empty files or directories in advance, or create files outside the authorized task.
 
 Panels: Public (website, public accreditation verification, login entry; there is no public customer or card lookup) and Admin/Operations (Super Administrator, Administrator, HR, Finance, authorized staff, sales network). Sales hierarchy: **SVD → SSM → SM → OST**. OST must not receive unrestricted team-wide access. A Customer Portal and React Native/Expo app are future capabilities and must not be implemented without separate authorization. Business logic must not be duplicated across panels.
 
@@ -113,13 +113,13 @@ Panels: Public (website, public accreditation verification, login entry; there i
 
 ## 4. Frontend-First Development Policy
 
-Frontend-first development is approved. Backend, real authentication, databases, migrations, infrastructure, and deployment require separate explicit authorization.
+Frontend-first development is approved. The local full-stack build is committed; staging, production, migrations, infrastructure and deployment require separate explicit authorization.
 
-During the mock phase: use centralized, typed, browser-scoped in-memory mock data; synthetic records only; consistent relationships; typed repository contracts; authorized mock CRUD and lifecycle transitions; simulated loading and errors; development identity switching kept separate from production authentication.
+On the frozen `prototype` branch (historical): use centralized, typed, browser-scoped in-memory mock data; synthetic records only; consistent relationships; typed repository contracts; authorized mock CRUD and lifecycle transitions; simulated loading and errors; development identity switching kept separate from production authentication.
 
-**Mock business data exists in browser-scoped memory only.** A full browser refresh must restore the original seed data. Do NOT persist mock business records in localStorage, IndexedDB, persistent mock databases, or server-side singleton stores shared between users. Use TanStack Query consistently. Clear or isolate permission-sensitive query caches when changing development identities; data from one mock identity must never appear under another. Mock login is never a production authorization mechanism. Components must migrate from typed mock adapters to real HTTP adapters without rewrites.
+**On the frozen `prototype` branch, mock business data exists in browser-scoped memory only.** A full browser refresh must restore the original seed data. Do NOT persist mock business records in localStorage, IndexedDB, persistent mock databases, or server-side singleton stores shared between users. Use TanStack Query consistently. Clear or isolate permission-sensitive query caches when changing development identities; data from one mock identity must never appear under another. Mock login is never a production authorization mechanism. Components must migrate from typed mock adapters to real HTTP adapters without rewrites. The active `full-stack` branch uses the local emulator database through `/api/v1`; do not add browser-memory mock records to it.
 
-Backend (when authorized): thin Route Handlers, centralized domain services, typed contracts, Zod validation, centralized authorization with record-level filtering, and server-only SQL Connect repositories using the Firebase Admin SDK. Use safe structured errors, duplicate-request protection, concurrency control, and audit logging for sensitive operations. Frontend navigation restrictions never substitute for server authorization. Critical multi-record operations and their audit events use a verified database transaction. Rehearse approved imports before production. Never run unauthorized database resets or migrations or auto-migrate records from the previous Supabase system. Synthetic mock data is not production data.
+Backend (built locally; hosted environments when authorized): thin Route Handlers, centralized domain services, typed contracts, Zod validation, centralized authorization with record-level filtering, and server-only SQL Connect repositories using the Firebase Admin SDK. Use safe structured errors, duplicate-request protection, concurrency control, and audit logging for sensitive operations. Frontend navigation restrictions never substitute for server authorization. Critical multi-record operations and their audit events use a verified database transaction. Rehearse approved imports before production. Never run unauthorized database resets or migrations or auto-migrate records from the previous Supabase system. Synthetic mock data is not production data.
 
 ---
 
@@ -212,7 +212,7 @@ The approved UI foundation is **shadcn/ui on Base UI primitives, Tailwind CSS 4,
 **Component architecture**
 
 1. `src/shared/ui/` holds reusable shadcn/ui primitives. `src/shared/` holds composed shared components, forms, hooks, and utilities. Feature interfaces stay in `src/panels/`; business rules stay in `src/modules/`; repository contracts stay in `src/data/`.
-2. Preserve the existing validation helpers and the TanStack Query architecture. Zod is the approved target for contracts and forms but is not yet used in `src/`.
+2. Preserve the existing validation helpers and the TanStack Query architecture. Zod is used for `/api/v1` contracts and shared schemas; form validation remains hand-written unless separately migrated.
 3. Compose existing primitives first; build a new primitive only when none can be composed, and document the reason. No raw custom interactive controls where a suitable primitive exists.
 4. Do not introduce another competing component system, CSS Modules, or new project-authored CSS-in-JS. SweetAlert2 is the approved library for confirmation pop-ups (see item 5) and is not a competing system.
 5. Every confirmation, discard prompt and notice pop-up uses SweetAlert2 through the shared components in `src/shared/components/modern/` (`AppAlert`, `ConfirmDialog`, `NoticeDialog`, `useConfirmRun`), themed by `app-alert.css` and the shadcn button classes (owner decision, 2026-11-12). Do not call SweetAlert2 directly from feature code, and do not build another confirmation dialog. Form dialogs with fields stay on the shadcn Dialog, and toasts stay on Sonner.

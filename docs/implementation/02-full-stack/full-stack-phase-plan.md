@@ -1,6 +1,6 @@
 # Full-Stack Phase Plan
 
-[Delivery plan](delivery-plan.md) · [Pilot plan](01-localhost/pilot-implementation-plan.md) · [Roadmap](README.md) · Written 2026-11-25 · Status: **Planned, not authorized**
+[Delivery plan](delivery-plan.md) · [Pilot plan](01-localhost/pilot-implementation-plan.md) · [Roadmap](README.md) · Written 2026-11-25 · Status: **Localhost build committed as `d821855`; staging and production planned, not authorized**
 
 This is the phase-by-phase execution plan for the branch split and the move to the clean full-stack application: no sample data on screen, no mock repositories in the runtime, and the confirmed business data seeded in the database. It does not authorize any work. Each phase needs separate owner approval under [AGENTS.md](../../../AGENTS.md) section 7, and the owner performs every Git branch, commit and push operation.
 

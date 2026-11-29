@@ -152,13 +152,13 @@ Use Zod at the request boundary, canonical rules in application services, and Po
 
 ### 14.3 Repository architecture
 
-Keep typed mock, HTTP, and server repository contracts so UI code can switch adapters without duplicating business rules.
+Keep typed HTTP and server repository contracts so UI code can switch adapters without duplicating business rules.
 
 ---
 
 ## 15. Repository Abstraction
 
-Typed repository interfaces; mock and real adapters; UI communicates via services/repositories. Supports testing and domain separation.
+Typed repository interfaces; local and hosted adapters; UI communicates via services/repositories. Supports testing and domain separation.
 
 ---
 
@@ -166,7 +166,7 @@ Typed repository interfaces; mock and real adapters; UI communicates via service
 
 For each domain document table ownership, internal and official identifiers, links and cardinality, expected queries, indexes, consistency, audit, and sensitive-data classification. Derive values and rules from the approved sources.
 
-Domains: Organization and Staff; Sales Network and Genealogy; Accreditation; Customers; VIP Products and Contracts; Sales; Finance; Commissions; VIP Membership; Stay Points; Redemption (staff prototype authorized; live use disabled); Reports and Audit.
+Domains: Organization and Staff; Sales Network and Genealogy; Accreditation; Customers; VIP Products and Contracts; Sales; Finance; Commissions; VIP Membership; Stay Points; Redemption (staff prototype retired 2026-11-26; live use disabled); Reports and Audit.
 
 ---
 
@@ -385,7 +385,7 @@ Follow the [technical phase mapping](implementation.md) and the [Full-stack road
 34. Backups and recovery must be documented.
 35. Database and application environments must remain isolated.
 36. Business policies may change without corrupting finalized historical records.
-37. Live Redemption remains disabled; the staff prototype is authorized under the 2026-11-17 status.
+37. Live Redemption remains disabled; the staff prototype was retired on 2026-11-26 (doc 10 amendment).
 38. Services remains disabled.
 39. Database changes require separate owner authorization.
 
@@ -500,9 +500,9 @@ Review the database plan alongside the active architecture, backend, frontend, s
 - **Cross-document consistency:** aligned with architecture, frontend, backend, security, testing, implementation, deployment, business-rules 01–14.
 - **Critical technical dependencies:** listed in Section 42.
 - **Validation:** Markdown structure, diagrams, links, cross-document consistency, git scope verified.
-- **Execution safety:** Application code modified: No. MongoDB locally installed: No. MongoDB containers started: No. Local database created: No. Atlas cluster configured: No. Existing databases modified: No. Migrations executed: No. Imports executed: No. Production data copied: No. Other documents modified: No. Git commit: No. Git push: No. Git merge: No. Deployment: No. Redemption live use enabled: No; staff prototype authorized 2026-11-17. Services enabled: No.
+- **Execution safety:** Application code modified: No. MongoDB locally installed: No. MongoDB containers started: No. Local database created: No. Atlas cluster configured: No. Existing databases modified: No. Migrations executed: No. Imports executed: No. Production data copied: No. Other documents modified: No. Git commit: No. Git push: No. Git merge: No. Deployment: No. Redemption live use enabled: No; staff prototype retired 2026-11-26. Services enabled: No.
 
-Historical note: this stop point applied before the frontend prototype. Setting up local MongoDB or beginning database implementation still requires authorization.
+Historical note: this stop point applied before the local full-stack build. Setting up local MongoDB or beginning database implementation still requires authorization.
 
 ## Consistency update (2026-11-12)
 

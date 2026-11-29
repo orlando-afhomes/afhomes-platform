@@ -231,7 +231,7 @@ Finance separation: monetary payment components are approved only as receipts un
 
 Points lifecycle: reserved points are not finally consumed until the authorized completion event or another separately approved contractual outcome.
 
-Module status: the staff Redemption prototype is authorized (2026-11-17) with synthetic data and sample points-per-night values; live Redemption and customer submissions require separate authorization. Services remains disabled. Audit documentation must not enable live use. Historical records must remain traceable where authorized.
+Module status: the staff Redemption prototype was retired on 2026-11-26 (doc 10 amendment); live Redemption and customer submissions require separate authorization. Services remains disabled. Audit documentation must not enable live use. Historical records must remain traceable where authorized.
 
 ---
 
@@ -481,7 +481,7 @@ Only include unresolved dependencies that materially affect future implementatio
 - [ ] Existing modules retain their authority.
 - [ ] Audit Logs do not authorize business changes.
 - [ ] Historical records remain traceable.
-- [ ] Live Redemption remains disabled; the staff prototype is authorized under the 2026-11-17 status.
+- [ ] Live Redemption remains disabled; the staff prototype was retired on 2026-11-26.
 - [ ] Services remains disabled where required.
 - [ ] No application implementation authorized.
 
@@ -496,7 +496,7 @@ Only include unresolved dependencies that materially affect future implementatio
 - **Outstanding dependencies:** Listed in Section 26.
 - **Acceptance results:** All checklist items covered. Documentation completeness does not prove implementation readiness.
 - **Doc 14:** IGP audit events (doc 14 §12) were added after this report.
-- **Change scope:** Documentation only (at the time of writing). No application code, database, migrations, other documentation files, Git commit/push/merge, or deployment. Only `docs/business-rules/12-audit-logs-and-governance.md` created. Live Redemption and Services remain disabled; the staff Redemption prototype is authorized under the 2026-11-17 status. No unauthorized implementation assumptions. No unsupported technical architecture represented as implemented. No invented retention periods.
+- **Change scope:** Documentation only (at the time of writing). No application code, database, migrations, other documentation files, Git commit/push/merge, or deployment. Only `docs/business-rules/12-audit-logs-and-governance.md` created. Live Redemption and Services remain disabled; the staff Redemption prototype was retired on 2026-11-26. No unauthorized implementation assumptions. No unsupported technical architecture represented as implemented. No invented retention periods.
 
 ## Owner rulings amendment (2026-11-12, rounds R6, R7, R11)
 
@@ -509,7 +509,7 @@ These rulings are authoritative and take precedence over earlier text in this do
 5. **History import (R11 item 5).** Every seller and every unfinished sale is imported with its full receipt history; finished sales stay in the Excel archives; a side-by-side parallel run follows and the switch happens when a month closes with no unexplained differences (Rollout Guide v1.4 §6 and §8). Section 21.2; doc 11 §26.
 6. **No public lookup (R11 item 1).** There is no public VIP card or customer check; only staff check cards (doc 11 §21).
 7. **IGP in scope (R11 item 2).** IGP audit events follow this document; IGP rules are in `docs/business-rules/14-igp-sales.md`. Section 2.
-8. **Redemption (R11 item 3; 2026-11-17 status).** Live Redemption stays disabled until the owner authorizes it; the staff prototype is authorized under the 2026-11-17 status. Section 18.
+8. **Redemption (R11 item 3; 2026-11-17 status, later retired).** Live Redemption stays disabled until the owner authorizes it; the staff prototype was retired on 2026-11-26 (doc 10 amendment). Section 18.
 9. **CMS deferred (R11 item 6).** No CMS audit events are required until the CMS is authorized.
 
 ## Consistency update (2026-11-12)
@@ -558,5 +558,5 @@ This ruling takes precedence over earlier text in this document where they diffe
 | Marketing consent | Until withdrawn | Withdrawal |
 
 1. A legal hold suspends disposal. Disposal means deletion or anonymisation and is itself an audit event.
-2. The schedule is in `src/modules/audit/retention.ts` with a function that returns the earliest disposal date. The prototype deletes nothing: mock data lives in browser memory only.
+2. The schedule is in `src/modules/audit/retention.ts` with a function that returns the earliest disposal date. Nothing is deleted automatically. The historical browser-memory mock layer was removed in F9; the local full-stack build persists seeded records in the emulator database.
 3. A public Privacy Policy under the Data Privacy Act of 2012 is published at `/privacy`, linked from the website footer and from the accreditation check notice. It lists the same schedule, the data-subject rights, and how to reach the Data Protection Officer through the company's published email and phone.

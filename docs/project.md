@@ -17,9 +17,9 @@
 | Project Type | Full-Stack Web-Based Business Management Platform (target) |
 | Architecture | Modular Monolith (single Next.js application) |
 | Development Methodology | Incremental, phase-based Agile development |
-| Development Strategy | Frontend-First, Mock-Data-Driven |
+| Development Strategy | Incremental full-stack delivery: local emulators, then staging, then production |
 | Development Execution | AI-Assisted Development |
-| Current Phase | Phase 1 frontend prototype on typed in-memory mock data; backend, database, authentication and deployment not started |
+| Current Phase | Local full-stack build complete (F9); staging, production and deployment not started |
 | Primary Deliverable | Functional Web-Based Platform |
 | Initial Development Environment | Local Development |
 | Target local database | Firebase SQL Connect Emulator |
@@ -32,7 +32,7 @@ AFHomes Platform is a new implementation built from scratch. An earlier AFHomes 
 
 ### 2. Project Background
 
-AFHomes requires a centralized platform for managing business operations, organizational users, customers, VIP membership cards, IST/OST accreditation, sales genealogy, and related administrative processes. The new platform aims for a cleaner, more organized, modular, secure, and scalable foundation. The project began with documentation and architecture. A frontend prototype on typed in-memory mock data now exists; backend, database and deployment follow the phased roadmap in `docs/development/implementation.md`.
+AFHomes requires a centralized platform for managing business operations, organizational users, customers, VIP membership cards, IST/OST accreditation, sales genealogy, and related administrative processes. The new platform aims for a cleaner, more organized, modular, secure, and scalable foundation. The project began with documentation and architecture. A local full-stack build now exists; staging and production follow the phased roadmap in `docs/development/implementation.md`.
 
 ### 3. Project Objectives
 
@@ -86,7 +86,7 @@ AFHomes has a single Next.js application with logical presentation panels.
 
 ### 6. Disabled Modules
 
-- **Redemption:** the staff QR/Stay Points prototype is authorized (2026-11-17) with synthetic data and sample points-per-night values. Live Redemption and customer submissions require separate authorization.
+- **Redemption:** the staff QR/Stay Points prototype was retired on 2026-11-26 (doc 10 amendment). Live Redemption and customer submissions require separate authorization.
 - **Services:** Preserved but disabled. Future activation requires separate authorization.
 
 A disabled module has no user-facing navigation, no unauthorized direct route access, no active backend processing, code and architectural support retained where present, and future activation requires explicit approval. A hidden menu alone does not enforce a backend feature flag. Do not delete retained source code or documented architecture.
@@ -138,15 +138,17 @@ Vitest and Testing Library are installed and used. Playwright and database or en
 
 ### 10. Frontend-First Development
 
-The project begins with frontend-first development after documentation approval. Stages: (1) Documentation; (2) Application foundation; (3) Centralized mock repositories; (4) UI implementation and review; (5) Local database foundation; (6) Backend services; (7) Full-stack integration; (8) System testing; (9) Cloud deployment. These are conceptual development steps. The official Phase 0–8 mapping remains in `implementation.md`. Do not create a separate competing implementation roadmap inside `project.md`.
+The project began with frontend-first development after documentation approval. Stages: (1) Documentation; (2) Application foundation; (3) Centralized mock repositories; (4) UI implementation and review; (5) Local database foundation; (6) Backend services; (7) Full-stack integration; (8) System testing; (9) Cloud deployment. The frontend-first and local full-stack stages are complete; staging and production remain. These are conceptual development steps. The official Phase 0–8 mapping remains in `implementation.md`. Do not create a separate competing implementation roadmap inside `project.md`.
 
-### 11. Centralized Mock Data Requirements
+### 11. Prototype Mock Data Requirements (historical)
+
+> Historical policy. The browser-memory mock layer was removed in F9. The active runtime uses the local emulator database through `/api/v1`.
 
 Required behavior: one centralized in-memory mock business data store; synthetic records; shared domain identifiers; consistent relationships; mock repository adapters; development-only simulated identities; mock business workflows; appropriate loading/errors; full browser refresh resets mock data. The mock store is not a production database. Do not persist mock business records in localStorage or IndexedDB. Do not allow every feature to maintain conflicting copies of the same business records. Do not present mock approval as real financial verification.
 
 ### 12. Local SQL Connect Development
 
-Start in the SQL Connect Emulator with the Firebase Auth and Storage emulators. Keep a repeatable schema and synthetic seed. Local backend records survive a browser refresh, while browser-memory prototype data resets. Verify the staged PostgreSQL pilot for concurrency and rollback. See [database.md](development/database.md).
+Start in the SQL Connect Emulator with the Firebase Auth and Storage emulators. Keep a repeatable schema and synthetic seed. Local backend records survive a browser refresh. The historical browser-memory prototype was removed in F9. Verify the staged PostgreSQL pilot for concurrency and rollback. See [database.md](development/database.md).
 
 ### 13. Cloud and Deployment Strategy
 
@@ -189,7 +191,7 @@ Manages authorized commission obligations, Finance approval, Holds, and actual p
 
 ### 20. VIP Membership and Stay Points
 
-VIP Membership manages official membership activation, the issued VIP Number, validity, and contractual entitlements. Activation follows authorized eligibility rules. Stay Points manages transactional points earning, eligibility, balances, holds, reservations, consumption where enabled, and auditable ledger history. The available balance must not be confused with a contractual annual entitlement cap. Weekday and Weekend balances are separate. Gold primary and supplementary holders share the applicable membership entitlement pool. The staff Redemption prototype is authorized; live Redemption and Services remain disabled until separate authorization.
+VIP Membership manages official membership activation, the issued VIP Number, validity, and contractual entitlements. Activation follows authorized eligibility rules. Stay Points manages transactional points earning, eligibility, balances, holds, reservations, consumption where enabled, and auditable ledger history. The available balance must not be confused with a contractual annual entitlement cap. Weekday and Weekend balances are separate. Gold primary and supplementary holders share the applicable membership entitlement pool. The staff Redemption prototype was retired on 2026-11-26; live Redemption and Services remain disabled until separate authorization.
 
 ### 21. Official Identifiers
 
@@ -241,7 +243,7 @@ Use the [technical phase mapping](development/implementation.md) and the [Full-s
 | Application topology | Single Next.js modular monolith |
 | Frontend | React/TypeScript |
 | Frontend development | Frontend-first |
-| Initial mock data | Browser-scoped in-memory |
+| Initial mock data (historical) | Browser-scoped in-memory; removed in F9 |
 | Local database | SQL Connect Emulator |
 | Hosted database | PostgreSQL on Cloud SQL, through SQL Connect |
 | Persistence boundary | Server-only typed SQL Connect repositories |
@@ -378,7 +380,7 @@ Agents must:
 - Preserve Stay Points ledger integrity.
 - Do not create competing data stores or identifier allocators.
 - Do not expose secrets in client code.
-- Keep live Redemption and Services disabled; the staff Redemption prototype is authorized.
+- Keep live Redemption and Services disabled; the staff Redemption prototype was retired on 2026-11-26.
 - Do not automatically migrate legacy production data.
 - Do not deploy without authorization.
 - Use read-only Git inspection allowed by AGENTS.md. The project owner controls Git staging, commits, and pushes.
@@ -486,7 +488,7 @@ Keep detailed schemas, deployment commands, API contracts, test catalogs, and op
 38. Public accreditation verification and staff-only customer lookup follow separate approved policies.
 39. Reports consume authoritative data.
 40. Audit history remains traceable.
-41. Live Redemption remains disabled; the staff prototype is authorized under the 2026-11-17 status.
+41. Live Redemption remains disabled; the staff prototype was retired on 2026-11-26 (doc 10 amendment).
 42. Services remains disabled.
 43. Future Customer Portal remains separately authorized.
 44. Future mobile application remains separately authorized.

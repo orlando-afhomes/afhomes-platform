@@ -1,12 +1,14 @@
 # Localhost Pilot Implementation Plan
 
-[Localhost index](README.md) · Status: **Planned** (written 2026-11-24, not authorized to build)
+[Localhost index](README.md) · Status: **Historical; pilot built** (written 2026-11-24)
+
+> **Historical plan.** The browser mock layer and `NEXT_PUBLIC_DATA_MODE` were removed in F9; the API is the only runtime. The steps below are retained as the pilot record.
 
 This plan turns localhost steps 01 to 04 into four build milestones for the first pilot: **customer, contract, receipt approval and collections report**. It authorizes nothing. Each step below needs separate owner approval under [AGENTS.md](../../../../AGENTS.md) section 7.
 
 ## Context
 
-The application is a Next.js prototype. Records live in browser memory, sign-in is a mock login kept in `localStorage`, and no server code exists (`src/app/api`, `src/server`, Firebase and Zod usage are all absent). The roadmap target is Firebase SQL Connect (PostgreSQL), Firebase Auth, private Firebase Storage and thin `/api/v1` Route Handlers, first on local emulators.
+The application is a Next.js prototype. At the time of writing, records lived in browser memory, sign-in was a mock login kept in `localStorage`, and no server code existed (`src/app/api`, `src/server`, Firebase and Zod usage were all absent). The roadmap target is Firebase SQL Connect (PostgreSQL), Firebase Auth, private Firebase Storage and thin `/api/v1` Route Handlers, first on local emulators.
 
 What the code already provides:
 

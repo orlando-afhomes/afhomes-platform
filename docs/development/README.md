@@ -8,7 +8,7 @@
 
 ## 1. Project Overview
 
-AFHomes Platform is a modular business management system for AFHomes. It covers Organization Management, Departments and Staff, Roles and Permissions, Sales Network, Genealogy, IST/OST Accreditation, Customer Management, Customer Applications, Public Accreditation Verification, VIP Products, VIP Contracts, Payment Schemes, VIP Card Issuance, Sales Management, Finance and Payments, Commission Management, VIP Membership, Stay Points, Reports and Analytics, Audit Logs and Governance, Public Website/CMS capabilities, the authorized Redemption staff prototype, and Services (disabled).
+AFHomes Platform is a modular business management system for AFHomes. It covers Organization Management, Departments and Staff, Roles and Permissions, Sales Network, Genealogy, IST/OST Accreditation, Customer Management, Customer Applications, Public Accreditation Verification, VIP Products, VIP Contracts, Payment Schemes, VIP Card Issuance, Sales Management, Finance and Payments, Commission Management, VIP Membership, Stay Points, Reports and Analytics, Audit Logs and Governance, Public Website/CMS capabilities, the retired Redemption staff prototype (historical), and Services (disabled).
 
 ---
 
@@ -39,7 +39,7 @@ This directory (`docs/development/`) contains the authoritative development arch
 | Styling | Tailwind CSS 4 utilities plus namespaced regular CSS per feature |
 | UI foundation | shadcn/ui on Base UI; TanStack Table; Lucide (Ant Design was removed in commit 22c9b4f; `AGENTS.md` section 8) |
 | Additional styling | None (no CSS Modules, no new project-authored CSS-in-JS) |
-| Validation | Zod (approved; not yet used in `src/`) |
+| Validation | Zod (used for `/api/v1` contracts and shared schemas; form migration pending) |
 | Client asynchronous state | TanStack Query |
 | Initial frontend data | Local emulator PostgreSQL seed (`db:seed` / `db:seed:clean` true data; `db:seed:fixtures` synthetic test records); the browser mock layer was removed in F9 |
 | API | Versioned REST `/api/v1` |
@@ -54,7 +54,7 @@ This directory (`docs/development/`) contains the authoritative development arch
 | Production files and transport | Private Cloud Storage for Firebase and managed HTTPS |
 | Future Customer Portal | Planned, separately authorized |
 | Future mobile application | React Native + Expo direction |
-| Redemption | Staff prototype authorized 2026-11-17; live use disabled |
+| Redemption | Staff prototype retired 2026-11-26; live use disabled |
 | Services | Preserved but disabled |
 
 Use a single repository and one Next.js modular monolith. The API and rendering share the application runtime. Keep business data access behind the AFHomes API and privileged operations on the server.
@@ -73,7 +73,7 @@ Next.js renders the existing panels and provides REST `/api/v1`. Shared domain s
 - **Staging:** Optional Vercel prototype preview, followed by an isolated Firebase project and the SQL Connect Spark pilot. Rehearse the selected Google host and approved imports.
 - **Production:** Company-owned Blaze project with the verified app host, Firebase Auth, SQL Connect, private files, monitoring, and backups. Import approved production records only.
 
-Follow the [Full-stack environment guides](../implementation/02-full-stack/README.md). Keep mock and test data separate from live records.
+Follow the [Full-stack environment guides](../implementation/02-full-stack/README.md). Keep test and prototype data separate from live records.
 
 ---
 
@@ -85,7 +85,7 @@ Ten development Markdown documents (the nine below plus `role-module-permission-
 |---|---|
 | [README.md](README.md) | Entry point, documentation navigation, approved development context, agent reading instructions |
 | [architecture.md](architecture.md) | Complete system topology, modular-monolith design, application layers, panel organization, domain boundaries, API, infrastructure, future extensibility |
-| [frontend.md](frontend.md) | Next.js App Router, React/TypeScript, UI design system, panel interfaces, state management, mock adapters, TanStack Query, accessibility, frontend conventions |
+| [frontend.md](frontend.md) | Next.js App Router, React/TypeScript, UI design system, panel interfaces, state management, HTTP adapters, TanStack Query, accessibility, frontend conventions |
 | [database.md](database.md) | Local emulator, SQL Connect/PostgreSQL, domain modeling, identifiers, transactions, migration, approved imports, backup, and data integrity |
 | [backend.md](backend.md) | REST `/api/v1`, application services, validation, authentication, authorization, repositories, transactions, business workflows, security, backend integrations |
 | [security.md](security.md) | Authentication, account lifecycle, session protection, RBAC, record-level access, Finance restrictions, customer privacy, API protection, audit security, infrastructure safeguards |
@@ -141,7 +141,7 @@ Concise module-ownership summary (AFHomes is a connected business system):
 
 Do not redefine all financial formulas; link to authoritative documents.
 
-**Redemption:** the staff QR/Stay Points prototype is authorized (2026-11-17) with synthetic data and sample points-per-night values; live Redemption and customer submissions require separate authorization. **Services: Preserved but disabled.** A disabled module has no user-facing navigation, no unauthorized direct route access, no active backend processing, code and architectural support retained where present, and future activation requires explicit approval. A hidden menu alone does not enforce a backend feature flag.
+**Redemption:** the staff QR/Stay Points prototype was retired on 2026-11-26 (doc 10 amendment); live Redemption and customer submissions require separate authorization. **Services: Preserved but disabled.** A disabled module has no user-facing navigation, no unauthorized direct route access, no active backend processing, code and architectural support retained where present, and future activation requires explicit approval. A hidden menu alone does not enforce a backend feature flag.
 
 ---
 
@@ -172,11 +172,11 @@ Phases 0–8 (see implementation.md for details):
 | Phase | Name | Primary responsibility |
 |---|---|---|
 | 0 | Documentation Foundation | Finalize authoritative documentation |
-| 1 | Frontend Foundation | Next.js, UI, panels, typed mocks |
+| 1 | Frontend Foundation | Next.js, UI, panels, typed contracts |
 | 2 | Local SQL Connect Database Foundation | Emulator schema and reproducible synthetic records |
 | 3 | Backend Foundation | REST API, authentication, authorization |
 | 4 | Core Business Modules | Implement approved domain workflows |
-| 5 | Frontend/Backend Integration | Replace mocks with real APIs |
+| 5 | Frontend/Backend Integration | Local build completed in F9; staging integration remains |
 | 6 | Testing and System Validation | Verify correctness, security, integrity |
 | 7 | Cloud Deployment and Production Readiness | Verified Google host, PostgreSQL, HTTPS, monitoring, and recovery |
 | 8 | Stabilization and Future Enhancements | Monitoring, maintenance, controlled changes |
@@ -251,7 +251,7 @@ Refer to `architecture.md`, `security.md`, and `implementation.md` for detailed 
 - Approved commission is not Paid commission.
 - Annual Stay Points earning capacity is not available points balance.
 - Current genealogy must not overwrite historical sales attribution.
-- Development mock records are not production business records.
+- Development and fixture records are not production business records.
 
 These are safeguards; full rules live in `business-rules/`.
 
@@ -370,8 +370,8 @@ Do not run deployment procedures merely because an example exists in README.
 
 ## 22. Quick Reference and Next Steps
 
-- The existing frontend prototype uses in-memory sample records. Read the [feature index](../implementation/README.md) for current prototype evidence.
-- Begin the separately authorized full-stack work with the [Full-stack roadmap](../implementation/02-full-stack/README.md).
+- The local full-stack build is the current runtime. Prototype records remain in the [feature index](../implementation/README.md) as historical evidence.
+- The local full-stack build is committed. Begin the separately authorized staging work with the [Full-stack roadmap](../implementation/02-full-stack/README.md).
 
 ---
 
@@ -382,14 +382,14 @@ Do not run deployment procedures merely because an example exists in README.
 - **File created/updated:** `docs/development/README.md` (rewritten/expanded).
 - **Documentation navigation:** Ten development documents indexed; fourteen business-rule documents referenced; relative links valid; AI agent reading order defined.
 - **Architecture alignment:** Next.js App Router, React/TypeScript, shadcn/ui/Base UI/Tailwind 4/custom CSS, Zod (approved, not yet used in `src/`), TanStack Query, REST `/api/v1`, Better Auth direction, Mongoose, Local MongoDB, MongoDB Atlas, DigitalOcean, Docker Compose, HTTPS.
-- **Business scope:** Organization, Staff, Roles, Sales Network, Genealogy, Accreditation, Customers, VIP Products/Contracts, Sales, Finance, Commissions, Membership, Stay Points, Reports, Audit, Redemption staff prototype authorized, Services disabled.
+- **Business scope:** Organization, Staff, Roles, Sales Network, Genealogy, Accreditation, Customers, VIP Products/Contracts, Sales, Finance, Commissions, Membership, Stay Points, Reports, Audit, Redemption staff prototype retired 2026-11-26, Services disabled.
 - **Implementation roadmap:** Phases 0–8 included; Phase 2 local MongoDB correction; Phase 7 cloud deployment.
 - **Agent governance:** Required reading order, source-of-truth hierarchy, authorization boundaries, Git safety, historical data protection, security requirements.
 - **Cross-document consistency:** Aligned with architecture.md, implementation.md, business rules 01–14. No material conflicts.
 - **Validation:** Markdown formatting verified; relative links verified; document index completeness checked; architecture consistency checked; git diff scope verified.
-- **Execution safety:** Application code modified: No. Next.js scaffold created: No. Dependencies installed: No. Database modified: No. MongoDB started: No. Atlas configured: No. Docker configuration modified: No. Other documentation modified: No. New Markdown files created: No. Git commit: No. Git push: No. Git merge: No. Deployment: No. Redemption live use enabled: No; staff prototype authorized 2026-11-17. Services enabled: No. Legacy production data migrated: No.
+- **Execution safety:** Application code modified: No. Next.js scaffold created: No. Dependencies installed: No. Database modified: No. MongoDB started: No. Atlas configured: No. Docker configuration modified: No. Other documentation modified: No. New Markdown files created: No. Git commit: No. Git push: No. Git merge: No. Deployment: No. Redemption live use enabled: No; staff prototype retired 2026-11-26. Services enabled: No. Legacy production data migrated: No.
 
-Historical note: this stop point applied before the frontend prototype. Implementation, database configuration, Git operations and deployment still require authorization.
+Historical note: this stop point applied before the local full-stack build. Implementation, database configuration, Git operations and deployment still require authorization.
 
 ## Consistency update (2026-11-12)
 

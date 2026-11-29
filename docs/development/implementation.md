@@ -137,7 +137,7 @@ See [module-by-module order and feature checklists](../implementation/02-full-st
 
 ### Disabled and deferred modules
 
-The staff Redemption prototype is authorized (2026-11-17) with synthetic data and sample points-per-night values; live Redemption and customer submissions require separate authorization. Services remains disabled. Do not delete retained code. Hide disabled navigation. Block disabled backend workflows. Preserve future module boundaries. Do not enable live redemption or Services. Require separate authorization before live activation. Document future activation as a separately approved enhancement. Do not make live Redemption or Services implementation a Phase 4 acceptance requirement. However, disabled-state protection must be validated before production.
+The staff Redemption prototype was retired on 2026-11-26 (doc 10 amendment); live Redemption and customer submissions remain disabled and require separate authorization. Services remains disabled. Do not delete retained code. Hide disabled navigation. Block disabled backend workflows. Preserve future module boundaries. Do not enable live redemption or Services. Require separate authorization before live activation. Document future activation as a separately approved enhancement. Do not make live Redemption or Services implementation a Phase 4 acceptance requirement. However, disabled-state protection must be validated before production.
 
 ### Phase 4 acceptance
 
@@ -149,7 +149,7 @@ All approved modules operate against the local SQL Connect-backed API with verif
 
 ### Objective
 
-Replace frontend mock integrations with real authenticated API integrations.
+Replace frontend mock integrations with real authenticated API integrations. The local build completed this phase (F9); staging remains.
 
 ### Dependencies
 
@@ -525,7 +525,7 @@ Markdown validation, link validation, Mermaid validation, phase consistency, dep
 - Git push: No.
 - Git merge: No.
 - Deployment: No.
-- Redemption live use enabled: No; staff prototype authorized 2026-11-17.
+- Redemption live use enabled: No; staff prototype retired 2026-11-26.
 - Services enabled: No.
 
 Historical note: this stop point applied before the frontend prototype. Implementation phases, database operations and deployment still require authorization.

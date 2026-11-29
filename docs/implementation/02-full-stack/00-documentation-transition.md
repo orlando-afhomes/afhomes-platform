@@ -4,7 +4,7 @@
 
 ## Prerequisites and tools
 
-Use the approved roadmap, [AGENTS.md](../../../AGENTS.md), the existing repository on `develop`, and the owner decisions in the [decision register](../decisions-and-gaps.md). This step uses Markdown and read-only Git inspection. It requires no Firebase account setup or infrastructure.
+Use the approved roadmap, [AGENTS.md](../../../AGENTS.md), the repository on the active `full-stack` branch (the `develop` branch holds the verified localhost pilot), and the owner decisions in the [decision register](../decisions-and-gaps.md). This step uses Markdown and read-only Git inspection. It requires no Firebase account setup or infrastructure.
 
 ## Steps
 

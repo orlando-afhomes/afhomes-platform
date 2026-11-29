@@ -111,79 +111,81 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 # Latest Session Snapshot
 
 ## 1. Session Metadata
-- Saved 2026-11-27 17:40 +08:00 (Asia/Manila). AFHomes Platform, branch `full-stack`, HEAD `f31994f` ("feat: retire the mock layer and switch to the real backend" — the F9 commit made by the owner in the prior session).
-- Tool: OpenCode. Model: Hy4 flash Free (provider `opencode-go`, model `hy4-flash-free`, verified from the environment). Permission mode not verified.
-- Context note: this session resumed from the 2026-11-27 00:28 snapshot via a conversation checkpoint; the context was compacted and restored from a summary. Facts marked "per checkpoint summary" below are reconstructed, not independently re-derived; nothing was fabricated.
-- Objectives: polish the admin/account and organization screens — complete Super Admin seed data; modern read-only/detail UI with no blank fields; dirty-aware Save buttons; visible loading feedback; structured name fields; working private-Storage profile-photo upload/capture. Keep `db:seed` true-data-only.
-- Phase: full-stack local build. F0–F9 are committed as `f31994f`; all of this session's work is uncommitted.
+- Saved at: 2026-11-29 09:42 +08:00 (Asia/Manila).
+- Repository: afhomes-platform (`C:\Users\SSD-ORLANDO\Documents\Project\afhomes-platform`).
+- Branch: `full-stack` (verified).
+- HEAD: `d821855` (`d821855453db880d11b182f125c3aec1b6dbd93a`, "feat: retire prototype screens as stubs and add sales-network roles", 2026-11-28 19:48:34 +08:00).
+- Tool and model: OpenCode; harness reports DeepSeek V4.1 Flash (`opencode-go/deepseek-v4.1-flash`) — not independently verified. Permission mode not verified.
+- Context note: no compaction in this session; all context is from work performed in this run. Nothing fabricated.
+- Session objective: review and clean the documentation, fix the review findings, and remove confirmed unused code.
+- Development phase: full-stack local build, post-F9. `d821855` is the last commit; the current docs/code cleanup is uncommitted.
 
 ## 2. Current Project State
-- Verified implementation status: F0–F9 behavior intact; this session added the organization/account polish and the avatar/camera work recorded below. Working tree was green on the last full verification pass (section 7).
-- Architecture unchanged: Next.js App Router; `src/panels` UI, `src/modules` domain rules, `src/data` HTTP repositories, `src/server` services/emulators, shared UI under `src/shared`; Sonner toasts; SweetAlert2 confirmations via the shared `AppAlert`. New private Storage routes stream staff avatars.
-- Current development focus: the owner reviews and commits the ~102-file tree; staging planning comes after.
-- Local DB is true-data-only after the clean seed: one staff record (Orlando Dela Cruz), zero members/customers/sales.
+- The local full-stack build at `d821855` is the baseline: Next.js App Router, `/api/v1`, server services, Firebase Auth/Data Connect/Storage emulators, HTTP repositories and seed scripts.
+- Documentation now describes the local full-stack runtime; the 2026-11-26 Redemption retirement is recorded across the active docs; branch, Zod, permission and architecture statements were corrected.
+- Code cleanup removed 9 confirmed unused files and the unused `NEXT_PUBLIC_DATA_MODE` setting. `src/modules/finance/application/reconcile-contract.ts` was restored because `full-stack-phase-plan.md` and `delivery-plan.md` still reference it as the porting source.
+- The 7 retired-module stubs (customer portal, Redemption/Promo/GSD/member-QR components) remain intentionally.
+- Review report: 18 findings, all resolved, 0 open. Latest run `48cc93c6`.
 
 ## 3. Important Decisions
-- `npm run db:seed` seeds only true data; synthetic pilot records stay behind `npm run db:seed:fixtures`.
-- Clean seed creates one Super Admin account, a Smart System Department, a protected Super Admin department role, and a linked staff record; `role-super-admin` uses all `DELEGABLE_MODULES`.
-- My Account uses structured name fields only (Prefix, First Name, Middle Name + "No middle name", Last Name, Suffix), not the full staff profile.
-- Save/Create/Update buttons disabled when unchanged, for Organization and Account forms only; shared `useFormDirty` and `reset()` re-baseline after a successful save.
-- Password reset is self-service for all signed-in users; confirmation dialog kept; spinner shown on the confirmation Save after confirming.
-- Profile photos upload to private Firebase Storage — never base64 in `avatarUrl` (capped at 500 chars). Because `StaffMember` has no `avatarUrl` DB column, the short authenticated URL and `avatarFile` metadata are stored in the staff `profile` JSON.
-- Role Details shows the full module catalog with granted/not-granted states; the duplicate "Authorized modules" row was removed — "Effective module access" is the single module view. Shared `RecordDetailsDialog` and `ModuleAccessList` centralize the modern detail/module UI.
-- All work stays uncommitted; the project owner commits manually (AGENTS.md absolute Git rule).
+- Docs were fixed in place; no Markdown files were moved or renamed.
+- `AGENTS.md` and `CLAUDE.md` were updated with explicit owner approval; the Git policy is unchanged.
+- Business rules 01/09/10/11/12/14 received status-only retirement notes; no business rules changed.
+- Code cleanup was limited to the audit candidates. 9 files were deleted; `reconcile-contract.ts` was retained/restored because active planning docs reference it; the 7 retired stubs stay.
+- No source behavior changed by the cleanup; the only code change is deletion of unused files plus the restored reference file (content-identical to HEAD).
+- Live Redemption and Services remain disabled. No Git writes were performed.
 
 ## 4. Completed Work
-- Clean seed + fixture separation: `scripts/seed-local-db.ts`, `package.json`.
-- Super Admin org profile: `src/data/seed/organization.ts`, `src/modules/identity/permissions.ts`, `src/data/seed/organization.test.ts`.
-- Modern detail UI: `src/shared/components/modern/record-details-dialog.tsx`, `module-access.tsx`, `record-details.tsx`, `record-details-sheet.tsx` (+ tests); `role-dialogs.tsx`, `department-dialogs.tsx`, `account-dialogs.tsx`, `staff-dialogs.tsx`.
-- My Account: `src/panels/admin/pages/my-account-page.tsx` + test — split name fields, self-service reset, dirty-aware Save, confirmation spinner.
-- Confirmation spinner: `src/shared/components/modern/app-alert.tsx` + test; shared dirty hook `src/shared/forms/modern/use-form-dirty.ts` + test.
-- Avatar/camera: redesigned `src/shared/forms/modern/camera-capture-dialog.tsx` + test (larger modal, centered spinner, blurred/dim overlay); `src/server/storage.ts` + test (upload/download/delete helpers, image detection, metadata, URL stored in profile); two new routes `src/app/api/v1/staff/[id]/avatar/route.ts` and `src/app/api/v1/staff/[id]/avatar/[fileId]/route.ts`; `uploadAvatar` contract in `src/data/contracts/staff-repository.ts`; `src/data/http/repositories.ts` and `src/data/queries.ts` (`useUploadStaffAvatar`); `profile-photo-uploader.tsx`; upload wiring in `my-account-page.tsx` and `staff-dialogs.tsx` (+ tests).
-- Fixes: stripped `id` from five update mutation bodies ("Update failed. Unrecognized key: \"id\""); fixed empty-error keys blocking every My Account save; fixed "Update failed. Too big: expected string to have <=500 characters" by routing uploads through Storage; fixed the latent Data Connect error ("Cannot query field \"avatarUrl\" on type \"StaffMember\"") by moving the URL into `profile`.
-- Business-rule docs updated for password recovery: `docs/business-rules/01-roles-and-permissions.md`, `04-customer-management.md`, `12-audit-logs-and-governance.md`; AGENTS.md §5 "honest not-connected stubs" note.
-- Verification results: section 7.
+- `/load` restored the prior snapshot; the tree was clean at `d821855`.
+- Docs review found 5 issues; docs cleanup updated 30 documents (entry docs, AGENTS/CLAUDE, development guides, business-rule status notes, implementation records) and resolved them (`1c1790d5`).
+- Follow-up review found 3 residual issues (`a64abadf`); verification confirmed them (`7fd18c3d`); all 3 were fixed (`README.md` seed/test split, frontend permission caveat, architecture status lines) and resolved (`917585bc`); final docs review passed (`3946ea4e`).
+- Code cleanup removed 9 files: `public-content-repository.ts`, `experiences/rules.ts`, `customer-import-how-it-works.tsx`, `customer-import-tabs.tsx`, `igp-history-import.tsx`, `linked-business-records.tsx`, `sales-network-row-actions.tsx`, `field.tsx`, `tooltip.tsx`; removed `NEXT_PUBLIC_DATA_MODE` from `scripts/api-local.env`; restored `reconcile-contract.ts`.
+- Code-cleanup review `48cc93c6`: no new findings.
+- Verification: typecheck passed; lint passed 846 files; full non-emulator suite 144 files / 1,149 tests passed; `git diff --check` exit 0; Markdown link audit 245/0.
+- Build not run. Emulator suites not rerun. Browser QA not run.
 
 ## 5. Git Working Tree
-- Branch `full-stack`; HEAD `f31994f` unchanged; nothing staged (`git diff --cached` empty).
-- Unstaged: 76 tracked files modified (+1570/−702 by `git diff --stat`): documentation (`AGENTS.md`, five `docs/business-rules/*`, `workflow/save-session.md`), seed/scripts/test config (`package.json`, `scripts/seed-local-db.ts`), data contracts/HTTP/seed, `src/modules`, ~22 `src/panels` files, server tests/services/repositories/storage, and `src/shared` (app-alert, app-toaster, modern forms/fields, input-sanitizers, identification validation).
-- Untracked (26 entries): two avatar route files, `scripts/backfill-sales-roles.ts`, `src/data/seed/organization.test.ts`, `src/modules/organization/name.ts` + test, sales-role files (`sales-role.ts`, `sales-role-backfill.ts` + tests, `accredited-seller.test.ts`), several new tests/pages under `src/panels/admin`, and new `src/shared` components/tests (`module-access.tsx` + test, `record-details-dialog.tsx` + test, `record-details.tsx`, `use-form-dirty.ts` + test, `camera-capture-dialog.tsx` + test, `profile-photo-uploader.test.tsx`, `app-toaster.test.ts`, `customer-detail-panels.test.tsx`, `formatting/identification.test.ts`).
-- Deleted/renamed: none.
-- Scope note: the prior snapshot recorded a 44-file tree; the tree is now ~102 files. Because the context was compacted, the exact this-session vs pre-existing split of individual files could not be fully reconstructed — files are marked present/verified, but origin is "unknown" where the summary did not attribute them. No work was discarded or overwritten.
+- Staged: none (`git diff --cached --stat` empty).
+- Unstaged: 31 modified documentation files (27 under `docs/` plus `AGENTS.md`, `CLAUDE.md`, `PRODUCT.md` and `README.md`), `scripts/api-local.env`, 9 deleted source files, and `workflow/save-session.md` (this snapshot).
+- Untracked: none.
+- Deleted: the 9 files listed in section 4.
+- Restored: `src/modules/finance/application/reconcile-contract.ts` — content-identical to HEAD (`git diff` empty); `git status` shows a stat-only `M` because the file was recreated.
+- Pre-existing: `workflow/save-session.md` was already modified by the prior `/save`; this run replaces its snapshot.
+- Unfinished: owner review and commit. No agent Git writes.
 
 ## 6. Pending Tasks
-- Owner: review and commit the ~102-file tree (one commit acceptable). No agent Git operations.
-- Browser QA of the avatar upload/capture flow (not performed — see section 7): `/admin/account` → upload/take photo → Save → reload → photo persists; camera overlay blur/dim and centered spinner.
-- Optional: update stale implementation docs that still describe temporary-password/password-reset flow: `docs/implementation/decisions-and-gaps.md`, `docs/development/role-module-permission-matrix-proposal.md`, `docs/implementation/01-prototype/features/02-public-entry-and-sign-in.md`.
-- Optional: Storage emulator integration test for avatar upload/download/replace (only unit tests exist for image detection and metadata).
-- Staging planning needs separate owner authorization (decision gates: region/domain/sizing/cost/recovery, CAPTCHA provider, observability, retention/privacy wording, audit-trigger rehearsal).
-- Live Redemption/Services remain unauthorized; do not build.
+- Owner: run `npm run build`, review the diff, and commit. No agent commit.
+- After the commit, run `/save` again so the snapshot matches the new HEAD; this snapshot is pre-commit.
+- Optional: decide whether to remove the 7 retired-module stubs; they are retained by the F9 decision and need owner approval.
+- Optional: clean the remaining stale `src/data/mock/` references in `scripts/check-architecture.mjs`, `scripts/check-architecture.test.mjs` and the `seed-local-db.ts` comment. Not removed.
+- No open review findings.
 
 ## 7. Verification State
-- `npx tsc --noEmit` — clean (after the final avatarUrl/profile fixes).
-- `npm run lint` — clean; architecture check passed (854 files).
-- `npx vitest run src/panels src/shared src/data src/modules src/server/storage.test.ts` — 143 files / 1,143 tests passed (pre-existing warnings only).
-- `npm run build` — passed, 164 static pages; new avatar routes present.
-- `git diff --check` — no errors (pre-existing CRLF warnings only).
-- Camera and My Account tests followed TDD RED→GREEN.
-- Live emulator check: uploaded a PNG through the real route → 90-character URL (not a data URL) → downloaded the identical 68 bytes → removed the test object and DB reference; restored First Name "Orlando".
-- Known failure: `src/server/services/organization.test.ts` was not green in this run — its emulator setup expects fixture accounts but the DB is true-only after the clean seed. Pre-existing; not re-seeded to avoid wiping true data.
-- Not performed: browser visual verification of the avatar/camera flow (browser tool namespaces unavailable after the dev-server restart); Storage emulator integration test; full server suite.
+- Tests: full non-emulator suite 144 files / 1,149 tests passed (implementation run, before the unreferenced reference file was restored). Emulator suites: not rerun.
+- Lint: `npm run lint` passed, architecture check 846 files.
+- Typecheck: `node node_modules/typescript/bin/tsc --noEmit --incremental false` passed.
+- Build: not performed.
+- Browser QA: not performed.
+- Link audit: 245 relative links, 0 broken (docs pass).
+- Known failures: none open. The restored file is unreferenced; typecheck/lint passed with it restored.
+- Checks not performed: production build, emulator suites, browser walkthroughs, full server suite.
 
 ## 8. Next Session Instructions
-- Run `/load`; confirm branch `full-stack`, HEAD `f31994f`, and the 76 modified + 26 untracked files above; ask the owner to commit first.
-- Before the commit, re-run `npx tsc --noEmit`, `npm run lint`, `npx vitest run src/panels src/shared src/data src/modules src/server/storage.test.ts`, and `npm run build` if anything changed.
-- If browser tools are available, walk the avatar upload/capture flow; otherwise ask the owner to verify manually.
-- Environment: local DB true-data-only (clean seed: 1 staff Orlando Dela Cruz, 0 members/customers/sales); `npm run db:seed` restores true data, `npm run db:seed:fixtures` adds synthetic data; emulators on 9099/9199/9399; dev server on port 3000 — verify the PID, do not assume.
-- Server suites need fixture accounts: run only after `npm run db:seed:fixtures`, then restore the clean seed; coordinate with the owner so true data is not lost.
-- Warnings: local credentials live only in `src/data/seed/dev-credentials.ts` (never copy their values into documents); `src/data/mock` no longer exists; do not reseed clean while the owner is using the app; no Git writes.
+- First action: run `/load`; confirm branch `full-stack`, HEAD, and the working tree. If the owner committed, expect a new HEAD and a clean tree.
+- Owner action before commit: run `npm run build`; then review and commit. Do not let an agent stage or commit.
+- If the owner commits, run `/save` again to replace this pre-commit snapshot.
+- Files to inspect on next need: `README.md`, `AGENTS.md`, `CLAUDE.md`, `docs/development/frontend.md`, `docs/development/architecture.md`, `docs/review/implementation-review.md`, `scripts/api-local.env`, `src/modules/finance/application/reconcile-contract.ts`.
+- Required approvals: owner commit; any build/deploy beyond local; live Redemption/Services; deleting the 7 stubs.
+- Warnings: no agent Git writes; 9 files are intentionally deleted; `reconcile-contract.ts` must stay for the documented future port; every seed variant clears local tables.
 
 ## 9. Execution Recommendation
-- Phase: owner review/commit, then Plan staging.
-- Recommended next mode: Build for any small fix; Plan for staging.
-- Recommended model: current `hy4-flash-free` (verified); a stronger model for staging planning if available.
+- Phase: cleanup complete; owner review/commit.
+- Current mode: Build (harness; permission mode not verified).
+- Recommended next mode: Build for the build check; Plan for the next feature or staging.
+- Current model: harness reports DeepSeek V4.1 Flash — not independently verified.
+- Recommended model: Sonnet 5.5, medium.
 - Effort: medium.
 - Ultracode: OFF.
-- Token optimization: targeted reads; run emulator suites serially only.
-- Reason: the tree is green and deterministic; the remaining risk is browser-level avatar verification and the first hosted environment. No global Execution Recommendation policy exists, so this short list follows the skill default.
+- Token optimization: targeted reads; run the build once; no full-repo scans; no emulator reseed.
+- Reason: docs and code cleanup are green with 0 open findings; the remaining risk is the build/commit and the first hosted environment, not local code.
 <!-- SESSION_SNAPSHOT_END -->

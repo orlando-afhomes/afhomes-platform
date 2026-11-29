@@ -1,6 +1,6 @@
 # AFHomes Full-Stack Implementation Roadmap
 
-This is the entry point for work from localhost through production. The repository is currently a Next.js prototype with sample data held in browser memory. The target stack below is planned. Each build, database, billing, import, and deployment milestone needs separate owner authorization under [AGENTS.md](../../../AGENTS.md).
+This is the entry point for work from localhost through production. The local full-stack build is committed (F0–F9): Next.js, `/api/v1`, Firebase emulators and PostgreSQL through SQL Connect. Staging and production are planned. The stack below is the release sequence. Each build, database, billing, import, and deployment milestone needs separate owner authorization under [AGENTS.md](../../../AGENTS.md).
 
 ## Read in order
 
@@ -32,4 +32,4 @@ The [delivery plan](delivery-plan.md) holds the detailed steps still to build af
 - Use the [business rules](../../business-rules/01-roles-and-permissions.md) and [feature index](../README.md) for what the app must do. Use the [decision register](../decisions-and-gaps.md) to verify open issues. A prototype behavior or a sample value does not approve a production rule.
 - Follow the [technical roadmap](../../development/implementation.md) for phase and approval boundaries. The guides here give the execution order within each environment. Existing FP1–FP16 files remain the feature checklists.
 - For each task, record its starting revision, environment, approved scope, checks run, actual results, and next approval. Use **Planned**, **Ready**, **Verified**, or **Blocked** so a written procedure cannot be mistaken for a completed setup.
-- The owner controls repository writes that stage or publish changes, cloud billing, and deployments. Use separate accounts and data per environment. Keep mock records in browser memory when running the original prototype.
+- The owner controls repository writes that stage or publish changes, cloud billing, and deployments. Use separate accounts and data per environment. The frozen `prototype` branch keeps mock records in browser memory; do not add them to the full-stack branch.

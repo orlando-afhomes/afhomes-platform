@@ -277,7 +277,7 @@ Required: preserve verified historical balances and dates; do not fabricate miss
 
 This module decides membership eligibility, the PAD, tranche release, balances per bucket, forfeiture and transfer effects. The Redemption module (`10-redemption.md`) decides how released points are used: venues, points per night (Terms of Use), weekday/weekend and holiday classification, bookings, cancellation (with forfeit after the cut-off) and no-shows.
 
-Points cannot be redeemed before the card is claimed (owner follow-up ruling, 2026-11-12). A first redemption before the second anniversary of the Card Claim Date sets the PAD (section 8). The owner approved staff-only QR redemption in the sample-data prototype on 2026-11-17. Live redemption requires separate authorization. Points have no cash value and are never cashed out.
+Points cannot be redeemed before the card is claimed (owner follow-up ruling, 2026-11-12). A first redemption before the second anniversary of the Card Claim Date sets the PAD (section 8). The owner approved staff-only QR redemption in the sample-data prototype on 2026-11-17; that staff prototype was retired on 2026-11-26 (doc 10 amendment). Live redemption requires separate authorization. Points have no cash value and are never cashed out.
 
 ---
 
@@ -321,7 +321,7 @@ Each record keeps the actor, timestamp, membership and VIP Number, tranche and b
 | VIP Products and Contracts | Finalized contractual entitlements and tier benefits |
 | VIP Card Issuance | VIP Number, Full Settlement, Card Claim Date, validity |
 | Finance and Payments | Verified payment, receipt references, reversals, Financial Hold |
-| Redemption | Staff-only sample-data prototype; first use at check-in sets the PAD under doc 10 |
+| Redemption | Staff prototype retired 2026-11-26; first use at check-in sets the PAD under doc 10 |
 | Roles and Permissions | Access control and action permissions |
 | Sales Performance Reporting | Reporting conventions |
 | Audit Logs | Traceability |
@@ -372,7 +372,7 @@ These are documentation acceptance examples, not executed tests.
 17. Every points movement is a ledger entry and is audited.
 18. Signed contracts keep their own terms; no bulk recalculation of historical memberships.
 19. No cash value, no cash-out.
-20. Live Redemption stays disabled until separately authorized; the staff prototype is authorized under the 2026-11-17 status.
+20. Live Redemption stays disabled until separately authorized; the staff prototype was retired on 2026-11-26 (doc 10 amendment).
 
 ---
 
@@ -428,7 +428,7 @@ Resolved: Non-Standard contracts keep Standard tier benefits (doc 05 §10.2). Se
 ### System Integration
 - [ ] Consistent with docs 01, 04, 05, 06, 07, 10, 12, 13.
 - [ ] Spend-to-Earn engine removed from the rules; `src/modules/stay-points/engine.ts` implements the fixed Annual Welcome Gift tranches.
-- [ ] Live Redemption remains disabled until authorized; the staff prototype is authorized under the 2026-11-17 status.
+- [ ] Live Redemption remains disabled until authorized; the staff prototype was retired on 2026-11-26.
 
 ---
 

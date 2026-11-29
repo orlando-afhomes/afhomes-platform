@@ -5,16 +5,16 @@
 Claude Code entry point. `AGENTS.md` (imported above) is mandatory governance and wins on any conflict, especially the Git rules and owner-approval gates.
 
 ## Project
-- Repository `https://github.com/orlando-afhomes/afhomes-platform`, branch `develop`.
-- Frontend-first with typed in-memory mock data. Backend, real auth, databases, migrations, infrastructure, and deployment need explicit owner authorization.
+- Repository `https://github.com/orlando-afhomes/afhomes-platform`; active development branch `full-stack` (the `develop` branch holds the verified localhost pilot; the `prototype` branch is frozen).
+- The repository contains the local full-stack build: Next.js, `/api/v1`, server services, Firebase Auth/Data Connect/Storage emulators and PostgreSQL through SQL Connect. The browser-memory mock layer was removed in F9. Staging, production, migrations, infrastructure and deployment still need explicit owner authorization.
 - Progress: run `/load` to restore the latest session snapshot (`workflow/save-session.md`), then check the code. Neither overrides governing documents.
 - Start every reply with my nickname. My nickname is Dos.
 
 ## Stack (verify in package.json)
 - Next.js App Router, React, TypeScript; target UI is shadcn/ui on Base UI, Tailwind CSS 4, and namespaced custom CSS, with TanStack Table and Lucide (`AGENTS.md` section 8, effective November 8, 2026). Ant Design was removed in commit `22c9b4f`.
 - TanStack Query, typed repository contracts, Vitest + Testing Library.
-- Zod is installed but not yet used in `src/`.
-- Planned full stack: Firebase Auth, server-only SQL Connect with PostgreSQL, and private Firebase Storage. See the [Full-stack environment roadmap](docs/implementation/02-full-stack/README.md) for the Vercel demo and the Firebase App Hosting or Cloud Run release sequence.
+- Zod validates `/api/v1` contracts and shared schemas; form validation is still hand-written.
+- Local stack: Firebase Auth, server-only SQL Connect with PostgreSQL, and private Firebase Storage through the emulators. Staging and production use hosted Firebase services. See the [Full-stack environment roadmap](docs/implementation/02-full-stack/README.md) for the Vercel demo and the Firebase App Hosting or Cloud Run release sequence.
 - Do not reintroduce Ant Design. Never add CSS Modules, project-authored CSS-in-JS, or another component system. A future UI migration needs explicit owner approval.
 
 ## Source map
@@ -22,7 +22,7 @@ Claude Code entry point. `AGENTS.md` (imported above) is mandatory governance an
 - `src/panels/`: panel UI (`admin`, `public`).
 - `src/modules/`: domain types, rules, logic per feature.
 - `src/shared/`: composed components, forms, providers, utils; `src/shared/ui/` for shadcn/ui primitives.
-- `src/data/`: repository contracts, mock repositories, query keys and hooks.
+- `src/data/`: repository contracts, HTTP repositories, seed data, query keys and hooks.
 - `src/theme/`: `tokens.css` (preserved).
 
 ## Where to look (load only what the task needs)

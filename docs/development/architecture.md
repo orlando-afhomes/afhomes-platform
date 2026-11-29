@@ -24,10 +24,10 @@ This document is the authoritative technical architecture for the AFHomes Platfo
 | Frontend | React |
 | Styling | Tailwind CSS 4 utilities plus namespaced regular CSS per feature |
 | UI foundation | shadcn/ui on Base UI + Tailwind CSS 4 + namespaced custom CSS; TanStack Table; Lucide (Ant Design was removed in commit 22c9b4f; `AGENTS.md` section 8) |
-| Validation | Zod (approved; not yet used in `src/`) |
+| Validation | Zod (used for `/api/v1` contracts and shared schemas; form migration pending) |
 | Client async state | TanStack Query |
-| Development approach | Frontend-first with centralized mock data |
-| Mock persistence | Browser-scoped, in-memory only; resets on full refresh |
+| Development approach | Incremental full-stack delivery: local emulators first, then staging and production |
+| Local persistence | Firebase SQL Connect Emulator; records survive browser refreshes |
 | REST API | `/api/v1` |
 | Backend | Next.js server runtime, route handlers and domain services |
 | Database | PostgreSQL through Firebase SQL Connect |
@@ -39,18 +39,19 @@ This document is the authoritative technical architecture for the AFHomes Platfo
 | Transport | Managed HTTPS |
 | Database hosting | Isolated staging and production Cloud SQL for PostgreSQL |
 | Testing | Manual-first frontend development; automated before production |
-| Customer Portal | Browser-memory prototype; production capability requires separate authorization |
+| Customer Portal | Future capability; requires separate authorization |
 | Mobile application | Future React Native + Expo client |
-| Redemption | Authorized staff prototype; live use remains disabled |
+| Redemption | Staff prototype retired 2026-11-26; live use remains disabled |
 | Services | Preserved, hidden and disabled |
 
 ---
 
 ## 3. Current Versus Target Architecture
 
-- **Historical snapshot (HEAD 0512a31, 2026-11-12):** frontend prototype on typed in-memory mock data (Next.js, mock repositories, mock sign-in, Vitest tests); no API, database or deployment. The qualitative description remains true; the hash is not the current HEAD.
+- **Historical snapshot (HEAD 0512a31, 2026-11-12):** frontend prototype on typed in-memory mock data (Next.js, mock repositories, mock sign-in, Vitest tests); no API, database or deployment. This snapshot is superseded by the local full-stack build (F9).
+- **Current local build:** Next.js with `/api/v1`, server services, Firebase Auth/Data Connect/Storage emulators and PostgreSQL through SQL Connect.
 - **Approved target architecture:** as above.
-- **Future implementation work:** all application development requires separate explicit authorization.
+- **Future implementation work:** hosted staging, production and deployment require separate explicit authorization.
 
 Do not present unimplemented components as deployed.
 
@@ -87,7 +88,7 @@ Trust boundaries:
 5. Business state transitions authoritative on server.
 6. Database and privileged Firebase credentials stay server-only.
 7. Application secrets never reach Client Components.
-8. Mock identities are never production authentication.
+8. Development identities are never production authentication.
 9. Public verification must not expose private records.
 10. Financial and membership operations require authoritative state validation.
 
@@ -149,8 +150,8 @@ Supporting diagrams (modular domain dependencies, frontend-to-backend request li
 | 4 | Application services | `src/modules/*/` | Use cases, workflow orchestration | Domain, contracts, policies |
 | 5 | Domain rules and validation | `src/modules/*/` (Zod schemas when adopted) | Types, invariants, Zod schemas | Nothing platform-specific |
 | 6 | Repository contracts | `src/data/contracts/` | Interfaces, typed operation boundaries | Domain types |
-| 7 | Data adapters | `src/data/mock/` (HTTP adapters later) | Mock/API implementations of contracts | Contracts, mock store / HTTP |
-| 8 | Backend infrastructure | `src/server/*` (planned) | Service identity, authentication, repositories, security | Firebase Admin SDK, SQL Connect |
+| 7 | Data adapters | `src/data/http/` (the removed `src/data/mock/` is historical) | HTTP implementations of contracts | Contracts, `/api/v1` |
+| 8 | Backend infrastructure | `src/server/*` (built) | Service identity, authentication, repositories, security | Firebase Admin SDK, SQL Connect |
 | 9 | Database and integrations | PostgreSQL through SQL Connect | Persistence | Private Firebase Storage for files |
 
 ### 7.1 Dependency Direction
@@ -173,7 +174,7 @@ Three logically independent presentation panels: Admin (MVP), Public (limited MV
 
 ## 10. Frontend Technology and Design System
 
-Next.js App Router, React, TypeScript, shadcn/ui on Base UI, Tailwind CSS 4, namespaced custom CSS, Zod (approved, not yet used in `src/`), TanStack Query (Ant Design was removed in commit 22c9b4f). Panel-scoped CSS variables sourced from `src/theme/tokens.css`. Shared shadcn/ui primitives under `src/shared/ui/` only when intentional. Server Components by default; `"use client"` only where needed.
+Next.js App Router, React, TypeScript, shadcn/ui on Base UI, Tailwind CSS 4, namespaced custom CSS, Zod for `/api/v1` contracts, TanStack Query (Ant Design was removed in commit 22c9b4f). Panel-scoped CSS variables sourced from `src/theme/tokens.css`. Shared shadcn/ui primitives under `src/shared/ui/` only when intentional. Server Components by default; `"use client"` only where needed.
 
 ---
 
@@ -183,15 +184,15 @@ Next.js App Router, React, TypeScript, shadcn/ui on Base UI, Tailwind CSS 4, nam
 
 ---
 
-## 12. Mock Data and Repository Adapters
+## 12. Repository Adapters and Local Data
 
-Centralized in-memory mock store; resets on full browser refresh. No localStorage/IndexedDB for mock business data. Mock identity switching (dev only). Repository contracts stable; mock flow vs production flow as documented. Changing demo identity invalidates permission-sensitive caches.
+HTTP repositories under `src/data/http/` implement the contracts and call `/api/v1`; the server persists through the SQL Connect Emulator. The browser-memory mock store was removed in F9. Keep contracts stable and isolate permission-sensitive caches. Do not add browser-memory business records to the full-stack branch.
 
 ---
 
 ## 13. Shared Domain Modules
 
-Business logic must not be duplicated. Each module: domain, application, contracts, schemas. Domain depends on nothing platform-specific. Application depends on interfaces. Contracts support replacing mock with real backend.
+Business logic must not be duplicated. Each module: domain, application, contracts, schemas. Domain depends on nothing platform-specific. Application depends on interfaces. Contracts keep HTTP adapters replaceable.
 
 ---
 
@@ -209,7 +210,7 @@ Prefix `/api/v1`. Conventions: resource-oriented endpoints, HTTP methods, Zod va
 
 ## 16. Authentication
 
-Use Firebase Auth for identity. The Next.js server verifies the session and enforces current account status and permissions. Verify sign-in, sign-out, secure cookies, CSRF protection, expiration, revocation, account changes, and audit events on the selected runtime. Keep simulated sessions confined to the mock prototype.
+Use Firebase Auth for identity. The Next.js server verifies the session and enforces current account status and permissions. Verify sign-in, sign-out, secure cookies, CSRF protection, expiration, revocation, account changes, and audit events on the selected runtime. The frozen prototype branch keeps simulated sessions; the full-stack branch uses Firebase Auth.
 
 ---
 
@@ -255,7 +256,7 @@ Sales Network hierarchy SVD→SSM→SM→OST; OST may attach directly. Historica
 
 ## 23. Feature Flags
 
-The staff Redemption prototype is authorized (2026-11-17) with synthetic data and sample points-per-night values; live Redemption and customer submissions require separate authorization. Services remains disabled. Central feature configuration; server-side enforcement; client presentation behavior; environment config; secure defaults; testing; controlled activation; audit requirements. Hidden menu is not security. Future activation of live Redemption or Services requires separate authorization.
+The staff Redemption prototype was retired on 2026-11-26 (doc 10 amendment); live Redemption and customer submissions remain disabled and require separate authorization. Services remains disabled. Central feature configuration; server-side enforcement; client presentation behavior; environment config; secure defaults; testing; controlled activation; audit requirements. Hidden menu is not security. Future activation of live Redemption or Services requires separate authorization.
 
 ---
 
@@ -291,7 +292,7 @@ Cover authentication, sessions, RBAC, record-level authorization, sensitive busi
 
 ## 29. Environment Separation
 
-Logical separation of Local Development, Staging, Production. For each: application config, auth config, database selection, secrets, feature flags, mock-data policy, test data, logging, deployment controls. Never use real production customer data as ordinary frontend mock seeds. No demo account switching in production. No development-only API behavior in production.
+Logical separation of Local Development, Staging, Production. For each: application config, auth config, database selection, secrets, feature flags, test data, logging, deployment controls. Never use real production customer data in ordinary development seeds. No demonstration account switching in production. No development-only API behavior in production.
 
 ---
 
@@ -327,7 +328,7 @@ Use Cloud SQL backups with validated isolated restores, and separately verify ap
 
 ## 35. Testing and Quality
 
-Preserve approved development approach: manual-first frontend validation, automated verification before production. Do not describe seven days as binding deadline. Required testing areas: React components, Next.js routing, forms, role-aware navigation, mock repositories, API contracts, authentication, authorization, genealogy, customer identity, VIP identifier uniqueness, Finance verification, commission approval, membership activation, Stay Points, reporting, audit, DB integration, transaction atomicity, duplicate prevention, security, performance, accessibility, deployment, backup/restore. Manual-only testing insufficient for production release. Do not claim tests executed.
+Preserve approved development approach: manual-first frontend validation, automated verification before production. Do not describe seven days as binding deadline. Required testing areas: React components, Next.js routing, forms, role-aware navigation, HTTP repositories, API contracts, authentication, authorization, genealogy, customer identity, VIP identifier uniqueness, Finance verification, commission approval, membership activation, Stay Points, reporting, audit, DB integration, transaction atomicity, duplicate prevention, security, performance, accessibility, deployment, backup/restore. Manual-only testing insufficient for production release. Do not claim tests executed.
 
 ---
 
@@ -353,17 +354,17 @@ Align with `docs/development/implementation.md` Phases 0–8. Phases are plannin
 - Finance automatic activation → reconciled; respect full settlement and official activation requirements; do not auto-activate on arbitrary payment verification.
 - Incomplete business modules → expanded module map includes all domains.
 - Incomplete deployment → complete target deployment documentation.
-- Mock persistence conflict → in-memory only, reset on refresh; no localStorage.
+- Mock persistence conflict → historical browser mock was removed in F9; local records persist in the SQL Connect Emulator.
 - Customer/Public website scope → distinguish target capability from current phase; do not permanently exclude approved public website/CMS.
 - Firebase Auth compatibility → verify sessions and app permission checks on the chosen runtime.
 - VD vs SVD terminology → use SVD per authoritative Sales Network docs.
-- Current implementation claims → frontend prototype on mocks only; do not present the backend, database or infrastructure as present.
+- Current implementation claims → the local full-stack build is present; hosted staging and production are not. Do not present them as deployed.
 
 ---
 
 ## 39. Architectural Invariants
 
-Keep presentation separate from domain logic, keep SQL Connect access on the server, and enforce centralized permission and record checks. Preserve browser-scoped mocks, authoritative business states, identifiers, historical attribution, audit history, atomic processing, and approved feature boundaries. Use the [Full-stack roadmap](../implementation/02-full-stack/README.md) for the environment sequence and canonical business rules for behavior.
+Keep presentation separate from domain logic, keep SQL Connect access on the server, and enforce centralized permission and record checks. Preserve the HTTP repository contracts, authoritative business states, identifiers, historical attribution, audit history, atomic processing, and approved feature boundaries. Use the [Full-stack roadmap](../implementation/02-full-stack/README.md) for the environment sequence and canonical business rules for behavior.
 
 ---
 
@@ -388,7 +389,7 @@ Compare the active architecture, frontend, database, backend, security, testing,
 
 ## 42. Final Repository Check
 
-Historical snapshot at the time of writing: branch `develop`, working tree held untracked docs/workflow files, no application code yet, `git diff --check` passed, and changes were confined to `docs/development/`. The current repository now contains a frontend prototype.
+Historical snapshot at the time of writing: branch `develop`, working tree held untracked docs/workflow files, no application code yet, `git diff --check` passed, and changes were confined to `docs/development/`. The current repository contains the local full-stack build.
 
 ---
 
@@ -442,11 +443,11 @@ Architecture completeness: all required areas covered. Mermaid diagrams included
 - Git push: No.
 - Git merge: No.
 - Deployment: No.
-- Redemption live use activated: No; staff prototype authorized 2026-11-17.
+- Redemption live use activated: No; staff prototype retired 2026-11-26.
 - Services activated: No.
 - Historical production data migrated: No.
 
-Historical note: this stop point applied before Phase 1 implementation. The frontend prototype now exists; backend, database and deployment still require authorization.
+Historical note: this stop point applied before Phase 1 implementation. The local full-stack build now exists; staging, production and deployment still require authorization.
 
 ## Consistency update (2026-11-12)
 

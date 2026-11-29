@@ -63,7 +63,7 @@ Recorded in `docs/business-rules/01-roles-and-permissions.md` §3.1, §3.7 and �
 
 Active areas: Dashboard (neutral landing), Organization Management (Departments, Staff/Employees, Roles & Permissions), Sales Network, IST/OST Accreditation, Customer Management, Customer Import/Export, VIP Products, Payment Schemes & Contracts, Sales Management, Finance & Payments, Commission Management, VIP Membership, VIP Card Issuance, Stay Points, Reports & Analytics, Sales Performance, Audit Logs & Governance, Public IST/OST Verification. The Public Website CMS is deferred (owner ruling R11, 2026-11-12). Public Customer Lookup is removed from scope (owner ruling R11, 2026-11-12; doc 11 §21).
 
-Redemption: staff QR/Stay Points prototype authorized (2026-11-17); live use separately unauthorized. Services: disabled (`10` §17, `09` §21).
+Redemption: staff QR/Stay Points prototype retired (2026-11-26); live use separately unauthorized. Services: disabled (`10` §17, `09` §21).
 
 ---
 
@@ -286,7 +286,7 @@ Historical attribution must be preserved on transfers/conversions (`02` §6.3, �
 ## 14. Disabled-Module Restrictions
 
 Redemption and Services:
-- Redemption: staff QR/Stay Points prototype authorized (2026-11-17) with synthetic data and sample points-per-night values; live Redemption and customer submissions require separate authorization.
+- Redemption: staff QR/Stay Points prototype retired (2026-11-26); live Redemption and customer submissions require separate authorization. Services: disabled.
 - Services: DISABLED (`09` §21).
 - Keep the authorized Redemption prototype behind its module and operation grants; do not expose live workflows.
 - Preserve future architecture.

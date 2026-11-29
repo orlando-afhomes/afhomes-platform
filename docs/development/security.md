@@ -662,7 +662,7 @@ Do not expose development-only mock login, demo identity switching, debug endpoi
 
 ## 35. Feature Flag Security
 
-The staff Redemption prototype is authorized (2026-11-17) with synthetic data and sample points-per-night values; live Redemption and customer submissions require separate authorization. Services remains disabled. Security must apply both to the frontend and backend.
+The staff Redemption prototype was retired on 2026-11-26 (doc 10 amendment); live Redemption and customer submissions remain disabled and require separate authorization. Services remains disabled. Security must apply both to the frontend and backend.
 
 ### 35.1 Frontend
 
@@ -822,7 +822,7 @@ All implementation phases require separate authorization. Do not begin coding du
 40. Backups are protected.
 41. Restore operations require authorization.
 42. Security incidents require controlled response.
-43. Live Redemption remains disabled; the staff prototype is authorized under the 2026-11-17 status.
+43. Live Redemption remains disabled; the staff prototype was retired on 2026-11-26 (doc 10 amendment).
 44. Services remains disabled.
 45. Future mobile clients use secured APIs.
 46. Historical customer and financial data remains protected.
@@ -1016,7 +1016,7 @@ Markdown formatting, link validation, diagram validation, cross-document consist
 - Git push: No.
 - Git merge: No.
 - Deployment: No.
-- Redemption live use enabled: No; staff prototype authorized 2026-11-17.
+- Redemption live use enabled: No; staff prototype retired 2026-11-26.
 - Services enabled: No.
 - Production data migrated: No.
 

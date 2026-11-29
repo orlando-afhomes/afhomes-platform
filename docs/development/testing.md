@@ -98,9 +98,9 @@ Also acknowledge colocated tests where appropriate. Define conventions for test 
 
 ## 8. Test Environments
 
-### Environment A — Frontend Mock Testing
+### Environment A — Frozen Prototype Mock Testing (historical)
 
-Use in-memory synthetic records, mock role switching, and a full-browser-refresh reset.
+Use the frozen `prototype` branch's in-memory synthetic records and full-browser-refresh reset. The active full-stack branch does not use this mode.
 
 ### Environment B — Firebase Emulators on Localhost
 
@@ -182,25 +182,25 @@ Examples: Submitted Payment versus Verified Payment; Pending Commission versus P
 
 ---
 
-## 14. Frontend Mock Testing
+## 14. Frozen Prototype Testing (historical)
 
-Document tests for the approved frontend-first mock architecture.
+The browser-memory mock layer was removed from the full-stack branch in F9. Keep these checks only for the frozen `prototype` branch.
 
-### 14.1 Centralized mock store
+### 14.1 In-memory seed
 
-Verify: one canonical mock source; correct synthetic relationships; consistent CRUD simulations; no direct mutation of seed data in components; no duplicate independent feature stores.
+Verify: one canonical seed source; correct synthetic relationships; no direct mutation of seed data in components; no duplicate independent feature stores.
 
 ### 14.2 Browser refresh
 
-Verify that full browser refresh restores the original mock seed. Integration-mode data is handled by the configured backend.
+Verify that a full browser refresh restores the original prototype seed. The full-stack branch persists records in the SQL Connect Emulator.
 
-### 14.3 Demo identity switching
+### 14.3 Development identities
 
-Verify: correct module visibility; correct record visibility; cache invalidation; no previously selected user's private data remains exposed; no unrestricted production mock-login behavior.
+Verify: correct module visibility; correct record visibility; cache invalidation; no previously selected user's private data remains exposed; no production use of development identities.
 
-### 14.4 Mock versus real API parity
+### 14.4 Adapter parity
 
-Document how selected contract tests can verify that mock adapters and real API adapters expose compatible expected behavior where practical.
+Document how selected contract tests can verify that HTTP adapters match the server contract where practical.
 
 ---
 
@@ -212,7 +212,7 @@ The approved API uses `/api/v1`. Document tests for valid requests, invalid requ
 
 ## 16. Backend Service Integration Tests
 
-Test server services, typed repositories, authorization, data writes, audit, cross-domain coordination, errors, rollback, and duplicate protection. Mock or emulator tests must be supplemented with real hosted PostgreSQL checks for critical consistency.
+Test server services, typed repositories, authorization, data writes, audit, cross-domain coordination, errors, rollback, and duplicate protection. Emulator tests must be supplemented with real hosted PostgreSQL checks for critical consistency.
 
 ---
 
@@ -513,7 +513,7 @@ Where applicable, distinguish historical or contractual Annual Welcome Gift enti
 
 ## 33. Redemption Testing for Future Activation
 
-The staff QR/Stay Points prototype is authorized (2026-11-17) with synthetic data; live Redemption and customer submissions require separate authorization. The testing architecture must preserve the future live acceptance criteria without enabling live use. Use document 10. Future relevant scenarios include eligibility, available balance, Weekday/Weekend selection, scheduled stay/service date, manual approval, points reservation, mixed Points + Cash, Finance verification, service completion, final points consumption, cancellation, restoration or forfeiture under approved rules, duplicate-consumption prevention.
+The staff QR/Stay Points prototype was retired on 2026-11-26 (doc 10 amendment); live Redemption and customer submissions require separate authorization. The testing architecture must preserve the future live acceptance criteria without enabling live use. Use document 10. Future relevant scenarios include eligibility, available balance, Weekday/Weekend selection, scheduled stay/service date, manual approval, points reservation, mixed Points + Cash, Finance verification, service completion, final points consumption, cancellation, restoration or forfeiture under approved rules, duplicate-consumption prevention.
 
 ### 33.1 Current prototype-state tests
 
@@ -791,7 +791,7 @@ Document a standard test-result report including test scope, environment, applic
 
 ## 56. Implementation Phase Alignment
 
-Map tests to the [technical phases](implementation.md). Localhost proves mock, emulator, backend, and module behavior. Staging proves hosted transactions, access, App Hosting or Cloud Run compatibility, approved imports, and isolated recovery. Production checks the approved release and monitors business-safe health and access. See the [Full-stack environment guides](../implementation/02-full-stack/README.md).
+Map tests to the [technical phases](implementation.md). Localhost proves emulator, backend, API, and module behavior. Staging proves hosted transactions, access, App Hosting or Cloud Run compatibility, approved imports, and isolated recovery. Production checks the approved release and monitors business-safe health and access. See the [Full-stack environment guides](../implementation/02-full-stack/README.md).
 
 ---
 
@@ -800,8 +800,8 @@ Map tests to the [technical phases](implementation.md). Localhost proves mock, e
 1. Tests must follow authoritative business rules.
 2. No invented commercial rates or prices.
 3. No real production customer data in ordinary test fixtures.
-4. Frontend mocks and emulator-backed full stack are distinct testing modes.
-5. Frontend mock data resets on full browser refresh.
+4. The frozen prototype's mock mode is historical and separate from the emulator-backed full stack.
+5. The full-stack local database persists across browser refreshes.
 6. Local backend data survives browser refreshes in integration mode.
 7. Automated destructive tests use isolated databases.
 8. Critical transactions require hosted PostgreSQL concurrency and rollback verification.
@@ -837,7 +837,7 @@ Map tests to the [technical phases](implementation.md). Localhost proves mock, e
 38. Imports must not create duplicate business records.
 39. Database migration requires reconciliation.
 40. No automatic legacy Supabase production migration.
-41. Live Redemption remains disabled; the staff prototype is authorized under the 2026-11-17 status.
+41. Live Redemption remains disabled; the staff prototype was retired on 2026-11-26 (doc 10 amendment).
 42. Services remains disabled.
 43. Production release requires automated critical verification.
 44. Manual frontend testing remains permitted during the early phase.
@@ -869,7 +869,7 @@ Verify actual platform and business blockers before reporting them. Examples inc
 > This report is evidence of the earlier testing documentation task. Its database and hosting decisions are superseded.
 
 - **File created/updated:** `docs/development/testing.md` (comprehensively rewritten/expanded).
-- **Testing architecture coverage:** testing layers, tooling direction, manual-first frontend development, automated production readiness, test isolation, synthetic data, test case design, unit/component/mock/API/service/DB/transaction/authentication/RBAC/staff/genealogy/accreditation/customer/VIP/finance/reversal/commission/membership/Stay Points/redemption (staff prototype authorized; live use disabled)/services (disabled)/reporting/audit/historical/import/migration/security/performance/accessibility/E2E/negative/fault-injection/backup/deployment/CI-CD/priority/regression/traceability/acceptance/release-gates/reporting/phases/invariants.
+- **Testing architecture coverage:** testing layers, tooling direction, manual-first frontend development, automated production readiness, test isolation, synthetic data, test case design, unit/component/API/service/DB/transaction/authentication/RBAC/staff/genealogy/accreditation/customer/VIP/finance/reversal/commission/membership/Stay Points/redemption (staff prototype retired 2026-11-26; live use disabled)/services (disabled)/reporting/audit/historical/import/migration/security/performance/accessibility/E2E/negative/fault-injection/backup/deployment/CI-CD/priority/regression/traceability/acceptance/release-gates/reporting/phases/invariants.
 - **Database testing:** local MongoDB, replica-set transactions, Mongoose, Atlas staging, migration, import, backup/recovery.
 - **Business module testing:** all 14 business-rule docs represented in traceability matrix.
 - **Critical financial and security tests:** payment verification, reversals, sales recognition, commission payouts, membership activation, identifier uniqueness, points integrity, RBAC, customer privacy, idempotency, concurrency.
@@ -879,7 +879,7 @@ Verify actual platform and business blockers before reporting them. Examples inc
 - **Validation results:** Markdown structure validated; relative links verified; architecture and business-rule consistency checked; git diff inspection performed.
 - **Execution safety:** Application code modified: No. Test suite created: No. Test configuration created: No. Dependencies installed: No. Tests executed: No. Local MongoDB modified: No. MongoDB Atlas modified: No. Database migration executed: No. Data import executed: No. Other documentation modified: No. Git commit: No. Git push: No. Git merge: No. Deployment: No. Redemption enabled: No. Services enabled: No. Production data migrated: No.
 
-Historical note: this stop point applied before the frontend prototype. Creating new tests, changing application code, starting databases and deploying still require authorization.
+Historical note: this stop point applied before the local full-stack build. Creating new tests, changing application code, starting databases and deploying still require authorization.
 
 ## Consistency update (2026-11-12)
 

@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SessionIdentityProvider } from "@/shared/providers/session-identity-provider";
-import { stubApi } from "@/test/api-harness";
+import { json, stubApi } from "@/test/api-harness";
 import { AdminHeader } from "./admin-header";
 
 vi.mock("next/navigation", () => ({
@@ -21,16 +21,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function mount(identityId: string, helpReview: boolean) {
-  stubApi(identityId, undefined, { helpReview });
+function mount(identityId: string, helpReview: boolean, getAvatarUrl: () => string | null = () => null) {
+  stubApi(identityId, (url) => url.pathname === "/api/v1/staff/self"
+    ? json({ profile: { staff: { avatarUrl: getAvatarUrl() }, linkedAccount: null } })
+    : undefined, { helpReview });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
-  return render(
+  render(
     <QueryClientProvider client={client}>
       <SessionIdentityProvider>
         <AdminHeader collapsed={false} onCollapse={() => undefined} />
       </SessionIdentityProvider>
     </QueryClientProvider>,
   );
+  return client;
 }
 
 async function openAccountMenu() {
@@ -40,6 +43,28 @@ async function openAccountMenu() {
 }
 
 describe("Staff Panel account menu", () => {
+  it("refreshes the header photo with the saved profile and falls back when it is removed", async () => {
+    // jsdom does not download images. Use Base UI's cached image path.
+    vi.stubGlobal("Image", class {
+      complete = true;
+      naturalWidth = 1;
+    });
+    let avatarUrl: string | null = "/api/v1/staff/s1/avatar/first";
+    const client = mount("dev-super-admin", false, () => avatarUrl);
+    const menu = await screen.findByRole("button", { name: /Account options for/ });
+    const image = () => menu.querySelector("img");
+    await waitFor(() => expect(image()).toHaveAttribute("src", avatarUrl));
+
+    avatarUrl = "/api/v1/staff/s1/avatar/replacement";
+    await act(() => client.invalidateQueries({ queryKey: ["my-profile"] }));
+    await waitFor(() => expect(image()).toHaveAttribute("src", avatarUrl));
+
+    avatarUrl = null;
+    await act(() => client.invalidateQueries({ queryKey: ["my-profile"] }));
+    await waitFor(() => expect(image()).toBeNull());
+    expect(menu.querySelector('[data-slot="avatar-fallback"]')).toHaveTextContent(/\S/);
+  });
+
   it("links every signed-in staff member to the Help Center", async () => {
     mount("dev-admin", false);
     await openAccountMenu();

@@ -221,7 +221,7 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
     expect(found.body.result.validUntil).toBeNull();
     expect(found.body.result.maskedName).toMatch(/\*/);
     expect(JSON.stringify(found.body)).not.toContain("memberId");
-    const missing = await search("AAI00000000");
+    const missing = await search("AAI20010001");
     expect(missing.body.result).toBeNull();
   });
 

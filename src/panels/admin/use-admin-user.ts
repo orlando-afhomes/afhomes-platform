@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { useMyProfile } from "@/data/queries";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { activeRoles } from "@/modules/identity/active-roles";
 import { getRoleDisplayLabel } from "./role-label";
@@ -14,9 +15,10 @@ function initials(name: string) {
     .join("");
 }
 
-/** Signed-in person as the admin shell shows them: name, role and initials. */
+/** Signed-in person as the admin shell shows them: name, role, and avatar. */
 export function useAdminUser() {
   const { identity } = useDevIdentity();
+  const avatarUrl = useMyProfile().data?.staff.avatarUrl ?? null;
   const roles = useMemo(() => activeRoles(identity), [identity]);
-  return { name: identity.displayName, roleLabel: getRoleDisplayLabel(roles), initials: initials(identity.displayName) };
+  return { name: identity.displayName, roleLabel: getRoleDisplayLabel(roles), initials: initials(identity.displayName), avatarUrl };
 }

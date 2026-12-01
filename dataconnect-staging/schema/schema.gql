@@ -149,6 +149,15 @@ type Contract @table @unique(fields: ["vipMonth", "vipSequence"]) {
   details: Any
 }
 
+# Permanent identifier history. These rows do not point back to customers or members, so issued numbers
+# remain reserved after synthetic source records are removed.
+type IssuedNumberReservation @table @unique(fields: ["numberType", "month", "sequence"]) {
+  numberType: String!
+  number: String! @unique
+  month: String!
+  sequence: Int!
+}
+
 # One sale per contract, created when the contract is submitted (doc 13).
 type Sale @table {
   contract: Contract! @unique
@@ -799,6 +808,20 @@ type IgpSettings @table {
   key: String! @unique
   thresholdBp: Int!
   grantTierRules: Any
+}
+
+# Singleton settings row (key "public-security"): how many public /verify searches one device may make, and how long until its tries come back.
+type PublicSecuritySettings @table {
+  key: String! @unique
+  verifyMaxSearches: Int!
+  verifyResetHours: Int!
+}
+
+# One row per hashed device tag or hashed internet address: searches used in the current window. Never holds a raw IP or cookie value.
+type VerifySearchQuota @table {
+  key: String! @unique
+  windowStartedAt: Timestamp!
+  searches: Int!
 }
 
 # IGP buyer membership: created when the Formal VIP Grant is first signed. No Stay Points, no VIP Number.

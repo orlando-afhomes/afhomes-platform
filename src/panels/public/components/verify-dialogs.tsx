@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { VERIFY_PRIVACY_ACKNOWLEDGEMENT, VERIFY_PRIVACY_NOTICE_PARAGRAPHS } from "@/modules/public-site/privacy-notice";
+import { TurnstileWidget } from "@/shared/components/turnstile-widget";
 import { TextField } from "@/shared/forms/modern";
 import { validateEmailAddress, validateMobileNumber } from "@/shared/forms/validation/contact";
 import { validatePersonName } from "@/shared/forms/validation/person-name";
@@ -54,8 +55,8 @@ const CONTACT_ERROR = "Enter a valid name, email and mobile number.";
 
 /**
  * Step 2 of the v2 flow: the visitor's own name, email and mobile. Details stay in this form only
- * and are cleared after submit; nothing is logged or stored (UI21).
- * shortcut: the v2 robot check (Cloudflare Turnstile) needs a real server, add it with the backend.
+ * and are cleared after submit; nothing is logged or stored (UI21). The Cloudflare Turnstile robot check
+ * sits here, and its one-use token goes to the server with the search.
  */
 export function VerifyContactDialog({
   open,
@@ -68,17 +69,24 @@ export function VerifyContactDialog({
   reuseContact: boolean;
   busy: boolean;
   onCancel: () => void;
-  onSubmit: () => void;
+  onSubmit: (turnstileToken: string) => void;
 }) {
   const [contact, setContact] = useState({ name: "", email: "", mobile: "" });
   const [error, setError] = useState("");
+  const [token, setToken] = useState<string | null>(null);
+  const [resetKey, setResetKey] = useState(0);
   const close = () => {
     setContact({ name: "", email: "", mobile: "" });
     setError("");
+    setToken(null);
     onCancel();
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (!token) {
+      setError("Complete the robot check first.");
+      return;
+    }
     if (!reuseContact) {
       const invalid =
         validatePersonName(contact.name, "Name") ?? validateEmailAddress(contact.email) ?? validateMobileNumber(contact.mobile);
@@ -89,7 +97,11 @@ export function VerifyContactDialog({
     }
     setContact({ name: "", email: "", mobile: "" });
     setError("");
-    onSubmit();
+    const used = token;
+    // A token works once: clear it and ask the widget for a fresh one.
+    setToken(null);
+    setResetKey((key) => key + 1);
+    onSubmit(used);
   };
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? null : close())}>
@@ -119,10 +131,11 @@ export function VerifyContactDialog({
               />
             </>
           )}
+          <TurnstileWidget action="verify" onToken={(next) => { setToken(next); if (next) setError(""); }} resetKey={resetKey} />
           {error ? <p role="alert" className="verify-dialog__error">{error}</p> : null}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={close}>Cancel</Button>
-            <Button type="submit" loading={busy}>Verify accreditation</Button>
+            <Button type="submit" loading={busy} disabled={!token}>Verify accreditation</Button>
           </DialogFooter>
         </form>
       </DialogContent>

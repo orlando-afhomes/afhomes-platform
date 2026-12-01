@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { attachPaymentEvidence, downloadPaymentEvidence } from "./storage";
+import { attachPaymentEvidence, attachStaffAvatar, deleteStaffAvatar, downloadPaymentEvidence, downloadStaffAvatar, mergeStaffProfile } from "./storage";
 
 const mocks = vi.hoisted(() => ({ read: vi.fn(), transact: vi.fn(), firebaseFile: vi.fn() }));
 vi.mock("@/server/db", () => ({ dbRead: mocks.read }));
@@ -123,5 +123,46 @@ describe("private receipt storage", () => {
     await expect(attachPaymentEvidence(actor, "test-payment", pdf, null)).rejects.toMatchObject({ code: "receipt_storage_unavailable" });
     expect(fetchStorage).not.toHaveBeenCalled();
     expect(mocks.firebaseFile).not.toHaveBeenCalled();
+  });
+});
+
+describe("private staff avatar storage", () => {
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=", "base64");
+  const avatarBucket = "afhomes-staging-avatars";
+
+  it("stores a staging avatar separately from receipts and keeps it readable and removable after saving name fields", async () => {
+    mocks.read.mockResolvedValue({ staffMember: { profile: { firstName: "Ana" } } });
+    fetchStorage.mockImplementation(async () => new Response(png));
+    const uploaded = await attachStaffAvatar(actor, "s1", null, png, "photo.png");
+    const fileId = uploaded.avatarUrl.split("/").at(-1)!;
+    const path = `staff/s1/avatar/${fileId}.png`;
+    expect(fetchStorage).toHaveBeenCalledWith(`${storage}/${avatarBucket}/${path}`, expect.objectContaining({ method: "POST" }));
+    expect(uploaded).toEqual({ avatarUrl: `/api/v1/staff/s1/avatar/${fileId}` });
+    const stored = mocks.transact.mock.calls[0][1].variables.profile;
+    const updated = mergeStaffProfile(stored, { middleName: "Santos", suffix: "Jr." }, uploaded.avatarUrl);
+    expect(updated).toMatchObject({ middleName: "Santos", suffix: "Jr.", avatarFile: { storageProvider: "supabase", storagePath: path } });
+    expect((await downloadStaffAvatar("s1", updated, fileId)).bytes).toEqual(png);
+    expect(fetchStorage).toHaveBeenLastCalledWith(`${storage}/authenticated/${avatarBucket}/${path}`, expect.objectContaining({ method: "GET" }));
+    await deleteStaffAvatar(updated);
+    expect(fetchStorage).toHaveBeenLastCalledWith(`${storage}/${avatarBucket}`, expect.objectContaining({ method: "DELETE", body: JSON.stringify({ prefixes: [path] }) }));
+    expect(mocks.firebaseFile).not.toHaveBeenCalled();
+  });
+
+  it("still reads and removes older Firebase avatars in staging", async () => {
+    const path = "staff/s1/avatar/legacy.png";
+    const profile = { avatarFile: { fileId: "legacy", storagePath: path } };
+    const remove = vi.fn().mockResolvedValue(undefined);
+    mocks.firebaseFile.mockReturnValue({ download: async () => [png], delete: remove });
+    expect((await downloadStaffAvatar("s1", profile, "legacy")).bytes).toEqual(png);
+    await deleteStaffAvatar(profile);
+    expect(mocks.firebaseFile).toHaveBeenCalledWith(path);
+    expect(remove).toHaveBeenCalledOnce();
+    expect(fetchStorage).not.toHaveBeenCalled();
+  });
+
+  it("reports a missing Supabase avatar as not found", async () => {
+    const profile = { avatarFile: { fileId: "missing", storagePath: "staff/s1/avatar/missing.png", storageProvider: "supabase" } };
+    fetchStorage.mockResolvedValue(Response.json({ statusCode: "404", error: "not_found" }, { status: 400 }));
+    await expect(downloadStaffAvatar("s1", profile, "missing")).rejects.toMatchObject({ status: 404 });
   });
 });

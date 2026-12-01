@@ -16,6 +16,7 @@ import {
   type ApplicantErrors,
 } from "@/modules/accreditation/registration";
 import { StepIndicator } from "@/shared/components/modern/step-indicator";
+import { TurnstileWidget } from "@/shared/components/turnstile-widget";
 import { ErrorState } from "@/shared/components/modern/error-state";
 import { InfoNote } from "@/shared/components/modern/detail-list";
 import { FormSection } from "@/shared/components/modern/form-layout";
@@ -68,6 +69,8 @@ export function SubmissionReceipt({ reference, heading = "Application received" 
 export function OstRegistrationPage() {
   const verifySponsor = useVerifyReferralSponsor();
   const submitApplication = useSubmitRegistration();
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
   const attemptRef = useRef(0);
   const [step, setStep] = useState<RegistrationStep>(0);
   const [code, setCode] = useState("");
@@ -151,11 +154,18 @@ export function OstRegistrationPage() {
 
   const handleSubmit = async () => {
     setSubmitError(null);
+    if (!captchaToken) {
+      setSubmitError("Complete the robot check first.");
+      return;
+    }
     try {
-      const receipt = await submitApplication.mutateAsync({ referralCode: code.trim(), applicant: normalizeApplicant(applicant) });
+      const receipt = await submitApplication.mutateAsync({ referralCode: code.trim(), applicant: normalizeApplicant(applicant), captchaToken });
       setReference(receipt.reference);
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : "We could not accept this application online. Please contact the office.");
+      // A token works once: get a fresh one before the next try.
+      setCaptchaToken(null);
+      setCaptchaReset((key) => key + 1);
     }
   };
 
@@ -255,6 +265,7 @@ export function OstRegistrationPage() {
             </section>
             <ApplicantSummary applicant={normalizeApplicant(applicant)} />
             <InfoNote>The office reviews every application and will contact you. Submitting does not create a seller account or an accreditation number.</InfoNote>
+            <TurnstileWidget action="registration" onToken={setCaptchaToken} resetKey={captchaReset} />
             {submitError ? <ErrorState title="Could not submit" text={submitError} /> : null}
             <Actions>
               <Button type="button" variant="outline" className={BUTTON_CLASS} onClick={() => setStep(1)}>
@@ -263,7 +274,7 @@ export function OstRegistrationPage() {
               <Button type="button" variant="warning" className={BUTTON_CLASS} onClick={handleChangeCode}>
                 Change code
               </Button>
-              <Button type="button" loading={submitApplication.isPending} className={BUTTON_CLASS} onClick={() => void handleSubmit()}>
+              <Button type="button" loading={submitApplication.isPending} disabled={!captchaToken} className={BUTTON_CLASS} onClick={() => void handleSubmit()}>
                 Submit Application
               </Button>
             </Actions>

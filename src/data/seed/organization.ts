@@ -286,6 +286,22 @@ export function buildDepartments(): Department[] {
   ];
 }
 
+export function buildBaselineDepartments(): Department[] {
+  return [
+    { id: "dept-smart-system", name: "Smart System Department", code: "SSD", description: "Super Administrator governance, protected system access and platform configuration.", headStaffId: "staff-super", status: "active" },
+    { id: "dept-finance-accounting", name: "Finance Accounting Department", code: "FAD", description: "Finance and accounting operations.", headStaffId: null, status: "active" },
+    { id: "dept-sales-marketing", name: "Sales Marketing Department", code: "IMS/SMD", description: "Sales marketing operations.", headStaffId: null, status: "active" },
+    { id: "dept-satellite-office", name: "Satellite Office Department", code: "SOD", description: "Satellite office operations.", headStaffId: null, status: "active" },
+    { id: "dept-development-construction", name: "Development Construction Department", code: "DCD", description: "Development and construction operations.", headStaffId: null, status: "active" },
+    { id: "dept-kitchen", name: "Kitchen Department", code: "KITCHEN", description: "Kitchen operations.", headStaffId: null, status: "active" },
+    { id: "dept-tepanyakki", name: "Tepanyakki Department", code: "TEPANYAKKI", description: "Tepanyakki operations.", headStaffId: null, status: "active" },
+    { id: "dept-hr", name: "Human Resource Department", code: "SOD/HRAD", description: "Human resource operations.", headStaffId: null, status: "active" },
+    { id: "dept-guest-service", name: "Guest Service Department", code: "GSD-R", description: "Guest service reception.", headStaffId: null, status: "active" },
+    { id: "dept-general-service", name: "General Service Department", code: "GSD-U", description: "General service utility operations.", headStaffId: null, status: "active" },
+  ];
+}
+
+
 export function buildRoles(): DepartmentRole[] {
   return [
     { id: "role-hr-staff", name: "HR Staff", departmentId: "dept-hr", moduleIds: ["dashboard", "departments", "staff"], status: "active", createdAt: "2026-01-01" },

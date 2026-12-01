@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createVerifySession, VERIFY_DAILY_LIMIT } from "./verify-session";
+import { createVerifySession } from "./verify-session";
 
 describe("createVerifySession", () => {
   it("keeps the contact receipt for 24 hours", () => {
@@ -11,14 +11,5 @@ describe("createVerifySession", () => {
     expect(session.hasValidReceipt()).toBe(true);
     now += 1;
     expect(session.hasValidReceipt()).toBe(false);
-  });
-
-  it("allows 3 successful searches in a rolling 24 hours", () => {
-    let now = 0;
-    const session = createVerifySession(() => now);
-    for (let i = 0; i < VERIFY_DAILY_LIMIT; i += 1) session.recordSuccess();
-    expect(session.remainingSearches()).toBe(0);
-    now += 24 * 60 * 60 * 1000 + 1;
-    expect(session.remainingSearches()).toBe(VERIFY_DAILY_LIMIT);
   });
 });

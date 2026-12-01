@@ -342,7 +342,7 @@ U01 to U13 descriptions are in the atlas `COVERAGE.md` section "Incomplete and u
   - **The public header, footer and home have a new look**, with the same links.
   - **The support and bank values are copied from the v2 settings.**
 - **Known limits:**
-  - The daily limit and the visitor receipt live in browser memory and reset on reload. The v2 robot check is not built; both need the server.
+  - The visitor receipt lives in browser memory and resets on reload. The search limit and the robot check moved to the server on 2026-12-02 (doc 03 section 9.4 amendment): every search counts per device, the Super Administrator sets the tries and reset time, and Cloudflare Turnstile protects the visitor form, the logins and the OST application. The login password is still checked by Firebase in the browser before the server runs, so Turnstile does not stop password guessing against Firebase itself (Firebase App Check or reCAPTCHA Enterprise would, a separate decision).
   - The privacy notice is a draft and needs legal review. Its privacy contact is the company email; the earlier personal address was not reused.
   - The v2 government-ID side of the card is not built, because v3 stores no ID images.
   - Valid Until uses the provisional membership end date (D12).

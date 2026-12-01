@@ -83,7 +83,7 @@ export type AdminAreaTabRule = {
  * - Redemption: Bookings [redemption] (also cardholder points).
  * - Settings (key "vip-products"): Product Catalog, Payment Schemes, Tier Codes [vip-products]; Points
  *   Table, Holidays and Venues [redemption] + redemption.configure (hidden from Finance and other
- *   read-only holders); Lists [departments] + settings.lists.manage; Receipt History [reports] +
+ *   read-only holders); Lists [departments] + settings.lists.manage; Public Verify [departments] + settings.security.manage; Receipt History [reports] +
  *   history-import.manage; IGP Projects [sales, finance] + igp.manage.
  * - Sales Network: the group itself [sales-network]; Members [sales-network-members]; Genealogy
  *   [sales-network-genealogy]; OST Applications [accreditation-registrations]. Every role holding
@@ -136,6 +136,8 @@ export const ADMIN_AREA_TABS = {
     { value: "schemes", label: "Payment Plans", formerHref: "/admin/vip-products/schemes", rule: { grants: ["vip-products"] } },
     { value: "tier-codes", label: "Card Levels", formerHref: "/admin/vip-products/tier-codes", rule: { grants: ["vip-products"] } },
     { value: "lists", label: "Reference Lists", formerHref: "/admin/settings/lists", rule: { grants: ["departments"], operation: "settings.lists.manage" } },
+    // Public Verify search limit: Super Administrator only (owner decision 2026-12-02).
+    { value: "verify-limit", label: "Public Verify", formerHref: "/admin/vip-products", rule: { grants: ["departments"], operation: "settings.security.manage" } },
     { value: "historical-import", label: "Receipt History", formerHref: "/admin/reports/historical-import", rule: { grants: ["reports"], operation: "history-import.manage" } },
     { value: "igp-projects", label: "Projects", formerHref: "/admin/vip-products", rule: { grants: ["sales", "finance"], operation: "igp.manage" } },
     // Website content moved here from its own menu entry; the page keeps its own permission.

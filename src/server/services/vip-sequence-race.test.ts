@@ -160,5 +160,11 @@ describe.skipIf(!up)("VIP Number sequence reservation (emulators)", () => {
       expect(row.vipMonth).toBe(row.vipNumber.slice(0, 4));
       expect(row.vipSequence).toBe(Number(row.vipNumber.slice(6, 11)));
     }
+    const reservations = await db.dbRead<{ issuedNumberReservations: Array<{ number: string; month: string; sequence: number }> }>(
+      `query($numbers: [String!]) { issuedNumberReservations(where: { numberType: { eq: "VIP" }, number: { in: $numbers } }) { number month sequence } }`,
+      { numbers },
+    );
+    expect(reservations.issuedNumberReservations).toHaveLength(2);
+    expect(reservations.issuedNumberReservations.map((row) => row.number)).toEqual(expect.arrayContaining(numbers));
   }, 180_000);
 });

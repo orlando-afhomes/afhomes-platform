@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { DELEGABLE_MODULES } from "@/modules/identity/permissions";
-import { buildAccounts, buildDepartments, buildRoles, buildStaff } from "./organization";
+import { buildAccounts, buildBaselineDepartments, buildDepartments, buildRoles, buildStaff } from "./organization";
+
+describe("clean organization baseline", () => {
+  it("contains the ten approved departments with unique codes", () => {
+    const departments = buildBaselineDepartments();
+    expect(departments.map(({ code }) => code)).toEqual([
+      "SSD", "FAD", "IMS/SMD", "SOD", "DCD", "KITCHEN", "TEPANYAKKI", "SOD/HRAD", "GSD-R", "GSD-U",
+    ]);
+    expect(new Set(departments.map(({ code }) => code)).size).toBe(10);
+  });
+});
 
 describe("Super Admin seed organization", () => {
   it("places the Super Admin in Smart System Department with the Super Admin department role", () => {

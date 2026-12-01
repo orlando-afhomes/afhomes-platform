@@ -26,6 +26,9 @@
     "db:seed:fixtures": "node --env-file=scripts/api-local.env node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/seed-local-db.ts --fixtures",
     "db:seed:test": "node --env-file=scripts/api-test.env node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/seed-local-db.ts --fixtures",
     "db:seed:staging": "node --env-file=.env.staging node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/seed-local-db.ts --staging --fixtures",
+    "db:reserve:numbers": "node --env-file=scripts/api-local.env node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/reserve-issued-numbers.ts",
+    "db:reserve:numbers:test": "node --env-file=scripts/api-test.env node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/reserve-issued-numbers.ts",
+    "db:reserve:numbers:staging": "node --env-file=.env.staging node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/reserve-issued-numbers.ts --staging",
     "db:backfill:sales-roles": "node --env-file=scripts/api-local.env node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/backfill-sales-roles.ts"
   },
   "dependencies": {

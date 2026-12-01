@@ -237,7 +237,7 @@ The check copies the process and the result of the earlier public sales-team sea
 1. **Search.** The visitor enters one full AA number. Matching is exact; there is no name search.
 2. **Privacy notice.** The visitor must tick the acknowledgement under the Data Privacy Act of 2012 notice before going on.
 3. **Visitor contact details.** The visitor enters their own name, email and mobile number. They are accepted for 24 hours, so later checks in the same session skip this step. They are never shown to the seller.
-4. **Daily limit.** Up to 3 successful checks per visitor in 24 hours.
+4. **Search limit.** ~~Up to 3 successful checks per visitor in 24 hours.~~ Superseded by the owner decision of 2026-12-02 (below): every search counts, per device, with a limit and reset time the Super Administrator sets.
 5. **Result.** The result shows:
    - the seller's **masked name**: every word except the last is shown in full; the last keeps its first letter and the rest become `*`, for example "Juan D*****"
    - the profile photo, if there is one
@@ -252,7 +252,14 @@ The check copies the process and the result of the earlier public sales-team sea
 
 Open for go-live:
 - The privacy notice now points to the public Privacy Policy at `/privacy` (owner decision 2026-11-22); Legal should still review the wording.
-- The daily limit and a robot check must move to the server.
+- ~~The daily limit and a robot check must move to the server.~~ Done by the 2026-12-02 amendment below.
+
+**Amendment, owner decision 2026-12-02 (public search limit and robot check).**
+- **Every search counts.** A search that finds no seller uses one try, the same as one that does. A malformed number is refused before it is counted.
+- **One device.** The server keys the limit on a device cookie, with the visitor's internet address as a backup ceiling of five times the per-device tries (offices and shared Wi-Fi share one address). Only one-way hashes of these values are stored.
+- **Blocked until the reset.** When a device uses all its tries it is blocked. The clock starts at its first search; when the reset time passes, all tries come back at once. The page tells the visitor when.
+- **Configurable.** The Super Administrator sets the tries (1 to 20) and the reset time (24 hours, 3 days, 5 days or 1 week) in Settings, Public Verify. The default is 3 tries and 24 hours. Each change needs a reason and is recorded in the audit log (doc 12 section 20.4).
+- **Robot check.** Cloudflare Turnstile protects the visitor details form of this check, every staff and sales login, and the public OST application. The server verifies each one-use token before it acts.
 
 ---
 

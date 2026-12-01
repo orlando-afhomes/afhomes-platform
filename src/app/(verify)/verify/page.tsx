@@ -1,7 +1,17 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { AccreditationVerificationPage } from "@/panels/public/pages/accreditation-verification-page";
+import { VERIFY_LIMIT_DEFAULT } from "@/modules/verify-limit/rules";
+import { loadVerifyLimit } from "@/server/services/verify-quota";
 import { FormSkeleton } from "@/shared/components/modern/skeletons";
 import { Skeleton } from "@/shared/ui/skeleton";
+
+/** The Super Administrator can change the limit, so it is read per request; the default shows if it cannot be read. */
+async function VerifyPageWithLimit() {
+  await connection();
+  const limit = await loadVerifyLimit().catch(() => VERIFY_LIMIT_DEFAULT);
+  return <AccreditationVerificationPage limit={limit} />;
+}
 
 export default function Page() {
   return (
@@ -14,7 +24,7 @@ export default function Page() {
         </div>
       }
     >
-      <AccreditationVerificationPage />
+      <VerifyPageWithLimit />
     </Suspense>
   );
 }

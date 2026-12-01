@@ -4,12 +4,13 @@ import { ApiError, errorResponse } from "@/server/api/errors";
 import { assertSameOrigin } from "@/server/api/origin";
 
 type PublicContext = { params: Record<string, string>; body: unknown; request: NextRequest };
-type Handler = (context: PublicContext) => Promise<{ status?: number; body: unknown }>;
+/** `onResponse` lets a handler set a cookie or header on the final response. */
+type Handler = (context: PublicContext) => Promise<{ status?: number; body: unknown; onResponse?: (response: NextResponse) => void }>;
 
 /**
  * Route wrapper for endpoints that need no sign-in (public accreditation verification and OST
  * registration). Writes still require a same-origin request and always answer `no-store`.
- * Rate limiting and CAPTCHA are deferred to staging (owner decision, 2026-11-25).
+ * Rate limiting and the robot check are done inside each handler that needs them (verify search, registration).
  */
 export function publicRoute(options: { write: boolean; template: string }, handler: Handler) {
   return async (request: NextRequest, context: { params: Promise<Record<string, string>> }): Promise<NextResponse> => {
@@ -26,7 +27,9 @@ export function publicRoute(options: { write: boolean; template: string }, handl
         }
       }
       const result = await handler({ params, body, request });
-      return NextResponse.json(result.body, { status: result.status ?? 200, headers: { "Cache-Control": "no-store" } });
+      const response = NextResponse.json(result.body, { status: result.status ?? 200, headers: { "Cache-Control": "no-store" } });
+      result.onResponse?.(response);
+      return response;
     } catch (error) {
       return errorResponse(error);
     }

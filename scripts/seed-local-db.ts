@@ -11,7 +11,7 @@ import { SEED_ACCOUNTS } from "@/data/seed/dev-credentials";
 import { assertSeedTarget } from "@/data/seed/target-guard";
 import { buildPaymentSchemes, buildProducts } from "@/data/seed/catalog";
 import { buildSeed } from "@/data/seed/index";
-import { buildDepartments, buildRoles } from "@/data/seed/organization";
+import { buildBaselineDepartments, buildDepartments, buildRoles } from "@/data/seed/organization";
 import { PRINT_TEMPLATES } from "@/modules/contracts/print-templates";
 import { seedExperiences } from "@/modules/experiences/sample-seed";
 import { activeRoles } from "@/modules/identity/active-roles";
@@ -361,12 +361,17 @@ for (const identity of identities) {
 if (CLEAN) {
   const superIdentity = DEV_IDENTITIES.find((row) => row.id === "dev-super-admin")!;
   const superAccount = SEED_ACCOUNTS.find((row) => row.identityId === superIdentity.id)!;
-  const departmentId = await insert("Department", "department", {
-    name: "Smart System Department",
-    code: "SSD",
-    description: "Super Administrator governance, protected system access and platform configuration.",
-    status: "active",
-  });
+  const departmentIds = new Map<string, string>();
+  for (const department of buildBaselineDepartments()) {
+    const id = await insert("Department", "department", {
+      name: department.name,
+      code: department.code,
+      description: department.description,
+      status: department.status,
+    });
+    departmentIds.set(department.id, id!);
+  }
+  const departmentId = departmentIds.get("dept-smart-system")!;
   const roleId = await insert("DepartmentRole", "departmentRole", {
     name: "Super Admin",
     departmentId,

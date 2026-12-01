@@ -225,6 +225,15 @@ extend type Mutation {
     data: IgpUnit_Data!
   ): IgpUnit_KeyOutput! @fdc_generated(from: "IgpUnit", purpose: INSERT_SINGLE)
   """
+  ✨ Insert a single `IssuedNumberReservation` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  issuedNumberReservation_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: IssuedNumberReservation_Data!
+  ): IssuedNumberReservation_KeyOutput! @fdc_generated(from: "IssuedNumberReservation", purpose: INSERT_SINGLE)
+  """
   ✨ Insert a single `Member` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
   member_insert(
@@ -314,6 +323,15 @@ extend type Mutation {
     """
     data: Product_Data!
   ): Product_KeyOutput! @fdc_generated(from: "Product", purpose: INSERT_SINGLE)
+  """
+  ✨ Insert a single `PublicSecuritySettings` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  publicSecuritySettings_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: PublicSecuritySettings_Data!
+  ): PublicSecuritySettings_KeyOutput! @fdc_generated(from: "PublicSecuritySettings", purpose: INSERT_SINGLE)
   """
   ✨ Insert a single `ReceiptImportBatch` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
@@ -449,6 +467,15 @@ extend type Mutation {
     """
     data: UserAccount_Data!
   ): UserAccount_KeyOutput! @fdc_generated(from: "UserAccount", purpose: INSERT_SINGLE)
+  """
+  ✨ Insert a single `VerifySearchQuota` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  verifySearchQuota_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: VerifySearchQuota_Data!
+  ): VerifySearchQuota_KeyOutput! @fdc_generated(from: "VerifySearchQuota", purpose: INSERT_SINGLE)
   """
   ✨ Insert a single `VipPositionRate` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
@@ -684,6 +711,15 @@ extend type Mutation {
     data: [IgpUnit_Data!]!
   ): [IgpUnit_KeyOutput!]! @fdc_generated(from: "IgpUnit", purpose: INSERT_MULTIPLE)
   """
+  ✨ Insert `IssuedNumberReservation` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  issuedNumberReservation_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [IssuedNumberReservation_Data!]!
+  ): [IssuedNumberReservation_KeyOutput!]! @fdc_generated(from: "IssuedNumberReservation", purpose: INSERT_MULTIPLE)
+  """
   ✨ Insert `Member` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
   member_insertMany(
@@ -773,6 +809,15 @@ extend type Mutation {
     """
     data: [Product_Data!]!
   ): [Product_KeyOutput!]! @fdc_generated(from: "Product", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `PublicSecuritySettings` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  publicSecuritySettings_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [PublicSecuritySettings_Data!]!
+  ): [PublicSecuritySettings_KeyOutput!]! @fdc_generated(from: "PublicSecuritySettings", purpose: INSERT_MULTIPLE)
   """
   ✨ Insert `ReceiptImportBatch` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
@@ -908,6 +953,15 @@ extend type Mutation {
     """
     data: [UserAccount_Data!]!
   ): [UserAccount_KeyOutput!]! @fdc_generated(from: "UserAccount", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `VerifySearchQuota` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  verifySearchQuota_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [VerifySearchQuota_Data!]!
+  ): [VerifySearchQuota_KeyOutput!]! @fdc_generated(from: "VerifySearchQuota", purpose: INSERT_MULTIPLE)
   """
   ✨ Insert `VipPositionRate` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
@@ -1143,6 +1197,15 @@ extend type Mutation {
     data: IgpUnit_Data!
   ): IgpUnit_KeyOutput! @fdc_generated(from: "IgpUnit", purpose: UPSERT_SINGLE)
   """
+  ✨ Insert or update a single `IssuedNumberReservation` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `IssuedNumberReservation`.
+  """
+  issuedNumberReservation_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: IssuedNumberReservation_Data!
+  ): IssuedNumberReservation_KeyOutput! @fdc_generated(from: "IssuedNumberReservation", purpose: UPSERT_SINGLE)
+  """
   ✨ Insert or update a single `Member` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `Member`.
   """
   member_upsert(
@@ -1232,6 +1295,15 @@ extend type Mutation {
     """
     data: Product_Data!
   ): Product_KeyOutput! @fdc_generated(from: "Product", purpose: UPSERT_SINGLE)
+  """
+  ✨ Insert or update a single `PublicSecuritySettings` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PublicSecuritySettings`.
+  """
+  publicSecuritySettings_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: PublicSecuritySettings_Data!
+  ): PublicSecuritySettings_KeyOutput! @fdc_generated(from: "PublicSecuritySettings", purpose: UPSERT_SINGLE)
   """
   ✨ Insert or update a single `ReceiptImportBatch` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `ReceiptImportBatch`.
   """
@@ -1367,6 +1439,15 @@ extend type Mutation {
     """
     data: UserAccount_Data!
   ): UserAccount_KeyOutput! @fdc_generated(from: "UserAccount", purpose: UPSERT_SINGLE)
+  """
+  ✨ Insert or update a single `VerifySearchQuota` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `VerifySearchQuota`.
+  """
+  verifySearchQuota_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: VerifySearchQuota_Data!
+  ): VerifySearchQuota_KeyOutput! @fdc_generated(from: "VerifySearchQuota", purpose: UPSERT_SINGLE)
   """
   ✨ Insert or update a single `VipPositionRate` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `VipPositionRate`.
   """
@@ -1602,6 +1683,15 @@ extend type Mutation {
     data: [IgpUnit_Data!]!
   ): [IgpUnit_KeyOutput!]! @fdc_generated(from: "IgpUnit", purpose: UPSERT_MULTIPLE)
   """
+  ✨ Insert or update `IssuedNumberReservation` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `IssuedNumberReservation`.
+  """
+  issuedNumberReservation_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [IssuedNumberReservation_Data!]!
+  ): [IssuedNumberReservation_KeyOutput!]! @fdc_generated(from: "IssuedNumberReservation", purpose: UPSERT_MULTIPLE)
+  """
   ✨ Insert or update `Member` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `Member`.
   """
   member_upsertMany(
@@ -1691,6 +1781,15 @@ extend type Mutation {
     """
     data: [Product_Data!]!
   ): [Product_KeyOutput!]! @fdc_generated(from: "Product", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `PublicSecuritySettings` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PublicSecuritySettings`.
+  """
+  publicSecuritySettings_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [PublicSecuritySettings_Data!]!
+  ): [PublicSecuritySettings_KeyOutput!]! @fdc_generated(from: "PublicSecuritySettings", purpose: UPSERT_MULTIPLE)
   """
   ✨ Insert or update `ReceiptImportBatch` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `ReceiptImportBatch`.
   """
@@ -1826,6 +1925,15 @@ extend type Mutation {
     """
     data: [UserAccount_Data!]!
   ): [UserAccount_KeyOutput!]! @fdc_generated(from: "UserAccount", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `VerifySearchQuota` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `VerifySearchQuota`.
+  """
+  verifySearchQuota_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [VerifySearchQuota_Data!]!
+  ): [VerifySearchQuota_KeyOutput!]! @fdc_generated(from: "VerifySearchQuota", purpose: UPSERT_MULTIPLE)
   """
   ✨ Insert or update `VipPositionRate` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `VipPositionRate`.
   """
@@ -2426,6 +2534,30 @@ extend type Mutation {
     data: IgpUnit_Data!
   ): IgpUnit_KeyOutput @fdc_generated(from: "IgpUnit", purpose: UPDATE_SINGLE)
   """
+  ✨ Update a single `IssuedNumberReservation` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `IssuedNumberReservation` or `null` if not found.
+  """
+  issuedNumberReservation_update(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: IssuedNumberReservation_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: IssuedNumberReservation_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: IssuedNumberReservation_Data!
+  ): IssuedNumberReservation_KeyOutput @fdc_generated(from: "IssuedNumberReservation", purpose: UPDATE_SINGLE)
+  """
   ✨ Update a single `Member` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `Member` or `null` if not found.
   """
   member_update(
@@ -2660,6 +2792,30 @@ extend type Mutation {
     """
     data: Product_Data!
   ): Product_KeyOutput @fdc_generated(from: "Product", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `PublicSecuritySettings` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `PublicSecuritySettings` or `null` if not found.
+  """
+  publicSecuritySettings_update(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: PublicSecuritySettings_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PublicSecuritySettings_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: PublicSecuritySettings_Data!
+  ): PublicSecuritySettings_KeyOutput @fdc_generated(from: "PublicSecuritySettings", purpose: UPDATE_SINGLE)
   """
   ✨ Update a single `ReceiptImportBatch` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `ReceiptImportBatch` or `null` if not found.
   """
@@ -3010,6 +3166,30 @@ extend type Mutation {
     """
     data: UserAccount_Data!
   ): UserAccount_KeyOutput @fdc_generated(from: "UserAccount", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `VerifySearchQuota` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `VerifySearchQuota` or `null` if not found.
+  """
+  verifySearchQuota_update(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: VerifySearchQuota_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: VerifySearchQuota_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: VerifySearchQuota_Data!
+  ): VerifySearchQuota_KeyOutput @fdc_generated(from: "VerifySearchQuota", purpose: UPDATE_SINGLE)
   """
   ✨ Update a single `VipPositionRate` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `VipPositionRate` or `null` if not found.
   """
@@ -3505,6 +3685,25 @@ extend type Mutation {
     data: IgpUnit_Data!
   ): Int! @fdc_generated(from: "IgpUnit", purpose: UPDATE_MULTIPLE)
   """
+  ✨ Update `IssuedNumberReservation` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  issuedNumberReservation_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: IssuedNumberReservation_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: IssuedNumberReservation_Data!
+  ): Int! @fdc_generated(from: "IssuedNumberReservation", purpose: UPDATE_MULTIPLE)
+  """
   ✨ Update `Member` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
   """
   member_updateMany(
@@ -3694,6 +3893,25 @@ extend type Mutation {
     """
     data: Product_Data!
   ): Int! @fdc_generated(from: "Product", purpose: UPDATE_MULTIPLE)
+  """
+  ✨ Update `PublicSecuritySettings` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  publicSecuritySettings_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: PublicSecuritySettings_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: PublicSecuritySettings_Data!
+  ): Int! @fdc_generated(from: "PublicSecuritySettings", purpose: UPDATE_MULTIPLE)
   """
   ✨ Update `ReceiptImportBatch` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
   """
@@ -3979,6 +4197,25 @@ extend type Mutation {
     """
     data: UserAccount_Data!
   ): Int! @fdc_generated(from: "UserAccount", purpose: UPDATE_MULTIPLE)
+  """
+  ✨ Update `VerifySearchQuota` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  verifySearchQuota_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: VerifySearchQuota_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: VerifySearchQuota_Data!
+  ): Int! @fdc_generated(from: "VerifySearchQuota", purpose: UPDATE_MULTIPLE)
   """
   ✨ Update `VipPositionRate` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
   """
@@ -4464,6 +4701,25 @@ extend type Mutation {
     first: IgpUnit_FirstRow
   ): IgpUnit_KeyOutput @fdc_generated(from: "IgpUnit", purpose: DELETE_SINGLE)
   """
+  ✨ Delete a single `IssuedNumberReservation` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  issuedNumberReservation_delete(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: IssuedNumberReservation_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: IssuedNumberReservation_FirstRow
+  ): IssuedNumberReservation_KeyOutput @fdc_generated(from: "IssuedNumberReservation", purpose: DELETE_SINGLE)
+  """
   ✨ Delete a single `Member` based on `id`, `key` or `first` and return its key (or `null` if not found).
   """
   member_delete(
@@ -4648,6 +4904,25 @@ extend type Mutation {
     """
     first: Product_FirstRow
   ): Product_KeyOutput @fdc_generated(from: "Product", purpose: DELETE_SINGLE)
+  """
+  ✨ Delete a single `PublicSecuritySettings` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  publicSecuritySettings_delete(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: PublicSecuritySettings_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PublicSecuritySettings_FirstRow
+  ): PublicSecuritySettings_KeyOutput @fdc_generated(from: "PublicSecuritySettings", purpose: DELETE_SINGLE)
   """
   ✨ Delete a single `ReceiptImportBatch` based on `id`, `key` or `first` and return its key (or `null` if not found).
   """
@@ -4923,6 +5198,25 @@ extend type Mutation {
     """
     first: UserAccount_FirstRow
   ): UserAccount_KeyOutput @fdc_generated(from: "UserAccount", purpose: DELETE_SINGLE)
+  """
+  ✨ Delete a single `VerifySearchQuota` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  verifySearchQuota_delete(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: VerifySearchQuota_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: VerifySearchQuota_FirstRow
+  ): VerifySearchQuota_KeyOutput @fdc_generated(from: "VerifySearchQuota", purpose: DELETE_SINGLE)
   """
   ✨ Delete a single `VipPositionRate` based on `id`, `key` or `first` and return its key (or `null` if not found).
   """
@@ -5288,6 +5582,20 @@ extend type Mutation {
     all: Boolean = false
   ): Int! @fdc_generated(from: "IgpUnit", purpose: DELETE_MULTIPLE)
   """
+  ✨ Delete `IssuedNumberReservation` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  issuedNumberReservation_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: IssuedNumberReservation_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "IssuedNumberReservation", purpose: DELETE_MULTIPLE)
+  """
   ✨ Delete `Member` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
   """
   member_deleteMany(
@@ -5427,6 +5735,20 @@ extend type Mutation {
     """
     all: Boolean = false
   ): Int! @fdc_generated(from: "Product", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `PublicSecuritySettings` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  publicSecuritySettings_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: PublicSecuritySettings_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "PublicSecuritySettings", purpose: DELETE_MULTIPLE)
   """
   ✨ Delete `ReceiptImportBatch` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
   """
@@ -5637,6 +5959,20 @@ extend type Mutation {
     """
     all: Boolean = false
   ): Int! @fdc_generated(from: "UserAccount", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `VerifySearchQuota` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  verifySearchQuota_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: VerifySearchQuota_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "VerifySearchQuota", purpose: DELETE_MULTIPLE)
   """
   ✨ Delete `VipPositionRate` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
   """

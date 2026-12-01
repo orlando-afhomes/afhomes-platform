@@ -2,6 +2,8 @@ import type { MockAsyncOptions } from "@/data/contracts/async-options";
 import type { RegistrationApplicant, RegistrationApplication, RegistrationCompletion } from "@/modules/accreditation/types";
 
 export type SubmitRegistrationInput = { referralCode: string; applicant: RegistrationApplicant };
+/** What the browser sends: the application plus the one-use Cloudflare Turnstile token (checked by the server, never stored). */
+export type SubmitRegistrationRequest = SubmitRegistrationInput & { captchaToken: string };
 
 /** What the applicant is told after submitting: a neutral code, nothing about the record. */
 export type RegistrationReceipt = { reference: string };
@@ -20,7 +22,7 @@ export interface RegistrationRepository {
   getById(id: string, options?: MockAsyncOptions): Promise<RegistrationApplication | null>;
 
   // Public, no sign-in. A submitted application is not a seller record: no AA number, no login (doc 03 section 9.2).
-  submit(input: SubmitRegistrationInput, options?: MockAsyncOptions): Promise<RegistrationReceipt>;
+  submit(input: SubmitRegistrationRequest, options?: MockAsyncOptions): Promise<RegistrationReceipt>;
   /** Null for an unknown, used or no longer valid link. */
   getForCorrection(token: string, options?: MockAsyncOptions): Promise<RegistrationCorrectionView | null>;
   /** Corrects the same application as a new version; the link works once. */

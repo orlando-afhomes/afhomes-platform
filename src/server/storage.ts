@@ -8,7 +8,7 @@ import { dbRead } from "@/server/db";
 import { paymentEvidenceOf, type PaymentEvidenceMeta } from "@/server/repositories/records";
 import type { Actor } from "@/server/auth/actor";
 import { invalid, notFound, nowIso, transact } from "@/server/services/common";
-import { supabaseReceiptFile } from "@/server/supabase-receipts";
+import { supabaseAvatarFile, supabaseReceiptFile } from "@/server/supabase-storage";
 
 export const MAX_EVIDENCE_BYTES = 5 * 1024 * 1024;
 
@@ -213,7 +213,7 @@ export function detectAvatarType(bytes: Buffer): keyof typeof AVATAR_EXTENSIONS 
 }
 
 /** Server-only metadata for a staff avatar; the browser only sees an authenticated URL. */
-export type StaffAvatarFile = { fileId: string; storagePath: string; fileName: string; size: number; contentType: string; uploadedAt: string; uploadedBy: string };
+export type StaffAvatarFile = { fileId: string; storagePath: string; fileName: string; size: number; contentType: string; uploadedAt: string; uploadedBy: string; storageProvider?: "supabase" };
 
 export function staffAvatarFileOf(profile: Record<string, unknown> | null | undefined): StaffAvatarFile | null {
   const file = profile?.avatarFile as Partial<StaffAvatarFile> | undefined;
@@ -226,7 +226,13 @@ export function staffAvatarFileOf(profile: Record<string, unknown> | null | unde
     contentType: typeof file.contentType === "string" ? file.contentType : "image/jpeg",
     uploadedAt: typeof file.uploadedAt === "string" ? file.uploadedAt : "",
     uploadedBy: typeof file.uploadedBy === "string" ? file.uploadedBy : "",
+    ...(file.storageProvider === "supabase" ? { storageProvider: "supabase" } : {}),
   };
+}
+
+async function deleteAvatarObject(meta: StaffAvatarFile) {
+  if (meta.storageProvider === "supabase") await supabaseAvatarFile(meta.storagePath).delete();
+  else await bucket().file(meta.storagePath).delete();
 }
 
 type StaffProfileRow = { staffMember: { profile: Record<string, unknown> | null } | null };
@@ -263,6 +269,7 @@ export async function attachStaffAvatar(actor: Actor, staffId: string, profile: 
   if (!detected) throw invalid("Attach a JPEG, PNG or WebP image.");
   const fileId = randomUUID();
   const storagePath = `staff/${staffId}/avatar/${fileId}.${AVATAR_EXTENSIONS[detected]}`;
+  const useSupabase = process.env.FIREBASE_PROJECT_ID === "afhomes-staging";
   const meta: StaffAvatarFile = {
     fileId,
     storagePath,
@@ -271,10 +278,14 @@ export async function attachStaffAvatar(actor: Actor, staffId: string, profile: 
     contentType: detected,
     uploadedAt: nowIso(),
     uploadedBy: actor.userId,
+    ...(useSupabase ? { storageProvider: "supabase" } : {}),
   };
   const avatarUrl = `/api/v1/staff/${staffId}/avatar/${fileId}`;
-  const file = bucket().file(storagePath);
-  await file.save(bytes, { contentType: detected, resumable: false, metadata: { metadata: { staffId, uploaderId: actor.userId } } });
+  if (useSupabase) {
+    await supabaseAvatarFile(storagePath).save(bytes, detected);
+  } else {
+    await bucket().file(storagePath).save(bytes, { contentType: detected, resumable: false, metadata: { metadata: { staffId, uploaderId: actor.userId } } });
+  }
   try {
     // Merge into the newest profile so a concurrent field edit is not reverted by the avatar write.
     const latest = (await loadStaffProfile(staffId)) ?? profile;
@@ -285,9 +296,9 @@ export async function attachStaffAvatar(actor: Actor, staffId: string, profile: 
       variables: { id: staffId, profile: { ...(latest ?? {}), avatarUrl, avatarFile: meta } },
       audit: [{ action: AUDIT_ACTIONS.STAFF_UPDATED, entityType: "staff", entityId: staffId, details: { module: "organization", newValue: "avatar" } }],
     });
-    if (previous && previous.storagePath !== storagePath) await bucket().file(previous.storagePath).delete().catch(() => undefined);
+    if (previous && previous.storagePath !== storagePath) await deleteAvatarObject(previous).catch(() => undefined);
   } catch (error) {
-    await file.delete().catch(() => undefined);
+    await deleteAvatarObject(meta).catch(() => undefined);
     throw error;
   }
   return { avatarUrl };
@@ -297,6 +308,10 @@ export async function attachStaffAvatar(actor: Actor, staffId: string, profile: 
 export async function downloadStaffAvatar(staffId: string, profile: Record<string, unknown> | null, fileId: string) {
   const meta = staffAvatarFileOf(profile);
   if (!meta || meta.fileId !== fileId) throw notFound("Avatar");
+  if (meta.storageProvider === "supabase") {
+    const bytes = await supabaseAvatarFile(meta.storagePath).download();
+    return { bytes, meta };
+  }
   try {
     const [bytes] = await bucket().file(meta.storagePath).download();
     return { bytes, meta };
@@ -310,5 +325,5 @@ export async function downloadStaffAvatar(staffId: string, profile: Record<strin
 export async function deleteStaffAvatar(profile: Record<string, unknown> | null): Promise<void> {
   const meta = staffAvatarFileOf(profile);
   if (!meta) return;
-  await bucket().file(meta.storagePath).delete().catch(() => undefined);
+  await deleteAvatarObject(meta).catch(() => undefined);
 }

@@ -4288,6 +4288,91 @@ extend type IgpUnit {
   """
   _id: ID! @fdc_generated(from: "IgpUnit.id", purpose: ENTITY_ID)
 }
+extend type IssuedNumberReservation {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "IssuedNumberReservation", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `IssuedNumberReservation` table.
+  """
+  _count: Int! @fdc_generated(from: "IssuedNumberReservation.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `IssuedNumberReservation` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  id_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "IssuedNumberReservation.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `IssuedNumberReservation` table where the `month` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  month_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "IssuedNumberReservation.month", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `IssuedNumberReservation` table where the `numberType` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  numberType_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "IssuedNumberReservation.numberType", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `IssuedNumberReservation` table where the `number` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  number_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "IssuedNumberReservation.number", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `IssuedNumberReservation` table where the `sequence` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  sequence_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "IssuedNumberReservation.sequence", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `sequence` field in the `IssuedNumberReservation` table.
+  """
+  sequence_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "IssuedNumberReservation.sequence", purpose: QUERY_SUM)
+  """
+  ✨ Average the `sequence` field in the `IssuedNumberReservation` table.
+  """
+  sequence_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "IssuedNumberReservation.sequence", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `sequence` field in the `IssuedNumberReservation` table.
+  """
+  sequence_min: Int @fdc_generated(from: "IssuedNumberReservation.sequence", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `sequence` field in the `IssuedNumberReservation` table.
+  """
+  sequence_max: Int @fdc_generated(from: "IssuedNumberReservation.sequence", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "IssuedNumberReservation.id", purpose: ENTITY_ID)
+}
 extend type Member {
   """
   ✨ List `Accreditation` objects in a one-to-many relationship (where `Accreditation`.`member` is this object).
@@ -7309,6 +7394,108 @@ extend type Product {
   A generated field that is used for caching results in SDKs.
   """
   _id: ID! @fdc_generated(from: "Product.id", purpose: ENTITY_ID)
+}
+extend type PublicSecuritySettings {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "PublicSecuritySettings", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `PublicSecuritySettings` table.
+  """
+  _count: Int! @fdc_generated(from: "PublicSecuritySettings.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PublicSecuritySettings` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  id_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PublicSecuritySettings.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PublicSecuritySettings` table where the `key` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  key_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PublicSecuritySettings.key", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PublicSecuritySettings` table where the `verifyMaxSearches` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  verifyMaxSearches_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PublicSecuritySettings.verifyMaxSearches", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PublicSecuritySettings` table where the `verifyResetHours` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  verifyResetHours_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PublicSecuritySettings.verifyResetHours", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `verifyMaxSearches` field in the `PublicSecuritySettings` table.
+  """
+  verifyMaxSearches_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "PublicSecuritySettings.verifyMaxSearches", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `verifyResetHours` field in the `PublicSecuritySettings` table.
+  """
+  verifyResetHours_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "PublicSecuritySettings.verifyResetHours", purpose: QUERY_SUM)
+  """
+  ✨ Average the `verifyMaxSearches` field in the `PublicSecuritySettings` table.
+  """
+  verifyMaxSearches_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "PublicSecuritySettings.verifyMaxSearches", purpose: QUERY_AVG)
+  """
+  ✨ Average the `verifyResetHours` field in the `PublicSecuritySettings` table.
+  """
+  verifyResetHours_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "PublicSecuritySettings.verifyResetHours", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `verifyMaxSearches` field in the `PublicSecuritySettings` table.
+  """
+  verifyMaxSearches_min: Int @fdc_generated(from: "PublicSecuritySettings.verifyMaxSearches", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `verifyResetHours` field in the `PublicSecuritySettings` table.
+  """
+  verifyResetHours_min: Int @fdc_generated(from: "PublicSecuritySettings.verifyResetHours", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `verifyMaxSearches` field in the `PublicSecuritySettings` table.
+  """
+  verifyMaxSearches_max: Int @fdc_generated(from: "PublicSecuritySettings.verifyMaxSearches", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `verifyResetHours` field in the `PublicSecuritySettings` table.
+  """
+  verifyResetHours_max: Int @fdc_generated(from: "PublicSecuritySettings.verifyResetHours", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "PublicSecuritySettings.id", purpose: ENTITY_ID)
 }
 extend type ReceiptImportBatch {
   """
@@ -11089,6 +11276,90 @@ extend type UserAccount {
   A generated field that is used for caching results in SDKs.
   """
   _id: ID! @fdc_generated(from: "UserAccount.id", purpose: ENTITY_ID)
+}
+extend type VerifySearchQuota {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "VerifySearchQuota", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `VerifySearchQuota` table.
+  """
+  _count: Int! @fdc_generated(from: "VerifySearchQuota.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `VerifySearchQuota` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  id_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "VerifySearchQuota.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `VerifySearchQuota` table where the `key` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  key_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "VerifySearchQuota.key", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `VerifySearchQuota` table where the `searches` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  searches_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "VerifySearchQuota.searches", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `VerifySearchQuota` table where the `windowStartedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  windowStartedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "VerifySearchQuota.windowStartedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `searches` field in the `VerifySearchQuota` table.
+  """
+  searches_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "VerifySearchQuota.searches", purpose: QUERY_SUM)
+  """
+  ✨ Average the `searches` field in the `VerifySearchQuota` table.
+  """
+  searches_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "VerifySearchQuota.searches", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `searches` field in the `VerifySearchQuota` table.
+  """
+  searches_min: Int @fdc_generated(from: "VerifySearchQuota.searches", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `windowStartedAt` field in the `VerifySearchQuota` table.
+  """
+  windowStartedAt_min: Timestamp @fdc_generated(from: "VerifySearchQuota.windowStartedAt", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `searches` field in the `VerifySearchQuota` table.
+  """
+  searches_max: Int @fdc_generated(from: "VerifySearchQuota.searches", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `windowStartedAt` field in the `VerifySearchQuota` table.
+  """
+  windowStartedAt_max: Timestamp @fdc_generated(from: "VerifySearchQuota.windowStartedAt", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "VerifySearchQuota.id", purpose: ENTITY_ID)
 }
 extend type VipPositionRate {
   """

@@ -20,6 +20,15 @@ export type PublicAccreditationResult = {
   photoUrl: string | null;
 };
 
+/** One public search: the result plus what is left of this device's allowance (every search counts). */
+export type PublicVerifyOutcome = {
+  result: PublicAccreditationResult | null;
+  remaining: number;
+  /** When all tries come back (ISO instant). */
+  resetAt: string;
+  maxSearches: number;
+};
+
 /** Admin lookup of any AA number, current or from the AA Number History. */
 export type AaNumberResolution = {
   memberId: string;
@@ -41,7 +50,7 @@ export interface AccreditationRepository {
    * no distinguishing detail for malformed, unknown, pending, cancelled, suspended or departed
    * numbers. An expired accreditation returns status "expired".
    */
-  verifyPublic(aaNumber: string, options?: MockAsyncOptions): Promise<PublicAccreditationResult | null>;
+  verifyPublic(aaNumber: string, turnstileToken: string, options?: MockAsyncOptions): Promise<PublicVerifyOutcome>;
   list(options?: MockAsyncOptions): Promise<AccreditationRecord[]>;
   getById(id: string, options?: MockAsyncOptions): Promise<AccreditationRecord | null>;
   listByMember(memberId: string, options?: MockAsyncOptions): Promise<AccreditationRecord[]>;

@@ -304,6 +304,12 @@ extend type IgpUnit {
   """
   projectId: UUID! @fdc_generated(from: "IgpUnit.project", purpose: IMPLICIT_REF_FIELD)
 }
+extend type IssuedNumberReservation {
+  """
+  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
+  """
+  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "IssuedNumberReservation", purpose: IMPLICIT_KEY_FIELD)
+}
 extend type Member {
   """
   ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
@@ -401,6 +407,12 @@ extend type Product {
   ✨ Implicit foreign key field based on `Product`.`tierLevel`. It must match the value of `TierLevel`.`id`. See `@ref` for how to customize it.
   """
   tierLevelId: UUID! @fdc_generated(from: "Product.tierLevel", purpose: IMPLICIT_REF_FIELD)
+}
+extend type PublicSecuritySettings {
+  """
+  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
+  """
+  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "PublicSecuritySettings", purpose: IMPLICIT_KEY_FIELD)
 }
 extend type ReceiptImportBatch {
   """
@@ -619,4 +631,10 @@ extend type UserAccount {
   ✨ Implicit foreign key field based on `UserAccount`.`staff`. It must match the value of `StaffMember`.`id`. See `@ref` for how to customize it.
   """
   staffId: UUID @fdc_generated(from: "UserAccount.staff", purpose: IMPLICIT_REF_FIELD)
+}
+extend type VerifySearchQuota {
+  """
+  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
+  """
+  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "VerifySearchQuota", purpose: IMPLICIT_KEY_FIELD)
 }

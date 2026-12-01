@@ -43,6 +43,8 @@ export type AdminOperation =
   | "organization.roles.manage"
   /** Maintain the admin-managed lists: program categories, government ID types, banks and outlets (Administrator, Super Administrator). */
   | "settings.lists.manage"
+  /** Change the public /verify search limit: tries per device and reset time (Super Administrator only; owner decision 2026-12-02). */
+  | "settings.security.manage"
   | "admin.protected"
   | "vip-products.manage"
   /** Approve and activate a complete Draft VIP product (Super Administrator only). */
@@ -257,6 +259,7 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
     "organization.staff.manage",
     "organization.roles.manage",
     "settings.lists.manage",
+    "settings.security.manage",
     "promos.manage",
     "promo-points.use",
     "admin.protected",

@@ -301,23 +301,33 @@ export function vipIssuance(
  * takes the next one.
  */
 export function isVipNumberTaken(error: unknown): boolean {
-  return (uniqueViolation(error) ?? "").startsWith("contract_vip");
+  const constraint = (uniqueViolation(error) ?? "").toLowerCase();
+  return constraint.startsWith("contract_vip") || constraint.includes("issued_number_reservation");
 }
 
 /** Every VIP Number already issued in the current Manila month: the input to the one monthly allocator. */
 export async function loadMonthVipNumbers(): Promise<string[]> {
-  const rows = await listAll<{ vipNumber: string | null }>("contracts", "vipNumber", { where: `{ vipNumber: { startsWith: $p } }`, variableDefinitions: "$p: String!", variables: { p: vipMonthPrefix(today()) } });
-  return rows.map((row) => row.vipNumber ?? "").filter(Boolean);
+  const month = vipMonthPrefix(today());
+  const [reservations, contracts] = await Promise.all([
+    listAll<{ number: string }>("issuedNumberReservations", "number", {
+      where: `{ numberType: { eq: "VIP" }, month: { eq: $m } }`, variableDefinitions: "$m: String!", variables: { m: month },
+    }),
+    listAll<{ vipNumber: string | null }>("contracts", "vipNumber", {
+      where: `{ vipNumber: { startsWith: $p } }`, variableDefinitions: "$p: String!", variables: { p: month },
+    }),
+  ]);
+  return [...new Set([...reservations.map((row) => row.number), ...contracts.map((row) => row.vipNumber).filter((number): number is string => Boolean(number))])];
 }
 
 /** Appends the issuance writes for a ready number to the caller's transaction. The RA number keeps its
  *  existing value when one is recorded; otherwise the VIP Number becomes it (mock business-effects parity). */
 export function issueVipNumberFx(effects: CommissionEffects, actor: Actor, contractId: string, sale: Sale, issuance: { vipNumber: string; vipMonth: string; vipSequence: number; rates: FrozenCommissionRate[] }, raNumber: string | null): void {
-  effects.definitions.push("$vipContract: UUID!", "$vipNumber: String!", "$vipMonth: String!", "$vipSequence: Int!", ...(raNumber ? [] : ["$vipRa: String!"]), "$vipDetails: Any!");
+  effects.definitions.push("$vipContract: UUID!", "$vipNumber: String!", "$vipMonth: String!", "$vipSequence: Int!", "$vipReservation: IssuedNumberReservation_Data!", ...(raNumber ? [] : ["$vipRa: String!"]), "$vipDetails: Any!");
   effects.variables["vipContract"] = contractId;
   effects.variables["vipNumber"] = issuance.vipNumber;
   effects.variables["vipMonth"] = issuance.vipMonth;
   effects.variables["vipSequence"] = issuance.vipSequence;
+  effects.variables["vipReservation"] = { numberType: "VIP", number: issuance.vipNumber, month: issuance.vipMonth, sequence: issuance.vipSequence };
   if (!raNumber) effects.variables["vipRa"] = issuance.vipNumber;
   // The loaded Sale spreads its `details`; the type does not restate them.
   const saleDetails = sale as Sale & { details?: Record<string, unknown>; team?: unknown[]; expiryReminders?: unknown[] };
@@ -331,6 +341,7 @@ export function issueVipNumberFx(effects: CommissionEffects, actor: Actor, contr
   effects.fields.push(
     `vip: contract_updateMany(where: { id: { eq: $vipContract } }, data: { vipNumber: $vipNumber, vipMonth: $vipMonth, vipSequence: $vipSequence${raNumber ? "" : ", raNumber: $vipRa"} })`,
     "vipSale: sale_updateMany(where: { contract: { id: { eq: $vipContract } } }, data: { details: $vipDetails })",
+    "vipReservation: issuedNumberReservation_insert(data: $vipReservation)",
   );
   effects.audits.push({ action: BUSINESS_AUDIT_ACTIONS.VIP_NUMBER_ISSUED, entityType: "contract", entityId: contractId, details: { module: "contracts", newValue: issuance.vipNumber, displayReference: issuance.vipNumber, relatedRecordIds: [sale.id] } });
 }

@@ -10,10 +10,13 @@ import { RECENT_SIGN_IN_SECONDS, SESSION_COOKIE, SESSION_MAX_AGE_SECONDS } from 
 import { recordAudit } from "@/server/audit";
 import { getAdminApp } from "@/server/firebase-admin";
 import { canReviewHelpTickets } from "@/server/help-center";
+import { clientIp } from "@/server/security/client-identity";
+import { verifyTurnstile } from "@/server/security/turnstile";
 
 const SignInBody = z.object({
   idToken: z.string().min(20).max(8000),
   portal: z.enum(["admin", "staff", "sales"]).optional(),
+  captchaToken: z.string().max(4096).optional(),
 });
 
 const STATUS_MESSAGE: Record<string, string> = {
@@ -64,7 +67,13 @@ export async function POST(request: NextRequest) {
     assertSameOrigin(request);
     const parsed = SignInBody.safeParse(await request.json().catch(() => null));
     if (!parsed.success) throw new ApiError(400, "invalid_request", "Sign-in request is not valid.");
-    const { idToken, portal } = parsed.data;
+    const { idToken, portal, captchaToken } = parsed.data;
+
+    // Robot check first: no token exchange, session or account lookup happens without it.
+    await verifyTurnstile(captchaToken, clientIp(request), "login").catch(async (error) => {
+      await recordAudit({ actorUserId: null, action: "session.sign_in_denied", entityType: "session", entityId: "unknown", correlationId, details: { reason: "robot_check_failed" } });
+      throw error;
+    });
 
     const auth = getAuth(getAdminApp());
     const decoded = await auth.verifyIdToken(idToken, true).catch(() => {

@@ -39,7 +39,7 @@ import {
 import { loadAccount } from "@/server/repositories/organization";
 import { assertCanChangeSalesAccountRole } from "@/server/services/organization";
 import { loadReferenceEntries } from "@/server/repositories/content";
-import { dbRead, uniqueViolation } from "@/server/db";
+import { dbRead, listAll, uniqueViolation } from "@/server/db";
 import { conflict, invalid, newId, notFound, nowIso, transact, type AuditSpec } from "@/server/services/common";
 
 const MODULE = "sales-network" as const;
@@ -496,25 +496,28 @@ export async function fillSeatVacancy(actor: Actor, vacancyId: string, input: Fi
 const ALLOCATION_ATTEMPTS = 5;
 
 async function loadReservedNumbers(): Promise<Set<string>> {
-  const [numbers, members] = await Promise.all([
-    dbRead<{ accreditationNumbers: Array<{ aaNumber: string }> }>("query { accreditationNumbers { aaNumber } }"),
-    dbRead<{ members: Array<{ aaNumber: string | null }> }>("query { members { aaNumber } }"),
+  const [numbers, members, reservations] = await Promise.all([
+    listAll<{ aaNumber: string }>("accreditationNumbers", "aaNumber"),
+    listAll<{ aaNumber: string | null }>("members", "aaNumber"),
+    listAll<{ number: string }>("issuedNumberReservations", "number", { where: `{ numberType: { eq: "AA" } }` }),
   ]);
   const reserved = new Set<string>();
-  for (const row of numbers.accreditationNumbers) reserved.add(row.aaNumber.trim().toUpperCase());
-  for (const row of members.members) if (row.aaNumber) reserved.add(row.aaNumber.trim().toUpperCase());
+  for (const row of numbers) reserved.add(row.aaNumber.trim().toUpperCase());
+  for (const row of members) if (row.aaNumber) reserved.add(row.aaNumber.trim().toUpperCase());
+  for (const row of reservations) reserved.add(row.number.trim().toUpperCase());
   return reserved;
 }
 
 /** Allocates the next shared AA number and runs `commit`, retrying when another request took it first. */
-export async function withAaAllocation<T>(prefix: "AAI" | "AAO", yymm: string, commit: (aaNumber: string) => Promise<T>): Promise<T> {
+export async function withAaAllocation<T>(prefix: "AAI" | "AAO", yymm: string, commit: (aaNumber: string, sequence: number) => Promise<T>): Promise<T> {
   for (let attempt = 0; attempt < ALLOCATION_ATTEMPTS; attempt += 1) {
     const reserved = await loadReservedNumbers();
-    const { aaNumber } = allocateSharedAaNumber(prefix, yymm, reserved);
+    const { aaNumber, sequence } = allocateSharedAaNumber(prefix, yymm, reserved);
     try {
-      return await commit(aaNumber);
+      return await commit(aaNumber, sequence);
     } catch (error) {
-      if (uniqueViolation(error)?.toLowerCase().includes("aanumber")) continue;
+      const constraint = (uniqueViolation(error) ?? "").toLowerCase();
+      if (constraint.includes("aanumber") || constraint.includes("issued_number_reservation")) continue;
       throw error;
     }
   }
@@ -623,16 +626,17 @@ export async function commitAccreditedSeller(actor: Actor, input: CreateAccredit
   const firebaseUid = createNewAccount ? await createSalesUser(email, displayName) : undefined;
   const accountId = createNewAccount ? newId() : linkAccountId!;
   try {
-    return await withAaAllocation(prefix, yymm, async (aaNumber) => {
+    return await withAaAllocation(prefix, yymm, async (aaNumber, sequence) => {
       member.aaNumber = aaNumber;
       accreditation.aaNumber = aaNumber;
       const { columns, details } = memberColumns(member);
-      const definitionParts = ["$member: Member_Data!", "$accreditation: Accreditation_Data!", "$number: AccreditationNumber_Data!", "$role: RoleAssignment_Data!"];
+      const definitionParts = ["$member: Member_Data!", "$accreditation: Accreditation_Data!", "$number: AccreditationNumber_Data!", "$reservation: IssuedNumberReservation_Data!", "$role: RoleAssignment_Data!"];
       const fieldParts = ["member: member_insert(data: $member)"];
       const variables: Record<string, unknown> = {
         member: { id: memberId, ...columns, details },
         accreditation: { id: accreditationId, memberId, ...accreditationColumns(accreditation) },
-        number: { aaNumber, memberId, accreditationId, month: yymm, sequence: Number(aaNumber.slice(-4)), issuedOn: manilaToday() },
+        number: { aaNumber, memberId, accreditationId, month: yymm, sequence, issuedOn: manilaToday() },
+        reservation: { numberType: "AA", number: aaNumber, month: yymm, sequence },
       };
       if (createNewAccount) {
         definitionParts.unshift("$account: UserAccount_Data!");
@@ -644,7 +648,7 @@ export async function commitAccreditedSeller(actor: Actor, input: CreateAccredit
         Object.assign(variables, { accountId, memberId });
       }
       const salesRole = salesRoleForDesignation(input.designation);
-      fieldParts.push("role: roleAssignment_upsert(data: $role)", "accreditation: accreditation_insert(data: $accreditation)", "number: accreditationNumber_insert(data: $number)");
+      fieldParts.push("role: roleAssignment_upsert(data: $role)", "accreditation: accreditation_insert(data: $accreditation)", "number: accreditationNumber_insert(data: $number)", "reservation: issuedNumberReservation_insert(data: $reservation)");
       variables.role = { userId: accountId, role: salesRole, status: "active" };
       await transact(actor, {
         variableDefinitions: definitionParts.join(", "),

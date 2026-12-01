@@ -116,6 +116,11 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
     expect(renewed.effectiveDate).not.toBeNull();
     expect((renewed.effectiveDate ?? "") <= manilaToday()).toBe(true);
     expect(renewed.history.some((entry) => entry.operation === "renewed")).toBe(true);
+    const reservations = await db.dbRead<{ issuedNumberReservations: Array<{ number: string; month: string; sequence: number }> }>(
+      `query($numbers: [String!]) { issuedNumberReservations(where: { numberType: { eq: "AA" }, number: { in: $numbers } }) { number month sequence } }`,
+      { numbers: [seller.aaNumber, renewed.aaNumber] },
+    );
+    expect(reservations.issuedNumberReservations.map((row) => row.number)).toEqual(expect.arrayContaining([seller.aaNumber, renewed.aaNumber]));
 
     const oldNumber = await accreditation.resolveAaNumberForActor(admin, seller.aaNumber);
     expect(oldNumber).toMatchObject({ recordId: seller.accreditationId, currentAaNumber: renewed.aaNumber, quotedNumberIsCurrent: false });
@@ -209,13 +214,14 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
     // Verify the seller created and renewed above: its record is guaranteed current and active.
     // Seeded records can be expired, superseded or ambiguous, so picking one is seed-order roulette.
     expect(renewedAaNumber).not.toBe("");
-    const publicRoute = await import("@/app/api/v1/public/accreditation/route");
-    const found = await call(publicRoute.GET, { path: `/api/v1/public/accreditation?number=${renewedAaNumber}` });
+    const publicRoute = await import("@/app/api/v1/public/accreditation/search/route");
+    const search = (number: string) => call(publicRoute.POST, { path: "/api/v1/public/accreditation/search", method: "POST", body: { number, turnstileToken: "test-token-0000" } });
+    const found = await search(renewedAaNumber);
     expect(found.status).toBe(200);
     expect(found.body.result.validUntil).toBeNull();
     expect(found.body.result.maskedName).toMatch(/\*/);
     expect(JSON.stringify(found.body)).not.toContain("memberId");
-    const missing = await call(publicRoute.GET, { path: "/api/v1/public/accreditation?number=AAI00000000" });
+    const missing = await search("AAI00000000");
     expect(missing.body.result).toBeNull();
   });
 

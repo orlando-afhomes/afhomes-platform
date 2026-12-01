@@ -1,6 +1,6 @@
 import type { MockAsyncOptions } from "@/data/contracts/async-options";
 import type { AccountRepository } from "@/data/contracts/account-repository";
-import type { AccreditationRepository, AaNumberResolution, PublicAccreditationResult } from "@/data/contracts/accreditation-repository";
+import type { AccreditationRepository, AaNumberResolution, PublicVerifyOutcome } from "@/data/contracts/accreditation-repository";
 import { CustomerValidationError, type CustomerPage, type CustomerRepository } from "@/data/contracts/customer-repository";
 import type { ContractRepository, ContractView } from "@/data/contracts/contract-repository";
 import type { DepartmentRepository } from "@/data/contracts/department-repository";
@@ -348,7 +348,8 @@ const members = (): Partial<MemberRepository> => ({
 });
 
 const accreditations = (): Partial<AccreditationRepository> => ({
-  verifyPublic: async (aaNumber, options) => (await apiFetch<{ result: PublicAccreditationResult | null }>(`/public/accreditation?number=${encodeURIComponent(aaNumber)}`, { signal: signalOf(options) })).result,
+  verifyPublic: async (aaNumber, turnstileToken, options) =>
+    apiFetch<PublicVerifyOutcome>("/public/accreditation/search", { method: "POST", body: { number: aaNumber, turnstileToken }, signal: signalOf(options) }),
   list: async (options) => (await apiFetch<{ items: AccreditationRecord[] }>("/accreditations", { signal: signalOf(options) })).items,
   getById: async (id, options) => (await fetchOrNull<{ accreditation: AccreditationRecord }>(`/accreditations/${id}`, signalOf(options)))?.accreditation ?? null,
   listByMember: async (memberId, options) => (await apiFetch<{ items: AccreditationRecord[] }>(`/members/${memberId}/accreditations`, { signal: signalOf(options) })).items,

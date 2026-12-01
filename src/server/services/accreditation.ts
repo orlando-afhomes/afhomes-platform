@@ -146,17 +146,19 @@ export async function issuePendingAccreditation(actor: Actor, memberId: string):
   const yymm = toAaYearMonth(approvedStart)!;
   const expiryDate = formatManilaDateParts(addOneYear(startParts));
   const recordId = newId();
-  const aaNumber = await withAaAllocation(prefix, yymm, async (number) => {
+  const aaNumber = await withAaAllocation(prefix, yymm, async (number, sequence) => {
     await transact(actor, {
-      variableDefinitions: "$accreditation: Accreditation_Data!, $number: AccreditationNumber_Data!, $memberId: UUID!, $aaNumber: String!",
+      variableDefinitions: "$accreditation: Accreditation_Data!, $number: AccreditationNumber_Data!, $reservation: IssuedNumberReservation_Data!, $memberId: UUID!, $aaNumber: String!",
       fields: [
         "accreditation: accreditation_insert(data: $accreditation)",
         "number: accreditationNumber_insert(data: $number)",
+        "reservation: issuedNumberReservation_insert(data: $reservation)",
         "member: member_update(id: $memberId, data: { aaNumber: $aaNumber, rowVersion: 1 })",
       ].join("\n"),
       variables: {
         accreditation: { id: recordId, memberId, classification, adminStatus: "pending", originalAccreditationDate: approvedStart, effectiveDate: approvedStart, expiryDate, aaNumber: number, history: [{ operation: "created", actorId: actor.userId, changedAt: nowIso() }] },
-        number: { aaNumber: number, memberId, accreditationId: recordId, month: yymm, sequence: Number(number.slice(-4)), issuedOn: approvedStart },
+        number: { aaNumber: number, memberId, accreditationId: recordId, month: yymm, sequence, issuedOn: approvedStart },
+        reservation: { numberType: "AA", number, month: yymm, sequence },
         memberId,
         aaNumber: number,
       },
@@ -209,18 +211,19 @@ export async function renewAccreditation(actor: Actor, recordId: string, input: 
     ...record.history,
     { operation: "renewed" as const, previousValue: previousNumber, newValue: "", reason: `Renewed on ${renewalDate}; valid until ${newExpiry}`, actorId: actor.userId, changedAt: nowIso() },
   ];
-  const aaNumber = await withAaAllocation(prefix, yymm, async (number) => {
+  const aaNumber = await withAaAllocation(prefix, yymm, async (number, sequence) => {
     history[history.length - 1].newValue = number;
     await transact(actor, {
-      variableDefinitions: "$id: UUID!, $aaNumber: String!, $expiryDate: Date!, $effectiveDate: Date!, $history: Any!, $oldNumber: String!, $replacedOn: Date!, $memberId: UUID!, $month: String!, $sequence: Int!",
+      variableDefinitions: "$id: UUID!, $aaNumber: String!, $expiryDate: Date!, $effectiveDate: Date!, $history: Any!, $oldNumber: String!, $replacedOn: Date!, $memberId: UUID!, $month: String!, $sequence: Int!, $reservation: IssuedNumberReservation_Data!",
       fields: [
         "replaced: accreditationNumber_updateMany(where: { accreditationId: { eq: $id }, aaNumber: { eq: $oldNumber } }, data: { replacedOn: $replacedOn })",
         "accreditation: accreditation_update(id: $id, data: { aaNumber: $aaNumber, effectiveDate: $effectiveDate, expiryDate: $expiryDate, history: $history })",
         "number: accreditationNumber_insert(data: { aaNumber: $aaNumber, memberId: $memberId, accreditationId: $id, month: $month, sequence: $sequence, issuedOn: $effectiveDate })",
+        "reservation: issuedNumberReservation_insert(data: $reservation)",
         "member: member_update(id: $memberId, data: { aaNumber: $aaNumber })",
         `query @redact { accreditation(id: $id) @check(expr: "response.replaced == 1", message: "NUMBER_MISSING") { id } }`,
       ].join("\n"),
-      variables: { id: record.id, aaNumber: number, expiryDate: newExpiry, effectiveDate: renewalDate, history, oldNumber: previousNumber, replacedOn: renewalDate, memberId: record.memberId, month: yymm, sequence: Number(number.slice(-4)) },
+      variables: { id: record.id, aaNumber: number, expiryDate: newExpiry, effectiveDate: renewalDate, history, oldNumber: previousNumber, replacedOn: renewalDate, memberId: record.memberId, month: yymm, sequence, reservation: { numberType: "AA", number, month: yymm, sequence } },
       audit: [audit("ACCREDITATION_RENEWED", record.id, { previousValue: previousNumber, newValue: number, reason: `Renewed on ${renewalDate}`, aaNumber: number }, [record.memberId])],
       markers: { NUMBER_MISSING: conflict("number_missing", "The current number record is missing; reconcile the accreditation numbers first.") },
     });

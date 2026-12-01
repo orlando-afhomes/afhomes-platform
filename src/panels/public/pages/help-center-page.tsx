@@ -35,7 +35,7 @@ export function HelpCenterPage({ formUrl }: { formUrl?: string | null }) {
             <p className="help-ticket__label">Support ticket</p>
             <h2 id="help-ticket-title" className="help-ticket__title">Tell us what happened.</h2>
             <p className="help-ticket__text">
-              Include your reply email, the request type, a short title, and a description. Add the page or feature if you can.
+              Include your reply email, the request type, a short title, a description, and at least one screenshot. Add the page or feature if you can.
             </p>
 
             {submitUrl ? (
@@ -48,7 +48,7 @@ export function HelpCenterPage({ formUrl }: { formUrl?: string | null }) {
                     Browse the FAQ <ArrowRight aria-hidden="true" />
                   </Link>
                 </div>
-                <p className="help-ticket__meta">Opens the AFHomes support form in a new tab. You do not need to sign in.</p>
+                <p className="help-ticket__meta">Opens the AFHomes support form in a new tab. Google asks you to sign in so you can attach screenshots.</p>
               </>
             ) : (
               <>
@@ -86,7 +86,7 @@ export function HelpCenterPage({ formUrl }: { formUrl?: string | null }) {
             <section className="help-safety" aria-labelledby="help-safety-title">
               <ShieldCheck className="help-safety__icon" aria-hidden="true" />
               <h2 id="help-safety-title" className="help-safety__title">Leave sensitive details out</h2>
-              <p>Do not include passwords, customer details, ID numbers, or payment information in the ticket.</p>
+              <p>Do not include passwords, customer details, ID numbers, or payment information in the ticket. Hide or crop them out of your screenshots.</p>
               <p>
                 We use your reply email only to answer your ticket and keep tickets for one year after the last reply. Read the{" "}
                 <Link href="/privacy" className="help-safety__link">Privacy Policy</Link>.

@@ -110,7 +110,8 @@ describe("admin navigation", () => {
   it("shows Settings only to roles with a setup tab and keeps the Payment Plans in Sales for sellers and the Clerk", () => {
     const SETTINGS_TABS = ["products", "schemes", "tier-codes", "lists", "historical-import", "igp-projects", "experiences"];
     expect(tabAccess("dev-admin", "vip-products")).toEqual(SETTINGS_TABS);
-    expect(tabAccess("dev-super-admin", "vip-products")).toEqual(SETTINGS_TABS);
+    // Public Verify (the search limit) is Super Administrator only.
+    expect(tabAccess("dev-super-admin", "vip-products")).toEqual(["products", "schemes", "tier-codes", "lists", "verify-limit", "historical-import", "igp-projects", "experiences"]);
     for (const identityId of ["dev-svd-a", "dev-ost-a1", "dev-clerk", "dev-finance", "dev-hr"]) {
       expect(visibleIds(identityId), identityId).not.toContain("vip-products");
     }

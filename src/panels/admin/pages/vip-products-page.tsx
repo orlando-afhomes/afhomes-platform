@@ -33,6 +33,7 @@ function SettingsPanelLoading() {
 const PaymentSchemesTab = dynamic(() => import("./payment-schemes-page").then((module) => module.PaymentSchemesTab), { loading: SettingsPanelLoading });
 const ReceiptHistoryExportPanel = dynamic(() => import("./history-import-page").then((module) => module.ReceiptHistoryExportPanel), { loading: SettingsPanelLoading });
 const ExperiencesPanel = dynamic(() => import("./experiences-page").then((module) => module.ExperiencesPanel), { loading: SettingsPanelLoading });
+const VerifyLimitPanel = dynamic(() => import("./verify-limit-panel").then((module) => module.VerifyLimitPanel), { loading: SettingsPanelLoading });
 const IgpProjectsTab = dynamic(() => import("./igp-projects-page").then((module) => module.IgpProjectsTab), { loading: SettingsPanelLoading });
 
 /** Header button per tab: the label and the operation that allows it. */
@@ -90,6 +91,7 @@ export function VipProductsAreaPage() {
             case "schemes": return <PaymentSchemesTab creating={operations["vip-products.manage"] && open(value)} onCloseCreate={close} />;
             case "tier-codes": return <TierLevelsPanel adding={operations["vip-products.manage"] && open(value)} onCloseAdd={close} />;
             case "lists": return <ListsPage embedded list={list} onListChange={setList} adding={addingListItem} onAddingChange={setAddingListItem} />;
+            case "verify-limit": return <VerifyLimitPanel />;
             case "historical-import": return <ReceiptHistoryExportPanel />;
             case "igp-projects": return <IgpProjectsTab adding={open(value)} onAddingClose={close} />;
             case "experiences": return <ExperiencesPanel creating={operations["experiences.manage"] && open(value)} onCloseCreate={close} />;

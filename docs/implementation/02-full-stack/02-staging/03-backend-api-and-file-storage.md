@@ -29,7 +29,13 @@ SUPABASE_RECEIPT_BUCKET=afhomes-staging-receipts
 SUPABASE_SECRET_KEY=<server-only-sb_secret-key>
 ```
 
-Run `npm run dev:staging` and use only synthetic records and sample files. Upload a sample receipt, reload, download it, and compare its bytes with the original. Try the same link while signed out and as a staff user outside the record's scope. Replace the file and verify that the old AFHomes URL returns 404. Receipt metadata identifies the storage provider so older Firebase files still resolve through Firebase. Keep the staging credentials available as long as stored receipt references use Supabase. Customer ID images and staff photos keep their existing storage.
+Run `npm run dev:staging` and use only synthetic records and sample files. Upload a sample receipt, reload, download it, and compare its bytes with the original. Try the same link while signed out and as a staff user outside the record's scope. Replace the file and verify that the old AFHomes URL returns 404. Receipt metadata identifies the storage provider so older Firebase files still resolve through Firebase. Keep the staging credentials available as long as stored file references use Supabase. Customer ID images keep their existing storage.
+
+## Verify staff profile photos
+
+Staging staff photos use the separate private `afhomes-staging-avatars` bucket, with a 2 MiB limit and JPEG, PNG and WebP enabled. The app uses the existing server-only `SUPABASE_URL` and `SUPABASE_SECRET_KEY` settings for the same staging Supabase project. Keep direct browser access closed. Existing Firebase photos keep their original references. Local emulators and production continue using Firebase for staff photos.
+
+After deploying the update to staging, save a sample photo with a middle name and suffix in My Account. Reload and confirm all three appear. Verify the photo URL is denied while signed out. Replace or remove the photo and verify the old URL returns 404.
 
 ## Verify
 

@@ -13,6 +13,7 @@ import { Label } from "@/shared/ui/label";
 import { RadioGroup } from "@/shared/ui/radio-group";
 import { safeReturnPath } from "@/shared/lib/safe-return-path";
 import { signInThroughApi } from "@/shared/lib/api-sign-in";
+import { TurnstileWidget } from "@/shared/components/turnstile-widget";
 import { ForgotPasswordPanel } from "./forgot-password-panel";
 import { validateEmail } from "./login-validation";
 
@@ -43,6 +44,8 @@ export function LoginForm({ portals, defaultPortal, description, extraLinks }: P
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
   const [authError, setAuthError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
 
   useEffect(() => {
     if (status === "signed-in") router.replace(returnTo);
@@ -62,6 +65,7 @@ export function LoginForm({ portals, defaultPortal, description, extraLinks }: P
       setErrors({});
       setAuthError(null);
       setSubmitting(false);
+      setCaptchaToken(null);
     }
   }
 
@@ -75,12 +79,19 @@ export function LoginForm({ portals, defaultPortal, description, extraLinks }: P
     setErrors(next);
     setAuthError(null);
     if (next.email || next.password) return;
+    if (!captchaToken) {
+      setAuthError("Complete the robot check first.");
+      return;
+    }
 
     setSubmitting(true);
-    const outcome = await signInThroughApi(email.trim(), password, portal);
+    const outcome = await signInThroughApi(email.trim(), password, portal, captchaToken);
     if (!outcome.ok) {
       setAuthError(outcome.error);
       setSubmitting(false);
+      // A token works once: get a fresh one before the next try.
+      setCaptchaToken(null);
+      setCaptchaReset((key) => key + 1);
       return;
     }
     setPassword("");
@@ -185,6 +196,8 @@ export function LoginForm({ portals, defaultPortal, description, extraLinks }: P
           Forgot Password?
         </button>
       </div>
+
+      <TurnstileWidget action="login" onToken={setCaptchaToken} resetKey={captchaReset} />
 
       {authError ? (
         <p role="alert" className="login-form__error">

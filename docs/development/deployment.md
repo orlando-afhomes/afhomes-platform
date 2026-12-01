@@ -48,6 +48,14 @@ The public Help Center at `/help` uses three separate settings:
 - `HELP_CENTER_REVIEW_URL` is the private Google Forms Responses tab. Keep it server-only; never give it a `NEXT_PUBLIC_` name.
 - `HELP_CENTER_REVIEWER_ACCOUNT_ID` is the AFHomes user account ID allowed to open that review link. The account must also hold an active Super Administrator role.
 
+The public seller check and every sign-in use Cloudflare Turnstile and a per-device search limit. Three values are needed (owner action: create the Turnstile widget in the company Cloudflare account for the production host and `localhost`):
+
+- `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is the public widget key.
+- `TURNSTILE_SECRET_KEY` is the server-only secret. Keep it off any `NEXT_PUBLIC_` name. Without it, sign-in, the seller check and OST applications answer 503 (they fail closed).
+- `VERIFY_QUOTA_SECRET` is a long random server-only value used to hash device and internet-address keys. Required in production; changing it resets every device's count.
+
+For local work use Cloudflare's published test keys (site key `1x00000000000000000000AA`, secret `1x0000000000000000000000000000000AA`). The limit's tries and reset time are set in Settings, Public Verify, not in the environment. The two new tables (`PublicSecuritySettings`, `VerifySearchQuota`) need the hosted database schema deployed before this release.
+
 Only `https://docs.google.com/forms/...` and `https://forms.gle/...` links are accepted. The review link is not included in page code or the session response; `/api/v1/help/review` re-checks the signed-in account and role on every open. Google Forms holds the tickets, so the application stores no ticket records. Creating the forms, enabling response notifications, disabling the public response summary, and approving production use remain owner actions.
 
 Run `npm run check:help-center` against the target environment before release. It checks all three settings, prints only variable names and problems, and exits 1 when one is missing or invalid. Support tickets are kept for one year after the last reply. Setup, triage, retention, monitoring and rollback are in the [Help Center runbook](../implementation/help-center-runbook.md).

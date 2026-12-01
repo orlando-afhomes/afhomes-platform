@@ -20,6 +20,8 @@ export function configureEmulatorEnv() {
   process.env.DATA_CONNECT_EMULATOR_HOST = TEST_EMULATOR_HOSTS.dataconnect;
   process.env.FIREBASE_STORAGE_EMULATOR_HOST = TEST_EMULATOR_HOSTS.storage;
   process.env.FIREBASE_STORAGE_BUCKET = "demo-afhomes.appspot.com";
+  // Automated tests sign in without a browser, so the robot check passes. Inert outside NODE_ENV "test".
+  process.env.TURNSTILE_TEST_PASS = "1";
 }
 
 async function reachable(url: string) {

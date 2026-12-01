@@ -23,8 +23,8 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
     items: [
       "Customers and cardholders: name, contact details, address, date of birth, government ID details where the law or our contract needs them, payment records, and your VIP membership and Stay Points activity.",
       "Sales representatives: identity and contact details, accreditation records, network position, and commission and allowance records.",
-      "Website visitors: the name, email address and mobile number you give us before an accreditation check result is shown.",
-      "Support tickets: the reply email, request type, title, description, and any page or feature you name when you use the Help Center. Please do not include passwords, customer details, ID numbers, or payment information.",
+      "Website visitors: the name, email address and mobile number you give us before an accreditation check result is shown. To limit repeated searches we also keep a one-way coded tag of your browser and of your internet address until your search allowance resets (at most 7 days more). Cloudflare Turnstile checks that you are not a robot on this check, the login pages and the seller application.",
+      "Support tickets: the reply email, request type, title, description, and any page or feature you name, the screenshots you attach, and the Google account name and email recorded with the upload, when you use the Help Center. Please do not include passwords, customer details, ID numbers, or payment information.",
     ],
   },
   {

@@ -7,7 +7,7 @@ import type { DepartmentRole, Designation, StaffMember } from "@/modules/organiz
 import type { CreateAccreditedSellerInput, CreateSalesNetworkMemberInput, UpdateSalesNetworkMemberInput } from "@/modules/sales-network/types";
 import type { AccreditationStatusRequest } from "@/data/contracts/accreditation-repository";
 import type { AccreditationAdminStatus, RegistrationApplicant, RegistrationCompletion } from "@/modules/accreditation/types";
-import type { SubmitRegistrationInput } from "@/data/contracts/registration-repository";
+import type { SubmitRegistrationRequest } from "@/data/contracts/registration-repository";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { useAccessSnapshot } from "@/data/access-snapshot";
 import { createHttpRepositories } from "@/data/http/repositories";
@@ -691,7 +691,7 @@ export function useSubmitRegistration() {
   const repositories = useRepositories();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: SubmitRegistrationInput) => repositories.registrations.submit(input),
+    mutationFn: (input: SubmitRegistrationRequest) => repositories.registrations.submit(input),
     onSuccess: () => {
       invalidateAudit(queryClient);
       queryClient.invalidateQueries({ queryKey: ["registration-applications"] });

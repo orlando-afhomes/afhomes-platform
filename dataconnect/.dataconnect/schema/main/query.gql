@@ -465,6 +465,25 @@ extend type Query {
     first: IgpUnit_FirstRow
   ): IgpUnit @fdc_generated(from: "IgpUnit", purpose: QUERY_SINGLE)
   """
+  ✨ Look up a single `IssuedNumberReservation` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  issuedNumberReservation(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: IssuedNumberReservation_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: IssuedNumberReservation_FirstRow
+  ): IssuedNumberReservation @fdc_generated(from: "IssuedNumberReservation", purpose: QUERY_SINGLE)
+  """
   ✨ Look up a single `Member` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
   """
   member(
@@ -649,6 +668,25 @@ extend type Query {
     """
     first: Product_FirstRow
   ): Product @fdc_generated(from: "Product", purpose: QUERY_SINGLE)
+  """
+  ✨ Look up a single `PublicSecuritySettings` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  publicSecuritySettings(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: PublicSecuritySettings_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PublicSecuritySettings_FirstRow
+  ): PublicSecuritySettings @fdc_generated(from: "PublicSecuritySettings", purpose: QUERY_SINGLE)
   """
   ✨ Look up a single `ReceiptImportBatch` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
   """
@@ -924,6 +962,25 @@ extend type Query {
     """
     first: UserAccount_FirstRow
   ): UserAccount @fdc_generated(from: "UserAccount", purpose: QUERY_SINGLE)
+  """
+  ✨ Look up a single `VerifySearchQuota` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  verifySearchQuota(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: VerifySearchQuota_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: VerifySearchQuota_FirstRow
+  ): VerifySearchQuota @fdc_generated(from: "VerifySearchQuota", purpose: QUERY_SINGLE)
   """
   ✨ Look up a single `VipPositionRate` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
   """
@@ -1789,6 +1846,40 @@ extend type Query {
     having: IgpUnit_Having
   ): [IgpUnit!]! @fdc_generated(from: "IgpUnit", purpose: QUERY_MULTIPLE)
   """
+  ✨ List `IssuedNumberReservation` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  issuedNumberReservations(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: IssuedNumberReservation_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [IssuedNumberReservation_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: IssuedNumberReservation_Having
+  ): [IssuedNumberReservation!]! @fdc_generated(from: "IssuedNumberReservation", purpose: QUERY_MULTIPLE)
+  """
   ✨ List `Member` objects in the table and return selected fields, optionally filtered by `where` conditions
   """
   members(
@@ -2128,6 +2219,40 @@ extend type Query {
     """
     having: Product_Having
   ): [Product!]! @fdc_generated(from: "Product", purpose: QUERY_MULTIPLE)
+  """
+  ✨ List `PublicSecuritySettings` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  publicSecuritySettingss(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: PublicSecuritySettings_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [PublicSecuritySettings_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: PublicSecuritySettings_Having
+  ): [PublicSecuritySettings!]! @fdc_generated(from: "PublicSecuritySettings", purpose: QUERY_MULTIPLE)
   """
   ✨ List `ReceiptImportBatch` objects in the table and return selected fields, optionally filtered by `where` conditions
   """
@@ -2638,6 +2763,40 @@ extend type Query {
     """
     having: UserAccount_Having
   ): [UserAccount!]! @fdc_generated(from: "UserAccount", purpose: QUERY_MULTIPLE)
+  """
+  ✨ List `VerifySearchQuota` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  verifySearchQuotas(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: VerifySearchQuota_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [VerifySearchQuota_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: VerifySearchQuota_Having
+  ): [VerifySearchQuota!]! @fdc_generated(from: "VerifySearchQuota", purpose: QUERY_MULTIPLE)
   """
   ✨ List `VipPositionRate` objects in the table and return selected fields, optionally filtered by `where` conditions
   """

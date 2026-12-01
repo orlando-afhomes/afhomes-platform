@@ -9,7 +9,7 @@ const BAD_CREDENTIALS = new Set(["auth/invalid-credential", "auth/user-not-found
  * Checks the password with Firebase Auth, then asks the server for a session cookie.
  * The browser keeps no Firebase session afterwards: the httpOnly cookie is the session.
  */
-export async function signInThroughApi(email: string, password: string, portal: string): Promise<ApiSignInResult> {
+export async function signInThroughApi(email: string, password: string, portal: string, captchaToken: string): Promise<ApiSignInResult> {
   const auth = getClientAuth();
   try {
     const credential = await signInWithEmailAndPassword(auth, email, password);
@@ -17,7 +17,7 @@ export async function signInThroughApi(email: string, password: string, portal: 
     const response = await fetch("/api/v1/session", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ idToken, portal }),
+      body: JSON.stringify({ idToken, portal, captchaToken }),
     });
     if (response.ok) return { ok: true };
     const body = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;

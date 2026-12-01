@@ -4,14 +4,14 @@ Operating instructions for the Google Forms Help Center. The plan is in [help-ce
 
 ## Scope and access
 
-- Anyone can submit a ticket from `/help` without an AFHomes or Google sign-in. The app stores no ticket content.
+- Anyone with a Google account can submit a ticket from `/help`; no AFHomes sign-in is needed. Owner decision 2026-12-01: a screenshot is required (images only, up to 10 files of 10 MB each). Google requires the submitter to sign in to Google for uploads, and records their name and email with the file. The app stores no ticket content; the images are stored in the owner's Google Drive.
 - The **Review Tickets** shortcut opens the private Google Forms Responses tab. It requires the configured account ID and an active Super Administrator role, re-checked on every open.
 - Only the reviewer and the owner should have access to the form, its responses and the linked sheet.
 
 ## One-time owner setup
 
 1. Create **AFHomes Platform Support** in Google Forms under the company Google account.
-2. Ask for a reply email (required, email format), request type (app problem, how-to question, suggestion), a short title, a description, and an optional affected page or feature. Use text fields only; do not accept attachments.
+2. Ask for a reply email (required, email format), request type (app problem, how-to question, suggestion), a short title, a description, and an optional affected page or feature. Add a required **Screenshots** file-upload question (image type only, up to 10 files, 10 MB each). Use text fields for everything else.
 3. Put this notice in the form description, with the published `/privacy` address:
    > AFHomes uses your reply email only to answer this ticket. We keep tickets for one year after the last reply. Do not include passwords, customer details, ID numbers, or payment information. Read our Privacy Policy: `<published /privacy URL>`.
 4. Set responder access to anyone with the link. Enable email notifications for new responses. Disable the public response summary. Restrict the linked responses sheet to the reviewer and the owner.
@@ -46,8 +46,8 @@ It prints `Help Center configuration is valid.` and exits 0, or lists the failin
 
 ## Retention
 
-- Keep the Google Forms response and the email thread for **one year after the last reply**, then delete them.
-- Run a retention sweep quarterly. Deleting the response in Google Forms removes it from the linked sheet; delete the email thread separately.
+- Keep the Google Forms response, the uploaded screenshots and the email thread for **one year after the last reply**, then delete them.
+- Run a retention sweep quarterly. Deleting the response in Google Forms removes it from the linked sheet but not its screenshots: delete the images from the form's Drive folder (**View folder** in the Screenshots question) and delete the email thread separately.
 - A legal hold pauses deletion. Do not delete earlier or without authorization.
 - Keep a minimal deletion log outside the ticket system: date, ticket reference (not its content), and who deleted it. This log is an operations record, not a ticket archive.
 - No automatic deletion exists. The period is recorded in doc 12 (2026-12-01 amendment), `src/modules/audit/retention.ts`, and the public Privacy Policy.
@@ -74,7 +74,7 @@ After the owner creates the form and sets the environment values:
 - [ ] Form published; response notifications on; public response summary off; responses restricted.
 - [ ] All three environment values set in the target environment; `npm run check:help-center` passes.
 - [ ] Reviewer account holds the active Super Administrator role; **Review Tickets** is visible only to that account.
-- [ ] Signed-out submission works on desktop and mobile; the owner receives the email alert.
+- [ ] Submission with a Google sign-in and two screenshots works on desktop and mobile; the screenshots appear in the Drive folder and the owner receives the email alert.
 - [ ] Direct open of `/api/v1/help/review` is denied when signed out, as ordinary staff, and as another Super Administrator.
 - [ ] `/help` links the Privacy Policy and states the one-year retention period.
 - [ ] Relevant tests, type check, lint and build pass; browser QA results are recorded.
@@ -87,4 +87,5 @@ After the owner creates the form and sets the environment values:
 - Backup reviewer: not supported by the current single-account configuration.
 - Google Workspace or Drive retention holds may outlast the one-year rule; confirm they agree.
 - The app cannot audit or delete ticket contents; Google Forms and the company mailbox hold them.
-- No in-app status, assignment, SLA reporting or attachments. Those belong to the unapproved in-app ticketing option.
+- Visitors without a Google account cannot submit a ticket because of the required screenshot upload; they use the `/contact` fallback.
+- No in-app status, assignment or SLA reporting. Those belong to the unapproved in-app ticketing option.

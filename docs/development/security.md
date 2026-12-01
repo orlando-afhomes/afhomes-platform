@@ -512,7 +512,9 @@ If the production deployment later has multiple application processes or instanc
 
 ### 27.3 CAPTCHA
 
-CAPTCHA or challenge mechanisms may be used for appropriate high-risk public workflows. Do not claim a specific provider is already approved unless the repository or business decisions establish it. Do not automatically require CAPTCHA for every internal operation.
+CAPTCHA or challenge mechanisms may be used for appropriate high-risk public workflows. Do not automatically require CAPTCHA for every internal operation.
+
+Owner decision 2026-12-02: the provider is **Cloudflare Turnstile**. It protects the public seller check, every sign-in and the public OST application. The server verifies each one-use token (`src/server/security/turnstile.ts`) and fails closed. The public seller check also has a database-backed per-device limit (`src/server/services/verify-quota.ts`), which is shared across serverless instances as section 27.2 requires.
 
 ---
 

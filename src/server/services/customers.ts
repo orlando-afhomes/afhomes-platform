@@ -2,7 +2,7 @@ import "server-only";
 import { ApiError } from "@/server/api/errors";
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import { applyCustomerInput } from "@/modules/customers/apply-input";
-import { customerAttributionErrors } from "@/modules/customers/attribution";
+import { customerAttributionErrors, pendingAttributionMemberIds } from "@/modules/customers/attribution";
 import { currentManilaYear, nextCustomerId } from "@/modules/customers/customer-number";
 import { buildImportRows, MAX_EXPORT_ROWS, MAX_IMPORT_ROWS, type CustomerImportJob, type CustomerImportRecord } from "@/modules/customers/import";
 import { approvalErrors, canReviewRegistration, isEditableRegistration } from "@/modules/customers/review";
@@ -23,6 +23,7 @@ import {
   loadCustomersByNumbers,
 } from "@/server/repositories/records";
 import { loadPaymentSchemes, loadProducts } from "@/server/repositories/catalog";
+import { loadAccreditations } from "@/server/repositories/sales-network";
 import { attachCustomerIdentityImage, customerIdentityFileOf, deleteCustomerIdentityFile, downloadCustomerIdentityImage } from "@/server/storage";
 import { conflict, invalid, newId, notFound, nowIso, today, transact } from "@/server/services/common";
 import { normalizePhilippineMobile } from "@/shared/utils/input-sanitizers";
@@ -77,9 +78,7 @@ function supplementaryAllowed(plan: CustomerDraftInput["vipPlan"], products: rea
   return (products.find((item) => item.code === plan)?.supplementaryHolders ?? 0) > 0;
 }
 
-// shortcut: accreditation records are now in the database (F2), but the customer attribution rules keep their own
-// pending-seller check; wire the shared standing check when the sale workflow is connected in F4.
-function assertAttribution(actor: Actor, members: OrgMember[], input: CustomerDraftInput): void {
+async function assertAttribution(actor: Actor, members: OrgMember[], input: CustomerDraftInput): Promise<void> {
   if (!input.recommenderMemberId && !input.referrerMemberId) return;
   const visibleIds = getVisibleMemberIds(actor.identity, { members });
   const unavailable: Record<string, string> = {};
@@ -88,7 +87,7 @@ function assertAttribution(actor: Actor, members: OrgMember[], input: CustomerDr
     if (id && (!visibleIds.has(id) || !members.some((member) => member.id === id))) unavailable[field] = "Choose a seller available to your account.";
   }
   if (Object.keys(unavailable).length > 0) failValidation(unavailable);
-  const errors = customerAttributionErrors(input, null);
+  const errors = customerAttributionErrors(input, pendingAttributionMemberIds(await loadAccreditations()));
   if (Object.keys(errors).length > 0) failValidation(errors as Record<string, string>);
 }
 
@@ -107,7 +106,7 @@ export async function createCustomerDraft(actor: Actor, input: CustomerDraftInpu
   requireOperation(actor, "customers.draft");
   const members = await loadScopeMembers();
   const [products, schemes] = await Promise.all([loadProducts(), loadPaymentSchemes()]);
-  assertAttribution(actor, members, input);
+  await assertAttribution(actor, members, input);
   assertReferences(members, input, products, schemes);
   const ownerFromInput = !actor.identity.memberId && input.ownerMemberId ? members.find((member) => member.id === input.ownerMemberId) : undefined;
   const ownerMemberId = actor.identity.memberId ?? ownerFromInput?.id ?? null;
@@ -146,7 +145,7 @@ export async function updateCustomerDraft(actor: Actor, id: string, input: Custo
   if (!editable) throw conflict("not_editable", "Only draft customers can be updated.");
   const members = await loadScopeMembers();
   const [products, schemes] = await Promise.all([loadProducts(), loadPaymentSchemes()]);
-  assertAttribution(actor, members, input);
+  await assertAttribution(actor, members, input);
   assertReferences(members, input, products, schemes);
   assignClosingSeller(members, customer, input);
   applyCustomerInput(customer, input);
@@ -190,7 +189,7 @@ export async function submitCustomer(actor: Actor, id: string, input: CustomerDr
     const numberCandidates = !assignsNumber && requestedNumber ? await loadCustomersByNumbers([requestedNumber]) : [];
     const errors = validateCustomerForSubmit(merged, numberCandidates, customer.id, supplementaryAllowed(merged.vipPlan, products));
     if (Object.keys(errors).length > 0) failValidation(errors as Record<string, string>);
-    assertAttribution(actor, members, merged);
+    await assertAttribution(actor, members, merged);
     assertReferences(members, merged, products, schemes);
     assignClosingSeller(members, customer, input);
     applyCustomerInput(customer, input);

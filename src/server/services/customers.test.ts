@@ -20,7 +20,11 @@ describe.skipIf(!up)("customer applications and record access (emulators)", () =
   let clerk: typeof admin;
   let ost: typeof admin;
   let svd: typeof admin;
+  let superAdmin: typeof admin;
+  let accreditation: typeof import("@/server/services/accreditation");
   const createdCustomerIds: string[] = [];
+  const createdMemberIds: string[] = [];
+  const createdAccreditationIds: string[] = [];
   let importJobId: string | null = null;
   const suffix = Date.now();
 
@@ -64,9 +68,11 @@ describe.skipIf(!up)("customer applications and record access (emulators)", () =
     catalog = await import("@/server/repositories/catalog");
     db = await import("@/server/db");
     auth = await import("@/server/auth/actor");
+    accreditation = await import("@/server/services/accreditation");
     const session = await import("@/app/api/v1/session/route");
     const actor = async (identityId: string) => (await auth.resolveActorFromSessionCookie(await sessionCookieFor(session.POST, account(identityId).email, account(identityId).password)))!;
     admin = await actor("dev-admin");
+    superAdmin = await actor("dev-super-admin");
     clerk = await actor("dev-clerk");
     ost = await actor("dev-ost-a1");
     svd = await actor("dev-svd-a");
@@ -82,6 +88,13 @@ describe.skipIf(!up)("customer applications and record access (emulators)", () =
     if (importJobId) {
       await db.dbWrite(`mutation($id: UUID!) { customerImportRow_deleteMany(where: { jobId: { eq: $id } }) }`, { id: importJobId }).catch(() => undefined);
       await db.dbWrite(`mutation($id: UUID!) { customerImportJob_delete(id: $id) }`, { id: importJobId }).catch(() => undefined);
+    }
+    for (const accreditationId of createdAccreditationIds) {
+      await db.dbWrite(`mutation($id: UUID!) { accreditationNumber_deleteMany(where: { accreditationId: { eq: $id } }) }`, { id: accreditationId }).catch(() => undefined);
+      await db.dbWrite(`mutation($id: UUID!) { accreditation_delete(id: $id) }`, { id: accreditationId }).catch(() => undefined);
+    }
+    for (const memberId of createdMemberIds) {
+      await db.dbWrite(`mutation($id: UUID!) { member_delete(id: $id) }`, { id: memberId }).catch(() => undefined);
     }
   });
 
@@ -182,4 +195,23 @@ describe.skipIf(!up)("customer applications and record access (emulators)", () =
     const own = await customers.listCustomers(ost, { limit: 100 });
     expect(own.items.every((customer) => !customer.restricted)).toBe(true);
   });
+
+  it("accepts a recommender and referrer whose accreditation is current", async () => {
+    const members = await network.listMembers(admin);
+    const seller = members.find((member) => member.designation === "SM")!;
+    const draft = await customers.createCustomerDraft(clerk, draftInput(6, seller.id, { recommenderMemberId: seller.id, referrerMemberId: seller.id }) as never);
+    createdCustomerIds.push(draft.id);
+  });
+
+  it("refuses a recommender whose accreditation is pending", async () => {
+    const members = await network.listMembers(admin);
+    const seller = members.find((member) => member.designation === "SM")!;
+    const parent = (await network.listEligibleParents(superAdmin, "SM"))[0]!;
+    const pending = await network.createMember(superAdmin, { displayName: `Pending Seller ${suffix}`, designation: "SM", parentId: parent.id });
+    createdMemberIds.push(pending.id);
+    const issued = await accreditation.issuePendingAccreditation(superAdmin, pending.id);
+    createdAccreditationIds.push(issued.id);
+    await expect(customers.createCustomerDraft(clerk, draftInput(7, seller.id, { recommenderMemberId: pending.id }) as never))
+      .rejects.toMatchObject({ status: 422, fields: { recommenderMemberId: expect.stringContaining("has pending accreditation") } });
+  }, 60_000);
 });

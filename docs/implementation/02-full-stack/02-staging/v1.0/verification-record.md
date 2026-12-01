@@ -55,6 +55,12 @@ Also checked on staging earlier on 2026-11-29: three contracts issued during the
 
 ## Review for v1.0 sign-off
 
+### Vercel preview attempt (2026-12-01)
+
+- The owner confirmed that Vercel approved using Hobby for this personal developer test. Vercel Authentication was enabled with Standard Protection. The approved Firebase staging and Supabase receipt credentials were stored as sensitive Preview environment variables.
+- The upload used an isolated copy of `5a1a358` with the staging Firebase credential adapter. All 12 focused Firebase Admin and receipt tests passed, and the Vercel upload list excluded local environment files, credentials, logs and workflow files.
+- Vercel assigned the first deployment to Production despite the Preview request. The build was canceled before it became Ready, and the production alias returned HTTP 404 afterwards. No production credentials were configured. Hosted Preview testing remains pending. [Vercel first-deployment behavior](https://vercel.com/docs/domains/working-with-domains/deploying-and-redirecting#deploying-your-domain)
+
 The [v1.0 guide](README.md) now has five steps: the project and database, staff access, the pilot from the tester's computer, hosting on Vercel with private Supabase Storage after owner approval, and this record.
 
 - **Met (steps 1 to 3 and the record):** access, the sales flow, duplicate approval, forced failure, month close and payout close pass on the hosted database, on the current code. Three real problems were found by these checks and fixed: the VIP Number sequence race, the month close against receipt approval, and the month close against payout confirmation. The emulator test command can no longer pass without running.

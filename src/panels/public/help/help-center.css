@@ -249,3 +249,12 @@
   line-height: 1.6;
   color: var(--color-text-secondary);
 }
+.help-safety__link {
+  color: var(--color-accent-strong);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.help-safety__link:hover {
+  color: var(--color-brand-deep);
+}

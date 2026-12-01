@@ -87,6 +87,10 @@ export function HelpCenterPage({ formUrl }: { formUrl?: string | null }) {
               <ShieldCheck className="help-safety__icon" aria-hidden="true" />
               <h2 id="help-safety-title" className="help-safety__title">Leave sensitive details out</h2>
               <p>Do not include passwords, customer details, ID numbers, or payment information in the ticket.</p>
+              <p>
+                We use your reply email only to answer your ticket and keep tickets for one year after the last reply. Read the{" "}
+                <Link href="/privacy" className="help-safety__link">Privacy Policy</Link>.
+              </p>
             </section>
           </aside>
         </div>

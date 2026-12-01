@@ -34,6 +34,13 @@ describe("Help Center review access", () => {
     expect(helpReviewUrlFor(actor())).toBe(REVIEW_URL);
   });
 
+  it("matches the configured account whether the UUID is hyphenated or compact", () => {
+    vi.stubEnv("HELP_CENTER_REVIEW_URL", REVIEW_URL);
+    vi.stubEnv("HELP_CENTER_REVIEWER_ACCOUNT_ID", "01234567-89ab-cdef-0123-456789abcdef");
+
+    expect(canReviewHelpTickets(actor({ accountId: "0123456789abcdef0123456789abcdef" }))).toBe(true);
+  });
+
   it("denies a different account even when it is a Super Administrator", () => {
     vi.stubEnv("HELP_CENTER_REVIEW_URL", REVIEW_URL);
     vi.stubEnv("HELP_CENTER_REVIEWER_ACCOUNT_ID", ACCOUNT_ID);

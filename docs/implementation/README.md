@@ -13,7 +13,7 @@ Shared record: [`decisions-and-gaps.md`](decisions-and-gaps.md), the decision re
 
 ## Feature plans
 
-- [AFHomes Help Center](help-center.md) — public and Staff Panel ticket submission through Google Forms, with private review for Orlando Dela Cruz.
+- [AFHomes Help Center](help-center.md) — public and Staff Panel ticket submission through Google Forms, with private review for Orlando Dela Cruz. Production operations: [runbook](help-center-runbook.md).
 
 ## Folder rules
 

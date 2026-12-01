@@ -1,5 +1,22 @@
 import "server-only";
-import { getApp, getApps, initializeApp, type App } from "firebase-admin/app";
+import { cert, getApp, getApps, initializeApp, type App } from "firebase-admin/app";
+
+function previewCredential(projectId: string) {
+  const secret = process.env.FIREBASE_STAGING_SERVICE_ACCOUNT_JSON;
+  if (!secret) return undefined;
+  if (process.env.VERCEL_ENV !== "preview" || projectId !== "afhomes-staging" || process.env.FIREBASE_STORAGE_EMULATOR_HOST) {
+    throw new Error("Firebase staging credential is not allowed here.");
+  }
+  try {
+    const account = JSON.parse(secret);
+    if (account.project_id !== projectId || typeof account.client_email !== "string" || typeof account.private_key !== "string") {
+      throw new Error();
+    }
+    return cert({ projectId, clientEmail: account.client_email, privateKey: account.private_key });
+  } catch {
+    throw new Error("Invalid Firebase staging credential.");
+  }
+}
 
 /**
  * The one place the trusted server connects to Firebase. Local work runs on
@@ -16,5 +33,11 @@ export function getAdminApp(): App {
   if (!projectId.startsWith("demo-") && (process.env.FIREBASE_AUTH_EMULATOR_HOST || process.env.DATA_CONNECT_EMULATOR_HOST)) {
     throw new Error("Emulator hosts are set for a non-demo project. Refusing to start.");
   }
-  return getApps().length ? getApp() : initializeApp({ projectId, storageBucket: process.env.FIREBASE_STORAGE_BUCKET ?? `${projectId}.appspot.com` });
+  if (getApps().length) return getApp();
+  const credential = previewCredential(projectId);
+  return initializeApp({
+    projectId,
+    storageBucket: process.env.FIREBASE_STORAGE_BUCKET ?? `${projectId}.appspot.com`,
+    ...(credential ? { credential } : {}),
+  });
 }

@@ -2,6 +2,8 @@
 
 Implementation plan for public and Staff Panel support tickets. This document records the plan. Project-owner authorization is required before implementation and production rollout.
 
+Production operations are in the [Help Center runbook](help-center-runbook.md).
+
 ## What people will see
 
 - Create one **Help Center** at `/help`. Link to it from **Explore** and the public website footer, and from the account menu in the Staff Panel. Anyone can open it and submit a ticket without signing in to AFHomes or Google.
@@ -15,9 +17,17 @@ Implementation plan for public and Staff Panel support tickets. This document re
 - Add **Review Tickets** to Orlando’s Staff Panel account menu. It opens the private Google Forms Responses tab. For the shortcut, AFHomes checks that the signed-in account matches Orlando’s configured account ID and still has the active Super Administrator role. Google separately keeps responses private to Orlando’s company account, including when someone tries the Google link directly. [Google Forms sharing controls](https://support.google.com/docs/answer/2917111)
 - Configure the submit and review links separately. Keep the review link on the server and check access again whenever the shortcut is opened. Google Forms holds the tickets, so the app needs no new ticket database.
 
+## Production readiness (owner decision, 2026-12-01)
+
+- Google Forms remains the production intake. An in-app ticketing module is not authorized; tickets stay in Google Forms and the app stores no ticket records.
+- Support tickets are kept for one year after the last reply, then deleted by the reviewer. The period is recorded in doc 12 (2026-12-01 amendment), `src/modules/audit/retention.ts`, and the public `/privacy` retention table. The `/help` page links the Privacy Policy and states the period.
+- Run `npm run check:help-center` against the target environment before release. It checks the form URL, the private review URL and the reviewer account ID, prints no values, and exits 1 when the configuration is not ready.
+- Setup, triage, retention, monitoring, incident and go-live steps are in the [runbook](help-center-runbook.md).
+- Creating the forms, enabling response notifications, disabling the public response summary, setting the environment values and approving production use remain owner actions. Legal and the Data Protection Officer should review the privacy wording before go-live.
+
 ## Verification and rollout
 
 - On desktop and mobile, check that a signed-out visitor and a signed-in staff user can reach the same Help Center and open the form. Verify keyboard access and the contact fallback.
 - Submit a test ticket while signed out of Google. Confirm it appears in Orlando’s Responses tab, he receives an email alert, and the submitter cannot view responses.
 - Verify the review shortcut works for Orlando and stays hidden for everyone else. Try opening it directly while signed out, as ordinary staff, and as a different Super Administrator. Confirm access is denied in all three cases.
-- Run the relevant automated tests, type check, lint, and build. Live setup requires access to Orlando’s company Google account and separate approval to enable the feature in production.
+- Run `npm run check:help-center` in the target environment, then the relevant automated tests, type check, lint, and build. Live setup requires access to Orlando’s company Google account and separate approval to enable the feature in production.

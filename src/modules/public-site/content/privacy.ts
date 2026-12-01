@@ -2,9 +2,10 @@ import { PUBLIC_SUPPORT_INFO } from "../support-info";
 
 /**
  * Public privacy policy under the Data Privacy Act of 2012 (RA 10173). Owner decision 2026-11-22: published as the working
- * policy. shortcut: wording is not legal advice; Legal and the Data Protection Officer should review it before go-live.
+ * policy. Owner decision 2026-12-01: support-ticket data added with a one-year retention period.
+ * shortcut: wording is not legal advice; Legal and the Data Protection Officer should review it before go-live.
  */
-export const PRIVACY_EFFECTIVE_DATE = "22 November 2026";
+export const PRIVACY_EFFECTIVE_DATE = "1 December 2026";
 
 export type PrivacySection = { id: string; title: string; paragraphs?: string[]; items?: string[] };
 
@@ -23,6 +24,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
       "Customers and cardholders: name, contact details, address, date of birth, government ID details where the law or our contract needs them, payment records, and your VIP membership and Stay Points activity.",
       "Sales representatives: identity and contact details, accreditation records, network position, and commission and allowance records.",
       "Website visitors: the name, email address and mobile number you give us before an accreditation check result is shown.",
+      "Support tickets: the reply email, request type, title, description, and any page or feature you name when you use the Help Center. Please do not include passwords, customer details, ID numbers, or payment information.",
     ],
   },
   {
@@ -32,6 +34,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
       "To make and serve contracts, issue and manage VIP cards, and keep your membership and points correct.",
       "To record payments, pay commissions and meet tax, accounting and other legal duties.",
       "To confirm that a seller is accredited, and to prevent fraud and misuse of our services.",
+      "To answer support requests about the website or Staff Panel and to improve them.",
       "To contact you about your contract or your account. We use your details for marketing only if you agreed, and you can withdraw that at any time.",
     ],
   },
@@ -39,7 +42,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
     id: "sharing",
     title: "Who sees it",
     paragraphs: [
-      "Only authorized AFhomes staff and the sellers who handle your own account see your information, and only what their role needs. We share it with partners such as JA&D, banks, payment channels and government offices only where a contract or the law requires it. We do not sell personal information.",
+      "Only authorized AFhomes staff and the sellers who handle your own account see your information, and only what their role needs. Support tickets are read only by the authorized support reviewer. We share it with partners such as JA&D, banks, payment channels and government offices only where a contract or the law requires it. We do not sell personal information.",
     ],
   },
   {

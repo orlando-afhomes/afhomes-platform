@@ -50,6 +50,8 @@ The public Help Center at `/help` uses three separate settings:
 
 Only `https://docs.google.com/forms/...` and `https://forms.gle/...` links are accepted. The review link is not included in page code or the session response; `/api/v1/help/review` re-checks the signed-in account and role on every open. Google Forms holds the tickets, so the application stores no ticket records. Creating the forms, enabling response notifications, disabling the public response summary, and approving production use remain owner actions.
 
+Run `npm run check:help-center` against the target environment before release. It checks all three settings, prints only variable names and problems, and exits 1 when one is missing or invalid. Support tickets are kept for one year after the last reply. Setup, triage, retention, monitoring and rollback are in the [Help Center runbook](../implementation/help-center-runbook.md).
+
 ## 5. Schema releases, imports, and storage
 
 Deploy reviewed SQL Connect schema and connector revisions. Check constraints, index changes, and application/schema compatibility with staged records before applying a production change. Keep schema and business-data changes explicit and independently authorized. App deployment must not trigger a destructive migration.

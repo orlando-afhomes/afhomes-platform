@@ -90,6 +90,8 @@ describe("public sign-in and verification links", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Privacy Policy" })).toBeInTheDocument();
     expect(screen.getByRole("table", { name: "Records retention schedule" })).toBeInTheDocument();
     expect(screen.getByRole("row", { name: /Audit log\s+10 years/ })).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /Support tickets\s+1 year\s+Date of the last reply/ })).toBeInTheDocument();
+    expect(screen.getByText(/Support tickets: the reply email/)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Contact our Data Protection Officer" })).toBeInTheDocument();
   });
 

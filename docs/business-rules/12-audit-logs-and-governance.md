@@ -560,3 +560,13 @@ This ruling takes precedence over earlier text in this document where they diffe
 1. A legal hold suspends disposal. Disposal means deletion or anonymisation and is itself an audit event.
 2. The schedule is in `src/modules/audit/retention.ts` with a function that returns the earliest disposal date. Nothing is deleted automatically. The historical browser-memory mock layer was removed in F9; the local full-stack build persists seeded records in the emulator database.
 3. A public Privacy Policy under the Data Privacy Act of 2012 is published at `/privacy`, linked from the website footer and from the accreditation check notice. It lists the same schedule, the data-subject rights, and how to reach the Data Protection Officer through the company's published email and phone.
+
+---
+
+## Owner ruling amendment (2026-12-01, support ticket retention)
+
+Support tickets submitted through the Help Center are kept for **one year after the last reply**, then the Google Forms response and the email thread are deleted. This adds one class to the 2026-11-22 working schedule and does not change the other periods.
+
+1. The same period is shown in the public Privacy Policy at `/privacy` and in `src/modules/audit/retention.ts`.
+2. Google Forms and the company mailbox hold the ticket content; the application stores no ticket records. Deletion is a manual step by the reviewer under the [Help Center runbook](../implementation/help-center-runbook.md); nothing is deleted automatically.
+3. A legal hold pauses deletion. The Data Protection Officer and Legal may replace this period.

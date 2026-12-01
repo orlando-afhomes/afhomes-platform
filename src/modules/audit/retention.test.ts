@@ -11,6 +11,7 @@ describe("records retention schedule", () => {
     expect(retentionDisposalDate("audit", "2026-11-22")).toBe("2036-11-22");
     expect(retentionDisposalDate("rejected_application", "2026-11-22")).toBe("2028-11-22");
     expect(retentionDisposalDate("verify_log", "2028-02-29")).toBe("2029-02-28");
+    expect(retentionDisposalDate("support_ticket", "2026-12-01")).toBe("2027-12-01");
   });
 
   it("never disposes under a legal hold, of marketing consent, or from an invalid date", () => {

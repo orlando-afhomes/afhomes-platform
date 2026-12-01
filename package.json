@@ -2,6 +2,9 @@
   "name": "afhomes-platform",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "node scripts/dev-api.mjs",
     "dev:staging": "node scripts/dev-api.mjs --env .env.staging",
@@ -10,6 +13,7 @@
     "lint": "eslint && node scripts/check-architecture.mjs",
     "test": "vitest run",
     "check:architecture": "node scripts/check-architecture.mjs",
+    "check:help-center": "node node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/check-help-center-config.ts",
     "test:architecture": "node --test scripts/check-architecture.test.mjs",
     "emulators": "firebase emulators:start --only auth,dataconnect,storage --project demo-afhomes",
     "emulators:test": "firebase emulators:start --only auth,dataconnect,storage --project demo-afhomes --config firebase.test.json",

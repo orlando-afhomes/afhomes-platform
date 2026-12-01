@@ -259,6 +259,11 @@ The company papers in `Documents\AFHomes Document\Business Rules` were searched 
 
 - **Commission stamping (D-B):** Stage 1 uses the counted receipt date under doc 13 (OCT O3), with late receipts posted to the first open month. Monthly payout-list preparation requires the release month to be closed.
 
+### Owner decisions, 2026-12-01 (Help Center production readiness)
+
+- **Support ticket retention (doc 12):** one year after the last reply, then delete the form response and the email thread. Recorded in the 2026-12-01 amendment to doc 12, `src/modules/audit/retention.ts`, and the public Privacy Policy at `/privacy`.
+- **Help Center scope:** Google Forms remains the production intake; an in-app ticketing module is not authorized. Go-live requires the owner setup, `npm run check:help-center`, and the checklist in [help-center-runbook.md](help-center-runbook.md). Legal and the Data Protection Officer should review the privacy wording before production.
+
 ## Firebase Stack Transition
 
 The current [implementation roadmap](02-full-stack/README.md) supersedes the earlier MongoDB/Mongoose, Better Auth, and DigitalOcean/Docker Compose deployment direction. The planned replacements are Firebase Auth, server-only SQL Connect with PostgreSQL, and private Cloud Storage for Firebase. The mock demo may use Vercel. Production uses Firebase App Hosting if verified in staging, with Cloud Run in the same Google project as the fallback.

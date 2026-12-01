@@ -27,6 +27,13 @@ describe("Help Center", () => {
     expect(screen.getByText(/passwords, customer details, ID numbers, or payment information/i)).toBeInTheDocument();
   });
 
+  it("links the Privacy Policy and states how long tickets are kept", () => {
+    render(<HelpCenterPage formUrl={FORM_URL} />);
+
+    expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
+    expect(screen.getByText(/one year after the last reply/i)).toBeInTheDocument();
+  });
+
   it("shows the official contact link instead of Submit a Ticket when the form link is missing", () => {
     render(<HelpCenterPage />);
 

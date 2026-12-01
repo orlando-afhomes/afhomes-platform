@@ -3,10 +3,10 @@ import { addYearsToDate, parseManilaDateOnly } from "@/shared/lib/dates";
 /**
  * Records retention schedule. Owner decision 2026-11-22: the company has not issued its own schedule, so this
  * ten-year schedule is the working rule until the Data Protection Officer and Legal replace it. It is not legal advice.
- * The prototype never deletes anything automatically (mock data lives in browser memory); this module only states the rule
- * and computes the earliest disposal date for a record class.
+ * Owner decision 2026-12-01: support tickets are kept for one year after the last reply.
+ * Nothing is deleted automatically; this module states the rule and computes the earliest disposal date for a record class.
  */
-export type RetentionClassId = "finance" | "contracts" | "audit" | "personal" | "rejected_application" | "verify_log" | "marketing";
+export type RetentionClassId = "finance" | "contracts" | "audit" | "personal" | "rejected_application" | "verify_log" | "marketing" | "support_ticket";
 
 export type RetentionRule = {
   id: RetentionClassId;
@@ -25,6 +25,7 @@ export const RETENTION_SCHEDULE: readonly RetentionRule[] = [
   { id: "rejected_application", label: "Rejected or withdrawn applications", years: 2, start: "Date of the decision" },
   { id: "verify_log", label: "Public accreditation check records", years: 1, start: "Date of the check" },
   { id: "marketing", label: "Marketing consent", years: null, start: "Until the person withdraws consent" },
+  { id: "support_ticket", label: "Support tickets", years: 1, start: "Date of the last reply" },
 ];
 
 /**

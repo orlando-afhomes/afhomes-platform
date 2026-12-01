@@ -19,7 +19,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
-it("uses the staging credential for the hosted Preview only", () => {
+it.each(["preview", "production"])("uses the staging credential on the hosted Vercel %s build", (vercelEnv) => {
+  vi.stubEnv("VERCEL_ENV", vercelEnv);
   getAdminApp();
   expect(sdk.cert).toHaveBeenCalledWith({
     projectId: credential.project_id, clientEmail: credential.client_email, privateKey: credential.private_key,
@@ -27,8 +28,10 @@ it("uses the staging credential for the hosted Preview only", () => {
   expect(sdk.initializeApp).toHaveBeenCalledWith(expect.objectContaining({ projectId: "afhomes-staging", credential: "firebase-credential" }));
 });
 
-it("refuses to apply the credential outside the approved Preview or with a different project key", () => {
-  vi.stubEnv("VERCEL_ENV", "production");
+it("refuses to apply the credential outside a hosted Vercel build or with a different project key", () => {
+  vi.stubEnv("VERCEL_ENV", "development");
+  expect(() => getAdminApp()).toThrow("Firebase staging credential is not allowed here.");
+  vi.stubEnv("VERCEL_ENV", undefined);
   expect(() => getAdminApp()).toThrow("Firebase staging credential is not allowed here.");
   vi.stubEnv("VERCEL_ENV", "preview");
   vi.stubEnv("FIREBASE_STAGING_SERVICE_ACCOUNT_JSON", JSON.stringify({ ...credential, project_id: "different-project" }));

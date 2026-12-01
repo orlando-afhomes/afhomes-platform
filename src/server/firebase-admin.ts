@@ -1,10 +1,13 @@
 import "server-only";
 import { cert, getApp, getApps, initializeApp, type App } from "firebase-admin/app";
 
+/** Hosted Vercel builds only: the Preview pilot and the public staging demo on the Production address (owner, 2026-12-01). */
+const STAGING_VERCEL_ENVS = new Set(["preview", "production"]);
+
 function previewCredential(projectId: string) {
   const secret = process.env.FIREBASE_STAGING_SERVICE_ACCOUNT_JSON;
   if (!secret) return undefined;
-  if (process.env.VERCEL_ENV !== "preview" || projectId !== "afhomes-staging" || process.env.FIREBASE_STORAGE_EMULATOR_HOST) {
+  if (!STAGING_VERCEL_ENVS.has(process.env.VERCEL_ENV ?? "") || projectId !== "afhomes-staging" || process.env.FIREBASE_STORAGE_EMULATOR_HOST) {
     throw new Error("Firebase staging credential is not allowed here.");
   }
   try {

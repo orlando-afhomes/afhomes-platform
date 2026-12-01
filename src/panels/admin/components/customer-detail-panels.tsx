@@ -39,6 +39,7 @@ import { formatDate } from "@/shared/lib/format-date";
 import { cn } from "@/shared/lib/utils";
 import { Money } from "@/shared/components/modern/money";
 import { InfoNote } from "@/shared/components/modern/detail-list";
+import { ErrorState } from "@/shared/components/modern/error-state";
 import { ImagePreview } from "@/shared/components/modern/image-preview";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
 import { StatusBadge, ToneBadge } from "@/shared/components/modern/status-badge";
@@ -572,15 +573,35 @@ export function MembershipTabPanel({
 export function AuditTabPanel({
   events,
   authorized,
+  loading = false,
+  failed = false,
+  onRetry,
 }: {
   events: readonly CustomerDetailActivity[];
   /** False renders the restriction note instead of the list. */
   authorized: boolean;
+  loading?: boolean;
+  failed?: boolean;
+  onRetry?: () => void;
 }) {
   if (!authorized) {
     return (
       <TabPanelShell label="Audit log">
         <InfoNote>Audit history is restricted.</InfoNote>
+      </TabPanelShell>
+    );
+  }
+  if (loading) {
+    return (
+      <TabPanelShell label="Audit log">
+        <p role="status" className="tw:m-0 tw:text-sm tw:text-muted-foreground">Loading audit history…</p>
+      </TabPanelShell>
+    );
+  }
+  if (failed) {
+    return (
+      <TabPanelShell label="Audit log">
+        <ErrorState title="We could not load audit history" text="Try loading this customer's audit history again." onRetry={onRetry} />
       </TabPanelShell>
     );
   }

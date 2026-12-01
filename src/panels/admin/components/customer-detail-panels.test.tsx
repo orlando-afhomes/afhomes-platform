@@ -1,7 +1,7 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Customer } from "@/modules/customers/types";
-import { CustomerInfoCard } from "./customer-detail-panels";
+import { AuditTabPanel, CustomerInfoCard } from "./customer-detail-panels";
 
 afterEach(cleanup);
 
@@ -20,5 +20,39 @@ describe("CustomerInfoCard", () => {
     render(<CustomerInfoCard customer={customer} vipPlanName={null} ownerName="—" recommenderName="—" />);
     expect(screen.queryByText("1234-5678-9012-3456")).toBeNull();
     expect(screen.getByText(/••••3456/)).toBeInTheDocument();
+  });
+});
+
+describe("AuditTabPanel", () => {
+  const events = [{ id: "audit-1", label: "Customer approved", timestamp: "2026-12-01T04:00:00Z" }];
+
+  it("shows the customer's events only when audit access is granted", () => {
+    const { rerender } = render(<AuditTabPanel events={events} authorized={false} />);
+    expect(screen.getByText("Audit history is restricted.")).toBeInTheDocument();
+    expect(screen.queryByText("Customer approved")).not.toBeInTheDocument();
+
+    rerender(<AuditTabPanel events={events} authorized />);
+    expect(screen.getByText("Customer approved")).toBeInTheDocument();
+  });
+
+  it("lets an authorized user retry a failed audit request", () => {
+    const onRetry = vi.fn();
+    const failedRequest = { failed: true, onRetry };
+    render(<AuditTabPanel events={[]} authorized {...failedRequest} />);
+
+    expect(screen.getByRole("alert")).toHaveTextContent("We could not load audit history");
+    expect(screen.queryByText("No audit events.")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  it("shows an empty history only after loading completes", () => {
+    const pendingRequest = { loading: true };
+    const { rerender } = render(<AuditTabPanel events={[]} authorized {...pendingRequest} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Loading audit history");
+    expect(screen.queryByText("No audit events.")).not.toBeInTheDocument();
+
+    rerender(<AuditTabPanel events={[]} authorized />);
+    expect(screen.getByText("No audit events.")).toBeInTheDocument();
   });
 });

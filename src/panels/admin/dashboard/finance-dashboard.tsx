@@ -220,7 +220,7 @@ export function FinanceDashboard() {
               <DashboardPendingActions>
                 {queues.payments ? (
                   <DashboardPendingItem
-                    href="/admin/finance?tab=verification"
+                    href="/admin/finance?tab=verification&show=waiting"
                     label="Payment Verification"
                     count={countPendingPaymentVerifications(payments.data ?? [])}
                     icon={Wallet}

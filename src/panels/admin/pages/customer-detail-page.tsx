@@ -77,7 +77,10 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
   const membership = memberships.data?.find((item) => item.contractId === contract?.id);
   const owner = members.data?.find((item) => item.id === customer?.ownerMemberId);
   const recommender = members.data?.find((item) => item.id === (customer?.referrerMemberId || customer?.recommenderMemberId));
-  const audit = useAuditEvents({ relatedRecordId: customerId, pageSize: 20 });
+  const audit = useAuditEvents(
+    { entityType: "customer", entityId: customerId, pageSize: 20 },
+    { enabled: tab === "audit" && canReadAudit },
+  );
 
   const activity = (() => {
     const items: { id: string; label: string; timestamp: string }[] = [];
@@ -281,7 +284,15 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
           onHold={membership?.financialHold ?? false}
         />
       ) : null}
-      {tab === "audit" ? <AuditTabPanel events={auditEvents} authorized={canReadAudit && !audit.error} /> : null}
+      {tab === "audit" ? (
+        <AuditTabPanel
+          events={auditEvents}
+          authorized={canReadAudit}
+          loading={audit.isFetching && !audit.data}
+          failed={audit.isError}
+          onRetry={() => void audit.refetch()}
+        />
+      ) : null}
       {preparing && canStartPurchase ? <PrepareContractDialog customer={customer} repeatPurchase={preparing === "separate"} open onClose={() => setPreparing(null)} /> : null}
       <ConfirmDialog
         open={discarding}

@@ -53,6 +53,12 @@ Also checked on staging earlier on 2026-11-29: three contracts issued during the
 - The live pilot from localhost passed using Firebase staging and private Supabase Storage. The Clerk uploaded a sample PNG (201) and downloaded identical bytes (200). A signed-out request returned 401, a seller outside the record scope received 404, and the public Supabase URL denied access. An unsupported file returned 422. Replacement returned 201, the replacement downloaded with identical bytes, the old AFHomes URL returned 404, and the old Supabase object was gone.
 - One synthetic, unapproved test receipt (`PAY-20261201-0001`) and its current sample file remain on staging. The live check exercised the app's HTTP routes from localhost. A browser walkthrough on the hosted Vercel preview remains pending.
 
+## Local browser follow-up (2026-12-01)
+
+- The isolated local QA walkthrough used one fictional Silver VIP customer. Finance verified five receipts totaling ₱240,000, the contract reached a zero balance, the membership stayed Active after refresh, and the commission showed Released.
+- The repair was tested on base revision `ff43f71` plus the uncommitted Finance and customer audit changes. Both dashboard Payment Verification links opened Waiting. Finance View All opened All. Super Admin saw the customer's registration approval, submission, draft update and draft creation. The Clerk saw the restriction message and no events.
+- Vercel lists the same Firebase project and Supabase receipt configuration entries under Preview and Production. A separate Preview database and bucket were not verified. Hosted submission and private receipt checks for this repair remain pending. No hosted records were changed during repair verification.
+
 ## Review for v1.0 sign-off
 
 ### Vercel preview attempt (2026-12-01)

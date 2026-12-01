@@ -124,7 +124,7 @@ export function useMyProfile() {
  * immediately (gcTime 0) and never carried across key changes. Errors from
  * authorization or validation are deterministic, so they are not retried.
  */
-export function useAuditEvents(query?: AuditQuery) {
+export function useAuditEvents(query?: AuditQuery, { enabled = true } = {}) {
   const repositories = useRepositories();
   const { identity } = useDevIdentity();
   const access = useAccessSnapshot();
@@ -132,6 +132,7 @@ export function useAuditEvents(query?: AuditQuery) {
   return useQuery({
     queryKey: queryKeys.audit.list(identity.id, eligibility, query),
     queryFn: ({ signal }) => repositories.audit.list(query, { signal }),
+    enabled,
     retry: false,
     gcTime: 0,
   });

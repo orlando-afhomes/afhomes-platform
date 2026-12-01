@@ -242,7 +242,7 @@ export function AdminDashboard({ roles }: { roles: string[] }) {
                 ) : null}
                 {canSeePaymentQueue ? (
                   <DashboardPendingItem
-                    href="/admin/finance?tab=verification"
+                    href="/admin/finance?tab=verification&show=waiting"
                     label="Payment Verification"
                     count={countPendingPaymentVerifications(payments.data ?? [])}
                     icon={Wallet}

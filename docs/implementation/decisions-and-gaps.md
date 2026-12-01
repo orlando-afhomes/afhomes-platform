@@ -338,7 +338,7 @@ U01 to U13 descriptions are in the atlas `COVERAGE.md` section "Incomplete and u
     - It is open to the Super Administrator, Administrator, Clerk and Finance, through the new `customers.lookup` operation. Sellers do not get it.
     - The search needs at least 2 characters and is a partial match on the name, Customer ID, VIP Number or email. Only active, unexpired memberships are returned, up to 50.
     - Up to 6 suggestions are shown. The card shows the tier card, the name, the VIP Number, Valid Until, and total, weekday and weekend points.
-  - **The public seller check (`/verify`)** adds the v2 output and steps. The output is the masked name, the photo, Copy ID, and the support and bank block. The steps are the privacy tick, the visitor's contact details (kept for 24 hours) and 3 successful checks per 24 hours. It keeps the doc 03 rules: Expired is shown, and no validity date is shown publicly for any type; staff screens keep it (owner ruling, 2026-11-19; doc 03 section 9.4).
+  - **The public seller check (`/verify`)** adds the v2 output and steps. The output is the masked name, the photo, Copy ID, and the support and bank block. The steps are the privacy tick, the visitor's contact details (kept for 24 hours) and a per-device search limit (3 searches per 24 hours at launch; since 2026-12-02 set by the Super Administrator). It keeps the doc 03 rules: Expired is shown, and no validity date is shown publicly for any type; staff screens keep it (owner ruling, 2026-11-19; doc 03 section 9.4).
   - **The public header, footer and home have a new look**, with the same links.
   - **The support and bank values are copied from the v2 settings.**
 - **Known limits:**

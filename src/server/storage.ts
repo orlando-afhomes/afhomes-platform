@@ -8,6 +8,7 @@ import { dbRead } from "@/server/db";
 import { paymentEvidenceOf, type PaymentEvidenceMeta } from "@/server/repositories/records";
 import type { Actor } from "@/server/auth/actor";
 import { invalid, notFound, nowIso, transact } from "@/server/services/common";
+import { supabaseReceiptFile } from "@/server/supabase-receipts";
 
 export const MAX_EVIDENCE_BYTES = 5 * 1024 * 1024;
 
@@ -50,6 +51,11 @@ async function loadDetails(paymentId: string) {
 /** The public part of the metadata; the storage path and uploader stay on the server. */
 export type UploadedEvidence = Pick<PaymentEvidenceMeta, "fileId" | "fileName" | "size" | "contentType" | "uploadedAt">;
 
+async function deleteReceiptFile(meta: PaymentEvidenceMeta) {
+  if (meta.storageProvider === "supabase") await supabaseReceiptFile(meta.storagePath).delete();
+  else await bucket().file(meta.storagePath).delete();
+}
+
 /**
  * Stores one receipt file in the private bucket and records its metadata on the payment in the same
  * transaction as the audit entry. The caller has already checked that the actor may see the payment.
@@ -64,11 +70,16 @@ export async function attachPaymentEvidence(actor: Actor, paymentId: string, byt
   const previous = paymentEvidenceOf(found.payment.details);
   const fileId = randomUUID();
   const storagePath = `payments/${paymentId}/${fileId}.${TYPES[contentType]}`;
+  const useSupabase = process.env.AFHOMES_RECEIPT_STORAGE === "supabase";
   const meta: PaymentEvidenceMeta = {
     fileId, storagePath, fileName: displayName(originalName, TYPES[contentType]), size: bytes.length, contentType, uploadedBy: actor.userId, uploadedAt: nowIso(),
+    ...(useSupabase ? { storageProvider: "supabase" } : {}),
   };
-  const file = bucket().file(storagePath);
-  await file.save(bytes, { contentType, resumable: false, metadata: { metadata: { paymentId, uploaderId: actor.userId } } });
+  if (useSupabase) {
+    await supabaseReceiptFile(storagePath).save(bytes, contentType);
+  } else {
+    await bucket().file(storagePath).save(bytes, { contentType, resumable: false, metadata: { metadata: { paymentId, uploaderId: actor.userId } } });
+  }
   try {
     await transact(actor, {
       variableDefinitions: "$id: UUID!, $details: Any!",
@@ -83,11 +94,11 @@ export async function attachPaymentEvidence(actor: Actor, paymentId: string, byt
     });
   } catch (error) {
     // The database write failed, so the new object is unreferenced.
-    await file.delete().catch(() => undefined);
+    await deleteReceiptFile(meta).catch(() => undefined);
     throw error;
   }
   // Replacing a receipt removes the earlier object; a failure here only leaves an unreferenced file.
-  if (previous && previous.storagePath !== storagePath) await bucket().file(previous.storagePath).delete().catch(() => undefined);
+  if (previous) await deleteReceiptFile(previous).catch(() => undefined);
   return { fileId: meta.fileId, fileName: meta.fileName, size: meta.size, contentType: meta.contentType, uploadedAt: meta.uploadedAt };
 }
 
@@ -96,6 +107,10 @@ export async function downloadPaymentEvidence(paymentId: string, fileId: string)
   const found = await loadDetails(paymentId);
   const meta = paymentEvidenceOf(found.payment?.details ?? null);
   if (!found.payment || !meta || meta.fileId !== fileId) throw notFound("Receipt file");
+  if (meta.storageProvider === "supabase") {
+    const bytes = await supabaseReceiptFile(meta.storagePath).download();
+    return { bytes, meta };
+  }
   try {
     const [bytes] = await bucket().file(meta.storagePath).download();
     return { bytes, meta };

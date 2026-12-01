@@ -111,91 +111,77 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 # Latest Session Snapshot
 
 ## 1. Session Metadata
-- Saved at: 2026-11-29 17:47 +08:00 (Asia/Manila).
+- Saved at: 2026-12-01 09:23 +08:00 (Asia/Manila).
 - Repository: afhomes-platform (`C:\Users\SSD-ORLANDO\Documents\Project\afhomes-platform`).
 - Branch: `full-stack` (verified).
-- HEAD: `08f7b97` (`08f7b976ecd26f00f603c00b1fce8bc852342730`, "feat: add staging environment and concurrency tests", 2026-11-29 17:40 +08:00) — committed by the project owner between this session's `/load` and `/save`.
-- Tool and model: OpenCode; harness reports DeepSeek V4.1 Flash (`opencode-go/deepseek-v4.1-flash`) — not independently verified. Permission mode not verified.
-- Session objective: restore context with `/load`, then write this handoff with `/save`. No implementation.
-- Development phase: Staging v1.0 — hosted steps 1–3 and the verification record have passing evidence on the tested commit; step 4 (hosted preview and private file storage) is not done; owner sign-off pending.
-- Context note: this session performed only `/load` (read-only) and `/save`. The reviewed staging work was committed by the owner as `08f7b97` between the two runs; this session did not perform that work. No compaction. The post-commit state below was verified by read-only Git and file reads; hosted results come from the committed verification record and were not re-run.
+- HEAD: `c722bee` (`c722bee3e4b0ca5b28a5a196df6f72aae4bdac95`, "docs: update staging v1.0 verification record"). Tested code commit: `08f7b97` (`08f7b976ecd26f00f603c00b1fce8bc852342730`, "feat: add staging environment and concurrency tests"). Both are owner commits.
+- Tool and model: Claude Code; Sonnet 5.5 per environment context (not independently verified). Permission mode not verified.
+- Context note: no compaction known. The work spanned more than one session; one session ended and resumed. The Supabase receipt-storage changes in the working tree were made outside this session (author unknown).
+- Session objective: fix `npm run test:emulators` so it cannot pass without running, finish the Staging v1.0 verification record (trial expiry, fresh results, commit ID), and review v1.0 sign-off readiness.
+- Development phase: Staging v1.0. Steps 1 to 3 (project and database, staff access, pilot from the tester's computer) have passing hosted evidence. Step 4 (private receipt files, then a Vercel preview) is in progress and not verified.
 
 ## 2. Current Project State
-- `afhomes-staging` (project number `898478989943`) is on the **Spark** plan, region `asia-east1`, SQL Connect service `afhomes`, Cloud SQL instance `afhomes-staging-instance`. Trial start 2026-11-29; **expiry February 27, 2027** (copied from the console into the verification record).
-- Schema for the tested run adds `Contract.vipMonth` + `Contract.vipSequence` with a unique constraint on the pair, and the `MonthLock` table (receipt approval, payout confirmation and month close update the same month row first).
-- Staging data is all synthetic. Sixteen past months are closed on staging (2025-03 to 2026-05 and 2026-10); closed months cannot be reopened through the app. Customers, contracts, sales, receipts and six paid commissions from the checks remain.
-- Local test emulators are listening now on 9099 (Auth), 9199 (Storage), 9399 (SQL Connect) and 4400 (UI). No app server is listening on port 3000; the staging-connected app is not running (verified 17:47).
-- `.env.staging` (secret) and `workflow/staging-v1-verify.mjs` remain git-ignored.
-- Review register `docs/review/implementation-review.md`: 14 open, 3 needs verification, 23 resolved; latest review at 2026-11-29T09:21Z covered the emulator readiness fix and the verification record. Register header still cites base commit `ad3c48b` because that review ran before the commit.
-- Architecture unchanged: Next.js App Router, `/api/v1`, centralized server services, Firebase Admin SDK, SQL Connect.
+- Verified: the hosted staging database checks pass on the code of commit `08f7b97`: access, sales flow, duplicate receipt approval, forced failure, month close in both orders, payout confirmation against month close in three orders. Evidence and fingerprint `ea5bbaa4081f8881` are in `docs/implementation/02-full-stack/02-staging/v1.0/verification-record.md`.
+- Staging: Firebase project `afhomes-staging`, Spark plan, region `asia-east1`, SQL Connect service `afhomes`, instance `afhomes-staging-instance`. Cloud SQL no-cost trial: the Firebase console says to upgrade by **Feb 27, 2027** to avoid archiving (copied 2026-11-29). Deployed schema includes `Contract.vipMonth` and `vipSequence` (unique pair) and the `MonthLock` table.
+- Application changes now in `08f7b97`: monthly VIP Number sequence reserved in the database (`nextVipSequence`, `loadMonthVipNumbers`, `isVipNumberTaken`, retry in receipt approval, recording the signed agreement and re-issuing); `MonthLock` row changed first by receipt approval, payout confirmation and month close (`verifyPayment`, `confirmPayout`, `closeMonth`); staging seed guard (`src/data/seed/target-guard.ts`); fault hook `withFaultCheck` in `src/server/services/common.ts`.
+- Test infrastructure: the emulator suites run on a separate disposable emulator instance (Auth 9296, SQL Connect 9596, Storage 9297; `firebase.test.json`, `scripts/api-test.env`, `src/server/testing/emulator.ts`). `npm run test:emulators` (`scripts/test-emulators.mjs`) now fails when an emulator is down, when fixtures are missing, or when a run skipped tests. Ordinary (practice) emulators are 9099, 9399, 9199.
+- Current focus (not done by this session): staging-only private Supabase receipt storage, uncommitted (see section 5).
 
 ## 3. Important Decisions
-- Owner approved the Spark plan in `asia-east1`, project `afhomes-staging`, a dedicated service-account key, completing the local gate first, and the full staging setup. No billing upgrade.
-- Staging uses a separate `dataconnect-staging` config and a copy of the reviewed schema; the app uses raw Admin SDK GraphQL, so no connector deployment is required. The copied `accounts.gql` is stale and was not deployed.
-- The staging seed is now pinned: only literal `afhomes-staging` is accepted, and clearing requires an operator-typed `--confirm-clear=afhomes-staging` (not part of the npm script). It deletes only seed Auth accounts when run against staging.
-- The controlled-failure hook is inert unless `FIREBASE_PROJECT_ID=afhomes-staging`, `NODE_ENV != production`, and `AFHOMES_STAGING_FAULT` matches an audit action. It is a test tool only.
-- v1.0 now has five steps: project/database, staff access, pilot from the tester's computer, Vercel hosting with private Supabase Storage after owner approval, and the verification record. Step 4 needs owner approval for hosting, billing and external access.
-- Open question for the owner: the v1.0 guide asks for Supabase Storage, while `AGENTS.md` section 3 lists private Cloud Storage for Firebase; the documents must agree before step 4.
-- The verification record is evidence, not sign-off. Final v1.0 sign-off is the owner's decision.
-- No Git writes by agents; the owner commits.
+- Owner direction recorded in the v1.0 docs (2026-12-01): use Supabase Free for the private receipt pilot on localhost first; the Vercel preview is pending plan eligibility and approval; Firebase Storage remains the production storage provider. `AGENTS.md` section 3 does not yet mention Supabase Storage for staging (verified by search); updating it needs the owner's authorization.
+- Month-close races are fixed with a per-month lock row (`MonthLock`), not by retrying alone. A receipt or payout that loses the race counts in the first open month after the closed one.
+- Hosted verification uses synthetic data only. Closed staging months cannot be reopened through the app; a staging reseed with `--confirm-clear=afhomes-staging` clears them.
+- The staging seed and the forced-failure hook are test tools for `afhomes-staging` only.
+- Git: owner commits and pushes only. No agent staging or commits happened.
 
 ## 4. Completed Work
-- This session: `/load` (read-only context check) and `/save` (this snapshot). No code, config or Git changes.
-- Committed by the owner in `08f7b97` (45 files), which this session verified by read-only inspection:
-  - Staging environment: `dataconnect-staging/*`, `firebase.staging.json`, `firebase.test.json`, `scripts/api-test.env`, `src/server/db.ts` env-driven connector, `scripts/dev-api.mjs` `--env`, `package.json` scripts (`dev:staging`, `db:seed:staging`, `db:seed:test`, `test:emulators`, `emulators:test`).
-  - Staging seed guard: `src/data/seed/target-guard.ts` (+ test) and `scripts/seed-local-db.ts`.
-  - Monthly VIP reservation and race handling: `src/modules/membership/rules.ts` (`vipMonthPrefix`, `nextVipSequence`), `src/server/services/commissions.ts`, `contracts.ts`, `payments.ts`, `src/server/services/vip-sequence-race.test.ts`.
-  - Month-lock race fixes and tests: `src/server/services/month-close-race.test.ts`, `payout-month-lock.test.ts`, related service changes.
-  - Emulator test readiness: `scripts/test-emulators.mjs`, `src/server/testing/emulator.ts`, test-config files; `.gitignore` now ignores `.test-emulators-report.json`.
-  - `docs/implementation/02-full-stack/02-staging/v1.0/verification-record.md` (new), plus updates to the v1.0 guide, staging docs, `docs/development/testing.md`, and `docs/review/implementation-review.md`.
-  - `staging-dev.log` (20 lines) was included in the commit — see section 6.
-- Hosted results recorded in the verification record (supplied evidence; not re-run this session): staff access, full sales flow, duplicate receipt approval, forced failure, receipt approval during month close in both orders, and payout confirmation against month close in all three orders all passed. Three contracts issued during the run took November 2026 sequences 4, 5 and 6 with no repeat.
-- Local evidence recorded (not re-run this session): typecheck and lint pass (853 files); non-emulator unit tests pass (148 files, 1,166 tests); `test:emulators` refuses when an emulator is down, when fixtures are missing, or when required tests are skipped; the three race suites passed in required mode (3 files, 4 tests); the full emulator command passed (23 files, 109 tests). The practice emulator was left untouched.
+- Fixed the two High review findings (seed guard, VIP sequence) and the month-close race, extended the lock to payout confirmation, reproduced each race before its fix.
+- Added tests: `vip-sequence.test.ts`, `vip-sequence-race.test.ts`, `month-close-race.test.ts`, `payout-month-lock.test.ts`, `target-guard.test.ts`, `common-fault.test.ts`. Older suites that close months now clear the lock row.
+- Made `npm run test:emulators` fail-safe; proved it exits 1 with the disposable emulators stopped; the full command passed on a fresh database: 23 files, 109 tests, none skipped.
+- Hosted verifier (git-ignored, `workflow/staging-v1-verify.mjs`) phases: access, flow, overlap, fault, monthclose, payoutclose; stricter month-close assertions; `VERIFY_CLOSE_DELAY_MS` forces the approvals-first ordering. Fresh hosted run on 2026-11-29: all passed.
+- Verification record written and committed (`08f7b97`, `c722bee`); review report updated through the verify runs (three findings Resolved).
+- Evidence this session: typecheck exit 0; lint passed (853 files); 148 files / 1,166 non-emulator tests passed; emulator suites 23 files / 109 tests passed; hosted checks above.
 
 ## 5. Git Working Tree
+- Branch `full-stack`, HEAD `c722bee`.
 - Staged: none.
-- Unstaged: `docs/implementation/02-full-stack/02-staging/v1.0/verification-record.md` (3 insertions, 3 deletions). It records the tested commit `08f7b97`, notes that `staging-dev.log` entered the repository, and removes the already-done "commit the reviewed changes" task. Left after the commit; not made in this session.
-- Untracked: none (`git ls-files --others --exclude-standard` is empty).
+- Unstaged (all pre-existing or unknown, none made by this session): `docs/implementation/02-full-stack/02-staging/03-backend-api-and-file-storage.md` (+15, Supabase test steps), `docs/implementation/02-full-stack/02-staging/v1.0/verification-record.md` (+7/-1, "Receipt storage follow-up (2026-12-01)" and the owner direction line), `src/server/repositories/records.ts` (1 line, evidence meta type), `src/server/storage.ts` (+23/-4, Supabase provider branches for upload, download, replace, cleanup).
+- Untracked (unknown author): `src/server/supabase-receipts.ts` (server-only Supabase client for the staging bucket, refuses outside `afhomes-staging`), `src/server/receipt-storage.test.ts`.
 - Deleted or renamed: none.
-- Committed this day: `08f7b97` (45 files, includes `staging-dev.log`). `staging-dev.log` is committed and is still not covered by `.gitignore` (finding `IR-E4B70A3FA50B0211` remains Open).
-- Ignored, unchanged: `.env.staging` (`.gitignore` line 37), `workflow/staging-v1-verify.mjs` (`/workflow/*`).
-- HEAD is `08f7b97`; no commits, branches or tags were created by the agent.
+- Not tracked or ignored: `.env.staging` (holds secrets, never commit), `workflow/staging-v1-verify.mjs` (git-ignored).
+- Committed in `08f7b97` by the owner: `staging-dev.log` (691 bytes, no secrets found); consider removing it from the repository.
 
 ## 6. Pending Tasks
-- Owner: commit the `verification-record.md` update.
-- Owner: decide whether to remove the committed `staging-dev.log` (20 lines, no keys or tokens when checked) and add a log ignore rule for the Open finding.
-- Owner: decide whether the sixteen closed test months and synthetic records on staging are acceptable or should be cleared by a reseed.
-- Owner: approve step 4 (Vercel hosting, billing, external access, private storage choice) and then complete the hosted preview, browser walkthrough, and private upload/download/denied-access checks.
-- Re-verify and close `IR-3CCCFA34E50E6826` (concurrent VIP issuance): the verification record says the sequence race was found and fixed and `vip-sequence-race.test.ts` passes, but the review register still lists it Open with last verification at 07:09Z.
-- Fix `IR-F32A96AB5D11ECDB`: the staging verifier's `countedGross` baseline still builds `month + "-31"`, which is invalid in short months; fix before rerunning the month-close check on February, a 30-day month or December.
-- Fix `IR-5EF670164A4DEAD8`: parallel `test:emulators` commands share one temporary report file; the review's remediation priority is a per-command report with cleanup on failure.
-- Review before opening a hosted preview (`IR-26AADC64FA6A1D91`, `IR-0C6CE05A904AE294`, `IR-89C7FA4A58A18EA5`, `IR-CAB8690272162FA4`, `IR-E75BF9BD67DCF9FD`, `IR-CB6D563674F2A98F`): sale status concurrency, guarded updates without row-count checks, contract cancellation versus an existing membership, unscoped referral lookup, public-endpoint rate limiting, security headers.
-- Audit append-only SQL trigger remains unapplied on the Spark instance (no Cloud SQL access); v2.0 hardening item.
-- Load testing not performed; belongs to later hardening.
+- Step 4 of the v1.0 guide: private Supabase receipt files on localhost (live bucket, browser upload and download, denied-access and out-of-scope checks), then the Vercel preview after the owner approves hosting, billing and external access. Not done.
+- Review and commit the uncommitted Supabase receipt-storage changes (owner), then update the verification record's tested commit for them and rerun the checks.
+- Owner to decide whether `AGENTS.md` section 3 should name Supabase Storage for staging.
+- Owner to add the Supabase settings to the ignored `.env.staging` locally (`AFHOMES_RECEIPT_STORAGE`, `SUPABASE_URL`, `SUPABASE_RECEIPT_BUCKET`, `SUPABASE_SECRET_KEY`); the secret must never be shared or committed.
+- Open review findings to schedule before opening a hosted preview: sale status changes without a concurrency guard; guarded updates without a row-count check; contract cancellation ignoring an existing membership; unscoped referral lookup; no rate limiting on public endpoints; no security headers (`docs/review/implementation-review.md`).
+- Optional: reseed staging to clear 16 closed test months; remove `staging-dev.log` from the repository; the practice emulator holds 48 contracts (20 leftovers from earlier test runs) and was left untouched.
+- v1.0 sign-off is not ready; the sign-off is the owner's decision.
 
 ## 7. Verification State
-- This session: read-only Git inspection (`status`, branch, HEAD, diff/stat, untracked list) and targeted file reads only. No tests, lint, typecheck, build or browser QA were run; no servers were started or stopped.
-- Hosted staging (recorded, not re-run): access, sales flow, duplicate approval, forced failure, month close versus receipt approval (both orders), payout close (all three orders) pass; collections changed by exactly the counted amounts; the forced failure left the receipt, contract version, audit history and collections unchanged.
-- Local (recorded, not re-run): typecheck and lint pass (853 files); 148 non-emulator test files / 1,166 tests pass; required-mode race suites pass; full emulator command 23 files / 109 tests pass.
-- Review register (read this session): 14 Open, 3 Needs Verification, 23 Resolved.
-- Not performed: hosted Vercel preview, private storage upload/download/denied checks, load testing, and any re-run of the hosted checks in this session.
-- Known discrepancy: the record states the VIP sequence race is fixed and tested, while the review register still lists that finding Open; the register was not updated after the race test landed.
+- Typecheck, lint, 148-file non-emulator unit tests and the 23-file emulator suites passed on the tree of commit `08f7b97` (run 2026-11-29). They have **not** been rerun on the uncommitted Supabase changes.
+- Focused test run now: `src/server/receipt-storage.test.ts` passed (9 tests) with simulated Supabase responses.
+- Hosted staging checks passed on the `08f7b97` code. They did not exercise file storage.
+- Not performed: live Supabase bucket check, browser upload and download, denied-access checks, Vercel preview, production build, browser QA, load testing, emulator suites and lint on the new storage code.
+- Known failures: none open in this session.
 
 ## 8. Next Session Instructions
-- First action: run `/load`; confirm branch `full-stack` and HEAD `08f7b97`. Expect one unstaged file (`verification-record.md`) until the owner commits it.
-- Inspect: `docs/implementation/02-full-stack/02-staging/v1.0/verification-record.md`, `docs/review/implementation-review.md`, `docs/implementation/02-full-stack/02-staging/v1.0/README.md`, `scripts/test-emulators.mjs`, `src/server/services/{vip-sequence-race,month-close-race,payout-month-lock}.test.ts`, and the git-ignored `workflow/staging-v1-verify.mjs` if the hosted checks are rerun.
-- Required approvals: owner commit of the record update; step 4 hosting/billing/external access and the storage choice; removal of `staging-dev.log`; any staging reseed; final v1.0 sign-off.
-- Warnings: `.env.staging` and the service-account key are secrets outside Git; never print or commit them. Do not reseed staging casually (Spark operation budget). Use the fault hook only against `afhomes-staging`. Do not run two `next dev` processes at once. No Git writes.
-- Environment: test emulators are up on 9099/9199/9399/4400; no app server on port 3000. The staging server must be started with `npm run dev:staging` if the hosted checks are rerun.
+- First action: run `/load`; confirm branch `full-stack`, HEAD (expect `c722bee` or a newer owner commit) and the working tree. Do not overwrite or revert the uncommitted Supabase changes; their author is unknown.
+- Read first: `docs/implementation/02-full-stack/02-staging/v1.0/verification-record.md`, `.../v1.0/README.md`, `.../03-backend-api-and-file-storage.md`, `src/server/supabase-receipts.ts`, `src/server/storage.ts`.
+- Before accepting the Supabase work: run typecheck, lint, `npm test`, and `npm run test:emulators` (start `npm run emulators:test` and `npm run db:seed:test` first); review the new code against the security rules (private bucket, server-only secret, record-level access, staging-only guard).
+- Required approvals: owner commit; hosting, billing and external access for Vercel; any staging reseed; any change to `AGENTS.md`.
+- Warnings: no agent Git writes; `.env.staging` holds secrets; hosted checks close staging months irreversibly; the disposable test emulators and the practice emulators are separate; a plain `vitest run` skips emulator suites silently.
 
 ## 9. Execution Recommendation
-- Phase: Plan (step 4 decision and owner approvals).
+- Phase: QA of step 4 (Supabase receipt storage), then Plan for the Vercel preview.
 - Current mode: not verified.
-- Recommended next mode: Plan, then QA once step 4 is approved.
-- Current model: not verified (harness reports DeepSeek V4.1 Flash; not confirmed).
-- Recommended model: Sonnet 5.5, medium — availability not verified in this session.
-- Effort: medium.
+- Recommended next mode: Plan for the Vercel preview and its security review; Build only for approved fixes.
+- Current model: Sonnet 5.5 per environment context (not verified).
+- Recommended model: Opus 5.5 for the hosted preview and file-storage security review; Sonnet 5.5 for running checks.
+- Effort: high.
 - Ultracode: OFF.
-- Token optimization: targeted reads; treat the verification record as evidence; do not rerun hosted checks, the full suite, or a staging reseed.
-- Reason: the remaining work is owner decisions plus the approved hosted-preview and private-storage checks, not code.
+- Token optimization: start from the verification record; targeted reads of the storage files; run the emulator suites once.
+- Reason: step 4 adds external file storage and public hosting, which carry security risk that needs a stronger review than the earlier database checks.
 <!-- SESSION_SNAPSHOT_END -->

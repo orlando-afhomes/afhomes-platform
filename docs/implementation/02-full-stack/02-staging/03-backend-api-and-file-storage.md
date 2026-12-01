@@ -16,6 +16,21 @@ The [local pilot](../01-localhost/04-frontend-and-file-storage.md), staging sche
 
 [SQL Connect transactions](https://firebase.google.com/docs/sql-connect/mutations-guide)
 
+## Test receipt files from localhost first
+
+Use the dedicated Supabase Free staging project and the private `afhomes-staging-receipts` bucket. Set the bucket limit to 5 MB and allow JPEG, PNG and PDF. Keep access closed to browser clients. AFHomes already checks sign-in and payment record access before it calls storage.
+
+Add these settings to the ignored `.env.staging` file. Enter the actual Supabase secret locally and keep it out of `NEXT_PUBLIC_` settings, logs and source control.
+
+```dotenv
+AFHOMES_RECEIPT_STORAGE=supabase
+SUPABASE_URL=https://<staging-project-ref>.supabase.co
+SUPABASE_RECEIPT_BUCKET=afhomes-staging-receipts
+SUPABASE_SECRET_KEY=<server-only-sb_secret-key>
+```
+
+Run `npm run dev:staging` and use only synthetic records and sample files. Upload a sample receipt, reload, download it, and compare its bytes with the original. Try the same link while signed out and as a staff user outside the record's scope. Replace the file and verify that the old AFHomes URL returns 404. Receipt metadata identifies the storage provider so older Firebase files still resolve through Firebase. Keep the staging credentials available as long as stored receipt references use Supabase. Customer ID images and staff photos keep their existing storage.
+
 ## Verify
 
 The approved receipt counts once with one set of financial and audit effects. The forced failure leaves no partial financial or audit changes. A restricted staff account cannot retrieve another record. If a critical transaction cannot guarantee the approved behavior, document the failing case and obtain an architecture decision before expanding financial workflows.

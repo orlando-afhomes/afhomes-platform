@@ -45,13 +45,21 @@ Also checked on staging earlier on 2026-11-29: three contracts issued during the
 - Sixteen past months are closed: 2025-03 to 2026-05 and 2026-10. Closed months cannot be reopened through the app. A staging reseed (`npm run db:seed:staging -- --confirm-clear=afhomes-staging`) clears them.
 - Synthetic customers, contracts, sales, receipts and six paid commissions from the checks remain.
 
+## Receipt storage follow-up (2026-12-01)
+
+- The receipt upload and download routes now support a staging-only private Supabase bucket. Existing receipt references without a provider still use Firebase. This changes the working tree after the tested commit above.
+- The private `afhomes-staging-receipts` bucket was created in the Supabase Free project `afhomes-platform`, with a 5 MiB limit and PDF, JPEG and PNG allowed. The staging configuration uses this bucket for new receipt files.
+- All 14 focused storage tests passed, including simulated Supabase uploads, downloads, replacement and rollback. All three Firebase receipt API tests passed on disposable emulators, including the receipt scope checks.
+- The live pilot from localhost passed using Firebase staging and private Supabase Storage. The Clerk uploaded a sample PNG (201) and downloaded identical bytes (200). A signed-out request returned 401, a seller outside the record scope received 404, and the public Supabase URL denied access. An unsupported file returned 422. Replacement returned 201, the replacement downloaded with identical bytes, the old AFHomes URL returned 404, and the old Supabase object was gone.
+- One synthetic, unapproved test receipt (`PAY-20261201-0001`) and its current sample file remain on staging. The live check exercised the app's HTTP routes from localhost. A browser walkthrough on the hosted Vercel preview remains pending.
+
 ## Review for v1.0 sign-off
 
 The [v1.0 guide](README.md) now has five steps: the project and database, staff access, the pilot from the tester's computer, hosting on Vercel with private Supabase Storage after owner approval, and this record.
 
 - **Met (steps 1 to 3 and the record):** access, the sales flow, duplicate approval, forced failure, month close and payout close pass on the hosted database, on the current code. Three real problems were found by these checks and fixed: the VIP Number sequence race, the month close against receipt approval, and the month close against payout confirmation. The emulator test command can no longer pass without running.
-- **Not met (step 4): v1.0 is not ready for sign-off.** Hosting the pilot on Vercel, the browser walkthrough on the hosted preview, and the private Supabase file upload, download and denied-access checks have not been done. They need the owner's approval for hosting, billing and external access first.
-- **To confirm with the owner before step 4:** `AGENTS.md` section 3 lists private Cloud Storage for Firebase for file storage and Vercel for the authorized demo only; it does not mention Supabase Storage. The v1.0 guide asks for Supabase Storage. Confirm this is intended, and update `AGENTS.md` or the guide so they agree.
+- **Partly met (step 4): v1.0 is not ready for sign-off.** Private Supabase receipt upload, download and denial checks passed from localhost. Hosting the pilot on Vercel and repeating the checks through the hosted browser preview remain pending. Hosting, billing and external access need separate owner approval.
+- **Owner direction for step 4:** Use Supabase Free for the private receipt pilot on localhost first. The Vercel preview is pending plan eligibility and approval. Firebase Storage remains the production storage provider.
 - **For the owner now:**
   - Decide whether the closed test months on staging are acceptable or should be cleared by a reseed.
 - **Open findings to review before opening the hosted v1.0 preview** (see `docs/review/implementation-review.md`): sale status changes without a concurrency guard; guarded updates without a row-count check; contract cancellation ignoring an existing membership; unscoped referral lookup; no rate limiting on the public endpoints; no security headers. The public endpoints and security headers matter most once a hosted copy of the app is opened to anyone.

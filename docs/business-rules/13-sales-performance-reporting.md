@@ -147,7 +147,7 @@ Example: Original confirmed price ₱240,000; amended price ₱220,000; adjustme
 
 Preserve original price, revised price, approval date, actor, reason and amendment record, and full adjustment history. Do not overwrite historical sales events or create duplicate sales.
 
-The detailed authorization workflow for contract amendments is outside the scope of this documentation task.
+Contract amendments use the Administrator and Finance approval workflow in doc 05 §13. Each confirmed amendment to a sale already reported as confirmed creates a dated adjustment in the first open reporting month. Preserve closed month results and the complete amendment history.
 
 ---
 

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { useApproveDeal, useContractAction, useUpdateContract } from "@/data/business-queries";
+import { usePaymentSchemes } from "@/data/business-queries";
 import type { ContractView } from "@/data/contracts/contract-repository";
 import { CANCELLATION_GROUNDS, CANCELLATION_GROUND_LABELS, type ContractCancellationGround } from "@/modules/contracts/types";
 import { CheckboxField, SelectField, StandardDateField, TextAreaField, TextField } from "@/shared/forms/modern";
@@ -35,6 +36,39 @@ export function EditContractDialog({ contract, onClose }: DialogProps) {
       {contract.customerAccepted ? null : <CheckboxField label="The customer has read and accepted the contract terms." checked={accepted} onChange={setAccepted} />}
     </FormDialog>
   );
+}
+
+export function ProposeTermsAmendmentDialog({ contract, onClose }: DialogProps) {
+  const action = useContractAction();
+  const schemes = usePaymentSchemes();
+  const [price, setPrice] = useState(String(contract.priceCentavos / 100));
+  const [schemeId, setSchemeId] = useState(contract.schemeId);
+  const [reason, setReason] = useState("");
+  const [signedReference, setSignedReference] = useState("");
+  const [months, setMonths] = useState(String(contract.schedule.filter((line) => line.purpose === "installment").length));
+  const [dates, setDates] = useState<Record<number, string>>(() => Object.fromEntries(contract.schedule.map((line) => [line.seq, line.dueDate ?? ""])));
+  const [error, setError] = useState<string | undefined>();
+  const send = async () => {
+    const parsed = Number(price.replace(/,/g, ""));
+    if (!Number.isFinite(parsed) || parsed <= 0) return setError("Enter a total price greater than zero.");
+    if (!reason.trim()) return setError("Enter the reason for the change.");
+    if (contract.signedAgreementRecordedDate && !signedReference.trim()) return setError("Enter the signed amendment reference.");
+    try {
+      const parsedMonths = Number(months);
+      if (contract.classification === "N" && (!Number.isInteger(parsedMonths) || parsedMonths < 1 || parsedMonths > 12)) return setError("Enter between 1 and 12 monthly payments.");
+      await action.mutateAsync({ id: contract.id, action: "proposeTermsAmendment", priceCentavos: Math.round(parsed * 100), schemeId, reason: reason.trim(), dueDates: dates, ...(contract.classification === "N" ? { months: parsedMonths } : {}), ...(signedReference ? { signedReference: signedReference.trim() } : {}) });
+      toast.success("Amendment submitted for approval.");
+      onClose();
+    } catch (failure) { setError(failure instanceof Error ? failure.message : "Could not submit the amendment."); }
+  };
+  return <FormDialog open title="Amend Contract Terms" description="The current price, payment plan, and payment history will be reviewed before any change takes effect." submitText="Submit Amendment" pending={action.isPending} error={error} onClose={onClose} onSubmit={() => void send()}>
+    <TextField label="New total price (₱)" required value={price} onChange={setPrice} inputMode="decimal" />
+    <SelectField label="Payment plan" required value={schemeId} options={(schemes.data ?? []).filter((item) => item.availability === "available" && item.applicableTiers.includes(contract.productCode)).map((item) => ({ value: item.id, label: item.label }))} onChange={setSchemeId} />
+    {contract.classification === "N" ? <TextField label="Monthly payments (1 to 12)" required value={months} onChange={setMonths} inputMode="numeric" /> : null}
+    {contract.schedule.map((line) => <StandardDateField key={line.seq} label={`Payment ${line.seq} due date`} value={dates[line.seq] ?? ""} onChange={(value) => setDates((current) => ({ ...current, [line.seq]: value }))} />)}
+    <TextAreaField label="Reason" required value={reason} onChange={setReason} />
+    {contract.signedAgreementRecordedDate ? <TextField label="Signed amendment reference" required value={signedReference} onChange={setSignedReference} /> : null}
+  </FormDialog>;
 }
 
 export function RequestCancellationDialog({ contract, onClose }: DialogProps) {

@@ -1,5 +1,5 @@
 import "server-only";
-import type { NonStandardTermsInput, PrepareContractInput, UpdateContractInput } from "@/data/contracts/contract-repository";
+import type { NonStandardTermsInput, PrepareContractInput, ProposeTermsAmendmentInput, UpdateContractInput } from "@/data/contracts/contract-repository";
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import { buildNonStandardSchedule, buildSchedule, canPrepareVipContract, finalizationHolds, nonStandardPaymentCode, nonStandardStage, nonStandardTermErrors, snapshotBenefits } from "@/modules/contracts/rules";
 import { CANCELLATION_GROUNDS, CANCELLATION_GROUND_LABELS, type Contract, type ContractCancellationGround, type GenealogyEntry } from "@/modules/contracts/types";
@@ -266,6 +266,117 @@ export async function updateContract(actor: Actor, id: string, input: UpdateCont
     contract.history.push({ at: nowIso(), actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.CONTRACT_EDITED, note: null });
   }
   await saveContract(actor, contract, version, audits.length > 0 ? audits : [{ action: BUSINESS_AUDIT_ACTIONS.CONTRACT_EDITED, entityType: "contract", entityId: contract.id, details: { module: "contracts" } }], extra);
+  return contract;
+}
+
+export async function proposeTermsAmendment(actor: Actor, id: string, input: ProposeTermsAmendmentInput): Promise<Contract> {
+  requireOperation(actor, "contracts.prepare");
+  const { contract, version } = await visibleContract(actor, id);
+  if (!isPreparer(actor, contract)) throw new ApiError(403, "forbidden", "Editing this contract is not allowed for this identity.");
+  if (contract.termsAmendment && contract.termsAmendment.status !== "confirmed") throw conflict("amendment_pending", "Resolve the current terms amendment before proposing another.");
+  if (!Number.isSafeInteger(input.priceCentavos) || input.priceCentavos <= 0) throw invalid("Enter a total price greater than zero.");
+  const reason = input.reason.trim();
+  if (!reason) throw invalid("A reason is required for a terms amendment.", { reason: "Enter the reason for this change." });
+  if (contract.signedAgreementRecordedDate && !input.signedReference?.trim()) throw invalid("Enter the signed amendment reference.", { signedReference: "Required for a signed contract." });
+  const scheme = (await loadPaymentSchemes()).find((item) => item.id === input.schemeId);
+  if (!scheme || scheme.availability !== "available") throw invalid("Choose an available payment plan.");
+  const product = (await loadProducts()).find((item) => item.code === contract.productCode && isSellableProduct(item));
+  if (!product) throw invalid("The card level is no longer available for a payment schedule change.");
+  const reservationDate = contract.schedule.find((line) => line.purpose === "reservation")?.dueDate ?? today();
+  const built = buildSchedule(product, scheme, reservationDate);
+  if (built.errors.length) throw invalid(built.errors[0]);
+  const reservationCentavos = scheme.reservationCentavos ?? 0;
+  if (input.priceCentavos <= reservationCentavos) throw invalid("The revised total must be greater than the reservation fee.");
+  if (contract.classification !== "N" && input.months !== undefined) throw invalid("Monthly payment count applies only to Non-Standard terms.");
+  if (contract.classification === "N" && input.months === undefined) throw invalid("Enter the revised number of monthly payments.");
+  const revisedTerms = contract.classification === "N"
+    ? nonStandardBuild({ priceCentavos: input.priceCentavos, months: input.months!, justification: reason }, reservationCentavos, reservationDate)
+    : null;
+  const previousPriceCentavos = contract.priceCentavos;
+  const scheduled = revisedTerms?.schedule ?? built.schedule.map((line) => ({ ...line }));
+  applyDueDates({ ...contract, schedule: scheduled }, input.dueDates);
+  const amountLines = scheduled.filter((line) => line.purpose !== "reservation");
+  const reservationAmount = scheduled.find((line) => line.purpose === "reservation")!.amountCentavos;
+  const targetRemaining = input.priceCentavos - reservationAmount;
+  const baseRemaining = amountLines.reduce((sum, line) => sum + line.amountCentavos, 0);
+  let assigned = 0;
+  amountLines.forEach((line, index) => {
+    const amount = index === amountLines.length - 1 ? targetRemaining - assigned : Math.round(line.amountCentavos * targetRemaining / baseRemaining);
+    line.amountCentavos = amount;
+    assigned += amount;
+  });
+  contract.termsAmendment = {
+    status: "pending_admin", previousPriceCentavos, priceCentavos: input.priceCentavos,
+    schemeId: scheme.id, schemeLabel: scheme.label, paymentCode: revisedTerms?.paymentCode ?? paymentCodeOf(scheme, product.code),
+    schedule: scheduled,
+    requiredInitialCentavos: revisedTerms?.requiredInitialCentavos ?? (
+      built.requiredInitialCentavos == null ? null : reservationAmount + Math.round((built.requiredInitialCentavos - reservationAmount) * targetRemaining / (built.priceCentavos - reservationAmount))
+    ),
+    reason, signedReference: input.signedReference?.trim() || null,
+    proposedBy: actor.userId, proposedAt: nowIso(), approvedBy: null, approvedAt: null, confirmedBy: null, confirmedAt: null,
+  };
+  contract.history.push({ at: nowIso(), actorId: actor.userId, event: "CONTRACT_TERMS_AMENDMENT_PROPOSED", note: reason });
+  await saveContract(actor, contract, version, [{ action: "CONTRACT_TERMS_AMENDMENT_PROPOSED", entityType: "contract", entityId: contract.id, details: { module: "contracts", previousValue: String(previousPriceCentavos), newValue: String(input.priceCentavos), reason } }]);
+  return contract;
+}
+
+export async function approveTermsAmendment(actor: Actor, id: string): Promise<Contract> {
+  requireOperation(actor, "contracts.approve");
+  const { contract, version } = await visibleContract(actor, id);
+  const amendment = contract.termsAmendment;
+  if (!amendment || amendment.status !== "pending_admin") throw conflict("amendment_not_pending", "This amendment is not waiting for Administrator approval.");
+  contract.termsAmendment = { ...amendment, status: "pending_finance", approvedBy: actor.userId, approvedAt: nowIso() };
+  contract.history.push({ at: nowIso(), actorId: actor.userId, event: "CONTRACT_TERMS_AMENDMENT_APPROVED", note: amendment.reason });
+  await saveContract(actor, contract, version, [{ action: "CONTRACT_TERMS_AMENDMENT_APPROVED", entityType: "contract", entityId: contract.id, details: { module: "contracts", previousValue: "pending_admin", newValue: "pending_finance", reason: amendment.reason } }]);
+  return contract;
+}
+
+export async function confirmTermsAmendment(actor: Actor, id: string): Promise<Contract> {
+  requireOperation(actor, "finance.verify");
+  const { contract, version } = await visibleContract(actor, id);
+  const amendment = contract.termsAmendment;
+  if (!amendment || amendment.status !== "pending_finance") throw conflict("amendment_not_pending", "This amendment is not waiting for Finance confirmation.");
+  const sameApprover = amendment.approvedBy === actor.userId;
+  if (sameApprover && !activeRoles(actor.identity).includes("super_admin")) throw conflict("second_approver_required", "A different Finance user must confirm this amendment. Only the Super Administrator may perform both steps.");
+  const sale = await loadSaleForContract(contract.id);
+  if (sale && sale.sale.status !== "confirmed" && sale.sale.status !== "pending" && contract.status !== "cancelled") throw conflict("sale_closed", "This sale cannot be amended in its current state.");
+  const payments = await loadPaymentsOfContract(contract.id, sale?.sale.id ?? null);
+  const verifiedCentavos = totalVerifiedCentavos(payments);
+  const overpaidCentavos = Math.max(0, verifiedCentavos - amendment.priceCentavos);
+  const difference = amendment.priceCentavos - amendment.previousPriceCentavos;
+  const closedMonths = sale?.sale.status === "confirmed" ? await listAll<{ month: string }>("closedMonths", "month") : [];
+  const date = sale?.sale.status === "confirmed" && difference !== 0 ? firstOpenDate(closedMonths, today()) : null;
+  contract.termsAmendment = {
+    ...amendment, status: "confirmed", confirmedBy: actor.userId, confirmedAt: nowIso(),
+    financeReviewRequired: difference !== 0 || overpaidCentavos > 0,
+    financeReviewNote: overpaidCentavos > 0 ? `Customer has an excess payment of ${overpaidCentavos} centavos. Review any refund through the existing Finance process.` : difference !== 0 ? "Review the effect of this price change on previously paid commissions." : null,
+  };
+  if (contract.status !== "cancelled") {
+    contract.priceCentavos = amendment.priceCentavos;
+    if (contract.classification === "S") contract.priceStatus = "contract_stated";
+    contract.schemeId = amendment.schemeId;
+    contract.schemeLabel = amendment.schemeLabel;
+    contract.paymentCode = amendment.paymentCode;
+    contract.schedule = amendment.schedule;
+    contract.requiredInitialCentavos = amendment.requiredInitialCentavos;
+    if (contract.classification === "N" && contract.nonStandard) {
+      contract.nonStandard = {
+        ...contract.nonStandard,
+        justification: amendment.reason,
+        approvedBy: amendment.approvedBy,
+        approvedAt: amendment.approvedAt,
+        approvalReference: amendment.signedReference,
+        selfApproved: amendment.approvedBy === contract.preparedBy,
+        confirmedBy: actor.userId,
+        confirmedAt: nowIso(),
+      };
+    }
+  }
+  contract.history.push({ at: nowIso(), actorId: actor.userId, event: "CONTRACT_TERMS_AMENDMENT_CONFIRMED", note: amendment.reason });
+  const extra = sale && sale.sale.status !== "cancelled" && contract.status !== "cancelled"
+    ? { definitions: sale.sale.status === "confirmed" ? "$sid: UUID!, $price: Int64!, $date: Date!, $difference: Int64!, $reason: String!, $actor: UUID!" : "$sid: UUID!, $price: Int64!", fields: `sale: sale_update(id: $sid, data: { valueCentavos: $price })\n${sale.sale.status === "confirmed" ? 'adjustment: saleAdjustment_insert(data: { saleId: $sid, date: $date, amountCentavos: $difference, kind: "amendment", reason: $reason, actorId: $actor })' : ""}`, variables: { sid: sale.sale.id, price: centavosToInt64(amendment.priceCentavos), ...(date ? { date, difference: centavosToInt64(difference), reason: amendment.reason, actor: actor.userId } : {}) } }
+    : undefined;
+  await saveContract(actor, contract, version, [{ action: "CONTRACT_TERMS_AMENDMENT_CONFIRMED", entityType: "contract", entityId: contract.id, details: { module: "contracts", previousValue: String(amendment.previousPriceCentavos), newValue: String(amendment.priceCentavos), reason: amendment.reason, ...(date ? { businessDate: date } : {}) } }], extra);
   return contract;
 }
 

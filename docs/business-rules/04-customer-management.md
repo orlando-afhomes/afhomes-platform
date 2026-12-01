@@ -233,6 +233,8 @@ Examples: a newly registered customer with no activated VIP membership retains t
 
 **A customer draft may be saved even when EVERY form field is blank.** This is an explicit approved requirement.
 
+An office user may save a draft without a closing seller, referrer or branch. The actual closing seller and branch are recorded before customer approval. Seller-started drafts remain owned by the starting seller under the existing access rules.
+
 Do not require any field (including Customer name, VIP Plan, Payment Scheme, Mobile, Email, Address, Government ID, ID image, Customer ID, Acquisition Channel, Recommender, Certification checkboxes) in order to save a blank draft.
 
 The users allowed to start a draft in section 5 (office users and sellers, IST or OST) may create a new draft, save an empty draft, save a partially completed draft, reopen a previously saved draft, edit draft information, and save changes repeatedly. The Clerk, the Administrator or the Super Administrator completes missing information and submits once applicable validation requirements are met; sellers do not submit.

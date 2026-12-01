@@ -136,6 +136,17 @@ describe.skipIf(!up)("catalog and contract completion (emulators)", () => {
     expect(signed.vipNumber).toBeUndefined();
     // F6: the seeded seller carries approved rates, so only the first scheduled payment blocks issuance.
     expect(signed.vipNumberIssueBlocker).toBe("The first scheduled payment must be recorded before the VIP Number can be issued.");
+
+    const amendment = await contracts.proposeTermsAmendment(clerk, contract.id, {
+      priceCentavos: price + 2_000_000, schemeId: scheme!.id, reason: "Customer requested revised signed terms.",
+      signedReference: "AMENDMENT-TEST-1", months: 5,
+    });
+    expect(amendment.termsAmendment?.status).toBe("pending_admin");
+    await contracts.approveTermsAmendment(admin, contract.id);
+    const amended = await contracts.confirmTermsAmendment(finance, contract.id);
+    expect(amended.priceCentavos).toBe(price + 2_000_000);
+    expect(amended.termsAmendment?.status).toBe("confirmed");
+    expect(amended.schedule.filter((line) => line.purpose === "installment")).toHaveLength(5);
   }, 60_000);
 
   it("cancels a draft directly and corrects the sale referrer", async () => {

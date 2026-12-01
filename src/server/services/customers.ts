@@ -97,9 +97,16 @@ function step(customer: Customer, actor: Actor, status: Customer["status"], reas
 
 /** The closing seller is ownerMemberId; office roles may name or change it until approval (doc 04 section 7.8). */
 function assignClosingSeller(members: OrgMember[], customer: Customer, input: CustomerDraftInput): void {
-  if (!input.ownerMemberId || input.ownerMemberId === customer.ownerMemberId) return;
-  if (!members.some((member) => member.id === input.ownerMemberId)) failValidation({ ownerMemberId: "Choose a seller from the Sales Network." });
-  customer.ownerMemberId = input.ownerMemberId;
+  if (input.ownerMemberId && input.ownerMemberId !== customer.ownerMemberId) {
+    const owner = members.find((member) => member.id === input.ownerMemberId);
+    if (!owner) failValidation({ ownerMemberId: "Choose a seller from the Sales Network." });
+    customer.ownerMemberId = owner.id;
+    customer.branchId = owner.branchId;
+  } else if (input.branchId !== undefined) {
+    customer.branchId = input.branchId;
+  } else if (customer.branchId === null && customer.ownerMemberId) {
+    customer.branchId = members.find((member) => member.id === customer.ownerMemberId)?.branchId ?? null;
+  }
 }
 
 export async function createCustomerDraft(actor: Actor, input: CustomerDraftInput): Promise<Customer> {
@@ -111,8 +118,7 @@ export async function createCustomerDraft(actor: Actor, input: CustomerDraftInpu
   const ownerFromInput = !actor.identity.memberId && input.ownerMemberId ? members.find((member) => member.id === input.ownerMemberId) : undefined;
   const ownerMemberId = actor.identity.memberId ?? ownerFromInput?.id ?? null;
   const owner = members.find((member) => member.id === ownerMemberId);
-  const branchId = input.branchId ?? owner?.branchId ?? actor.identity.branchId;
-  if (!branchId) failValidation({ ownerMemberId: "Choose the closing seller so the branch can be set." });
+  const branchId = input.branchId ?? owner?.branchId ?? actor.identity.branchId ?? null;
   const customer: Customer = { id: newId(), displayName: (composeCustomerName(input) || input.displayName).trim(), branchId, ownerMemberId, status: "draft", createdAt: today(), submittedAt: null };
   applyCustomerInput(customer, input);
   const { columns, profile } = customerColumns(customer);
@@ -129,10 +135,10 @@ export async function createCustomerDraft(actor: Actor, input: CustomerDraftInpu
 async function saveCustomer(actor: Actor, customer: Customer, fromStatuses: string[], audit: { action: string; details: Record<string, unknown> }): Promise<void> {
   const { columns, profile } = customerColumns(customer);
   await transact(actor, {
-    variableDefinitions: "$id: UUID!, $from: [String!]!, $displayName: String!, $owner: UUID, $status: String!, $number: String, $profile: Any!",
-    fields: `upd: customer_updateMany(where: { id: { eq: $id }, status: { in: $from } }, data: { displayName: $displayName, ownerMemberId: $owner, status: $status, customerNumber: $number, profile: $profile })
+    variableDefinitions: "$id: UUID!, $from: [String!]!, $displayName: String!, $owner: UUID, $branch: String, $status: String!, $number: String, $profile: Any!",
+    fields: `upd: customer_updateMany(where: { id: { eq: $id }, status: { in: $from } }, data: { displayName: $displayName, ownerMemberId: $owner, branchId: $branch, status: $status, customerNumber: $number, profile: $profile })
 query @redact { customer(id: $id) @check(expr: "response.upd == 1", message: "STALE_CUSTOMER") { id } }`,
-    variables: { id: customer.id, from: fromStatuses, displayName: columns.displayName, owner: columns.ownerMemberId ?? null, status: columns.status, number: columns.customerNumber ?? null, profile },
+    variables: { id: customer.id, from: fromStatuses, displayName: columns.displayName, owner: columns.ownerMemberId ?? null, branch: customer.branchId, status: columns.status, number: columns.customerNumber ?? null, profile },
     audit: [{ action: audit.action, entityType: "customer", entityId: customer.id, details: { module: "customers", ...audit.details } }],
     markers: { STALE_CUSTOMER: conflict("customer_changed", "This customer changed while you were working. Reload and try again.") },
   });

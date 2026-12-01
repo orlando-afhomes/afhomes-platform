@@ -109,7 +109,7 @@ type Member @table {
 
 type Customer @table {
   displayName: String!
-  branchId: String!
+  branchId: String
   # Closing seller who owns the record.
   ownerMember: Member
   status: String!

@@ -111,7 +111,7 @@ const SCHEME_ICONS = { cash: <Banknote className="tw:size-5" />, installment: <C
 
 const CLASSIFICATION_OPTIONS: RadioCardOption<"S" | "N">[] = [
   { value: "S", label: "Standard (S)", description: "Standard contract terms.", icon: <Layers className="tw:size-4" /> },
-  { value: "N", label: "Non-Standard (N)", description: "Own price and monthly payments. The Administrator approves and Finance confirms.", icon: <ShieldCheck className="tw:size-4" /> },
+  { value: "N", label: "Non-Standard (N)", description: "Terms require approval.", icon: <ShieldCheck className="tw:size-4" /> },
 ];
 
 function pick(errors: CustomerErrors, keys: string[]): CustomerErrors {
@@ -321,11 +321,11 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
   };
   // A resumed draft may hold a card that was retired or sent back to draft since it was saved.
   const stalePlanErrors = (): CustomerErrors => (draft.vipPlan && products.data && !product ? { vipPlan: "This card is no longer available. Choose another card." } : {});
-  const allErrors = (): CustomerErrors => ({
+  const allErrors = (saveAsDraft = false): CustomerErrors => ({
     ...validateCustomerForSubmit(toInput(draft), customers.data ?? [], existing?.id, supplementaryAllowed),
     ...stalePlanErrors(),
-    ...attributionErrors,
-    ...nonStandardErrors(),
+    ...(saveAsDraft ? {} : attributionErrors),
+    ...(saveAsDraft ? {} : nonStandardErrors()),
   });
 
   const reportAttributionErrors = (fieldErrors: CustomerErrors) => {
@@ -483,10 +483,6 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
 
   const saveDraft = async (leave?: () => void) => {
     if (busy) return;
-    if (reportAttributionErrors(attributionErrors)) {
-      exit.dismiss();
-      return;
-    }
     const input = customerInput(true);
     setBusy(true);
     setAction("draft");
@@ -699,7 +695,13 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
           </SectionBlock>
           <SectionBlock title="Contract Terms" icon={<FileText className="tw:size-4" />}>
             <FieldShell ids={classificationIds} label="Contract type" required error={errors.contractClassification} labelFor={false}>
-              <PaymentOptionGrid label="Contract type" value={(draft.contractClassification || undefined) as "S" | "N" | undefined} onChange={(value: "S" | "N") => set("contractClassification", value)} options={CLASSIFICATION_OPTIONS.map((option) => ({ value: option.value, label: option.label, icon: option.icon }))} columns="two" describedBy={describedBy(classificationIds, errors.contractClassification)} invalid={Boolean(errors.contractClassification)} />
+              <PaymentOptionGrid label="Contract type" value={(draft.contractClassification || "S") as "S" | "N"} onChange={(value: "S" | "N") => set("contractClassification", value)} options={CLASSIFICATION_OPTIONS.filter((option) => option.value === "S").map((option) => ({ value: option.value, label: option.label, icon: option.icon }))} columns="two" describedBy={describedBy(classificationIds, errors.contractClassification)} invalid={Boolean(errors.contractClassification)} />
+              <details className="tw:mt-2" open={draft.contractClassification === "N"}>
+                <summary className="tw:w-fit tw:cursor-pointer tw:text-xs tw:text-muted-foreground tw:underline tw:underline-offset-4 tw:focus-visible:ring-2 tw:focus-visible:ring-ring">More contract options</summary>
+                <div className="tw:mt-2">
+                  <PaymentOptionGrid label="Additional contract terms" value={(draft.contractClassification === "N" ? "N" : undefined)} onChange={() => set("contractClassification", "N")} options={CLASSIFICATION_OPTIONS.filter((option) => option.value === "N").map((option) => ({ value: option.value, label: option.label, icon: option.icon }))} columns="two" />
+                </div>
+              </details>
             </FieldShell>
             {asksNonStandard && standardSchedule ? (
               <NonStandardTermsFields value={nonStandardText} onChange={setNonStandardText} standard={standardSchedule} reservationCentavos={reservationCentavos ?? 0} errors={{ price: errors.nonStandardPrice, months: errors.nonStandardMonths, reason: errors.nonStandardReason }} />

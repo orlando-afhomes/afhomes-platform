@@ -41,12 +41,17 @@ export type UpdateContractInput = {
   nonStandardTerms?: NonStandardTermsInput;
 };
 
+export type ProposeTermsAmendmentInput = { priceCentavos: number; schemeId: string; reason: string; signedReference?: string; months?: number; dueDates?: Record<number, string> };
+
 export interface ContractRepository {
   list(options?: MockAsyncOptions): Promise<ContractView[]>;
   getById(id: string, options?: MockAsyncOptions): Promise<ContractView | null>;
   prepare(input: PrepareContractInput, options?: MockAsyncOptions): Promise<ContractView>;
   /** Edits a Draft or Returned contract. */
   update(id: string, input: UpdateContractInput, options?: MockAsyncOptions): Promise<ContractView>;
+  proposeTermsAmendment(id: string, input: ProposeTermsAmendmentInput, options?: MockAsyncOptions): Promise<ContractView>;
+  approveTermsAmendment(id: string, options?: MockAsyncOptions): Promise<ContractView>;
+  confirmTermsAmendment(id: string, options?: MockAsyncOptions): Promise<ContractView>;
   submit(id: string, options?: MockAsyncOptions): Promise<ContractView>;
   returnForCorrection(id: string, reason: string, options?: MockAsyncOptions): Promise<ContractView>;
   finalize(id: string, options?: MockAsyncOptions): Promise<ContractView>;

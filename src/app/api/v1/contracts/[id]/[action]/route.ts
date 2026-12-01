@@ -1,14 +1,17 @@
 import { route } from "@/server/api/route";
 import { ApiError } from "@/server/api/errors";
-import { CancellationDecisionBody, CancellationRequestBody, ReasonBody, ReferenceBody, UpdateContractBody } from "@/server/api/schemas";
+import { CancellationDecisionBody, CancellationRequestBody, ProposeTermsAmendmentBody, ReasonBody, ReferenceBody, UpdateContractBody } from "@/server/api/schemas";
 import { parse, pathId } from "@/server/api/validate";
 import {
   approveArrangement,
   approveNonStandard,
+  approveTermsAmendment,
   cancelContract,
   confirmNonStandard,
+  confirmTermsAmendment,
   decideCancellation,
   recordSignedAgreement,
+  proposeTermsAmendment,
   requestCancellation,
   resolvePaymentCode,
   returnContractForCorrection,
@@ -21,6 +24,12 @@ export const POST = route({ write: true, template: "POST /contracts/{id}/{action
   switch (params.action) {
     case "update":
       return { body: { contract: await updateContract(actor, id, parse(UpdateContractBody, body ?? {})) } };
+    case "terms-amendment":
+      return { body: { contract: await proposeTermsAmendment(actor, id, parse(ProposeTermsAmendmentBody, body)) } };
+    case "terms-amendment-approve":
+      return { body: { contract: await approveTermsAmendment(actor, id) } };
+    case "terms-amendment-confirm":
+      return { body: { contract: await confirmTermsAmendment(actor, id) } };
     case "return":
       return { body: { contract: await returnContractForCorrection(actor, id, parse(ReasonBody, body).reason) } };
     case "cancel":

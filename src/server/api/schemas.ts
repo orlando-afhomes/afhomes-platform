@@ -77,6 +77,14 @@ export const UpdateContractBody = z.strictObject({
   customerAccepted: z.boolean().optional(),
   nonStandardTerms: NonStandardTermsBody.optional(),
 });
+export const ProposeTermsAmendmentBody = z.strictObject({
+  priceCentavos: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  schemeId: idField,
+  reason: z.string().min(1).max(500),
+  signedReference: z.string().max(200).optional(),
+  months: z.number().int().min(1).max(12).optional(),
+  dueDates: z.record(z.string().regex(/^\d+$/), dateOnly.or(z.literal(""))).optional(),
+});
 
 export const CancellationRequestBody = z.strictObject({
   ground: z.enum(["non_payment", "false_information", "voluntary_withdrawal"]),

@@ -62,6 +62,17 @@ describe.skipIf(!up)("customer applications and record access (emulators)", () =
     return { draft, submitted };
   };
 
+  it("saves a draft without seller, recommender, referrer, or branch", async () => {
+    const officeUser = { ...clerk, identity: { ...clerk.identity, branchId: null } };
+    const draft = await customers.createCustomerDraft(officeUser as never, draftInput(98, null) as never);
+    createdCustomerIds.push(draft.id);
+    expect(draft.status).toBe("draft");
+    expect(draft.ownerMemberId).toBeNull();
+    expect(draft.branchId).toBeNull();
+    expect(draft.recommenderMemberId).toBeUndefined();
+    expect(draft.referrerMemberId).toBeUndefined();
+  });
+
   beforeAll(async () => {
     customers = await import("@/server/services/customers");
     network = await import("@/server/services/sales-network");

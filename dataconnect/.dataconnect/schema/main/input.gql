@@ -215,6 +215,12 @@ It has the same format as `Product_Key`, but is only used as mutation return val
 """
 scalar Product_KeyOutput
 """
+✨ `PublicSecuritySettings_KeyOutput` returns the primary key fields of table type `PublicSecuritySettings`.
+
+It has the same format as `PublicSecuritySettings_Key`, but is only used as mutation return value.
+"""
+scalar PublicSecuritySettings_KeyOutput
+"""
 ✨ `ReceiptImportBatch_KeyOutput` returns the primary key fields of table type `ReceiptImportBatch`.
 
 It has the same format as `ReceiptImportBatch_Key`, but is only used as mutation return value.
@@ -304,6 +310,12 @@ scalar UnmatchedReceipt_KeyOutput
 It has the same format as `UserAccount_Key`, but is only used as mutation return value.
 """
 scalar UserAccount_KeyOutput
+"""
+✨ `VerifySearchQuota_KeyOutput` returns the primary key fields of table type `VerifySearchQuota`.
+
+It has the same format as `VerifySearchQuota_Key`, but is only used as mutation return value.
+"""
+scalar VerifySearchQuota_KeyOutput
 """
 ✨ `VipPositionRate_KeyOutput` returns the primary key fields of table type `VipPositionRate`.
 
@@ -6004,11 +6016,11 @@ input Customer_Data {
   """
   ownerMember: Member_Key @fdc_forbiddenInVariables
   """
-  ✨ Generated from Field `Customer`.`branchId` of type `String!`
+  ✨ Generated from Field `Customer`.`branchId` of type `String`
   """
   branchId: String
   """
-  ✨ `_expr` server value variant of `branchId` (✨ Generated from Field `Customer`.`branchId` of type `String!`)
+  ✨ `_expr` server value variant of `branchId` (✨ Generated from Field `Customer`.`branchId` of type `String`)
   """
   branchId_expr: String_Expr @fdc_forbiddenInVariables
   """
@@ -6137,7 +6149,7 @@ input Customer_Filter {
   """
   ownerMember: Member_Filter
   """
-  ✨ Generated from Field `Customer`.`branchId` of type `String!`
+  ✨ Generated from Field `Customer`.`branchId` of type `String`
   """
   branchId: String_Filter
   """
@@ -6338,7 +6350,7 @@ input Customer_Order {
   """
   ownerMember: Member_Order
   """
-  ✨ Generated from Field `Customer`.`branchId` of type `String!`
+  ✨ Generated from Field `Customer`.`branchId` of type `String`
   """
   branchId: OrderDirection
   """
@@ -17415,6 +17427,269 @@ input Product_Order {
   weekendPointsPerCycle_max: OrderDirection
 }
 """
+✨ Generated data input type for table 'PublicSecuritySettings'. It includes all necessary fields for creating or upserting rows into table.
+"""
+input PublicSecuritySettings_Data {
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`id` of type `UUID!`
+  """
+  id: UUID
+  """
+  ✨ `_expr` server value variant of `id` (✨ Generated from Field `PublicSecuritySettings`.`id` of type `UUID!`)
+  """
+  id_expr: UUID_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`key` of type `String!`
+  """
+  key: String
+  """
+  ✨ `_expr` server value variant of `key` (✨ Generated from Field `PublicSecuritySettings`.`key` of type `String!`)
+  """
+  key_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`verifyMaxSearches` of type `Int!`
+  """
+  verifyMaxSearches: Int
+  """
+  ✨ `_expr` server value variant of `verifyMaxSearches` (✨ Generated from Field `PublicSecuritySettings`.`verifyMaxSearches` of type `Int!`)
+  """
+  verifyMaxSearches_expr: Int_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `verifyMaxSearches` (✨ Generated from Field `PublicSecuritySettings`.`verifyMaxSearches` of type `Int!`)
+  """
+  verifyMaxSearches_update: [Int_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`verifyResetHours` of type `Int!`
+  """
+  verifyResetHours: Int
+  """
+  ✨ `_expr` server value variant of `verifyResetHours` (✨ Generated from Field `PublicSecuritySettings`.`verifyResetHours` of type `Int!`)
+  """
+  verifyResetHours_expr: Int_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `verifyResetHours` (✨ Generated from Field `PublicSecuritySettings`.`verifyResetHours` of type `Int!`)
+  """
+  verifyResetHours_update: [Int_Update!] @fdc_forbiddenInVariables
+}
+"""
+✨ Generated filter input type for table 'PublicSecuritySettings'. This input allows filtering objects using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
+"""
+input PublicSecuritySettings_Filter {
+  """
+  Apply multiple filter conditions using `AND` logic.
+  """
+  _and: [PublicSecuritySettings_Filter!]
+  """
+  Negate the result of the provided filter condition.
+  """
+  _not: PublicSecuritySettings_Filter
+  """
+  Apply multiple filter conditions using `OR` logic.
+  """
+  _or: [PublicSecuritySettings_Filter!]
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`id` of type `UUID!`
+  """
+  id: UUID_Filter
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`key` of type `String!`
+  """
+  key: String_Filter
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`verifyMaxSearches` of type `Int!`
+  """
+  verifyMaxSearches: Int_Filter
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`verifyResetHours` of type `Int!`
+  """
+  verifyResetHours: Int_Filter
+}
+"""
+✨ Generated first-row input type for table 'PublicSecuritySettings'. This input selects the first row matching the filter criteria, ordered according to the specified conditions.
+"""
+input PublicSecuritySettings_FirstRow {
+  """
+  Order the result by the specified fields.
+  """
+  orderBy: [PublicSecuritySettings_Order!]
+  """
+  Filters rows based on the specified conditions.
+  """
+  where: PublicSecuritySettings_Filter
+}
+"""
+✨ Generated having input type for table 'PublicSecuritySettings'. This input allows you to filter groups during aggregate queries using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
+"""
+input PublicSecuritySettings_Having {
+  """
+  Apply multiple Having conditions using `AND` logic.
+  """
+  _and: [PublicSecuritySettings_Having!]
+  """
+  Whether to apply DISTINCT to the aggregate function.
+  """
+  _distinct: Boolean
+  """
+  Negate the result of the provided Having condition.
+  """
+  _not: PublicSecuritySettings_Having
+  """
+  Apply multiple Having conditions using `OR` logic.
+  """
+  _or: [PublicSecuritySettings_Having!]
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`_count` of type `Int!`
+  """
+  _count: Int_Filter
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`id_count` of type `Int!`
+  """
+  id_count: Int_Filter
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`key_count` of type `Int!`
+  """
+  key_count: Int_Filter
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`verifyMaxSearches_count` of type `Int!`
+  """
+  verifyMaxSearches_count: Int_Filter
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`verifyResetHours_count` of type `Int!`
+  """
+  verifyResetHours_count: Int_Filter
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`verifyMaxSearches_sum` of type `Int`
+  """
+  verifyMaxSearches_sum: Int_Filter
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`verifyResetHours_sum` of type `Int`
+  """
+  verifyResetHours_sum: Int_Filter
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`verifyMaxSearches_avg` of type `Float`
+  """
+  verifyMaxSearches_avg: Float_Filter
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`verifyResetHours_avg` of type `Float`
+  """
+  verifyResetHours_avg: Float_Filter
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`verifyMaxSearches_min` of type `Int`
+  """
+  verifyMaxSearches_min: Int_Filter
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`verifyResetHours_min` of type `Int`
+  """
+  verifyResetHours_min: Int_Filter
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`verifyMaxSearches_max` of type `Int`
+  """
+  verifyMaxSearches_max: Int_Filter
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`verifyResetHours_max` of type `Int`
+  """
+  verifyResetHours_max: Int_Filter
+}
+"""
+✨ Generated key input type for table 'PublicSecuritySettings'. It represents the primary key fields used to uniquely identify a row in the table.
+"""
+input PublicSecuritySettings_Key {
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`id` of type `UUID!`
+  """
+  id: UUID
+  """
+  ✨ `_expr` server value variant of `id` (✨ Generated from Field `PublicSecuritySettings`.`id` of type `UUID!`)
+  """
+  id_expr: UUID_Expr @fdc_forbiddenInVariables
+}
+"""
+✨ Generated list filter input type for table 'PublicSecuritySettings'. This input applies filtering logic based on the count or existence of related objects that matches certain criteria.
+"""
+input PublicSecuritySettings_ListFilter {
+  """
+  The desired number of objects that match the condition (defaults to at least one).
+  """
+  count: Int_Filter = {gt:0}
+  """
+  Condition of the related objects to filter for.
+  """
+  exist: PublicSecuritySettings_Filter
+}
+"""
+✨ Generated order input type for table 'PublicSecuritySettings'. This input defines the sorting order of rows in query results based on one or more fields.
+"""
+input PublicSecuritySettings_Order {
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`id` of type `UUID!`
+  """
+  id: OrderDirection
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`key` of type `String!`
+  """
+  key: OrderDirection
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`verifyMaxSearches` of type `Int!`
+  """
+  verifyMaxSearches: OrderDirection
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`verifyResetHours` of type `Int!`
+  """
+  verifyResetHours: OrderDirection
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`_count` of type `Int!`
+  """
+  _count: OrderDirection
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`id_count` of type `Int!`
+  """
+  id_count: OrderDirection
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`key_count` of type `Int!`
+  """
+  key_count: OrderDirection
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`verifyMaxSearches_count` of type `Int!`
+  """
+  verifyMaxSearches_count: OrderDirection
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`verifyResetHours_count` of type `Int!`
+  """
+  verifyResetHours_count: OrderDirection
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`verifyMaxSearches_sum` of type `Int`
+  """
+  verifyMaxSearches_sum: OrderDirection
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`verifyResetHours_sum` of type `Int`
+  """
+  verifyResetHours_sum: OrderDirection
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`verifyMaxSearches_avg` of type `Float`
+  """
+  verifyMaxSearches_avg: OrderDirection
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`verifyResetHours_avg` of type `Float`
+  """
+  verifyResetHours_avg: OrderDirection
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`verifyMaxSearches_min` of type `Int`
+  """
+  verifyMaxSearches_min: OrderDirection
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`verifyResetHours_min` of type `Int`
+  """
+  verifyResetHours_min: OrderDirection
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`verifyMaxSearches_max` of type `Int`
+  """
+  verifyMaxSearches_max: OrderDirection
+  """
+  ✨ Generated from Field `PublicSecuritySettings`.`verifyResetHours_max` of type `Int`
+  """
+  verifyResetHours_max: OrderDirection
+}
+"""
 ✨ Generated data input type for table 'ReceiptImportBatch'. It includes all necessary fields for creating or upserting rows into table.
 """
 input ReceiptImportBatch_Data {
@@ -25010,6 +25285,257 @@ input UserAccount_Order {
   ✨ Generated from Field `UserAccount`.`createdAt_max` of type `Timestamp`
   """
   createdAt_max: OrderDirection
+}
+"""
+✨ Generated data input type for table 'VerifySearchQuota'. It includes all necessary fields for creating or upserting rows into table.
+"""
+input VerifySearchQuota_Data {
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`id` of type `UUID!`
+  """
+  id: UUID
+  """
+  ✨ `_expr` server value variant of `id` (✨ Generated from Field `VerifySearchQuota`.`id` of type `UUID!`)
+  """
+  id_expr: UUID_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`key` of type `String!`
+  """
+  key: String
+  """
+  ✨ `_expr` server value variant of `key` (✨ Generated from Field `VerifySearchQuota`.`key` of type `String!`)
+  """
+  key_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`searches` of type `Int!`
+  """
+  searches: Int
+  """
+  ✨ `_expr` server value variant of `searches` (✨ Generated from Field `VerifySearchQuota`.`searches` of type `Int!`)
+  """
+  searches_expr: Int_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `searches` (✨ Generated from Field `VerifySearchQuota`.`searches` of type `Int!`)
+  """
+  searches_update: [Int_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`windowStartedAt` of type `Timestamp!`
+  """
+  windowStartedAt: Timestamp
+  """
+  ✨ `_expr` server value variant of `windowStartedAt` (✨ Generated from Field `VerifySearchQuota`.`windowStartedAt` of type `Timestamp!`)
+  """
+  windowStartedAt_expr: Timestamp_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_time` server value variant of `windowStartedAt` (✨ Generated from Field `VerifySearchQuota`.`windowStartedAt` of type `Timestamp!`)
+  """
+  windowStartedAt_time: Timestamp_Relative @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `windowStartedAt` (✨ Generated from Field `VerifySearchQuota`.`windowStartedAt` of type `Timestamp!`)
+  """
+  windowStartedAt_update: [Timestamp_Update!] @fdc_forbiddenInVariables
+}
+"""
+✨ Generated filter input type for table 'VerifySearchQuota'. This input allows filtering objects using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
+"""
+input VerifySearchQuota_Filter {
+  """
+  Apply multiple filter conditions using `AND` logic.
+  """
+  _and: [VerifySearchQuota_Filter!]
+  """
+  Negate the result of the provided filter condition.
+  """
+  _not: VerifySearchQuota_Filter
+  """
+  Apply multiple filter conditions using `OR` logic.
+  """
+  _or: [VerifySearchQuota_Filter!]
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`id` of type `UUID!`
+  """
+  id: UUID_Filter
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`key` of type `String!`
+  """
+  key: String_Filter
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`searches` of type `Int!`
+  """
+  searches: Int_Filter
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`windowStartedAt` of type `Timestamp!`
+  """
+  windowStartedAt: Timestamp_Filter
+}
+"""
+✨ Generated first-row input type for table 'VerifySearchQuota'. This input selects the first row matching the filter criteria, ordered according to the specified conditions.
+"""
+input VerifySearchQuota_FirstRow {
+  """
+  Order the result by the specified fields.
+  """
+  orderBy: [VerifySearchQuota_Order!]
+  """
+  Filters rows based on the specified conditions.
+  """
+  where: VerifySearchQuota_Filter
+}
+"""
+✨ Generated having input type for table 'VerifySearchQuota'. This input allows you to filter groups during aggregate queries using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
+"""
+input VerifySearchQuota_Having {
+  """
+  Apply multiple Having conditions using `AND` logic.
+  """
+  _and: [VerifySearchQuota_Having!]
+  """
+  Whether to apply DISTINCT to the aggregate function.
+  """
+  _distinct: Boolean
+  """
+  Negate the result of the provided Having condition.
+  """
+  _not: VerifySearchQuota_Having
+  """
+  Apply multiple Having conditions using `OR` logic.
+  """
+  _or: [VerifySearchQuota_Having!]
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`_count` of type `Int!`
+  """
+  _count: Int_Filter
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`id_count` of type `Int!`
+  """
+  id_count: Int_Filter
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`key_count` of type `Int!`
+  """
+  key_count: Int_Filter
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`searches_count` of type `Int!`
+  """
+  searches_count: Int_Filter
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`windowStartedAt_count` of type `Int!`
+  """
+  windowStartedAt_count: Int_Filter
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`searches_sum` of type `Int`
+  """
+  searches_sum: Int_Filter
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`searches_avg` of type `Float`
+  """
+  searches_avg: Float_Filter
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`searches_min` of type `Int`
+  """
+  searches_min: Int_Filter
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`windowStartedAt_min` of type `Timestamp`
+  """
+  windowStartedAt_min: Timestamp_Filter
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`searches_max` of type `Int`
+  """
+  searches_max: Int_Filter
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`windowStartedAt_max` of type `Timestamp`
+  """
+  windowStartedAt_max: Timestamp_Filter
+}
+"""
+✨ Generated key input type for table 'VerifySearchQuota'. It represents the primary key fields used to uniquely identify a row in the table.
+"""
+input VerifySearchQuota_Key {
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`id` of type `UUID!`
+  """
+  id: UUID
+  """
+  ✨ `_expr` server value variant of `id` (✨ Generated from Field `VerifySearchQuota`.`id` of type `UUID!`)
+  """
+  id_expr: UUID_Expr @fdc_forbiddenInVariables
+}
+"""
+✨ Generated list filter input type for table 'VerifySearchQuota'. This input applies filtering logic based on the count or existence of related objects that matches certain criteria.
+"""
+input VerifySearchQuota_ListFilter {
+  """
+  The desired number of objects that match the condition (defaults to at least one).
+  """
+  count: Int_Filter = {gt:0}
+  """
+  Condition of the related objects to filter for.
+  """
+  exist: VerifySearchQuota_Filter
+}
+"""
+✨ Generated order input type for table 'VerifySearchQuota'. This input defines the sorting order of rows in query results based on one or more fields.
+"""
+input VerifySearchQuota_Order {
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`id` of type `UUID!`
+  """
+  id: OrderDirection
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`key` of type `String!`
+  """
+  key: OrderDirection
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`searches` of type `Int!`
+  """
+  searches: OrderDirection
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`windowStartedAt` of type `Timestamp!`
+  """
+  windowStartedAt: OrderDirection
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`_count` of type `Int!`
+  """
+  _count: OrderDirection
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`id_count` of type `Int!`
+  """
+  id_count: OrderDirection
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`key_count` of type `Int!`
+  """
+  key_count: OrderDirection
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`searches_count` of type `Int!`
+  """
+  searches_count: OrderDirection
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`windowStartedAt_count` of type `Int!`
+  """
+  windowStartedAt_count: OrderDirection
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`searches_sum` of type `Int`
+  """
+  searches_sum: OrderDirection
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`searches_avg` of type `Float`
+  """
+  searches_avg: OrderDirection
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`searches_min` of type `Int`
+  """
+  searches_min: OrderDirection
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`windowStartedAt_min` of type `Timestamp`
+  """
+  windowStartedAt_min: OrderDirection
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`searches_max` of type `Int`
+  """
+  searches_max: OrderDirection
+  """
+  ✨ Generated from Field `VerifySearchQuota`.`windowStartedAt_max` of type `Timestamp`
+  """
+  windowStartedAt_max: OrderDirection
 }
 """
 ✨ Generated data input type for table 'VipPositionRate'. It includes all necessary fields for creating or upserting rows into table.

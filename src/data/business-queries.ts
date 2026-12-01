@@ -143,7 +143,8 @@ export function useUpdateContract() {
   return useBusinessMutation((r, v: { id: string; input: UpdateContractInput }) => r.contracts.update(v.id, v.input));
 }
 export type ContractAction =
-  | { id: string; action: "submit" | "confirmNonStandard" }
+  | { id: string; action: "submit" | "confirmNonStandard" | "approveTermsAmendment" | "confirmTermsAmendment" }
+  | { id: string; action: "proposeTermsAmendment"; priceCentavos: number; schemeId: string; reason: string; signedReference?: string; months?: number; dueDates?: Record<number, string> }
   | { id: string; action: "return" | "cancel"; reason: string }
   | { id: string; action: "requestCancel"; ground: ContractCancellationGround; reason: string }
   | { id: string; action: "decideCancel"; decision: "confirm" | "decline"; reason: string }
@@ -154,6 +155,9 @@ export function useContractAction() {
     switch (v.action) {
       case "submit": return r.contracts.submit(v.id);
       case "confirmNonStandard": return r.contracts.confirmNonStandard(v.id);
+      case "approveTermsAmendment": return r.contracts.approveTermsAmendment(v.id);
+      case "confirmTermsAmendment": return r.contracts.confirmTermsAmendment(v.id);
+      case "proposeTermsAmendment": return r.contracts.proposeTermsAmendment(v.id, v);
       case "return": return r.contracts.returnForCorrection(v.id, v.reason);
       case "cancel": return r.contracts.cancel(v.id, v.reason);
       case "requestCancel": return r.contracts.requestCancellation(v.id, v.ground, v.reason);

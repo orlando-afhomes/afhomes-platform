@@ -13,7 +13,7 @@ import { outstandingBalanceCentavos, totalVerifiedCentavos } from "@/modules/fin
 import { BizBadge } from "@/shared/components/business/biz-badge";
 import { EMPTY } from "@/shared/lib/empty-value";
 import { formatDate } from "@/shared/lib/format-date";
-import { ApproveArrangementDialog, ApproveNonStandardDealDialog, CancelContractDialog, EditContractDialog, RequestCancellationDialog, ResolvePaymentCodeDialog, ReturnContractDialog, SendBackNonStandardDialog } from "../components/contract-dialogs";
+import { ApproveArrangementDialog, ApproveNonStandardDealDialog, CancelContractDialog, EditContractDialog, ProposeTermsAmendmentDialog, RequestCancellationDialog, ResolvePaymentCodeDialog, ReturnContractDialog, SendBackNonStandardDialog } from "../components/contract-dialogs";
 import { ContractDetailTabs, type ContractDetailTab } from "../components/contract-detail-tabs";
 import { actionButtonVariant, approveDealConfirm, buildContractMenuProps, canConfirmNonStandard, confirmNonStandardConfirm, needsNonStandardApproval, orderActionItems } from "../actions/sales-contract-actions";
 import { ContractStatusCard, ContractSummaryCard } from "../components/contract-status-cards";
@@ -41,7 +41,7 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
   const approveDeal = useApproveDeal();
   const markDefaulted = useMarkSaleDefaulted();
   const isSuperAdmin = identity.status === "active" && identity.roles.includes("super_admin");
-  const [dialogKind, setDialogKind] = useState<"payment" | "edit" | "cancel" | "return" | "requestCancel" | "approveArrangement" | "resolvePaymentCode" | "approveNonStandard" | "sendBack" | null>(null);
+  const [dialogKind, setDialogKind] = useState<"payment" | "edit" | "amend" | "cancel" | "return" | "requestCancel" | "approveArrangement" | "resolvePaymentCode" | "approveNonStandard" | "sendBack" | null>(null);
   const [saleDefaultOpen, setSaleDefaultOpen] = useState(false);
   const [tab, setTab] = useState<ContractDetailTab>("overview");
   const close = () => setDialogKind(null);
@@ -81,6 +81,7 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
         const items = orderActionItems([
           ...menu.extraItems,
           ...(canPrepare && editable ? [{ key: "edit-details", label: "Edit Details", tone: "warning" as const, icon: Pencil, onClick: () => setDialogKind("edit") }] : []),
+          ...(canPrepare && contract.termsAmendment?.status !== "pending_admin" && contract.termsAmendment?.status !== "pending_finance" ? [{ key: "amend-terms", label: "Amend Terms", tone: "warning" as const, icon: Pencil, onClick: () => setDialogKind("amend") }] : []),
         ]);
         return (
           <>
@@ -101,6 +102,14 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
             {dialog}
             <ReasonDialog open={saleDefaultOpen} title="Mark Sale as Stopped Paying" description={sale?.customerName ?? ""} confirmText="Stopped Paying" tone="warning" successText="Sale marked as Stopped Paying." onClose={() => setSaleDefaultOpen(false)} onSubmit={(reason) => sale ? markDefaulted.mutateAsync({ id: sale.id, reason }) : Promise.resolve()} />
           {record.contract.status === "returned" && record.contract.returnReason ? <InfoNote title="Returned for Correction">{record.contract.returnReason}</InfoNote> : null}
+          {contract.termsAmendment ? <InfoNote title={contract.termsAmendment.status === "pending_admin" ? "Terms Amendment Awaiting Administrator" : contract.termsAmendment.status === "pending_finance" ? "Terms Amendment Awaiting Finance" : "Terms Amendment Confirmed"}>
+            <div className="tw:flex tw:flex-col tw:gap-2">
+              <span>{contract.termsAmendment.reason} · ₱{(contract.termsAmendment.priceCentavos / 100).toLocaleString("en-PH", { minimumFractionDigits: 2 })}</span>
+              {contract.termsAmendment.financeReviewRequired && contract.termsAmendment.financeReviewNote ? <span>{contract.termsAmendment.financeReviewNote}</span> : null}
+              {canApprove && contract.termsAmendment.status === "pending_admin" ? <Button type="button" className={BUTTON} onClick={() => void action.mutateAsync({ id: contract.id, action: "approveTermsAmendment" })}>Approve Amendment</Button> : null}
+              {canVerify && contract.termsAmendment.status === "pending_finance" ? <Button type="button" className={BUTTON} onClick={() => void action.mutateAsync({ id: contract.id, action: "confirmTermsAmendment" })}>Confirm Amendment</Button> : null}
+            </div>
+          </InfoNote> : null}
           {canApprove && inReview && contract.holds.length > 0 ? (
             <InfoNote title="Finalization Is on Hold">
               <ul className="tw:list-disc tw:pl-5">{contract.holds.map((hold) => <li key={hold}>{hold}</li>)}</ul>
@@ -176,6 +185,7 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
           <ResolvePaymentCodeDialog contract={contract} open={dialogKind === "resolvePaymentCode"} onClose={close} />
           <SendBackNonStandardDialog contract={contract} open={dialogKind === "sendBack"} onClose={close} />
           {dialogKind === "approveNonStandard" ? <ApproveNonStandardDealDialog contract={contract} onClose={close} /> : null}
+            {dialogKind === "amend" ? <ProposeTermsAmendmentDialog contract={contract} onClose={close} /> : null}
           </>
         );
       }}

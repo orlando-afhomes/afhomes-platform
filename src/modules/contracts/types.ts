@@ -28,6 +28,27 @@ export type BenefitsSnapshot = {
 
 export type ContractEvent = { at: string; actorId: string; event: string; note: string | null };
 
+export type ContractTermsAmendment = {
+  status: "pending_admin" | "pending_finance" | "confirmed";
+  previousPriceCentavos: number;
+  priceCentavos: number;
+  schemeId: string;
+  schemeLabel: string;
+  paymentCode: string | null;
+  schedule: ScheduleItem[];
+  requiredInitialCentavos: number | null;
+  reason: string;
+  signedReference: string | null;
+  proposedBy: string;
+  proposedAt: string;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  confirmedBy: string | null;
+  confirmedAt: string | null;
+  financeReviewRequired?: boolean;
+  financeReviewNote?: string | null;
+};
+
 /**
  * VIP contract (doc 05 section 11). Price, scheme, schedule, validity and
  * benefits are a fixed snapshot taken at preparation; later catalog changes
@@ -81,6 +102,7 @@ export type Contract = {
   arrangement?: SpecialArrangement | null;
   /** Non-Standard terms and their two approvals (doc 05 §10.2); absent or null for Standard contracts. */
   nonStandard?: NonStandardTerms | null;
+  termsAmendment?: ContractTermsAmendment | null;
   history: ContractEvent[];
 };
 

@@ -51,6 +51,15 @@ export function FinanceCollectionDetailPage({ contractId }: { contractId: string
             {dialog}
             <SendBackNonStandardDialog contract={contract} open={sendBackOpen} onClose={() => setSendBackOpen(false)} />
             {paymentActions.dialogs}
+            {contract.termsAmendment?.status === "pending_finance" ? (
+              <InfoNote title="Terms Amendment Awaiting Finance">
+                <div className="tw:flex tw:flex-col tw:gap-2">
+                  <span>{contract.termsAmendment.reason}</span>
+                  <span>Revised price ₱{(contract.termsAmendment.priceCentavos / 100).toLocaleString("en-PH", { minimumFractionDigits: 2 })}</span>
+                  <Button type="button" variant="success" className={BUTTON} onClick={() => void action.mutateAsync({ id: contract.id, action: "confirmTermsAmendment" })}>Confirm Amendment</Button>
+                </div>
+              </InfoNote>
+            ) : null}
             {pendingCancel ? (
               <InfoNote title="Cancellation Awaiting Finance Confirmation">
                 {CANCELLATION_GROUND_LABELS[pendingCancel.ground]} · requested {formatDate(pendingCancel.requestedAt)} — {pendingCancel.reason}. Decide it in Cancellations.

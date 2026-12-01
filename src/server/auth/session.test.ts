@@ -5,11 +5,9 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
 import { getGrantedModuleIds, getGrantedOperations, hasOperationPermission } from "@/modules/identity/permissions";
 import type { DevIdentity } from "@/modules/identity/types";
-import { TEST_EMULATOR_HOSTS, emulatorsUp as testEmulatorsUp } from "@/server/testing/emulator";
+import { configureEmulatorEnv, TEST_EMULATOR_HOSTS, emulatorsUp as testEmulatorsUp } from "@/server/testing/emulator";
 
-process.env.FIREBASE_PROJECT_ID = "demo-afhomes";
-process.env.FIREBASE_AUTH_EMULATOR_HOST = TEST_EMULATOR_HOSTS.auth;
-process.env.DATA_CONNECT_EMULATOR_HOST = TEST_EMULATOR_HOSTS.dataconnect;
+configureEmulatorEnv();
 
 const AUTH = `http://${TEST_EMULATOR_HOSTS.auth}`;
 const DB = `http://${TEST_EMULATOR_HOSTS.dataconnect}/v1/projects/demo-afhomes/locations/asia-southeast1/services/afhomes`;

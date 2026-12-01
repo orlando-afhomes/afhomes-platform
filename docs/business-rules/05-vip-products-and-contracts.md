@@ -457,7 +457,7 @@ These rulings extend sections 3, 3.1, 3.2 and 4.1 and take precedence over earli
 These rulings refine section 11 and items 9 and 12 and take precedence over earlier text in this document where they differ. They remove repeated steps; no price, term or approval is removed.
 
 26. **Contract submitted with the customer.** Registering a customer with a contract submits the contract in the same action, and the submit event is recorded as before (§11 step 4). Staff do not reopen the contract to submit it. If that submit is refused, the contract stays a Draft and staff submit it from the contract page.
-27. **Due dates are not typed at preparation.** Due dates always follow the reservation date (item 9). They can be changed only while the contract is Draft or Returned.
+27. **Due dates follow the reservation date** (item 9). Unsigned terms can be corrected while Draft or Returned. Changes after approval use the amendment workflow in §13.
 28. **Customer acceptance is captured once,** in the application Review step or in the Prepare contract dialog. The edit dialog asks for it only while it is still missing.
 29. **Standard is the default.** New applications default to Standard (S). Non-Standard (N) remains selectable and is handled under §10.2.
 30. **Approve deal (§11, §12).** The Administrator's review is one "Approve deal" action. It approves the customer and the sale, records the signed Reservation Agreement and finalizes the contract when no hold remains. The VIP Number is issued when the agreement and qualifying payment requirements in doc 06 are met. Each step is recorded and audited on its own. A held contract keeps any VIP Number already issued and is finalized by running Approve deal again once the hold clears. Approve deal is refused, with nothing changed, while a commission rate is missing or a cancellation is open.
@@ -475,3 +475,13 @@ This ruling implements §10.2 and items 15, 17 and 20. Where a company workbook 
     5. **Step 2, Finance.** A user with Finance verification rights confirms the terms or sends the contract back with a reason. Whoever approved step 1 may confirm only as Super Administrator. Once Finance confirms, the hold lifts and the Administrator finalizes by running Approve deal again.
     6. **Send back.** A return at either step (Return for Correction by the Administrator, Send Back by Finance) clears both approvals. Staff may change the price, payments or reason only while the contract is Draft or Returned, and only while its sale is still pending; the change clears both approvals, updates the sale value used for commission (§10.2 rule 5) and is audited.
     7. **Audit.** Step 1, step 2 and a change of terms are recorded in the contract history and the audit log, with "same person prepared and approved" and "same person approved and confirmed" noted when they apply.
+
+## 13. Amendments to signed or finalized terms
+
+1. An authorized contract preparer may propose a change to total price or available payment plan at any contract status, including finalized and cancelled. A proposal records the reason and, when the Reservation Agreement is signed, the signed amendment reference. It does not change the current terms.
+2. The Administrator approves the proposal and Finance confirms it. The Super Administrator may perform both steps. The same Administrator cannot approve and confirm. A new proposal replaces an older confirmed amendment only after it is separately approved.
+3. Finance confirmation records the amended total, scheme, schedule and approval date. All receipts remain in the ledger and count toward the amended balance. Any excess is presented for Finance review through the existing refund process.
+4. A confirmed sale receives a signed price difference adjustment in the first open reporting month. Closed months and prior sale events remain unchanged (doc 13 §6). Preserve previous terms, amended terms, reason, reference, approvers and dates.
+5. Commission already paid is not silently rewritten. Flag the amendment for Finance review. Any payout correction follows existing commission and clawback rules.
+6. For a cancelled contract, record the approved amendment in its history without changing cancellation status or creating a new payable balance.
+7. Tier, benefits, validity, and signed legal clauses do not change through this workflow. Non-Standard prices and schedules continue to follow §10.2.

@@ -74,7 +74,7 @@ export type SupplementaryHolder = {
 export type Customer = {
   id: string;
   displayName: string;
-  branchId: string;
+  branchId: string | null;
   ownerMemberId: string | null;
   status: CustomerStatus;
   /** Official Customer ID / RA reference in the owner-approved `YYYY-NNNN` format (for example `2026-0001`); automatic or manual. */
@@ -152,5 +152,5 @@ export type CustomerDraftInput = Partial<
   displayName: string;
   /** Admin-created customers may name the owning seller; ignored for sellers, who own their own customers. */
   ownerMemberId?: string | null;
-  branchId?: string;
+  branchId?: string | null;
 };

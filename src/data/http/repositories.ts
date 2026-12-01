@@ -171,6 +171,18 @@ const contracts = (): Partial<ContractRepository> => ({
     await apiFetch(`/contracts/${id}/update`, { method: "POST", body: input });
     return contractView(id);
   },
+  proposeTermsAmendment: async (id, input) => {
+    await apiFetch(`/contracts/${id}/terms-amendment`, { method: "POST", body: input });
+    return contractView(id);
+  },
+  approveTermsAmendment: async (id) => {
+    await apiFetch(`/contracts/${id}/terms-amendment-approve`, { method: "POST" });
+    return contractView(id);
+  },
+  confirmTermsAmendment: async (id) => {
+    await apiFetch(`/contracts/${id}/terms-amendment-confirm`, { method: "POST" });
+    return contractView(id);
+  },
   returnForCorrection: async (id, reason) => {
     await apiFetch(`/contracts/${id}/return`, { method: "POST", body: { reason } });
     return contractView(id);

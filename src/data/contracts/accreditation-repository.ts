@@ -44,6 +44,15 @@ export type RenewAccreditationInput = {
   expectedAaNumber?: string;
 };
 
+export type CorrectAccreditationDateInput = {
+  /** Date-only corrected original accreditation date (Asia/Manila); a future date is refused. */
+  correctedDate: string;
+  /** The original date shown when the view loaded; a mismatch means a stale form. */
+  expectedOriginalDate?: string;
+  /** Required correction reason. */
+  reason: string;
+};
+
 export interface AccreditationRepository {
   /**
    * Public verification by exact official AA number only (current or superseded). Returns null with
@@ -76,6 +85,12 @@ export interface AccreditationRepository {
    * renewal before the expiry month are refused (doc 03 section 5).
    */
   renew(recordId: string, input?: RenewAccreditationInput, options?: MockAsyncOptions): Promise<AccreditationRecord>;
+  /**
+   * Correct the original accreditation date (Administrator or Super Administrator, reason required,
+   * audited). Before a renewal the expiry and, when the month changes, the current AA number are
+   * recomputed; after a renewal only the original date and its history change.
+   */
+  correctDate(recordId: string, input: CorrectAccreditationDateInput, options?: MockAsyncOptions): Promise<AccreditationRecord>;
   /** Resolve a quoted AA number (current or superseded) to the visible seller it belongs to. */
   resolveAaNumber(aaNumber: string, options?: MockAsyncOptions): Promise<AaNumberResolution | null>;
 }

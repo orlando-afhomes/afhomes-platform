@@ -38,3 +38,11 @@ export class CustomerValidationError extends Error {
     this.name = "CustomerValidationError";
   }
 }
+
+/** The draft was saved but its ID image was not; the id lets the form continue from the saved draft. */
+export class CustomerImageUploadError extends Error {
+  constructor(public readonly customerId: string, message: string) {
+    super(message);
+    this.name = "CustomerImageUploadError";
+  }
+}

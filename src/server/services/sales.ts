@@ -1,6 +1,7 @@
 import "server-only";
 import type { VipCommissionCorrection } from "@/data/contracts/sale-repository";
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
+import { selfApprovalNote } from "@/modules/audit/self-approval";
 import { commissionStageAmounts } from "@/modules/commissions/rules";
 import { firstOpenDate } from "@/modules/finance/month-close";
 import { daysPastDue, isFullySettled } from "@/modules/finance/rules";
@@ -23,13 +24,24 @@ export async function approveSale(actor: Actor, id: string): Promise<Sale> {
   if (!sale || !contract || !canSeeContractRecord(actor.identity, contract.contract)) throw notFound("Sale");
   if (sale.status === "cancelled" || sale.status === "rejected") throw conflict("sale_closed", "This sale cannot be approved.");
   if (sale.approval) return sale;
+  const selfNote = selfApprovalNote(contract.contract.preparedBy, actor.userId, "prepared this contract");
   try {
     await transact(actor, {
       variableDefinitions: "$id: UUID!, $by: UUID!, $at: Timestamp!",
       fields: `upd: sale_updateMany(where: { id: { eq: $id }, approvedAt: { isNull: true } }, data: { approvedById: $by, approvedAt: $at })
 query @redact { sale(id: $id) @check(expr: "response.upd == 1", message: "ALREADY_APPROVED") { id } }`,
       variables: { id: sale.id, by: actor.userId, at: nowIso() },
-      audit: [{ action: BUSINESS_AUDIT_ACTIONS.SALE_APPROVED, entityType: "sale", entityId: sale.id, details: { module: "sales", newValue: "approved", relatedRecordIds: [sale.contractId] } }],
+      audit: [{
+        action: BUSINESS_AUDIT_ACTIONS.SALE_APPROVED,
+        entityType: "sale",
+        entityId: sale.id,
+        details: {
+          module: "sales",
+          newValue: "approved",
+          relatedRecordIds: [sale.contractId],
+          ...(selfNote ? { reason: selfNote } : {}),
+        },
+      }],
       markers: { ALREADY_APPROVED: conflict("sale_changed", "This sale was approved by someone else.") },
     });
   } catch (error) {

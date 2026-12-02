@@ -99,3 +99,24 @@ it("rejects conflicting single and per-tier payment codes before configuration i
   expect(schemeTermErrors(scheme, products).join(" ")).toMatch(/conflict/i);
   expect(schemeTermErrors({ ...scheme, paymentCodeByTier: { B1: "T04" } }, products)).toEqual([]);
 });
+
+describe("approved Spot Cash prices", () => {
+  const gold = [{ code: "G1" as const, priceCentavos: 39_000_000 }];
+  const spot = {
+    category: "cash" as const, applicableTiers: ["G1" as const], reservationCentavos: 1_000_000,
+    installmentCount: null, installmentCentavosByTier: {},
+  };
+
+  it("accepts the approved Gold Spot Cash price of 312,000 pesos", () => {
+    expect(schemeTermErrors({ ...spot, paymentCode: "C01", priceCentavosByTier: { G1: 31_200_000 } }, gold)).toEqual([]);
+  });
+
+  it("rejects the rejected 780,000-peso Gold Spot Cash price", () => {
+    expect(schemeTermErrors({ ...spot, paymentCode: "C01", priceCentavosByTier: { G1: 78_000_000 } }, gold).join(" ")).toMatch(/G1 Spot Cash price must be 312,000\.00/);
+  });
+
+  it("leaves other cash codes and installment schemes to their existing rules", () => {
+    expect(schemeTermErrors({ ...spot, paymentCode: "C02", priceCentavosByTier: { G1: 39_000_000 } }, gold)).toEqual([]);
+    expect(schemeTermErrors({ ...spot, category: "installment", paymentCode: "T04", installmentCount: 4, installmentCentavosByTier: { G1: 9_500_000 }, priceCentavosByTier: {} }, gold)).toEqual([]);
+  });
+});

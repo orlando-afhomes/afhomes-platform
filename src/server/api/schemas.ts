@@ -360,6 +360,31 @@ export const AccreditationStatusBody = z.strictObject({
   reason: z.string().max(500).optional(),
 });
 export const AccreditationRenewBody = z.strictObject({ renewalDate: dateOnly.optional(), expectedAaNumber: z.string().max(20).optional() });
+export const AccreditationDateCorrectionBody = z.strictObject({
+  correctedDate: dateOnly,
+  expectedOriginalDate: dateOnly.optional(),
+  reason: z.string().min(1).max(500),
+});
+
+// ---------------------------------------------------------------- settings content
+export const ReferenceEntryBody = z.strictObject({ list: z.enum(["program-category", "gov-id-type", "bank"]), label: z.string().min(1).max(80) });
+export const ReferenceEntryPatch = z.strictObject({ label: z.string().min(1).max(80).optional(), status: z.enum(["active", "inactive"]).optional() });
+export const OutletBody = z.strictObject({ name: z.string().min(1).max(80), type: z.enum(["accommodation", "restaurant", "spa", "shop", "other"]) });
+export const OutletPatch = z.strictObject({ name: z.string().min(1).max(80).optional(), type: z.enum(["accommodation", "restaurant", "spa", "shop", "other"]).optional(), status: z.enum(["active", "inactive"]).optional() });
+export const ExperienceBody = z.strictObject({
+  title: z.string().min(1).max(120),
+  slug: z.string().min(1).max(60),
+  category: z.string().max(60),
+  summary: z.string().min(1).max(240),
+  status: z.string().max(40),
+  statusTone: z.enum(["progress", "upcoming", "live"]),
+  imageSrc: z.string().min(1).max(500),
+  imageAlt: z.string().min(1).max(200),
+  overview: z.string().min(1).max(600),
+  highlights: z.array(z.strictObject({ title: z.string().min(1).max(80), text: z.string().min(1).max(300) })).max(20),
+});
+export const ExperiencePublishBody = z.strictObject({ published: z.boolean() });
+export const DealApprovalBody = z.strictObject({ approvalReference: z.string().max(200).optional() });
 
 // ---------------------------------------------------------------- catalog (F4)
 const tierCodeMap = z.record(z.string().max(10), z.string().max(10));
@@ -532,7 +557,6 @@ export const AccreditedSellerBody = z.strictObject({
   existingAccountId: idField.nullable().optional(),
   firstName: z.string().max(120), middleName: z.string().max(120), noMiddleName: z.boolean(), lastName: z.string().max(120), suffix: z.string().max(20).nullable().optional(),
   mobileNumber: z.string().max(30), dateOfBirth: dateOnly, email: orgEmail,
-  tempPassword: z.string().max(200).optional(), confirmPassword: z.string().max(200).optional(),
   profilePhotoName: z.string().max(200).nullable().optional(), profilePhotoUrl: z.string().max(500).nullable().optional(),
   street: z.string().max(200), province: z.string().max(120), city: z.string().max(120), barangay: z.string().max(120), postalCode: z.string().max(20),
   designation, teamName: z.string().max(120).nullable().optional(), parentId: idField.nullable(),
@@ -553,20 +577,22 @@ const AllowanceStretchBody = z.strictObject({
 });
 const WorkbookTotals = z.strictObject({ baCentavos: money, paCentavos: money, pbCentavos: money });
 
+// Owner decision, 2026-12-02: a single commission rate cannot exceed 100%.
+const commissionRateBp = z.number().int().min(0).max(10_000);
 export const CommissionRateBody = z.strictObject({
   memberId: idField, product: z.enum(["VIP", "IGP"]), role: z.enum(["DSC", "DRI"]),
-  rateBp: z.number().int().min(0), standardRateBp: z.number().int().min(0).nullable(),
+  rateBp: commissionRateBp, standardRateBp: commissionRateBp.nullable(),
   reason: z.string().max(500).optional(),
 });
 export const VipPositionRateBody = z.strictObject({
   designation: z.enum(["SVD", "SSM", "SM", "OST"]), role: z.enum(["DSC", "DRI"]),
-  rateBp: z.number().int().min(0), approvalReference: z.string().min(1).max(200),
+  rateBp: commissionRateBp, approvalReference: z.string().min(1).max(200),
 });
 export const ApplyVipPositionRateBody = z.strictObject({
   memberId: idField,
   standard: z.strictObject({
     designation: z.enum(["SVD", "SSM", "SM", "OST"]), role: z.enum(["DSC", "DRI"]),
-    rateBp: z.number().int().min(0), approvalReference: z.string().min(1).max(200),
+    rateBp: commissionRateBp, approvalReference: z.string().min(1).max(200),
   }),
   serviceTermsReference: z.string().min(1).max(200),
 });

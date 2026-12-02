@@ -1,10 +1,28 @@
 import { describe, expect, it } from "vitest";
 import type { Contract } from "@/modules/contracts/types";
 import type { Payment } from "@/modules/finance/types";
-import { clawbackOffsetEligible, collectedPercent, commissionStageAmounts, meetsPayoutRelease, payoutReleaseDate, payoutReleaseDateFor, payoutThresholdDate, planClawbackOffsets } from "./rules";
+import { clawbackOffsetEligible, collectedPercent, commissionRateProblem, commissionStageAmounts, MAX_COMMISSION_RATE_BP, meetsPayoutRelease, parseCommissionRate, payoutReleaseDate, payoutReleaseDateFor, payoutThresholdDate, planClawbackOffsets } from "./rules";
 import type { CommissionClawback } from "./types";
 
 const contract = { priceCentavos: 7_200_000 } as Pick<Contract, "priceCentavos">;
+
+describe("commission rate ceiling", () => {
+  it("accepts 0 and 100% and rejects negative, fractional or above-100% values", () => {
+    expect(commissionRateProblem(0)).toBeNull();
+    expect(commissionRateProblem(MAX_COMMISSION_RATE_BP)).toBeNull();
+    expect(commissionRateProblem(-1)).toMatch(/0% to 100%/);
+    expect(commissionRateProblem(10_000.5)).toMatch(/0% to 100%/);
+    expect(commissionRateProblem(10_001)).toMatch(/0% to 100%/);
+    expect(commissionRateProblem(20_000)).toMatch(/0% to 100%/);
+  });
+
+  it("parseCommissionRate refuses a typed value above 100%", () => {
+    expect(parseCommissionRate("5.00")).toBe(500);
+    expect(parseCommissionRate("100")).toBe(10_000);
+    expect(parseCommissionRate("100.01")).toBeNull();
+    expect(parseCommissionRate("200")).toBeNull();
+  });
+});
 
 const payment = (id: string, amountCentavos: number, verifiedDate: string | null, over: Partial<Payment> = {}): Payment => ({
   id,

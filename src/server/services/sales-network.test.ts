@@ -34,6 +34,7 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
   const roleTestEmail = `f2-role-${suffix}@afhomes.local`;
   const leaderTargetEmail = `f2-leader-target-${suffix}@afhomes.local`;
   const applicantEmail = `f2-applicant-${suffix}@example.com`;
+  const conversionEmail = `f2-convert-${suffix}@afhomes.local`;
 
   beforeAll(async () => {
     network = await import("@/server/services/sales-network");
@@ -67,7 +68,7 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
     for (const memberId of createdMemberIds) {
       await db.dbWrite(`mutation($id: UUID!) { member_delete(id: $id) }`, { id: memberId }).catch(() => undefined);
     }
-    for (const address of [email, roleTestEmail, leaderTargetEmail, applicantEmail]) {
+    for (const address of [email, roleTestEmail, leaderTargetEmail, applicantEmail, conversionEmail]) {
       await getAuth(getAdminApp()).getUserByEmail(address).then((user) => getAuth(getAdminApp()).deleteUser(user.uid)).catch(() => undefined);
     }
   });
@@ -94,7 +95,6 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
       mode: "OST", sellerIdentity: "new",
       firstName: "Faye", middleName: "", noMiddleName: true, lastName: "Seller", suffix: null,
       mobileNumber: "09170000001", dateOfBirth: "1990-01-01", email,
-      tempPassword: "Tmp-123456789012", confirmPassword: "Tmp-123456789012",
       profilePhotoName: "f2.jpg", street: "1 Test Street", province: "Laguna", city: "Calamba", barangay: "Banlic", postalCode: "4027",
       designation: "OST", parentId: parent.id,
       cardApplicationDate: "2025-08-01", programCategory: "non_vip_client", vipCardLevel: "B1",
@@ -110,6 +110,10 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
     const { loadAccount } = await import("@/server/repositories/organization");
     const account = await loadAccount(seller.accountId);
     expect(account?.roleIds).toContain("ost");
+    // Doc 02 section 4.2: the seller account is Active once the seller record is approved.
+    expect(account?.status).toBe("active");
+    const sellerMember = (await network.listMembers(admin)).find((member) => member.id === seller.memberId);
+    expect(sellerMember?.referralCode).toBeNull();
 
     const renewed = await accreditation.renewAccreditation(admin, seller.accreditationId);
     expect(renewed.aaNumber).not.toBe(seller.aaNumber);
@@ -125,6 +129,53 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
     const oldNumber = await accreditation.resolveAaNumberForActor(admin, seller.aaNumber);
     expect(oldNumber).toMatchObject({ recordId: seller.accreditationId, currentAaNumber: renewed.aaNumber, quotedNumberIsCurrent: false });
     renewedAaNumber = renewed.aaNumber ?? "";
+  });
+
+  it("issues a referral code to an eligible seller and none to an OST", async () => {
+    const members = await network.listMembers(admin);
+    const seller = members.find((member) => member.designation === "SM")!;
+    const parent = members.find((member) => member.id === seller.parentId)!;
+    const created = await network.createMember(admin, { displayName: `F2 Referral ${suffix}`, designation: "SM", parentId: parent.id });
+    createdMemberIds.push(created.id);
+    expect(created.referralCode).toMatch(/^REF-[0-9A-HJKMNP-TV-Z]{8}$/);
+  });
+
+  it("converts an OST to SM with the AAI prefix and keeps the accreditation dates", async () => {
+    const members = await network.listMembers(admin);
+    const sm = members.find((member) => member.designation === "SM")!;
+    const parent = members.find((member) => member.id === sm.parentId)!;
+    const target = await network.commitAccreditedSeller(superAdmin, {
+      mode: "OST", sellerIdentity: "new",
+      firstName: "Con", middleName: "", noMiddleName: true, lastName: "Vert", suffix: null,
+      mobileNumber: "09170000003", dateOfBirth: "1991-01-01", email: conversionEmail,
+      profilePhotoName: null, street: "1 Test Street", province: "Laguna", city: "Calamba", barangay: "Banlic", postalCode: "4027",
+      designation: "OST", parentId: parent.id,
+      cardApplicationDate: "2025-08-01", programCategory: "non_vip_client", vipCardLevel: "B1",
+      gender: "Male", civilStatus: "Single", governmentIdType: "Passport", governmentIdNumber: "P7654321",
+      approvedStart: "2025-09-01", accreditationStatus: "accredited", aaMethod: "automatic",
+    });
+    createdMemberIds.push(target.memberId);
+    createdAccountIds.push(target.accountId);
+    createdAccreditationIds.push(target.accreditationId);
+    const moved = await network.transferMember(admin, target.memberId, parent.id, { designation: "SM" });
+    expect(moved.designation).toBe("SM");
+    expect(moved.aaNumber).toMatch(/^AAI\d{8}$/);
+    const record = await accreditation.currentMemberAccreditation(admin, target.memberId);
+    expect(record?.classification).toBe("IST");
+    expect(record?.aaNumber).toBe(moved.aaNumber);
+    expect(record?.originalAccreditationDate).toBe("2025-09-01");
+  });
+
+  it("corrects the original date and keeps the current number after a renewal", async () => {
+    const current = await accreditation.currentMemberAccreditation(admin, sellerMemberId);
+    expect(current).not.toBeNull();
+    const corrected = await accreditation.correctAccreditationDate(admin, current!.id, {
+      correctedDate: "2025-08-15",
+      expectedOriginalDate: current!.originalAccreditationDate ?? undefined,
+      reason: "F2 date correction",
+    });
+    expect(corrected.originalAccreditationDate).toBe("2025-08-15");
+    expect(corrected.aaNumber).toBe(current!.aaNumber);
   });
 
   it("rejects a member ID number that is invalid for its selected type", async () => {

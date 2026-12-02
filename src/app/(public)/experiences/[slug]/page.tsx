@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
+import { notFound } from "next/navigation";
 import { ExperienceDetailPage } from "@/panels/public/pages/experience-detail-page";
+import { getPublishedExperience } from "@/server/services/content-admin";
 import "@/panels/public/experience/exp-hero.css";
 import "@/panels/public/experience/exp-overview.css";
 
@@ -12,6 +15,9 @@ export const metadata: Metadata = {
 export const instant = false;
 
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
+  await connection();
   const { slug } = await params;
+  // Unknown and unpublished addresses are real 404s, not friendly 200 pages (QA-002).
+  if (!(await getPublishedExperience(slug))) notFound();
   return <ExperienceDetailPage slug={slug} />;
 }

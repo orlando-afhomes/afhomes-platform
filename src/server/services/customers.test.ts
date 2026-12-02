@@ -39,7 +39,7 @@ describe.skipIf(!up)("customer applications and record access (emulators)", () =
     displayName: "",
     firstName: "Test",
     middleName: "",
-    lastName: `Customer${n}`,
+    lastName: `Customer${String.fromCharCode(65 + (n % 26))}`,
     suffix: "",
     gender: "Male",
     civilStatus: "Single",
@@ -122,6 +122,21 @@ describe.skipIf(!up)("customer applications and record access (emulators)", () =
     expect(submitted.customerNumber).toMatch(/^\d{4}-\d{4}$/);
     const approved = await customers.approveCustomer(admin, draft.id);
     expect(approved.status).toBe("approved");
+  }, 60_000);
+
+  it("flags self-approval when the approver also submitted the customer", async () => {
+    const members = await network.listMembers(admin);
+    const seller = members.find((member) => member.designation === "SM")!;
+    const draft = await customers.createCustomerDraft(admin, draftInput(5, seller.id) as never);
+    createdCustomerIds.push(draft.id);
+    const fields = await fullInput();
+    await customers.submitCustomer(admin, draft.id, { ...draftInput(5, seller.id), ...fields } as never);
+    await customers.approveCustomer(admin, draft.id);
+    const rows = await db.dbRead<{ auditEvents: Array<{ details: Record<string, unknown> | null }> }>(
+      `query($id: String!) { auditEvents(where: { entityId: { eq: $id }, action: { eq: "CUSTOMER_APPROVED" } }) { details } }`,
+      { id: draft.id },
+    );
+    expect(String(rows.auditEvents[0]?.details?.reason ?? "")).toContain("Self-approved");
   }, 60_000);
 
   it("refuses a manual Customer ID already in use", async () => {

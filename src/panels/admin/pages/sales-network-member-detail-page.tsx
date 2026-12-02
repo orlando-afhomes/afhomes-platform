@@ -43,6 +43,7 @@ import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
 import { AccreditationEligibilityTag } from "../components/accreditation-status";
 import { AccreditationRenewAction } from "../components/accreditation-renew-action";
+import { AccreditationDateCorrectionAction } from "../components/accreditation-date-correction-action";
 import { DesignationBadge } from "@/shared/components/business/designation-badge";
 import { GenealogyTree } from "./sales-network-genealogy-page";
 import { humanize } from "@/shared/lib/humanize";
@@ -363,7 +364,10 @@ export function SalesNetworkMemberDetailPage() {
                 <InfoItem term="Approved Expiry">{formatDate(currentAccreditation?.expiryDate)}</InfoItem>
                 {reminder ? <InfoItem term="Renewal Reminder">{ACCREDITATION_REMINDER_LABELS[reminder]}</InfoItem> : null}
               </InfoGrid>
-              <AccreditationRenewAction record={currentAccreditation} memberName={member.displayName} canRenew={canRenew} />
+              <div className="tw:mt-4 tw:flex tw:flex-wrap tw:items-center tw:gap-3">
+                <AccreditationRenewAction record={currentAccreditation} memberName={member.displayName} canRenew={canRenew} />
+                <AccreditationDateCorrectionAction record={currentAccreditation} canCorrect={canRenew} />
+              </div>
               {ambiguousAccreditation ? (
                 <p role="note" className="tw:mt-4 tw:text-sm tw:text-muted-foreground">
                   Multiple accreditation records share the latest date; status cannot be resolved automatically.

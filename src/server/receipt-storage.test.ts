@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { attachPaymentEvidence, attachStaffAvatar, deleteStaffAvatar, downloadPaymentEvidence, downloadStaffAvatar, mergeStaffProfile } from "./storage";
+import { attachCustomerIdentityImage, attachPaymentEvidence, attachStaffAvatar, deleteCustomerIdentityFile, deleteStaffAvatar, downloadCustomerIdentityImage, downloadPaymentEvidence, downloadStaffAvatar, mergeStaffProfile } from "./storage";
 
 const mocks = vi.hoisted(() => ({ read: vi.fn(), transact: vi.fn(), firebaseFile: vi.fn() }));
 vi.mock("@/server/db", () => ({ dbRead: mocks.read }));
@@ -164,5 +164,66 @@ describe("private staff avatar storage", () => {
     const profile = { avatarFile: { fileId: "missing", storagePath: "staff/s1/avatar/missing.png", storageProvider: "supabase" } };
     fetchStorage.mockResolvedValue(Response.json({ statusCode: "404", error: "not_found" }, { status: 400 }));
     await expect(downloadStaffAvatar("s1", profile, "missing")).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("private customer identity storage", () => {
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=", "base64");
+  const identityBucket = "afhomes-staging-customer-ids";
+
+  it("stores a staging ID image in its own private bucket and keeps it readable and removable", async () => {
+    fetchStorage.mockImplementation(async () => new Response(png));
+    const uploaded = await attachCustomerIdentityImage(actor, "c1", null, png, "id.png");
+    const path = `customers/c1/identity/${uploaded.fileId}.png`;
+    expect(fetchStorage).toHaveBeenCalledWith(`${storage}/${identityBucket}/${path}`, expect.objectContaining({ method: "POST" }));
+    const headers = new Headers(fetchStorage.mock.calls[0][1]?.headers);
+    expect(headers.get("apikey")).toBe("sb_secret_test");
+    expect(headers.get("content-type")).toBe("image/png");
+    const profile = mocks.transact.mock.calls[0][1].variables.profile;
+    expect(profile.identityFile).toMatchObject({ storageProvider: "supabase", storagePath: path });
+    expect(uploaded).not.toHaveProperty("storageProvider");
+    expect(uploaded).not.toHaveProperty("storagePath");
+    expect((await downloadCustomerIdentityImage("c1", profile, uploaded.fileId)).bytes).toEqual(png);
+    expect(fetchStorage).toHaveBeenLastCalledWith(`${storage}/authenticated/${identityBucket}/${path}`, expect.objectContaining({ method: "GET" }));
+    await deleteCustomerIdentityFile(profile);
+    expect(fetchStorage).toHaveBeenLastCalledWith(`${storage}/${identityBucket}`, expect.objectContaining({
+      method: "DELETE",
+      body: JSON.stringify({ prefixes: [path] }),
+    }));
+    expect(mocks.firebaseFile).not.toHaveBeenCalled();
+  });
+
+  it("still reads and removes an older Firebase ID image in staging", async () => {
+    const path = "customers/c1/identity/legacy.png";
+    const profile = { identityFile: { fileId: "legacy", storagePath: path } };
+    const remove = vi.fn().mockResolvedValue(undefined);
+    mocks.firebaseFile.mockReturnValue({ download: async () => [png], delete: remove });
+    expect((await downloadCustomerIdentityImage("c1", profile, "legacy")).bytes).toEqual(png);
+    await deleteCustomerIdentityFile(profile);
+    expect(mocks.firebaseFile).toHaveBeenCalledWith(path);
+    expect(remove).toHaveBeenCalledOnce();
+    expect(fetchStorage).not.toHaveBeenCalled();
+  });
+
+  it("continues to write to Firebase outside staging", async () => {
+    vi.stubEnv("FIREBASE_PROJECT_ID", "afhomes-production");
+    const save = vi.fn();
+    mocks.firebaseFile.mockReturnValue({ save });
+    await attachCustomerIdentityImage(actor, "c1", null, png, "id.png");
+    expect(save).toHaveBeenCalledWith(png, expect.objectContaining({ contentType: "image/png" }));
+    expect(mocks.transact.mock.calls[0][1].variables.profile.identityFile).not.toHaveProperty("storageProvider");
+    expect(fetchStorage).not.toHaveBeenCalled();
+  });
+
+  it("refuses to save metadata when Supabase rejects the ID image", async () => {
+    fetchStorage.mockResolvedValue(new Response("denied", { status: 403 }));
+    await expect(attachCustomerIdentityImage(actor, "c1", null, png, "id.png")).rejects.toMatchObject({ code: "identity_storage_unavailable" });
+    expect(mocks.transact).not.toHaveBeenCalled();
+  });
+
+  it("reports a missing Supabase ID image as not found", async () => {
+    const profile = { identityFile: { fileId: "missing", storagePath: "customers/c1/identity/missing.png", storageProvider: "supabase" } };
+    fetchStorage.mockResolvedValue(Response.json({ statusCode: "404", error: "not_found" }, { status: 400 }));
+    await expect(downloadCustomerIdentityImage("c1", profile, "missing")).rejects.toMatchObject({ status: 404 });
   });
 });

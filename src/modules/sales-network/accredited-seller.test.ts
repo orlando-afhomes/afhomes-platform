@@ -13,8 +13,6 @@ function validSeller(overrides: Partial<CreateAccreditedSellerInput> = {}): Crea
     mobileNumber: "09170000001",
     dateOfBirth: "1990-01-01",
     email: "faye.seller@example.com",
-    tempPassword: "Tmp-123456789012",
-    confirmPassword: "Tmp-123456789012",
     profilePhotoName: null,
     street: "1 Test Street",
     province: "Laguna",

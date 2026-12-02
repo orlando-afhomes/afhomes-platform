@@ -270,7 +270,7 @@ export function RegistrationApplicationsPage({ embedded = false }: { embedded?: 
       <FormDialog
         open={action?.kind === "approve"}
         title="Approve This Application?"
-        description={`This creates the Outsourced Seller record under ${target?.sponsorLabel ?? "the sponsor"} and issues the accreditation number. The seller cannot sign in until an Administrator sets a temporary password.`}
+        description={`This creates the Outsourced Seller record under ${target?.sponsorLabel ?? "the sponsor"} and issues the accreditation number. The seller sets their own password through the reset email; no temporary password is created.`}
         submitText="Approve and Issue Accreditation Number"
         submitVariant="success"
         pending={review.approve.isPending}

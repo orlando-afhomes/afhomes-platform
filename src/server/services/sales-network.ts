@@ -6,10 +6,11 @@ import { getGrantedModuleIds } from "@/modules/identity/permissions";
 import { getDescendantIds, getUplineSummaries, getVisibleMemberIds } from "@/modules/identity/record-scope";
 import type { Actor } from "@/server/auth/actor";
 import type { AccreditationRecord } from "@/modules/accreditation/types";
-import { getCurrentAccreditationRecord, resolveEffectiveAccreditationEligibility, resolveAaNumber } from "@/modules/accreditation/eligibility";
+import { getCurrentAccreditationRecord, hasAmbiguousAccreditation, resolveEffectiveAccreditationEligibility, resolveAaNumber } from "@/modules/accreditation/eligibility";
 import { manilaToday, parseManilaDateOnly } from "@/modules/accreditation/dates";
 import { calculateApprovedExpiry, validateAccreditedSellerFields } from "@/modules/sales-network/accredited-seller";
 import { allocateSharedAaNumber, toAaYearMonth } from "@/modules/accreditation/issuance";
+import { validateExistingAaIdentifier } from "@/modules/accreditation/identifiers";
 import type { OrgMember } from "@/modules/organization/types";
 import type {
   AccreditedSellerResult,
@@ -24,7 +25,7 @@ import { findOpenVacancy, vacancyStartDate, type SeatVacancy } from "@/modules/s
 import { getDirectChildren, isValidParentEdge, validateSalesParent } from "@/modules/sales-network/genealogy";
 import { designationLabel } from "@/modules/sales-network/display";
 import { salesRoleForDesignation } from "@/modules/sales-network/sales-role";
-import { AUDIT_ACTIONS } from "@/modules/audit/types";
+import { AUDIT_ACTIONS, BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import { allowedValues } from "@/modules/settings/lists";
 import { normalizeTin } from "@/shared/utils/input-sanitizers";
 import { validateGovIdNumber } from "@/shared/forms/validation/identification";
@@ -41,6 +42,7 @@ import { assertCanChangeSalesAccountRole } from "@/server/services/organization"
 import { loadReferenceEntries } from "@/server/repositories/content";
 import { dbRead, listAll, uniqueViolation } from "@/server/db";
 import { conflict, invalid, newId, notFound, nowIso, transact, type AuditSpec } from "@/server/services/common";
+import { eligibleForReferralCode, newReferralCode } from "@/server/services/referral-code";
 
 const MODULE = "sales-network" as const;
 
@@ -182,6 +184,7 @@ export async function createMember(actor: Actor, input: CreateSalesNetworkMember
   if (input.designation !== "SVD" && !parent) throw invalid("Parent member does not exist.");
   if (parent) assertParent(actor, input.designation, parent, members, accreditations);
   const branchId = input.designation === "SVD" ? input.branchId?.trim() || newBranchId() : parent!.branchId;
+  const referralCode = eligibleForReferralCode(input.designation) ? newReferralCode(members.map((item) => item.referralCode)) : null;
   const member: OrgMember = {
     id: newId(),
     displayName,
@@ -192,7 +195,7 @@ export async function createMember(actor: Actor, input: CreateSalesNetworkMember
     departmentId: null,
     accountId: input.accountId ?? null,
     teamName: input.designation === "SVD" ? input.teamName?.trim() || null : null,
-    referralCode: null,
+    referralCode,
     aaNumber: input.aaNumber ?? null,
     mockAccreditationEligible: input.mockAccreditationEligible ?? true,
     parentHistory: [createHistoryEntry(actor, parent?.id ?? null, branchId)],
@@ -207,6 +210,9 @@ export async function createMember(actor: Actor, input: CreateSalesNetworkMember
   const fieldParts = ["member: member_insert(data: $d)"];
   const variables: Record<string, unknown> = { d: { id: member.id, ...columns, details } };
   const audits: AuditSpec[] = [audit("MEMBER_CREATED", "member", member.id, { newValue: member.designation }, member.accountId ? [member.accountId] : undefined)];
+  if (referralCode) {
+    audits.push({ action: BUSINESS_AUDIT_ACTIONS.REFERRAL_CODE_ISSUED, entityType: "member", entityId: member.id, details: { module: MODULE, newValue: "issued" } });
+  }
   if (member.accountId && salesRole) {
     // Link and role change commit with the member in one transaction, so neither can exist without the other.
     definitionParts.push("$accountId: UUID!", "$memberId: UUID!", "$role: RoleAssignment_Data!");
@@ -354,6 +360,17 @@ export async function transferMember(actor: Actor, id: string, newParentId: stri
   const [members, accreditations] = await Promise.all([loadMembers(), loadAccreditations()]);
   const member = visibleMember(actor, members, id);
   const newDesignation = options?.designation ?? member.designation;
+  const memberAccreditations = accreditations.filter((item) => item.memberId === id);
+  if (hasAmbiguousAccreditation(memberAccreditations)) {
+    throw conflict("accreditation_ambiguous", "The current accreditation is ambiguous. Resolve it before changing the seller's class.");
+  }
+  const currentAccreditation = getCurrentAccreditationRecord(memberAccreditations);
+  const targetClassification = newDesignation === "OST" ? "OST" : "IST";
+  const conversion = currentAccreditation && currentAccreditation.classification !== targetClassification ? currentAccreditation : null;
+  const conversionParts = conversion ? validateExistingAaIdentifier(conversion.aaNumber) : null;
+  if (conversion && !conversionParts?.ok) {
+    throw conflict("accreditation_number_invalid", "The current accreditation number cannot be converted. Review the accreditation record first.");
+  }
   if (member.designation === "SVD" && newDesignation === "SVD") throw invalid("A Sales Vice Director at the top of a team cannot be transferred.");
   if (newDesignation === "SVD" && newParentId !== null) throw invalid("A Sales Vice Director cannot have a parent.");
   if (member.parentId === newParentId && newDesignation === member.designation) throw invalid("Member already belongs to the selected parent.");
@@ -388,6 +405,22 @@ export async function transferMember(actor: Actor, id: string, newParentId: stri
       parentHistory: [...(item.parentHistory ?? []), entry],
     };
   });
+  let convertedAa: { aaNumber: string; sequence: number; reusesReservation: boolean } | null = null;
+  if (conversion && conversionParts?.ok) {
+    const targetPrefix: "AAI" | "AAO" = targetClassification === "IST" ? "AAI" : "AAO";
+    const { yymm, sequence } = conversionParts.parts;
+    const preferred = `${targetPrefix}${yymm}${sequence}`;
+    const reserved = await loadReservedNumbers();
+    convertedAa = reserved.has(preferred)
+      ? { ...allocateSharedAaNumber(targetPrefix, yymm, reserved), reusesReservation: false }
+      : { aaNumber: preferred, sequence: Number(sequence), reusesReservation: true };
+    moved[0].aaNumber = convertedAa.aaNumber;
+  }
+  const referralCode = eligibleForReferralCode(newDesignation) && !member.referralCode
+    ? newReferralCode(members.map((item) => item.referralCode))
+    : null;
+  if (referralCode) moved[0].referralCode = referralCode;
+
   const definitions: string[] = ["$rootId: UUID!", "$rootVersion: Int!", "$root: Member_Data!"];
   const fields: string[] = ["rootUpdate: member_updateMany(where: { id: { eq: $rootId }, rowVersion: { eq: $rootVersion } }, data: $root)"];
   const variables: Record<string, unknown> = {
@@ -412,8 +445,61 @@ export async function transferMember(actor: Actor, id: string, newParentId: stri
     variables.oldRole = { userId: roleChange.accountId, role: roleChange.oldRole, status: "inactive" };
     variables.newRole = { userId: roleChange.accountId, role: roleChange.newRole, status: "active" };
   }
+  if (conversion && convertedAa && conversionParts?.ok) {
+    const today = manilaToday();
+    const { yymm } = conversionParts.parts;
+    definitions.push(
+      "$accId: UUID!", "$acc: Accreditation_Data!", "$convertedNumber: AccreditationNumber_Data!",
+      "$oldAa: String!", "$replacedOn: Date!", "$convertedNumberValue: String!",
+    );
+    fields.push(
+      "accreditation: accreditation_update(id: $accId, data: $acc)",
+      "convertedNumber: accreditationNumber_insert(data: $convertedNumber)",
+      "oldNumber: accreditationNumber_updateMany(where: { aaNumber: { eq: $oldAa } }, data: { replacedOn: $replacedOn })",
+    );
+    // The AA sequence is shared across AAI and AAO, so a prefix swap keeps the same
+    // reservation row (unique by month and sequence) and moves it to the new number.
+    if (convertedAa.reusesReservation) {
+      fields.push("conversionReservation: issuedNumberReservation_updateMany(where: { number: { eq: $oldAa } }, data: { number: $convertedNumberValue })");
+    } else {
+      definitions.push("$conversionReservation: IssuedNumberReservation_Data!");
+      fields.push("conversionReservation: issuedNumberReservation_insert(data: $conversionReservation)");
+      variables.conversionReservation = { numberType: "AA", number: convertedAa.aaNumber, month: yymm, sequence: convertedAa.sequence };
+    }
+    variables.convertedNumberValue = convertedAa.aaNumber;
+    variables.accId = conversion.id;
+    variables.acc = {
+      classification: targetClassification,
+      aaNumber: convertedAa.aaNumber,
+      history: [
+        ...(conversion.history ?? []),
+        {
+          operation: "identifier_changed",
+          previousValue: conversion.aaNumber,
+          newValue: convertedAa.aaNumber,
+          reason: `Converted to ${targetClassification}`,
+          actorId: actor.userId,
+          changedAt: nowIso(),
+        },
+      ],
+    };
+    variables.convertedNumber = { aaNumber: convertedAa.aaNumber, memberId: id, accreditationId: conversion.id, month: yymm, sequence: convertedAa.sequence, issuedOn: today };
+    variables.oldAa = conversion.aaNumber;
+    variables.replacedOn = today;
+  }
   fields.push(`query @redact { member(id: $rootId) @check(expr: "response.rootUpdate == 1", message: "STALE_MEMBER") { id } }`);
   const audits: AuditSpec[] = [audit("MEMBER_TRANSFERRED", "member", member.id, { previousValue: member.parentId, newValue: newParent?.id ?? null }, newParent ? [newParent.id] : undefined)];
+  if (referralCode) {
+    audits.push({ action: BUSINESS_AUDIT_ACTIONS.REFERRAL_CODE_ISSUED, entityType: "member", entityId: member.id, details: { module: MODULE, newValue: "issued" } });
+  }
+  if (conversion && convertedAa) {
+    audits.push({
+      action: "ACCREDITATION_IDENTIFIER_CHANGED",
+      entityType: "accreditation",
+      entityId: conversion.id,
+      details: { module: "accreditation", previousValue: conversion.aaNumber, newValue: convertedAa.aaNumber, reason: `Converted to ${targetClassification}` },
+    });
+  }
   if (roleChange) {
     audits.push(
       { action: AUDIT_ACTIONS.ACCOUNT_ROLE_REVOKED, entityType: "account", entityId: roleChange.accountId, details: { module: "organization", previousValue: roleChange.oldRole } },
@@ -585,6 +671,7 @@ export async function commitAccreditedSeller(actor: Actor, input: CreateAccredit
   const suffix = input.suffix?.trim() ? input.suffix.trim() : null;
   const displayName = [firstName, middleName, lastName, suffix].filter(Boolean).join(" ");
   const adminStatus = input.accreditationStatus === "accredited" ? "active" : "pending";
+  const referralCode = eligibleForReferralCode(input.designation) ? newReferralCode(members.map((item) => item.referralCode)) : null;
   const member: OrgMember = {
     id: memberId,
     displayName,
@@ -595,7 +682,7 @@ export async function commitAccreditedSeller(actor: Actor, input: CreateAccredit
     departmentId: null,
     accountId: linkAccountId,
     teamName: input.designation === "SVD" ? (input.teamName ?? "").trim() || null : null,
-    referralCode: null,
+    referralCode,
     aaNumber: null,
     mockAccreditationEligible: true,
     parentHistory: [createHistoryEntry(actor, parent?.id ?? null, branchId)],
@@ -641,7 +728,8 @@ export async function commitAccreditedSeller(actor: Actor, input: CreateAccredit
       if (createNewAccount) {
         definitionParts.unshift("$account: UserAccount_Data!");
         fieldParts.push("account: userAccount_insert(data: $account)");
-        variables.account = { id: accountId, email, displayName, status: "pending", portal: "sales", memberId, firebaseUid };
+        // Doc 02 section 4.2: a Sales Network account becomes Active when its seller record is approved.
+        variables.account = { id: accountId, email, displayName, status: "active", portal: "sales", memberId, firebaseUid };
       } else {
         definitionParts.unshift("$accountId: UUID!", "$memberId: UUID!");
         fieldParts.push("account: userAccount_update(id: $accountId, data: { memberId: $memberId })");
@@ -650,15 +738,19 @@ export async function commitAccreditedSeller(actor: Actor, input: CreateAccredit
       const salesRole = salesRoleForDesignation(input.designation);
       fieldParts.push("role: roleAssignment_upsert(data: $role)", "accreditation: accreditation_insert(data: $accreditation)", "number: accreditationNumber_insert(data: $number)", "reservation: issuedNumberReservation_insert(data: $reservation)");
       variables.role = { userId: accountId, role: salesRole, status: "active" };
+      const audits: AuditSpec[] = [
+        { action: "MEMBER_CREATED", entityType: "member", entityId: memberId, details: { module: MODULE, newValue: input.designation } },
+        { action: "ACCREDITATION_ISSUED", entityType: "accreditation", entityId: accreditationId, details: { module: "accreditation", newValue: "pending", aaNumber } },
+        { action: AUDIT_ACTIONS.ACCOUNT_ROLE_ASSIGNED, entityType: "account", entityId: accountId, details: { module: "organization", newValue: salesRole } },
+      ];
+      if (referralCode) {
+        audits.push({ action: BUSINESS_AUDIT_ACTIONS.REFERRAL_CODE_ISSUED, entityType: "member", entityId: memberId, details: { module: MODULE, newValue: "issued" } });
+      }
       await transact(actor, {
         variableDefinitions: definitionParts.join(", "),
         fields: fieldParts.join("\n"),
         variables,
-        audit: [
-          { action: "MEMBER_CREATED", entityType: "member", entityId: memberId, details: { module: MODULE, newValue: input.designation } },
-          { action: "ACCREDITATION_ISSUED", entityType: "accreditation", entityId: accreditationId, details: { module: "accreditation", newValue: "pending", aaNumber } },
-          { action: AUDIT_ACTIONS.ACCOUNT_ROLE_ASSIGNED, entityType: "account", entityId: accountId, details: { module: "organization", newValue: salesRole } },
-        ],
+        audit: audits,
       });
       return { memberId, accountId, accreditationId, aaNumber, expiryDate };
     });

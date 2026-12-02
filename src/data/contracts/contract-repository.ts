@@ -13,6 +13,15 @@ export type ContractView = Contract & {
   missingCommissionRates: { role: CommissionRole; memberName: string | null }[];
 };
 
+export type ApproveDealResult = {
+  customerApproved: boolean;
+  saleApproved: boolean;
+  vipNumberIssued: boolean;
+  nonStandardApproved: boolean;
+  finalized: boolean;
+  finalizeHeld: string[];
+};
+
 export type PrepareContractInput = {
   customerId: string;
   /** A stable request ID for an explicitly separate purchase. Retrying it reopens the same contract. */
@@ -63,6 +72,8 @@ export interface ContractRepository {
   decideCancellation(id: string, decision: "confirm" | "decline", reason: string, options?: MockAsyncOptions): Promise<ContractView>;
   /** Records the Reservation Agreement reference from the signed form; collisions are flagged, not suffixed. */
   recordSignedAgreement(id: string, options?: MockAsyncOptions): Promise<ContractView>;
+  /** One server-side Approve Deal action; the rate and cancellation checks run before any write. */
+  approveDeal(id: string, approvalReference?: string, options?: MockAsyncOptions): Promise<ApproveDealResult>;
   /** Super Admin records the written approval of a Move arrangement (owner decision 2026-11-09). */
   approveArrangement(id: string, approvalReference: string, options?: MockAsyncOptions): Promise<ContractView>;
   /** Step 1 of doc 05 §10.2: the Administrator or Super Administrator approves Non-Standard terms with the signed-approval reference. */

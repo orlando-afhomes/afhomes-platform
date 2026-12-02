@@ -96,7 +96,7 @@ type Member @table {
   parent: Member
   status: String!
   teamName: String
-  referralCode: String
+  referralCode: String @unique
   aaNumber: String
   # The day the IST signed the Commission and Clawback Addendum (doc 08 section 14.3); never for an OST.
   clawbackAddendumSignedDate: Date

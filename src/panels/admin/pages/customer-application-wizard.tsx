@@ -5,7 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowLeft, ArrowRight, ArrowLeftRight, Banknote, CalendarClock, CircleCheck, CreditCard, FileText, FileUp, Handshake, Landmark, Layers, Pencil, Receipt, Save, ShieldCheck, Smartphone, TriangleAlert, UserRound, WalletCards, X, type LucideIcon } from "lucide-react";
-import { CustomerValidationError } from "@/data/contracts/customer-repository";
+import { CustomerImageUploadError, CustomerValidationError } from "@/data/contracts/customer-repository";
 import { useAccreditations, useCreateCustomerDraft, useCustomers, useMembers } from "@/data/queries";
 import type { Customer } from "@/modules/customers/types";
 import { useCorrectCustomer, useOperation, usePaymentSchemes, useRegisterCustomer, useUpdateCustomerDraft, useVipProducts } from "@/data/business-queries";
@@ -501,6 +501,16 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
       else router.push(`/admin/customers/${saved.id}`);
     } catch (failure) {
       exit.dismiss();
+      if (failure instanceof CustomerImageUploadError) {
+        // The draft exists on the server; continue from it so a retry cannot create a second draft.
+        linkPreparedApplication(applicationKey, failure.customerId, applicationPrintInput());
+        notify.warning("Draft saved; image not uploaded.", failure.message.replace(/^The draft was saved, but its ID image could not be uploaded:\s*/, ""));
+        if (!existing) {
+          if (leave) leave();
+          else router.replace(`/admin/customers/${failure.customerId}/edit`);
+        }
+        return;
+      }
       const handled = handleAttributionFailure(failure);
       if (failure instanceof CustomerValidationError && !handled) {
         // Save Draft returns the same field errors as Submit: highlight them and open the first

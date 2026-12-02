@@ -36,8 +36,6 @@ import {
   PhilippineMobileField,
   PhilippineLandlineField,
   EmailField,
-  PasswordField,
-  ConfirmPasswordField,
   TinField,
   TextField,
   SelectField,
@@ -53,8 +51,6 @@ import {
   validateSuffix,
   validateMobileNumber,
   validateEmailAddress,
-  validatePassword,
-  validateConfirmPassword,
   validateStreet,
   validateProvince,
   validateCity,
@@ -84,6 +80,7 @@ import {
   useCreateAccreditedSeller,
   useEligibleSalesNetworkParents,
   useMembers,
+  useRequestPasswordReset,
   useStaff,
 } from "@/data/queries";
 
@@ -114,6 +111,7 @@ export function AccreditedSellerDialog({
 }) {
   const { identity } = useDevIdentity();
   const createSeller = useCreateAccreditedSeller();
+  const requestPasswordReset = useRequestPasswordReset();
   const staffQuery = useStaff();
   const accountsQuery = useAccounts();
   const membersQuery = useMembers();
@@ -133,8 +131,6 @@ export function AccreditedSellerDialog({
   const [mobileNumber, setMobileNumber] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [email, setEmail] = useState("");
-  const [tempPassword, setTempPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
   const [profilePhotoName, setProfilePhotoName] = useState<string | null>(null);
   const [profilePhotoUrl, setProfilePhotoUrl] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
@@ -256,8 +252,6 @@ export function AccreditedSellerDialog({
     mobileNumber: normalizePhilippineMobile(mobileNumber),
     dateOfBirth,
     email: email.trim(),
-    tempPassword,
-    confirmPassword,
     profilePhotoName,
     profilePhotoUrl: profilePhotoUrl,
     street,
@@ -298,8 +292,6 @@ export function AccreditedSellerDialog({
     mobile: orUndefined(validateMobileNumber(mobileNumber)),
     dateOfBirth: orUndefined(validatePastDate(dateOfBirth, "Birth date", "Birth date cannot be future.")),
     email: orUndefined(validateEmailAddress(email)),
-    tempPassword: sellerIdentity === "new" ? orUndefined(validatePassword(tempPassword)) : undefined,
-    confirmPassword: sellerIdentity === "new" && !validatePassword(tempPassword) ? orUndefined(validateConfirmPassword(tempPassword, confirmPassword)) : undefined,
     street: orUndefined(validateStreet(street)),
     province: orUndefined(validateProvince(province)),
     city: orUndefined(validateCity(city)),
@@ -329,7 +321,7 @@ export function AccreditedSellerDialog({
     approvedStart: orUndefined(validateDateString(approvedStart, "Start date")),
   };
   const stepOf: Record<string, number> = {
-    existingAccount: 0, firstName: 0, middleName: 0, lastName: 0, suffix: 0, mobile: 0, dateOfBirth: 0, email: 0, tempPassword: 0, confirmPassword: 0,
+    existingAccount: 0, firstName: 0, middleName: 0, lastName: 0, suffix: 0, mobile: 0, dateOfBirth: 0, email: 0,
     street: 1, province: 1, city: 1, barangay: 1, postalCode: 1, telephone: 1, facebook: 1, tin: 1, businessEmployer: 1, businessAddress: 1, jobPosition: 1,
     position: 2, sponsor: 2, teamName: 2, cardApplicationDate: 2, programCategory: 2, vipCardLevel: 2, gender: 2, civilStatus: 2, governmentIdType: 2, governmentIdNumber: 2,
     accreditationStatus: 3, approvedStart: 3,
@@ -385,9 +377,18 @@ export function AccreditedSellerDialog({
     const payload = buildPayload();
     setSubmitting(true);
     try {
-      // Temporary passwords are validated locally and inside the repository
-      // but never persisted, logged, or included in query keys or summaries.
       const result = await createSeller.mutateAsync(payload);
+      // Doc 01 section 6.2.1: no password is generated, shown or stored. The seller sets
+      // their own through the reset email, so send it as part of creation.
+      let signInEmail = "";
+      if (payload.sellerIdentity === "new" && result.accountId) {
+        try {
+          await requestPasswordReset.mutateAsync(result.accountId);
+          signInEmail = ` A sign-in email was sent to ${payload.email}.`;
+        } catch {
+          signInEmail = " Send the sign-in email from Staff & Access.";
+        }
+      }
       setConfirmCreate(false);
       onClose();
       // Navigate by official AA number so the detail URL shows the seller ID.
@@ -397,8 +398,8 @@ export function AccreditedSellerDialog({
         {
           description:
             payload.accreditationStatus === "accredited"
-              ? `Issued ${result.aaNumber}, valid until ${result.expiryDate}.`
-              : `Reserved ${result.aaNumber}; accreditation stays Pending.`,
+              ? `Issued ${result.aaNumber}, valid until ${result.expiryDate}.${signInEmail}`
+              : `Reserved ${result.aaNumber}; accreditation stays Pending.${signInEmail}`,
         },
       );
     } catch (err) {
@@ -488,15 +489,12 @@ export function AccreditedSellerDialog({
                 </FormGrid>
               </FormSection>
 
-              <FormSection title="Credentials">
-                {sellerIdentity === "new" ? (
-                  <FormGrid>
-                    <PasswordField id="temp-password" label="Temporary Password" required value={tempPassword} onChange={setTempPassword} hint="Minimum 12 characters." error={visible("tempPassword")} />
-                    <ConfirmPasswordField id="confirm-password" label="Confirm Password" required value={confirmPassword} onChange={setConfirmPassword} error={visible("confirmPassword")} />
-                  </FormGrid>
-                ) : (
-                  <p className="tw:text-sm tw:text-muted-foreground">Existing credentials remain unchanged.</p>
-                )}
+              <FormSection title="Sign-in">
+                <p className="tw:text-sm tw:text-muted-foreground">
+                  {sellerIdentity === "new"
+                    ? "No password is set here. The new seller receives a password-reset email after creation and sets their own password."
+                    : "Existing credentials remain unchanged."}
+                </p>
               </FormSection>
             </div>
           ) : null}

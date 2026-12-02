@@ -1,15 +1,13 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { PUBLIC_EXPERIENCES, PUBLIC_OFFERS, PUBLIC_VIP_PRODUCTS } from "@/data/public-content";
+import { useRepositories } from "@/data/queries";
+import { PUBLIC_VIP_PRODUCTS } from "@/data/public-content";
 
-/** Public reads use the confirmed catalog snapshot; no staff records or repositories. */
+/** Published Experiences come from the server; the catalog snapshot stays local. */
 export function usePublicExperiences() {
-  return useQuery({ queryKey: ["public-experiences"], queryFn: async () => PUBLIC_EXPERIENCES });
-}
-
-export function usePublicOffers() {
-  return useQuery({ queryKey: ["public-offers"], queryFn: async () => PUBLIC_OFFERS });
+  const { experiences } = useRepositories();
+  return useQuery({ queryKey: ["public-experiences"], queryFn: ({ signal }) => experiences.listPublic({ signal }) });
 }
 
 export function usePublicVipProducts() {

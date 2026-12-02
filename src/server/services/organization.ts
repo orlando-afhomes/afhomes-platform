@@ -2,6 +2,7 @@ import "server-only";
 import { getAuth } from "firebase-admin/auth";
 import { ApiError } from "@/server/api/errors";
 import { AUDIT_ACTIONS } from "@/modules/audit/types";
+import { selfApprovalNote } from "@/modules/audit/self-approval";
 import { ACCOUNT_STATUS_TRANSITIONS, ACCOUNT_DELETE_DISABLED, type Account, type AccountActionPolicy, type AccountPolicies, type AccountStatus, type LinkedAccountSummary } from "@/modules/accounts/types";
 import { getGrantedModuleIds, SYSTEM_ROLES } from "@/modules/identity/permissions";
 import type { DevRole } from "@/modules/identity/types";
@@ -708,12 +709,12 @@ export async function updateLinkedAccountStatus(actor: Actor, staffId: string, s
   if (!ACCOUNT_STATUS_TRANSITIONS[account.status].includes(status)) throw conflict("invalid_transition", `Invalid status transition from ${account.status} to ${status}.`);
   const accounts = await loadAccounts();
   assertKeepsActiveSuperAdmin(accounts, account.id, { roleIds: account.roleIds, status });
-  const selfApproved = account.status === "pending" && status === "active" && account.createdBy === actor.userId;
+  const selfNote = account.status === "pending" && status === "active" ? selfApprovalNote(account.createdBy, actor.userId, "requested this account") : undefined;
   await transact(actor, {
     variableDefinitions: "$id: UUID!, $status: String!, $event: AccountStatusEvent_Data!",
     fields: ["account: userAccount_update(id: $id, data: { status: $status })", "event: accountStatusEvent_insert(data: $event)"].join("\n"),
-    variables: { id: account.id, status, event: { accountId: account.id, actorId: actor.userId, previousStatus: account.status, newStatus: status, reason: selfApproved ? "Self-approved: the approver also requested this account." : undefined } },
-    audit: [{ action: AUDIT_ACTIONS.ACCOUNT_STATUS_CHANGED, entityType: "account", entityId: account.id, details: { module: "organization", previousValue: account.status, newValue: status, ...(selfApproved ? { reason: "Self-approved" } : {}) } }],
+    variables: { id: account.id, status, event: { accountId: account.id, actorId: actor.userId, previousStatus: account.status, newStatus: status, reason: selfNote } },
+    audit: [{ action: AUDIT_ACTIONS.ACCOUNT_STATUS_CHANGED, entityType: "account", entityId: account.id, details: { module: "organization", previousValue: account.status, newValue: status, ...(selfNote ? { reason: selfNote } : {}) } }],
   });
   return linkedSummary(actor, staff, { ...account, status });
 }
@@ -863,12 +864,12 @@ export async function updateAccountStatus(actor: Actor, id: string, status: Acco
   if (status === "active" && !canActivateAccounts(actor)) throw new ApiError(403, "forbidden", "Only an Administrator or Super Administrator can activate or reactivate accounts.");
   const accounts = await loadAccounts();
   assertKeepsActiveSuperAdmin(accounts, id, { roleIds: account.roleIds, status });
-  const selfApproved = account.status === "pending" && status === "active" && account.createdBy === actor.userId;
+  const selfNote = account.status === "pending" && status === "active" ? selfApprovalNote(account.createdBy, actor.userId, "requested this account") : undefined;
   await transact(actor, {
     variableDefinitions: "$id: UUID!, $status: String!, $event: AccountStatusEvent_Data!",
     fields: ["account: userAccount_update(id: $id, data: { status: $status })", "event: accountStatusEvent_insert(data: $event)"].join("\n"),
-    variables: { id, status, event: { accountId: id, actorId: actor.userId, previousStatus: account.status, newStatus: status, reason: selfApproved ? "Self-approved: the approver also requested this account." : undefined } },
-    audit: [{ action: AUDIT_ACTIONS.ACCOUNT_STATUS_CHANGED, entityType: "account", entityId: id, details: { module: "organization", previousValue: account.status, newValue: status, ...(selfApproved ? { reason: "Self-approved" } : {}) } }],
+    variables: { id, status, event: { accountId: id, actorId: actor.userId, previousStatus: account.status, newStatus: status, reason: selfNote } },
+    audit: [{ action: AUDIT_ACTIONS.ACCOUNT_STATUS_CHANGED, entityType: "account", entityId: id, details: { module: "organization", previousValue: account.status, newValue: status, ...(selfNote ? { reason: selfNote } : {}) } }],
   });
   return { ...account, status };
 }

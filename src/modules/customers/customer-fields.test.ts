@@ -67,6 +67,26 @@ describe("computeAge", () => {
   });
 });
 
+describe("customer submit format checks", () => {
+  it("rejects a mobile outside 09XXXXXXXXX and a future birth date", () => {
+    expect(validateCustomerForSubmit(validInput({ mobileNumber: "08171234567" }), [], undefined, false)).toMatchObject({ mobileNumber: "Mobile number required." });
+    expect(validateCustomerForSubmit(validInput({ mobileNumber: "0917123" }), [], undefined, false)).toMatchObject({ mobileNumber: "Mobile number required." });
+    expect(validateCustomerForSubmit(validInput({ dateOfBirth: "2030-01-01" }), [], undefined, false)).toMatchObject({ dateOfBirth: "Enter a valid date of birth." });
+  });
+
+  it("rejects digits in names and a city outside the selected province", () => {
+    expect(validateCustomerForSubmit(validInput({ firstName: "B0b123" }), [], undefined, false)).toMatchObject({ firstName: "First name required, letters only." });
+    expect(validateCustomerForSubmit(validInput({ address: { street: "", province: "Laguna", city: "Makati", barangay: "Poblacion", postalCode: "" } }), [], undefined, false)).toMatchObject({ address: "Select a city or municipality inside the selected province." });
+  });
+
+  it("keeps accented and punctuated names and a valid city/province pair", () => {
+    expect(validateCustomerForSubmit(validInput({ firstName: "José", lastName: "O'Neil-Santos" }), [], undefined, false)).toEqual({});
+    expect(validateCustomerForSubmit(validInput(), [], undefined, false)).toEqual({});
+    // Older records and imports use the short city name.
+    expect(validateCustomerForSubmit(validInput({ address: { street: "", province: "Laguna", city: "Calamba", barangay: "Banlic", postalCode: "4027" } }), [], undefined, false)).toEqual({});
+  });
+});
+
 describe("customer landline and TIN format checks", () => {
   it("passes when landline and TIN are empty or omitted", () => {
     expect(validateCustomerForSubmit(validInput(), [], undefined, false)).toEqual({});

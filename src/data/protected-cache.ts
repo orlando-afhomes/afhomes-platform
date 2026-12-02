@@ -2,7 +2,7 @@ import type { QueryClient, Query } from "@tanstack/react-query";
 import { queryKeys } from "./query-keys";
 
 /** Only these allowlisted projections are independent of staff authority. */
-const PUBLIC_CONTENT = new Set(["public-experiences", "public-offers", "public-vip-products"]);
+const PUBLIC_CONTENT = new Set(["public-experiences", "public-vip-products"]);
 const isProtected = (query: Query) => !PUBLIC_CONTENT.has(String(query.queryKey[0]));
 
 /** Remove, rather than merely stale, records that may have been read under broader authority. */

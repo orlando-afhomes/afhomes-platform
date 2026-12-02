@@ -1,6 +1,7 @@
 import "server-only";
 import { ApiError } from "@/server/api/errors";
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
+import { selfApprovalNote } from "@/modules/audit/self-approval";
 import { applyCustomerInput } from "@/modules/customers/apply-input";
 import { customerAttributionErrors, pendingAttributionMemberIds } from "@/modules/customers/attribution";
 import { currentManilaYear, nextCustomerId } from "@/modules/customers/customer-number";
@@ -226,7 +227,9 @@ export async function approveCustomer(actor: Actor, id: string): Promise<Custome
   customer.approvedAt = today();
   customer.reviewReason = null;
   step(customer, actor, "approved");
-  await saveCustomer(actor, customer, ["submitted"], { action: BUSINESS_AUDIT_ACTIONS.CUSTOMER_APPROVED, details: { previousValue: "submitted", newValue: "approved" } });
+  const submittedBy = [...(customer.statusHistory ?? [])].reverse().find((entry) => entry.status === "submitted")?.actorId;
+  const selfNote = selfApprovalNote(submittedBy, actor.userId, "submitted this registration");
+  await saveCustomer(actor, customer, ["submitted"], { action: BUSINESS_AUDIT_ACTIONS.CUSTOMER_APPROVED, details: { previousValue: "submitted", newValue: "approved", ...(selfNote ? { reason: selfNote } : {}) } });
   return clientCustomer(customer);
 }
 

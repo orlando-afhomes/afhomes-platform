@@ -8,12 +8,10 @@ import {
 } from "@/modules/accreditation/dates";
 import { validatePersonName, validateMiddleName, validateSuffix } from "@/shared/forms/validation/person-name";
 import {
-  validateConfirmPassword,
   validateEmailAddress,
   validateFacebook,
   validateLandline,
   validateMobileNumber,
-  validatePassword,
 } from "@/shared/forms/validation/contact";
 import {
   validateBarangay,
@@ -100,10 +98,6 @@ export type CreateAccreditedSellerInput = {
   /** Date-only YYYY-MM-DD. */
   dateOfBirth: string;
   email: string;
-  /** New-individual path only; never persisted. */
-  tempPassword?: string;
-  /** New-individual path only; never persisted. */
-  confirmPassword?: string;
   /** Ephemeral preview file name only; no binary stored. */
   profilePhotoName?: string | null;
   /** Optional placeholder image URL; object-URL previews must never be persisted. */
@@ -187,7 +181,6 @@ export function validateAccreditedSellerFields(
     validateMobileNumber(input.mobileNumber) ??
     validatePastDate(input.dateOfBirth, "Birth date", "Birth date cannot be future.") ??
     validateEmailAddress(input.email) ??
-    validateNewAccountCredentials(input) ??
     validateStreet(input.street) ??
     validateProvince(input.province) ??
     validateCity(input.city) ??
@@ -207,11 +200,6 @@ export function validateAccreditedSellerFields(
     validateManualAa(input) ??
     validateOptionalFields(input)
   );
-}
-
-function validateNewAccountCredentials(input: CreateAccreditedSellerInput): string | null {
-  if (input.sellerIdentity !== "new") return null;
-  return validatePassword(input.tempPassword ?? "") ?? validateConfirmPassword(input.tempPassword ?? "", input.confirmPassword ?? "");
 }
 
 function validateSponsor(input: CreateAccreditedSellerInput): string | null {

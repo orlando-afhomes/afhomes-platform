@@ -18,6 +18,7 @@ import type { VipProduct } from "@/modules/vip/types";
 import { notFound } from "@/server/services/common";
 import { clientCustomer } from "@/server/services/customers";
 import { activeRoles } from "@/modules/identity/active-roles";
+import { missingCommissionRatesFor } from "@/modules/commissions/readiness";
 
 /** One page of a list, ordered by id, with the id of the last row as the cursor for the next page. */
 export function pageOf<T extends { id: string }>(rows: T[], query: { limit: number; afterId?: string }) {
@@ -42,20 +43,14 @@ async function salesByContract(): Promise<Map<string, { id: string; status: stri
 }
 
 /** The approved VIP rates still missing before the contract's number can be issued (doc 08 §9; F6). */
-function missingRatesOf(contract: { vipNumber?: string | null; status: string }, sale: { sellerMemberId: string | null; referrerMemberId: string | null } | undefined, sellerId: string | null, rateSettings: readonly CommissionRateSetting[], memberNames: Map<string, string>): ContractView["missingCommissionRates"] {
-  const missing: ContractView["missingCommissionRates"] = [];
-  if (contract.vipNumber || contract.status === "cancelled") return missing;
-  const recipients = [
-    ["DSC", sale?.sellerMemberId ?? sellerId] as const,
-    ["DRI", sale?.referrerMemberId ?? null] as const,
-  ];
-  for (const [role, memberId] of recipients) {
-    if (memberId && !rateSettings.some((item) => item.memberId === memberId && item.product === "VIP" && item.role === role)) {
-      missing.push({ role, memberName: memberNames.get(memberId) ?? null });
-    }
-  }
-  return missing;
-}
+const missingRatesOf = (
+  contract: { vipNumber?: string | null; status: string },
+  sale: { sellerMemberId: string | null; referrerMemberId: string | null } | undefined,
+  sellerId: string | null,
+  rateSettings: readonly CommissionRateSetting[],
+  memberNames: Map<string, string>,
+): ContractView["missingCommissionRates"] =>
+  missingCommissionRatesFor(contract, sale, sellerId, rateSettings, memberNames).map((item) => ({ role: item.role, memberName: item.memberName }));
 
 function contractViewOf(row: ContractViewJoin, sales: Awaited<ReturnType<typeof salesByContract>>, rateSettings: readonly CommissionRateSetting[], memberNames: Map<string, string>): ContractView {
   const contract = toContract(row);

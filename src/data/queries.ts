@@ -609,6 +609,31 @@ export function useIssuePendingAccreditation() {
   });
 }
 
+/** Correct the original accreditation date with a reason (doc 03); may reissue the current AA number. */
+export function useCorrectAccreditationDate() {
+  const repositories = useRepositories();
+  const queryClient = useQueryClient();
+  const { identity } = useDevIdentity();
+  return useMutation({
+    meta: { affectsAccess: true },
+    mutationFn: (input: { recordId: string; correctedDate: string; expectedOriginalDate?: string; reason: string }) =>
+      repositories.accreditations.correctDate(input.recordId, {
+        correctedDate: input.correctedDate,
+        expectedOriginalDate: input.expectedOriginalDate,
+        reason: input.reason,
+      }),
+    onSuccess: () => {
+      invalidateAudit(queryClient);
+      queryClient.invalidateQueries({ queryKey: ["members", identity.id] });
+      queryClient.invalidateQueries({ queryKey: ["sales-network-members", identity.id] });
+      queryClient.invalidateQueries({ queryKey: ["sales-network-member"] });
+      queryClient.invalidateQueries({ queryKey: ["accreditations", identity.id] });
+      queryClient.invalidateQueries({ queryKey: ["member-accreditations"] });
+      queryClient.invalidateQueries({ queryKey: ["accreditation-record"] });
+    },
+  });
+}
+
 /** Renew an approved seller: issues a new AA number and keeps the old one in the AA Number History (doc 03 section 5). */
 export function useRenewAccreditation() {
   const repositories = useRepositories();

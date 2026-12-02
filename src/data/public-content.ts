@@ -1,18 +1,12 @@
-import type { PublicPromoOffer } from "@/data/contracts/promo-repository";
 import { buildProducts } from "@/data/seed/catalog";
-import type { Experience } from "@/modules/experiences/types";
-import { seedExperiences } from "@/modules/experiences/sample-seed";
 import type { PublicVipProduct } from "@/modules/vip/types";
 import { seedTierLevels } from "@/modules/vip/tier-levels";
 
 /**
- * Public website content: the approved catalog snapshot and published Experiences.
- * The website has no CMS or public read API yet (deferred), so these read the same
- * confirmed seed data the clean database is built from. Promo offers are retired with
- * the mock prototype and stay empty until an authorized offers source exists.
+ * Public website content: the approved catalog snapshot. Published Experiences come
+ * from the server so publishing and archiving take effect. Promo offers were retired
+ * on 2026-11-26, so the public site has no offers source.
  */
-export const PUBLIC_EXPERIENCES: Experience[] = seedExperiences().filter((item) => item.published);
-
 export const PUBLIC_VIP_PRODUCTS: PublicVipProduct[] = (() => {
   const levels = seedTierLevels();
   return buildProducts()
@@ -34,5 +28,3 @@ export const PUBLIC_VIP_PRODUCTS: PublicVipProduct[] = (() => {
       };
     });
 })();
-
-export const PUBLIC_OFFERS: PublicPromoOffer[] = [];

@@ -22,7 +22,7 @@ import { contractColumns, loadContract, loadContractsOfCustomer, loadCustomer, l
 import { loadPaymentSchemes, loadProducts } from "@/server/repositories/catalog";
 import { conflict, invalid, newId, notFound, nowIso, today, transact, type AuditSpec } from "@/server/services/common";
 import { ApiError } from "@/server/api/errors";
-import { applyCommissionTriggerFx, commissionEffects, isVipNumberTaken, issueVipNumberFx, loadMonthVipNumbers, loadSaleCommissionState, vipIssuance } from "@/server/services/commissions";
+import { applyCommissionTriggerFx, commissionEffects, isVipNumberTaken, issueVipNumberFx, loadMonthVipNumbers, loadSaleCommissionState, releaseLateVipCommission, vipIssuance } from "@/server/services/commissions";
 import { ensureMembershipFx } from "@/server/services/membership";
 import { isFullySettled } from "@/modules/finance/rules";
 
@@ -596,7 +596,11 @@ export async function recordSignedAgreement(actor: Actor, id: string): Promise<C
 async function recordSignedAgreementOnce(actor: Actor, id: string): Promise<Contract> {
   requireOperation(actor, "contracts.approve");
   const { contract, version } = await visibleContract(actor, id);
-  if (contract.vipNumber) return contract;
+  if (contract.vipNumber) {
+    // Insurance for a number issued before its 40% milestone was written: retrying the action releases it once.
+    await releaseLateVipCommission(actor, contract.id);
+    return contract;
+  }
   if (!["submitted", "under_review", "finalized"].includes(contract.status)) throw conflict("not_submitted", "Submit the contract before recording the signed agreement.");
   const sale = await loadSaleForContract(contract.id);
   if (!sale?.sale.approval) throw conflict("sale_not_approved", "Approve the sale before recording the signed agreement.");
@@ -644,5 +648,6 @@ async function recordSignedAgreementOnce(actor: Actor, id: string): Promise<Cont
   }
   if (audits.length === 0 && contract.vipNumberIssueBlocker === previousBlocker && !extra) return contract;
   await saveContract(actor, contract, version, audits, extra);
+  if (contract.vipNumber) await releaseLateVipCommission(actor, contract.id);
   return contract;
 }

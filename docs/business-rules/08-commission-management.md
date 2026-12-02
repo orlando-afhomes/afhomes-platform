@@ -188,7 +188,7 @@ The referrer, and with it the DRI rate, may be corrected through the normal sale
 
 ### 9.4 Validation
 
-Rates must be valid numbers. A permitted range or maximum for a deviating rate has not been set by the owner (section 24); do not invent one.
+Rates must be valid numbers. **Owner decision, 2026-12-02:** a single rate may not exceed 100% (10,000 basis points); zero is valid. The same ceiling applies to a personal rate, a position rate, and a saved position rate being applied to a seller. The previous statement that no maximum had been set is superseded for this per-rate ceiling. The combined-rate policy remains open (section 24).
 
 ---
 
@@ -537,7 +537,7 @@ Decided on 2026-11-12 and removed from this list: payout frequency (monthly), th
 Still open:
 
 - ~~**Clawback Addendum signature and retroactivity.**~~ Settled 2026-11-22: the platform records the signing date per IST and offsets only clawbacks raised on or after it (see the amendment at the end).
-- **Permitted range for a deviating rate.** No maximum or aggregate cap has been set.
+- **Permitted range for a deviating rate.** The per-rate ceiling is settled at 100% (owner decision, 2026-12-02; section 9.4). The combined-rate policy and any aggregate cap remain open.
 - **Engagement reviews** (QP review AUG R18, below-target review R19, R20, OCT I12), which set engagement end dates used by section 15.5, are not yet written into the platform rules.
 - Tax withholding and statutory deductions.
 - Commission dispute procedures.

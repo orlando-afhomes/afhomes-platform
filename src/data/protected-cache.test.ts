@@ -7,10 +7,10 @@ describe("protected cache cleanup", () => {
     const client = new QueryClient();
     const privateKeys = [["business", "contracts", "dev-admin"], ["members", "dev-ost-a1"], ["accounts", "dev-super-admin"], ["audit", "dev-admin"]];
     for (const key of privateKeys) client.setQueryData(key, ["private"]);
-    for (const key of ["public-experiences", "public-offers", "public-vip-products"]) client.setQueryData([key], ["published"]);
+    for (const key of ["public-experiences", "public-vip-products"]) client.setQueryData([key], ["published"]);
     await refreshAccessAfterMutation(client);
     for (const key of privateKeys) expect(client.getQueryData(key)).toBeUndefined();
-    for (const key of ["public-experiences", "public-offers", "public-vip-products"]) expect(client.getQueryData([key])).toEqual(["published"]);
+    for (const key of ["public-experiences", "public-vip-products"]) expect(client.getQueryData([key])).toEqual(["published"]);
     client.clear();
   });
 

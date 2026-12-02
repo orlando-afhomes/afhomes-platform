@@ -128,7 +128,9 @@ Do not infer the parent from the account creator. Do not create intermediate par
 
 A new Sales Network account becomes **Active when its seller record is approved** under the two-step entry (doc 03 §9.1; owner rulings R3 and R5, 2026-11-12). An entered but unapproved seller has no login and no final AA number.
 
-Public OST applications follow the office review in doc 03 §9.2 (approve, return to fix, or reject). Do not introduce referral-code registration or automatic creator-based genealogy assignment.
+Public OST applications follow the office review in doc 03 §9.2 (approve, return to fix, or reject).
+
+**Amended 2026-12-02 (owner decision):** the sentence above that prohibited referral-code registration is superseded. Each eligible SVD, SSM or SM seller receives one opaque referral code when the seller qualifies, including after an OST becomes eligible. The applicant enters the code to identify the sponsor; the office still reviews every application and no account, AA number or genealogy link is created before approval. Codes are unique, preserved once issued, and never reassigned. Automatic creator-based genealogy assignment remains prohibited.
 
 Keep the separate Organization Management manual employee approval rule unchanged.
 
@@ -347,7 +349,7 @@ OST "X" with AA `AAO26100005` converts to SM. Remove OST genealogy, select eligi
 - IST means Internal Sales Team; OST means Outsourcing Sales Team.
 - SVD/SSM/SM are IST designations; every IST has a required designation.
 - OST may be directly attached to SVD, SSM, or SM.
-- No referral-code registration. A public OST application is reviewed by the office before any seller record exists (doc 03 §9.2).
+- Eligible SVD, SSM and SM sellers have one unique referral code (owner decision, 2026-12-02). A public OST application is still reviewed by the office before any seller record exists (doc 03 §9.2).
 - A Sales Network account activates when its seller record is approved (doc 03 §9.1).
 - Changes to approved sellers (transfers, conversions, designation changes) are made by the Administrator or the Super Administrator.
 - Sellers view only; SVD, SSM and SM see their own and their team's customers, sales and pay; OST sees only their own.

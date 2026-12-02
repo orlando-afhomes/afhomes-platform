@@ -4,7 +4,7 @@ import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import type { ApplyVipPositionRateInput, Commission, CommissionClawback, CommissionClawbackTrigger, CommissionPayoutList, CommissionProduct, CommissionRateSetting, CommissionStage, FrozenCommissionRate, VipPositionRate } from "@/modules/commissions/types";
 import { PAYOUT_METHODS } from "@/modules/commissions/types";
 import { applyBasisPoints } from "@/shared/lib/money";
-import { clawbackBalance, commissionStageAmounts, meetsPayoutRelease, payoutReleaseDateFor, planClawbackOffsets } from "@/modules/commissions/rules";
+import { clawbackBalance, commissionRateProblem, commissionStageAmounts, meetsPayoutRelease, payoutReleaseDateFor, planClawbackOffsets } from "@/modules/commissions/rules";
 import { calculateAllowances, SHIPPED_ALLOWANCE_TERMS, type AllowanceReview, type AllowanceReviewInput } from "@/modules/commissions/allowances";
 import { assembleAllowanceInputs as assembleInputs } from "@/modules/commissions/allowance-assembly";
 import { buildVipNumber, nextVipSequence, vipMonthPrefix } from "@/modules/membership/rules";
@@ -12,6 +12,7 @@ import { VIP_CLOSED_DEAL_THRESHOLD_BP } from "@/modules/sales/rules";
 import type { Payment } from "@/modules/finance/types";
 import { totalVerifiedCentavos } from "@/modules/finance/rules";
 import { firstOpenDate } from "@/modules/finance/month-close";
+import { collectionState } from "@/modules/finance/application/collection-state";
 import type { Sale } from "@/modules/sales/types";
 import type { SeatVacancy } from "@/modules/sales-network/vacancy";
 import { parseManilaDateOnly } from "@/shared/lib/dates";
@@ -19,12 +20,12 @@ import type { Actor } from "@/server/auth/actor";
 import { requireOperation, visibleMemberIdsFor } from "@/server/auth/authorize";
 import { hasOperationPermission } from "@/modules/identity/permissions";
 import { activeRoles } from "@/modules/identity/active-roles";
-import { dbRead, listAll, uniqueViolation } from "@/server/db";
+import { dbRead, dbWrite, listAll, uniqueViolation } from "@/server/db";
 import { centavosToInt64, int64ToCentavos } from "@/server/money";
 import {
   commissionColumns, loadAllowanceReviews, loadClawback, loadClawbacksOfMember, loadCommission, loadCommissionPayoutList,
   loadCommissionPayoutLists, loadCommissionRateSettings, loadCommissions, loadCommissionsOfSale, loadCommissionClawbacks,
-  loadMembersFull, loadPaymentsOfContract, loadSaleForContract, loadVipPositionRates,
+  loadContract, loadMembersFull, loadPaymentsOfContract, loadSaleForContract, loadVipPositionRates,
 } from "@/server/repositories/records";
 import type { AuditSpec } from "@/server/services/common";
 import { conflict, invalid, newId, notFound, nowIso, today, transact } from "@/server/services/common";
@@ -361,9 +362,8 @@ export async function setRate(actor: Actor, input: CommissionRateSetting & { rea
   requireOperation(actor, "commission.rates.manage");
   const reason = input.reason?.trim() || undefined;
   if (!["VIP", "IGP"].includes(input.product) || (input.role !== "DSC" && input.role !== "DRI")) throw invalid("Choose a product and commission type.");
-  if (!Number.isSafeInteger(input.rateBp) || input.rateBp < 0 || (input.standardRateBp !== null && input.standardRateBp !== undefined && (!Number.isSafeInteger(input.standardRateBp) || input.standardRateBp < 0))) {
-    throw invalid("Enter a valid nonnegative commission rate.");
-  }
+  const rateProblem = commissionRateProblem(input.rateBp) ?? (input.standardRateBp != null ? commissionRateProblem(input.standardRateBp) : null);
+  if (rateProblem) throw invalid(rateProblem);
   const existing = (await loadCommissionRateSettings()).find((item) => item.memberId === input.memberId && item.product === input.product && item.role === input.role);
   await transact(actor, {
     variableDefinitions: "$m: UUID!, $p: String!, $r: String!, $rate: Int!, $std: Int, $at: Timestamp!",
@@ -380,7 +380,8 @@ export async function setPositionRate(actor: Actor, input: VipPositionRate): Pro
   requireOperation(actor, "commission.rates.manage");
   const approvalReference = input.approvalReference.trim();
   if (!approvalReference) throw invalid("Enter the approval reference for this standard.", { approvalReference: "Enter the approval reference for this standard." });
-  if (!Number.isSafeInteger(input.rateBp) || input.rateBp < 0) throw invalid("Enter a valid nonnegative commission rate.");
+  const rateProblem = commissionRateProblem(input.rateBp);
+  if (rateProblem) throw invalid(rateProblem);
   const existing = (await loadVipPositionRates()).find((item) => item.designation === input.designation && item.role === input.role);
   await transact(actor, {
     variableDefinitions: "$d: String!, $r: String!, $rate: Int!, $ref: String!, $at: Timestamp!",
@@ -403,6 +404,8 @@ export async function applyPositionRate(actor: Actor, input: ApplyVipPositionRat
   if (!current || current.rateBp !== input.standard.rateBp || current.approvalReference !== input.standard.approvalReference) {
     throw conflict("stale_rate", "The approved position rate has changed. Review the current rate before applying it.");
   }
+  const storedRateProblem = commissionRateProblem(current.rateBp);
+  if (storedRateProblem) throw invalid("The saved position rate is above 100%. Correct it before applying it to a seller.");
   const existing = (await loadCommissionRateSettings()).find((item) => item.memberId === input.memberId && item.product === "VIP" && item.role === input.standard.role);
   if (existing) throw conflict("rate_exists", "This seller already has an approved VIP rate for this commission type.");
   await transact(actor, {
@@ -441,7 +444,12 @@ async function issueReadyVipNumbers(actor: Actor, memberId: string, role: "DSC" 
       const read = await dbRead<{ contract: { id: string; status: string; vipNumber: string | null; raNumber: string | null; signedAgreementRecordedDate: string | null; productCode: string; classification: string; collectionVersion: number; details: Record<string, unknown> | null } | null }>(
         `query($id: UUID!) { contract(id: $id) { id status vipNumber raNumber signedAgreementRecordedDate productCode classification collectionVersion details } }`, { id: target.contract!.id });
       const contract = read.contract;
-      if (!contract || contract.vipNumber || !contract.signedAgreementRecordedDate) break;
+      if (!contract) break;
+      if (contract.vipNumber) {
+        await releaseLateVipCommission(actor, contract.id);
+        break;
+      }
+      if (!contract.signedAgreementRecordedDate) break;
       const sale = await loadSaleForContract(contract.id);
       if (!sale?.sale.approval) break;
       const payments = await loadPaymentsOfContract(contract.id, sale.sale.id);
@@ -449,11 +457,23 @@ async function issueReadyVipNumbers(actor: Actor, memberId: string, role: "DSC" 
       const issuance = vipIssuance(
         { ...contract, ...(contract.details ?? {}) } as never, sale.sale, payments, settings, issued,
       );
-      if (!issuance || "blocker" in issuance) break;
+      if (!issuance) break;
+      if ("blocker" in issuance) {
+        // Keep the current reason on the contract so the screen can name what is still missing.
+        if (contract.details?.vipNumberIssueBlocker !== issuance.blocker) {
+          await dbWrite(`mutation($id: UUID!, $details: Any!) { contract_update(id: $id, data: { details: $details }) }`, {
+            id: contract.id,
+            details: { ...(contract.details ?? {}), vipNumberIssueBlocker: issuance.blocker },
+          });
+        }
+        break;
+      }
       const effects = commissionEffects();
-      effects.definitions.push("$cVersion: Int!");
+      effects.definitions.push("$cVersion: Int!", "$vipContractDetails: Any!");
       effects.variables["cVersion"] = contract.collectionVersion;
+      effects.variables["vipContractDetails"] = { ...(contract.details ?? {}), vipNumberIssueBlocker: null };
       issueVipNumberFx(effects, actor, contract.id, sale.sale, issuance, contract.raNumber ?? null);
+      effects.fields.push("vipBlocker: contract_update(id: $vipContract, data: { details: $vipContractDetails })");
       effects.fields.push('cGuard: contract_updateMany(where: { id: { eq: $vipContract }, collectionVersion: { eq: $cVersion } }, data: { collectionVersion_update: { inc: 1 } })\nquery @redact { cg: contract(id: $vipContract) @check(expr: "response.cGuard == 1", message: "STALE_CONTRACT") { id } }');
       try {
         await transact(actor, {
@@ -467,9 +487,60 @@ async function issueReadyVipNumbers(actor: Actor, memberId: string, role: "DSC" 
         if (isVipNumberTaken(error) && attempt < 2) continue;
         if (!isVipNumberTaken(error)) throw error;
       }
+      await releaseLateVipCommission(actor, contract.id);
       break;
     }
   }
+}
+
+/**
+ * A VIP number issued after approved receipts already reached 40% still releases the commission
+ * (doc 08 section 8.2). Reuses the receipt-path release calculation, posts a closed-month milestone
+ * to the first open month, and keeps the same version and uniqueness guards.
+ */
+export async function releaseLateVipCommission(actor: Actor, contractId: string): Promise<void> {
+  const loaded = await loadContract(contractId);
+  if (!loaded) return;
+  const { contract, version } = loaded;
+  const saleBox = await loadSaleForContract(contractId);
+  const sale = saleBox?.sale;
+  if (!sale?.approval || !sale.commissionRates?.length || sale.status !== "confirmed") return;
+  const payments = await loadPaymentsOfContract(contractId, sale.id);
+  const closed = await listAll<{ month: string }>("closedMonths", "month");
+  const collection = collectionState(contract, payments, sale);
+  if (!collection.release) return;
+  const state = await loadSaleCommissionState(sale.id);
+  const stage1Date = firstOpenDate(closed, collection.release.countedDate);
+  const fullPaymentDate = collection.fullPayment ? firstOpenDate(closed, collection.fullPayment.countedDate) : null;
+  const fx = commissionEffects();
+  releaseCommissionsFx(fx, actor, state, {
+    saleId: sale.id, contractId: contract.id, product: "VIP", valueCentavos: sale.valueCentavos, rates: sale.commissionRates,
+    stage1Date, fullPaymentDate,
+  });
+  if (fx.fields.length === 0) return;
+  fx.definitions.push("$lateContract: UUID!", "$lateMonth: String!", "$lateVersion: Int!");
+  fx.variables["lateContract"] = contract.id;
+  fx.variables["lateMonth"] = stage1Date.slice(0, 7);
+  fx.variables["lateVersion"] = version;
+  fx.fields.push(
+    "lateMonthLock: monthLock_upsert(data: { month: $lateMonth })",
+    "lateMonthBump: monthLock_updateMany(where: { month: { eq: $lateMonth }, closedAt: { isNull: true } }, data: { version_update: { inc: 1 } })",
+    "lateBump: contract_updateMany(where: { id: { eq: $lateContract }, collectionVersion: { eq: $lateVersion } }, data: { collectionVersion_update: { inc: 1 } })",
+    `query @redact {
+      lm: monthLock(key: { month: $lateMonth }) @check(expr: "response.lateMonthBump == 1", message: "MONTH_CLOSED") { month }
+      lc: contract(id: $lateContract) @check(expr: "response.lateBump == 1", message: "STALE_CONTRACT") { id }
+    }`,
+  );
+  await transact(actor, {
+    variableDefinitions: fx.definitions.join(", "),
+    fields: fx.fields.join("\n"),
+    variables: fx.variables,
+    audit: fx.audits,
+    markers: {
+      MONTH_CLOSED: conflict("month_closed", "The release month just closed. The release will post to the next open month."),
+      STALE_CONTRACT: conflict("stale_contract", "The contract changed at the same time. Try again."),
+    },
+  });
 }
 
 // ---------------------------------------------------------------- payout lists (doc 08 section 11)
@@ -642,13 +713,22 @@ export async function allowanceReviews(actor: Actor) {
 
 export async function assembleAllowanceInputs(actor: Actor, month: string) {
   requireOperation(actor, "commission.approve");
-  const [members, vacancyRows, sales, igpRows, payments] = await Promise.all([
+  const [members, vacancyRows, sales, igpRows, payments, adjustmentRows] = await Promise.all([
     loadMembersFull(),
     listAll<{ seatMember: Ref; holderEndDate: string; startDate: string; filledOn: string | null; filledMethod: string | null; filledByMember: Ref }>("seatVacancies", "seatMember { id } holderEndDate startDate filledOn filledMethod filledByMember { id }"),
     listAll<SaleRowLight>("sales", SALE_LIGHT_FIELDS),
     listAll<IgpRowLight>("igpSales", IGP_LIGHT_FIELDS),
     listAll<PaymentLight>("payments", PAYMENT_LIGHT_FIELDS, { where: '{ status: { eq: "verified" } }' }),
+    listAll<{ id: string; kind: string; amountCentavos: string; date: string; reason: string; actorId: string; payment: Ref }>("paymentAdjustments", "id kind amountCentavos date reason actorId payment { id }"),
   ]);
+  const adjustmentsByPayment = new Map<string, Payment["adjustments"]>();
+  for (const row of adjustmentRows) {
+    const paymentId = row.payment?.id;
+    if (!paymentId) continue;
+    const list = adjustmentsByPayment.get(paymentId) ?? [];
+    list.push({ id: row.id, kind: row.kind as "reversal" | "refund", amountCentavos: int64ToCentavos(row.amountCentavos), date: row.date, reason: row.reason, actorId: row.actorId });
+    adjustmentsByPayment.set(paymentId, list);
+  }
   const vacancies: SeatVacancy[] = vacancyRows.map((row) => ({
     id: row.seatMember?.id ?? "", seatMemberId: row.seatMember?.id ?? "", holderEndDate: row.holderEndDate, startDate: row.startDate,
     filledOn: row.filledOn, filledMethod: (row.filledMethod ?? null) as SeatVacancy["filledMethod"], filledByMemberId: row.filledByMember?.id ?? null, recordedBy: "", recordedAt: "",
@@ -659,7 +739,7 @@ export async function assembleAllowanceInputs(actor: Actor, month: string) {
     sales: sales.map(toSaleLight),
     igpSales: igpRows.map(toIgpLight),
     // shortcut: IGP receipts live in the sale details until the IGP payment pipeline exists, so IGP month collections are empty here.
-    payments: payments.map(toPaymentLight),
+    payments: payments.map((row) => toPaymentLight(row, adjustmentsByPayment.get(row.id) ?? [])),
   }, month.trim());
 }
 
@@ -677,11 +757,12 @@ const toIgpLight = (row: IgpRowLight) => ({
   sellerMemberId: row.sellerMember?.id ?? "", referrerMemberId: row.referrerMember?.id ?? null,
 }) as never;
 
-type PaymentLight = { id: string; amountCentavos: string; status: string; countedDate: string | null; paidDate: string; contract: Ref; details: Record<string, unknown> | null };
-const PAYMENT_LIGHT_FIELDS = "id amountCentavos status countedDate paidDate contract { id } details";
-const toPaymentLight = (row: PaymentLight) => ({
+type PaymentLight = { id: string; amountCentavos: string; status: string; countedDate: string | null; paidDate: string; verifiedDate: string | null; contract: Ref; details: Record<string, unknown> | null };
+const PAYMENT_LIGHT_FIELDS = "id amountCentavos status countedDate paidDate verifiedDate contract { id } details";
+const toPaymentLight = (row: PaymentLight, adjustments: Payment["adjustments"]) => ({
   ...(row.details ?? {}), id: row.id, amountCentavos: int64ToCentavos(row.amountCentavos), status: row.status,
-  countedDate: row.countedDate ?? undefined, paidDate: row.paidDate, contractId: row.contract?.id ?? "", adjustments: [], history: [],
+  countedDate: row.countedDate ?? undefined, paidDate: row.paidDate, verifiedDate: row.verifiedDate ?? undefined,
+  contractId: row.contract?.id ?? "", adjustments, history: [],
 }) as never;
 
 export async function saveAllowanceReview(actor: Actor, input: AllowanceReviewInput): Promise<AllowanceReview> {

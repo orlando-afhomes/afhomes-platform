@@ -225,6 +225,7 @@ The public OST application form is kept. A person who wants to become an OST sel
    - **Return to fix:** the applicant receives a private link (by email or text message) to correct the same application and resubmit it. The office sees the full history of each version (owner follow-up ruling, 2026-11-12).
    - **Reject:** the application is closed with a reason.
 3. Every decision is audited.
+4. **Sponsor identification (owner decision, 2026-12-02).** The applicant identifies the sponsor with that eligible SVD, SSM or SM seller's unique referral code. The public lookup returns only the safe sponsor fields, and eligibility is checked again when the office approves the application. The code never creates an account, an AA number or a genealogy link by itself.
 
 ### 9.3 Public Website Links (owner ruling R5, 2026-11-12)
 

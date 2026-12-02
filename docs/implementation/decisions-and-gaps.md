@@ -310,7 +310,7 @@ Open **technical** checks are hosted SQL Connect concurrency and rollback, authe
 |---|---|---|---|---|---|
 | U01 | Public OST application submission | Decided: keep, office reviews (R5) | J02 | G01 | F3.8 |
 | U02 | Sales sign-in and AA discoverability from Home | Decided: add Home links (R5) | J01 | G01 | F2.1 |
-| U03 | Account recovery | Decided: Admin temporary password until real auth (R5) | J01 | G01 | F2.4 |
+| U03 | Account recovery | Decided: reset email only, no generated or typed password (owner ruling 2026-11-27; temporary-password entry removed 2026-12-02) | J01 | G01 | F2.4 |
 | U04 | OST draft and SM finalization handoff | Decided: seller draft, clerk completes, Admin approves (R5) | J05 | G03 | F4.5 |
 | U05 | Acting SM delegation | Removed from scope (no Acting SM, final; R3, A5) | J04 | G04 | F3.6 |
 | U06 | Returned payment submitter correction | Decided: Fix and resend (R6); implemented in the local full-stack build | J07 | G06 | F6.4 |

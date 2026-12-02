@@ -15,7 +15,6 @@ function useInvalidatePromos() {
   return () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.business.all });
     void queryClient.invalidateQueries({ queryKey: queryKeys.audit.all });
-    void queryClient.invalidateQueries({ queryKey: ["public-offers"] });
   };
 }
 
@@ -35,9 +34,6 @@ export function usePromoPreview(id: string | null) {
     enabled: Boolean(id),
   });
 }
-
-/** Public, customer-safe offers. No identity partition: only published fields are returned. */
-export { usePublicOffers } from "./public-content-queries";
 
 export function usePromoLedger() {
   const { promos } = useRepositories();

@@ -179,6 +179,93 @@ export async function issuePendingAccreditation(actor: Actor, memberId: string):
   };
 }
 
+export async function correctAccreditationDate(
+  actor: Actor,
+  recordId: string,
+  input: { correctedDate: string; expectedOriginalDate?: string; reason: string },
+): Promise<AccreditationRecord> {
+  if (!isAdmin(actor)) throw new ApiError(403, "forbidden", "Accreditation date correction requires Administrator or Super Administrator authorization.");
+  const reason = input.reason.trim();
+  if (!reason) throw invalid("A reason is required for a data correction.");
+  const [records, members] = await Promise.all([loadAccreditations(), loadMembers()]);
+  const record = records.find((item) => item.id === recordId);
+  if (!record) throw notFound("Accreditation");
+  if (!visibleMemberIds(actor, members).has(record.memberId)) throw notFound("Accreditation");
+  const memberRecords = records.filter((item) => item.memberId === record.memberId);
+  if (hasAmbiguousAccreditation(memberRecords)) throw conflict("ambiguous_accreditation", "Accreditation records for this seller are ambiguous; resolve them before correcting the date.");
+  if (getCurrentAccreditationRecord(memberRecords)?.id !== record.id) throw conflict("not_current", "Only the seller's current accreditation date can be corrected.");
+  const previousDate = record.originalAccreditationDate;
+  if (!previousDate) throw conflict("date_missing", "This accreditation has no original date to correct.");
+  if (input.expectedOriginalDate && previousDate !== input.expectedOriginalDate) {
+    throw conflict("stale_accreditation", "The accreditation date changed since this view loaded; refresh and try again.");
+  }
+  const correctedDate = input.correctedDate;
+  const correctedParts = parseManilaDateOnly(correctedDate);
+  if (!correctedParts) throw invalid("The corrected date must be a valid date.");
+  if (correctedDate > manilaToday()) throw invalid("The corrected date cannot be in the future.");
+  if (correctedParts.month === 2 && correctedParts.day === 29) throw invalid("February 29 corrections need owner policy confirmation before issuance.");
+
+  // Renewal is detected from history because a conversion also changes the current number.
+  const hasRenewal = (record.history ?? []).some((entry) => entry.operation === "renewed");
+  const history = [
+    ...(record.history ?? []),
+    {
+      operation: "date_corrected" as const,
+      previousValue: previousDate,
+      newValue: correctedDate,
+      reason,
+      actorId: actor.userId,
+      changedAt: nowIso(),
+    },
+  ];
+  const previousNumber = record.aaNumber;
+  if (hasRenewal) {
+    // After a renewal only the original date is corrected; the current number, effective date and expiry stay.
+    await transact(actor, {
+      variableDefinitions: "$id: UUID!, $history: Any!, $date: Date!",
+      fields: "accreditation: accreditation_update(id: $id, data: { originalAccreditationDate: $date, history: $history })",
+      variables: { id: record.id, history, date: correctedDate },
+      audit: [audit("ACCREDITATION_DATE_CORRECTED", record.id, { previousValue: previousDate, newValue: correctedDate, reason, ...(previousNumber ? { aaNumber: previousNumber } : {}) }, [record.memberId])],
+    });
+    return { ...record, originalAccreditationDate: correctedDate, history };
+  }
+
+  const newExpiry = formatManilaDateParts(addOneYear(correctedParts));
+  const correctedYymm = toAaYearMonth(correctedDate);
+  if (!newExpiry || !correctedYymm) throw invalid("The corrected date must be a valid date.");
+  const currentParts = previousNumber ? validateExistingAaIdentifier(previousNumber) : null;
+  const monthChanged = Boolean(previousNumber) && (!currentParts?.ok || currentParts.parts.yymm !== correctedYymm);
+  if (!monthChanged) {
+    await transact(actor, {
+      variableDefinitions: "$id: UUID!, $history: Any!, $date: Date!, $effective: Date!, $expiry: Date!",
+      fields: "accreditation: accreditation_update(id: $id, data: { originalAccreditationDate: $date, effectiveDate: $effective, expiryDate: $expiry, history: $history })",
+      variables: { id: record.id, history, date: correctedDate, effective: correctedDate, expiry: newExpiry },
+      audit: [audit("ACCREDITATION_DATE_CORRECTED", record.id, { previousValue: previousDate, newValue: correctedDate, reason, ...(previousNumber ? { aaNumber: previousNumber } : {}) }, [record.memberId])],
+    });
+    return { ...record, originalAccreditationDate: correctedDate, effectiveDate: correctedDate, expiryDate: newExpiry, history };
+  }
+
+  const prefix: "AAI" | "AAO" = record.classification === "IST" ? "AAI" : "AAO";
+  const newNumber = await withAaAllocation(prefix, correctedYymm, async (aaNumber, sequence) => {
+    await transact(actor, {
+      variableDefinitions: "$id: UUID!, $aaNumber: String!, $date: Date!, $effective: Date!, $expiry: Date!, $history: Any!, $oldNumber: String!, $replacedOn: Date!, $memberId: UUID!, $month: String!, $sequence: Int!, $reservation: IssuedNumberReservation_Data!",
+      fields: [
+        "replaced: accreditationNumber_updateMany(where: { accreditationId: { eq: $id }, aaNumber: { eq: $oldNumber } }, data: { replacedOn: $replacedOn })",
+        "accreditation: accreditation_update(id: $id, data: { aaNumber: $aaNumber, originalAccreditationDate: $date, effectiveDate: $effective, expiryDate: $expiry, history: $history })",
+        "number: accreditationNumber_insert(data: { aaNumber: $aaNumber, memberId: $memberId, accreditationId: $id, month: $month, sequence: $sequence, issuedOn: $effective })",
+        "reservation: issuedNumberReservation_insert(data: $reservation)",
+        "member: member_update(id: $memberId, data: { aaNumber: $aaNumber })",
+        `query @redact { accreditation(id: $id) @check(expr: "response.replaced == 1", message: "NUMBER_MISSING") { id } }`,
+      ].join("\n"),
+      variables: { id: record.id, aaNumber, date: correctedDate, effective: correctedDate, expiry: newExpiry, history, oldNumber: previousNumber ?? "", replacedOn: manilaToday(), memberId: record.memberId, month: correctedYymm, sequence, reservation: { numberType: "AA", number: aaNumber, month: correctedYymm, sequence } },
+      audit: [audit("ACCREDITATION_DATE_CORRECTED", record.id, { previousValue: previousDate, newValue: correctedDate, reason, ...(previousNumber ? { aaNumber: previousNumber } : {}), relatedRecordIds: [record.memberId] }, [record.memberId])],
+      markers: { NUMBER_MISSING: conflict("number_missing", "The current number record is missing; reconcile the accreditation numbers first.") },
+    });
+    return aaNumber;
+  });
+  return { ...record, aaNumber: newNumber, originalAccreditationDate: correctedDate, effectiveDate: correctedDate, expiryDate: newExpiry, history };
+}
+
 export async function renewAccreditation(actor: Actor, recordId: string, input: RenewAccreditationInput = {}): Promise<AccreditationRecord> {
   if (!isAdmin(actor)) throw new ApiError(403, "forbidden", "Accreditation renewal requires Administrator or Super Administrator authorization.");
   const [records, members] = await Promise.all([loadAccreditations(), loadMembers()]);

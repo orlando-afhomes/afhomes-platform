@@ -5,7 +5,7 @@ import { ProfilePhotoUploader } from "@/shared/forms/modern";
 import type { CustomerImage } from "@/modules/customers/types";
 import { readFileAsDataUrl } from "@/shared/lib/file-data";
 
-const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const ACCEPTED_TYPES = ["image/jpeg", "image/png"];
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 /**
@@ -25,7 +25,7 @@ export function useCustomerIdImagePreview() {
 
   function onSelect(file: File) {
     if (!ACCEPTED_TYPES.includes(file.type)) {
-      setError("Choose a JPEG, PNG, or WebP image.");
+      setError("Choose a JPEG or PNG image.");
       return;
     }
     if (file.size === 0 || file.size > MAX_IMAGE_BYTES) {
@@ -61,7 +61,7 @@ export function CustomerIdImagePreview({ preview, secondary = false }: { preview
       previewAlt={secondary ? "Extra cardholder Government ID image preview" : "Government ID image preview"}
       removeLabel={secondary ? "Remove secondary holder Government ID image" : "Remove Government ID image"}
       accept={ACCEPTED_TYPES.join(",")}
-      hint="JPEG, PNG, or WebP up to 5 MB."
+      hint="JPEG or PNG up to 5 MB."
       className="tw:sm:col-span-2"
     />
   );

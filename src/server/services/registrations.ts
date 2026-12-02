@@ -241,7 +241,6 @@ export async function approveRegistration(actor: Actor, id: string, input: { app
   const application = await openApplication(actor, id, canDecideRegistrations);
   const { applicant, completion } = application;
   if (!completion || application.status !== "pending_review") throw conflict("not_reviewed", "Check the application and complete the seller details before approving.");
-  const temporary = `Tmp-${newId()}`;
   const seller: CreateAccreditedSellerInput = {
     mode: "OST",
     sellerIdentity: "new",
@@ -253,8 +252,6 @@ export async function approveRegistration(actor: Actor, id: string, input: { app
     mobileNumber: applicant.mobileNumber,
     dateOfBirth: applicant.dateOfBirth,
     email: applicant.email,
-    tempPassword: temporary,
-    confirmPassword: temporary,
     profilePhotoName: completion.profilePhotoName,
     street: applicant.street,
     province: applicant.province,

@@ -29,13 +29,21 @@ SUPABASE_RECEIPT_BUCKET=afhomes-staging-receipts
 SUPABASE_SECRET_KEY=<server-only-sb_secret-key>
 ```
 
-Run `npm run dev:staging` and use only synthetic records and sample files. Upload a sample receipt, reload, download it, and compare its bytes with the original. Try the same link while signed out and as a staff user outside the record's scope. Replace the file and verify that the old AFHomes URL returns 404. Receipt metadata identifies the storage provider so older Firebase files still resolve through Firebase. Keep the staging credentials available as long as stored file references use Supabase. Customer ID images keep their existing storage.
+Run `npm run dev:staging` and use only synthetic records and sample files. Upload a sample receipt, reload, download it, and compare its bytes with the original. Try the same link while signed out and as a staff user outside the record's scope. Replace the file and verify that the old AFHomes URL returns 404. Receipt metadata identifies the storage provider so older Firebase files still resolve through Firebase. Keep the staging credentials available as long as stored file references use Supabase.
 
 ## Verify staff profile photos
 
 Staging staff photos use the separate private `afhomes-staging-avatars` bucket, with a 2 MiB limit and JPEG, PNG and WebP enabled. The app uses the existing server-only `SUPABASE_URL` and `SUPABASE_SECRET_KEY` settings for the same staging Supabase project. Keep direct browser access closed. Existing Firebase photos keep their original references. Local emulators and production continue using Firebase for staff photos.
 
 After deploying the update to staging, save a sample photo with a middle name and suffix in My Account. Reload and confirm all three appear. Verify the photo URL is denied while signed out. Replace or remove the photo and verify the old URL returns 404.
+
+## Verify customer ID images
+
+Staging customer ID images use the separate private `afhomes-staging-customer-ids` bucket, with a 5 MB limit and JPEG and PNG enabled. The app uses the same server-only `SUPABASE_URL` and `SUPABASE_SECRET_KEY` settings. Keep direct browser access closed. Customer records store only the server metadata and an authenticated AFHomes URL. Legacy Firebase references remain readable, and local emulators and production continue using Firebase.
+
+This bucket was added on 2026-12-02 because the staging Firebase Storage bucket did not exist. The same incident showed that an exhausted SQL Connect free-day quota surfaced as a generic 500; the API now reports that state as a 503.
+
+After deploying the update, create one customer draft with a small PNG ID image and save. Reload and confirm the image preview, download it, and verify the URL is denied while signed out. Replace the image and confirm the old URL returns 404. Discard the draft and confirm the object is removed.
 
 ## Verify
 

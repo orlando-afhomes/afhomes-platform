@@ -1,10 +1,10 @@
 import type { MockAsyncOptions } from "@/data/contracts/async-options";
 import type { AccountRepository } from "@/data/contracts/account-repository";
 import type { AccreditationRepository, AaNumberResolution, PublicVerifyOutcome } from "@/data/contracts/accreditation-repository";
-import { CustomerValidationError, type CustomerPage, type CustomerRepository } from "@/data/contracts/customer-repository";
-import type { ContractRepository, ContractView } from "@/data/contracts/contract-repository";
+import { CustomerImageUploadError, CustomerValidationError, type CustomerPage, type CustomerRepository } from "@/data/contracts/customer-repository";
+import type { ApproveDealResult, ContractRepository, ContractView } from "@/data/contracts/contract-repository";
 import type { DepartmentRepository } from "@/data/contracts/department-repository";
-import type { ExperienceRepository } from "@/data/contracts/experience-repository";
+import type { ExperienceInput, ExperienceRepository } from "@/data/contracts/experience-repository";
 import type { MemberRepository, UplineSummary } from "@/data/contracts/member-repository";
 import type { OutletRepository, OutletView } from "@/data/contracts/outlet-repository";
 import type { PaymentRepository, PaymentView, SubmitPaymentInput, UnmatchedReceiptView } from "@/data/contracts/payment-repository";
@@ -41,7 +41,6 @@ import type { IgpHistoryBatch, IgpSale } from "@/modules/igp/types";
 import type { Department, DepartmentRole, DepartmentRoleOption, OrgMember, StaffMember } from "@/modules/organization/types";
 import type { AccreditedSellerResult, ReferralSponsorVerificationResult } from "@/modules/sales-network/types";
 import type { SeatVacancy } from "@/modules/sales-network/vacancy";
-import type { Outlet, ReferenceEntry } from "@/modules/settings/lists";
 import type { PaymentScheme, VipProduct } from "@/modules/vip/types";
 import { ApiRequestError, NotConnectedError, apiFetch, fetchAllPages, fetchOrNull } from "./client";
 
@@ -105,7 +104,7 @@ const customers = (): Partial<CustomerRepository> => ({
           return customerView(created.id);
         } catch (error) {
           const reason = error instanceof Error ? error.message : "The upload failed.";
-          throw new Error(`The draft was saved, but its ID image could not be uploaded: ${reason}`);
+          throw new CustomerImageUploadError(created.id, `The draft was saved, but its ID image could not be uploaded: ${reason}`);
         }
       }
       return created;
@@ -120,7 +119,7 @@ const customers = (): Partial<CustomerRepository> => ({
           return customerView(id);
         } catch (error) {
           const reason = error instanceof Error ? error.message : "The upload failed.";
-          throw new Error(`The draft was saved, but its ID image could not be uploaded: ${reason}`);
+          throw new CustomerImageUploadError(id, `The draft was saved, but its ID image could not be uploaded: ${reason}`);
         }
       }
       return saved;
@@ -219,6 +218,8 @@ const contracts = (): Partial<ContractRepository> => ({
     await apiFetch(`/contracts/${id}/signed-agreement`, { method: "POST" });
     return contractView(id);
   },
+  approveDeal: async (id, approvalReference, options) =>
+    (await apiFetch<{ outcome: ApproveDealResult }>(`/contracts/${id}/approve-deal`, { method: "POST", body: { approvalReference }, signal: signalOf(options) })).outcome,
 });
 
 const sales = (): Partial<SaleRepository> => ({
@@ -373,6 +374,7 @@ const accreditations = (): Partial<AccreditationRepository> => ({
     (await apiFetch<{ accreditation: AccreditationRecord }>(`/accreditations/${recordId}/status`, { method: "POST", body: { requested, expectedPrevious, reason }, signal: signalOf(options) })).accreditation,
   issuePendingAccreditation: async (memberId) => (await apiFetch<{ accreditation: AccreditationRecord }>("/accreditations/issue", { method: "POST", body: { memberId } })).accreditation,
   renew: async (recordId, input) => (await apiFetch<{ accreditation: AccreditationRecord }>(`/accreditations/${recordId}/renew`, { method: "POST", body: input ?? {} })).accreditation,
+  correctDate: async (recordId, input, options) => (await apiFetch<{ accreditation: AccreditationRecord }>(`/accreditations/${recordId}/correct-date`, { method: "POST", body: input, signal: signalOf(options) })).accreditation,
   resolveAaNumber: async (aaNumber, options) => (await apiFetch<{ resolution: AaNumberResolution | null }>(`/accreditations/resolve?number=${encodeURIComponent(aaNumber)}`, { signal: signalOf(options) })).resolution,
 });
 
@@ -412,23 +414,32 @@ const tierLevels = (): Partial<TierLevelRepository> => ({
   },
 });
 
-const experiences = (): Partial<ExperienceRepository> => {
-  const list = async (options?: MockAsyncOptions) => (await apiFetch<{ items: Experience[] }>("/experiences", { signal: signalOf(options) })).items;
-  return {
-    list,
-    listPublic: async (options) => (await list(options)).filter((item) => item.published),
-  };
-};
+const experiences = (): Partial<ExperienceRepository> => ({
+  list: async (options) => (await apiFetch<{ items: Experience[] }>("/experiences", { signal: signalOf(options) })).items,
+  listPublic: async (options) => (await apiFetch<{ items: Experience[] }>("/public/experiences", { signal: signalOf(options) })).items,
+  create: async (input: ExperienceInput) => (await apiFetch<{ experience: Experience }>("/experiences", { method: "POST", body: input })).experience,
+  update: async (id, input) => (await apiFetch<{ experience: Experience }>(`/experiences/${encodeURIComponent(id)}`, { method: "POST", body: input })).experience,
+  setPublished: async (id, published) => (await apiFetch<{ experience: Experience }>(`/experiences/${encodeURIComponent(id)}/publish`, { method: "POST", body: { published } })).experience,
+});
 
-// shortcut: usage tracking (inUse) arrives with the modules that own the references (F3/F7).
 const referenceLists = (): Partial<ReferenceListRepository> => ({
-  list: async (options) =>
-    (await apiFetch<{ items: ReferenceEntry[] }>("/reference-lists", { signal: signalOf(options) })).items.map((item) => ({ ...item, inUse: false }) as ReferenceEntryView),
+  list: async (options) => (await apiFetch<{ items: ReferenceEntryView[] }>("/reference-lists", { signal: signalOf(options) })).items,
+  create: async (input) => (await apiFetch<{ entry: ReferenceEntryView }>("/reference-lists", { method: "POST", body: input })).entry,
+  update: async (id, input) => (await apiFetch<{ entry: ReferenceEntryView }>(`/reference-lists/${encodeURIComponent(id)}`, { method: "POST", body: input })).entry,
+  deactivate: async (id) => (await apiFetch<{ entry: ReferenceEntryView }>(`/reference-lists/${encodeURIComponent(id)}/deactivate`, { method: "POST" })).entry,
+  delete: async (id) => {
+    await apiFetch(`/reference-lists/${encodeURIComponent(id)}/delete`, { method: "POST" });
+  },
 });
 
 const outlets = (): Partial<OutletRepository> => ({
-  list: async (options) =>
-    (await apiFetch<{ items: Outlet[] }>("/outlets", { signal: signalOf(options) })).items.map((item) => ({ ...item, inUse: false }) as OutletView),
+  list: async (options) => (await apiFetch<{ items: OutletView[] }>("/outlets", { signal: signalOf(options) })).items,
+  create: async (input) => (await apiFetch<{ outlet: OutletView }>("/outlets", { method: "POST", body: input })).outlet,
+  update: async (id, input) => (await apiFetch<{ outlet: OutletView }>(`/outlets/${encodeURIComponent(id)}`, { method: "POST", body: input })).outlet,
+  deactivate: async (id) => (await apiFetch<{ outlet: OutletView }>(`/outlets/${encodeURIComponent(id)}/deactivate`, { method: "POST" })).outlet,
+  delete: async (id) => {
+    await apiFetch(`/outlets/${encodeURIComponent(id)}/delete`, { method: "POST" });
+  },
 });
 
 const departments = (): Partial<DepartmentRepository> => ({

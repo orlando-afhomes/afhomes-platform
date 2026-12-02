@@ -154,6 +154,14 @@ describe.skipIf(!up)("commissions end to end (emulators)", () => {
     return submitted.id;
   }
 
+  it("rejects a commission rate above 100% before saving it", async () => {
+    const members = await records.loadMembersFull();
+    const target = members.find((member) => member.designation === "OST")!;
+    await expect(commissions.setRate(admin, { memberId: target.id, product: "VIP", role: "DSC", rateBp: 20_000, standardRateBp: null })).rejects.toMatchObject({ status: 422 });
+    const settings = await records.loadCommissionRateSettings();
+    expect(settings.some((item) => item.memberId === target.id && item.role === "DSC" && item.rateBp === 20_000)).toBe(false);
+  });
+
   it("issues the number, freezes the rates, releases at 40%, pays out at month-end and claws back on cancellation", async () => {
     const fixtures = await setupFixtures();
     const { contract, sale } = await openContract(fixtures);
@@ -194,6 +202,10 @@ describe.skipIf(!up)("commissions end to end (emulators)", () => {
     expect(sellerCommission.percentBp).toBe(500);
     expect(sellerCommission.status).toBe("released");
     expect(sellerCommission.releaseDate).toBe(`${lastMonthKey}-10`);
+
+    // QA-015: the allowance assembly reads the verified date, so a leader with a confirmed sale is not left at zero.
+    const assembled = await commissions.assembleAllowanceInputs(admin, lastMonthKey);
+    expect(assembled.leaders.some((row) => row.ownTcpCentavos > 0 || row.teamTcpCentavos > 0)).toBe(true);
 
     // Closing the release month prepares the payout list automatically (2026-11-16 amendment).
     await payments.closeMonth(admin, lastMonthKey);

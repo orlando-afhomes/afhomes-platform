@@ -8,7 +8,7 @@ import { dbRead } from "@/server/db";
 import { paymentEvidenceOf, type PaymentEvidenceMeta } from "@/server/repositories/records";
 import type { Actor } from "@/server/auth/actor";
 import { invalid, notFound, nowIso, transact } from "@/server/services/common";
-import { supabaseAvatarFile, supabaseReceiptFile } from "@/server/supabase-storage";
+import { supabaseAvatarFile, supabaseCustomerIdFile, supabaseReceiptFile } from "@/server/supabase-storage";
 
 export const MAX_EVIDENCE_BYTES = 5 * 1024 * 1024;
 
@@ -125,7 +125,7 @@ const IMAGE_EXTENSIONS = { "image/jpeg": "jpg", "image/png": "png" } as const;
 export const MAX_CUSTOMER_ID_BYTES = 5 * 1024 * 1024;
 
 /** Server-only metadata for the private government ID image. The client sees an authenticated URL, never the path. */
-export type CustomerIdentityFile = { fileId: string; storagePath: string; fileName: string; size: number; contentType: string; uploadedAt: string; uploadedBy: string };
+export type CustomerIdentityFile = { fileId: string; storagePath: string; fileName: string; size: number; contentType: string; uploadedAt: string; uploadedBy: string; storageProvider?: "supabase" };
 
 export function customerIdentityFileOf(profile: Record<string, unknown> | null | undefined): CustomerIdentityFile | null {
   const file = profile?.identityFile as Partial<CustomerIdentityFile> | undefined;
@@ -138,7 +138,15 @@ export function customerIdentityFileOf(profile: Record<string, unknown> | null |
     contentType: typeof file.contentType === "string" ? file.contentType : "image/jpeg",
     uploadedAt: typeof file.uploadedAt === "string" ? file.uploadedAt : "",
     uploadedBy: typeof file.uploadedBy === "string" ? file.uploadedBy : "",
+    ...(file.storageProvider === "supabase" ? { storageProvider: "supabase" as const } : {}),
   };
+}
+
+const usesSupabaseIdentityStorage = () => process.env.FIREBASE_PROJECT_ID === "afhomes-staging";
+
+async function deleteCustomerIdentityObject(meta: CustomerIdentityFile) {
+  if (meta.storageProvider === "supabase") await supabaseCustomerIdFile(meta.storagePath).delete();
+  else await bucket().file(meta.storagePath).delete();
 }
 
 /**
@@ -154,6 +162,7 @@ export async function attachCustomerIdentityImage(actor: Actor, customerId: stri
   const previous = customerIdentityFileOf(profile);
   const fileId = randomUUID();
   const storagePath = `customers/${customerId}/identity/${fileId}.${IMAGE_EXTENSIONS[contentType]}`;
+  const useSupabase = usesSupabaseIdentityStorage();
   const meta: CustomerIdentityFile = {
     fileId,
     storagePath,
@@ -162,9 +171,13 @@ export async function attachCustomerIdentityImage(actor: Actor, customerId: stri
     contentType,
     uploadedAt: nowIso(),
     uploadedBy: actor.userId,
+    ...(useSupabase ? { storageProvider: "supabase" } : {}),
   };
-  const file = bucket().file(storagePath);
-  await file.save(bytes, { contentType, resumable: false, metadata: { metadata: { customerId, uploaderId: actor.userId } } });
+  if (useSupabase) {
+    await supabaseCustomerIdFile(storagePath).save(bytes, contentType);
+  } else {
+    await bucket().file(storagePath).save(bytes, { contentType, resumable: false, metadata: { metadata: { customerId, uploaderId: actor.userId } } });
+  }
   try {
     await transact(actor, {
       variableDefinitions: "$id: UUID!, $profile: Any!",
@@ -173,10 +186,10 @@ export async function attachCustomerIdentityImage(actor: Actor, customerId: stri
       audit: [{ action: BUSINESS_AUDIT_ACTIONS.CUSTOMER_ID_IMAGE_UPLOADED, entityType: "customer", entityId: customerId, details: { module: "customers", newValue: contentType } }],
     });
   } catch (error) {
-    await file.delete().catch(() => undefined);
+    await deleteCustomerIdentityObject(meta).catch(() => undefined);
     throw error;
   }
-  if (previous && previous.storagePath !== storagePath) await bucket().file(previous.storagePath).delete().catch(() => undefined);
+  if (previous && previous.storagePath !== storagePath) await deleteCustomerIdentityObject(previous).catch(() => undefined);
   return { fileId: meta.fileId, fileName: meta.fileName, size: meta.size, contentType: meta.contentType, uploadedAt: meta.uploadedAt };
 }
 
@@ -184,6 +197,10 @@ export async function attachCustomerIdentityImage(actor: Actor, customerId: stri
 export async function downloadCustomerIdentityImage(customerId: string, profile: Record<string, unknown> | null, fileId: string): Promise<{ bytes: Buffer; meta: CustomerIdentityFile }> {
   const meta = customerIdentityFileOf(profile);
   if (!meta || meta.fileId !== fileId) throw notFound("Identity image");
+  if (meta.storageProvider === "supabase") {
+    const bytes = await supabaseCustomerIdFile(meta.storagePath).download();
+    return { bytes, meta };
+  }
   try {
     const [bytes] = await bucket().file(meta.storagePath).download();
     return { bytes, meta };
@@ -197,7 +214,7 @@ export async function downloadCustomerIdentityImage(customerId: string, profile:
 export async function deleteCustomerIdentityFile(profile: Record<string, unknown> | null): Promise<void> {
   const meta = customerIdentityFileOf(profile);
   if (!meta) return;
-  await bucket().file(meta.storagePath).delete().catch(() => undefined);
+  await deleteCustomerIdentityObject(meta).catch(() => undefined);
 }
 
 // ---------------------------------------------------------------- staff avatars

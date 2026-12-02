@@ -19,6 +19,16 @@ export function schemePriceCentavos(product: Pick<VipProduct, "code" | "priceCen
   return scheme.priceCentavosByTier[product.code] ?? product.priceCentavos;
 }
 
+/**
+ * Approved Spot Cash package prices (doc 05 items 5 and 11). Spot Cash is the only scheme
+ * with a package price that differs from the catalog price for every tier.
+ */
+const SPOT_CASH_CENTAVOS: Partial<Record<VipTierCode, number>> = {
+  B1: 5_400_000,
+  S1: 19_200_000,
+  G1: 31_200_000,
+};
+
 /** Monthly payment count for a tier: the per-tier count when set, otherwise the scheme count. */
 export function installmentCountFor(scheme: Pick<PaymentScheme, "installmentCount" | "installmentCountByTier">, tier: VipTierCode): number | null {
   return scheme.installmentCountByTier?.[tier] ?? scheme.installmentCount;
@@ -161,6 +171,10 @@ export function schemeTermErrors(scheme: SchemeTerms, products: ReadonlyArray<Pi
     if (!product) continue;
     const price = schemePriceCentavos(product, scheme);
     const reservation = scheme.reservationCentavos ?? 0;
+    const approvedCashPrice = scheme.category === "cash" && scheme.paymentCode === "C01" ? SPOT_CASH_CENTAVOS[tier] : undefined;
+    if (approvedCashPrice != null && price !== approvedCashPrice) {
+      errors.push(`The ${tier} Spot Cash price must be ${(approvedCashPrice / 100).toLocaleString("en-PH", { minimumFractionDigits: 2 })} (doc 05 items 5 and 11).`);
+    }
     if (reservation >= price) errors.push(`The reservation fee must be less than the ${tier} package price.`);
     let down: number | null;
     try {

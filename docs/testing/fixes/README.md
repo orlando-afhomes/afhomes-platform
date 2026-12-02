@@ -21,4 +21,8 @@ Phase 1 and Phase 2 can proceed independently. Phase 3 groups seller creation an
 - **Commission rates.** Reject any single rate above 100%. Record this decision in the commission rules during authorized implementation. It establishes an individual ceiling. Combined-rate policy remains open.
 - **VIP position rates.** Keep the existing rule that an authorized administrator confirms the seller's service terms before applying the approved position rate to that seller. An explicitly approved zero is valid.
 
-The five minor findings, QA-002, QA-004, QA-005, QA-015, and QA-016, remain open in the findings log for a separate pass.
+The five minor findings, QA-002, QA-004, QA-005, QA-015, and QA-016, were added to this implementation run by the owner on 2026-12-02. QA-002 is handled with Phase 4, QA-004 and QA-005 with Phase 3, and QA-015 and QA-016 with Phase 5. Implementation evidence is in [implementation-log.md](implementation-log.md).
+
+## Post-run fix
+
+[Staging customer ID image storage](07-staging-customer-id-storage.md) covers the 2026-12-02 owner finding: the SQL Connect free-day quota and the missing staging storage bucket behind the customer ID image upload failure.

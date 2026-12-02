@@ -2,7 +2,7 @@
 
 Owner request (Dos, 2026-12-02): a complete, sequential, end-to-end QA test of the whole system, using fresh sample records and full create, read, update and delete (CRUD) work. Bugs and errors found go to [errors.md](errors.md).
 
-This document is the plan only. Writing it is not the test run. The run starts only when the owner says so.
+This document is the plan. The run follows the **unattended loop** in section 3A: one sign-in checkpoint, then every phase in order without asking, logging to [run-log.md](run-log.md) and [errors.md](errors.md).
 
 Owner decisions for this run (2026-12-02):
 - **Target:** the live staging system at `https://afhomes-platform.vercel.app`, backed by Firebase project `afhomes-staging` (SQL Connect service `afhomes`, `asia-east1`). Sample records are created there and cleaned up afterwards.
@@ -126,6 +126,17 @@ Baseline before the run (from `docs/implementation/cleanup/04c-staging-cleanup-r
 - The page: loading, empty and error states, toasts, and SweetAlert2 confirmation dialogs.
 
 ---
+
+## 3A. The unattended loop (owner decision 2026-12-02)
+
+Dos asked for Phases 1 to 27 to run without waiting for permission. Two things cannot be removed: Claude cannot type passwords, and a session lasts 8 hours. So the run has **one sign-in checkpoint** and then runs on its own.
+
+1. **Phases 0, 1, 2 and S** run in the owner's existing Super Administrator Chrome.
+2. **Sign-in checkpoint (after Phase S).** The owner creates one Chrome profile per role, named `QA-ADM`, `QA-HR`, `QA-CLK`, `QA-FIN`, `QA-SVD1`, `QA-SSM1`, `QA-SM1`, `QA-OST1`, `QA-OST2`, `QA-SUSP`, `QA-OSTT` (and optionally `QA-MULTI`, `QA-SA2`), installs the Claude extension in each, sets each password from its QA reset email, and signs in (staff at `/login`, sellers at `/login/sales`). Claude confirms every profile is connected and signed in as the right role, and notes the checkpoint time.
+3. **Phases 3 to 26 run unattended.** For each case Claude switches to the profile the case's role needs, runs it, and writes the result to `run-log.md`. Every FAIL is written to `errors.md` immediately. After every phase, `run-log.md` records the last completed phase so the run resumes cleanly if the chat is compacted. A FAIL never stops the run; cases that depend on it become BLOCKED.
+4. **Lifecycle tests use throwaway accounts.** Suspending, deactivating and wrong-status sign-in tests use `SUSP` (staff) and `OSTT` (OST seller), never the role accounts, so a role profile's session is never killed mid-run.
+5. **Owner spot-check list.** Cases that need a typed password or a human action do not stop the run. They are collected in `run-log.md` for the owner to do in one sitting at the end: P3-16, P3-29, P6-11, P23-09 (sign-in refusals), P25-04 (Help Center ticket with screenshots), and the email-arrival confirmations in P2-09 and PS-03.
+6. **The only pauses:** (a) fewer than 30 minutes left of the 8-hour session window, when Claude asks once for a batch re-sign-in; (b) a visible Cloudflare checkbox, which Claude never ticks; (c) CRITICAL data damage or a step that would touch non-QA records; (d) the single deletion approval in Phase 27.
 
 ## 3. How a test is run and recorded
 
@@ -269,6 +280,23 @@ All names carry `QA1202`. The run creates these in the order of the phases.
 
 ---
 
+## Phase S — Provision and sign-in checkpoint
+
+**Role:** Super Administrator (the owner's existing Chrome). Runs after Phase 2 and before Phase 3.
+
+Creates, in one place, every account the unattended loop needs, so the loop never waits on a role switch.
+
+| ID | Steps | Expected |
+|---|---|---|
+| PS-01 | Create staff ADM, HR, CLK, FIN, SA2, MULTI and the throwaway **SUSP** (§4.1) with QA mailbox addresses (plus-addressing on the owner's mailbox; the base address is entered at run time and never written to the repository). | Each starts **Pending**. |
+| PS-02 | Approve each (Pending to Active) and assign roles. SUSP gets the Clerk role. | Active; the audit flags self-approval. |
+| PS-03 | Request a password reset for each. | No password is shown or generated; the audit has no link or token. |
+| PS-04 | Create and approve sellers SVD1, SSM1, SM1, OST1, OST2, SVD2 (and the throwaway **OSTT**, an OST under SM1) in the Super Administrator profile, with accreditation dates of today. The Clerk-entry check (P6-01) is repeated later with a fresh seller. | AA numbers follow one shared monthly sequence. |
+| PS-05 | Request a password reset for each seller account. | Same as PS-03. |
+| PS-06 | **Owner checkpoint.** Create the Chrome profiles in section 3A, set passwords, sign in, and confirm. | Claude lists every connected profile and its signed-in role; the checkpoint time is written to `run-log.md`. |
+
+---
+
 ## Phase 3 — Organization: departments, roles, staff and accounts
 
 **Roles:** Super Administrator, then HR and Administrator where named. The owner sets passwords for each new account through the reset email.
@@ -295,7 +323,7 @@ All names carry `QA1202`. The run creates these in the order of the phases.
 
 | ID | Steps | Expected |
 |---|---|---|
-| P3-09 | Organization → Staff: create staff ADM, HR, CLK, FIN, SA2 and MULTI (§4.1) with the QA mailbox addresses, in an approved department. | Each new account starts **Pending**, even when created by the Super Administrator. |
+| P3-09 | **Done in Phase S.** Organization → Staff: create staff ADM, HR, CLK, FIN, SA2 and MULTI (§4.1) with the QA mailbox addresses, in an approved department. | Each new account starts **Pending**, even when created by the Super Administrator. |
 | P3-10 (N) | Try to create a staff member with an email already used. | Refused; the form keeps the entered data. |
 | P3-11 (N) | Create one with an invalid email and with a blank required field. | Field errors; nothing saved. |
 | P3-12 | Approve each Pending account (Pending → Active). | Active; the audit records the approval and flags "same person entered and approved" where it applies. |
@@ -308,8 +336,8 @@ All names carry `QA1202`. The run creates these in the order of the phases.
 | P3-19 | As HR: create an office staff member "QA1202 HR Made" and approve it. | HR may approve office-staff accounts only. |
 | P3-20 (N) | As Administrator (ADM): try to assign or remove the Super Administrator role. | Refused (01 §3.7). |
 | P3-21 (N) | As Super Administrator: try to archive or deactivate yourself while you are the only active Super Administrator, before SA2 exists. Run this before P3-14 if possible; otherwise deactivate SA2 first. | Refused by last-Super-Administrator protection. |
-| P3-22 | Suspend CLK. In CLK's open Chrome profile, refresh the page. | The session is invalidated immediately; CLK is sent to sign in, and sign-in is refused with the "suspended" message. |
-| P3-23 | Reactivate CLK. | Active again; existing valid roles restored. |
+| P3-22 | Suspend **SUSP** (the throwaway staff account), never CLK. In SUSP's open Chrome profile, refresh the page. | The session is invalidated immediately; SUSP is sent to sign in, and sign-in is refused with the "suspended" message (the typed sign-in attempt itself is on the owner spot-check list). |
+| P3-23 | Reactivate SUSP. | Active again; existing valid roles restored. |
 | P3-24 (N) | As HR: try to reactivate an Administrator account. | Refused. |
 | P3-25 | Deactivate "QA1202 HR Made". Then archive it. | Access removed; the record is kept. |
 | P3-26 | Staff: open a staff record; upload a staff photo; view it. | Upload and view work. |
@@ -402,8 +430,8 @@ All names carry `QA1202`. The run creates these in the order of the phases.
 | P6-22 | Promote SM2 to SSM, then demote it back to SM (moving its SM branches if any). | Atomic; AA number kept. |
 | P6-23 | Mark SM2 as leaving (end date today): vacancy. | The seat is vacant from the day after the end date; downline credit rolls up; no Acting leader option exists. |
 | P6-24 | Fill the vacancy with another QA member. | The roll-up ends on the fill date. |
-| P6-25 | Suspend OST2 (status). | No login (session ends); cannot be picked as closing seller for new sales; downline unaffected. |
-| P6-26 | Reactivate OST2. | Works. |
+| P6-25 | Suspend **OSTT** (the throwaway OST), never OST2. | No login (session ends); cannot be picked as closing seller for new sales; downline unaffected. |
+| P6-26 | Reactivate OSTT. | Works. |
 
 ### 6.D Renewal and date correction
 
@@ -451,7 +479,7 @@ All names carry `QA1202`. The run creates these in the order of the phases.
 | P8-04 | Copy ID. | Copies the AA number. |
 | P8-05 | Search SM2's **old** AA number (before renewal). | Resolves to the current number, marked as replaced. |
 | P8-06 | Search an expired member's number (P6-09). | Status **Expired**; still no validity date. |
-| P8-07 | Search OST2 while suspended (repeat P6-25 if reactivated), a pending member, and `AAI20010001` (unknown). | One general not-found message for all; nothing distinguishes them. |
+| P8-07 | Search OSTT while it is suspended (run this while P6-25 is in effect), a pending member, and `AAI20010001` (unknown). | One general not-found message for all; nothing distinguishes them. |
 | P8-08 | Second search within 24 hours. | The contact form is skipped ("already validated for this session"); the robot check still runs. |
 | P8-09 (N) | Privacy dialog: try Continue without ticking. | Continue disabled. |
 | P8-10 (N) | Contact form: bad email, bad mobile, one-word name. | "Enter a valid name, email and mobile number." |
@@ -696,7 +724,7 @@ Use the "Payment Status" and "Receipts" tabs under Payments. All receipt referen
 
 **Role:** Administrator or Super Administrator.
 
-**Warning:** closing the **current** month on staging affects real use. Close only a past month that holds no real data (for example, last month), and only with backdated QA receipts. If a past-month close is not possible without affecting real data, mark the case GAP and ask the owner.
+**Warning:** closing the **current** month on staging affects real use. Close only a past month that holds no real data (for example, last month), and only with backdated QA receipts. If that is not possible, mark the cases GAP and continue; do not ask.
 
 | ID | Steps | Expected |
 |---|---|---|
@@ -851,7 +879,7 @@ For each row, also open the redirect-only old URLs listed in the route inventory
 
 ## Phase 27 — Cleanup and restore
 
-**Role:** Super Administrator. Every deletion here needs the owner's explicit approval at that moment.
+**Role:** Super Administrator. P27-01 to P27-04 run automatically. Then the run **stops once** and asks the owner to approve the deletion of the listed QA records, all at once, with a dry run first (owner decision 2026-12-02).
 
 | ID | Steps | Expected |
 |---|---|---|
@@ -859,7 +887,7 @@ For each row, also open the redirect-only old URLs listed in the route inventory
 | P27-02 | List every QA1202 record by type (staff, accounts, departments, roles, members, applications, customers, contracts, sales, receipts, unmatched receipts, VIP Numbers, memberships, bills, commissions, payout lists, clawbacks, allowances, closed months, IGP projects, units and sales, imports, experiences, list values, uploaded files). | A complete list in errors.md §Cleanup. |
 | P27-03 | List every number issued: AA, Customer ID, VIP, IGP Series, JA&D. | Recorded; they stay reserved unless the owner approves a staging-only reset. |
 | P27-04 | Deactivate and archive all QA staff and seller accounts; revoke their roles. | No QA login works afterwards. |
-| P27-05 | Owner decision: remove the QA business records with a reviewed cleanup script (as in `docs/implementation/cleanup/04-staging-cleanup.md`), or keep them as a test set. | Done only after approval, with a dry run first. |
+| P27-05 | **Pause for approval.** Present the full QA list and a dry-run count. After the owner approves, remove all QA business records with a reviewed cleanup script (as in `docs/implementation/cleanup/04-staging-cleanup.md`), in verified batches. | Zero QA records remain; Orlando's account and the ten departments are unchanged. |
 | P27-06 | Delete the QA Help Center ticket and its Drive images. | Gone. |
 | P27-07 | Final check: dashboard figures back to the baseline (or to the kept test set), and Orlando's Super Administrator access unchanged. | Confirmed. |
 

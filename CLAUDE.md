@@ -6,7 +6,7 @@ Claude Code entry point. `AGENTS.md` (imported above) is mandatory governance an
 
 ## Project
 - Repository `https://github.com/orlando-afhomes/afhomes-platform`; active development branch `full-stack` (the `develop` branch holds the verified localhost pilot; the `prototype` branch is frozen).
-- The repository contains the local full-stack build: Next.js, `/api/v1`, server services, Firebase Auth/Data Connect/Storage emulators and PostgreSQL through SQL Connect. The browser-memory mock layer was removed in F9. Staging, production, migrations, infrastructure and deployment still need explicit owner authorization.
+- The repository contains the full-stack app. Local development uses Firebase emulators. All 20 recorded findings passed on Vercel staging. Firebase hosting rehearsal, production, migrations, infrastructure and deployments require explicit owner authorization. [Staging QA results](docs/implementation/02-full-stack/02-staging/qa-records/errors.md)
 - Progress: run `/load` to restore the latest session snapshot (`workflow/save-session.md`), then check the code. Neither overrides governing documents.
 - Start every reply with my nickname. My nickname is Dos.
 
@@ -35,14 +35,14 @@ Claude Code entry point. `AGENTS.md` (imported above) is mandatory governance an
 ## Working method
 1. Inspect relevant files before changing them.
 2. Substantial work: present a focused plan and wait for approval.
-3. Build one approved frontend module at a time with functional static CRUD over shared state.
+3. Build approved features through the existing typed HTTP repositories, authenticated API and server services on `full-stack`. Browser-memory mocks belong to the frozen prototype.
 4. Validate forms, relationships, permissions, and lifecycle transitions.
 5. Verify each module before advancing.
 6. Report conflicting or incomplete rules; never invent behavior. Respect signed contracts, effective dates, and approved decisions. Do not apply V2 assumptions.
 7. Reusable typed components, centralized validation and formatting, consistent design, responsive and accessible UI, no unfinished or developer-only controls in user pages.
 
 ## Verification
-- Scripts: `npm run lint`, `npm test`, `npm run build`. No typecheck script; use `npx tsc --noEmit`.
+- Use `npm run lint`, `npm run build` and `npx tsc --noEmit`. Use the [disposable emulator setup](docs/development/testing.md#91-local-emulators) for integration tests.
 - Run targeted tests first (`npx vitest run <path>`); the full suite is slow.
 - Some pre-existing lint, typecheck and test failures were recorded during the UI migration. Separate pre-existing failures from new regressions and report real results only.
 - A stale `.next` can cause false typecheck errors. Do not delete `.next` or generated files without permission.

@@ -124,6 +124,14 @@ Public verification follows approved rules: official AA number, no unauthorized 
 
 Responsive sections, public nav, content presentation, search, accessibility, SEO, media, CMS-driven content where approved. Public styling isolated from Admin.
 
+### Public website design
+
+Use the [public website brief](../project.md#public-website-brief) for the audience, brand, and content rules. Public pages use the framework and component stack in [AGENTS.md §8](../../AGENTS.md#8-ui-standards). Keep public-site CSS in the `site-*` namespace and use the shared [design tokens](../../src/theme/tokens.css). The [AFhomes logo](../../public/images/logo.png) uses the multicolor `--gradient-brand-logo`. Let the logo gradient and brand green lead, with gold as an accent. The owner approves changes to the existing palette.
+
+Build pages around real photographs and the existing [typed public content](../../src/modules/public-site/content/). Keep the architectural rendering note wherever a rendering appears. Keep the villa images with room rates printed on them, as approved by the owner.
+
+Support keyboard navigation, visible focus, labelled controls, enough contrast over photography, reduced-motion preferences, and touch targets of at least 44 px.
+
 ---
 
 ## 11. Future Customer Panel

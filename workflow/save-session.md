@@ -112,13 +112,11 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 
 ## 1. Session Metadata
 
-- Saved at: 2026-12-03, approximately 21:50 Asia/Singapore.
+- Updated: 2026-12-03.
 - Repository: `C:/Users/SSD-ORLANDO/Documents/Project/afhomes-platform`.
-- Branch: `full-stack`. HEAD: `d165d6b`.
-- Tool: OpenCode; model DeepSeek V4.1 Flash 1017.
-- Objective: finish the QA-002 staging retest, close the QA1203 cleanup, and move the QA plan/history.
-- Phase: staging QA complete; documentation move complete in the working tree but not committed.
-- Context: long session. The moved QA records contain the detailed evidence; no critical context is known to be missing.
+- Branch: `full-stack`. Working-tree base: `e5e91fd`.
+- Objective: update active project documentation and correct the Smart Wellness Hotel opening status.
+- Phase: Vercel staging QA complete. Documentation and hotel copy updated locally. Firebase hosting rehearsal and production launch remain pending.
 
 ## 2. Current Project State
 
@@ -127,6 +125,8 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 - The QA1203 test records were removed with targeted deletes after QA-002 passed. Final QA counts are zero; 457 audit events, the two AA reservations, 10 departments, the closed November 2026 month and the owner draft are preserved.
 - Reusable test plan: `docs/development/qa-plan.md`. Historical QA records: `docs/implementation/02-full-stack/02-staging/qa-records/`.
 - Regular HR/Finance/Clerk browser sign-ins are explicitly deferred by the owner; temporary-session API checks are the QA-020 evidence.
+- The regular localhost database is saved in the ignored `.firebase/local-baseline` export. Follow the root README to restart with existing data and use the disposable test emulators for integration tests.
+- The owner confirmed Smart Wellness Hotel is still closed. The public wording is “Opening date to be announced.”
 - The security follow-up is complete: the temporary Google OAuth access token expired at approximately 21:37 Asia/Singapore and was local to OpenCode session data, not the repository or deployment.
 
 ## 3. Important Decisions
@@ -149,27 +149,27 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 - Created and applied `scripts/qa1203-cleanup-apply.ts` with targeted IDs. Cleanup deleted 3 QA staff, 5 accounts, 5 Auth users, 2 members, 2 customers, 1 contract, 1 sale, 1 experience, 1 rate setting and 5 role assignments. Final counts for all QA records are zero.
 - Moved the QA documentation and updated active links in `docs/README.md`, `docs/implementation/README.md` and the moved files.
 - Updated QA status records to show all 20 findings verified.
+- Archived the cleanup plans and closeout in `docs/implementation/02-full-stack/02-staging/qa-records/baseline-cleanup/`.
+- Updated setup, staging status, QA preflight, Help Center instructions, and the hotel page and card copy.
 
 ## 5. Git Working Tree
 
 - Staged: none.
-- Unstaged modifications: `docs/README.md`, `docs/implementation/README.md`, `scripts/cleanup-qa1202-staging.ts`, `scripts/cleanup-qa1202r2-staging.ts`, `workflow/save-session.md`.
-- Deleted from `docs/testing/`: `README.md`, `errors.md`, `run-log.md`, `plan.md`, and `fixes/` (`06-rollout.md`, `07-storage.md`, `README.md`, `implementation-log.md`).
-- Untracked: `docs/development/qa-plan.md`, `docs/implementation/02-full-stack/02-staging/qa-records/` (README, errors, run log and fixes), and `scripts/qa1203-cleanup-apply.ts`.
-- `workflow/save-session.md` contains both the earlier path-reference updates and this snapshot.
-- Commit `d165d6b` also contains `workflow/save-session.md`, `scripts/cleanup-qa1202r2-staging.ts` and `scripts/qa1203-cleanup-dry-run.ts`; this history was not rewritten.
-- The documentation move still needs the owner's review and commit.
+- Unstaged from previous tasks: `PRODUCT.md`, `bp.json`, and `staging-dev.log` deletions, with public brief changes in `docs/project.md` and `docs/development/frontend.md`.
+- Unstaged from this task: active Markdown corrections, this snapshot, and the hotel page, content, public card and regression test. Run `git status --short` for the exact list.
+- Untracked: none reported by `git status --short`. The local emulator export is intentionally ignored.
 
 ## 6. Pending Tasks
 
-- Owner review and commit of the documentation move and link updates.
-- Decide whether to keep or remove the untracked `scripts/qa1203-cleanup-apply.ts` cleanup evidence.
+- Owner review of the local documentation and hotel changes.
+- Firebase hosting rehearsal and production launch require separate owner authorization.
 - No QA findings remain open. No staging retest remains pending.
 - Regular browser sign-ins remain deferred by the owner.
 - Optional security hardening only: rotate the staging runtime service-account key if the owner wants strict remediation. The exposed token expired.
 
 ## 7. Verification State
 
+- Current local changes: 80 public-site tests passed, including the three hotel label cases. TypeScript, lint for changed source files, architecture checks, the Markdown link check, and the webpack production build passed. The build generated 167 pages and printed two generic API error messages during generation. The default Turbopack attempt stalled and was stopped.
 - Staging deployment build succeeded; Vercel compiled 167 pages.
 - QA-002 live HTTP checks passed after deployment.
 - QA-017, QA-018, QA-019 and QA-020 passed on the earlier deployment; QA-020 used temporary sessions.
@@ -184,17 +184,17 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 
 - Start with `git status --short`, `git branch --show-current`, and `git rev-parse --short HEAD`.
 - Read `docs/development/qa-plan.md` and `docs/implementation/02-full-stack/02-staging/qa-records/README.md`.
-- The owner must review and commit the documentation move; do not run Git writes.
+- The owner controls any commit or deployment of the documentation and hotel changes.
 - Do not redeploy or reopen the completed QA run unless a new issue is reported.
 - Keep the expired-token note in mind; do not reproduce the token or copy local session logs into the repository.
 - Re-run the link checker after any further documentation edits.
 
 ## 9. Execution Recommendation
 
-- Phase: documentation closeout.
-- Recommended next mode: OpenCode Default for owner review and commit.
-- Recommended model: current OpenCode model; effort low.
+- Phase: local documentation and content closeout.
+- Recommended next mode: review and verification for an owner-approved task.
+- Recommended model: current model, low effort.
 - Ultracode: OFF.
-- Token optimization: use this snapshot and the moved QA records; do not reload the full historical QA plan.
-- Reason: implementation and staging verification are complete; only the owner-controlled documentation commit remains.
+- Token optimization: use this snapshot and the QA records for the previous run.
+- Reason: the recorded Vercel retest is complete. The current changes are local and later release work needs owner authorization.
 <!-- SESSION_SNAPSHOT_END -->

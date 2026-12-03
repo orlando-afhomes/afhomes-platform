@@ -807,7 +807,7 @@ Map tests to the [technical phases](implementation.md). Localhost proves emulato
 6. Local backend data survives browser refreshes in integration mode.
 7. Automated destructive tests use isolated databases.
 8. Critical transactions require hosted PostgreSQL concurrency and rollback verification.
-9. Production Atlas must not be used as the default test database.
+9. Use the disposable emulators for local integration testing and the dedicated staging project for authorized hosted tests.
 10. Payment submission is not Finance verification.
 11. Contract finalization is not payment verification.
 12. Confirmed Sale is not necessarily Fully Paid.

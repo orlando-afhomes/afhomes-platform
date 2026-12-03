@@ -2,7 +2,7 @@
 
 > Authoritative development documentation index and governance guide for the AFHomes Platform.
 > Read `docs/project.md` for project context and `docs/development/architecture.md` for system architecture.
-> The repository holds the completed local full-stack build: the Next.js app runs against the local Firebase emulators (Auth, Data Connect/PostgreSQL, Storage) through `/api/v1`. The browser-memory mock layer was removed in F9; `db:seed` and `db:seed:clean` load the true data only, and `db:seed:fixtures` adds the synthetic records used by the test suites. Hosted environments are planned. Trust the code and `package.json` over any older status line in these documents.
+> The full-stack app uses local Firebase emulators through `/api/v1`. Browser-memory mocks were removed in F9. Use the [separate test emulators](testing.md#91-local-emulators) for automated integration tests. All 20 recorded findings passed on Vercel staging. See the [full-stack roadmap](../implementation/02-full-stack/README.md) for the pending Firebase hosting rehearsal and production launch.
 
 ---
 

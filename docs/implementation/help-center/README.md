@@ -1,6 +1,6 @@
 # AFHomes Help Center
 
-Implementation plan for public and Staff Panel support tickets. This document records the plan. Project-owner authorization is required before implementation and production rollout.
+The public Help Center page and the Staff Panel review shortcut are implemented. The owner approves live Google Forms setup and production rollout.
 
 Production operations are in the [Help Center runbook](runbook.md).
 
@@ -28,6 +28,6 @@ Production operations are in the [Help Center runbook](runbook.md).
 ## Verification and rollout
 
 - On desktop and mobile, check that a signed-out visitor and a signed-in staff user can reach the same Help Center and open the form. Verify keyboard access and the contact fallback.
-- Submit a test ticket while signed out of Google. Confirm it appears in Orlando’s Responses tab, he receives an email alert, and the submitter cannot view responses.
+- Open the published form while signed out of Google and confirm it asks you to sign in before uploading screenshots. Then sign in to Google, submit a test ticket with the required screenshots, and verify that it appears in Orlando’s Responses tab, he receives an email alert, and the submitter cannot view responses.
 - Verify the review shortcut works for Orlando and stays hidden for everyone else. Try opening it directly while signed out, as ordinary staff, and as a different Super Administrator. Confirm access is denied in all three cases.
 - Run `npm run check:help-center` in the target environment, then the relevant automated tests, type check, lint, and build. Live setup requires access to Orlando’s company Google account and separate approval to enable the feature in production.

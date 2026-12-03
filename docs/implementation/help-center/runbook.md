@@ -47,7 +47,7 @@ It prints `Help Center configuration is valid.` and exits 0, or lists the failin
 ## Retention
 
 - Keep the Google Forms response, the uploaded screenshots and the email thread for **one year after the last reply**, then delete them.
-- Run a retention sweep quarterly. Deleting the response in Google Forms removes it from the linked sheet but not its screenshots: delete the images from the form's Drive folder (**View folder** in the Screenshots question) and delete the email thread separately.
+- Run a retention sweep quarterly. Delete the response in Google Forms, the images in the form's Drive folder (**View folder** in the Screenshots question), and the email thread. If the form has a linked sheet, check it separately and remove any remaining copy of the response. [Google Forms response storage](https://support.google.com/docs/answer/2917686)
 - A legal hold pauses deletion. Do not delete earlier or without authorization.
 - Keep a minimal deletion log outside the ticket system: date, ticket reference (not its content), and who deleted it. This log is an operations record, not a ticket archive.
 - No automatic deletion exists. The period is recorded in doc 12 (2026-12-01 amendment), `src/modules/audit/retention.ts`, and the public Privacy Policy.

@@ -8,7 +8,7 @@ This is an internal engineering specification. It is not an approved business po
 
 ## 1. Purpose and Current Approval Status
 
-This document proposes a complete access-control specification for the AFHomes Platform based on the canonical business-rule documents. It is intended for project-owner review before any permission implementation or B05 panel-shell work begins. Existing implementation grants remain provisional until this proposal is approved and reflected in code.
+This document records the original access-control proposal and subsequent owner rulings. The [business rules](../business-rules/01-roles.md) govern approved permissions. Check the [current module grants](../../src/modules/identity/permissions.ts) and API authorization when verifying what the app allows today.
 
 ---
 

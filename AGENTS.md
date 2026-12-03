@@ -96,12 +96,12 @@ Single Next.js application: **Panel-Based + Feature-Based Modular Monolith**. Ve
 | Validation | Zod (used for `/api/v1` contracts and shared schemas; form migration pending) |
 | Frontend async state | TanStack Query |
 | Tests | Vitest + Testing Library |
-| REST API | `/api/v1` via Next.js Route Handlers (local build; hosted environments planned) |
-| Authentication | Firebase Auth, verified by the Next.js server (local emulator; hosted planned) |
+| REST API | `/api/v1` via Next.js Route Handlers, exercised locally and on Vercel staging |
+| Authentication | Firebase Auth, verified by the Next.js server, using the local emulator or the hosted staging project |
 | Authorization | Centralized RBAC plus record-level restrictions |
 | Database | Firebase SQL Connect with PostgreSQL. SQL Connect Emulator locally, separate Cloud SQL for PostgreSQL instances for staging and production. |
 | File storage | Firebase Storage Emulator locally, private Cloud Storage for Firebase in production |
-| Hosting | Vercel for the authorized demo. Firebase App Hosting for production if staging verifies it, Cloud Run fallback in the same Google project. |
+| Hosting | Vercel for the staging pilot. Firebase App Hosting for production if the separate rehearsal verifies it, with Cloud Run as the fallback in the same Google project. |
 
 Do not introduce a separate Express or NestJS backend, microservices, separate frontend/backend repositories, Kubernetes, Turborepo, or unnecessary distributed infrastructure.
 

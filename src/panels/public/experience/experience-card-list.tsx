@@ -1,6 +1,7 @@
 "use client";
 
 import { usePublicExperiences } from "@/data/public-content-queries";
+import { HOTEL_OPENING_STATUS } from "@/modules/public-site/content/experiences";
 import { SiteFeatureCard } from "@/shared/components/site";
 
 /**
@@ -13,7 +14,9 @@ export function ExperienceCardList() {
   const cards = (experiences.data ?? []).map((item) => ({
     href: `/experiences/${item.slug}`,
     title: item.title,
-    status: item.status,
+    status: item.slug === "smart-wellness-hotel" && /^Grand opening:? November 2026$/i.test(item.status.trim())
+      ? HOTEL_OPENING_STATUS
+      : item.status,
     statusTone: item.statusTone,
     text: item.summary,
     image: item.image,

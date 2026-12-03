@@ -1,5 +1,6 @@
 /** Experience pages: resort, smart wellness hotel and ALM restaurant (owner decision UI22). */
 const IMG = "/images/site";
+export const HOTEL_OPENING_STATUS = "Opening date to be announced";
 
 export type SiteImage = { src: string; alt: string };
 export const img = (path: string, alt: string): SiteImage => ({ src: `${IMG}/${path}.webp`, alt });
@@ -18,7 +19,7 @@ export const EXPERIENCE_CARDS = [
   {
     href: "/experiences/smart-wellness-hotel",
     title: "Smart Wellness Hotel",
-    status: "Grand opening November 2026",
+    status: HOTEL_OPENING_STATUS,
     statusTone: "upcoming" as const,
     text: "An upscale sanctuary for wellness. It offers 18 rooms.",
     image: img("hotel/smart-wellness-pod-1024x797", "A smart wellness room"),
@@ -102,7 +103,7 @@ export const ACCOMMODATION_TYPES = [
 ];
 
 export const HOTEL = {
-  status: "Grand opening: November 2026",
+  status: HOTEL_OPENING_STATUS,
   eyebrow: "Your sleep health expert",
   title: "AFhomes Smart Wellness Hotel",
   lede: "Bridging luxury lodging and wellness science.",
@@ -207,7 +208,7 @@ export const HOTEL_PAGE = {
   gallery: { eyebrow: "Inside the hotel", title: "Rooms and spaces made for rest", images: HOTEL.gallery },
   apnea: HOTEL.apnea,
   lounge: { eyebrow: "Beyond the rooms", title: HOTEL.lounge.title, text: HOTEL.lounge.text, items: HOTEL.lounge.items },
-  closing: { title: "Grand opening: November 2026", text: "Ask us about the AFhomes Smart Wellness Hotel and your VIP Privilege Card.", image: img("hotel/reception-1024x683", "The hotel reception") },
+  closing: { title: HOTEL_OPENING_STATUS, text: "Ask us about the AFhomes Smart Wellness Hotel and your VIP Privilege Card.", image: img("hotel/reception-1024x683", "The hotel reception") },
 };
 
 /** Teppanyaki photo used as the restaurant hero and CTA background (owner request, 2026-11-18). */

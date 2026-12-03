@@ -2,6 +2,8 @@
 
 [Full-stack roadmap](../README.md) · [Localhost](../01-localhost/README.md) · [Production](../03-production/README.md)
 
+The Vercel pilot has run and all 20 recorded findings passed. The Firebase hosting rehearsal still requires owner authorization. [Staging QA results](qa-records/errors.md)
+
 | Version | What runs | Finish before advancing |
 | --- | --- | --- |
 | [Staging v1.0](v1.0/README.md) | Start on your computer with staging Firebase Auth and SQL Connect, then host the pilot on Vercel with private Supabase Storage. | Verify the online database, hosted app, and private file access before owner sign-off. |

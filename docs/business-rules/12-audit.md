@@ -11,7 +11,7 @@ This document establishes a centralized, secure, traceable audit framework for t
 
 Audit Logs record what happened. They do not independently authorize business actions. The originating business module remains responsible for applying its own business rules and authorization requirements. Audit Logs must not become an alternative interface for changing financial or customer records.
 
-This began as a documentation-only specification; the frontend is built against it in authorized steps, and the audit log is not yet backed by a real backend.
+This began as a documentation-only specification. The full-stack app now records [audit events in the backend](../../src/server/audit.ts) and exposes authorized audit reads.
 
 ---
 

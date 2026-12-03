@@ -1,6 +1,6 @@
 # AFHomes Full-Stack Implementation Roadmap
 
-This is the entry point for work from localhost through production. The local full-stack build is committed (F0–F9): Next.js, `/api/v1`, Firebase emulators and PostgreSQL through SQL Connect. The hosted staging pilot has been exercised. The latest QA fixes still need staging retests, and production remains pending. The stack below is the release sequence. Each build, database, billing, import, and deployment milestone needs separate owner authorization under [AGENTS.md](../../../AGENTS.md).
+The local full-stack build is complete (F0–F9). All 20 recorded findings passed on Vercel staging, with the final retest at `d165d6b`. The Firebase hosting rehearsal and production launch are pending. Each build, database, billing, import, and deployment milestone needs separate owner authorization. [Staging QA results](02-staging/qa-records/errors.md) · [Agent operating rules](../../../AGENTS.md)
 
 ## Read in order
 
@@ -12,7 +12,7 @@ This is the entry point for work from localhost through production. The local fu
 
 [Staging v1.0](02-staging/v1.0/README.md) starts with the online staging database, then verifies a Vercel pilot with private Supabase Storage. [Staging v2.0](02-staging/v2.0/README.md) rehearses Firebase App Hosting and private Cloud Storage for Firebase after v1.0 sign-off and approval for billing and deployment.
 
-The [delivery plan](delivery-plan.md) holds the detailed steps still to build after the verified localhost pilot, with the rules every step follows, the open owner decisions, and the approvals each step needs. The [full-stack phase plan](phase-plan.md) gives the branch model, the seed modes and the phase-by-phase order from the frozen prototype to the no-mock application.
+The [delivery plan](delivery-plan.md) and [full-stack phase plan](phase-plan.md) record the original build sequence, from the frozen prototype to the full-stack app.
 
 ## Tools by environment
 

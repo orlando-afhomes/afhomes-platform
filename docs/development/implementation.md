@@ -14,7 +14,7 @@ This document defines the complete implementation roadmap for the AFHomes Platfo
 
 ## 2. Current Project Status
 
-The repository contains the completed local full-stack build: the Next.js app, server services, the Data Connect schema and the local emulator seeds. The browser-memory mock layer was removed in F9 (session-based identity and HTTP repositories only). Staging and production environments are planned. The [feature index](../implementation/README.md) and its FP1–FP16 records give the current per-feature evidence and dependencies. Recheck the code before reporting any implementation status.
+The local full-stack build uses authenticated sessions and HTTP repositories following F9. All 20 recorded findings passed on Vercel staging. The Firebase hosting rehearsal and production launch are pending. See the [full-stack roadmap](../implementation/02-full-stack/README.md) for current status and the [feature index](../implementation/README.md) for earlier feature records.
 
 ---
 
@@ -149,7 +149,7 @@ All approved modules operate against the local SQL Connect-backed API with verif
 
 ### Objective
 
-Replace frontend mock integrations with real authenticated API integrations. The local build completed this phase (F9); staging remains.
+The local build completed the move to the authenticated API in F9. The Vercel staging pilot has also been tested. The Firebase hosting rehearsal is a separate step.
 
 ### Dependencies
 

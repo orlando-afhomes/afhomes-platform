@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactElement, type ReactNode } from "react";
 import { ABOUT } from "@/modules/public-site/content/about";
+import { seedExperiences } from "@/modules/experiences/sample-seed";
 import { BLOG_PAGE, BLOG_POSTS, BLOG_POST_PAGE } from "@/modules/public-site/content/blog";
 import { COMPLIANCE_DOCUMENT_IMAGES, COMPLIANCE_PAGE } from "@/modules/public-site/content/compliance";
 import { FAQ_PAGE } from "@/modules/public-site/content/faq";
@@ -14,6 +15,7 @@ import { FOOTER_COLUMNS, MAIN_NAV, EXPERIENCE_LINKS, ACTION_LINKS, LEGAL_LINKS, 
 import { VIP_PAGE, VIP_TIERS } from "@/modules/public-site/content/vip";
 import { PublicFooter } from "./components/public-footer";
 import { PublicHeader } from "./components/public-header";
+import { ExperienceCardList } from "./experience/experience-card-list";
 import { PrivacyPage } from "./pages/privacy-page";
 import { PublicHomePage } from "./pages/public-home-page";
 
@@ -37,6 +39,30 @@ const APP_ROOTS = ["src/app", "src/app/(public)", "src/app/(verify)", "src/app/(
 const routeExists = (href: string) =>
   APP_ROOTS.some((root) => existsSync(join(process.cwd(), root, href.split("#")[0].slice(1), "page.tsx")));
 const publicFile = (src: string) => existsSync(join(process.cwd(), "public", src));
+
+it.each([
+  ["Grand opening November 2026", "Opening date to be announced"],
+  ["Grand opening: November 2026", "Opening date to be announced"],
+  ["Opening in stages", "Opening in stages"],
+])("shows the correct public hotel label for a saved status of %s", (savedStatus, expectedStatus) => {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  const experiences = seedExperiences().map((experience) =>
+    experience.slug === "smart-wellness-hotel" ? { ...experience, status: savedStatus } : experience,
+  );
+  queryClient.setQueryData(["public-experiences"], experiences);
+
+  const { container, unmount } = render(
+    <QueryClientProvider client={queryClient}>
+      <ExperienceCardList />
+    </QueryClientProvider>,
+  );
+
+  const view = within(container);
+  const hotel = view.getByRole("link", { name: /Smart Wellness Hotel/ });
+  expect(hotel).toHaveTextContent(expectedStatus);
+  expect(view.getByText("Now open")).toBeInTheDocument();
+  unmount();
+});
 
 describe("public sign-in and verification links", () => {
   it("shows Join VIP in the header and Verify Accreditation on the home page", () => {

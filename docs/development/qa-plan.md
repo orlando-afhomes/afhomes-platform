@@ -88,14 +88,14 @@ Some rules depend on the passage of time: accreditation expiry, 90-day default, 
 
 | Item | Value |
 |---|---|
-| App | `https://afhomes-platform.vercel.app` (Vercel Production deployment of branch `full-stack`) |
+| App | `https://afhomes-platform.vercel.app` (Vercel staging pilot for `full-stack`, backed by the staging database) |
 | Database | Firebase `afhomes-staging`, SQL Connect `afhomes`, `asia-east1`, Cloud SQL `afhomes-staging-instance` |
 | Receipt files | Supabase private bucket `afhomes-staging-receipts` |
 | Robot check | Cloudflare Turnstile widget "AFHomes Platform" (hostnames `afhomes-platform.vercel.app`, `localhost`) |
 | Browser | The owner's Google Chrome (Turnstile passes automatically there) |
 | Time zone | Asia/Manila for every business date |
 
-Baseline before the run (from `docs/implementation/02-full-stack/02-staging/qa-records/baseline-cleanup/04c-result.md`): only Orlando Dela Cruz's Super Administrator account and staff profile exist, with all ten approved departments. Customers, contracts, sales, receipts, members, memberships, accreditation numbers, audit events and closed months are empty.
+Before each run, record the existing staff, departments, business records, closed months, audit history and issued-number reservations. Use the [cleanup closeout](../implementation/02-full-stack/02-staging/qa-records/baseline-cleanup/closeout.md#staging) as the last recorded baseline. That cleanup preserved the owner's draft, ten departments, audit history, issued-number reservations and the closed November 2026 month. If a case needs an empty list or an open month, use isolated QA records or an eligible month and record any blocked case.
 
 ### 2.2 Who does what
 
@@ -111,7 +111,7 @@ Baseline before the run (from `docs/implementation/02-full-stack/02-staging/qa-r
 
 ### 2.3 Safety rules (must hold for the whole run)
 
-1. **Tag everything.** Every record the test creates carries the tag `QA1202` in a free-text field: the name (for example "QA1202 Bronze Buyer"), the notes, the reason, or the reference. This makes cleanup exact.
+1. **Tag everything.** Choose a unique tag for this run and substitute it wherever this plan uses the example `QA1202`. Put the new tag in each test record's name, notes, reason, or reference. Use the exact created records when preparing cleanup.
 2. **No real personal data.** Use made-up names, addresses, `example.com`-style emails on customer records, and obviously fake ID numbers. Mobile numbers use the `0917000xxxx` range.
 3. **Never touch non-QA records.** Orlando's account, the ten departments and the reference data may be read. They may be edited only where a test needs an edit, and the change is reverted in the same test.
 4. **Number reservations are permanent.** Every AA number, Customer ID, VIP Number and IGP Series Number issued during the run is reserved forever in `IssuedNumberReservation`. Phase 27 records the full list. Freeing them needs a separate owner-approved staging-only reset, like the one on 2026-12-02.
@@ -231,8 +231,8 @@ All names carry `QA1202`. The run creates these in the order of the phases.
 | ID | Steps | Expected |
 |---|---|---|
 | P0-01 | Open the app. Note the deployment id from Vercel and the git commit it was built from. | Recorded in errors.md header. |
-| P0-02 | Confirm the baseline: Customers, Sales, Payments, Membership and Audit Logs are empty, and Organization shows 10 departments and 1 staff row. | Matches §2.1. Any extra record is logged before the run, so it is not blamed on the test. |
-| P0-03 | Settings → Public Verify: note the current limit. | 3 searches per 24 hours (restore target for Phase 8). |
+| P0-02 | Record the counts and kept records for Customers, Sales, Payments, Membership, Audit Logs, closed months, issued numbers and Organization. | The starting state is saved with the run per §2.1. Kept records are excluded from QA cleanup. |
+| P0-03 | Settings → Public Verify: note the current search limit and reset window. | Both values are recorded as restore targets for Phase 8. |
 | P0-04 | Settings → Property Sales threshold and grant tier rules (Sales → Property Sales → Sale Rules): note the current values. | Recorded as restore targets. |
 | P0-05 | Commissions → Rates: note the position standard DSC and DRI rates for SVD, SSM, SM and OST, for VIP and IGP. | Recorded; Appendix A is completed from these. |
 | P0-06 | Open the browser console and network panel; keep them open for the run. | No errors on the dashboard load. |
@@ -249,7 +249,7 @@ All names carry `QA1202`. The run creates these in the order of the phases.
 | P1-01 | Open `/`. | Home loads; header, Explore menu, footer; no console errors. |
 | P1-02 | Open each page: `/about`, `/blog`, every `/blog/[slug]` linked from the list, `/compliance`, `/contact`, `/faq`, `/offers`, `/vip-privilege`, `/experiences/hotspring-ecofarm-resort`, `/experiences/smart-wellness-hotel`, `/experiences/alm-japanese-restaurant`, `/privacy`, `/help`. | Each loads with its own content; no broken images; no developer text. |
 | P1-03 | Click every link in the header, the Explore menu, the mobile menu and the footer Access toggle. | Every link reaches an existing page; none 404s. |
-| P1-04 | Open `/blog/does-not-exist` and `/experiences/does-not-exist`. | The not-found page, not a crash. |
+| P1-04 | Open an unknown blog address, an unknown experience address, and an archived QA experience. Then open a published experience. Check each page's HTTP response in the browser's Network tab. | Unknown and archived pages show the standard not-found screen and return HTTP 404. The published experience loads and returns HTTP 200. |
 | P1-05 | Open `/status/400`, `/status/401`, `/status/403`, `/status/500`. | The first three show their status page; `/status/500` shows not-found. |
 | P1-06 | Open `/admin` signed out. | Redirect to `/login?next=/admin`. |
 | P1-07 | `/offers`. | Honest content: no live Promo Points offers (retired 2026-11-26). Title and copy must not promise a retired feature. |
@@ -488,7 +488,7 @@ Creates, in one place, every account the unattended loop needs, so the loop neve
 | P8-13 | Clear the site cookie and search again. | Allowed again by device, but the IP ceiling (5 × 2 = 10) still applies. Record the count. |
 | P8-14 | Hit the API directly: `POST /api/v1/public/accreditation/search` with no token, a fake token, and a valid number. | 422 for a missing token; 400 `robot_check_failed` for a fake token. |
 | P8-15 (N) | `GET /api/v1/public/accreditation?number=…` (the old route). | 404. |
-| P8-16 | Restore the limit to the P0-03 value (3 per 24 hours), reason "QA1202 restore". | The hint shows 3 again; audit has both changes. |
+| P8-16 | Restore the limit and reset window recorded in P0-03, reason "QA1202 restore". | The hint shows the original settings and the audit log records both changes. |
 
 ---
 
@@ -883,7 +883,7 @@ For each row, also open the redirect-only old URLs listed in the route inventory
 
 | ID | Steps | Expected |
 |---|---|---|
-| P27-01 | Confirm the restored settings: Public Verify 3 per 24 hours; IGP threshold and grant rules as in P0-04; rates as in P0-05; catalog edits reverted. | Restored. |
+| P27-01 | Confirm the restored settings: Public Verify as in P0-03, IGP threshold and grant rules as in P0-04, rates as in P0-05, and catalog edits reverted. | Restored. |
 | P27-02 | List every QA1202 record by type (staff, accounts, departments, roles, members, applications, customers, contracts, sales, receipts, unmatched receipts, VIP Numbers, memberships, bills, commissions, payout lists, clawbacks, allowances, closed months, IGP projects, units and sales, imports, experiences, list values, uploaded files). | A complete list in errors.md §Cleanup. |
 | P27-03 | List every number issued: AA, Customer ID, VIP, IGP Series, JA&D. | Recorded; they stay reserved unless the owner approves a staging-only reset. |
 | P27-04 | Deactivate and archive all QA staff and seller accounts; revoke their roles. | No QA login works afterwards. |

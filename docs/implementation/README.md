@@ -7,7 +7,7 @@ Index of the implementation records, organized by phase. It does not authorize a
 | Phase | Folder | Status | What it holds |
 |---|---|---|---|
 | 1 | [`01-prototype/`](01-prototype/README.md) | Built, owner checks remain | Frontend mock prototype: feature phases FP1 to FP16, review fixes and the customer-portal plan. Typed in-memory data only. |
-| 2 | [`02-full-stack/`](02-full-stack/README.md) | Local build committed; staging pilot exercised; production pending | See the [staging verification record](02-full-stack/02-staging/v1.0/verification-record.md), [QA findings](02-full-stack/02-staging/qa-records/errors.md), and the [delivery plan](02-full-stack/delivery-plan.md) and [phase plan](02-full-stack/phase-plan.md) for remaining work. |
+| 2 | [`02-full-stack/`](02-full-stack/README.md) | Local build complete. All 20 recorded findings passed on Vercel staging. Firebase hosting rehearsal and production launch are pending. | See the [QA findings](02-full-stack/02-staging/qa-records/errors.md) for results and the [full-stack roadmap](02-full-stack/README.md) for remaining steps. |
 
 Shared record: [`decision-register.md`](decision-register.md), the decision register for all phases.
 

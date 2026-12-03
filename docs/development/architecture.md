@@ -51,7 +51,7 @@ This document is the authoritative technical architecture for the AFHomes Platfo
 - **Historical snapshot (HEAD 0512a31, 2026-11-12):** frontend prototype on typed in-memory mock data (Next.js, mock repositories, mock sign-in, Vitest tests); no API, database or deployment. This snapshot is superseded by the local full-stack build (F9).
 - **Current local build:** Next.js with `/api/v1`, server services, Firebase Auth/Data Connect/Storage emulators and PostgreSQL through SQL Connect.
 - **Approved target architecture:** as above.
-- **Future implementation work:** hosted staging, production and deployment require separate explicit authorization.
+- **Hosted status:** Vercel staging has been tested. The Firebase hosting rehearsal and production launch require separate explicit authorization.
 
 Do not present unimplemented components as deployed.
 
@@ -358,7 +358,7 @@ Align with `docs/development/implementation.md` Phases 0–8. Phases are plannin
 - Customer/Public website scope → distinguish target capability from current phase; do not permanently exclude approved public website/CMS.
 - Firebase Auth compatibility → verify sessions and app permission checks on the chosen runtime.
 - VD vs SVD terminology → use SVD per authoritative Sales Network docs.
-- Current implementation claims → the local full-stack build is present; hosted staging and production are not. Do not present them as deployed.
+- Current implementation status → the local full-stack build and Vercel staging pilot are in place. See the [full-stack roadmap](../implementation/02-full-stack/README.md) for the Firebase hosting rehearsal and production launch.
 
 ---
 

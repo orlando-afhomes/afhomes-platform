@@ -19,7 +19,7 @@
 | Development Methodology | Incremental, phase-based Agile development |
 | Development Strategy | Incremental full-stack delivery: local emulators, then staging, then production |
 | Development Execution | AI-Assisted Development |
-| Current Phase | Local full-stack build complete (F9). Hosted staging pilot exercised; QA retests and production remain pending. See the [implementation roadmap](implementation/README.md). |
+| Current Phase | Local full-stack build complete (F9). All 20 recorded findings passed on Vercel staging. Firebase hosting rehearsal and production launch are pending. See the [implementation roadmap](implementation/README.md). |
 | Primary Deliverable | Functional Web-Based Platform |
 | Initial Development Environment | Local Development |
 | Target local database | Firebase SQL Connect Emulator |
@@ -83,6 +83,17 @@ AFHomes has a single Next.js application with logical presentation panels.
 - **Public Panel:** supports approved public-facing capabilities: company branding and navigation, public website, public accreditation verification, login entry, approved public content/CMS capabilities. Part of the same Next.js application. Do not permanently restrict the target architecture to a minimal three-page MVP; do not automatically implement the full CMS during Phase 1 without authorization.
 - **Future Customer Panel:** planned future web panel (customer profile, membership info, VIP Card details, benefits, transactions, Stay Points, authorized self-service). Not automatically included in initial implementation.
 - **Future Mobile Application:** React Native + Expo may consume versioned backend APIs. Do not create the mobile app during this task.
+
+#### Public website brief
+
+The AFhomes public website presents AFhomes Group of Companies as a hospitality and resort developer and operator. The home page should help visitors understand the three destinations and the VIP Privilege Card, then make it easy to learn more or get in touch.
+
+- **Primary audience (owner-confirmed on 2026-11-17).** Prospective VIP Privilege Card buyers, families, and guests deciding whether to stay at AFhomes or visit the resort, hotel, or restaurant.
+- **Additional users (observed in the repository).** Accredited sellers use Verify Accreditation and Sales Sign-In. Staff use Staff Login. Keep each entry point easy to find.
+- **Positioning and naming.** Use the company-facing spelling **AFhomes** and the group name **AFhomes Group of Companies**. The recorded positioning is “The first largest homestyle hotspring.” The destinations are intended to feel like home, as expressed in the slogan “Amazing & Fun, Your Home Away From Home”.
+- **Destinations and VIP card.** The site covers Hotspring & Ecofarm Resort (the flagship 60-hectare destination, built in phases), Smart Wellness Hotel (the owner confirmed it is still closed, with the opening date to be announced), and ALM Japanese Restaurant (listed as open). Use the [Experience content](../src/modules/public-site/content/experiences.ts) for destination details and the [VIP card content](../src/modules/public-site/content/vip.ts) for Bronze, Silver, and Gold tier figures.
+- **Public content rules.** Keep the footer disclaimer that AFhomes does not offer real estate investments, timeshares, club shares, or securities. Do not add unsubstantiated testimonials, awards, visitor counts, or prices. The hot-spring count is undecided. The older About page says “over 10” and the older FAQ says “over 5”. Omit the count from the public site. Public customer and card lookup remain outside the approved scope.
+- **Available images.** The [public site image library](../public/images/site/) contains 64 compressed WebP images, including the resort masterplan, hotel rooms, restaurant, villa renderings, VIP cards, and compliance documents. Use the three existing Bronze, Silver, and Gold card images with the corresponding tier data. See the [public website design guidance](development/frontend.md#public-website-design) for photo and brand treatment.
 
 ### 6. Disabled Modules
 

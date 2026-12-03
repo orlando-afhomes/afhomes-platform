@@ -1,8 +1,8 @@
-# Save Session — Instructions and Latest Snapshot
+﻿# Save Session â€” Instructions and Latest Snapshot
 
 Authoritative workflow for `/save`. Part A is permanent. A `/save` run replaces only the text between the two snapshot markers in Part B. Never edit Part A, the markers, or anything outside them.
 
-## Part A — Permanent instructions
+## Part A â€” Permanent instructions
 
 `AGENTS.md` governs. Saving is documentation only: it does not authorize implementation. Never run Git write operations (no add, commit, push, pull, merge, checkout, switch, reset, clean, stash, tag).
 
@@ -105,68 +105,96 @@ Authoritative workflow for `/save`. Part A is permanent. A `/save` run replaces 
 
 Use the global Execution Recommendation policy for section 9; do not create a separate routing policy.
 
-## Part B — Latest Session Snapshot
+## Part B â€” Latest Session Snapshot
 
 <!-- SESSION_SNAPSHOT_START -->
 # Latest Session Snapshot
 
 ## 1. Session Metadata
 
-- Saved 2026-12-03, Asia/Singapore. Repository: C:/Users/SSD-ORLANDO/Documents/Project/afhomes-platform. Branch: full-stack. HEAD: 247d2d7.
-- Tool: Codex, GPT-6.2 Sol. Objective: review repository cleanup candidates, remove finished implementation plans while keeping future work, then organize docs and shorten Markdown filenames.
-- Phase: documentation cleanup complete. Staging QA is the next pending project phase. Earlier staging details below come from the previous snapshot and committed QA records.
+- Saved at: 2026-12-03, approximately 21:50 Asia/Singapore.
+- Repository: `C:/Users/SSD-ORLANDO/Documents/Project/afhomes-platform`.
+- Branch: `full-stack`. HEAD: `d165d6b`.
+- Tool: OpenCode; model DeepSeek V4.1 Flash 1017.
+- Objective: finish the QA-002 staging retest, close the QA1203 cleanup, and move the QA plan/history.
+- Phase: staging QA complete; documentation move complete in the working tree but not committed.
+- Context: long session. The moved QA records contain the detailed evidence; no critical context is known to be missing.
 
 ## 2. Current Project State
 
-- HEAD 247d2d7, “docs: restructure documentation into short-named files,” contains the documentation reorganization. HEAD c33749e remains the preceding application-fix commit.
-- Start at docs/README.md. The numbered business rules, technical guides, implementation plans, test evidence, decision register, Help Center runbook, and cleanup records remain available.
-- The original hosted staging pilot was exercised. QA-001 through QA-016 are marked fixed locally and pending staging retest in docs/testing/errors.md. Current hosted deployment identity and data were not checked in this session.
-- Saved staging target: afhomes-platform.vercel.app; Firebase afhomes-staging; SQL Connect service afhomes in asia-east1; Cloud SQL afhomes-staging-instance.
+- QA-002 **passes on staging** on deployment `dpl_F5NYDhHXKbXH3oTcSfPsgJiJbftU` (commit `d165d6b`): unknown and archived experience pages return **404**; published pages return **200**.
+- All **20 QA findings** are staging-verified. QA-017, QA-018, QA-019 and QA-020 passed on the earlier deployment `dpl_Hpx1UCjSQL9GV8RDYFG96WCgNNUS` (commit `1509b51`).
+- The QA1203 test records were removed with targeted deletes after QA-002 passed. Final QA counts are zero; 457 audit events, the two AA reservations, 10 departments, the closed November 2026 month and the owner draft are preserved.
+- Reusable test plan: `docs/development/qa-plan.md`. Historical QA records: `docs/implementation/02-full-stack/02-staging/qa-records/`.
+- Regular HR/Finance/Clerk browser sign-ins are explicitly deferred by the owner; temporary-session API checks are the QA-020 evidence.
+- The security follow-up is complete: the temporary Google OAuth access token expired at approximately 21:37 Asia/Singapore and was local to OpenCode session data, not the repository or deployment.
 
 ## 3. Important Decisions
 
-- Keep future implementation plans, unresolved decisions, owner rulings, QA evidence, cleanup approvals, and recovery records. Remove only finished plans whose useful checks and evidence remain available.
-- The user approved updating filename references in AGENTS.md. This approval was for references only. Business rules and app behavior did not change.
-- The prior snapshot records owner authorization for the staging schema push, app deployment, QA retests, and use of the owner's Chrome. It also records a clean owner-committed tree and exact approved revision as rollout gates. Confirm these at execution time.
-- No production rollout, billing or secret changes, referral-code backfill, resets, or changes to protected data. Any new QA cleanup requires approval for the exact record and issued-number list. All Git writes belong to the owner.
+- The corrected QA-002 fix returns the not-found page HTML with an explicit 404 instead of rewriting to `/_not-found`.
+- QA-002 was kept open until the corrected deployment returned 404 for missing and archived pages and 200 for published pages.
+- QA1203 cleanup was approved only after QA-002 passed, using exact IDs. Audit history, issued-number reservations, departments, the closed month and the owner draft must be preserved.
+- Documentation move approved: test plan to `docs/development/qa-plan.md`; findings, run log, fixes and QA README to `docs/implementation/02-full-stack/02-staging/qa-records/`; remove `docs/testing/`.
+- The `AGENTS.md` absolute Git rule remains in force. The owner committed `d165d6b`; the agent did not stage, commit or push. The staging deployment was performed at the owner's explicit request.
+- No production work, schema change, credential change, staging reset or protected-data change was performed.
 
 ## 4. Completed Work
 
-- Saved the repository cleanup review in docs/review/implementation-review.md. Candidate source files, root artifacts, and local scratch files were reviewed but not removed.
-- Removed 11 finished plans across the two cleanup requests, including the old staging cleanup plan. Preserved 13 staging retest checks in docs/testing/fixes/06-rollout.md and kept docs/implementation/cleanup/04c-result.md, recovery evidence, and future cleanup plans.
-- Renamed 70 Markdown files and added three indexes. Grouped Help Center docs at docs/implementation/help-center/. Updated active links and corrected stale staging status summaries.
-- Verified 103 Markdown filenames fit the requested two-word limit. Checked 503 local link targets, with none missing, and ran git diff --check. Earlier filenames may appear in historical review entries.
+- Corrected `src/proxy.ts` and `src/proxy.test.ts`; the owner committed them as `d165d6b` and the agent deployed that exact commit to staging.
+- QA-002 live checks: `/experiences/does-not-exist` 404; unique unknown slug 404; archived `qa1203-retest-experience` 404; `/experiences/smart-wellness-hotel` and `/experiences/hotspring-ecofarm-resort` 200.
+- QA-017 position-rate apply passed (201; SVD/VIP/DSC 500 bp saved).
+- QA-018 direct sale approval, contract finalization and Approve Deal all returned 409 `rate_missing`; sale stayed pending and contract stayed submitted.
+- QA-019 draft/publish/archive copy and behavior passed.
+- QA-020 HR/Finance/Clerk 403 and authorized 200 checks passed with temporary sessions.
+- Created and applied `scripts/qa1203-cleanup-apply.ts` with targeted IDs. Cleanup deleted 3 QA staff, 5 accounts, 5 Auth users, 2 members, 2 customers, 1 contract, 1 sale, 1 experience, 1 rate setting and 5 role assignments. Final counts for all QA records are zero.
+- Moved the QA documentation and updated active links in `docs/README.md`, `docs/implementation/README.md` and the moved files.
+- Updated QA status records to show all 20 findings verified.
 
 ## 5. Git Working Tree
 
-- Before this save: full-stack at 247d2d7, clean working tree. No staged changes, unstaged changes, or untracked files.
-- After this save: workflow/save-session.md is the only expected unstaged modification from this /save. Staged, untracked, and new deletions or renames: none.
-- The previously reviewed documentation changes are already in HEAD. No Git writes were performed by the agent.
+- Staged: none.
+- Unstaged modifications: `docs/README.md`, `docs/implementation/README.md`, `scripts/cleanup-qa1202-staging.ts`, `scripts/cleanup-qa1202r2-staging.ts`, `workflow/save-session.md`.
+- Deleted from `docs/testing/`: `README.md`, `errors.md`, `run-log.md`, `plan.md`, and `fixes/` (`06-rollout.md`, `07-storage.md`, `README.md`, `implementation-log.md`).
+- Untracked: `docs/development/qa-plan.md`, `docs/implementation/02-full-stack/02-staging/qa-records/` (README, errors, run log and fixes), and `scripts/qa1203-cleanup-apply.ts`.
+- `workflow/save-session.md` contains both the earlier path-reference updates and this snapshot.
+- Commit `d165d6b` also contains `workflow/save-session.md`, `scripts/cleanup-qa1202r2-staging.ts` and `scripts/qa1203-cleanup-dry-run.ts`; this history was not rewritten.
+- The documentation move still needs the owner's review and commit.
 
 ## 6. Pending Tasks
 
-- Staging retests remain pending for QA-001 through QA-016. Confirm the deployable revision and current staging identity before changing schema or deploying. The prior saved referral-code scan returned zero members, zero duplicates, and zero malformed values. It is historical evidence.
-- Use synthetic QA1202R2 data for the retest. Priority gaps: QA-002 actual HTTP 404, QA-014 late issuance after crossing 40%, QA-016 sale/account self-approval audit notes, and the full customer ID image retry workflow in docs/testing/fixes/07-storage.md.
-- Keep the original QA1202 run and its approved cleanup distinct from the new retest. The previous run's cleanup is recorded in docs/testing/run-log.md. Regular localhost and prototype cleanup remain separate work.
+- Owner review and commit of the documentation move and link updates.
+- Decide whether to keep or remove the untracked `scripts/qa1203-cleanup-apply.ts` cleanup evidence.
+- No QA findings remain open. No staging retest remains pending.
+- Regular browser sign-ins remain deferred by the owner.
+- Optional security hardening only: rotate the staging runtime service-account key if the owner wants strict remediation. The exposed token expired.
 
 ## 7. Verification State
 
-- Documentation checks performed: filename scan, local link target scan, and Git whitespace check. The historical implementation review was excluded from active link checks.
-- Earlier local tests, TypeScript, lint, build, and emulator verification are recorded in docs/testing/fixes/implementation-log.md. They were not rerun during the documentation work.
-- Browser QA, live schema checks, the staging referral scan, staging deployment, and staging data writes were not performed in this documentation session.
+- Staging deployment build succeeded; Vercel compiled 167 pages.
+- QA-002 live HTTP checks passed after deployment.
+- QA-017, QA-018, QA-019 and QA-020 passed on the earlier deployment; QA-020 used temporary sessions.
+- QA1203 cleanup dry run matched the approved list; apply reported zero QA records remaining and preserved the 457 audit events, two AA reservations, 10 departments, one closed month and the owner draft.
+- `src/proxy.test.ts` 3/3 passed; TypeScript, lint and production build passed before deployment.
+- Full emulator suite 170/170 and unit split 1185/1185 passed before the final proxy correction; the full suite was not rerun after that correction.
+- Relative Markdown link checker: all links resolve. `docs/testing/` no longer exists.
+- `git diff --check`: no whitespace errors; line-ending warnings only.
+- Regular browser role sign-ins were not performed. Production, schema and credential changes were not performed.
 
 ## 8. Next Session Instructions
 
-- Verify branch, HEAD, and working-tree status. The new snapshot edit will make the tree dirty again. Only the owner handles it or authorizes the exact revision used for rollout.
-- Read docs/testing/README.md, docs/testing/fixes/06-rollout.md, docs/testing/errors.md, docs/testing/run-log.md, and docs/implementation/02-full-stack/02-staging/README.md. Confirm the staging project, schema, and deployment identity within the recorded authorization before taking action.
-- Stop on wrong target, missing access, required owner sign-in or Turnstile, critical defect, or risk to non-QA data. Keep credential output out of logs. Do not run Firebase CLI login-list.
-- Use the current paths in docs/README.md. Do not repeat the documentation rename or the earlier QA cleanup.
+- Start with `git status --short`, `git branch --show-current`, and `git rev-parse --short HEAD`.
+- Read `docs/development/qa-plan.md` and `docs/implementation/02-full-stack/02-staging/qa-records/README.md`.
+- The owner must review and commit the documentation move; do not run Git writes.
+- Do not redeploy or reopen the completed QA run unless a new issue is reported.
+- Keep the expired-token note in mind; do not reproduce the token or copy local session logs into the repository.
+- Re-run the link checker after any further documentation edits.
 
 ## 9. Execution Recommendation
 
-- Phase: QA.
-- Current mode: not verified. Recommended next mode: Codex Default for the approved staging retest.
-- Current and recommended model: GPT-6.2 Sol. Effort: high for the live matrix. Ultracode: OFF.
-- Token optimization: reuse the existing rollout checklist and test matrix, and record only fresh evidence.
-- Reason: the remaining cases cover role permissions, payment approvals, numbering, reversals, and cleanup boundaries.
+- Phase: documentation closeout.
+- Recommended next mode: OpenCode Default for owner review and commit.
+- Recommended model: current OpenCode model; effort low.
+- Ultracode: OFF.
+- Token optimization: use this snapshot and the moved QA records; do not reload the full historical QA plan.
+- Reason: implementation and staging verification are complete; only the owner-controlled documentation commit remains.
 <!-- SESSION_SNAPSHOT_END -->

@@ -1,8 +1,8 @@
 # AFHomes Platform — End-to-End QA Test Plan
 
-Owner request (Dos, 2026-12-02): a complete, sequential, end-to-end QA test of the whole system, using fresh sample records and full create, read, update and delete (CRUD) work. Bugs and errors found go to [errors.md](errors.md).
+Owner request (Dos, 2026-12-02): a complete, sequential, end-to-end QA test of the whole system, using fresh sample records and full create, read, update and delete (CRUD) work. Bugs and errors found go to [errors.md](../implementation/02-full-stack/02-staging/qa-records/errors.md).
 
-This document is the plan. The run follows the **unattended loop** in section 3A: one sign-in checkpoint, then every phase in order without asking, logging to [run-log.md](run-log.md) and [errors.md](errors.md).
+This document is the plan. The run follows the **unattended loop** in section 3A: one sign-in checkpoint, then every phase in order without asking, logging to [run-log.md](../implementation/02-full-stack/02-staging/qa-records/run-log.md) and [errors.md](../implementation/02-full-stack/02-staging/qa-records/errors.md).
 
 Owner decisions for this run (2026-12-02):
 - **Target:** the live staging system at `https://afhomes-platform.vercel.app`, backed by Firebase project `afhomes-staging` (SQL Connect service `afhomes`, `asia-east1`). Sample records are created there and cleaned up afterwards.

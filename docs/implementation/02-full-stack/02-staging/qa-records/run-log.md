@@ -1,6 +1,6 @@
 # AFHomes Platform — QA Run Log
 
-Per-case results for the [QA test plan](plan.md). Findings are in [errors.md](errors.md).
+Per-case results for the [QA test plan](../../../../development/qa-plan.md). Findings are in [errors.md](errors.md).
 
 ## Resume point
 
@@ -346,7 +346,7 @@ Scope: local `full-stack` worktree. The staging outcome of these fixes is record
 
 | Finding | Local fix | Verification | Outcome |
 |---|---|---|---|
-| QA-002 | `src/proxy.ts` checks a single-segment experience slug against the public experience list before the PPR page commits its 200 shell; unknown or archived slugs rewrite to `/_not-found`. | `src/proxy.test.ts` 3/3. Production build passed. Local `next start` against the disposable test emulators: `/experiences/does-not-exist` 404, archived slug 404, published `/experiences/smart-wellness-hotel` 200. | **Failed staging retest** — HTTP 200 remains; see below |
+| QA-002 | `src/proxy.ts` checks a single-segment experience slug against the public experience list before the PPR page commits its 200 shell; the corrected version returns the not-found HTML with an explicit 404. | `src/proxy.test.ts` 3/3. Production build passed. Local `next start`: unknown 404, archived 404, published 200. | **Verified on staging 2026-12-03 after correction** |
 | QA-017 | `applyPositionRate` no longer sends the generated input's unsupported `id` field on the `CommissionRateSetting_Data` insert. | `src/server/services/commissions-f6.test.ts` 6/6; the position-standard case previously failed with `$d.id is not expected (did you mean details?)`. | **Verified on staging 2026-12-03** |
 | QA-018 | New `assertSaleApprovalReady` and `assertContractFinalizationReady` check approval permission and record scope first, then apply the Approve Deal cancellation and missing-rate checks at the direct sale-approval and contract-finalization routes. A finalized contract keeps its idempotent retry behavior. | `src/server/api/deal-approval-bypass.test.ts` 3/3: two rate-gate cases (previously 200 instead of 409) and a permission-order case (previously 409 instead of 403). Serial emulator suite 170/170. | **Verified on staging 2026-12-03** |
 | QA-019 | New Experience copy and the row action now say "Publish"; the dialog states that a valid save creates a draft. New records still start as Draft by design. | `src/panels/admin/pages/experience-publication.test.ts` 3/3. TypeScript check and production build passed. | **Verified on staging 2026-12-03** |
@@ -377,17 +377,27 @@ Owner decisions 2026-12-03: regular browser role sign-ins are **explicitly defer
 
 | Finding | Result | Evidence |
 |---|---|---|
-| QA-002 | **FAIL** | `GET /experiences/does-not-exist` and a unique unknown slug both returned HTTP 200 with `X-Matched-Path: /_not-found`; the archived `qa1203-retest-experience` also returned 200 while rendering "Page not found". The published `/experiences/smart-wellness-hotel` and the newly published QA1203 experience returned 200. The proxy rewrite runs, but the 404 status is not preserved on Vercel. |
+| QA-002 | **PASS after correction** | The first deployment returned 200 for unknown and archived pages. The corrected deployment `dpl_F5NYDhHXKbXH3oTcSfPsgJiJbftU` (commit `d165d6b`) returns 404 for `does-not-exist`, a unique unknown slug, and the archived QA1203 experience, and 200 for the published pages. |
 | QA-017 | **PASS** | Applying the SVD/VIP/DSC 500 bp standard (`ADM-MEMO-2026-031`) to Qa Ratecheck returned 201 `{"ok":true}`; `GET /api/v1/commissions/rates` showed VIP DSC `rateBp: 500`, `standardRateBp: 500`. |
 | QA-018 | **PASS** | With Qa Approvecheck carrying no DSC rate, direct `POST /sales/{id}/approve`, `POST /contracts/{id}/finalize`, and `POST /contracts/{id}/approve-deal` each returned 409 `rate_missing`. The sale stayed `pending` with `approval: null`; the contract stayed `submitted`. |
 | QA-019 | **PASS** | The New Experience dialog said the record is saved as a draft; Create Experience showed "Experience saved as a draft."; the row action was **Publish**, confirmation "Publish QA1203 Retest Experience?". The published page returned 200; Archive removed it from the public list and hid its content. The archived page's HTTP 200 is QA-002, not QA-019. |
 | QA-020 | **PASS** | Temporary QA staff sessions: HR `/customers` 403, `/members` 403, `/staff` 200; Finance `/staff` 403, `/members` 403, `/commissions` 200; Clerk `/commissions` 403, `/customers` 200, `/members` 200. Super Administrator reads returned 200 for all four. No records were disclosed by the denied reads. |
 
-### QA-002 correction (local, pending deployment)
+### QA-002 corrected retest (2026-12-03)
 
-The first staging fix rewrote unknown and archived slugs to `/_not-found`; the rewrite matched, but Vercel served the internal route with HTTP 200. The corrected `src/proxy.ts` fetches that page's HTML and returns it directly with an explicit HTTP 404 and `cache-control: no-store`. The fallback is a small HTML not-found page if the fetch fails.
+The first staging fix rewrote unknown and archived slugs to `/_not-found`; the rewrite matched, but Vercel served the internal route with HTTP 200. The corrected `src/proxy.ts` fetches that page's HTML and returns it directly with an explicit HTTP 404 and `cache-control: no-store`, with a small fallback page if the fetch fails.
 
-Local verification: `src/proxy.test.ts` 3/3 (status 404 and body), TypeScript, lint and production build passed; the local production server returned 404 for `/experiences/does-not-exist` and the archived QA1203 slug, and 200 for `/experiences/smart-wellness-hotel`. This correction has not been committed or deployed, so QA-002 remains open.
+Deployment: `dpl_F5NYDhHXKbXH3oTcSfPsgJiJbftU` (`https://afhomes-platform-7zqqyckfx-orlando-solutions.vercel.app`), Production, alias `https://afhomes-platform.vercel.app`, from commit `d165d6b`.
+
+| URL | Result |
+|---|---|
+| `/experiences/does-not-exist` | **404** |
+| Unique unknown slug | **404** |
+| `/experiences/qa1203-retest-experience` (archived) | **404** |
+| `/experiences/smart-wellness-hotel` | **200** |
+| `/experiences/hotspring-ecofarm-resort` | **200** |
+
+The archived QA experience was retained until these checks passed, then removed in the targeted cleanup below.
 
 ### QA1203 retest records
 
@@ -408,7 +418,7 @@ All names carry `QA1203`. These records are isolated from the owner's draft cust
 
 No payments, commissions, memberships or closed months were created. The two AA numbers are now permanently reserved. Audit events are append-only and were not deleted.
 
-Cleanup is **pending QA-002 passing**. The owner approved the exact QA1203 list on 2026-12-03, conditionally after QA-002 passes. The archived experience is retained until the 404 check succeeds. No QA1203 record has been deleted. Audit history, issued-number reservations, the frozen November snapshot and the owner's draft must be preserved.
+Cleanup was applied on 2026-12-03 after QA-002 passed, using targeted IDs only. Final live counts: **0 QA staff, 0 QA accounts, 0 QA Auth users, 0 QA members, 0 QA customers, 0 QA contracts, 0 QA sales, 0 QA experiences, 0 QA commission-rate rows and 0 QA role assignments.** Preserved: 457 audit events, the two AA reservations, the 10 departments, the closed November 2026 month and the owner draft `675b99b31307473cb28cb2f23513d857`.
 
 ### QA1203 cleanup dry run (2026-12-03)
 
@@ -434,6 +444,14 @@ Read-only dry run against `afhomes-staging`; **no record was deleted**. The arch
 
 No payments, commission rows, memberships or reference entries were created. Cleanup remains pending owner approval and a passing QA-002 retest.
 
-### Documentation move
+### Documentation move (applied 2026-12-03)
 
-Not started. Because QA-002 still fails, `docs/testing/` remains intact. The reusable plan has not been moved to `docs/development/qa-plan.md`, and the historical records have not been moved to `docs/implementation/02-full-stack/02-staging/qa-records/`.
+The plan and QA history were moved to:
+
+- `docs/development/qa-plan.md`
+- `docs/implementation/02-full-stack/02-staging/qa-records/errors.md`
+- `docs/implementation/02-full-stack/02-staging/qa-records/run-log.md`
+- `docs/implementation/02-full-stack/02-staging/qa-records/fixes/`
+- `docs/implementation/02-full-stack/02-staging/qa-records/README.md`
+
+The original `docs/testing/` folder was removed and active documentation links were updated.

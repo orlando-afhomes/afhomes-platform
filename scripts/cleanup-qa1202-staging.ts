@@ -1,4 +1,4 @@
-// One-off staging cleanup of the QA1202 test run (docs/testing/plan.md phase 27). Owner approved on 2026-12-02.
+// One-off staging cleanup of the QA1202 test run (docs/development/qa-plan.md phase 27). Owner approved on 2026-12-02.
 // Dry run by default. To delete, add: --apply --confirm=afhomes-staging
 //   node --env-file=.env.staging node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/cleanup-qa1202-staging.ts
 //

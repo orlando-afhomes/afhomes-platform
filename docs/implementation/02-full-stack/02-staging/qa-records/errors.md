@@ -1,6 +1,6 @@
 # AFHomes Platform — QA Findings
 
-Bugs and errors found while running the [QA test plan](plan.md). The run started on 2026-12-02. It covered Phases 0 to 22 as the Super Administrator; the owner skipped the role-limited cases; Phase 27 cleanup is done.
+Bugs and errors found while running the [QA test plan](../../../../development/qa-plan.md). The run started on 2026-12-02. It covered Phases 0 to 22 as the Super Administrator; the owner skipped the role-limited cases; Phase 27 cleanup is done.
 
 ## Run details
 
@@ -30,23 +30,23 @@ A separate staging retest of the locally fixed findings began on 2026-12-03 afte
 | Owner account | Email changed 2026-12-03 from `orlandodelacruz@afhomes.com.ph` to `orlandodelacruz.afhomes@gmail.com` in the staff record, linked account and Firebase Auth user; reset email sent to the Gmail address |
 | Results | QA1202R2 section in [run-log.md](run-log.md) |
 
-Retest status: **QA-001, QA-003 to QA-020 are fixed on staging, except QA-002**. **QA-002 still fails** on the 2026-12-03 verification deployment: an unknown or archived experience returns HTTP 200 while rendering the not-found screen. A corrected local proxy fix is prepared and awaiting owner review and deployment. Role sessions were exercised through temporary QA sessions in the earlier run; owner browser role sign-ins remain blocked.
+Retest status: **All 20 findings are verified on staging.** QA-002 was verified after the corrected proxy deployment `dpl_F5NYDhHXKbXH3oTcSfPsgJiJbftU` (commit `d165d6b`): unknown and archived experience pages return HTTP 404, while published pages return 200. The QA1203 test records were removed on 2026-12-03 after the owner-approved targeted cleanup. Regular browser role sign-ins were explicitly deferred by the owner; the temporary-session API checks remain the QA-020 evidence.
 
-The five fixes were deployed for verification in `dpl_Hpx1UCjSQL9GV8RDYFG96WCgNNUS` (commit `1509b51`, alias `https://afhomes-platform.vercel.app`). QA-020 was then verified with temporary QA staff sessions. The full results are in [run-log.md](run-log.md#staging-retest-of-the-five-fixes-2026-12-03).
+The first five-fix deployment was `dpl_Hpx1UCjSQL9GV8RDYFG96WCgNNUS` (commit `1509b51`); QA-017, QA-018, QA-019 and QA-020 passed there. QA-002 required the corrected proxy in `d165d6b`. The full results are in [run-log.md](run-log.md#qa-002-corrected-retest-2026-12-03).
 
 ## Summary
 
-The table below records the status after the 2026-12-03 staging retest of the five fixes.
+The table below records the final 2026-12-03 staging status.
 
 | Severity | Verified on staging | Not verified | Total |
 |---|---:|---:|---:|
 | CRITICAL | 0 | 0 | 0 |
 | MAJOR | 13 | 0 | 13 |
-| MINOR | 6 | 1 | 7 |
+| MINOR | 7 | 0 | 7 |
 | COSMETIC | 0 | 0 | 0 |
-| **Total** | **19** | **1** | **20** |
+| **Total** | **20** | **0** | **20** |
 
-Only QA-002 remains unverified; its first staging fix returned HTTP 200 and a corrected local fix is pending deployment. The earlier 2026-12-02 local fixes are recorded in [fixes/implementation-log.md](fixes/implementation-log.md); the 2026-12-03 local fixes are in [run-log.md](run-log.md#local-fixes-for-qa-002-and-qa-017-to-qa-020-2026-12-03). A finding stays verified only after its staging retest on the approved deployment.
+The 2026-12-02 local fixes are recorded in [fixes/implementation-log.md](fixes/implementation-log.md); the 2026-12-03 local fixes are in [run-log.md](run-log.md#local-fixes-for-qa-002-and-qa-017-to-qa-020-2026-12-03).
 
 Results by phase: see run-log.md. Role-limited cases were skipped by the owner on 2026-12-02 and are listed as BLOCKED or N/A there.
 
@@ -99,8 +99,9 @@ Add one entry per bug, newest last, using the template below. Never paste passwo
 - Local fix 2026-12-03: `src/proxy.ts` now checks a single-segment `/experiences/{slug}` against `GET /api/v1/public/experiences` before the PPR page can commit its 200 shell; an unknown or archived slug rewrites to `/_not-found`. The page itself is unchanged. Evidence: `src/proxy.test.ts` 3/3; production build passed; local `next start` against the disposable test emulators returned 404 for `/experiences/does-not-exist` and an archived slug, and 200 for `/experiences/smart-wellness-hotel` with the standard "Page not found" screen for the unknown ones.
 - Staging retest 2026-12-03: **FAIL** on `dpl_Hpx1UCjSQL9GV8RDYFG96WCgNNUS` (commit `1509b51`). `GET /experiences/does-not-exist` returned HTTP 200 with `X-Matched-Path: /_not-found`; a unique unknown slug and the archived `qa1203-retest-experience` also returned 200 while rendering "Page not found". The published `/experiences/smart-wellness-hotel` and the newly published QA1203 experience returned 200. The proxy rewrite runs, but the not-found status is not preserved on Vercel.
 - Cause: the rewrite reaches the internal `/_not-found` route, but that route is served with HTTP 200 when reached through the rewrite. A correction must return an explicit 404 status with the not-found content, or make the page resolve the slug before it streams.
-- Correction 2026-12-03: `src/proxy.ts` now fetches the not-found page HTML and returns it directly with HTTP 404 and `cache-control: no-store`, instead of rewriting to `/_not-found`. Evidence: `src/proxy.test.ts` 3/3, including an assertion on the 404 status and body; TypeScript, lint and production build passed; the local production server returned 404 for an unknown slug and for an archived slug, and 200 for a published slug. Awaiting owner commit and deployment; the staging result above remains failed.
-- Status: Open — staging retest failed 2026-12-03 (unknown and archived pages return HTTP 200)
+- Correction 2026-12-03: `src/proxy.ts` now fetches the not-found page HTML and returns it directly with HTTP 404 and `cache-control: no-store`, instead of rewriting to `/_not-found`. Evidence: `src/proxy.test.ts` 3/3, including an assertion on the 404 status and body; TypeScript, lint and production build passed; the local production server returned 404 for an unknown slug and for an archived slug, and 200 for a published slug.
+- Final staging retest 2026-12-03: **PASS** on `dpl_F5NYDhHXKbXH3oTcSfPsgJiJbftU` (commit `d165d6b`). `GET /experiences/does-not-exist`, a unique unknown slug, and the archived `qa1203-retest-experience` all returned **404** with the standard "Page not found" screen. `/experiences/smart-wellness-hotel` and `/experiences/hotspring-ecofarm-resort` returned **200**. The alias `https://afhomes-platform.vercel.app` points to this deployment.
+- Status: Fixed — verified on staging 2026-12-03
 
 ### QA-003 — Sellers created in the app have no referral code, so nobody can sponsor an OST application
 
@@ -374,7 +375,7 @@ Cases that could not be tested live (result GAP), with where they should be cove
 
 QA records created and numbers issued so far (run tag QA1202; staging `afhomes-staging`). Reservations stay permanent unless the owner approves a staging-only reset.
 
-The separate QA1203 retest records created on 2026-12-03 (three QA staff/accounts, two sellers, two customers, one contract/sale, one archived experience and the two AA numbers) are listed in [run-log.md](run-log.md#qa1203-retest-records). A read-only dry run on 2026-12-03 counted 3 staff, 5 accounts, 5 Auth users, 2 members, 2 customers, 1 contract, 1 sale, 1 experience, 1 rate setting and 3 role assignments; 457 audit events, 2 AA reservations, the 10 departments, the closed November month and the owner draft are preserved. The owner approved cleanup **after QA-002 passes**; nothing has been deleted, and the archived experience remains until the 404 check succeeds.
+The separate QA1203 retest records created on 2026-12-03 were removed after QA-002 passed, using targeted IDs only. Final live counts: **0 QA staff, 0 QA accounts, 0 QA Auth users, 0 QA members, 0 QA customers, 0 QA contracts, 0 QA sales, 0 QA experiences, 0 QA commission-rate rows and 0 QA role assignments.** Preserved: 457 audit events, the two AA reservations `AAI26120016`/`AAI26120017`, the 10 departments, the closed November 2026 month and the owner draft `675b99b31307473cb28cb2f23513d857`. No owner or non-QA record was deleted.
 
 **Staff and accounts (7):** QA1202 Admin Ana, HR Hugo, Clerk Clara, Finance Fe, Second Super, Multi Role, Suspend Sam. Emails are `orlandodelacruz.afhomes+qa-<key>@gmail.com` (adm, hr, clk, fin, sa2, multi, susp).
 

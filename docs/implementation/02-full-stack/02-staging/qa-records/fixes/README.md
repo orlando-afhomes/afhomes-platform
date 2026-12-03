@@ -1,6 +1,6 @@
 # QA1202 major-fix plan
 
-This plan covers the 11 major findings from the December 2, 2026 staging run. The [findings](../errors.md) record what QA observed, and the [test plan](../plan.md) and [run log](../run-log.md) record what was exercised. Implementation, database changes, and staging or production rollout each require the applicable project-owner approval.
+This plan covers the 11 major findings from the December 2, 2026 staging run. The [findings](../errors.md) record what QA observed, and the [test plan](../../../../../development/qa-plan.md) and [run log](../run-log.md) record what was exercised. Implementation, database changes, and staging or production rollout each require the applicable project-owner approval.
 
 ## Implementation and remaining checks
 

@@ -8,7 +8,7 @@
 | [Implementation roadmap](implementation/README.md) | Feature plans and the order from localhost through production |
 | [Decision register](implementation/decision-register.md) | Owner decisions and open questions |
 | [Help Center](implementation/help-center/README.md) | Support ticket design and operating runbook |
-| [Testing and QA](testing/README.md) | Test cases, [findings](testing/errors.md), and [run evidence](testing/run-log.md) |
+| [Testing and QA](development/qa-plan.md) | Test cases, [findings](implementation/02-full-stack/02-staging/qa-records/errors.md), and [run evidence](implementation/02-full-stack/02-staging/qa-records/run-log.md) |
 | [Cleanup](implementation/cleanup/README.md) | Future cleanup plans and evidence from past removals |
 | [Implementation review](review/implementation-review.md) | Findings and review history |
 

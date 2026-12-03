@@ -1,4 +1,4 @@
-// One-off staging cleanup of the QA1202R2 test run (docs/testing/errors.md, 2026-12-03).
+// One-off staging cleanup of the QA1202R2 test run (docs/implementation/02-full-stack/02-staging/qa-records/errors.md, 2026-12-03).
 // Applied on 2026-12-03 after the owner approved the exact list; re-running against the cleaned database stops at the
 // dry-run count checks. Dry run by default. To delete, add: --apply --confirm=afhomes-staging
 //   node --env-file=.env.staging node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/cleanup-qa1202r2-staging.ts

@@ -112,70 +112,61 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 
 ## 1. Session Metadata
 
-- Saved at 2026-12-02 16:50 Singapore time (UTC+08:00).
-- Repository: C:/Users/SSD-ORLANDO/Documents/Project/afhomes-platform.
-- Branch full-stack, HEAD c33749e. Tool: Codex; current model not verified.
-- Objective: continue the owner-authorized staging rollout and retest findings QA-001 through QA-016. This turn ran the required read-only referral-code scan after the user said the Firebase quota had reset. Phase: referral scan passed; deployment remains gated by the dirty working tree.
-- The session began by restoring the prior snapshot. QA history older than the available conversation is summarized from the saved handoff and project records.
+- Saved 2026-12-03, Asia/Singapore. Repository: C:/Users/SSD-ORLANDO/Documents/Project/afhomes-platform. Branch: full-stack. HEAD: 247d2d7.
+- Tool: Codex, GPT-6.2 Sol. Objective: review repository cleanup candidates, remove finished implementation plans while keeping future work, then organize docs and shorten Markdown filenames.
+- Phase: documentation cleanup complete. Staging QA is the next pending project phase. Earlier staging details below come from the previous snapshot and committed QA records.
 
 ## 2. Current Project State
 
-- All six QA1202 fix phases are implemented locally and recorded in docs/testing/fixes/implementation-log.md. The rollout commit has not been deployed in the QA1202 staging task.
-- Staging target: https://afhomes-platform.vercel.app, Firebase afhomes-staging, SQL Connect service afhomes in asia-east1, Cloud SQL instance afhomes-staging-instance.
-- The read-only Data Connect scan now succeeds and found zero Member rows, so there are no referral codes to validate. The earlier quota errors and Cloud SQL Studio billing block are historical; billing was not changed.
-- The local tree contains the QA fixes, but deployment still requires an owner-committed clean full-stack tree and a recorded commit.
+- HEAD 247d2d7, “docs: restructure documentation into short-named files,” contains the documentation reorganization. HEAD c33749e remains the preceding application-fix commit.
+- Start at docs/README.md. The numbered business rules, technical guides, implementation plans, test evidence, decision register, Help Center runbook, and cleanup records remain available.
+- The original hosted staging pilot was exercised. QA-001 through QA-016 are marked fixed locally and pending staging retest in docs/testing/errors.md. Current hosted deployment identity and data were not checked in this session.
+- Saved staging target: afhomes-platform.vercel.app; Firebase afhomes-staging; SQL Connect service afhomes in asia-east1; Cloud SQL afhomes-staging-instance.
 
 ## 3. Important Decisions
 
-- The owner authorized the staging schema push, app deployment, QA retests, and use of their Chrome. Cleanup is authorized only after approval of the exact QA record and number list.
-- Require a clean owner-committed full-stack tree, record the exact commit, and scan staging referral codes before applying schema changes. Stop if the scan cannot run, duplicates exist, access is missing, deployment identity does not match, owner sign-in or Turnstile is needed, or there is a critical defect or non-QA data risk.
-- Do not deploy production, change secrets, environment variables, or billing, run the referral-code backfill, reset data, or touch protected records. Keep the owner account, all ten departments, settings, closed months, audit history, and issued-number reservations. The owner performs all Git writes and handles passwords and robot checks.
+- Keep future implementation plans, unresolved decisions, owner rulings, QA evidence, cleanup approvals, and recovery records. Remove only finished plans whose useful checks and evidence remain available.
+- The user approved updating filename references in AGENTS.md. This approval was for references only. Business rules and app behavior did not change.
+- The prior snapshot records owner authorization for the staging schema push, app deployment, QA retests, and use of the owner's Chrome. It also records a clean owner-committed tree and exact approved revision as rollout gates. Confirm these at execution time.
+- No production rollout, billing or secret changes, referral-code backfill, resets, or changes to protected data. Any new QA cleanup requires approval for the exact record and issued-number list. All Git writes belong to the owner.
 
 ## 4. Completed Work
 
-- Ran a read-only paged query through Firebase Admin SDK executeGraphqlRead against the approved staging target. It selected only member id and referralCode; it printed aggregate counts, not code values.
-- Query: query($limit: Int!, $offset: Int!) { members(orderBy: [{ id: ASC }], limit: $limit, offset: $offset) { id referralCode } }.
-- Result: 0 members; 0 non-null referral codes; 0 exact duplicate groups; 0 normalized duplicate groups; 0 malformed codes. There were no records to change.
-- The first attempt was blocked before the query by this environment's DNS restriction. The same read-only scan succeeded after network access was enabled. No schema push, deployment, staging write, backfill, QA case, or cleanup occurred.
-- This /save updates only the snapshot inside workflow/save-session.md.
+- Saved the repository cleanup review in docs/review/implementation-review.md. Candidate source files, root artifacts, and local scratch files were reviewed but not removed.
+- Removed 11 finished plans across the two cleanup requests, including the old staging cleanup plan. Preserved 13 staging retest checks in docs/testing/fixes/06-rollout.md and kept docs/implementation/cleanup/04c-result.md, recovery evidence, and future cleanup plans.
+- Renamed 70 Markdown files and added three indexes. Grouped Help Center docs at docs/implementation/help-center/. Updated active links and corrected stale staging status summaries.
+- Verified 103 Markdown filenames fit the requested two-word limit. Checked 503 local link targets, with none missing, and ran git diff --check. Earlier filenames may appear in historical review entries.
 
 ## 5. Git Working Tree
 
-- Branch full-stack, HEAD c33749e.
-- Staged: none.
-- Unstaged: workflow/save-session.md+�u���T tracked snapshot edit from this session; it was already modified at the start of this /save because the previous handoff had been updated. This save replaces the snapshot text in that same file.
-- Untracked: none. Deleted or renamed: none.
-- The owner must handle the modified snapshot file and establish a clean owner-committed tree before deployment. No Git write operations were performed.
+- Before this save: full-stack at 247d2d7, clean working tree. No staged changes, unstaged changes, or untracked files.
+- After this save: workflow/save-session.md is the only expected unstaged modification from this /save. Staged, untracked, and new deletions or renames: none.
+- The previously reviewed documentation changes are already in HEAD. No Git writes were performed by the agent.
 
 ## 6. Pending Tasks
 
-- After the owner handles the modified snapshot file, verify the clean working tree and owner-approved commit. The referral-code gate is now clear: staging returned zero members and zero code issues.
-- Verify the schema target, push the approved schema to staging, deploy the recorded commit to the staging app, record the Vercel deployment ID and alias, and confirm /login, /verify, and /admin.
-- All 16 live cases remain BLOCKED before execution. Use QA1202R2 synthetic records. Update docs/testing/errors.md, docs/testing/run-log.md, and docs/testing/fixes/implementation-log.md with actual evidence. Change a finding's status only after its staging retest passes. Obtain separate list approval before QA cleanup and retain all issued number reservations.
-- Stop if the staging identity is wrong, sign-in or Turnstile is required, a critical issue appears, or non-QA data is at risk.
+- Staging retests remain pending for QA-001 through QA-016. Confirm the deployable revision and current staging identity before changing schema or deploying. The prior saved referral-code scan returned zero members, zero duplicates, and zero malformed values. It is historical evidence.
+- Use synthetic QA1202R2 data for the retest. Priority gaps: QA-002 actual HTTP 404, QA-014 late issuance after crossing 40%, QA-016 sale/account self-approval audit notes, and the full customer ID image retry workflow in docs/testing/fixes/07-storage.md.
+- Keep the original QA1202 run and its approved cleanup distinct from the new retest. The previous run's cleanup is recorded in docs/testing/run-log.md. Regular localhost and prototype cleanup remain separate work.
 
 ## 7. Verification State
 
-- This session's staging scan passed: 0 members, 0 referral codes, 0 exact/normalized duplicate groups, 0 malformed codes. It queried afhomes-staging / asia-east1 / afhomes with executeGraphqlRead.
-- Earlier local verification recorded in the implementation log: focused runs and full local checks passed, including TypeScript, lint, build, and emulator suites. They were not rerun in this session.
-- No browser QA cases or general test suites were run in this session. No schema push, deployment, or staging data write was performed.
-- Earlier quota errors and the Cloud SQL Studio billing block are superseded for this read-only query only; billing was not changed.
+- Documentation checks performed: filename scan, local link target scan, and Git whitespace check. The historical implementation review was excluded from active link checks.
+- Earlier local tests, TypeScript, lint, build, and emulator verification are recorded in docs/testing/fixes/implementation-log.md. They were not rerun during the documentation work.
+- Browser QA, live schema checks, the staging referral scan, staging deployment, and staging data writes were not performed in this documentation session.
 
 ## 8. Next Session Instructions
 
-- First verify git status, branch full-stack, and the owner-approved commit after the owner handles workflow/save-session.md. Do not perform Git writes.
-- Then verify the staging schema target and continue only within the previously authorized staging schema push, app deployment, and QA retest scope. The referral-code scan already returned a clean empty result.
-- Before live QA, review docs/testing/fixes/implementation-log.md, docs/testing/plan.md, docs/testing/run-log.md, docs/testing/errors.md, docs/testing/fixes/README.md, docs/testing/fixes/07-storage.md, and the cleanup result and README. Keep all passwords, tokens, and credential output out of logs.
-- QA gaps to cover explicitly: QA-014's dedicated late-issuance test was not retained; QA-016 sale/account self-approval has code-review coverage only; QA-002's HTTP 404 status was not browser-checked.
-- Cleanup needs separate approval for the exact record and issued-number list. Do not enable billing, run the referral backfill, reset data, or touch protected records.
-- Keep authentication output out of logs. In an earlier separate staging task, a Firebase CLI login-list command printed cached credentials. Logout was reported before a runtime assertion, so remote revocation was not confirmed. Do not repeat the command or copy any credential material.
+- Verify branch, HEAD, and working-tree status. The new snapshot edit will make the tree dirty again. Only the owner handles it or authorizes the exact revision used for rollout.
+- Read docs/testing/README.md, docs/testing/fixes/06-rollout.md, docs/testing/errors.md, docs/testing/run-log.md, and docs/implementation/02-full-stack/02-staging/README.md. Confirm the staging project, schema, and deployment identity within the recorded authorization before taking action.
+- Stop on wrong target, missing access, required owner sign-in or Turnstile, critical defect, or risk to non-QA data. Keep credential output out of logs. Do not run Firebase CLI login-list.
+- Use the current paths in docs/README.md. Do not repeat the documentation rename or the earlier QA cleanup.
 
 ## 9. Execution Recommendation
 
 - Phase: QA.
-- Recommended next mode: Codex Default within the approved staging scope.
-- Current and recommended model: not verified in this interface; saved session recorded GPT-6.2 Sol.
-- Effort: high for the live matrix. Ultracode: OFF.
-- Token optimization: the referral-code gate is complete; verify the owner-committed tree and resume from the existing QA matrix and run logs.
-- Reason: the live cases cover approvals, issued numbers, payments, reversals, and cleanup boundaries.
+- Current mode: not verified. Recommended next mode: Codex Default for the approved staging retest.
+- Current and recommended model: GPT-6.2 Sol. Effort: high for the live matrix. Ultracode: OFF.
+- Token optimization: reuse the existing rollout checklist and test matrix, and record only fresh evidence.
+- Reason: the remaining cases cover role permissions, payment approvals, numbering, reversals, and cleanup boundaries.
 <!-- SESSION_SNAPSHOT_END -->

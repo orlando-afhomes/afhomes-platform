@@ -6,10 +6,18 @@ const request = (path: string) => new NextRequest(new URL(path, "http://localhos
 
 describe("public experience 404 routing", () => {
   beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ items: [{ slug: "smart-wellness-hotel" }] }), {
-      status: 200,
-      headers: { "content-type": "application/json" },
-    })));
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes("/_not-found")) {
+        return new Response("<html><body><h1>Page not found</h1></body></html>", {
+          status: 200,
+          headers: { "content-type": "text/html" },
+        });
+      }
+      return new Response(JSON.stringify({ items: [{ slug: "smart-wellness-hotel" }] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }));
   });
 
   afterEach(() => {
@@ -20,9 +28,10 @@ describe("public experience 404 routing", () => {
     expect(config.matcher).toContain("/experiences/:path*");
   });
 
-  it("rewrites an unknown experience address to the real not-found route before the page streams", async () => {
+  it("returns a real 404 with the not-found page for an unknown experience address", async () => {
     const response = await proxy(request("/experiences/does-not-exist"));
-    expect(response.headers.get("x-middleware-rewrite")).toContain("/_not-found");
+    expect(response.status).toBe(404);
+    expect(await response.text()).toContain("Page not found");
   });
 
   it("lets a published experience render normally", async () => {

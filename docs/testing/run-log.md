@@ -223,3 +223,217 @@ P3-16, P3-29, P6-11, P23-09 (sign-in refusals); P25-04 (Help Center ticket with 
 | P27-07 | PASS | After cleanup: 1 account (Orlando, active, super_admin), 1 staff, 10 departments, 3 products, 3 card levels, 4 payment plans, 8 position rates, IGP threshold 10%, Public Verify 3 per 24 hours; customers, contracts, sales, payments, members, memberships and commissions are all 0. |
 | P27-08 | N/A | The 290 audit events from the run were NOT deleted: the audit table is append-only (database trigger, doc 12 section 6), and bypassing it would weaken an audit control. They remain as history; the records they refer to are gone. Deleting them needs an owner-approved maintenance path (see docs/implementation/cleanup). |
 | P27-09 | N/A | Issued numbers stay reserved in IssuedNumberReservation (AA, VIP, IGP series). Customer IDs 2026-0001 and 2026-9001 to 9012 are free again because Customer IDs are not reserved. |
+
+## QA1202R2 staging retest — 2026-12-03 (partial)
+
+Environment: `https://afhomes-platform.vercel.app` → Vercel `dpl_8GiZZm69WKp5aTcfS57W3Awp3T2p` (`afhomes-platform-7xwkmjthn-orlando-solutions.vercel.app`), built from commit `247d2d7` in a clean archive. Firebase `afhomes-staging`; SQL Connect `afhomes`, `asia-east1`; Cloud SQL `afhomes-staging-instance`. The `member_referralCode_uidx` schema was applied, `dataconnect:sql:diff` reports an exact match, and connector `server` was deployed. The build succeeded with 167 pages.
+
+Sign-in: the owner signed in as Super Administrator after the first handoff. The owner account email was then changed on 2026-12-03 from `orlandodelacruz@afhomes.com.ph` to `orlandodelacruz.afhomes@gmail.com` in the staff record, linked account and Firebase Auth user; the owner signed in again with the Gmail address and a reset email was sent there. The old company address is no longer a valid login.
+
+| Case | Result | Note |
+|---|---|---|
+| PS-06 | BLOCKED | Owner sign-in handoff timed out; no role profiles or authenticated session. |
+| P0-01 | PASS | Live alias serves deployment `dpl_8GiZZm69WKp5aTcfS57W3Awp3T2p`, commit `247d2d7`, production/current. |
+| P0-02 | BLOCKED | Baseline counts need the Super Administrator session. |
+| P0-03 | BLOCKED | Settings not opened; the public `/verify` hint shows 3 searches per 24 hours. |
+| P0-04 | BLOCKED | Settings → Sale Rules needs the session. |
+| P0-05 | BLOCKED | Commissions → Rates needs the session. |
+| P0-06 | BLOCKED | Dashboard console/network check needs the session. |
+| P0-07 | BLOCKED | Manila date/open month needs the dashboard. |
+| P1-01 | PASS | Home loads with header and footer; console shows only the expected signed-out `/api/v1/session` 401 calls. |
+| P1-02 | PASS | All public pages load, including the three experience pages and six blog posts. `/offers` is now 404 by design (QA-001 retirement). |
+| P1-03 | PASS | 42 internal hrefs across the public pages checked; all return 200. |
+| P1-04 | PASS | Unknown experience renders the not-found screen without a crash. Its HTTP status is 200; see QA-002. |
+| P1-05 | PASS | `/status/400`, `/status/401`, `/status/403` show their pages; `/status/500` returns 404. |
+| P1-06 | PASS | `/admin` redirects to `/login?next=%2Fadmin`. |
+| P1-07 | PASS | `/offers` returns 404; no Offers link in the desktop, mobile or footer navigation. |
+| P1-08 | PASS | Privacy retention table shows support tickets 1 year from last reply and public check records 1 year; Turnstile wording and effective 1 December 2026 present. |
+| P1-09 | PASS | Help Center Google Form opens in a new tab; screenshot requirement and Google sign-in note present. |
+| P1-10 | PASS | Contact page shows the phone, email and form. No office-hours badge; the page says "Contact our team to confirm office hours" (same as the 2026-12-02 run). |
+| P1-11 | PASS | 375 px: no horizontal overflow on 12 public pages; mobile menu opens and closes with Escape; no Offers entry. |
+| P1-12 | PASS | Login pages load; Back to Website and Register as OST work; a non-interactive Turnstile token was present, with no visible iframe. |
+| P7-01 | BLOCKED | Needs a valid seller referral code (baseline has no members). |
+| P7-02 | PASS | Unknown referral code shows "Referral code is invalid or currently unavailable." Suspended-sponsor case not testable without a member. |
+| P7-03 to P7-12 | BLOCKED | Need a valid sponsor and the owner/Administrator sessions. |
+| P8-01 | BLOCKED | Hint shows 3 searches per 24 hours; the Phase 2 raise to 20 did not run. |
+| P8-02 to P8-13 | BLOCKED | A real Turnstile token and visitor session are required; fake tokens fail the robot check first. |
+| P8-14 | PASS | Missing token returns 422; fake token returns 400 `robot_check_failed`. |
+| P8-15 | PASS | Old `GET /api/v1/public/accreditation` route returns 404. |
+| P8-16 | BLOCKED | Settings restore needs the session. |
+| P24-01 | BLOCKED | Needs the Super Administrator, Administrator and Finance sessions. |
+| P24-02 | BLOCKED | `/portal` and `/customer` return 404; the admin promo/service routes show the login shell while signed out, so the signed-in check is pending. |
+| P24-03 | BLOCKED | Customer Search needs the session. |
+| P24-04 | PASS | `/offers` returns 404; no public Promo Points or Offers link. |
+| P24-05 | PASS | `/portal` and `/customer` return 404. |
+| P25-01 | PASS | Public Help Center loads; Submit a Ticket opens the Google Form in a new tab. |
+| P25-02 to P25-04 | BLOCKED | Need the reviewer/role sessions and owner ticket submission. |
+| P26-01 to P26-08 | BLOCKED | Authenticated customer, receipt, session and duplicate-submit flows need the session. |
+| P26-09 | PASS | No hydration or script errors on the public pages checked; only the expected signed-out `/api/v1/session` 401 network calls. |
+| P26-10 | PASS | Cold fetch of the hotspring experience was 3.9 s; warm fetches were 61–75 ms. No stable screen over 3 s. |
+| P26-11 | PASS | HSTS present. CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy and Permissions-Policy are missing (known gap). |
+| P26-12 | PASS | Public pages show no developer notes, mock labels or debug controls; only loading placeholders. |
+| P26-13 | BLOCKED | Confirmation dialogs need the authenticated flows. |
+| QA-001 | PASS | `/offers` returns HTTP 404 and no Offers link remains. Finding marked fixed on staging. |
+| QA-002 | FAIL | Unknown experience still returns HTTP 200 while rendering the 404 screen; `/blog/does-not-exist` returns 404. Finding remains open. |
+
+### Authenticated retest and workflow results
+
+The owner signed in as Super Administrator at about 15:03 Manila. The cases below were run against the deployed fixed revision and QA1202R2 records.
+
+| Case | Result | Note |
+|---|---|---|
+| PS-01, PS-02 | PASS | Five QA staff accounts created Pending then Active: Clerk, Administrator, HR, Finance and Clerk+Finance. No temporary password was requested or shown. |
+| PS-03, PS-05 | PARTIAL | Password-reset emails were requested for the five QA staff and five seller accounts, but the owner did not receive them. Role checks used temporary QA session cookies; the owner account email was moved to the Gmail address for future mail. |
+| PS-06 | BLOCKED | Role sign-ins were not completed, so the role-limited phases below remain blocked. |
+| P0-02 | PASS | Baseline: one staff, ten departments, 301 audit events, one pre-existing Orlando draft customer (preserved), and zero sales, payments, memberships and closed months. |
+| P0-03, P0-07 | PASS | Public Verify limit was 3 per 24 hours; Manila date 2026-12-03; December was the open month until November was closed in P18-02. |
+| P2-03, P2-04 | PASS | 0, 21 and 2.5 tries and a blank reason were refused with 422. |
+| P2-05, P2-06 | PASS | 20 tries saved with reason; audit shows previous 3/new 20 and the actor; the `/verify` hint showed 20; restored to 3 with an audited reason. |
+| P4-12 | PASS | Gold Spot Cash 780,000 was refused: "The G1 Spot Cash price must be 312,000.00". |
+| P4-14 | PASS | "QA1202R2 Category" created, edited, duplicate refused, deactivated; UI and API agree. |
+| P4-16 | PASS | "QA1202R2 Experience" created, published, visible on the public page and public API, archived (content hidden), restored. Unknown/archived detail pages still return HTTP 200; see QA-002. |
+| P5-06 | FAIL | The position-rate apply endpoint returned 500; see QA-017. The direct rate endpoint accepted the same rate. |
+| P5-07 | PASS | 20,000 bp (200%) was refused by the 10,000 bp ceiling. |
+| P6-02, P6-04 | PASS | SVD AAI26120011, SSM AAI26120012, SM AAI26120013, OST AAO26120014 and AAO26120015; hierarchy SVD > SSM > SM > OST. |
+| P6-17 | PASS | IST sellers have referral codes; SM1 REF-WZ24G190 resolved publicly; OSTs have null codes. |
+| P6-18, P6-20 | PASS | OST2 was moved to SSM1 and converted to SM: AAI26120015, class IST, dates kept and history recorded. |
+| P6-30 | PASS | OST1 date corrected to 2026-11-20: AAO26110001, expiry 2027-11-20, history old/new/reason. |
+| P7-01 | PASS | Public referral lookup returned SM1 as a verified eligible sponsor. |
+| P8-01 | PASS | `/verify` showed 20 tries after P2-05; restored to 3. |
+| P9-08, P9-09 | PASS | Bronze customer submitted as 2026-0001; ID image uploaded (201) and downloaded (200, image/png). |
+| P9-10 | PASS | Invalid mobile, future birth date, out-of-province city and digits in the first name were refused with field messages. |
+| P9-11 | PASS | Auto Customer IDs 2026-0001, 2026-0002 and 2026-0003 issued in order. |
+| ID upload retry | PASS | Invalid file returned 422; a valid retry on the same draft returned 201; only one draft exists for that email. |
+| P10-15 | PASS | Approve deal refused with "Record the approved DSC rate for Miguel Qasm" and no change; succeeded after the rate was recorded. |
+| P10-14, P10-16 | PASS | Signed agreement was refused before sale approval and accepted after; the deal finalized. |
+| P11-22 | PASS | Concurrent verify: one 200 and one 409 "already decided"; one verified record. |
+| P12-02 | PASS | Silver VIP 26120300007S1T04S and November Bronze 26120300008B1C01S; 17 characters. |
+| P13-01, P13-03, P13-04 | PASS | November Bronze activated 2026-12-03; claim date 2026-12-03; validity end 2033-12-03. |
+| P15-05, P15-06 | PASS | November payout list 2,700 approved, paid with QA1202R2-PAY-1, confirmed; a second payout was skipped. |
+| P16-01, P16-02 | PASS | SVD, SSM and SM show team TCP 240,000 and collections 96,000; the unrelated SM shows zero. |
+| P17-04 | PASS | A 5,000 re-entry restored full settlement after the 5,000 reversal; the contract's holds list is empty. |
+| P18-01 | PASS | Backdated November Bronze deal: sale confirmed 2026-11-21; DSC 2,700 released for November. |
+| P18-02 | PASS | November 2026 closed: sales 54,000; collections 54,000; released commission 2,700. |
+| P18-03 | PASS | A receipt dated 2026-11-30 after the close counted on 2026-12-01. |
+| P18-04 | PASS | A 5,000 reversal posted on 2026-12-03; the closed November figures did not change. |
+| P18-05 | PASS | The closed month is read-only; no reopen or edit control is offered. |
+| P18-06 | PASS | Verified receipts workbook 54,000 matched live; signed off with zero difference. |
+| P18-07 | PASS | Switch status view: closed, no sign-off, ready=false; the switch was not changed. |
+| P18-08, P18-09 | PASS | Import batch A rejected; batch B signed off with one valid and one bad row skipped; no silent partial approval. |
+| P21-01 | PASS | Dashboard: 294,000 confirmed sales, 170,000 collections, three contracts, six customers, five members. |
+| P22-01, P22-03, P22-04 | PASS | Audit filters work; the three QA-016 self-approval reasons are recorded; sampled events contain no password, token or full ID. |
+| P24-01 to P24-05 | PASS | Redemption shows the honest not-connected state; promos/services return 404; no QR scan; offers, portal and customer routes return 404. |
+| P25-01, P25-02 | PASS | Help Center form opens; Review Tickets is present for Orlando. |
+| P26-05, P26-06 | PASS | Same idempotency key created one entry and replayed the second; concurrent verify produced one 200 and one 409. |
+| P26-09 to P26-13 | PASS | No hydration or script errors beyond the expected signed-out 401; no stable screen over 3 s; HSTS present and the other headers are still missing; no developer text; shared SweetAlert2 confirmations used. |
+| P3/P23 role matrix | PARTIAL | Role sessions for the synthetic QA accounts were created through temporary Admin SDK session cookies because the reset emails did not arrive; no owner password was used. Session modules and API checks matched the matrix for Clerk, Administrator, HR, Finance, MULTI and seller, except QA-020. |
+| Clerk | PASS | Modules dashboard/customers/sales/accreditation-registrations/stay-points; customer approval, receipt verification, rates, audit and settings return 403; commissions returns empty 200 (QA-020). |
+| Administrator | PASS | Modules include organization, products, sales network, customers, sales, commissions, membership, reports and audit; verify-limit 403, Super Admin grant 403, product approval 403 with a reason. |
+| HR | PARTIAL | Modules dashboard/departments/staff only; staff and departments 200; customers and members empty 200; audit 403 (QA-020). |
+| Finance | PARTIAL | Modules finance/commissions/membership/stay-points/redemption/reports; payments and commissions 200; staff and members empty 200; settings 403 (QA-020). |
+| MULTI | PASS | Clerk+Finance union: customers, payments and commissions 200; settings 403. |
+| Seller | PASS | Own member only, own three customers and own one commission; another member 404; audit and settings 403. |
+| P3-16, P3-29, P6-10, P25-03 | BLOCKED | Owner browser role sign-ins, wrong-portal and suspended-account checks were not completed; the other role checks used the QA sessions above. |
+| P4-07, P5-05, P11-17, P15-14 | PASS | Admin product approval 403, Clerk rates 403, Clerk receipt verification 403, Clerk commissions empty 200 (QA-020). |
+| P3-17, P3-18, P3-21, P3-24 | BLOCKED | HR delegation and seller management, last-Super-Admin protection and HR reactivation were not exercised. P3-20 and P3-28 passed (Admin Super Admin grant 403; MULTI union). |
+| P4-13, P6-01, P6-13 to P6-15, P9-03, P9-04, P9-06, P10-08, P20-05, P21-07, P21-08 | BLOCKED | UI-only role workflows were not exercised; the seller API scope check passed. |
+| P14, P19, P20 customer import/export, P26-04, P26-07, P26-08 | NOT RUN | Stay Points time rules, IGP, customer import/export and the remaining cross-cutting checks were not exercised in this run; the 2026-12-02 records remain the latest evidence. |
+| Cleanup | PASS | Owner approved the exact list; `scripts/cleanup-qa1202r2-staging.ts` ran a dry run then applied in two passes. Final live counts: 1 account, 1 staff, 10 departments, 1 owner draft customer, 0 QA business records, 1 closed month, 430 audit events and 27 issued-number reservations. Ten Firebase QA users and two customer ID images were deleted. |
+
+## Local fixes for QA-002 and QA-017 to QA-020 (2026-12-03)
+
+Scope: local `full-stack` worktree. The staging outcome of these fixes is recorded in the next section; this table preserves the local verification evidence.
+
+| Finding | Local fix | Verification | Outcome |
+|---|---|---|---|
+| QA-002 | `src/proxy.ts` checks a single-segment experience slug against the public experience list before the PPR page commits its 200 shell; unknown or archived slugs rewrite to `/_not-found`. | `src/proxy.test.ts` 3/3. Production build passed. Local `next start` against the disposable test emulators: `/experiences/does-not-exist` 404, archived slug 404, published `/experiences/smart-wellness-hotel` 200. | **Failed staging retest** — HTTP 200 remains; see below |
+| QA-017 | `applyPositionRate` no longer sends the generated input's unsupported `id` field on the `CommissionRateSetting_Data` insert. | `src/server/services/commissions-f6.test.ts` 6/6; the position-standard case previously failed with `$d.id is not expected (did you mean details?)`. | **Verified on staging 2026-12-03** |
+| QA-018 | New `assertSaleApprovalReady` and `assertContractFinalizationReady` check approval permission and record scope first, then apply the Approve Deal cancellation and missing-rate checks at the direct sale-approval and contract-finalization routes. A finalized contract keeps its idempotent retry behavior. | `src/server/api/deal-approval-bypass.test.ts` 3/3: two rate-gate cases (previously 200 instead of 409) and a permission-order case (previously 409 instead of 403). Serial emulator suite 170/170. | **Verified on staging 2026-12-03** |
+| QA-019 | New Experience copy and the row action now say "Publish"; the dialog states that a valid save creates a draft. New records still start as Draft by design. | `src/panels/admin/pages/experience-publication.test.ts` 3/3. TypeScript check and production build passed. | **Verified on staging 2026-12-03** |
+| QA-020 | New `requireAnyModule`: `/customers` requires `customers`, `/staff` requires `staff`, `/commissions` requires `commissions`, and `/members` allows `sales-network` or `customers` so customer screens can still list sellers. HR and Finance receive 403. | `src/server/api/permission-reads.test.ts` 4/4, previously four 200 responses instead of 403. Serial emulator suite 170/170. | **Verified on staging 2026-12-03** |
+
+### Verification commands and results
+
+| Command | Result |
+|---|---|
+| Focused regression run (5 files: proxy, experience-publication, deal-approval-bypass, permission-reads, commissions-f6) | 19/19 tests passed |
+| `npx tsc --noEmit` | Passed |
+| `npm run lint` | 0 errors; 3 pre-existing warnings in `workflow/cleanup-classify*.mjs` |
+| `npm run build` (test environment loaded from `scripts/api-test.env`) | Passed |
+| `npm run test:emulators` (authenticated/disposable emulators, serial) | 33 files, 170/170 tests passed, none skipped |
+| `npx vitest run src/panels src/modules src/shared` | 148 files, 1185/1185 tests passed |
+
+A plain parallel `npm test` is not a valid emulator run: the suites share and mutate the disposable fixture database, so the documented serial `npm run test:emulators` was used for `src/server` and `src/app`; the remaining unit suites were run separately. The serial emulator run covered 170 tests, the `src/panels`/`src/modules`/`src/shared` run covered 1185, and the focused run covered the 3 `src/proxy.test.ts` tests: the full suite is 1358 tests, all passing.
+
+Known limit at the time of the local fix: QA-019's wording was verified by the helper tests and the production build, not by a browser click-through, and QA-002's 404 checks used the local production server. The staging retest below is the later authority.
+
+## Staging retest of the five fixes (2026-12-03)
+
+Environment: `https://afhomes-platform.vercel.app` → Vercel `dpl_Hpx1UCjSQL9GV8RDYFG96WCgNNUS` (`https://afhomes-platform-9v8ja7vsl-orlando-solutions.vercel.app`), Production, alias live. Deployed from commit `1509b51` (`fix: close QA-002 and QA-017 to QA-020 staging findings`). The database remained Firebase `afhomes-staging`; SQL Connect `afhomes`, `asia-east1`; Cloud SQL `afhomes-staging-instance`. No schema or data migration was run.
+
+Sign-in: the owner's Chrome had an active Super Administrator session. HR, Finance and Clerk were verified with temporary 8-hour sessions for the three QA1203 staff accounts; no password was set or changed.
+
+Owner decisions 2026-12-03: regular browser role sign-ins are **explicitly deferred**; the temporary-session API results stand as the QA-020 evidence. Cleanup of the QA1203 records is approved **after QA-002 passes**; the archived QA experience is retained until the 404 check succeeds.
+
+| Finding | Result | Evidence |
+|---|---|---|
+| QA-002 | **FAIL** | `GET /experiences/does-not-exist` and a unique unknown slug both returned HTTP 200 with `X-Matched-Path: /_not-found`; the archived `qa1203-retest-experience` also returned 200 while rendering "Page not found". The published `/experiences/smart-wellness-hotel` and the newly published QA1203 experience returned 200. The proxy rewrite runs, but the 404 status is not preserved on Vercel. |
+| QA-017 | **PASS** | Applying the SVD/VIP/DSC 500 bp standard (`ADM-MEMO-2026-031`) to Qa Ratecheck returned 201 `{"ok":true}`; `GET /api/v1/commissions/rates` showed VIP DSC `rateBp: 500`, `standardRateBp: 500`. |
+| QA-018 | **PASS** | With Qa Approvecheck carrying no DSC rate, direct `POST /sales/{id}/approve`, `POST /contracts/{id}/finalize`, and `POST /contracts/{id}/approve-deal` each returned 409 `rate_missing`. The sale stayed `pending` with `approval: null`; the contract stayed `submitted`. |
+| QA-019 | **PASS** | The New Experience dialog said the record is saved as a draft; Create Experience showed "Experience saved as a draft."; the row action was **Publish**, confirmation "Publish QA1203 Retest Experience?". The published page returned 200; Archive removed it from the public list and hid its content. The archived page's HTTP 200 is QA-002, not QA-019. |
+| QA-020 | **PASS** | Temporary QA staff sessions: HR `/customers` 403, `/members` 403, `/staff` 200; Finance `/staff` 403, `/members` 403, `/commissions` 200; Clerk `/commissions` 403, `/customers` 200, `/members` 200. Super Administrator reads returned 200 for all four. No records were disclosed by the denied reads. |
+
+### QA-002 correction (local, pending deployment)
+
+The first staging fix rewrote unknown and archived slugs to `/_not-found`; the rewrite matched, but Vercel served the internal route with HTTP 200. The corrected `src/proxy.ts` fetches that page's HTML and returns it directly with an explicit HTTP 404 and `cache-control: no-store`. The fallback is a small HTML not-found page if the fetch fails.
+
+Local verification: `src/proxy.test.ts` 3/3 (status 404 and body), TypeScript, lint and production build passed; the local production server returned 404 for `/experiences/does-not-exist` and the archived QA1203 slug, and 200 for `/experiences/smart-wellness-hotel`. This correction has not been committed or deployed, so QA-002 remains open.
+
+### QA1203 retest records
+
+All names carry `QA1203`. These records are isolated from the owner's draft customer and the earlier QA runs.
+
+| Type | Records |
+|---|---|
+| Experience | `experience-qa1203-retest-experience` — "QA1203 Retest Experience", archived. |
+| Seller 1 | Qa Ratecheck, member `5024d87227774d79ba8c7f1bbeafcdf9`, account `36e824daaec54f52bb6813724e1d9ad2`, AA `AAI26120016`, email `qa1203.ratecheck@gmail.com`; VIP DSC rate 500 bp applied. |
+| Seller 2 | Qa Approvecheck, member `18d49eec0234428c8c73eb1112b6b603`, account `142806d8e3b2437b89c08cf8f5d0cdf5`, AA `AAI26120017`, email `qa1203.approvecheck@gmail.com`; no commission rate. |
+| Customer 1 | Qa Buyer, customer `ba60f212ea99466495fcfff616b27fd1`, submitted as `2026-0001`, not approved. |
+| Customer 2 | Qa Buyer Two, customer `7252ee96498843ceacc1a0c6b44b1299`, approved as `2026-0002`, closing seller Qa Approvecheck. |
+| Contract / sale | Contract `9259fa90cd5f4d4483794139dd3b76ff` (`submitted`); sale `b708fb5696e243b3ad5fc997d300ffa4` (`pending`, no approval). |
+| Staff 1 | Qa1203 HR, staff `b8294ac71c5545e68054a8658498b8e8`, account `d6837a18a66d4e4f899b6a3a9f017c95`, email `qa1203.hr@example.com`, role `hr`, account active; temporary session only. |
+| Staff 2 | Qa1203 Finance, staff `65fe6b71bc6b41b29bcc68131ef1a649`, account `4f9231af5b0f44cb866a5bc163cbef17`, email `qa1203.finance@example.com`, role `finance`, account active; temporary session only. |
+| Staff 3 | Qa1203 Clerk, staff `5677de0350d44f48be0cafbbc7d10d8f`, account `1b7146e4f0ca4321b151b72e7bc1ce7a`, email `qa1203.clerk@example.com`, role `clerk`, account active; temporary session only. |
+| Unchanged | The owner's draft customer, the frozen November 2026 month, prior audit events and existing issued-number reservations were not modified. |
+
+No payments, commissions, memberships or closed months were created. The two AA numbers are now permanently reserved. Audit events are append-only and were not deleted.
+
+Cleanup is **pending QA-002 passing**. The owner approved the exact QA1203 list on 2026-12-03, conditionally after QA-002 passes. The archived experience is retained until the 404 check succeeds. No QA1203 record has been deleted. Audit history, issued-number reservations, the frozen November snapshot and the owner's draft must be preserved.
+
+### QA1203 cleanup dry run (2026-12-03)
+
+Read-only dry run against `afhomes-staging`; **no record was deleted**. The archived QA experience stays until the corrected QA-002 deployment confirms that missing and archived pages return 404.
+
+| Type | Count | Exact records |
+|---|---:|---|
+| QA staff | 3 | `qa1203.hr@example.com`, `qa1203.finance@example.com`, `qa1203.clerk@example.com` |
+| QA accounts | 5 | The three staff accounts plus `qa1203.ratecheck@gmail.com` and `qa1203.approvecheck@gmail.com`; all active |
+| QA Auth users | 5 | The five emails above |
+| Members | 2 | Qa Ratecheck (`5024d87227774d79ba8c7f1bbeafcdf9`, `AAI26120016`) and Qa Approvecheck (`18d49eec0234428c8c73eb1112b6b603`, `AAI26120017`) |
+| Customers | 2 | `2026-0001` Qa Buyer (`ba60f212ea99466495fcfff616b27fd1`, submitted) and `2026-0002` Qa Buyer Two (`7252ee96498843ceacc1a0c6b44b1299`, approved) |
+| Contracts | 1 | `9259fa90cd5f4d4483794139dd3b76ff` (submitted) |
+| Sales | 1 | `b708fb5696e243b3ad5fc997d300ffa4` (pending) |
+| Experiences | 1 | `qa1203-retest-experience` (archived; retain until QA-002 passes) |
+| Commission rate settings | 1 | Qa Ratecheck VIP DSC 500 bp |
+| Role assignments | 3 | HR, Finance and Clerk accounts above |
+| Issued-number reservations kept | 2 | `AAI26120016`, `AAI26120017` |
+| Audit events kept | 457 | Append-only; never deleted |
+| Departments kept | 10 | Existing approved departments |
+| Closed months kept | 1 | November 2026 |
+| Owner draft customers kept | 1 | `675b99b31307473cb28cb2f23513d857` |
+
+No payments, commission rows, memberships or reference entries were created. Cleanup remains pending owner approval and a passing QA-002 retest.
+
+### Documentation move
+
+Not started. Because QA-002 still fails, `docs/testing/` remains intact. The reusable plan has not been moved to `docs/development/qa-plan.md`, and the historical records have not been moved to `docs/implementation/02-full-stack/02-staging/qa-records/`.

@@ -6,7 +6,7 @@
 // accounts (email contains "+qa-") with their Firebase sign-ins, QA payment plans, and the two security tables.
 // What it keeps: Orlando's account and staff record, the ten departments, the department role, products, card levels,
 // reference lists, position commission rates, the issued-number reservations (numbers stay reserved) and every audit
-// event (the audit table is append-only; deleting it needs an approved maintenance path, see docs/implementation/cleanup).
+// event (the audit table is append-only; deleting it needs an approved maintenance path, see docs/implementation/02-full-stack/02-staging/qa-records/baseline-cleanup/closeout.md).
 import { getAuth } from "firebase-admin/auth";
 import { getAdminApp } from "@/server/firebase-admin";
 import { dbRead, dbWrite } from "@/server/db";

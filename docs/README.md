@@ -9,7 +9,7 @@
 | [Decision register](implementation/decision-register.md) | Owner decisions and open questions |
 | [Help Center](implementation/help-center/README.md) | Support ticket design and operating runbook |
 | [Testing and QA](development/qa-plan.md) | Test cases, [findings](implementation/02-full-stack/02-staging/qa-records/errors.md), and [run evidence](implementation/02-full-stack/02-staging/qa-records/run-log.md) |
-| [Cleanup](implementation/cleanup/README.md) | Future cleanup plans and evidence from past removals |
+| [Cleanup archive](implementation/02-full-stack/02-staging/qa-records/baseline-cleanup/closeout.md) | Cleanup results and recovery evidence |
 | [Implementation review](review/implementation-review.md) | Findings and review history |
 
 ## Naming

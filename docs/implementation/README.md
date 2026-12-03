@@ -7,13 +7,13 @@ Index of the implementation records, organized by phase. It does not authorize a
 | Phase | Folder | Status | What it holds |
 |---|---|---|---|
 | 1 | [`01-prototype/`](01-prototype/README.md) | Built, owner checks remain | Frontend mock prototype: feature phases FP1 to FP16, review fixes and the customer-portal plan. Typed in-memory data only. |
-| 2 | [`02-full-stack/`](02-full-stack/README.md) | Local build committed; staging planned, not authorized | The real application: the Localhost build is committed as `d821855`; Staging and Production remain planned, with numbered steps in each environment. The [delivery plan](02-full-stack/delivery-plan.md) holds the detailed steps still to build; the [full-stack phase plan](02-full-stack/full-stack-phase-plan.md) holds the branch model, seed modes and phase order. |
+| 2 | [`02-full-stack/`](02-full-stack/README.md) | Local build committed; staging pilot exercised; production pending | See the [staging verification record](02-full-stack/02-staging/v1.0/verification-record.md), [QA findings](../testing/errors.md), and the [delivery plan](02-full-stack/delivery-plan.md) and [phase plan](02-full-stack/phase-plan.md) for remaining work. |
 
-Shared record: [`decisions-and-gaps.md`](decisions-and-gaps.md), the decision register for all phases.
+Shared record: [`decision-register.md`](decision-register.md), the decision register for all phases.
 
 ## Feature plans
 
-- [AFHomes Help Center](help-center.md) — public and Staff Panel ticket submission through Google Forms, with private review for Orlando Dela Cruz. Production operations: [runbook](help-center-runbook.md).
+- [AFHomes Help Center](help-center/README.md) — public and Staff Panel ticket submission through Google Forms, with private review for Orlando Dela Cruz. Production operations: [runbook](help-center/runbook.md).
 
 ## Folder rules
 
@@ -25,7 +25,7 @@ Shared record: [`decisions-and-gaps.md`](decisions-and-gaps.md), the decision re
 
 ## Source and authority
 
-- Business behavior comes from [`docs/business-rules/`](../business-rules/01-roles-and-permissions.md). A prototype behavior or a sample value does not approve a production rule.
+- Business behavior comes from [`docs/business-rules/`](../business-rules/01-roles.md). A prototype behavior or a sample value does not approve a production rule.
 - Technical design comes from [`docs/development/`](../development/README.md). The [technical roadmap](../development/implementation.md) maps technical Phases 0–8 to the [full-stack environment guides](02-full-stack/README.md). It is separate from the feature phases FP1 to FP16, which are recorded under [`01-prototype/`](01-prototype/README.md).
 - The Workflow Atlas is evidence, not authority. See [Source and authority](01-prototype/README.md#source-and-authority) for how its cards, journeys and decision items are used.
 - Only the owner stages, commits and pushes.

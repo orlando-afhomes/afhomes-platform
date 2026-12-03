@@ -183,7 +183,7 @@ Feature-based organization (see example in architecture.md). Pages compose featu
 
 ### 14.0.1 Buttons, tables and page actions (owner rulings UI5 to UI7, 2026-11-15)
 
-Presentation rules only; tokens in `tokens.css` are unchanged (see `docs/implementation/decisions-and-gaps.md`).
+Presentation rules only; tokens in `tokens.css` are unchanged (see `docs/implementation/decision-register.md`).
 
 - **Button colors by purpose** (`src/shared/ui/button.tsx` variants):
   - `default` (dark green): the main action of a page or form.
@@ -427,7 +427,7 @@ Approved architecture allows future extension. Customer Portal: future web panel
 
 ## 40.8 Organization & Staff Management (Frontend)
 
-Historical phase notes: the current implementation is described by the organization and staff pages and repositories. Test results are recorded in `docs/implementation/01-prototype/ui-states/16-state-verification.md`; do not treat the counts below as current.
+Historical phase notes: the current implementation is described by the organization and staff pages and repositories. Test results are recorded in `docs/implementation/01-prototype/ui-states/16-verification.md`; do not treat the counts below as current.
 
 Department transfer count update is covered by the department and staff repository tests. Browser visual verification remains pending owner review.
 
@@ -474,7 +474,7 @@ R3 aligns the resolver with the approved scoped baseline. Super Admin/Admin rece
 
 Phase 1B-B04-R1 reconciled grants with canonical docs: Super Admin/Admin receive Dashboard plus Organization and Accounts; HR receives Dashboard plus Organization; Finance receives Dashboard plus Finance; SVD/SSM/SM/IST/OST receive Dashboard plus Sales Network. All other modules (accreditation, customers, VIP products, sales, commissions, membership, stay points, reports, audit logs) are denied by default pending canonical grants, except that owner decision (2026-11-10) grants Super Admin the union of every role's grants including Finance. Dashboard is a neutral landing page, not a business-module permission.
 
-Role-aware navigation is resolved in `src/modules/identity/permissions.ts` and consumed through `useRoleAwareAdminNavigation`. Effective active roles are derived from the signed-in account and its active assignments, including multiple active roles and inactive assignments. Grants are deny-by-default; inactive accounts receive no modules. Super Admin holds the union of every role's module and operation grants, including Finance (owner decision, 2026-11-10); Admin receives the provisional module set without Finance; HR, Finance, and Sales Network roles receive only the documented/approved subsets. Desktop and mobile navigation share the same filtered result. Breadcrumbs are filtered through `getRoleAwareAdminBreadcrumbs`. The server enforces the same grants; navigation is presentation only. The grants remain provisional pending the canonical role matrix (see `role-module-permission-matrix-proposal.md`).
+Role-aware navigation is resolved in `src/modules/identity/permissions.ts` and consumed through `useRoleAwareAdminNavigation`. Effective active roles are derived from the signed-in account and its active assignments, including multiple active roles and inactive assignments. Grants are deny-by-default; inactive accounts receive no modules. Super Admin holds the union of every role's module and operation grants, including Finance (owner decision, 2026-11-10); Admin receives the provisional module set without Finance; HR, Finance, and Sales Network roles receive only the documented/approved subsets. Desktop and mobile navigation share the same filtered result. Breadcrumbs are filtered through `getRoleAwareAdminBreadcrumbs`. The server enforces the same grants; navigation is presentation only. The grants remain provisional pending the canonical role matrix (see `permission-matrix.md`).
 
 ## 40.1 Navigation System (Phase 1B-B03)
 
@@ -658,4 +658,4 @@ Aligned with the business-rule documents as rewritten on 2026-11-12. No architec
 
 ## Plain screen words (2026-11-16)
 
-Screens use plain words, not the official terms of the business-rule documents (owner decision UI19). The mapping lives in `docs/implementation/decisions-and-gaps.md` (UI19). New screens use the screen word; code identifiers, routes and stored values keep the official names.
+Screens use plain words, not the official terms of the business-rule documents (owner decision UI19). The mapping lives in `docs/implementation/decision-register.md` (UI19). New screens use the screen word; code identifiers, routes and stored values keep the official names.

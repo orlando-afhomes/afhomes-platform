@@ -1,10 +1,10 @@
 # 03 · API
 
-[Localhost index](README.md) · Previous: [Backend and access](02-backend-authentication-and-permissions.md) · Next: [Frontend and storage](04-frontend-and-file-storage.md)
+[Localhost index](README.md) · Previous: [Backend and access](02-access.md) · Next: [Frontend and storage](04-integration.md)
 
 ## Start when
 
-Local authentication, permission checks, and typed server repositories work. Read the [backend guide](../../../development/backend.md) and [finance rules](../../../business-rules/07-finance-and-payments.md).
+Local authentication, permission checks, and typed server repositories work. Read the [backend guide](../../../development/backend.md) and [finance rules](../../../business-rules/07-payments.md).
 
 ## Tools and steps
 

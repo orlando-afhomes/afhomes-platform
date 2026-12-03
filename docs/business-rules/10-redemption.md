@@ -7,12 +7,12 @@
 > Single source of truth for the **Redemption Management** module (use of Stay Points).
 >
 > **Owner ruling R12 (2026-11-12):** rewritten to the signed VIP Grant (Grant §I "And Annual Welcome Gift", §I-A, §V) and the owner's R12 answers. See the amendment at the end.
-> VIP Membership and Stay Points: `docs/business-rules/09-vip-membership-and-stay-points.md`.
-> Finance and Payments: `docs/business-rules/07-finance-and-payments.md`.
-> VIP Products and Contracts: `docs/business-rules/05-vip-products-and-contracts.md`.
-> VIP Card Issuance: `docs/business-rules/06-vip-card-issuance.md`.
-> Customer Management: `docs/business-rules/04-customer-management.md`.
-> Roles and Permissions: `docs/business-rules/01-roles-and-permissions.md`.
+> VIP Membership and Stay Points: `docs/business-rules/09-membership.md`.
+> Finance and Payments: `docs/business-rules/07-payments.md`.
+> VIP Products and Contracts: `docs/business-rules/05-products.md`.
+> VIP Card Issuance: `docs/business-rules/06-issuance.md`.
+> Customer Management: `docs/business-rules/04-customers.md`.
+> Roles and Permissions: `docs/business-rules/01-roles.md`.
 
 ---
 
@@ -20,7 +20,7 @@
 
 This document defines how released Stay Points are used: eligible venues, the points-per-night redemption basis, weekday/weekend and holiday classification, the holiday calendar, bookings, points reservation and consumption, cancellation and no-shows, the link to the Points Activation Date, card transfers, roles, reporting and audit.
 
-Releasing points (tranches, Qualifying Spend, waivers, expiry) belongs to `09-vip-membership-and-stay-points.md`.
+Releasing points (tranches, Qualifying Spend, waivers, expiry) belongs to `09-membership.md`.
 
 Signed customer contracts keep their governing terms. Historical bookings and points movements stay traceable and are never silently rewritten.
 
@@ -28,13 +28,13 @@ Signed customer contracts keep their governing terms. Historical bookings and po
 
 ## 2. Related Business-Rule Documents
 
-- `01-roles-and-permissions.md` — roles, action permissions, the overriding authority rule.
-- `04-customer-management.md` — customer identity.
-- `05-vip-products-and-contracts.md` — VIP tiers and contracts.
-- `06-vip-card-issuance.md` — VIP Number, Card Claim Date, validity.
-- `07-finance-and-payments.md` — Finance verification, receipt references, reversals.
-- `09-vip-membership-and-stay-points.md` — Points Activation Date, tranches, balances, Financial Hold.
-- `12-audit-logs-and-governance.md` — audit history.
+- `01-roles.md` — roles, action permissions, the overriding authority rule.
+- `04-customers.md` — customer identity.
+- `05-products.md` — VIP tiers and contracts.
+- `06-issuance.md` — VIP Number, Card Claim Date, validity.
+- `07-payments.md` — Finance verification, receipt references, reversals.
+- `09-membership.md` — Points Activation Date, tranches, balances, Financial Hold.
+- `12-audit.md` — audit history.
 
 ---
 
@@ -187,7 +187,7 @@ Each membership follows the Grant template it was signed on. Imported balances a
 
 ## 16. Roles and Permissions
 
-Align with `01-roles-and-permissions.md` and the overriding authority rule (owner, 2026-11-12):
+Align with `01-roles.md` and the overriding authority rule (owner, 2026-11-12):
 
 - **Super Administrator and Administrator:** everything, including the Terms of Use table, holiday calendar, venue configuration and cut-offs, exceptions and corrections. Self-approval is allowed and audited.
 - **Office or front-desk staff:** bookings, completion and no-show recording, within their action permissions.
@@ -350,7 +350,7 @@ These rulings take precedence over earlier text in this document where they diff
 
 ## Owner rulings amendment (2026-11-12, follow-ups)
 
-Item numbers are kept as first cited; the master follow-up list is in `docs/implementation/decisions-and-gaps.md`, so numbers may skip or differ from it.
+Item numbers are kept as first cited; the master follow-up list is in `docs/implementation/decision-register.md`, so numbers may skip or differ from it.
 
 These rulings take precedence over earlier text in this document where they differ.
 

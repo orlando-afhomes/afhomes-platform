@@ -156,7 +156,7 @@ Sensitive account status changes must affect active sessions according to the ap
 
 ## 8. Staff Account Approval
 
-Read `docs/business-rules/01-roles-and-permissions.md`. The existing security document states: "Manual approval for Organization Management employee accounts. Admin/Super Admin may approve self-created accounts." This is a security-sensitive rule.
+Read `docs/business-rules/01-roles.md`. The existing security document states: "Manual approval for Organization Management employee accounts. Admin/Super Admin may approve self-created accounts." This is a security-sensitive rule.
 
 ### Mandatory verification
 
@@ -276,7 +276,7 @@ Even when a user may access a record, they may not be authorized to view every f
 
 ## 16. Genealogy Security
 
-Use `docs/business-rules/02-sales-network-and-genealogy.md`. The established structure includes SVD → SSM → SM → OST. An OST may directly report to an authorized SVD, SSM or SM. Do not fabricate intermediate positions.
+Use `docs/business-rules/02-network.md`. The established structure includes SVD → SSM → SM → OST. An OST may directly report to an authorized SVD, SSM or SM. Do not fabricate intermediate positions.
 
 ### 16.1 Visibility
 
@@ -342,7 +342,7 @@ Record sensitive administrative changes. Preserve previous and resulting configu
 
 ## 19. Finance Separation of Duties
 
-Finance authority is a critical security boundary. Use `docs/business-rules/07-finance-and-payments.md`. The approved rules distinguish payment submission from Finance verification.
+Finance authority is a critical security boundary. Use `docs/business-rules/07-payments.md`. The approved rules distinguish payment submission from Finance verification.
 
 ### 19.1 Payment submission
 
@@ -368,7 +368,7 @@ Document transaction integrity, idempotency, duplicate prevention, state validat
 
 ## 20. Commission Security
 
-Use `docs/business-rules/08-commission-management.md` (owner rulings R8 and R9, 2026-11-12) and, for IGP, `docs/business-rules/14-igp-sales.md` §8. The backend must protect per-person DSC and DRI rates on seller records, the rates and threshold frozen on each sale, the closing seller and referrer recorded on the sale, computed and released amounts, payout approval, commission Holds, payout recording and disbursement confirmation, clawbacks, recoveries and write-offs, and allowance figures.
+Use `docs/business-rules/08-commissions.md` (owner rulings R8 and R9, 2026-11-12) and, for IGP, `docs/business-rules/14-igp.md` §8. The backend must protect per-person DSC and DRI rates on seller records, the rates and threshold frozen on each sale, the closing seller and referrer recorded on the sale, computed and released amounts, payout approval, commission Holds, payout recording and disbursement confirmation, clawbacks, recoveries and write-offs, and allowance figures.
 
 ### 20.1 Rates and amounts
 
@@ -390,7 +390,7 @@ Per-sale commission follows the seller and referrer frozen on the sale; later tr
 
 ## 21. Customer Data Privacy
 
-Use `docs/business-rules/04-customer-management.md`. The database contains private customer information. Protect names, contact details, addresses, government identification, uploaded ID images, private membership details, payment records, financial balances, contract documents, personal transaction history.
+Use `docs/business-rules/04-customers.md`. The database contains private customer information. Protect names, contact details, addresses, government identification, uploaded ID images, private membership details, payment records, financial balances, contract documents, personal transaction history.
 
 ### 21.1 Data minimization
 
@@ -602,7 +602,7 @@ Distinguish the app runtime, schema and index maintenance, administrative databa
 
 ## 32. Audit Log Security
 
-Use `docs/business-rules/12-audit-logs-and-governance.md`. Document the planned centralized audit model.
+Use `docs/business-rules/12-audit.md`. Document the planned centralized audit model.
 
 ### 32.1 Append-only normal history
 
@@ -1026,5 +1026,5 @@ Historical note: this stop point applied before the frontend prototype. Security
 
 ## Consistency update (2026-11-12)
 
-1. **Commission security (section 20).** Aligned with the rewritten `docs/business-rules/08-commission-management.md` (owner rulings R8 and R9). The former model, in which Finance manually assigned a percentage per recipient and could pay uplines, is replaced by per-person DSC and DRI rates frozen on the sale, server-side computation, rate changes by the Administrator or the Super Administrator only, payout approval and disbursement confirmation by Finance, the Administrator or the Super Administrator, and view-only sellers.
+1. **Commission security (section 20).** Aligned with the rewritten `docs/business-rules/08-commissions.md` (owner rulings R8 and R9). The former model, in which Finance manually assigned a percentage per recipient and could pay uplines, is replaced by per-person DSC and DRI rates frozen on the sale, server-side computation, rate changes by the Administrator or the Super Administrator only, payout approval and disbursement confirmation by Finance, the Administrator or the Super Administrator, and view-only sellers.
 2. **Payment and lookup security (sections 19.2, 19.3, 22, 27 and the checklist).** Receipt approval, refunds and reversals belong to Finance, an Administrator or the Super Administrator (doc 07 §5.2, §5.3), replacing Finance-only verification. Public Customer Lookup is removed from scope (owner ruling R11; doc 11 §21).

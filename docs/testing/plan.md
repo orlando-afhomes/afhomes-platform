@@ -8,7 +8,7 @@ Owner decisions for this run (2026-12-02):
 - **Target:** the live staging system at `https://afhomes-platform.vercel.app`, backed by Firebase project `afhomes-staging` (SQL Connect service `afhomes`, `asia-east1`). Sample records are created there and cleaned up afterwards.
 - **How:** in the browser, signed in as each role, clicking through every screen, while watching the browser console and the network calls for errors.
 
-Authoritative sources: the business rules in `docs/business-rules/01` to `14` (latest dated owner amendment wins), `docs/implementation/decisions-and-gaps.md`, and `AGENTS.md`. Where this plan and a rule disagree, the rule wins and the difference is itself logged as a finding.
+Authoritative sources: the business rules in `docs/business-rules/01` to `14` (latest dated owner amendment wins), `docs/implementation/decision-register.md`, and `AGENTS.md`. Where this plan and a rule disagree, the rule wins and the difference is itself logged as a finding.
 
 ---
 
@@ -70,7 +70,7 @@ Every live screen and every `/api/v1` operation reachable on the deployed system
 
 - Live Redemption, Services, Promo Points, member QR, restaurant reservations, the Customer Portal, the CMS and in-app ticketing. These are retired or not authorized; Phase 24 only checks that they stay unavailable.
 - Load and penetration testing. Phase 26 records only basic response times and obvious security header gaps.
-- Firebase password guessing (a known gap, recorded in `decisions-and-gaps.md`).
+- Firebase password guessing (a known gap, recorded in `decision-register.md`).
 - Production (there is no separate production environment yet; the Vercel "Production" address serves staging data).
 
 ### 1.3 Time-dependent rules that cannot be fully tested live
@@ -95,7 +95,7 @@ Some rules depend on the passage of time: accreditation expiry, 90-day default, 
 | Browser | The owner's Google Chrome (Turnstile passes automatically there) |
 | Time zone | Asia/Manila for every business date |
 
-Baseline before the run (from `docs/implementation/cleanup/04c-staging-cleanup-result.md`): only Orlando Dela Cruz's Super Administrator account and staff profile exist, with all ten approved departments. Customers, contracts, sales, receipts, members, memberships, accreditation numbers, audit events and closed months are empty.
+Baseline before the run (from `docs/implementation/cleanup/04c-result.md`): only Orlando Dela Cruz's Super Administrator account and staff profile exist, with all ten approved departments. Customers, contracts, sales, receipts, members, memberships, accreditation numbers, audit events and closed months are empty.
 
 ### 2.2 Who does what
 
@@ -887,7 +887,7 @@ For each row, also open the redirect-only old URLs listed in the route inventory
 | P27-02 | List every QA1202 record by type (staff, accounts, departments, roles, members, applications, customers, contracts, sales, receipts, unmatched receipts, VIP Numbers, memberships, bills, commissions, payout lists, clawbacks, allowances, closed months, IGP projects, units and sales, imports, experiences, list values, uploaded files). | A complete list in errors.md §Cleanup. |
 | P27-03 | List every number issued: AA, Customer ID, VIP, IGP Series, JA&D. | Recorded; they stay reserved unless the owner approves a staging-only reset. |
 | P27-04 | Deactivate and archive all QA staff and seller accounts; revoke their roles. | No QA login works afterwards. |
-| P27-05 | **Pause for approval.** Present the full QA list and a dry-run count. After the owner approves, remove all QA business records with a reviewed cleanup script (as in `docs/implementation/cleanup/04-staging-cleanup.md`), in verified batches. | Zero QA records remain; Orlando's account and the ten departments are unchanged. |
+| P27-05 | **Pause for approval.** Present the full QA list and a dry-run count. After the owner approves, confirm the staging project and service, verify recovery, and match the dry run to the approved record list. Use a reviewed cleanup script in verified batches. See the [earlier staging cleanup result](../implementation/cleanup/04c-result.md) for an example of recorded checks. | Zero QA records remain; Orlando's account and the ten departments are unchanged. |
 | P27-06 | Delete the QA Help Center ticket and its Drive images. | Gone. |
 | P27-07 | Final check: dashboard figures back to the baseline (or to the kept test set), and Orlando's Super Administrator access unchanged. | Confirmed. |
 

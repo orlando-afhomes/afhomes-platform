@@ -71,9 +71,9 @@ Read the relevant documents before implementation; do not load all of them by de
 
 - **Company source pack — first reference (owner instruction, 2026-11-26):** `C:\Users\SSD-ORLANDO\Documents\AFHomes Document\Business Rules` — NUM v6.2, the IST Commission and Clawback Addendum, the Upgrade Memorandum with the OCT rulings, the Commission System User Manual v2.3, the workbooks and the signed contracts. It is the company's own manual record and is read **first** for any business-rule question. The `docs/business-rules/` documents restate it for the platform; where they disagree, the source wins and the difference is reported to the project owner.
 - Master context: `docs/project.md`.
-- Business rules `docs/business-rules/`: `01-roles-and-permissions`, `02-sales-network-and-genealogy`, `03-ist-ost-accreditation`, `04-customer-management`, `05-vip-products-and-contracts`, `06-vip-card-issuance`, `07-finance-and-payments`, `08-commission-management`, `09-vip-membership-and-stay-points`, `10-redemption`, `11-reports-and-analytics`, `12-audit-logs-and-governance`, `13-sales-performance-reporting`, `14-igp-sales`.
-- Development specs `docs/development/`: `README`, `architecture`, `frontend`, `database`, `backend`, `security`, `testing`, `implementation`, `deployment`, `role-module-permission-matrix-proposal`.
-- Feature roadmap [docs/implementation/](docs/implementation/README.md) (FP1 to FP16 and `decisions-and-gaps.md`). Use the [Full-stack implementation roadmap](docs/implementation/02-full-stack/README.md) for the Localhost → Staging → Production sequence. These planning records do not authorize work.
+- Business rules `docs/business-rules/`: `01-roles`, `02-network`, `03-accreditation`, `04-customers`, `05-products`, `06-issuance`, `07-payments`, `08-commissions`, `09-membership`, `10-redemption`, `11-reports`, `12-audit`, `13-performance`, `14-igp`.
+- Development specs `docs/development/`: `README`, `architecture`, `frontend`, `database`, `backend`, `security`, `testing`, `implementation`, `deployment`, `permission-matrix`.
+- Feature roadmap [docs/implementation/](docs/implementation/README.md) (FP1 to FP16 and `decision-register.md`). Use the [Full-stack implementation roadmap](docs/implementation/02-full-stack/README.md) for the Localhost → Staging → Production sequence. These planning records do not authorize work.
 
 Precedence: (1) latest verified explicit project-owner instructions, (2) canonical business-rule documents, (3) approved architecture/development specifications, (4) master project context, (5) verified historical material. The Git policy above overrides all of these as an agent-operation restriction.
 
@@ -144,7 +144,7 @@ Summary only; canonical documents govern. Never assume module visibility grants 
 
 Do not silently resolve these during development; verify canonical documents before treating a historical blocker as open or closed:
 
-- Decided by the owner on 2026-11-12 (decision rounds R1 to R13; see `docs/implementation/decisions-and-gaps.md` and the dated amendments in docs 01 to 14):
+- Decided by the owner on 2026-11-12 (decision rounds R1 to R13; see `docs/implementation/decision-register.md` and the dated amendments in docs 01 to 14):
   - Gold price (₱390,000 installment, decided 2026-11-10), Silver ₱240,000, and Non-Standard authorization (doc 05).
   - One VIP Number for the RA, Grant and Card under NUM v6.2, and validity from the Card Claim Date (doc 06).
   - Expired accreditation does not block selling, and renewal issues a new AA number (doc 03).
@@ -152,7 +152,7 @@ Do not silently resolve these during development; verify canonical documents bef
   - Receipts, sale counting at 25%, commissions, allowances and clawback (docs 07, 08, 13).
   - Points under the signed Grant Welcome Gift rule (doc 09), Redemption rules (doc 10; staff prototype authorized 2026-11-17, live use still separately unauthorized), and IGP in scope (doc 14).
   - No public card lookup (doc 11). The November 12 interim retention rule was superseded by the working schedule below (doc 12).
-- Decided by the owner on 2026-11-22 (see `docs/implementation/01-prototype/fixes/05-owner-decisions-2026-11-22.md` and the dated amendments in docs 08, 10, 12, 14): IGP band digit `0` above ₱9M, `SUPERSEDED` means `Replaced`, and the Formal VIP Grant card level by price (editable); per-IST clawback offset once the Administrator records the signed addendum date; the starting points-per-night table, holiday calendar and venue cut-offs; a working ten-year retention schedule and the public Privacy Policy. Legal and the Data Protection Officer may still replace the retention and privacy wording, and Legal should confirm the clawback addendum before real payouts.
+- Decided by the owner on 2026-11-22 (see `docs/implementation/01-prototype/fixes/05-decisions.md` and the dated amendments in docs 08, 10, 12, 14): IGP band digit `0` above ₱9M, `SUPERSEDED` means `Replaced`, and the Formal VIP Grant card level by price (editable); per-IST clawback offset once the Administrator records the signed addendum date; the starting points-per-night table, holiday calendar and venue cut-offs; a working ten-year retention schedule and the public Privacy Policy. Legal and the Data Protection Officer may still replace the retention and privacy wording, and Legal should confirm the clawback addendum before real payouts.
 - Recorded 2026-11-23 (D-B reconciled): the mock stamps commission timing from the counted receipt date — late receipts are admitted to the first open month — and payout-list preparation requires the release month closed; remaining payout walkthroughs are tracked under Stage 5/6, not as a rule gap. Technical readiness checks are tracked in the [Full-stack roadmap](docs/implementation/02-full-stack/README.md), including hosted SQL Connect transaction behavior, hosting compatibility, and production domain, location, sizing, and cost review.
 
 Unresolved commercial or infrastructure decisions do not automatically block independent frontend work.

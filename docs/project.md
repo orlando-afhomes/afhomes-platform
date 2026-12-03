@@ -19,7 +19,7 @@
 | Development Methodology | Incremental, phase-based Agile development |
 | Development Strategy | Incremental full-stack delivery: local emulators, then staging, then production |
 | Development Execution | AI-Assisted Development |
-| Current Phase | Local full-stack build complete (F9); staging, production and deployment not started |
+| Current Phase | Local full-stack build complete (F9). Hosted staging pilot exercised; QA retests and production remain pending. See the [implementation roadmap](implementation/README.md). |
 | Primary Deliverable | Functional Web-Based Platform |
 | Initial Development Environment | Local Development |
 | Target local database | Firebase SQL Connect Emulator |
@@ -95,7 +95,7 @@ A disabled module has no user-facing navigation, no unauthorized direct route ac
 
 Relevant users may include: Super Administrator, Administrator, HR, Finance, Staff, SVD, SSM, SM, OST, Customer, Public Visitor.
 
-This high-level role description is not the definitive permission matrix. See `docs/business-rules/01-roles-and-permissions.md`. The company requires centralized permission enforcement, applicable multiple-role assignments, protected Super Administrator authority, module permissions, record-level data scopes, business-operation restrictions, auditable permission changes. Do not invent per-action CRUD permission toggles if the canonical policy defines module-level permissions with separate mandatory sensitive-operation restrictions.
+This high-level role description is not the definitive permission matrix. See `docs/business-rules/01-roles.md`. The company requires centralized permission enforcement, applicable multiple-role assignments, protected Super Administrator authority, module permissions, record-level data scopes, business-operation restrictions, auditable permission changes. Do not invent per-action CRUD permission toggles if the canonical policy defines module-level permissions with separate mandatory sensitive-operation restrictions.
 
 ---
 
@@ -187,7 +187,7 @@ Sales records qualifying customer purchases, seller attribution, sale state, and
 
 ### 19. Commissions
 
-Manages authorized commission obligations, Finance approval, Holds, and actual payout confirmation. Commission eligibility depends on authorized Sales and historical attribution. Applicable percentages follow approved Finance-controlled processes. Approval is an explicit authorized state. A commission may be Approved but still Unpaid. Paid means actual confirmed payout. Reversals and Holds follow approved rules. Do not assume genealogy automatically distributes Finance-approved commissions. Do not invent a universal commission percentage. See `docs/business-rules/08-commission-management.md`.
+Manages authorized commission obligations, Finance approval, Holds, and actual payout confirmation. Commission eligibility depends on authorized Sales and historical attribution. Applicable percentages follow approved Finance-controlled processes. Approval is an explicit authorized state. A commission may be Approved but still Unpaid. Paid means actual confirmed payout. Reversals and Holds follow approved rules. Do not assume genealogy automatically distributes Finance-approved commissions. Do not invent a universal commission percentage. See `docs/business-rules/08-commissions.md`.
 
 ### 20. VIP Membership and Stay Points
 
@@ -262,11 +262,11 @@ Use the [technical phase mapping](development/implementation.md) and the [Full-s
 | Legacy Supabase migration | Not automatically authorized |
 | Production release | Explicit approval required |
 
-See the [Firebase stack decision](implementation/decisions-and-gaps.md#firebase-stack-transition) for the supersession record.
+See the [Firebase stack decision](implementation/decision-register.md#firebase-stack-transition) for the supersession record.
 
 ### 26. Critical Dependencies
 
-Verify server authentication, hosted SQL Connect transaction behavior, hosting compatibility, and approved domain, location, capacity, backup, and recovery settings. Use the [decision register](implementation/decisions-and-gaps.md) and canonical rules for actual open business decisions. A provider sizing question need not delay localhost work. Missing rule approval blocks the affected operation.
+Verify server authentication, hosted SQL Connect transaction behavior, hosting compatibility, and approved domain, location, capacity, backup, and recovery settings. Use the [decision register](implementation/decision-register.md) and canonical rules for actual open business decisions. A provider sizing question need not delay localhost work. Missing rule approval blocks the affected operation.
 
 ### 27. Business-Policy Change Governance
 
@@ -316,26 +316,26 @@ The project owner must separately authorize implementation phases, architecture 
 | `docs/development/testing.md` | Quality assurance |
 | `docs/development/implementation.md` | Phased roadmap |
 | `docs/development/deployment.md` | Hosting and operations |
-| `docs/development/role-module-permission-matrix-proposal.md` | Role, module and record-scope permission proposal |
+| `docs/development/permission-matrix.md` | Role, module and record-scope permission proposal |
 
 ### 33. Business-Rule References
 
 | # | Document | Primary responsibility |
 |---|---|---|
-| 01 | `docs/business-rules/01-roles-and-permissions.md` | Organization, Staff, Roles and Permissions |
-| 02 | `docs/business-rules/02-sales-network-and-genealogy.md` | Sales Network and Genealogy |
-| 03 | `docs/business-rules/03-ist-ost-accreditation.md` | IST/OST Accreditation |
-| 04 | `docs/business-rules/04-customer-management.md` | Customer Management |
-| 05 | `docs/business-rules/05-vip-products-and-contracts.md` | VIP Products, Contracts and Payment Schemes |
-| 06 | `docs/business-rules/06-vip-card-issuance.md` | VIP Card Issuance and Official Identifiers |
-| 07 | `docs/business-rules/07-finance-and-payments.md` | Finance and Payments |
-| 08 | `docs/business-rules/08-commission-management.md` | Commission Management |
-| 09 | `docs/business-rules/09-vip-membership-and-stay-points.md` | VIP Membership and Stay Points |
+| 01 | `docs/business-rules/01-roles.md` | Organization, Staff, Roles and Permissions |
+| 02 | `docs/business-rules/02-network.md` | Sales Network and Genealogy |
+| 03 | `docs/business-rules/03-accreditation.md` | IST/OST Accreditation |
+| 04 | `docs/business-rules/04-customers.md` | Customer Management |
+| 05 | `docs/business-rules/05-products.md` | VIP Products, Contracts and Payment Schemes |
+| 06 | `docs/business-rules/06-issuance.md` | VIP Card Issuance and Official Identifiers |
+| 07 | `docs/business-rules/07-payments.md` | Finance and Payments |
+| 08 | `docs/business-rules/08-commissions.md` | Commission Management |
+| 09 | `docs/business-rules/09-membership.md` | VIP Membership and Stay Points |
 | 10 | `docs/business-rules/10-redemption.md` | Redemption Management |
-| 11 | `docs/business-rules/11-reports-and-analytics.md` | Reports and Analytics |
-| 12 | `docs/business-rules/12-audit-logs-and-governance.md` | Audit Logs and Governance |
-| 13 | `docs/business-rules/13-sales-performance-reporting.md` | Sales Performance Reporting |
-| 14 | `docs/business-rules/14-igp-sales.md` | IGP Sales |
+| 11 | `docs/business-rules/11-reports.md` | Reports and Analytics |
+| 12 | `docs/business-rules/12-audit.md` | Audit Logs and Governance |
+| 13 | `docs/business-rules/13-performance.md` | Sales Performance Reporting |
+| 14 | `docs/business-rules/14-igp.md` | IGP Sales |
 
 ### 34. Agent Reading Order
 

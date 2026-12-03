@@ -262,7 +262,7 @@ The staff Redemption prototype was retired on 2026-11-26 (doc 10 amendment); liv
 
 ## 24. Files and Media
 
-Use Cloud Storage for Firebase in production for documents and files. Store metadata and authorized parent-record links in PostgreSQL. Validate file type, size, access, private downloads, recovery, retention, and audit. Use the Storage Emulator locally and follow the [staging guide](../implementation/02-full-stack/02-staging/03-backend-api-and-file-storage.md) for the staging sequence and its private file verification.
+Use Cloud Storage for Firebase in production for documents and files. Store metadata and authorized parent-record links in PostgreSQL. Validate file type, size, access, private downloads, recovery, retention, and audit. Use the Storage Emulator locally and follow the [staging guide](../implementation/02-full-stack/02-staging/03-backend.md) for the staging sequence and its private file verification.
 
 ---
 
@@ -348,7 +348,7 @@ Align with `docs/development/implementation.md` Phases 0–8. Phases are plannin
 
 ## 38. Resolve Outdated Architecture Statements
 
-- Hosting and persistence → see the [Full-stack roadmap](../implementation/02-full-stack/README.md) and the [supersession note](../implementation/decisions-and-gaps.md#firebase-stack-transition).
+- Hosting and persistence → see the [Full-stack roadmap](../implementation/02-full-stack/README.md) and the [supersession note](../implementation/decision-register.md#firebase-stack-transition).
 - Localhost, staging, and production → isolate identity, database, configuration, and files per environment.
 - Seven-day MVP → not a binding architecture requirement; preserve frontend-first staged delivery.
 - Finance automatic activation → reconciled; respect full settlement and official activation requirements; do not auto-activate on arbitrary payment verification.

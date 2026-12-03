@@ -5,9 +5,9 @@ Feature-by-feature records for the frontend mock prototype (FP1 to FP16), the re
 ## Folder layout
 
 - [`features/`](features/) — FP1 to FP11 feature phase records.
-- [`ui-states/`](ui-states/) — FP12 to FP16 loading, empty, error and busy state phases, and the [admin UI state audit](ui-states/admin-ui-state-audit.md).
+- [`ui-states/`](ui-states/) — FP12 to FP16 loading, empty, error and busy state phases, and the [admin UI state audit](ui-states/admin-audit.md).
 - [`fixes/`](fixes/README.md) — review fixes, gaps and the prototype completion plan.
-- [`plans/`](plans/) — the [customer portal prototype plan](plans/customer-portal-plan.md), [realistic seed data plan](plans/realistic-seed-data-plan.md), and [VIP contract printing plan](plans/vip-contract-printing-plan.md).
+- [`plans/`](plans/) — the [customer portal prototype plan](plans/customer-portal.md), [realistic seed data plan](plans/sample-data.md), and [VIP contract printing plan](plans/contract-printing.md).
 
 Atlas version: `2026-11-13.1`
 Historical atlas baseline: `develop @ a0cba09 · reviewed working copy · 13 Nov 2026`
@@ -44,19 +44,19 @@ The order follows the dependency order of subphases 4A to 4L in `docs/developmen
 
 | Phase | File | Atlas journeys | Business rules |
 |---|---|---|---|
-| FP1 Organization and access | [01-organization-and-access.md](features/01-organization-and-access.md) | J03 | 01 |
-| FP2 Public entry and sign-in | [02-public-entry-and-sign-in.md](features/02-public-entry-and-sign-in.md) | J01 | 01 |
-| FP3 Sales network and accreditation | [03-sales-network-and-accreditation.md](features/03-sales-network-and-accreditation.md) | J04, J02 | 02, 03 |
-| FP4 Customer applications | [04-customer-applications.md](features/04-customer-applications.md) | J05 | 04 |
-| FP5 Products, contracts and sales | [05-products-contracts-and-sales.md](features/05-products-contracts-and-sales.md) | J06 | 05, 06, 13, 14 |
-| FP6 Payments and verification | [06-payments-and-verification.md](features/06-payments-and-verification.md) | J07 | 07, 13 |
-| FP7 Adjustments, cancellations and holds | [07-adjustments-cancellations-and-holds.md](features/07-adjustments-cancellations-and-holds.md) | J08 | 07, 08 |
-| FP8 Commissions and payouts | [08-commissions-and-payouts.md](features/08-commissions-and-payouts.md) | J09 | 08 |
-| FP9 Membership and cards | [09-membership-and-cards.md](features/09-membership-and-cards.md) | J10 | 06, 07, 09 |
-| FP10 Stay points and services | [10-stay-points-and-services.md](features/10-stay-points-and-services.md) | J11 | 09, 10 |
-| FP11 Reports, audit and close | [11-reports-audit-and-close.md](features/11-reports-audit-and-close.md) | J12 | 11, 12, 13, 14 |
+| FP1 Organization and access | [01-organization.md](features/01-organization.md) | J03 | 01 |
+| FP2 Public entry and sign-in | [02-signin.md](features/02-signin.md) | J01 | 01 |
+| FP3 Sales network and accreditation | [03-network.md](features/03-network.md) | J04, J02 | 02, 03 |
+| FP4 Customer applications | [04-applications.md](features/04-applications.md) | J05 | 04 |
+| FP5 Products, contracts and sales | [05-contracts.md](features/05-contracts.md) | J06 | 05, 06, 13, 14 |
+| FP6 Payments and verification | [06-payments.md](features/06-payments.md) | J07 | 07, 13 |
+| FP7 Adjustments, cancellations and holds | [07-adjustments.md](features/07-adjustments.md) | J08 | 07, 08 |
+| FP8 Commissions and payouts | [08-commissions.md](features/08-commissions.md) | J09 | 08 |
+| FP9 Membership and cards | [09-membership.md](features/09-membership.md) | J10 | 06, 07, 09 |
+| FP10 Stay points and services | [10-services.md](features/10-services.md) | J11 | 09, 10 |
+| FP11 Reports, audit and close | [11-reporting.md](features/11-reporting.md) | J12 | 11, 12, 13, 14 |
 
-Decisions and gaps: [decisions-and-gaps.md](../decisions-and-gaps.md).
+Decisions and gaps: [decision-register.md](../decision-register.md).
 
 ```mermaid
 flowchart TD
@@ -82,16 +82,16 @@ The public site is mock content today but will become CMS-driven. The skeletons 
 
 | Phase | File | Goal | Depends on |
 |---|---|---|---|
-| FP12 State foundations | [12-state-foundations.md](ui-states/12-state-foundations.md) | Clarification protocol, `EmptyState`, `ErrorState`, `QueryState` retry, public skeleton compositions | none |
-| FP13 Public layout and route loading | [13-public-layout-and-route-loading.md](ui-states/13-public-layout-and-route-loading.md) | `(public)` route group, shared layout, route `loading.tsx`, login loading files | FP12 |
-| FP14 Public empty, error and login states | [14-public-empty-and-error-states.md](ui-states/14-public-empty-and-error-states.md) | FAQ/blog/Verify/OST states, login submit spinner, async-button audit | FP12, FP13 |
-| FP15 Admin state audit | [15-admin-state-audit.md](ui-states/15-admin-state-audit.md) | Route-by-route admin state audit and Phase 2 batch order | FP12 |
-| FP16 State verification | [16-state-verification.md](ui-states/16-state-verification.md) | Typecheck, lint, tests, build, browser, reduced motion, no JavaScript, final report | FP12 to FP15 |
+| FP12 State foundations | [Verification record](ui-states/16-verification.md) | Clarification protocol, `EmptyState`, `ErrorState`, `QueryState` retry, public skeleton compositions | none |
+| FP13 Public layout and route loading | [Verification record](ui-states/16-verification.md) | `(public)` route group, shared layout, route `loading.tsx`, login loading files | FP12 |
+| FP14 Public empty, error and login states | [Verification record](ui-states/16-verification.md) | FAQ/blog/Verify/OST states, login submit spinner, async-button audit | FP12, FP13 |
+| FP15 Admin state audit | [Completed audit](ui-states/admin-audit.md) | Route-by-route admin state audit and Phase 2 batch order | FP12 |
+| FP16 State verification | [16-verification.md](ui-states/16-verification.md) | Typecheck, lint, tests, build, browser, reduced motion, no JavaScript, final report | FP12 to FP15 |
 
 Supporting prototype records:
 
-- [Admin UI state audit](ui-states/admin-ui-state-audit.md)
-- [Customer portal prototype plan](plans/customer-portal-plan.md)
+- [Admin UI state audit](ui-states/admin-audit.md)
+- [Customer portal prototype plan](plans/customer-portal.md)
 
 ```mermaid
 flowchart LR
@@ -104,15 +104,15 @@ flowchart LR
 
 The public route skeletons require the route group in FP13. Without it, a route `loading.tsx` renders outside `PublicLayout` and the header/footer disappear while loading. The admin work is deliberately audit-first: FP15 changes no admin page, and any fixes require a separate approved Phase 2 plan.
 
-**Build status (2026-11-23):** FP12–FP16 implemented including admin Batches 1–4, G1–G5 and the IGP leftovers (uncommitted working copy; the owner commits). Drawer logout resolved 2026-11-22 (T2). Browser checks covered all five widths (320/375/768/1100/1280), page loads, double-click single-request, reduced motion and the no-JS proxy; 4 owner-manual items remain (throttled nav, browser forced-error, dirty-form Back, focus-ring visual). Full-suite timeouts pass in isolation (see 16-state-verification.md).
+**Build status (2026-11-23):** FP12–FP16 implemented including admin Batches 1–4, G1–G5 and the IGP leftovers (uncommitted working copy; the owner commits). Drawer logout resolved 2026-11-22 (T2). Browser checks covered all five widths (320/375/768/1100/1280), page loads, double-click single-request, reduced motion and the no-JS proxy; 4 owner-manual items remain (throttled nav, browser forced-error, dirty-form Back, focus-ring visual). Full-suite timeouts pass in isolation (see 16-verification.md).
 
 ## November 12 rule alignment
 
-Start by verifying the contracts list, duplicate Customer ID recovery, dashboard activity, and pagination. Then align customer registration and seller attribution, VIP number issuance and commission month close, and the Annual Welcome Gift. Verify each approved slice before the next. Use synthetic data and preserve issued numbers and paid amounts. IGP planning covers approved sale and receipt handling and the document checklist; band 0 above ₱9,000,000, SUPERSEDED=Replaced and the grant card level are decided in doc 14 section 5, the buyer membership record is built, and only grant Stay-Point benefits remain undefined by company papers. Live Redemption stays disabled; the staff prototype was retired on 2026-11-26. See the [decision register](../decisions-and-gaps.md) for the pending company, Finance, and legal inputs.
+Start by verifying the contracts list, duplicate Customer ID recovery, dashboard activity, and pagination. Then align customer registration and seller attribution, VIP number issuance and commission month close, and the Annual Welcome Gift. Verify each approved slice before the next. Use synthetic data and preserve issued numbers and paid amounts. IGP planning covers approved sale and receipt handling and the document checklist; band 0 above ₱9,000,000, SUPERSEDED=Replaced and the grant card level are decided in doc 14 section 5, the buyer membership record is built, and only grant Stay-Point benefits remain undefined by company papers. Live Redemption stays disabled; the staff prototype was retired on 2026-11-26. See the [decision register](../decision-register.md) for the pending company, Finance, and legal inputs.
 
 ### IGP prototype build sequence
 
-1. **Seller and sale intake.** Add separate JA&D accreditation for the closing seller and any referrer. Record buyer, project, unit or lot, property owner, contract price, cash or terms, term, and clause classification. Scope records to the AFhomes channel (`A`). Allocate band digit 0 for prices above ₱9,000,000; reject ineligible seller references before allocating a number. Expired accreditation remains eligible with the documented reminder. See [IGP rules §5–6](../../business-rules/14-igp-sales.md#5-igp-series-number-jad-rev-7-3-to-8-ops-42-oct-r38).
+1. **Seller and sale intake.** Add separate JA&D accreditation for the closing seller and any referrer. Record buyer, project, unit or lot, property owner, contract price, cash or terms, term, and clause classification. Scope records to the AFhomes channel (`A`). Allocate band digit 0 for prices above ₱9,000,000; reject ineligible seller references before allocating a number. Expired accreditation remains eligible with the documented reminder. See [IGP rules §5–6](../../business-rules/14-igp.md#5-igp-series-number-jad-rev-7-3-to-8-ops-42-oct-r38).
 2. **Numbering and receipts.** Allocate the 16-character Series Number once when recording the reservation payment or the documented Contract to Sell alternative. Use a separate monthly sequence starting at `0001`, and keep all issued numbers in history. On the documented reissue path, mark the old record Replaced, link both numbers, move the existing receipts once, and recalculate commission under the correction rules. Keep imported `SUPERSEDED` rows only when they name their replacing Series Number (rejected otherwise). Reuse the approval and system-wide receipt reference checks. Freeze the sale threshold and the parties' approved IGP rates when the number is issued.
 3. **Sales and month-end commission.** Count only approved collections. Track the Closed Deal at its frozen threshold (initially 10%), 40% Stage 1 and full-payment dates separately. Release 40% of the commission in the Stage 1 month and the balance at full payment. Use the first open month for receipts admitted after close. Retain cancellation, refund and clawback history. Record refund amounts supplied by the Property Owner or JA&D. Use the same payout confirmation and audit controls as VIP.
 4. **Document checklist.** Track paperwork status, date and signer under the Series Number. Include the Goodwill and Formal VIP Grant documents. The buyer membership record is created on Formal VIP Grant signing with the frozen price tier and no Stay Points (2026-11-23 owner-authorized recommendation); other grant benefits remain undefined.
@@ -128,7 +128,7 @@ Each card is one feature, with ID `F<phase>.<n>` (for example `F6.3`).
 | Current | What the prototype does today (AS-IS System), with routes. |
 | Target | The proposed behavior (TO-BE). |
 | Layer | `Frontend (mock)`: can be built now over typed in-memory data. `Owner decision`: blocked until the named G or U item is decided. `Backend`: needs separate owner authorization for backend, database or real authentication. |
-| Blocked by | G and U IDs from [decisions-and-gaps.md](../decisions-and-gaps.md), or "none". |
+| Blocked by | G and U IDs from [decision-register.md](../decision-register.md), or "none". |
 | Acceptance | Concrete checks: validation, permissions, lifecycle, tests. |
 | Status | `Exists` (frontend mock works), `Partial`, `Missing`, `Blocked`, `Disabled`, `Decided, awaiting build authorization`, `Deferred` or `Removed from scope`. |
 

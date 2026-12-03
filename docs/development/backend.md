@@ -198,7 +198,7 @@ Future mobile clients may use the same backend API. Mobile session and token han
 
 ## 13. Centralized Authorization
 
-Use `docs/business-rules/01-roles-and-permissions.md`. Document authorized role assignments, multiple roles, module access, operation permissions, record-level visibility, sensitive operation restrictions, deactivated accounts, suspension, privilege escalation prevention, audit of access changes.
+Use `docs/business-rules/01-roles.md`. Document authorized role assignments, multiple roles, module access, operation permissions, record-level visibility, sensitive operation restrictions, deactivated accounts, suspension, privilege escalation prevention, audit of access changes.
 
 ### 13.1 Role versus permission
 
@@ -319,14 +319,14 @@ Use document 05. Backend responsibilities: product configuration, tier definitio
 
 Use documents 05, 07 and 13. Backend responsibilities: sales creation, contract association, direct seller attribution, historical genealogy attribution, sale state transitions, Confirmed Sales recognition, reversals and adjustments, authorized sales reporting.
 
-- **Confirmed Sale:** use the approved sale record and approved receipt thresholds in [doc 13](../business-rules/13-sales-performance-reporting.md) and [doc 14](../business-rules/14-igp-sales.md). Formal contract finalization is a separate event. Count the qualifying sale once and track full payment separately.
+- **Confirmed Sale:** use the approved sale record and approved receipt thresholds in [doc 13](../business-rules/13-performance.md) and [doc 14](../business-rules/14-igp.md). Formal contract finalization is a separate event. Count the qualifying sale once and track full payment separately.
 - **Historical attribution:** preserve seller and eligible upline relationships as applicable at the relevant sale-time business event. Do not recalculate historical seller ownership using only current genealogy.
 
 ### 17.7 Finance and Payment Services
 
 Use document 07. Finance is one of the most sensitive backend domains. Document complete architecture for payment submission, payment evidence, payment verification, payment rejection, payment correction, reservation payments, down payments, installments, full payments, outstanding balances, overdue installments, refunds, reversals, Financial Holds, reconciliation, Finance audit events.
 
-- **Receipt approval:** Finance, the Administrator, or the Super Administrator approves a receipt under [doc 07](../business-rules/07-finance-and-payments.md). A Clerk can enter a receipt. A seller's payment evidence does not grant approval authority.
+- **Receipt approval:** Finance, the Administrator, or the Super Administrator approves a receipt under [doc 07](../business-rules/07-payments.md). A Clerk can enter a receipt. A seller's payment evidence does not grant approval authority.
 - **Payment states:** distinguish actual payment-submission and verification states. Do not invent a universal Finance status enum if authoritative document defines different statuses.
 - **Financial atomicity:** critical Finance operations require appropriate consistency. Document state validation, atomic transaction boundary, balance updates, idempotency, audit persistence, error rollback, safe retries, concurrency control.
 - **Reversals and refunds:** original verified transaction history must remain traceable. Do not silently delete previous payment evidence. Do not implement unauthorized automatic monetary clawbacks.

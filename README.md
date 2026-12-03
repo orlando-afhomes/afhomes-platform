@@ -37,6 +37,7 @@ Business data lives in the local emulator database. `db:seed` and `db:seed:clean
 ## Documentation
 
 - [AGENTS.md](AGENTS.md) sets the operating rules. Only the project owner controls Git staging, commits, and pushes.
-- [Business rules](docs/business-rules/01-roles-and-permissions.md) are authoritative for business behavior.
+- [Documentation index](docs/README.md) groups the rules, technical guides, implementation plans, and QA records.
+- [Business rules](docs/business-rules/README.md) are authoritative for business behavior.
 - [Development guides](docs/development/README.md) describe the technical design.
 - [Implementation index](docs/implementation/README.md) links to the feature roadmap, full-stack environment guides, and decision register.

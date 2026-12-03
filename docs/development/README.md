@@ -79,7 +79,7 @@ Follow the [Full-stack environment guides](../implementation/02-full-stack/READM
 
 ## 7. Development Documentation Index
 
-Ten development Markdown documents (the nine below plus `role-module-permission-matrix-proposal.md`, the proposed role and module permission matrix):
+Ten development Markdown documents (the nine below plus `permission-matrix.md`, the proposed role and module permission matrix):
 
 | File | Description |
 |---|---|
@@ -103,20 +103,20 @@ Fourteen canonical business-rule documents under `docs/business-rules/`:
 
 | # | Document | Primary responsibility |
 |---|---|---|
-| 01 | [01-roles-and-permissions.md](../business-rules/01-roles-and-permissions.md) | Organization, Staff, Roles and Permissions |
-| 02 | [02-sales-network-and-genealogy.md](../business-rules/02-sales-network-and-genealogy.md) | Sales Network and Genealogy |
-| 03 | [03-ist-ost-accreditation.md](../business-rules/03-ist-ost-accreditation.md) | IST/OST Accreditation |
-| 04 | [04-customer-management.md](../business-rules/04-customer-management.md) | Customer Management |
-| 05 | [05-vip-products-and-contracts.md](../business-rules/05-vip-products-and-contracts.md) | VIP Products, Contracts and Payment Schemes |
-| 06 | [06-vip-card-issuance.md](../business-rules/06-vip-card-issuance.md) | VIP Card Issuance and Official Identifiers |
-| 07 | [07-finance-and-payments.md](../business-rules/07-finance-and-payments.md) | Finance and Payments |
-| 08 | [08-commission-management.md](../business-rules/08-commission-management.md) | Commission Management |
-| 09 | [09-vip-membership-and-stay-points.md](../business-rules/09-vip-membership-and-stay-points.md) | VIP Membership and Stay Points |
+| 01 | [01-roles.md](../business-rules/01-roles.md) | Organization, Staff, Roles and Permissions |
+| 02 | [02-network.md](../business-rules/02-network.md) | Sales Network and Genealogy |
+| 03 | [03-accreditation.md](../business-rules/03-accreditation.md) | IST/OST Accreditation |
+| 04 | [04-customers.md](../business-rules/04-customers.md) | Customer Management |
+| 05 | [05-products.md](../business-rules/05-products.md) | VIP Products, Contracts and Payment Schemes |
+| 06 | [06-issuance.md](../business-rules/06-issuance.md) | VIP Card Issuance and Official Identifiers |
+| 07 | [07-payments.md](../business-rules/07-payments.md) | Finance and Payments |
+| 08 | [08-commissions.md](../business-rules/08-commissions.md) | Commission Management |
+| 09 | [09-membership.md](../business-rules/09-membership.md) | VIP Membership and Stay Points |
 | 10 | [10-redemption.md](../business-rules/10-redemption.md) | Redemption Management |
-| 11 | [11-reports-and-analytics.md](../business-rules/11-reports-and-analytics.md) | Reports and Analytics |
-| 12 | [12-audit-logs-and-governance.md](../business-rules/12-audit-logs-and-governance.md) | Audit Logs and Governance |
-| 13 | [13-sales-performance-reporting.md](../business-rules/13-sales-performance-reporting.md) | Sales Performance Reporting |
-| 14 | [14-igp-sales.md](../business-rules/14-igp-sales.md) | IGP Sales |
+| 11 | [11-reports.md](../business-rules/11-reports.md) | Reports and Analytics |
+| 12 | [12-audit.md](../business-rules/12-audit.md) | Audit Logs and Governance |
+| 13 | [13-performance.md](../business-rules/13-performance.md) | Sales Performance Reporting |
+| 14 | [14-igp.md](../business-rules/14-igp.md) | IGP Sales |
 
 Business rules are the authoritative business behavior. Implementation must follow the applicable business-rule document. Do not allow frontend, backend, or database agents to invent replacement business rules. Other documents must reference the authoritative source rather than creating independent competing definitions. (e.g., 11 references 13 for Confirmed Sales recognition; 10 references 09 for Stay Points balance rules; 12 references 07 for Finance verification authority.)
 
@@ -314,7 +314,7 @@ Do not invent blanket permission to commit/push.
 
 ## 18. Unresolved Decisions and Implementation Blockers
 
-Use the [decision register](../implementation/decisions-and-gaps.md) to confirm open business decisions. Track hosted transaction proof, Firebase Auth and hosting compatibility, approved imports, and production sizing, costs, domain, and recovery in the environment phase they affect.
+Use the [decision register](../implementation/decision-register.md) to confirm open business decisions. Track hosted transaction proof, Firebase Auth and hosting compatibility, approved imports, and production sizing, costs, domain, and recovery in the environment phase they affect.
 
 ---
 
@@ -350,19 +350,19 @@ Read `architecture.md`, `frontend.md`, relevant business rules, `security.md`, `
 
 ### Example B — Implementing Finance
 
-Read `07-finance-and-payments.md`, `13-sales-performance-reporting.md` when sales recognition is involved, `backend.md`, `database.md`, `security.md`, `testing.md`, `architecture.md`. Apply required cross-module dependencies.
+Read `07-payments.md`, `13-performance.md` when sales recognition is involved, `backend.md`, `database.md`, `security.md`, `testing.md`, `architecture.md`. Apply required cross-module dependencies.
 
 ### Example C — Implementing IST/OST
 
-Read `01-roles-and-permissions.md`, `02-sales-network-and-genealogy.md`, `03-ist-ost-accreditation.md`, `frontend.md`, `backend.md`, `security.md`.
+Read `01-roles.md`, `02-network.md`, `03-accreditation.md`, `frontend.md`, `backend.md`, `security.md`.
 
 ### Example D — Setting up the local SQL Connect Emulator
 
-Read the [localhost database guide](../implementation/02-full-stack/01-localhost/01-database-and-emulators.md) and [database.md](database.md). Get separate approval before starting implementation.
+Read the [localhost database guide](../implementation/02-full-stack/01-localhost/01-database.md) and [database.md](database.md). Get separate approval before starting implementation.
 
 ### Example E — Preparing a production release
 
-Read the [staging sign-off guide](../implementation/02-full-stack/02-staging/05-release-rehearsal-and-sign-off.md), [production sequence](../implementation/02-full-stack/03-production/README.md), and [deployment.md](deployment.md). Deployment requires explicit authorization.
+Read the [staging sign-off guide](../implementation/02-full-stack/02-staging/05-rehearsal.md), [production sequence](../implementation/02-full-stack/03-production/README.md), and [deployment.md](deployment.md). Deployment requires explicit authorization.
 
 Do not run deployment procedures merely because an example exists in README.
 

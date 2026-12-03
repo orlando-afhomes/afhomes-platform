@@ -108,68 +108,74 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 ## Part B — Latest Session Snapshot
 
 <!-- SESSION_SNAPSHOT_START -->
-
 # Latest Session Snapshot
 
 ## 1. Session Metadata
 
-- Saved at 2026-12-02 05:28 Singapore time.
-- AFHomes Platform repository, branch `full-stack`, HEAD `7ed59a4`.
-- Codex with GPT-6.2 Sol. Objective was staging sample-data cleanup and visible verification. Current phase is post-cleanup QA.
-- Earlier conversation was compacted. This handoff uses available session records, the cleanup documents, and fresh Git inspection.
+- Saved at 2026-12-02 16:50 Singapore time (UTC+08:00).
+- Repository: C:/Users/SSD-ORLANDO/Documents/Project/afhomes-platform.
+- Branch full-stack, HEAD c33749e. Tool: Codex; current model not verified.
+- Objective: continue the owner-authorized staging rollout and retest findings QA-001 through QA-016. This turn ran the required read-only referral-code scan after the user said the Firebase quota had reset. Phase: referral scan passed; deployment remains gated by the dirty working tree.
+- The session began by restoring the prior snapshot. QA history older than the available conversation is summarized from the saved handoff and project records.
 
 ## 2. Current Project State
 
-- The Vercel staging app at https://afhomes-platform.vercel.app/admin is connected to Firebase project `afhomes-staging`, SQL Connect service `afhomes` in `asia-east1`, with a private Supabase receipt bucket.
-- Staging cleanup was applied and checked. Orlando Dela Cruz is the sole active Super Admin and staff record. All ten approved departments exist.
-- Staging has no standalone issued-number reservation table. Old sample AA/VIP allocations are gone and their sequences can be reused on staging.
+- All six QA1202 fix phases are implemented locally and recorded in docs/testing/fixes/implementation-log.md. The rollout commit has not been deployed in the QA1202 staging task.
+- Staging target: https://afhomes-platform.vercel.app, Firebase afhomes-staging, SQL Connect service afhomes in asia-east1, Cloud SQL instance afhomes-staging-instance.
+- The read-only Data Connect scan now succeeds and found zero Member rows, so there are no referral codes to validate. The earlier quota errors and Cloud SQL Studio billing block are historical; billing was not changed.
+- The local tree contains the QA fixes, but deployment still requires an owner-committed clean full-stack tree and a recorded commit.
 
 ## 3. Important Decisions
 
-- The owner approved deletion of verified staging samples, all reviewed test audit events including the six previously held, and the 48 sample AA/VIP allocations. This decision applies to staging only.
-- Preserve the owner login, SQL account and staff link, protected department role, active Super Admin assignment, and approved settings.
-- Follow `AGENTS.md`. The owner controls all Git writes. The prototype branch is frozen and needs an owner-provided editable checkout. This snapshot authorizes no further changes.
+- The owner authorized the staging schema push, app deployment, QA retests, and use of their Chrome. Cleanup is authorized only after approval of the exact QA record and number list.
+- Require a clean owner-committed full-stack tree, record the exact commit, and scan staging referral codes before applying schema changes. Stop if the scan cannot run, duplicates exist, access is missing, deployment identity does not match, owner sign-in or Turnstile is needed, or there is a critical defect or non-QA data risk.
+- Do not deploy production, change secrets, environment variables, or billing, run the referral-code backfill, reset data, or touch protected records. Keep the owner account, all ten departments, settings, closed months, audit history, and issued-number reservations. The owner performs all Git writes and handles passwords and robot checks.
 
 ## 4. Completed Work
 
-- Rehearsed a private recovery and cleanup in disposable local emulators. The encrypted export restored 2,034 database rows across 51 tables, 18 Auth account links and one receipt file. Temporary passwords were used in the restore check. The recovery reference is in `docs/implementation/cleanup/04b-staging-recovery-rehearsal.md`.
-- Removed 1,977 SQL rows on staging, including 789 audit events, plus 17 Firebase Auth sign-ins and one Supabase sample receipt file. One reviewed sample customer had already been discarded. A transaction attempt hit a SQL Connect operation limit and rolled back. Nine smaller transactions then committed with exact count checks.
-- Kept a separate local number-reservation implementation and updated the clean seed department list. The prepared schema and compatible app were not deployed in this task.
-- Updated `docs/implementation/cleanup/README.md`, the phase guides, the exact removal list, the recovery record, and `04c-staging-cleanup-result.md` under that folder.
+- Ran a read-only paged query through Firebase Admin SDK executeGraphqlRead against the approved staging target. It selected only member id and referralCode; it printed aggregate counts, not code values.
+- Query: query($limit: Int!, $offset: Int!) { members(orderBy: [{ id: ASC }], limit: $limit, offset: $offset) { id referralCode } }.
+- Result: 0 members; 0 non-null referral codes; 0 exact duplicate groups; 0 normalized duplicate groups; 0 malformed codes. There were no records to change.
+- The first attempt was blocked before the query by this environment's DNS restriction. The same read-only scan succeeded after network access was enabled. No schema push, deployment, staging write, backfill, QA case, or cleanup occurred.
+- This /save updates only the snapshot inside workflow/save-session.md.
 
 ## 5. Git Working Tree
 
-- Staged changes: none. Save run changes only this handoff snapshot. Its working-tree modification was already present before the save.
-- Unstaged, cleanup-related: `package.json`, `scripts/seed-local-db.ts`, `src/data/seed/organization.ts`, `src/data/seed/organization.test.ts`, and in `src/server/services/` the accreditation, commissions, sales-network, sales-network test, and VIP sequence race test files.
-- Unstaged, mixed or generated: both `dataconnect*/schema/schema.gql` files and the five modified `dataconnect/.dataconnect/schema/main/*.gql` files. They include cleanup work and may include concurrent changes. Inspect exact diffs before reuse.
-- Unstaged, unrelated or unknown authorship: both Help Center docs, the public privacy and Help Center page files, public registration and session routes, audit types, identity permissions, public-route helper, and emulator test helper. The old public accreditation API route is deleted in the worktree. No Git rename was reported. Preserve these changes.
-- Untracked, cleanup-related: the 14 files in `docs/implementation/cleanup/`, `scripts/reserve-issued-numbers.ts`, and both `src/modules/identity/issued-number-reservations*.ts` files.
-- Untracked, unrelated or unknown authorship: `src/app/api/v1/public/accreditation/search/`, `src/app/api/v1/settings/`, `src/modules/verify-limit/`, `src/server/security/`, and both `src/server/services/verify-quota*.ts` files.
-- No commit, push, Git staging, merge, reset, or deployment was performed in the cleanup and save work.
+- Branch full-stack, HEAD c33749e.
+- Staged: none.
+- Unstaged: workflow/save-session.md+�u���T tracked snapshot edit from this session; it was already modified at the start of this /save because the previous handoff had been updated. This save replaces the snapshot text in that same file.
+- Untracked: none. Deleted or renamed: none.
+- The owner must handle the modified snapshot file and establish a clean owner-committed tree before deployment. No Git write operations were performed.
 
 ## 6. Pending Tasks
 
-- Fresh sign-in as Orlando and a new synthetic customer-to-payment flow are pending. Keep the existing clean baseline until the owner authorizes creation of test data on staging.
-- Regular localhost cleanup is pending. Prototype cleanup is pending and requires an editable prototype checkout.
-- The unrelated changes in the worktree have not been reviewed or verified as part of this task.
+- After the owner handles the modified snapshot file, verify the clean working tree and owner-approved commit. The referral-code gate is now clear: staging returned zero members and zero code issues.
+- Verify the schema target, push the approved schema to staging, deploy the recorded commit to the staging app, record the Vercel deployment ID and alias, and confirm /login, /verify, and /admin.
+- All 16 live cases remain BLOCKED before execution. Use QA1202R2 synthetic records. Update docs/testing/errors.md, docs/testing/run-log.md, and docs/testing/fixes/implementation-log.md with actual evidence. Change a finding's status only after its staging retest passes. Obtain separate list approval before QA cleanup and retain all issued number reservations.
+- Stop if the staging identity is wrong, sign-in or Turnstile is required, a critical issue appears, or non-QA data is at risk.
 
 ## 7. Verification State
 
-- Fresh staging reads confirmed Orlando was active and linked to his protected role. Customers, contracts, sales, receipts, members, memberships, accreditation numbers, audit events, closed months, and month locks had zero rows after cleanup. The reviewed sample receipt was no longer retrievable.
-- External Chrome verified the existing Super Admin session. Sales and collections showed ₱0.00 for November 4 through December 2. Pending approvals were zero. Customers, Sales, Payments, Membership, and Audit Logs displayed empty lists. Organization showed ten departments and one staff row for Orlando.
-- Earlier cleanup code checks passed 25 emulator suites and 125 tests, plus nine focused unit tests. TypeScript passed. Lint and architecture checks passed with three existing warnings in local inventory scripts. These results predate concurrent worktree changes. A new full suite and production build were not performed in the save run. Original Firebase credential recovery was not tested.
+- This session's staging scan passed: 0 members, 0 referral codes, 0 exact/normalized duplicate groups, 0 malformed codes. It queried afhomes-staging / asia-east1 / afhomes with executeGraphqlRead.
+- Earlier local verification recorded in the implementation log: focused runs and full local checks passed, including TypeScript, lint, build, and emulator suites. They were not rerun in this session.
+- No browser QA cases or general test suites were run in this session. No schema push, deployment, or staging data write was performed.
+- Earlier quota errors and the Cloud SQL Studio billing block are superseded for this read-only query only; billing was not changed.
 
 ## 8. Next Session Instructions
 
-- Read `AGENTS.md` and `docs/implementation/cleanup/04c-staging-cleanup-result.md`. Check Git status before any edits and preserve unrelated work.
-- If asked to continue staging QA, use the staging-connected Vercel app and have Orlando sign in manually if needed. Obtain approval for synthetic data creation before running a new customer-to-payment flow.
-- If asked to continue cleanup elsewhere, use `03-localhost-cleanup.md` or `05-prototype-cleanup.md`. Verify the exact target and preserve the owner's data. The staging-only decision about old number allocations and held audits does not apply automatically to other environments.
+- First verify git status, branch full-stack, and the owner-approved commit after the owner handles workflow/save-session.md. Do not perform Git writes.
+- Then verify the staging schema target and continue only within the previously authorized staging schema push, app deployment, and QA retest scope. The referral-code scan already returned a clean empty result.
+- Before live QA, review docs/testing/fixes/implementation-log.md, docs/testing/plan.md, docs/testing/run-log.md, docs/testing/errors.md, docs/testing/fixes/README.md, docs/testing/fixes/07-storage.md, and the cleanup result and README. Keep all passwords, tokens, and credential output out of logs.
+- QA gaps to cover explicitly: QA-014's dedicated late-issuance test was not retained; QA-016 sale/account self-approval has code-review coverage only; QA-002's HTTP 404 status was not browser-checked.
+- Cleanup needs separate approval for the exact record and issued-number list. Do not enable billing, run the referral backfill, reset data, or touch protected records.
+- Keep authentication output out of logs. In an earlier separate staging task, a Firebase CLI login-list command printed cached credentials. Logout was reported before a runtime assertion, so remote revocation was not confirmed. Do not repeat the command or copy any credential material.
 
 ## 9. Execution Recommendation
 
-- Phase: post-cleanup QA.
-- Recommended next mode: Default for Chrome verification and an authorized synthetic walkthrough.
-- Recommended model: GPT-6.2 Sol, medium effort. Ultracode off.
-- Start from the staging result and test the pending flows. Re-read the full cleanup history only if a finding requires it.
-
+- Phase: QA.
+- Recommended next mode: Codex Default within the approved staging scope.
+- Current and recommended model: not verified in this interface; saved session recorded GPT-6.2 Sol.
+- Effort: high for the live matrix. Ultracode: OFF.
+- Token optimization: the referral-code gate is complete; verify the owner-committed tree and resume from the existing QA matrix and run logs.
+- Reason: the live cases cover approvals, issued numbers, payments, reversals, and cleanup boundaries.
 <!-- SESSION_SNAPSHOT_END -->

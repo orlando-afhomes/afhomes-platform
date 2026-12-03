@@ -250,7 +250,7 @@ Test Firebase Auth login, invalid credentials, logout, expiration, revocation, d
 
 ## 20. Role and Permission Testing
 
-Use `01-roles-and-permissions.md`. Test effective active-role permissions, multiple-role assignments, inactive/archived role effects, module visibility, module API access, record-level scopes, unauthorized privilege escalation, Super Administrator protections, sensitive operation restrictions.
+Use `01-roles.md`. Test effective active-role permissions, multiple-role assignments, inactive/archived role effects, module visibility, module API access, record-level scopes, unauthorized privilege escalation, Super Administrator protections, sensitive operation restrictions.
 
 ### 20.1 Module-level policy
 

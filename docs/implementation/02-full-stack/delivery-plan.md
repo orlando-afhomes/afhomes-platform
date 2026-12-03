@@ -1,8 +1,8 @@
 # Delivery Plan
 
-[Roadmap](README.md) · [Full-stack phase plan](full-stack-phase-plan.md) · Written 2026-11-25 · Status: **Planned, not authorized**
+[Roadmap](README.md) · [Full-stack phase plan](phase-plan.md) · Written 2026-11-25 · Status: **Original delivery plan. See the roadmap and QA records for current status.**
 
-This is the detailed plan for everything still to build after the verified localhost pilot (Steps A to C). It does not authorize any work. Each numbered step needs separate owner approval under [AGENTS.md](../../../AGENTS.md) section 7. It follows the [pilot implementation plan](01-localhost/pilot-implementation-plan.md), which records what was built and verified.
+This is the detailed plan for everything still to build after the verified localhost pilot (Steps A to C). It does not authorize any work. Each numbered step needs separate owner approval under [AGENTS.md](../../../AGENTS.md) section 7. It follows the [pilot implementation plan](01-localhost/pilot-plan.md), which records what was built and verified.
 
 ## 1. Where we are
 
@@ -101,7 +101,7 @@ Order follows the [feature checklists](../01-prototype/features/) and dependency
 
 Common to every group: schema additions with unique constraints and foreign keys, server repositories and services, `/api/v1` routes with Zod, HTTP repository, screen connected, seed extended from `buildSeed`, emulator tests, status block in the pilot plan.
 
-### Group 1: Organization, staff, roles, sign-in ([FP1](../01-prototype/features/01-organization-and-access.md), [FP2](../01-prototype/features/02-public-entry-and-sign-in.md), [doc 01](../../business-rules/01-roles-and-permissions.md))
+### Group 1: Organization, staff, roles, sign-in ([FP1](../01-prototype/features/01-organization.md), [FP2](../01-prototype/features/02-signin.md), [doc 01](../../business-rules/01-roles.md))
 - **Add:** `Department`, `DepartmentRole` (with delegable module grants), `StaffMember` (linked to `UserAccount`), account status history, temporary-password flow replaced by Firebase password reset.
 - **Server:** replace system-roles-only grants in `src/server/auth/actor.ts` with `resolveEffectiveModules` (department role reached through staff, role and department; none when the account is not Active). Last-Super-Admin protection and `assertCanDelegate` rules move into services. Role and access changes audited.
 - **Routes:** accounts, departments, roles, staff (create, edit, status), password reset request.
@@ -109,21 +109,21 @@ Common to every group: schema additions with unique constraints and foreign keys
 - **Risk:** this changes every permission check; add tests that pin the grant tables before touching them.
 - **Size:** large. Opus 5.5, high.
 
-### Group 2: Sales network and accreditation ([FP3](../01-prototype/features/03-sales-network-and-accreditation.md), [doc 02](../../business-rules/02-sales-network-and-genealogy.md), [doc 03](../../business-rules/03-ist-ost-accreditation.md))
+### Group 2: Sales network and accreditation ([FP3](../01-prototype/features/03-network.md), [doc 02](../../business-rules/02-network.md), [doc 03](../../business-rules/03-accreditation.md))
 - **Add:** `Accreditation`, `RegistrationApplication`, `SeatVacancy`, effective-dated status and transfer history on `Member`.
 - **Server:** cycle prevention and sponsor validation as a guarded write (check the whole chain inside the transaction), AA number allocation (unique and retry, renewal issues a new number), real `evaluateSaleParties` replacing the pilot shortcut in customer submit, customer approval and contract submit.
 - **Routes:** members (create, edit, transfer, status), accreditation (issue, renew, suspend, end), registration applications (submit, approve, reject), public verification by exact identifier with restricted fields (no "Valid Until" shown publicly).
 - **Performance:** seller trees reach 14,000 people. Replace `loadScopeMembers` (loads all) with a bounded subtree query, and cache the visible set per request.
 - **Size:** large. Opus 5.5, high.
 
-### Group 3: Customer applications and record access ([FP4](../01-prototype/features/04-customer-applications.md), [doc 04](../../business-rules/04-customer-management.md))
+### Group 3: Customer applications and record access ([FP4](../01-prototype/features/04-applications.md), [doc 04](../../business-rules/04-customers.md))
 - **Add:** status history table, import job and row tables, government ID and profile photo through the Step D storage service.
 - **Routes still missing:** update draft, discard draft, send back, reject, correct (with reason), import (validate, confirm, history), audited export (5,000-row cap, row count only in audit), customer lookup for staff.
 - **Replace pilot shortcuts:** the "load all customers" duplicate check and number allocation with an indexed query on normalized name and date of birth, and the highest `YYYY-NNNN` per year.
 - **Rules to keep:** the customer identity and the VIP Number are distinct; drafts never consume the Customer ID; no public customer or card lookup.
 - **Size:** medium to large. Sonnet 5.5, high.
 
-### Group 4: Products, contracts, sales, IGP ([FP5](../01-prototype/features/05-products-contracts-and-sales.md), [doc 05](../../business-rules/05-vip-products-and-contracts.md), [doc 14](../../business-rules/14-igp-sales.md))
+### Group 4: Products, contracts, sales, IGP ([FP5](../01-prototype/features/05-contracts.md), [doc 05](../../business-rules/05-products.md), [doc 14](../../business-rules/14-igp.md))
 - **Add:** product, payment scheme and tier level tables with versioned configuration (finalized contracts never rewrite), reference lists and outlets; IGP project, sale and catalog tables.
 - **Move the catalog** from the sample constants to these tables, with Admin screens for products, schemes and tier codes.
 - **Routes still missing:** update contract, return, cancel, request and decide cancellation (two steps with forfeiture), Non-Standard contracts (two approvals), reject sale, correct sale commission, IGP enter, approve, sign documents, cancel.
@@ -131,7 +131,7 @@ Common to every group: schema additions with unique constraints and foreign keys
 - **VIP Number issuance** (`YYMMDDNNNNNVTPMMS`, one number for the Reservation Agreement, Grant and Card) needs an approved sale, a recorded signed agreement, the first scheduled payment paid, and frozen commission rates. Build it at the start of group 6, because the rates come from there. Use unique index and retry, a monthly sequence per `YYMM`, and a blocker message on the contract when terms or rates need correction (as the sample code does).
 - **Size:** large. Opus 5.5, high.
 
-### Group 5: Payments, adjustments, cancellations, holds ([FP6](../01-prototype/features/06-payments-and-verification.md), [FP7](../01-prototype/features/07-adjustments-cancellations-and-holds.md), [doc 07](../../business-rules/07-finance-and-payments.md))
+### Group 5: Payments, adjustments, cancellations, holds ([FP6](../01-prototype/features/06-payments.md), [FP7](../01-prototype/features/07-adjustments.md), [doc 07](../../business-rules/07-payments.md))
 - **Add:** `ClosedMonth`, unmatched receipts, payment adjustments as an insert-only table (move them out of `details`), receipt import batches, financial hold flag, bank reference list.
 - **Routes still missing:** reject, return for correction, resubmit, adjust (reversal, refund; Reservation Fee is non-refundable), unmatched receipt intake, match and reject, bank choice, close month, re-open rules.
 - **Replace pilot shortcuts:** `countedDate` uses `firstOpenDate(closedMonths, ...)`; reinstate a defaulted sale on a verified receipt; reversal can drop a Confirmed sale back to Pending with a negative adjustment and trigger commission and membership holds. Port the whole of `reconcileContractState` ([reconcile-contract.ts](../../../src/modules/finance/application/reconcile-contract.ts)) through a server ports adapter, in the same transaction.
@@ -139,22 +139,22 @@ Common to every group: schema additions with unique constraints and foreign keys
 - **Move evidence** to the storage service if not already done.
 - **Size:** large, highest risk. Opus 5.5, high; consider xhigh only if concurrency tests keep failing.
 
-### Group 6: Commissions, allowances, payouts ([FP8](../01-prototype/features/08-commissions-and-payouts.md), [doc 08](../../business-rules/08-commission-management.md))
+### Group 6: Commissions, allowances, payouts ([FP8](../01-prototype/features/08-commissions.md), [doc 08](../../business-rules/08-commissions.md))
 - **Add:** commission rate settings, VIP position rates, commissions, clawbacks, payout lists, allowance reviews.
 - **First:** commission rate freezing and VIP Number issuance (see group 4), then release at 40% collected, month-end payout lists (the release month must be closed), clawback offset after the signed addendum date, approval versus confirmed disbursement ("approved" is not "Paid").
 - **Races to test:** duplicate payout, release while a reversal runs, clawback twice.
 - **Decide first:** open allowance questions G3 and G4 and the G5 process checks listed in the decision register. Legal should confirm the clawback addendum before real payouts.
 - **Size:** large. Opus 5.5, high.
 
-### Group 7: Membership, cards, Stay Points ([FP9](../01-prototype/features/09-membership-and-cards.md), [FP10](../01-prototype/features/10-stay-points-and-services.md), [doc 09](../../business-rules/09-vip-membership-and-stay-points.md), [doc 10](../../business-rules/10-redemption.md))
+### Group 7: Membership, cards, Stay Points ([FP9](../01-prototype/features/09-membership.md), [FP10](../01-prototype/features/10-services.md), [doc 09](../../business-rules/09-membership.md), [doc 10](../../business-rules/10-redemption.md))
 - **Add:** membership, member QR holders, Stay Points ledger and resort spend, promos and promo points, experiences, outlets, restaurant reservations; redemption prototype tables.
 - **Server:** membership created when a finalized contract is fully settled (inside the receipt transaction), activation approval (receipt approval never activates), ledger-controlled points under the signed Grant's yearly tranches, idempotent credits (unique key per source event), financial hold effects.
 - **Boundaries:** keep the staff QR and Stay Points prototype available; live Redemption, Services and the Customer Portal need separate approval.
 - **Size:** large. Opus 5.5, high.
 
-### Group 8: Reporting, audit review, reconciliation, close ([FP11](../01-prototype/features/11-reports-audit-and-close.md), [docs 11, 12, 13](../../business-rules/11-reports-and-analytics.md))
+### Group 8: Reporting, audit review, reconciliation, close ([FP11](../01-prototype/features/11-reporting.md), [docs 11, 12, 13](../../business-rules/11-reports.md))
 - **Add:** reconciliation entries and month-switch sign-offs (insert-only), report export records.
-- **Routes:** audit read with filters and paging (`AuditRepository.list`), audited report exports, sales performance, reconciliation decisions, period close and sign-off. The collections report from Step C extends here (permissions as defined in [doc 11](../../business-rules/11-reports-and-analytics.md); today only Super Administrator and Finance hold `finance.reports.view`, so confirm that is intended).
+- **Routes:** audit read with filters and paging (`AuditRepository.list`), audited report exports, sales performance, reconciliation decisions, period close and sign-off. The collections report from Step C extends here (permissions as defined in [doc 11](../../business-rules/11-reports.md); today only Super Administrator and Finance hold `finance.reports.view`, so confirm that is intended).
 - **Make the audit log truly append-only** in the database (a trigger or revoked privileges through a Cloud SQL migration), not only by exposing insert operations.
 - **Performance:** reports aggregate in the database, not in the server over all rows. Use indexed date filters and pre-aggregated totals where a report is slow.
 - **Size:** medium to large. Sonnet 5.5, high.
@@ -174,7 +174,7 @@ Common to every group: schema additions with unique constraints and foreign keys
 
 ## 6. Local verification (roadmap guide 06)
 
-After group 8, follow [guide 06](01-localhost/06-local-verification.md) and add:
+After group 8, follow [guide 06](01-localhost/06-verification.md) and add:
 1. Recreate emulators and seed from clean; run all emulator suites in parallel and then three times in a row.
 2. Run the whole test suite (`npm test`) and settle the four known sample-mode failures first (department and account delegation tests, a date-dependent VIP Number test, a sale-confirmation date test); decide which are test bugs and fix or update them.
 3. Verify every unbounded list is paged and every list that must be complete uses `listAll`.

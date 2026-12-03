@@ -1,19 +1,18 @@
 # AFHomes Full-Stack Implementation Roadmap
 
-This is the entry point for work from localhost through production. The local full-stack build is committed (F0–F9): Next.js, `/api/v1`, Firebase emulators and PostgreSQL through SQL Connect. Staging and production are planned. The stack below is the release sequence. Each build, database, billing, import, and deployment milestone needs separate owner authorization under [AGENTS.md](../../../AGENTS.md).
+This is the entry point for work from localhost through production. The local full-stack build is committed (F0–F9): Next.js, `/api/v1`, Firebase emulators and PostgreSQL through SQL Connect. The hosted staging pilot has been exercised. The latest QA fixes still need staging retests, and production remains pending. The stack below is the release sequence. Each build, database, billing, import, and deployment milestone needs separate owner authorization under [AGENTS.md](../../../AGENTS.md).
 
 ## Read in order
 
 | Step | Start here | What it produces |
 | --- | --- | --- |
-| 00 | [Documentation and stack transition](00-documentation-transition.md) | One consistent set of active project instructions |
 | 01 | [Localhost](01-localhost/README.md) | Local database, backend, API, and tested application workflows |
 | 02 | [Staging](02-staging/README.md) | An online database pilot followed by a hosted release rehearsal |
 | 03 | [Production](03-production/README.md) | Approved imports, one launch for all approved modules, and maintenance instructions |
 
 [Staging v1.0](02-staging/v1.0/README.md) starts with the online staging database, then verifies a Vercel pilot with private Supabase Storage. [Staging v2.0](02-staging/v2.0/README.md) rehearses Firebase App Hosting and private Cloud Storage for Firebase after v1.0 sign-off and approval for billing and deployment.
 
-The [delivery plan](delivery-plan.md) holds the detailed steps still to build after the verified localhost pilot, with the rules every step follows, the open owner decisions, and the approvals each step needs. The [full-stack phase plan](full-stack-phase-plan.md) gives the branch model, the seed modes and the phase-by-phase order from the frozen prototype to the no-mock application.
+The [delivery plan](delivery-plan.md) holds the detailed steps still to build after the verified localhost pilot, with the rules every step follows, the open owner decisions, and the approvals each step needs. The [full-stack phase plan](phase-plan.md) gives the branch model, the seed modes and the phase-by-phase order from the frozen prototype to the no-mock application.
 
 ## Tools by environment
 
@@ -29,7 +28,7 @@ The [delivery plan](delivery-plan.md) holds the detailed steps still to build af
 
 ## Authority and evidence
 
-- Use the [business rules](../../business-rules/01-roles-and-permissions.md) and [feature index](../README.md) for what the app must do. Use the [decision register](../decisions-and-gaps.md) to verify open issues. A prototype behavior or a sample value does not approve a production rule.
+- Use the [business rules](../../business-rules/01-roles.md) and [feature index](../README.md) for what the app must do. Use the [decision register](../decision-register.md) to verify open issues. A prototype behavior or a sample value does not approve a production rule.
 - Follow the [technical roadmap](../../development/implementation.md) for phase and approval boundaries. The guides here give the execution order within each environment. Existing FP1–FP16 files remain the feature checklists.
 - For each task, record its starting revision, environment, approved scope, checks run, actual results, and next approval. Use **Planned**, **Ready**, **Verified**, or **Blocked** so a written procedure cannot be mistaken for a completed setup.
 - The owner controls repository writes that stage or publish changes, cloud billing, and deployments. Use separate accounts and data per environment. The frozen `prototype` branch keeps mock records in browser memory; do not add them to the full-stack branch.

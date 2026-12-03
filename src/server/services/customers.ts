@@ -13,7 +13,7 @@ import { hasOperationPermission } from "@/modules/identity/permissions";
 import { BROAD_ROLES, activeIdentityRoles, getVisibleCustomerIds, getVisibleMemberIds } from "@/modules/identity/record-scope";
 import { isSellableProduct } from "@/modules/vip/tier-options";
 import type { Actor } from "@/server/auth/actor";
-import { loadScopeMembers, requireOperation } from "@/server/auth/authorize";
+import { loadScopeMembers, requireModule, requireOperation } from "@/server/auth/authorize";
 import { listAll, uniqueViolation } from "@/server/db";
 import {
   customerColumns,
@@ -55,6 +55,7 @@ function visibleTo(actor: Actor, customers: Customer[], members: OrgMember[]): C
 }
 
 export async function listCustomers(actor: Actor, query: { limit: number; afterId?: string }) {
+  requireModule(actor, "customers");
   const visible = visibleTo(actor, await loadCustomers(), await loadScopeMembers()).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const remaining = query.afterId === undefined ? visible : visible.filter((item) => item.id > query.afterId!);
   const items = remaining.slice(0, query.limit).map(clientCustomer);

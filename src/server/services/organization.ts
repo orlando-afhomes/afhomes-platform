@@ -185,7 +185,7 @@ export async function listRoleOptions(actor: Actor): Promise<DepartmentRoleOptio
 }
 
 export async function listStaff(actor: Actor): Promise<StaffMember[]> {
-  if (!moduleGranted(actor, "staff")) return [];
+  requireModule(actor, "staff");
   return loadStaff();
 }
 

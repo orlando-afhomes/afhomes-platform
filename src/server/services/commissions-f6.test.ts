@@ -154,6 +154,31 @@ describe.skipIf(!up)("commissions end to end (emulators)", () => {
     return submitted.id;
   }
 
+  it("applies the approved position standard to a seller without a personal rate", async () => {
+    const displayName = `F6 Apply ${suffix}`;
+    await db.dbWrite(`mutation($d: Member_Data!) { member_insert(data: $d) }`, {
+      d: { displayName, designation: "OST", branchId: "branch-a", status: "active" },
+    });
+    const inserted = await db.dbRead<{ members: Array<{ id: string }> }>(
+      `query($name: String!) { members(where: { displayName: { eq: $name } }) { id } }`,
+      { name: displayName },
+    );
+    const memberId = inserted.members[0]?.id ?? "";
+    expect(memberId).toBeTruthy();
+    createdMemberIds.push(memberId);
+
+    await commissions.applyPositionRate(admin, {
+      memberId,
+      standard: { designation: "OST", role: "DSC", rateBp: 500, approvalReference: "ADM-MEMO-2026-031" },
+      serviceTermsReference: "F6 test service terms",
+    });
+
+    const rate = (await records.loadCommissionRateSettings()).find(
+      (item) => item.memberId === memberId && item.product === "VIP" && item.role === "DSC",
+    );
+    expect(rate).toMatchObject({ rateBp: 500, standardRateBp: 500 });
+  });
+
   it("rejects a commission rate above 100% before saving it", async () => {
     const members = await records.loadMembersFull();
     const target = members.find((member) => member.designation === "OST")!;

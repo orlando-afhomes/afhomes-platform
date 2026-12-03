@@ -20,6 +20,14 @@ export function requireModule(actor: Actor, moduleId: AdminModuleId): void {
   }
 }
 
+/** 403 unless at least one of the modules that legitimately reads the same data is granted. */
+export function requireAnyModule(actor: Actor, moduleIds: readonly AdminModuleId[]): void {
+  const granted = getGrantedModuleIds(actor.identity);
+  if (!moduleIds.some((moduleId) => granted.has(moduleId))) {
+    throw new ApiError(403, "forbidden", "You do not have permission to do this.");
+  }
+}
+
 type MemberRow = { id: string; displayName: string; designation: string; branchId: string; status: string; parent: { id: string } | null };
 
 // Fields record scope needs. The rest of OrgMember is not read from the database yet.

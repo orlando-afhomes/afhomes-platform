@@ -30,6 +30,7 @@ import { allowedValues } from "@/modules/settings/lists";
 import { normalizeTin } from "@/shared/utils/input-sanitizers";
 import { validateGovIdNumber } from "@/shared/forms/validation/identification";
 import { getAdminApp } from "@/server/firebase-admin";
+import { requireAnyModule } from "@/server/auth/authorize";
 import {
   loadAccreditations,
   loadMembers,
@@ -87,6 +88,8 @@ const audit = (action: string, entityType: "member", entityId: string, details: 
 
 // ---------------------------------------------------------------- reads
 export async function listMembers(actor: Actor): Promise<OrgMember[]> {
+  // Sales Network owns the directory; Customer Management needs the same seller choices for drafts and contracts.
+  requireAnyModule(actor, ["sales-network", "customers"]);
   const members = await loadMembers();
   const visible = visibleIds(actor, members);
   return members.filter((member) => visible.has(member.id));

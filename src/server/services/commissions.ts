@@ -17,7 +17,7 @@ import type { Sale } from "@/modules/sales/types";
 import type { SeatVacancy } from "@/modules/sales-network/vacancy";
 import { parseManilaDateOnly } from "@/shared/lib/dates";
 import type { Actor } from "@/server/auth/actor";
-import { requireOperation, visibleMemberIdsFor } from "@/server/auth/authorize";
+import { requireModule, requireOperation, visibleMemberIdsFor } from "@/server/auth/authorize";
 import { hasOperationPermission } from "@/modules/identity/permissions";
 import { activeRoles } from "@/modules/identity/active-roles";
 import { dbRead, dbWrite, listAll, uniqueViolation } from "@/server/db";
@@ -411,7 +411,7 @@ export async function applyPositionRate(actor: Actor, input: ApplyVipPositionRat
   await transact(actor, {
     variableDefinitions: "$d: CommissionRateSetting_Data!",
     fields: "rate: commissionRateSetting_insert(data: $d)",
-    variables: { d: { id: newId(), memberId: input.memberId, product: "VIP", role: input.standard.role, rateBp: current.rateBp, standardRateBp: current.rateBp, updatedAt: nowIso() } },
+    variables: { d: { memberId: input.memberId, product: "VIP", role: input.standard.role, rateBp: current.rateBp, standardRateBp: current.rateBp, updatedAt: nowIso() } },
     audit: [{ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_POSITION_RATE_APPLIED, entityType: "member", entityId: input.memberId, details: { module: "commissions", newValue: `VIP ${input.standard.role}: ${current.rateBp}bp`, reason: `Service terms: ${serviceTermsReference}. Standard approval: ${current.approvalReference}.`, relatedRecordIds: [`VIP-${input.standard.designation}-${input.standard.role}`] } }],
   });
   await issueReadyVipNumbers(actor, input.memberId, input.standard.role);
@@ -855,6 +855,7 @@ function viewOf(commission: Commission, context: ViewContext): CommissionView {
 }
 
 export async function list(actor: Actor): Promise<CommissionView[]> {
+  requireModule(actor, "commissions");
   const context = await viewContext();
   const all = await loadCommissions();
   if (hasOperationPermission(actor.identity, "commission.approve")) {

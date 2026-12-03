@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Archive, ExternalLink, Mountain, Pencil, Plus, RotateCcw } from "lucide-react";
+import { Archive, ExternalLink, Globe, Mountain, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useExperiences, useSaveExperience, useSetExperiencePublished } from "@/data/experience-queries";
 import type { ExperienceInput } from "@/data/contracts/experience-repository";
@@ -17,6 +17,7 @@ import { StatusBadge } from "@/shared/components/modern/status-badge";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm-run";
 import { SelectField, TextAreaField, TextField } from "@/shared/forms/modern";
 import { useOperation } from "@/data/business-queries";
+import { experienceDialogDescription, experiencePublicationAction, experienceSaveMessage, experienceStateLabel } from "./experience-publication";
 import { formatDate } from "@/shared/lib/format-date";
 import { matchesSearch } from "@/shared/lib/search";
 import { Button } from "@/shared/ui/button";
@@ -29,7 +30,7 @@ const TONE_OPTIONS: ReadonlyArray<{ value: ExperienceStatusTone; label: string }
 
 const toneLabel = (tone: ExperienceStatusTone) => TONE_OPTIONS.find((item) => item.value === tone)?.label ?? tone;
 
-/** Public website Experiences editor. A valid save publishes immediately; archive hides without deleting. */
+/** Public website Experiences editor. A new record is a draft; Publish puts it live and Archive hides it without deleting. */
 export function ExperiencesPanel({ creating, onCloseCreate }: { creating: boolean; onCloseCreate: () => void }) {
   const experiences = useExperiences();
   const canManage = useOperation("experiences.manage");
@@ -49,18 +50,16 @@ export function ExperiencesPanel({ creating, onCloseCreate }: { creating: boolea
   const detail = (experiences.data ?? []).find((item) => item.id === detailId) ?? null;
 
   const togglePublished = (experience: Experience) => {
-    const archiving = experience.published;
+    const action = experiencePublicationAction(experience.published);
     confirmRun({
-      title: archiving ? `Archive ${experience.title}?` : `Restore ${experience.title}?`,
-      description: archiving
-        ? "The card disappears from the public website and its own page stops being offered. The content is kept and can be restored."
-        : "The experience appears on the public website again.",
-      confirmText: archiving ? "Archive" : "Restore",
-      danger: archiving,
-      tone: archiving ? "destructive" : "success",
-      action: () => setPublished.mutateAsync({ id: experience.id, published: !archiving }),
-      successTitle: archiving ? "Experience archived." : "Experience restored.",
-      errorTitle: archiving ? "Could not archive the experience." : "Could not restore the experience.",
+      title: action.confirmTitle(experience.title),
+      description: action.description,
+      confirmText: action.confirmText,
+      danger: experience.published,
+      tone: experience.published ? "destructive" : "success",
+      action: () => setPublished.mutateAsync({ id: experience.id, published: !experience.published }),
+      successTitle: action.successTitle,
+      errorTitle: action.errorTitle,
     });
   };
 
@@ -72,9 +71,7 @@ export function ExperiencesPanel({ creating, onCloseCreate }: { creating: boolea
       {
         id: "state",
         header: "State",
-        cell: ({ row }) => row.original.published
-          ? <StatusBadge status="published" />
-          : <StatusBadge status="archived" />,
+        cell: ({ row }) => <StatusBadge status={row.original.published ? "published" : "draft"} />,
       },
       { id: "updated", header: "Last Updated", meta: { className: "tw:hidden tw:sm:table-cell" }, cell: ({ row }) => formatDate(row.original.updatedAt.slice(0, 10)) },
     ],
@@ -92,7 +89,7 @@ export function ExperiencesPanel({ creating, onCloseCreate }: { creating: boolea
             label: "State filter",
             value: stateFilter,
             onChange: setStateFilter,
-            options: [{ value: "all", label: "All experiences" }, { value: "published", label: "Published" }, { value: "archived", label: "Archived" }],
+            options: [{ value: "all", label: "All experiences" }, { value: "published", label: "Published" }, { value: "archived", label: experienceStateLabel(false) }],
           }]}
         />
         <DataTable
@@ -108,10 +105,10 @@ export function ExperiencesPanel({ creating, onCloseCreate }: { creating: boolea
               itemName={row.title}
               onEdit={() => setEditing(row)}
               extraItems={[{
-                key: row.published ? "archive" : "restore",
-                label: row.published ? "Archive" : "Restore",
+                key: row.published ? "archive" : "publish",
+                label: experiencePublicationAction(row.published).label,
                 tone: row.published ? "danger" : "success",
-                icon: row.published ? Archive : RotateCcw,
+                icon: row.published ? Archive : Globe,
                 onClick: () => togglePublished(row),
               }]}
             />
@@ -124,7 +121,7 @@ export function ExperiencesPanel({ creating, onCloseCreate }: { creating: boolea
         title={detail?.title ?? "Experience"}
         subtitle={detail ? `/experiences/${detail.slug}` : undefined}
         icon={<Mountain />}
-        badge={detail ? (detail.published ? <StatusBadge status="published" /> : <StatusBadge status="archived" />) : undefined}
+        badge={detail ? <StatusBadge status={detail.published ? "published" : "draft"} /> : undefined}
         sections={detail ? [
           {
             title: "Public content",
@@ -146,7 +143,7 @@ export function ExperiencesPanel({ creating, onCloseCreate }: { creating: boolea
         footer={detail && canManage ? <DetailActions actions={[
           { key: "edit", label: "Edit", next: true, icon: Pencil, variant: "warning", onClick: () => { setEditing(detail); setDetailId(null); } },
           { key: "public", label: "Open public page", next: true, icon: ExternalLink, variant: "indigo", href: `/experiences/${detail.slug}` },
-          { key: "publication", label: detail.published ? "Archive" : "Restore", icon: detail.published ? Archive : RotateCcw,
+          { key: "publication", label: experiencePublicationAction(detail.published).label, icon: detail.published ? Archive : Globe,
             variant: detail.published ? "destructive" : "success", onClick: () => togglePublished(detail) },
         ]} /> : undefined}
       />
@@ -185,8 +182,7 @@ function ExperienceDialog({ experience, onClose }: { experience: Experience | nu
     const input: ExperienceInput = { title, slug, category, summary, status, statusTone, imageSrc, imageAlt, overview, highlights };
     try {
       const saved = await save.mutateAsync({ id: experience?.id, experience: input });
-      const state = saved.published ? " and published" : " (still archived)";
-      toast.success(experience ? `Experience updated${state}.` : "Experience added and published.");
+      toast.success(experienceSaveMessage(experience, saved));
       onClose();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Could not save.");
@@ -197,9 +193,7 @@ function ExperienceDialog({ experience, onClose }: { experience: Experience | nu
     <FormDialog
       open
       title={experience ? `Edit ${experience.title}` : "New Experience"}
-      description={experience?.standard
-        ? "The three original destinations keep their designed detail sections; changes update their cards, and archiving hides the page."
-        : "A valid save publishes the experience on the public website."}
+      description={experienceDialogDescription(experience)}
       submitText={experience ? "Save Changes" : "Create Experience"}
       size="lg"
       scrollBody

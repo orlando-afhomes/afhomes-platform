@@ -1,6 +1,6 @@
 /** Experience pages: resort, smart wellness hotel and ALM restaurant (owner decision UI22). */
 const IMG = "/images/site";
-export const HOTEL_OPENING_STATUS = "Opening date to be announced";
+export const HOTEL_OPENING_STATUS = "Coming Soon";
 
 export type SiteImage = { src: string; alt: string };
 export const img = (path: string, alt: string): SiteImage => ({ src: `${IMG}/${path}.webp`, alt });

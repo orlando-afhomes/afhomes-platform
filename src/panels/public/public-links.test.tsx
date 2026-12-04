@@ -41,8 +41,8 @@ const routeExists = (href: string) =>
 const publicFile = (src: string) => existsSync(join(process.cwd(), "public", src));
 
 it.each([
-  ["Grand opening November 2026", "Opening date to be announced"],
-  ["Grand opening: November 2026", "Opening date to be announced"],
+  ["Grand opening November 2026", "Coming Soon"],
+  ["Grand opening: November 2026", "Coming Soon"],
   ["Opening in stages", "Opening in stages"],
 ])("shows the correct public hotel label for a saved status of %s", (savedStatus, expectedStatus) => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });

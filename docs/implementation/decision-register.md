@@ -373,6 +373,6 @@ U01 to U13 descriptions are in the atlas `COVERAGE.md` section "Incomplete and u
   - The old blog posts are copied as written. The REBAP post (Nov 2024) mentions a 50% VIP discount promotion and "potential investors", and the Expo post (Oct 2024) gives "over 20 hectares of hot springs and resort areas" and "more than 600 staycation units". Confirm whether to keep, edit or archive them.
   - The old "Teppanyaki Lounge" post says four lounges in the text and two in a caption.
   - Whether the HR email (hrconnect@afhomes.com.ph) should be shown publicly. It is not shown now.
-  - The older site listed November 2026 for the Smart Wellness Hotel. The owner confirmed on 2026-12-03 that it is still closed. Show “Opening date to be announced” until the owner confirms a new date.
+  - The older site listed November 2026 for the Smart Wellness Hotel. The owner confirmed on 2026-12-03 that it is still closed. Show “Coming Soon” until the owner confirms a new date.
   - A legal review of the disclaimer and the compliance statements, and a privacy policy page (the old site has none).
   - The old rooms-and-amenities and "what is a homestyle resort" pages were not carried over as separate pages. Their content is in the resort page and the FAQ.

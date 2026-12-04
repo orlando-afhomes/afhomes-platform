@@ -249,7 +249,7 @@ Ant Design was removed in commit `22c9b4f` (no dependency, no imports, no theme)
 
 ## 9. Required Agent Reporting Format
 
-Every completed implementation task reports:
+Every completed implementation task starts with a short, plain-language summary of what changed, what was checked and found, and anything that needs attention. Use item A for this summary. Put items B through I below it as the required project record.
 
 - **A. Task Summary:** what was implemented and why.
 - **B. Files Changed:** created, modified, deleted.
@@ -269,4 +269,4 @@ If any prohibited action occurred unexpectedly, disclose it instead of claiming 
 
 `AGENTS.md` is itself subject to the absolute Git policy.
 
-**ABSOLUTE FINAL RULE: Do not execute `git add`, `git commit`, or `git push` under any circumstances. The project owner exclusively performs these manually.**
+**ABSOLUTE FINAL RULE: Do not execute `git add`, `git commit`, or `git push` under any circumstances. The project owner exclusively performs these manually. You can only do this if the project owner give you a permission and he says you commit it**

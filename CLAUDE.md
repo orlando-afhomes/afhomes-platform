@@ -48,8 +48,9 @@ Claude Code entry point. `AGENTS.md` (imported above) is mandatory governance an
 - A stale `.next` can cause false typecheck errors. Do not delete `.next` or generated files without permission.
 
 ## Reports
-- Significant plans, audits, implementation reports, and QA reviews end with the Execution Recommendation block defined in the global `~/.claude/CLAUDE.md`. Do not copy the template here.
-- Plan, Build, and QA are workflow phases. They are separate from the actual Claude Code permission mode, which is reported separately or as "not verified".
+
+- Start with the outcome in plain language. Use `workflow/load-session.md` for `/load` and keep the required record in `AGENTS.md` for completed implementation tasks.
+- Mention agent settings only when asked or when a specific setting affects the owner's decision. Follow the global Claude guidance for those recommendations.
 
 ## Token efficiency
 - Model and effort follow the global routing guidance. Avoid model switching and needless subagents.

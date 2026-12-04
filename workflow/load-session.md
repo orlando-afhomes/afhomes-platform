@@ -20,18 +20,10 @@ The snapshot is a handoff reference, not authority above the current code or the
 
 ## Output
 
-Present concise and actionable text:
+Start with **Session Restored** if the snapshot was available. If it was missing, empty, or unreadable, say what was missing and summarize only what you could check. By default, use one short paragraph or at most four short bullets, with about 120 words or fewer. Include only the facts that affect what the owner needs to know or decide now. Expand when the owner asks or when a serious issue needs more explanation.
 
-**Session Restored**
-- Repository and branch (with HEAD)
-- Current development phase
-- Previous session objective
-- Completed work
-- Current Git changes
-- Pending tasks
-- Important decisions
-- Known failures or blockers
-- Recommended next action
-- Execution Recommendation (global format; state the current mode and model only if verified, otherwise "not verified")
+- Say where the work stands and what you confirmed today. Identify important claims that came from the saved notes. If you only read files, say so when the reader could otherwise mistake that for running tests or checking the live site.
+- Mention any blocker, conflict, or decision that changes what can happen next. Give one practical next step if there is one.
+- Include file paths, branch names, or commit IDs when they help explain a problem or the owner asks. Mention agent settings only when asked or when a specific setting affects the owner's decision.
 
-State what was verified in this run and what was taken from the snapshot only. Then stop and wait for instructions. Loading does not authorize implementation.
+Then stop and wait for instructions. Loading does not authorize implementation.

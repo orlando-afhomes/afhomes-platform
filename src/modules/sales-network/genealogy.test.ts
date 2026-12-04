@@ -81,6 +81,18 @@ describe("sales network genealogy", () => {
     expect(validateSalesParent("SSM", parent, store.members, undefined, store.accreditations).ok).toBe(false);
   });
 
+  it("refuses a suspended member even while the accreditation record is active", () => {
+    const store = createSeedStore();
+    const parent = store.members.find((member) => member.id === "mem-svd-a")!;
+    const record = store.accreditations.find((item) => item.memberId === parent.id)!;
+    record.adminStatus = "active";
+    record.expiryDate = "2030-01-01";
+    record.suspensionEffectiveDate = null;
+    record.endDate = null;
+    parent.status = "suspended";
+    expect(validateSalesParent("SSM", parent, store.members, undefined, store.accreditations).ok).toBe(false);
+  });
+
   it("counts direct and total descendants", () => {
     const store = createSeedStore();
     expect(getDirectDownlineCount("mem-svd-a", store.members)).toBe(2);

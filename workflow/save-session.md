@@ -112,61 +112,76 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 
 ## 1. Session Metadata
 
-- Saved at: 2026-12-04 (Asia/Singapore).
+- Saved at: 2026-12-04 19:35 (Asia/Manila).
 - Repository: `C:/Users/SSD-ORLANDO/Documents/Project/afhomes-platform`.
-- Branch: `full-stack`. HEAD: `d8cfdef` (`chore: remove stale files and sync documentation`).
-- Tool: Codex. Session objective: archive QA and cleanup records, remove confirmed stale files, review project documentation, and correct the hotel opening wording.
-- Phase: local documentation and content work complete. Vercel staging QA verified on the earlier staging build. Earlier context includes a compacted conversation summary.
+- Branch: `full-stack`. HEAD: `1bf9d13` (`feat: redesign customer overview, page 2 print names and check marks`). Pushed to `origin/full-stack`.
+- Tool and model: Claude Code desktop (model changed during the session; Sonnet 5.5 at save time).
+- Session objective: fix the extra-cardholder ID upload error, fix the Application Form print layout, fix the manual Customer ID field, redesign the customer Overview tab, then commit, push and deploy to staging on the owner's explicit instruction.
+- Development phase: Vercel staging pilot. All work below is live on staging; owner visual checks are still open.
+- Context note: the conversation was compacted once; the earlier part (public-site fixes, wizard fixes, PDF banner removal) comes from the earlier summary and Git history, not re-verified here.
 
 ## 2. Current Project State
 
-- The local full-stack app uses Firebase emulators. Start it with the ignored export `.firebase/local-baseline` to keep saved data. Use the separate test emulators for automated integration tests. See `README.md` and `docs/development/testing.md`.
-- All 20 recorded findings passed on Vercel staging. Final QA-002 retest was on `d165d6b`, deployment `dpl_F5NYDhHXKbXH3oTcSfPsgJiJbftU`. Missing and archived experiences returned 404; published experiences returned 200. QA-017 through QA-020 passed on `1509b51`.
-- The QA1203 cleanup verified zero targeted QA records remained. The owner draft, 10 departments, 457 audit events, two AA reservations, and the closed November 2026 month were preserved. These are recorded closeout counts, not a fresh database check.
-- `docs/development/qa-plan.md` is the reusable plan. Historical findings, run evidence, and cleanup closeout are under `docs/implementation/02-full-stack/02-staging/qa-records/`.
-- The hotel is still closed, as confirmed by the owner. Commit `d8cfdef` includes the corrected wording “Opening date to be announced” for the public page, card and page description. Deployment of this commit was not performed in this session.
+- Staging alias `https://afhomes-platform.vercel.app` serves the build of commit `1bf9d13` (deploy log shows READY and aliased; HTTP 200 checked). Project: `orlando-solutions/afhomes-platform`.
+- Customer ID images: the primary holder's image is stored under `profile.identityFile`, the extra cardholder's under `profile.supplementaryIdentityFile`. The client uploads each through `POST /api/v1/customers/{id}/id-image` with a `holder` field; downloads use `?holder=supplementary` for the extra holder (`src/server/storage.ts`, `src/server/services/customers.ts`, `src/data/http/repositories.ts`, the two id-image route files).
+- Application Form print (`src/panels/admin/documents/vip-print-pdf.ts`): printed names sit on the signature lines (page 1 baseline 745, page 2 baseline 586); the typed "x" marks are replaced by a drawn thick check (`writer.check`).
+- Manual Customer ID input is capped at 9 characters (`YYYY-NNNN`) in `customer-form-sections.tsx`.
+- Customer Overview tab: Customer Information is full width in Contact, Identity and Sales groups; Linked Records, Customer Progress and Recent Activity form the bottom row (`customer-detail-panels.tsx`, `.css`, `customer-detail-page.tsx`).
 
 ## 3. Important Decisions
 
-- Keep the saved localhost baseline and staging history. Seeding replaces data on the target. Use `npm run emulators:test`, `npm run db:seed:test`, and `npm run test:emulators` for the disposable integration test database.
-- The owner deferred regular HR, Finance and Clerk browser sign-ins. Authorized temporary sessions provided QA-020 API evidence.
-- The hot-spring count is undecided. The hotel wording does not introduce a new opening date.
-- The owner controls Git staging, commits, pushes and deployment. The Firebase hosting rehearsal, billing, imports and production launch require separate authorization under `AGENTS.md`.
+- Owner instructed commit, push and staging deploy twice this session; commits `67d272f` and `1bf9d13` were made under that permission. Any later Git or deploy action needs a fresh explicit instruction (`AGENTS.md`).
+- Owner approved deleting the stray Vercel project named "deploy" (created by mistaken deploys); it was deleted. The real project `afhomes-platform` was not affected.
+- Reading taken for "stretch" on the customer page: Customer Information spans full width and the progress and activity panels move to the bottom. The owner has not confirmed this reading.
+- Page 2 name and check mark positions come from the owner's screenshots, not from a rendered PDF.
 
 ## 4. Completed Work
 
-- Preserved QA and cleanup evidence in the archived locations and removed the old QA and cleanup folders after closeout. The editable prototype copy and its checks are recorded in `docs/implementation/02-full-stack/02-staging/qa-records/baseline-cleanup/closeout.md`.
-- Merged `PRODUCT.md` into `docs/project.md` and `docs/development/frontend.md`. Removed generated logs and stale reports, including the tracked `bp.json` and `staging-dev.log` and the three local cleanup CSVs whose archive copies were verified.
-- Reviewed 113 Markdown files. Updated the README, agent guides, staging roadmap, QA checklist, Help Center guides, and stale audit and permission descriptions. The review did not re-audit the company source documents or verify every external link.
-- Updated `src/modules/public-site/content/experiences.ts`, the hotel page metadata, and `src/panels/public/experience/experience-card-list.tsx`. The card replaces the two old saved labels at display time and preserves other saved labels. No database records were changed. Regression coverage is in `src/panels/public/public-links.test.tsx`.
+- Fixed the "Submit failed ... extra cardholder's ID image is not connected" toast with full backend and client support, plus a storage test (`src/server/storage.test.ts`).
+- Fixed print names on pages 1 and 2, replaced "x" with thick drawn checks, removed the sample banner from the seven print templates.
+- Capped the manual Customer ID length; removed one unused import in `customer-form-sections.tsx`.
+- Redesigned the customer Overview tab.
+- Commits: `67d272f` (ID upload, print names, Customer ID length) and `1bf9d13` (Overview redesign, page 2 names, check marks). Both pushed.
+- Staging deploys from clean `git archive` copies in the session scratchpad (`deploy4`, `deploy5`); both aliased to the staging URL.
 
 ## 5. Git Working Tree
 
-- Verified at the start of this save: branch `full-stack`, HEAD `d8cfdef`, no staged changes, no unstaged changes, and no untracked files reported by Git.
-- Previous documentation edits, tracked removals, and hotel code are already included in `d8cfdef`, as verified by `git show --stat HEAD`.
-- This save modifies only `workflow/save-session.md` between the markers. The local emulator export is intentionally ignored.
+- Staged changes: none.
+- Unstaged tracked changes: `workflow/save-session.md` (this snapshot, this session). `src/panels/admin/pages/verify-limit-panel.tsx` (3-line change, not made by this session; owner or another session, unknown).
+- Untracked files: `src/panels/admin/verify-limit-panel.test.tsx` (not made by this session; unknown), `docs/testing/` (7 QA record files, pre-existing), `outputs/afhomes-qa-checklist.html` (pre-existing). Preserve all of them.
+- Deleted or renamed files: none.
 
 ## 6. Pending Tasks
 
-- No recorded staging QA finding remains open. The deferred browser sign-ins remain outside the completed QA evidence.
-- Any deployment of the documentation and hotel update, the Firebase hosting rehearsal, and production launch need separate owner direction. The live site was not checked during this save.
+- Owner visual checks on staging: print Application Form pages 1 and 2 (name placement, check marks); the redesigned Overview tab; Customer ID field length; a Gold application with a second holder and an ID image for each (no "Submit failed" toast).
+- Confirm the reading of "stretch" for the Overview layout, or adjust.
+- Decide the status of `verify-limit-panel.tsx` and its new test (not part of this session's commits).
+- Earlier QA1204E2E items remain as recorded in `docs/testing/`: Turnstile blocker for role sign-ins and findings QA1204-001, -002, -003.
 
 ## 7. Verification State
 
-- Prior local checks for the changes in `d8cfdef`: 80 public-site tests passed across 12 suites, including three saved-hotel-label cases. TypeScript, lint for changed source files, architecture checks, 536 internal Markdown links and anchors, and `git diff --check` passed.
-- The default Turbopack build stalled and was stopped. A restricted Webpack build hit a Windows `.next` write error. The authorized Webpack retry exited 0, generated 167 pages and printed two generic API errors during page generation. The built hotel page contained the corrected wording.
-- Browser verification of the new hotel copy, the full test suite for this change, staging redeployment, and production verification were not performed. This save only rechecks Git and the snapshot.
+- Typecheck (`npx tsc --noEmit`): passed after each change set.
+- Lint: passed on the changed files at each commit.
+- Tests: `vip-print-pdf.test.ts` 15 passed; `customer-number.test.ts` 19 passed; customer detail panel and admin page tests 22 passed; storage test passed. Full suite and emulator integration tests: not performed.
+- Build: Vercel production build succeeded for both deploys. A local `npm run build` was not run.
+- Browser QA: not performed by this session. The print PDF and the Overview layout were not viewed after the last changes; no PDF renderer was available here.
+- Known failures: none from this session's checks.
 
 ## 8. Next Session Instructions
 
-- Start with `git status --short`, `git branch --show-current`, and `git rev-parse --short HEAD`.
-- For local setup, open `README.md`. For release status, open `docs/implementation/02-full-stack/README.md` and its staging QA records. Keep archived evidence, saved local data and staging records intact.
-- Wait for the owner to authorize a specific deployment or new implementation task. Do not run Git write commands.
+- Start with `git status --short`, `git branch --show-current` and `git rev-parse --short HEAD`.
+- Ask the owner for the result of the visual checks listed in section 6 before further layout changes.
+- Relevant files: `src/panels/admin/documents/vip-print-pdf.ts`, `src/panels/admin/components/customer-detail-panels.tsx`, `src/panels/admin/pages/customer-detail-page.tsx`.
+- Deploy method that worked: `git archive HEAD` into a scratchpad folder, copy `.vercel/project.json` for project `afhomes-platform`, run `vercel deploy --prod --yes` there. Do not deploy from a folder without `package.json` or without that link.
+- Do not commit, push or deploy without an explicit owner instruction.
 
 ## 9. Execution Recommendation
 
-- Phase: handoff saved. Local fixes are in `d8cfdef`.
-- Next mode: read-only review until the owner authorizes a task.
-- Model and effort: current model, low effort for review. Ultracode: off.
-- Start with the current Git status and evergreen guides. Consult the archived QA evidence if the next task depends on its results.
+- Phase: Vercel staging pilot, owner visual review.
+- Recommended next mode: wait for the owner's review results.
+- Recommended model: Sonnet 5.5.
+- Effort: medium for layout and print tweaks.
+- Ultracode: off.
+- Token optimization: read only the files named in section 8; no repo-wide scans.
+- Reason: the remaining work is small layout and print adjustments that depend on the owner's visual feedback.
 <!-- SESSION_SNAPSHOT_END -->

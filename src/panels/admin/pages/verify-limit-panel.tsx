@@ -62,10 +62,9 @@ function VerifyLimitForm({ current }: { current: VerifyLimit }) {
           required
           inputMode="numeric"
           value={tries}
-          maxLength={2}
           hint={`From ${VERIFY_MAX_SEARCHES_RANGE.min} to ${VERIFY_MAX_SEARCHES_RANGE.max}.`}
           error={showErrors && problem && problem.startsWith("Enter") ? problem : undefined}
-          onChange={(value) => setTries(value.replace(/\D/g, ""))}
+          onChange={setTries}
         />
         <SelectField
           label="Tries come back after"

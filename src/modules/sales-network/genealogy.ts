@@ -18,6 +18,9 @@ export function isEligibleReceivingManager(
   parent: OrgMember,
   accreditations: readonly AccreditationRecord[] = [],
 ): boolean {
+  // The member's own status governs first: a suspended, resigned or terminated
+  // manager is not an eligible parent even when the accreditation record is still active.
+  if (parent.status !== "active") return false;
   const records = accreditations.filter((record) => record.memberId === parent.id);
   if (records.length > 0) {
     const current = getCurrentAccreditationRecord(records);
@@ -25,7 +28,7 @@ export function isEligibleReceivingManager(
     // An expired accreditation does not make a receiving manager ineligible (doc 02 section 5.2, R3).
     return getSellerStanding(current, manilaToday()).state !== "blocked";
   }
-  return parent.status === "active" && parent.mockAccreditationEligible === true;
+  return parent.mockAccreditationEligible === true;
 }
 
 const VALID_EDGES: Record<Designation, Designation[]> = {

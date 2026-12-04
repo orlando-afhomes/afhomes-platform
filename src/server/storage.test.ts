@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { detectAvatarType, detectEvidenceType, mergeStaffProfile, staffAvatarFileOf } from "./storage";
+import { customerIdentityFileOf, detectAvatarType, detectEvidenceType, mergeStaffProfile, staffAvatarFileOf } from "./storage";
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=", "base64");
 
@@ -42,5 +42,15 @@ describe("staff avatar storage", () => {
     const merged = mergeStaffProfile({ firstName: "Ana", avatarUrl: "/api/v1/staff/s1/avatar/f1", avatarFile: meta }, { firstName: "Ana" }, null);
     expect(merged).toMatchObject({ firstName: "Ana", avatarUrl: null });
     expect(merged).not.toHaveProperty("avatarFile");
+  });
+});
+
+describe("customer identity file metadata", () => {
+  it("keeps the primary and extra cardholder images under separate keys", () => {
+    const meta = (fileId: string) => ({ fileId, storagePath: `customers/c1/identity/${fileId}.png`, fileName: `${fileId}.png`, size: 1, contentType: "image/png", uploadedAt: "", uploadedBy: "" });
+    const profile = { identityFile: meta("a"), supplementaryIdentityFile: meta("b") };
+    expect(customerIdentityFileOf(profile)?.fileId).toBe("a");
+    expect(customerIdentityFileOf(profile, "supplementary")?.fileId).toBe("b");
+    expect(customerIdentityFileOf({ identityFile: meta("a") }, "supplementary")).toBeNull();
   });
 });

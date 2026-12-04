@@ -37,6 +37,8 @@ export type CustomerImage = {
 
 /** Supplementary cardholder, allowed only when the selected VIP product permits one (Gold: product.supplementaryHolders > 0). */
 export type SupplementaryHolder = {
+  /** Optional courtesy title, same list as the primary holder. */
+  prefix?: string | null;
   firstName: string;
   middleName: string | null;
   noMiddleName?: boolean;

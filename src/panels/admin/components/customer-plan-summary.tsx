@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { ArrowLeftRight, Banknote, CalendarClock, CalendarDays, ChevronRight, Database, Pencil, Tag, TriangleAlert, Users } from "lucide-react";
+import { ArrowLeftRight, Banknote, CalendarClock, CalendarDays, Database, Pencil, Tag, TriangleAlert, Users } from "lucide-react";
 import { applicablePriceStatus, displayPriceFor } from "@/modules/vip/pricing";
 import type { PaymentScheme, TierColorKey, VipProduct, VipTierCode } from "@/modules/vip/types";
 import { formatPeso } from "@/shared/lib/money";
@@ -57,7 +57,7 @@ export function PlanCardImage({ code, colorKey, className, priority = false }: {
 const SCHEME_ICONS = { cash: Banknote, installment: CalendarClock, move: ArrowLeftRight };
 
 /** Price, key facts, and the Gold price-conflict note for a VIP card. */
-export function PlanFacts({ product, scheme, onPlanChange }: { product: VipProduct; scheme?: PaymentScheme; onPlanChange?: () => void }) {
+export function PlanFacts({ product, scheme }: { product: VipProduct; scheme?: PaymentScheme }) {
   const SchemeIcon = scheme ? SCHEME_ICONS[scheme.category] : null;
   return (
     <span className="tw:flex tw:flex-col tw:gap-2">
@@ -95,27 +95,13 @@ export function PlanFacts({ product, scheme, onPlanChange }: { product: VipProdu
         </span>
       </span>
       {scheme && SchemeIcon ? (
-        <span className="tw:flex tw:flex-col tw:gap-1">
-          <span className="tw:text-xs tw:text-muted-foreground">Payment plan</span>
-          <span className="tw:flex tw:items-center tw:gap-2 tw:rounded-lg tw:bg-muted tw:px-3 tw:py-2 tw:text-sm">
-          <span aria-hidden="true" className="tw:flex tw:text-muted-foreground">
+        <span className="tw:mt-1 tw:flex tw:items-center tw:gap-3 tw:rounded-xl tw:border tw:border-border tw:bg-muted/40 tw:p-3">
+          <span aria-hidden="true" className="tw:grid tw:size-9 tw:shrink-0 tw:place-items-center tw:rounded-lg tw:bg-primary/10 tw:text-primary">
             <SchemeIcon aria-hidden="true" className="tw:size-4" />
           </span>
-          <span className="tw:flex-1 tw:font-medium">{scheme.label}</span>
-          {onPlanChange ? (
-            <button
-              type="button"
-              onClick={onPlanChange}
-              aria-label="Change payment plan"
-              className="tw:flex tw:text-muted-foreground tw:transition-colors hover:tw:text-foreground"
-            >
-              <ChevronRight aria-hidden="true" className="tw:size-4" />
-            </button>
-          ) : (
-            <span className="tw:flex tw:text-muted-foreground">
-              <ChevronRight aria-hidden="true" className="tw:size-4" />
-            </span>
-          )}
+          <span className="tw:flex tw:min-w-0 tw:flex-col">
+            <span className="tw:text-xs tw:text-muted-foreground">Payment plan</span>
+            <span className="tw:text-sm tw:font-semibold tw:leading-tight tw:text-foreground tw:[overflow-wrap:anywhere]">{scheme.label}</span>
           </span>
         </span>
       ) : null}
@@ -134,7 +120,7 @@ export function PlanFacts({ product, scheme, onPlanChange }: { product: VipProdu
  * From 1024px it is a sticky panel beside the form; below that it is a compact
  * bar under the header with a Details sheet, so the form keeps the screen.
  */
-export function PlanSummary({ product, scheme, onChange, onPlanChange }: { product: VipProduct; scheme?: PaymentScheme; onChange: () => void; onPlanChange?: () => void }) {
+export function PlanSummary({ product, scheme, onChange }: { product: VipProduct; scheme?: PaymentScheme; onChange: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -145,7 +131,7 @@ export function PlanSummary({ product, scheme, onChange, onPlanChange }: { produ
             <h2 className="tw:text-base tw:font-semibold">{product.name}</h2>
             <span className="tw:inline-flex tw:self-start tw:rounded-full tw:bg-secondary tw:px-2 tw:py-0.5 tw:text-xs tw:font-medium tw:text-secondary-foreground">{product.tier} level</span>
           </div>
-          <PlanFacts product={product} scheme={scheme} onPlanChange={onPlanChange} />
+          <PlanFacts product={product} scheme={scheme} />
           <Button type="button" variant="outline" size="sm" onClick={onChange}>
             <Pencil aria-hidden="true" className="tw:size-3.5" />
             Change Card
@@ -176,7 +162,7 @@ export function PlanSummary({ product, scheme, onChange, onPlanChange }: { produ
             <DialogDescription><span className="tw:inline-flex tw:self-start tw:rounded-full tw:bg-secondary tw:px-2 tw:py-0.5 tw:text-xs tw:font-medium tw:text-secondary-foreground">{product.tier} level</span></DialogDescription>
           </DialogHeader>
           <PlanCardImage code={product.code} colorKey={product.tierColorKey} className="tw:mx-auto tw:w-3/4 tw:max-w-xs" />
-          <PlanFacts product={product} scheme={scheme} onPlanChange={onPlanChange} />
+          <PlanFacts product={product} scheme={scheme} />
           <Button
             type="button"
             variant="outline"

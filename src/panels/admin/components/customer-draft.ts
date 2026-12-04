@@ -1,11 +1,17 @@
 import type { AcquisitionChannel, Customer, CustomerDraftInput, SupplementaryHolder } from "@/modules/customers/types";
-import { citizenshipLabels } from "@/modules/customers/citizenship";
+import { CITIZENSHIPS, citizenshipLabels } from "@/modules/customers/citizenship";
 import { composeCustomerName } from "@/modules/customers/rules";
 import type { AddressValue, OfficeAddressValue } from "@/shared/forms/types";
 import { normalizePhilippineMobile } from "@/shared/utils/input-sanitizers";
 
 const EMPTY_ADDRESS: AddressValue = { street: "", province: "", city: "", barangay: "", postalCode: "" };
 const EMPTY_OFFICE: OfficeAddressValue = { street: "", municipality: "", province: "", postalCode: "" };
+
+/** Recovers the picker codes from the saved nationality text, e.g. "Filipino; American". Unknown text yields none and is kept as typed. */
+function citizenshipCodesFromLabels(text: string | null | undefined): string[] {
+  const codes = (text ?? "").split(";").map((part) => CITIZENSHIPS.find((entry) => entry.nationality.toLowerCase() === part.trim().toLowerCase())?.code);
+  return codes.every(Boolean) ? (codes as string[]) : [];
+}
 
 export type CustomerDraft = {
   firstName: string;
@@ -33,6 +39,7 @@ export type CustomerDraft = {
   officeAddress: OfficeAddressValue;
   vipPlan: string;
   secEnabled: boolean;
+  secPrefix: string;
   secFirstName: string;
   secMiddleName: string;
   secNoMiddleName: boolean;
@@ -47,6 +54,8 @@ export type CustomerDraft = {
   secGovernmentIdType: string;
   secGovernmentIdNumber: string;
   secCitizenship: string;
+  /** Country codes behind secCitizenship; the record stores only the printed text. */
+  secCitizenshipCodes: string[];
   secTinNumber: string;
   secLandline: string;
   secOccupation: string;
@@ -116,6 +125,7 @@ export function toDraft(customer?: Customer): CustomerDraft {
     officeAddress: customer?.officeAddress ? { ...customer.officeAddress } : { ...EMPTY_OFFICE },
     vipPlan: customer?.vipPlan ?? "",
     secEnabled: Boolean(holder),
+    secPrefix: holder?.prefix ?? "",
     secFirstName: holder?.firstName ?? "",
     secMiddleName: holder?.middleName ?? "",
     secNoMiddleName: holder?.noMiddleName ?? Boolean(holder && holder.firstName && !holder.middleName),
@@ -130,6 +140,7 @@ export function toDraft(customer?: Customer): CustomerDraft {
     secGovernmentIdType: holder?.governmentIdType ?? "",
     secGovernmentIdNumber: holder?.governmentIdNumber ?? "",
     secCitizenship: holder?.citizenship ?? "",
+    secCitizenshipCodes: citizenshipCodesFromLabels(holder?.citizenship),
     secTinNumber: holder?.tinNumber ?? "",
     secLandline: holder?.landline ?? "",
     secOccupation: holder?.occupation ?? "",
@@ -156,6 +167,7 @@ export function toDraft(customer?: Customer): CustomerDraft {
 
 export function toInput(draft: CustomerDraft, { saveAsDraft = false } = {}): CustomerDraftInput {
   const secondaryProfile = {
+    prefix: draft.secPrefix || null,
     firstName: draft.secFirstName.trim(),
     middleName: draft.secNoMiddleName ? null : draft.secMiddleName.trim() || null,
     noMiddleName: draft.secNoMiddleName,
@@ -177,7 +189,8 @@ export function toInput(draft: CustomerDraft, { saveAsDraft = false } = {}): Cus
     employedPosition: draft.secEmployedPosition.trim() || null,
     officeAddress: draft.secOfficeAddress,
   };
-  const secondaryProfileStarted = Object.values(secondaryProfile).some((value) =>
+  // A prefix alone never starts a holder profile.
+  const secondaryProfileStarted = Object.values({ ...secondaryProfile, prefix: null }).some((value) =>
     value && (typeof value !== "object" || Object.values(value).some(Boolean)),
   );
   // Built as an unannotated literal so the full holder profile flows through

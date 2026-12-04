@@ -19,11 +19,12 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     const form = await request.formData();
     const file = form.get("file");
     if (!(file instanceof File)) throw new ApiError(422, "file_required", "Attach an image file.");
+    const holder = form.get("holder") === "supplementary" ? "supplementary" : "primary";
     const bytes = Buffer.from(await file.arrayBuffer());
     const hash = createHash("sha256").update(bytes).digest("hex");
-    const result = await runIdempotent({ userId: actor.userId, operation: `POST /customers/${id}/id-image`, key, body: hash }, async () => ({
+    const result = await runIdempotent({ userId: actor.userId, operation: `POST /customers/${id}/id-image/${holder}`, key, body: hash }, async () => ({
       status: 201,
-      body: await uploadCustomerIdImage(actor, id, bytes, file.name),
+      body: await uploadCustomerIdImage(actor, id, bytes, file.name, holder),
     }));
     return NextResponse.json(result.body, { status: result.status, headers: result.replayed ? { "Idempotent-Replay": "true" } : undefined });
   } catch (error) {

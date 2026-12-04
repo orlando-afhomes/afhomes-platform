@@ -57,6 +57,32 @@ function pageWriter(fonts: PDFFont[]) {
         left += run.font.widthOfTextAtSize(run.text, fitted);
       }
     },
+    /**
+     * An email that would print below 6pt on one line is split before the "@" onto two lines of the same size
+     * (the template's email cells are tall enough for both); `bottom` is the baseline of the second line.
+     */
+    putEmail(page: PDFPage, x: number, bottom: number, width: number, value: string | null | undefined, label: string, size = 8) {
+      const text = (value ?? "").replace(/\s+/g, "").trim();
+      const at = text.lastIndexOf("@");
+      if (at <= 0 || size * width / Math.max(widthOf(text, size, label), width) >= 6) return this.put(page, x, bottom, width, text, label, size);
+      const lines = [text.slice(0, at), text.slice(at)];
+      const widest = Math.max(...lines.map((line) => widthOf(line, size, label)));
+      const fitted = Math.min(size, size * width / widest);
+      if (fitted < 6) throw new Error(`${label} is too long for its space on the form. Review the source record before printing.`);
+      this.put(page, x, bottom - fitted - 1, width, lines[0], label, fitted);
+      this.put(page, x, bottom, width, lines[1], label, fitted);
+    },
+    /**
+     * Prints a value centered on `center`, for printed names under a signature line. `knockout` first blanks the
+     * template's own line behind the name, so a dashed cut line does not strike through the letters.
+     */
+    putCentered(page: PDFPage, center: number, bottom: number, width: number, value: string | null | undefined, label: string, size = 8, knockout = false) {
+      const text = (value ?? "").replace(/\s+/g, " ").trim();
+      const fitted = Math.min(size, size * width / Math.max(widthOf(text, size, label), width));
+      const textWidth = widthOf(text, fitted, label);
+      if (knockout && text) this.cover(page, center - textWidth / 2 - 3, bottom - fitted - 0.5, textWidth + 6, fitted + 4);
+      this.put(page, center - textWidth / 2, bottom, width, text, label, fitted);
+    },
     cover(page: PDFPage, x: number, top: number, width: number, height: number) {
       page.drawRectangle({ x, y: page.getHeight() - top - height, width, height, color: white });
     },
@@ -83,7 +109,12 @@ function ageAt(birthday: string | null | undefined, date: string): string {
 function fillApplication(writer: Writer, pages: PDFPage[], input: Extract<PrintDocumentInput, { kind: "application" }>) {
   const { customer, tierCode, contacts, date } = input;
   const page = pages[0];
-  const fillHolder = (holder: PrintCustomer | NonNullable<PrintCustomer["supplementaryHolder"]>, offset: number) => {
+  // The Secondary table is not a straight copy of the Primary one: its rows below the address are about 3.5pt
+  // lower, its last row is taller, and its TIN column starts further right. `shift` carries those differences.
+  const fillHolder = (holder: PrintCustomer | NonNullable<PrintCustomer["supplementaryHolder"]>, offset: number, secondary: boolean) => {
+    const shift = secondary ? 3.5 : 0;
+    const lastRow = secondary ? 515.5 : 296.2;
+    const lastSize = secondary ? 8 : 7;
     const put = (x: number, y: number, width: number, text: string | null | undefined, label: string) => writer.put(page, x, y + offset, width, text, label);
     put(24, 136, 556, printHolderName(holder, true), "Cardholder name");
     const demography = [
@@ -94,25 +125,28 @@ function fillApplication(writer: Writer, pages: PDFPage[], input: Extract<PrintD
     writer.wrap(printHomeAddress(holder), 555, 2, "Permanent address").forEach((line, index) => put(24, index ? 216 : 190, 555, line, "Permanent address"));
     for (const [x, width, text, label] of [
       [24, 198, holder.landline, "Landline"], [231, 86, holder.mobileNumber, "Mobile number"],
-      [327, 118, holder.email, "Email"], [454, 131, holder.tinNumber, "TIN"],
-    ] as const) put(x, 246, width, text, label);
-    put(24, 274, 198, holder.occupation, "Occupation or business");
+    ] as const) put(x, 246 + shift, width, text, label);
+    put(secondary ? 459 : 454, 246 + shift, secondary ? 125 : 131, holder.tinNumber, "TIN");
+    writer.putEmail(page, 327, 246 + offset + shift, secondary ? 126 : 118, holder.email, "Email");
+    put(24, 274 + shift, 198, holder.occupation, "Occupation or business");
     const office = holder.officeAddress;
-    put(232, 274, 352, office ? [office.street, office.municipality, office.province, office.postalCode].filter(Boolean).join(", ") : "", "Office address");
-    put(24, 299, 198, holder.businessIndustry, "Business industry");
-    put(232, 299, 352, holder.employedPosition, "Position");
+    put(232, 274 + shift, 352, office ? [office.street, office.municipality, office.province, office.postalCode].filter(Boolean).join(", ") : "", "Office address");
+    // The last row of the Primary table is short, so its values sit tight under the label; the cell has no more room.
+    writer.put(page, 24, lastRow, 198, holder.businessIndustry, "Business industry", lastSize);
+    writer.put(page, 232, lastRow, 352, holder.employedPosition, "Position", lastSize);
   };
-  fillHolder(customer, 0);
+  fillHolder(customer, 0, false);
   const secondary = tierCode === "G1" ? customer.supplementaryHolder : null;
-  if (secondary) fillHolder(secondary, 212);
+  if (secondary) fillHolder(secondary, 212, true);
   const marker = tierCode === "B1" ? 242 : tierCode === "S1" ? 361 : 499;
   writer.put(page, marker, 549, 7, "x", "Tier", 7);
   writer.put(page, 24, 576, 198, input.schemeLabel, "Payment terms");
   writer.put(page, 232, 576, 211, money(input.priceCentavos), "Card price");
   writer.put(page, 24, 621, 105, contacts.manager, "Sales manager");
-  writer.put(page, 134, 612, 185, contacts.referrer, "VIP recommender");
+  // The recommender sits on the label line, right of "VIP RECOMMENDER"; the cell has no room below it.
+  writer.put(page, 209, 603, 111, contacts.referrer, "VIP recommender");
   writer.put(page, 327, 621, 118, contacts.referrerPhone, "Recommender phone");
-  writer.put(page, 454, 621, 133, contacts.referrerEmail, "Recommender email");
+  writer.putEmail(page, 454, 621, 133, contacts.referrerEmail, "Recommender email");
   const marks: Partial<Record<NonNullable<PrintCustomer["acquisitionChannel"]>, [number, number]>> = {
     CMP: [33, 653], Corporate: [153, 653], "Public Servant": [273, 653], "FB Ads": [447, 662],
     DRP: [33, 672], "Walk-In": [153, 672], Referral: [273, 672],
@@ -121,9 +155,10 @@ function fillApplication(writer: Writer, pages: PDFPage[], input: Extract<PrintD
   const mark = channel ? marks[channel] : null;
   if (mark) writer.put(page, ...mark, 8, "x", "Acquisition channel");
   if (channel === "GDP") writer.put(page, 454, 576, 130, "Channel: GDP", "Acquisition channel");
-  for (const [signaturePage, baseline] of [[page, 769], [pages[1], 611]] as const) {
-    writer.put(signaturePage, 73, baseline, 220, printHolderName(customer), "Primary printed name");
-    if (secondary) writer.put(signaturePage, 340, baseline, 220, printHolderName(secondary), "Supplementary printed name");
+  // Printed names are centered in the template's signature boxes (above the signature line on page 2).
+  for (const [signaturePage, baseline, size, primaryCenter, secondaryCenter, knockout] of [[page, 745, 8, 160, 449, false], [pages[1], 638, 8, 154, 444, false]] as const) {
+    writer.putCentered(signaturePage, primaryCenter, baseline, 240, printHolderName(customer), "Primary printed name", size, knockout);
+    if (secondary) writer.putCentered(signaturePage, secondaryCenter, baseline, 240, printHolderName(secondary), "Supplementary printed name", size, knockout);
   }
 }
 

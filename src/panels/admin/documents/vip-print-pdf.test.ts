@@ -2,7 +2,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, decodePDFRawStream } from "pdf-lib";
 import type { PrintContract, PrintCustomer, TemplateKey } from "@/modules/contracts/print-data";
 import type { Payment } from "@/modules/finance/types";
 import { renderVipDocument } from "./vip-print-pdf";
@@ -59,10 +59,31 @@ async function checkPdf(result: Awaited<ReturnType<typeof renderVipDocument>>, p
   if (process.env.AFHOMES_PDF_QA_DIR) await writeFile(resolve(process.env.AFHOMES_PDF_QA_DIR, `${result.label}.pdf`), result.bytes);
 }
 
+describe("form templates", () => {
+  it.each(["application", "reservation-bronze", "reservation-silver", "reservation-gold", "grant-bronze", "grant-silver", "grant-gold"] as const)(
+    "%s carries no SAMPLE banner or sample note on any page", async (key) => {
+      const pdf = await PDFDocument.load(await sources.template(key));
+      for (const page of pdf.getPages()) {
+        const contents = page.node.Contents()!;
+        const refs = "asArray" in contents ? contents.asArray() : [contents];
+        const text = refs.map((ref) => Buffer.from(decodePDFRawStream(pdf.context.lookup(ref) as never).decode()).toString("latin1")).join(" ");
+        expect(text).not.toMatch(/NOT FOR SIGNING|this sample/i);
+      }
+    });
+});
+
 describe("fixed-layout VIP print samples", () => {
   it("fills two application pages with separate Gold cardholder fields", async () => {
     await checkPdf(await renderVipDocument({
       kind: "application", customer, tierCode: "G1", schemeLabel: "Four-Month Installment", priceCentavos: 39_000_000, contacts: {}, date,
+    }, sources), 2, 936);
+  });
+
+  it("splits a long recommender or holder email onto two lines instead of refusing to print", async () => {
+    const longEmail = "qaee-ost-oscar-referrer-account@afhomes-staging-domain.example";
+    await checkPdf(await renderVipDocument({
+      kind: "application", customer: { ...customer, email: longEmail }, tierCode: "G1", schemeLabel: "Spot Cash", priceCentavos: 31_200_000,
+      contacts: { referrerEmail: longEmail }, date,
     }, sources), 2, 936);
   });
 

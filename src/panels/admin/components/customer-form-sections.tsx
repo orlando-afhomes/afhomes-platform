@@ -18,7 +18,7 @@ import { OfficeAddressFields } from "@/shared/forms/modern/structured-fields";
 import { Button } from "@/shared/ui/button";
 import { Switch } from "@/shared/ui/switch";
 import { FormGrid } from "@/shared/components/modern/form-layout";
-import { cleanBusinessInput, cleanBusinessLiveInput, cleanOccupationInput, cleanOccupationLiveInput, cleanTitleInput, MAX_BUSINESS_TEXT, MAX_LANDLINE_DIGITS } from "@/shared/utils/input-sanitizers";
+import { cleanBusinessInput, cleanBusinessLiveInput, cleanOccupationInput, cleanOccupationLiveInput, MAX_BUSINESS_TEXT, MAX_LANDLINE_DIGITS } from "@/shared/utils/input-sanitizers";
 import { Card } from "@/shared/ui/card";
 import type { CustomerDraft, CustomerErrors, SetDraft } from "./customer-draft";
 
@@ -117,7 +117,7 @@ export function IdentitySection({ draft, set, errors }: SectionProps) {
         />
         <SuffixField value={draft.suffix} onChange={(value) => set("suffix", value)} />
         <div onBlur={() => markTouched("citizenship")}>
-          <CitizenshipField draft={draft} set={set} error={errors.citizenship ?? localError("citizenship", draft.citizenship)} />
+          <CitizenshipField codes={draft.citizenshipCodes} onChange={(codes, text) => { set("citizenshipCodes", codes); set("citizenship", text); }} error={errors.citizenship ?? localError("citizenship", draft.citizenship)} />
         </div>
         <div onBlur={() => markTouched("dateOfBirth")}>
           <StandardDateField
@@ -137,20 +137,18 @@ export function IdentitySection({ draft, set, errors }: SectionProps) {
 }
 
 /** Searchable citizenship picker: one citizenship, or several when dual/multiple is on (owner instruction 2026-11-20). */
-function CitizenshipField({ draft, set, error }: { draft: CustomerDraft; set: SetDraft; error?: string }) {
-  const codes = draft.citizenshipCodes;
+function CitizenshipField({ label = "Citizenship", codes, onChange, error }: { label?: string; codes: string[]; onChange: (codes: string[], text: string) => void; error?: string }) {
   const [multi, setMulti] = useState(codes.length > 1);
   const apply = (next: string[]) => {
     const cleaned = [...new Set(next.filter(Boolean))];
-    set("citizenshipCodes", cleaned);
-    set("citizenship", citizenshipLabels(cleaned));
+    onChange(cleaned, citizenshipLabels(cleaned));
   };
   const unused = CITIZENSHIP_OPTIONS.filter((option) => !codes.includes(option.value));
 
   return (
     <div className="tw:flex tw:flex-col tw:gap-3">
       <SelectField
-        label="Citizenship"
+        label={label}
         value={codes[0]}
         options={CITIZENSHIP_OPTIONS}
         onChange={(value) => apply([value, ...codes.slice(1)])}
@@ -357,6 +355,7 @@ export function SecondaryHolderSection({ draft, set, errors, newApplication, idP
     <>
       <SectionBlock title="Personal Details (Extra Cardholder)" description="Name, gender, civil status, and birth date of the secondary card holder as shown on their government ID." icon={<UserRound className="tw:size-4" />}>
         <FormGrid>
+          <SelectField label="Prefix (Extra cardholder)" value={draft.secPrefix || undefined} options={PREFIX_OPTIONS} onChange={(value) => set("secPrefix", value)} allowClear clearLabel="No prefix" placeholder="Search prefix" hint="Optional." />
           <PersonNameField
             label="First name (Extra cardholder)"
             value={draft.secFirstName}
@@ -373,18 +372,14 @@ export function SecondaryHolderSection({ draft, set, errors, newApplication, idP
             error={localSecondaryError("lastName", draft.secLastName)}
           />
           <SuffixField value={draft.secSuffix} onChange={(value) => set("secSuffix", value)} />
-          <TextField
-            label="Citizenship (Extra cardholder)"
-            value={draft.secCitizenship}
-            onChange={(value) => set("secCitizenship", cleanTitleInput(value))}
-            onBlur={() => {
-              markTouched("citizenship");
-              set("secCitizenship", cleanTitleInput(draft.secCitizenship));
-            }}
-            maxLength={80}
-            autoComplete="off"
-            error={localSecondaryError("citizenship", draft.secCitizenship)}
-          />
+          <div onBlur={() => markTouched("citizenship")}>
+            <CitizenshipField
+              label="Citizenship (Extra cardholder)"
+              codes={draft.secCitizenshipCodes}
+              onChange={(codes, text) => { set("secCitizenshipCodes", codes); set("secCitizenship", text); }}
+              error={localSecondaryError("citizenship", draft.secCitizenship)}
+            />
+          </div>
           <div onBlur={() => markTouched("dateOfBirth")}>
             <StandardDateField
               label="Date of birth (Extra cardholder)"
@@ -658,7 +653,11 @@ export function AttributionSection({ draft, set, errors, members, existing, pend
           label="Customer ID assignment"
           value={customerIdMode}
           options={CUSTOMER_ID_MODE_OPTIONS}
-          onChange={(value) => set("customerIdMode", value)}
+          onChange={(value) => {
+            set("customerIdMode", value);
+            // A manual ID starts with the current year (Philippine time); only the number is left to type.
+            if (value === "manual" && !draft.customerNumber) set("customerNumber", `${currentManilaYear()}-`);
+          }}
           hint="Automatic IDs are assigned on submission. Manual IDs must match the official format."
         />
         {customerIdMode === "auto" ? (
@@ -668,7 +667,7 @@ export function AttributionSection({ draft, set, errors, members, existing, pend
             id="customer-id"
             label="Customer ID"
             value={draft.customerNumber}
-            onChange={(value) => set("customerNumber", value.replace(/[^0-9-]/g, ""))}
+            onChange={(value) => set("customerNumber", value.replace(/[^0-9-]/g, "").slice(0, 9))}
             error={errors.customerNumber}
             hint="Format YYYY-NNNN, for example 2026-0001."
           />

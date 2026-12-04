@@ -25,7 +25,7 @@ import {
 } from "@/server/repositories/records";
 import { loadPaymentSchemes, loadProducts } from "@/server/repositories/catalog";
 import { loadAccreditations } from "@/server/repositories/sales-network";
-import { attachCustomerIdentityImage, customerIdentityFileOf, deleteCustomerIdentityFile, downloadCustomerIdentityImage } from "@/server/storage";
+import { type IdentityHolder, attachCustomerIdentityImage, customerIdentityFileOf, deleteCustomerIdentityFile, downloadCustomerIdentityImage } from "@/server/storage";
 import { conflict, invalid, newId, notFound, nowIso, today, transact } from "@/server/services/common";
 import { normalizePhilippineMobile } from "@/shared/utils/input-sanitizers";
 import type { OrgMember } from "@/modules/organization/types";
@@ -39,11 +39,17 @@ function failValidation(errors: Record<string, string | undefined>): never {
 
 /** The client never receives the private storage path; it receives an authenticated file URL instead. */
 export function clientCustomer(customer: Customer): Customer {
-  const file = customerIdentityFileOf(customer as unknown as Record<string, unknown>);
-  const { identityFile: _file, ...rest } = customer as Customer & { identityFile?: unknown };
+  const record = customer as unknown as Record<string, unknown>;
+  const file = customerIdentityFileOf(record);
+  const extraFile = customerIdentityFileOf(record, "supplementary");
+  const { identityFile: _file, supplementaryIdentityFile: _extra, ...rest } = customer as Customer & { identityFile?: unknown; supplementaryIdentityFile?: unknown };
   void _file;
-  if (!file) return rest as Customer;
-  return { ...rest, governmentIdImage: { fileName: file.fileName, dataUrl: `/api/v1/customers/${customer.id}/id-image/${file.fileId}` } } as Customer;
+  void _extra;
+  const url = (holder: string, meta: { fileId: string; fileName: string }) => ({ fileName: meta.fileName, dataUrl: `/api/v1/customers/${customer.id}/id-image/${meta.fileId}${holder === "supplementary" ? "?holder=supplementary" : ""}` });
+  const out = { ...rest } as Customer;
+  if (file) out.governmentIdImage = url("primary", file);
+  if (extraFile && out.supplementaryHolder) out.supplementaryHolder = { ...out.supplementaryHolder, governmentIdImage: url("supplementary", extraFile) };
+  return out;
 }
 
 /** Full record for the owner and office roles, a restricted projection for downline views (doc 04 section 11). */
@@ -395,13 +401,13 @@ async function assertCanSeeCustomer(actor: Actor, id: string): Promise<Customer>
   return ownRecord(actor, id);
 }
 
-export async function uploadCustomerIdImage(actor: Actor, id: string, bytes: Buffer, originalName: string | null) {
+export async function uploadCustomerIdImage(actor: Actor, id: string, bytes: Buffer, originalName: string | null, holder: IdentityHolder = "primary") {
   const customer = await assertCanSeeCustomer(actor, id);
   if (!hasOperationPermission(actor.identity, "customers.draft") && !canManage(actor)) throw new ApiError(403, "forbidden", "This account cannot change the customer image.");
-  return attachCustomerIdentityImage(actor, id, customer as unknown as Record<string, unknown>, bytes, originalName);
+  return attachCustomerIdentityImage(actor, id, customer as unknown as Record<string, unknown>, bytes, originalName, holder);
 }
 
-export async function downloadCustomerIdImage(actor: Actor, id: string, fileId: string) {
+export async function downloadCustomerIdImage(actor: Actor, id: string, fileId: string, holder: IdentityHolder = "primary") {
   const customer = await assertCanSeeCustomer(actor, id);
-  return downloadCustomerIdentityImage(id, customer as unknown as Record<string, unknown>, fileId);
+  return downloadCustomerIdentityImage(id, customer as unknown as Record<string, unknown>, fileId, holder);
 }

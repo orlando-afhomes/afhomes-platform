@@ -9,7 +9,8 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
   try {
     const actor = await requireActor(request.cookies.get(SESSION_COOKIE)?.value);
     const { id, fileId } = await context.params;
-    const { bytes, meta } = await downloadCustomerIdImage(actor, id, fileId);
+    const holder = request.nextUrl.searchParams.get("holder") === "supplementary" ? "supplementary" : "primary";
+    const { bytes, meta } = await downloadCustomerIdImage(actor, id, fileId, holder);
     return new NextResponse(new Uint8Array(bytes), {
       headers: {
         "Content-Type": meta.contentType,

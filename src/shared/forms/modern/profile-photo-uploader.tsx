@@ -107,6 +107,7 @@ export function ProfilePhotoUploader({
             <TakePictureButton
               onCapture={onSelect}
               facingMode={document ? "environment" : "user"}
+              variant="outline"
               className="tw:min-h-11 tw:sm:min-h-8"
             />
           ) : null}

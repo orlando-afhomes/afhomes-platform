@@ -355,6 +355,7 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
         ? {}
         : {
             secEnabled: false,
+            secPrefix: "",
             secFirstName: "",
             secMiddleName: "",
             secNoMiddleName: false,
@@ -369,6 +370,7 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
             secGovernmentIdType: "",
             secGovernmentIdNumber: "",
             secCitizenship: "",
+            secCitizenshipCodes: [],
             secTinNumber: "",
             secLandline: "",
             secOccupation: "",
@@ -656,7 +658,7 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
   if (!canDraft) return <InfoNote title="View Only">This account cannot create or edit customers.</InfoNote>;
   return (
     <div ref={rootRef} className={cn("customer-application tw:scroll-mt-20 tw:gap-6", step > STEP_CARD ? "tw:grid tw:grid-cols-1 tw:lg:grid-cols-[20rem_minmax(0,1fr)] tw:lg:items-start" : "tw:flex tw:flex-col")}>
-      {step > STEP_CARD && product ? <PlanSummary product={product} scheme={scheme} onChange={() => setStep(STEP_CARD)} onPlanChange={() => setStep(STEP_PLAN)} /> : null}
+      {step > STEP_CARD && product ? <PlanSummary product={product} scheme={scheme} onChange={() => setStep(STEP_CARD)} /> : null}
       <div className="customer-application__main tw:flex tw:min-w-0 tw:flex-col tw:gap-5">
       {step > STEP_CARD ? (
         <>
@@ -705,17 +707,19 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
           </SectionBlock>
           <SectionBlock title="Contract Terms" icon={<FileText className="tw:size-4" />}>
             <FieldShell ids={classificationIds} label="Contract type" required error={errors.contractClassification} labelFor={false}>
-              <PaymentOptionGrid label="Contract type" value={(draft.contractClassification || "S") as "S" | "N"} onChange={(value: "S" | "N") => set("contractClassification", value)} options={CLASSIFICATION_OPTIONS.filter((option) => option.value === "S").map((option) => ({ value: option.value, label: option.label, icon: option.icon }))} columns="two" describedBy={describedBy(classificationIds, errors.contractClassification)} invalid={Boolean(errors.contractClassification)} />
-              <details className="tw:group tw:mt-3" open={draft.contractClassification === "N"}>
-                <summary className="tw:flex tw:w-fit tw:cursor-pointer tw:list-none tw:items-center tw:gap-2 tw:rounded-full tw:border tw:border-dashed tw:border-border tw:bg-muted/40 tw:py-1.5 tw:pr-3 tw:pl-2 tw:text-sm tw:font-medium tw:text-foreground tw:transition-colors tw:hover:border-primary/50 tw:hover:bg-primary/5 tw:focus-visible:outline-none tw:focus-visible:ring-2 tw:focus-visible:ring-ring tw:[&::-webkit-details-marker]:hidden">
-                  <span className="tw:grid tw:size-5 tw:place-items-center tw:rounded-full tw:bg-primary/10 tw:text-primary"><Plus className="tw:size-3.5 tw:transition-transform tw:group-open:rotate-45" aria-hidden="true" /></span>
+              <div className="tw:grid tw:grid-cols-1 tw:items-start tw:gap-3 tw:sm:grid-cols-2">
+              <PaymentOptionGrid label="Contract type" value={(draft.contractClassification || "S") as "S" | "N"} onChange={(value: "S" | "N") => set("contractClassification", value)} options={CLASSIFICATION_OPTIONS.filter((option) => option.value === "S").map((option) => ({ value: option.value, label: option.label, icon: option.icon }))} columns="two" className="tw:sm:grid-cols-1" describedBy={describedBy(classificationIds, errors.contractClassification)} invalid={Boolean(errors.contractClassification)} />
+              <details className="tw:group" open={draft.contractClassification === "N"}>
+                <summary className="tw:flex tw:min-h-[4.75rem] tw:w-full tw:cursor-pointer tw:list-none tw:items-center tw:gap-3 tw:rounded-xl tw:border-2 tw:border-dashed tw:border-border tw:bg-muted/30 tw:p-4 tw:text-sm tw:font-medium tw:text-foreground tw:transition-colors tw:hover:border-primary/50 tw:hover:bg-primary/5 tw:focus-visible:outline-none tw:focus-visible:ring-2 tw:focus-visible:ring-ring tw:[&::-webkit-details-marker]:hidden">
+                  <span className="tw:grid tw:size-9 tw:shrink-0 tw:place-items-center tw:rounded-lg tw:bg-primary/10 tw:text-primary"><Plus className="tw:size-4 tw:transition-transform tw:group-open:rotate-45" aria-hidden="true" /></span>
                   <span className="tw:group-open:hidden">More contract options</span>
                   <span className="tw:hidden tw:group-open:inline">Hide contract options</span>
                 </summary>
-                <div className="tw:mt-3 tw:rounded-xl tw:border tw:border-dashed tw:border-border tw:bg-muted/20 tw:p-3">
-                  <PaymentOptionGrid label="Additional contract terms" value={(draft.contractClassification === "N" ? "N" : undefined)} onChange={() => set("contractClassification", "N")} options={CLASSIFICATION_OPTIONS.filter((option) => option.value === "N").map((option) => ({ value: option.value, label: option.label, icon: option.icon }))} columns="two" />
+                <div className="tw:mt-3">
+                  <PaymentOptionGrid label="Additional contract terms" value={(draft.contractClassification === "N" ? "N" : undefined)} onChange={() => set("contractClassification", "N")} options={CLASSIFICATION_OPTIONS.filter((option) => option.value === "N").map((option) => ({ value: option.value, label: option.label, icon: option.icon }))} columns="two" className="tw:sm:grid-cols-1" />
                 </div>
               </details>
+              </div>
             </FieldShell>
             {asksNonStandard && standardSchedule ? (
               <NonStandardTermsFields value={nonStandardText} onChange={setNonStandardText} standard={standardSchedule} reservationCentavos={reservationCentavos ?? 0} errors={{ price: errors.nonStandardPrice, months: errors.nonStandardMonths, reason: errors.nonStandardReason }} />

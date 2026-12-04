@@ -259,10 +259,11 @@ function VipPrintSession({ title, variant = "info", input, archiveKey, allowSign
                 </div>
               )
             ) : null}
+            {/* Each action has its own color: New Copy green, Open PDF blue, Download orange. */}
             <DialogFooter>
               {input && archiveKey ? <Button variant="default" onClick={generate} disabled={busy}>New Copy</Button> : null}
               <a data-action-variant="info" className={buttonVariants({ variant: "info" })} href={url} target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" />Open PDF to print</a>
-              <a data-action-variant="cyan" className={buttonVariants({ variant: "cyan" })} href={url} download={`afhomes-${copy.label}.pdf`}><Download aria-hidden="true" />Download PDF</a>
+              <a data-action-variant="orange" className={buttonVariants({ variant: "orange" })} href={url} download={`afhomes-${copy.label}.pdf`}><Download aria-hidden="true" />Download PDF</a>
             </DialogFooter>
           </>
         )}</PrintPreview> : null}

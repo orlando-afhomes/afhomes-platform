@@ -127,8 +127,12 @@ export const MAX_CUSTOMER_ID_BYTES = 5 * 1024 * 1024;
 /** Server-only metadata for the private government ID image. The client sees an authenticated URL, never the path. */
 export type CustomerIdentityFile = { fileId: string; storagePath: string; fileName: string; size: number; contentType: string; uploadedAt: string; uploadedBy: string; storageProvider?: "supabase" };
 
-export function customerIdentityFileOf(profile: Record<string, unknown> | null | undefined): CustomerIdentityFile | null {
-  const file = profile?.identityFile as Partial<CustomerIdentityFile> | undefined;
+/** Which cardholder an ID image belongs to; each has its own metadata key on the customer profile. */
+export type IdentityHolder = "primary" | "supplementary";
+export const IDENTITY_FILE_KEY = { primary: "identityFile", supplementary: "supplementaryIdentityFile" } as const;
+
+export function customerIdentityFileOf(profile: Record<string, unknown> | null | undefined, holder: IdentityHolder = "primary"): CustomerIdentityFile | null {
+  const file = profile?.[IDENTITY_FILE_KEY[holder]] as Partial<CustomerIdentityFile> | undefined;
   if (!file || typeof file.fileId !== "string" || typeof file.storagePath !== "string") return null;
   return {
     fileId: file.fileId,
@@ -153,15 +157,15 @@ async function deleteCustomerIdentityObject(meta: CustomerIdentityFile) {
  * Stores the customer's government ID image in the private bucket and records only its metadata on the
  * customer in the same transaction as the audit entry. The caller has already checked record access.
  */
-export async function attachCustomerIdentityImage(actor: Actor, customerId: string, profile: Record<string, unknown> | null, bytes: Buffer, originalName: string | null) {
+export async function attachCustomerIdentityImage(actor: Actor, customerId: string, profile: Record<string, unknown> | null, bytes: Buffer, originalName: string | null, holder: IdentityHolder = "primary") {
   if (bytes.length === 0) throw invalid("The file is empty.");
   if (bytes.length > MAX_CUSTOMER_ID_BYTES) throw new ApiError(413, "file_too_large", "Attach an image of 5 MB or less.");
   const detected = detectEvidenceType(bytes);
   if (!detected || !(detected in IMAGE_EXTENSIONS)) throw invalid("Attach a JPEG or PNG image.");
   const contentType = detected as keyof typeof IMAGE_EXTENSIONS;
-  const previous = customerIdentityFileOf(profile);
+  const previous = customerIdentityFileOf(profile, holder);
   const fileId = randomUUID();
-  const storagePath = `customers/${customerId}/identity/${fileId}.${IMAGE_EXTENSIONS[contentType]}`;
+  const storagePath = `customers/${customerId}/${holder === "primary" ? "identity" : "identity-supplementary"}/${fileId}.${IMAGE_EXTENSIONS[contentType]}`;
   const useSupabase = usesSupabaseIdentityStorage();
   const meta: CustomerIdentityFile = {
     fileId,
@@ -182,7 +186,7 @@ export async function attachCustomerIdentityImage(actor: Actor, customerId: stri
     await transact(actor, {
       variableDefinitions: "$id: UUID!, $profile: Any!",
       fields: "customer: customer_update(id: $id, data: { profile: $profile })",
-      variables: { id: customerId, profile: { ...(profile ?? {}), identityFile: meta } },
+      variables: { id: customerId, profile: { ...(profile ?? {}), [IDENTITY_FILE_KEY[holder]]: meta } },
       audit: [{ action: BUSINESS_AUDIT_ACTIONS.CUSTOMER_ID_IMAGE_UPLOADED, entityType: "customer", entityId: customerId, details: { module: "customers", newValue: contentType } }],
     });
   } catch (error) {
@@ -194,8 +198,8 @@ export async function attachCustomerIdentityImage(actor: Actor, customerId: stri
 }
 
 /** Reads the private ID image after the route checked that the actor may see the customer. */
-export async function downloadCustomerIdentityImage(customerId: string, profile: Record<string, unknown> | null, fileId: string): Promise<{ bytes: Buffer; meta: CustomerIdentityFile }> {
-  const meta = customerIdentityFileOf(profile);
+export async function downloadCustomerIdentityImage(customerId: string, profile: Record<string, unknown> | null, fileId: string, holder: IdentityHolder = "primary"): Promise<{ bytes: Buffer; meta: CustomerIdentityFile }> {
+  const meta = customerIdentityFileOf(profile, holder);
   if (!meta || meta.fileId !== fileId) throw notFound("Identity image");
   if (meta.storageProvider === "supabase") {
     const bytes = await supabaseCustomerIdFile(meta.storagePath).download();
@@ -212,9 +216,10 @@ export async function downloadCustomerIdentityImage(customerId: string, profile:
 
 /** Best effort cleanup when a draft that never had a file is discarded; an unreferenced object is harmless. */
 export async function deleteCustomerIdentityFile(profile: Record<string, unknown> | null): Promise<void> {
-  const meta = customerIdentityFileOf(profile);
-  if (!meta) return;
-  await deleteCustomerIdentityObject(meta).catch(() => undefined);
+  for (const holder of ["primary", "supplementary"] as const) {
+    const meta = customerIdentityFileOf(profile, holder);
+    if (meta) await deleteCustomerIdentityObject(meta).catch(() => undefined);
+  }
 }
 
 // ---------------------------------------------------------------- staff avatars

@@ -70,22 +70,35 @@ async function withFieldErrors<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
-/** Splits a data-URL image out of the JSON body; it is uploaded to the private file endpoint after the save. */
-function splitCustomerImages(input: CustomerDraftInput): { body: CustomerDraftInput; idImage?: { dataUrl: string; fileName: string } } {
-  const supplementary = input.supplementaryHolder?.governmentIdImage;
-  if (supplementary?.dataUrl?.startsWith("data:")) throw new Error("The extra cardholder's ID image is not connected to the real backend yet. Remove the image to continue.");
-  const image = input.governmentIdImage;
-  const data = image?.dataUrl?.startsWith("data:") ? image : null;
-  const { governmentIdImage: _image, ...rest } = input;
+type IdUpload = { holder: "primary" | "supplementary"; image: { dataUrl: string; fileName: string } };
+
+/**
+ * Splits data-URL images (primary and extra cardholder) out of the JSON body; each is uploaded to the private
+ * file endpoint around the save. Image values never travel in the JSON body, including already-saved URLs.
+ */
+function splitCustomerImages(input: CustomerDraftInput): { body: CustomerDraftInput; uploads: IdUpload[] } {
+  const uploads: IdUpload[] = [];
+  const primary = input.governmentIdImage;
+  if (primary?.dataUrl?.startsWith("data:")) uploads.push({ holder: "primary", image: primary });
+  const { governmentIdImage: _image, supplementaryHolder, ...rest } = input;
   void _image;
-  return { body: rest as CustomerDraftInput, ...(data ? { idImage: data } : {}) };
+  let holder = supplementaryHolder;
+  if (holder) {
+    const { governmentIdImage: extra, ...holderRest } = holder;
+    if (extra?.dataUrl?.startsWith("data:")) uploads.push({ holder: "supplementary", image: extra });
+    holder = holderRest;
+  }
+  return { body: { ...rest, ...(holder !== undefined ? { supplementaryHolder: holder } : {}) } as CustomerDraftInput, uploads };
 }
 
-async function uploadCustomerIdImage(customerId: string, image: { dataUrl: string; fileName: string }): Promise<void> {
-  const blob = await (await fetch(image.dataUrl)).blob();
-  const form = new FormData();
-  form.append("file", blob, image.fileName || "government-id");
-  await apiFetch(`/customers/${customerId}/id-image`, { method: "POST", form });
+async function uploadCustomerIdImages(customerId: string, uploads: IdUpload[]): Promise<void> {
+  for (const { holder, image } of uploads) {
+    const blob = await (await fetch(image.dataUrl)).blob();
+    const form = new FormData();
+    form.append("file", blob, image.fileName || "government-id");
+    form.append("holder", holder);
+    await apiFetch(`/customers/${customerId}/id-image`, { method: "POST", form });
+  }
 }
 
 const customerView = async (id: string) => (await apiFetch<{ customer: Customer }>(`/customers/${id}`)).customer;
@@ -96,11 +109,11 @@ const customers = (): Partial<CustomerRepository> => ({
   getById: async (id, options) => (await fetchOrNull<{ customer: Customer }>(`/customers/${id}`, signalOf(options)))?.customer ?? null,
   createDraft: (input) =>
     withFieldErrors(async () => {
-      const { body, idImage } = splitCustomerImages(input);
+      const { body, uploads } = splitCustomerImages(input);
       const created = (await apiFetch<{ customer: Customer }>("/customers", { method: "POST", body })).customer;
-      if (idImage) {
+      if (uploads.length) {
         try {
-          await uploadCustomerIdImage(created.id, idImage);
+          await uploadCustomerIdImages(created.id, uploads);
           return customerView(created.id);
         } catch (error) {
           const reason = error instanceof Error ? error.message : "The upload failed.";
@@ -111,11 +124,11 @@ const customers = (): Partial<CustomerRepository> => ({
     }),
   updateDraft: (id, input) =>
     withFieldErrors(async () => {
-      const { body, idImage } = splitCustomerImages(input);
+      const { body, uploads } = splitCustomerImages(input);
       const saved = (await apiFetch<{ customer: Customer }>(`/customers/${id}`, { method: "POST", body })).customer;
-      if (idImage) {
+      if (uploads.length) {
         try {
-          await uploadCustomerIdImage(id, idImage);
+          await uploadCustomerIdImages(id, uploads);
           return customerView(id);
         } catch (error) {
           const reason = error instanceof Error ? error.message : "The upload failed.";
@@ -129,8 +142,8 @@ const customers = (): Partial<CustomerRepository> => ({
   },
   submit: (id, input) =>
     withFieldErrors(async () => {
-      const { body, idImage } = splitCustomerImages(input);
-      if (idImage) await uploadCustomerIdImage(id, idImage);
+      const { body, uploads } = splitCustomerImages(input);
+      await uploadCustomerIdImages(id, uploads);
       return (await apiFetch<{ customer: Customer }>(`/customers/${id}/submit`, { method: "POST", body })).customer;
     }),
   approve: async (id) => (await apiFetch<{ customer: Customer }>(`/customers/${id}/approve`, { method: "POST" })).customer,
@@ -138,8 +151,8 @@ const customers = (): Partial<CustomerRepository> => ({
   reject: async (id, reason) => (await apiFetch<{ customer: Customer }>(`/customers/${id}/reject`, { method: "POST", body: { reason } })).customer,
   correct: (id, input, reason) =>
     withFieldErrors(async () => {
-      const { body, idImage } = splitCustomerImages(input);
-      if (idImage) await uploadCustomerIdImage(id, idImage);
+      const { body, uploads } = splitCustomerImages(input);
+      await uploadCustomerIdImages(id, uploads);
       return (await apiFetch<{ customer: Customer }>(`/customers/${id}/correct`, { method: "POST", body: { ...body, reason } })).customer;
     }),
   importCustomers: async (input) => (await apiFetch<{ job: CustomerImportJob }>("/customers/import", { method: "POST", body: input })).job,

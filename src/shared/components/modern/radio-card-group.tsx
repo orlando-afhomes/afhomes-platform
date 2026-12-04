@@ -67,7 +67,7 @@ export function RadioCardGroup<T extends string = string>({
       onValueChange={(next) => onChange(next as T)}
       className={cn(
         "tw:grid tw:gap-3",
-        card ? "tw:grid-cols-1 tw:md:grid-cols-2 tw:xl:grid-cols-3" : "tw:grid-cols-2 tw:sm:grid-cols-3 tw:lg:grid-cols-4",
+        card ? "tw:grid-cols-1 tw:md:grid-cols-2 tw:xl:grid-cols-3" : "tw:grid-cols-[repeat(auto-fill,minmax(min(100%,10.5rem),1fr))]",
         className,
       )}
     >
@@ -84,7 +84,7 @@ export function RadioCardGroup<T extends string = string>({
             invalid ? "tw:border-destructive tw:ring-1 tw:ring-destructive/30" : "tw:border-border",
             "tw:data-checked:border-primary tw:data-checked:bg-primary/5 tw:data-checked:shadow-(--shadow-selected) tw:data-checked:ring-1 tw:data-checked:ring-primary",
             "tw:data-disabled:cursor-not-allowed tw:data-disabled:border-border tw:data-disabled:bg-muted/40 tw:data-disabled:text-muted-foreground tw:data-disabled:shadow-none tw:data-disabled:ring-0 tw:data-disabled:hover:translate-y-0 tw:data-disabled:hover:border-border tw:data-disabled:hover:shadow-none tw:data-disabled:active:scale-100",
-            card ? "tw:gap-3 tw:p-4" : "tw:min-h-11 tw:justify-center tw:px-3 tw:py-2",
+            card ? "tw:gap-3 tw:p-4" : "tw:min-h-11 tw:min-w-0 tw:justify-center tw:px-3 tw:py-2",
           )}
         >
           {option.media ? (
@@ -98,7 +98,7 @@ export function RadioCardGroup<T extends string = string>({
               </span>
             ) : null}
             <span className="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-0.5">
-              <span className={cn("tw:font-semibold tw:leading-tight", card ? "tw:text-base" : "tw:text-sm")}>{option.label}</span>
+              <span className={cn("tw:font-semibold tw:leading-tight tw:[overflow-wrap:anywhere]", card ? "tw:text-base" : "tw:text-sm")}>{option.label}</span>
               {option.description ? <span className={cn("tw:leading-snug tw:text-muted-foreground", card ? "tw:text-sm" : "tw:text-xs")}>{option.description}</span> : null}
             </span>
             {card ? <RadioMark /> : null}

@@ -45,6 +45,7 @@
   background: #07110d;
 }
 .exp-rooms__stage:focus { outline: none; }
+.exp-rooms__stage--plan { background: #fff; }
 .exp-rooms__backdrop { position: absolute; inset: 0; z-index: 0; object-fit: cover; filter: blur(26px) saturate(1.1); transform: scale(1.2); opacity: 0.45; }
 .exp-rooms__image { z-index: 1; }
 

@@ -27,7 +27,7 @@ export function FaqPage() {
 
 const CONTACT_HELP = [
   { icon: MessageCircleMore, title: "We’re happy to help", text: "Our team is ready to assist with resort inquiries, reservations, and partnerships." },
-  { icon: Clock, title: "Business hours", text: "Contact our team to confirm office hours." },
+  { icon: Clock, title: "Business hours", text: "9:00 AM to 5:00 PM." },
   { icon: ShieldCheck, title: "Quick and secure", text: "Your message is sent directly from your email app. We do not store what you type here." },
 ];
 

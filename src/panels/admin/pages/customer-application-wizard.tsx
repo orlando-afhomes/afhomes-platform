@@ -4,7 +4,7 @@ import { EMPTY } from "@/shared/lib/empty-value";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowLeft, ArrowRight, ArrowLeftRight, Banknote, CalendarClock, CircleCheck, CreditCard, FileText, FileUp, Handshake, Landmark, Layers, Pencil, Receipt, Save, ShieldCheck, Smartphone, TriangleAlert, UserRound, WalletCards, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowLeftRight, Banknote, CalendarClock, CircleCheck, CreditCard, FileText, FileUp, Handshake, Landmark, Layers, Pencil, Plus, Receipt, Save, ShieldCheck, Smartphone, TriangleAlert, UserRound, WalletCards, X, type LucideIcon } from "lucide-react";
 import { CustomerImageUploadError, CustomerValidationError } from "@/data/contracts/customer-repository";
 import { useAccreditations, useCreateCustomerDraft, useCustomers, useMembers } from "@/data/queries";
 import type { Customer } from "@/modules/customers/types";
@@ -706,9 +706,13 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
           <SectionBlock title="Contract Terms" icon={<FileText className="tw:size-4" />}>
             <FieldShell ids={classificationIds} label="Contract type" required error={errors.contractClassification} labelFor={false}>
               <PaymentOptionGrid label="Contract type" value={(draft.contractClassification || "S") as "S" | "N"} onChange={(value: "S" | "N") => set("contractClassification", value)} options={CLASSIFICATION_OPTIONS.filter((option) => option.value === "S").map((option) => ({ value: option.value, label: option.label, icon: option.icon }))} columns="two" describedBy={describedBy(classificationIds, errors.contractClassification)} invalid={Boolean(errors.contractClassification)} />
-              <details className="tw:mt-2" open={draft.contractClassification === "N"}>
-                <summary className="tw:w-fit tw:cursor-pointer tw:text-xs tw:text-muted-foreground tw:underline tw:underline-offset-4 tw:focus-visible:ring-2 tw:focus-visible:ring-ring">More contract options</summary>
-                <div className="tw:mt-2">
+              <details className="tw:group tw:mt-3" open={draft.contractClassification === "N"}>
+                <summary className="tw:flex tw:w-fit tw:cursor-pointer tw:list-none tw:items-center tw:gap-2 tw:rounded-full tw:border tw:border-dashed tw:border-border tw:bg-muted/40 tw:py-1.5 tw:pr-3 tw:pl-2 tw:text-sm tw:font-medium tw:text-foreground tw:transition-colors tw:hover:border-primary/50 tw:hover:bg-primary/5 tw:focus-visible:outline-none tw:focus-visible:ring-2 tw:focus-visible:ring-ring tw:[&::-webkit-details-marker]:hidden">
+                  <span className="tw:grid tw:size-5 tw:place-items-center tw:rounded-full tw:bg-primary/10 tw:text-primary"><Plus className="tw:size-3.5 tw:transition-transform tw:group-open:rotate-45" aria-hidden="true" /></span>
+                  <span className="tw:group-open:hidden">More contract options</span>
+                  <span className="tw:hidden tw:group-open:inline">Hide contract options</span>
+                </summary>
+                <div className="tw:mt-3 tw:rounded-xl tw:border tw:border-dashed tw:border-border tw:bg-muted/20 tw:p-3">
                   <PaymentOptionGrid label="Additional contract terms" value={(draft.contractClassification === "N" ? "N" : undefined)} onChange={() => set("contractClassification", "N")} options={CLASSIFICATION_OPTIONS.filter((option) => option.value === "N").map((option) => ({ value: option.value, label: option.label, icon: option.icon }))} columns="two" />
                 </div>
               </details>

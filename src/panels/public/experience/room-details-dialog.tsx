@@ -22,6 +22,8 @@ export function RoomDetailsDialog({ room, open, onOpenChange }: { room: Room | n
   const images = room ? roomImages(room) : [];
   const safeIndex = images.length ? Math.min(index, images.length - 1) : 0;
   const shown = images[safeIndex];
+  // A floor plan is dark text on a light drawing, so it needs a light stage to stay readable.
+  const isFloorPlan = Boolean(room?.floorPlan && shown && shown.src === room.floorPlan.src);
 
   // Focus the stage as soon as the portal mounts so the dialog traps the keyboard immediately.
   function focusStage(node: HTMLDivElement | null) {
@@ -60,8 +62,13 @@ export function RoomDetailsDialog({ room, open, onOpenChange }: { room: Room | n
         </DialogHeader>
         {room && shown ? (
           <>
-            <div ref={focusStage} tabIndex={-1} className="exp-rooms__stage" aria-label={room ? `${room.name} photos` : undefined}>
-              <Image src={shown.src} alt="" fill sizes="10vw" aria-hidden="true" className="exp-rooms__backdrop" />
+            <div
+              ref={focusStage}
+              tabIndex={-1}
+              className={`exp-rooms__stage${isFloorPlan ? " exp-rooms__stage--plan" : ""}`}
+              aria-label={room ? `${room.name} photos` : undefined}
+            >
+              {isFloorPlan ? null : <Image src={shown.src} alt="" fill sizes="10vw" aria-hidden="true" className="exp-rooms__backdrop" />}
               <Image
                 src={shown.src}
                 alt={shown.alt}

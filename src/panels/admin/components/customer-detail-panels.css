@@ -9,6 +9,19 @@
   box-shadow: var(--shadow-soft);
 }
 
+/* Soft sage tile behind each fact icon, and a divider between the three information groups on wide screens. */
+.customer-detail__fact-icon {
+  background: var(--color-brand-soft);
+  color: var(--color-brand-primary);
+}
+
+@media (min-width: 80rem) {
+  .customer-detail__group + .customer-detail__group {
+    border-left: 1px solid var(--color-border-subtle);
+    padding-left: 2rem;
+  }
+}
+
 /* Vertical connector for the progress steps and activity timeline. */
 .customer-detail__rail {
   width: 2px;

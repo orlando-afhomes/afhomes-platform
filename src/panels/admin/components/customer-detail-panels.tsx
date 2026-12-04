@@ -87,21 +87,24 @@ function Fact({
   children: React.ReactNode;
 }) {
   return (
-    <div className="customer-detail__fact tw:flex tw:items-start tw:gap-3 tw:border-b tw:border-border tw:py-2.5 tw:last:border-b-0">
-      <dt className="tw:flex tw:w-32 tw:shrink-0 tw:items-center tw:gap-1.5 tw:text-sm tw:text-muted-foreground">
-        <Icon aria-hidden="true" className="tw:size-4 tw:shrink-0" />
-        <span className="tw:truncate">{term}</span>
-      </dt>
-      <dd className="tw:m-0 tw:min-w-0 tw:flex-1 tw:wrap-break-word tw:text-sm tw:font-medium tw:text-foreground">{children}</dd>
+    <div className="customer-detail__fact tw:flex tw:items-start tw:gap-3">
+      <span aria-hidden="true" className="customer-detail__fact-icon tw:flex tw:size-9 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-xl">
+        <Icon className="tw:size-4.5" />
+      </span>
+      <div className="tw:min-w-0 tw:flex-1">
+        <dt className="tw:text-xs tw:font-medium tw:text-muted-foreground">{term}</dt>
+        <dd className="tw:m-0 tw:mt-0.5 tw:wrap-break-word tw:text-sm tw:font-semibold tw:text-foreground">{children}</dd>
+      </div>
     </div>
   );
 }
 
 function FactList({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <dl aria-label={label} className="tw:m-0 tw:flex tw:flex-col">
-      {children}
-    </dl>
+    <section aria-label={label} className="customer-detail__group tw:flex tw:min-w-0 tw:flex-col tw:gap-4">
+      <h3 className="customer-detail__group-title tw:m-0 tw:text-xs tw:font-bold tw:tracking-wider tw:text-primary tw:uppercase">{label}</h3>
+      <dl className="tw:m-0 tw:flex tw:flex-col tw:gap-4">{children}</dl>
+    </section>
   );
 }
 
@@ -144,11 +147,8 @@ export function CustomerInfoCard({
             <span className="tw:text-sm tw:text-muted-foreground">Profile picture uploaded by the customer</span>
           </div>
         ) : null}
-        <div className="customer-detail__facts tw:grid tw:grid-cols-1 tw:gap-x-8 tw:md:grid-cols-2">
-          <FactList label="Contact details">
-            <Fact icon={BadgeCheck} term="VIP Plan">
-              {vipPlanName ? <ToneBadge tone="success">{vipPlanName}</ToneBadge> : "—"}
-            </Fact>
+        <div className="customer-detail__facts tw:grid tw:grid-cols-1 tw:gap-8 tw:md:grid-cols-2 tw:xl:grid-cols-3">
+          <FactList label="Contact">
             <Fact icon={Phone} term="Mobile">
               {customer.mobileNumber ?? "—"}
             </Fact>
@@ -169,7 +169,7 @@ export function CustomerInfoCard({
               )}
             </Fact>
           </FactList>
-          <FactList label="Origin details">
+          <FactList label="Identity">
             <Fact icon={CalendarDays} term="Date of Birth">
               {formatDate(customer.dateOfBirth)}
             </Fact>
@@ -196,6 +196,11 @@ export function CustomerInfoCard({
                 />
               </Fact>
             ) : null}
+          </FactList>
+          <FactList label="Sales">
+            <Fact icon={Crown} term="VIP Plan">
+              {vipPlanName ? <ToneBadge tone="success">{vipPlanName}</ToneBadge> : "—"}
+            </Fact>
             <Fact icon={Share2} term="Channel">
               {customer.acquisitionChannel ?? "—"}
             </Fact>

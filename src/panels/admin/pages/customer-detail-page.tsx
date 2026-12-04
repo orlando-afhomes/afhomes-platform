@@ -228,25 +228,27 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
       {purchases.length > 1 ? <SelectField label="VIP purchase" value={contract?.id} options={purchases.map((item) => ({ value: item.id, label: recordLabel(item.vipNumber ?? EMPTY, tierName(item.productCode), humanize(item.status)) }))} onChange={(value) => setSelectedContractId(value ?? "")} /> : null}
       <CustomerDetailTabs value={tab} onChange={setTab} />
       {tab === "overview" ? (
-        <div className="tw:grid tw:grid-cols-1 tw:gap-6 tw:lg:grid-cols-5">
-          <div className="tw:min-w-0 tw:lg:col-span-3 tw:flex tw:flex-col tw:gap-6">
-            <CustomerInfoCard customer={viewCustomer} vipPlanName={tierName(viewCustomer.vipPlan)} ownerName={ownerName} recommenderName={recommenderName} referralReference={ownRecord ? customer.referralReference : null} />
-            <LinkedRecordsCard
-              contractLabel={contract ? recordLabel(tierName(contract.productCode) ?? EMPTY, contract.schemeLabel, humanize(contract.status)) : "—"}
-              saleLabel={sale ? recordLabel(humanize(sale.status), customer.displayName, tierName(contract?.productCode)) : "—"}
-              membershipLabel={membership ? humanize(membership.status) : "—"}
-              saleValueCentavos={sale?.valueCentavos ?? null}
-              showSaleValue={ownRecord && sale != null}
-              onOpen={setTab}
-            />
-          </div>
-          <div className="tw:min-w-0 tw:lg:col-span-2 tw:flex tw:flex-col tw:gap-6">
-            <CustomerProgressCard
-              submittedAt={customer.submittedAt ?? null}
-              contractStatus={contract?.status ?? null}
-              membershipStatus={membership?.status ?? null}
-            />
-            <RecentActivityCard items={activity} onViewAll={() => setTab("audit")} />
+        <div className="tw:flex tw:flex-col tw:gap-6">
+          <CustomerInfoCard customer={viewCustomer} vipPlanName={tierName(viewCustomer.vipPlan)} ownerName={ownerName} recommenderName={recommenderName} referralReference={ownRecord ? customer.referralReference : null} />
+          <div className="tw:grid tw:grid-cols-1 tw:items-start tw:gap-6 tw:lg:grid-cols-5">
+            <div className="tw:min-w-0 tw:lg:col-span-3">
+              <LinkedRecordsCard
+                contractLabel={contract ? recordLabel(tierName(contract.productCode) ?? EMPTY, contract.schemeLabel, humanize(contract.status)) : "—"}
+                saleLabel={sale ? recordLabel(humanize(sale.status), customer.displayName, tierName(contract?.productCode)) : "—"}
+                membershipLabel={membership ? humanize(membership.status) : "—"}
+                saleValueCentavos={sale?.valueCentavos ?? null}
+                showSaleValue={ownRecord && sale != null}
+                onOpen={setTab}
+              />
+            </div>
+            <div className="tw:min-w-0 tw:lg:col-span-2 tw:flex tw:flex-col tw:gap-6">
+              <CustomerProgressCard
+                submittedAt={customer.submittedAt ?? null}
+                contractStatus={contract?.status ?? null}
+                membershipStatus={membership?.status ?? null}
+              />
+              <RecentActivityCard items={activity} onViewAll={() => setTab("audit")} />
+            </div>
           </div>
         </div>
       ) : null}

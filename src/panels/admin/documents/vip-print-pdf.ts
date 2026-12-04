@@ -1,5 +1,5 @@
 import fontkit from "@pdf-lib/fontkit";
-import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { LineCapStyle, PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { buildCollectionLedger } from "@/modules/finance/rules";
 import { firstPaymentSummary, printHolderName, printHomeAddress, supportedPrintTier, templateKeyFor, canPrintGrant, type PrintCustomer, type PrintDocumentInput, type TemplateKey } from "@/modules/contracts/print-data";
 import { TEMPLATE_REVISIONS } from "@/modules/contracts/print-templates";
@@ -83,6 +83,15 @@ function pageWriter(fonts: PDFFont[]) {
       if (knockout && text) this.cover(page, center - textWidth / 2 - 3, bottom - fitted - 0.5, textWidth + 6, fitted + 4);
       this.put(page, center - textWidth / 2, bottom, width, text, label, fitted);
     },
+    /** Draws a thick check mark where a typed "x" used to go: `x` is the left edge and `bottom` the baseline, like `put`. */
+    check(page: PDFPage, x: number, bottom: number, size: number) {
+      const cx = x + size * 0.3;
+      const cy = bottom - size * 0.4;
+      const point = (dx: number, dy: number) => ({ x: cx + dx * size, y: page.getHeight() - (cy + dy * size) });
+      const options = { thickness: size * 0.24, color: ink, lineCap: LineCapStyle.Round };
+      page.drawLine({ start: point(-0.4, 0.05), end: point(-0.1, 0.4), ...options });
+      page.drawLine({ start: point(-0.1, 0.4), end: point(0.5, -0.4), ...options });
+    },
     cover(page: PDFPage, x: number, top: number, width: number, height: number) {
       page.drawRectangle({ x, y: page.getHeight() - top - height, width, height, color: white });
     },
@@ -139,7 +148,7 @@ function fillApplication(writer: Writer, pages: PDFPage[], input: Extract<PrintD
   const secondary = tierCode === "G1" ? customer.supplementaryHolder : null;
   if (secondary) fillHolder(secondary, 212, true);
   const marker = tierCode === "B1" ? 242 : tierCode === "S1" ? 361 : 499;
-  writer.put(page, marker, 549, 7, "x", "Tier", 7);
+  writer.check(page, marker, 549, 8);
   writer.put(page, 24, 576, 198, input.schemeLabel, "Payment terms");
   writer.put(page, 232, 576, 211, money(input.priceCentavos), "Card price");
   writer.put(page, 24, 621, 105, contacts.manager, "Sales manager");
@@ -153,10 +162,10 @@ function fillApplication(writer: Writer, pages: PDFPage[], input: Extract<PrintD
   };
   const channel = customer.acquisitionChannel;
   const mark = channel ? marks[channel] : null;
-  if (mark) writer.put(page, ...mark, 8, "x", "Acquisition channel");
+  if (mark) writer.check(page, ...mark, 9);
   if (channel === "GDP") writer.put(page, 454, 576, 130, "Channel: GDP", "Acquisition channel");
   // Printed names are centered in the template's signature boxes (above the signature line on page 2).
-  for (const [signaturePage, baseline, size, primaryCenter, secondaryCenter, knockout] of [[page, 745, 8, 160, 449, false], [pages[1], 638, 8, 154, 444, false]] as const) {
+  for (const [signaturePage, baseline, size, primaryCenter, secondaryCenter, knockout] of [[page, 745, 8, 160, 449, false], [pages[1], 586, 8, 157, 447, false]] as const) {
     writer.putCentered(signaturePage, primaryCenter, baseline, 240, printHolderName(customer), "Primary printed name", size, knockout);
     if (secondary) writer.putCentered(signaturePage, secondaryCenter, baseline, 240, printHolderName(secondary), "Supplementary printed name", size, knockout);
   }

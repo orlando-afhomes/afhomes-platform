@@ -23,7 +23,7 @@ const RULES: ReadonlyArray<readonly [RegExp, string]> = [
   [/signers/i, "Juan Dela Cruz, Maria Santos"],
   [/mobile/i, "0917 123 4567"],
   [/landline|telephone|contact number/i, "(042) 555 1234"],
-  [/facebook/i, "facebook.com/juan.delacruz"],
+  [/facebook/i, "Juan Dela Cruz"],
   [/\btin\b/i, "123-456-789"],
   [/id number/i, "1234-5678901-2"],
   [/zip/i, "4300"],

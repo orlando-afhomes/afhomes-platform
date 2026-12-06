@@ -5,7 +5,16 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
 import type { Designation, OrgMember } from "@/modules/organization/types";
-import { normalizeLandline, normalizePhilippineMobile, normalizePostalCode } from "@/shared/utils/input-sanitizers";
+import {
+  cleanBusinessInput,
+  cleanBusinessLiveInput,
+  cleanStreetInput,
+  MAX_BUSINESS_TEXT,
+  MAX_STREET_TEXT,
+  normalizeLandline,
+  normalizePhilippineMobile,
+  normalizePostalCode,
+} from "@/shared/utils/input-sanitizers";
 import { CIVIL_STATUS_OPTIONS, GENDER_OPTIONS } from "@/modules/sales-network/accredited-seller";
 import { useVipProducts } from "@/data/business-queries";
 import { useReferenceOptions } from "@/data/settings-queries";
@@ -294,7 +303,7 @@ function EditMemberForm({ member, onDone }: { member: OrgMember; onDone: () => v
             placeholder="Telephone"
             error={visible("telephone")}
           />
-          <TextField id="edit-facebook" label="Facebook" value={facebook} onChange={setFacebook} onBlur={() => setFacebook(facebook.trim())} maxLength={150} placeholder="Facebook" error={visible("facebook")} />
+          <TextField id="edit-facebook" label="Facebook" value={facebook} onChange={setFacebook} onBlur={() => setFacebook(facebook.trim().replace(/\s+/g, " "))} maxLength={150} placeholder="Juan Dela Cruz" error={visible("facebook")} />
           <TinField id="edit-tin" label="TIN" value={tin} onChange={setTin} placeholder="TIN" error={visible("tin")} />
           <TextField
             id="edit-job-position"
@@ -310,10 +319,10 @@ function EditMemberForm({ member, onDone }: { member: OrgMember; onDone: () => v
             id="edit-business"
             label="Business"
             value={businessEmployer}
-            onChange={setBusinessEmployer}
-            onBlur={() => setBusinessEmployer(businessEmployer.trim())}
-            maxLength={150}
-            placeholder="Business"
+            onChange={(value) => setBusinessEmployer(cleanBusinessLiveInput(value))}
+            onBlur={() => setBusinessEmployer(cleanBusinessInput(businessEmployer))}
+            maxLength={MAX_BUSINESS_TEXT}
+            placeholder="Sari-sari store owner"
             error={visible("businessEmployer")}
             className="tw:sm:col-span-2"
           />
@@ -321,10 +330,10 @@ function EditMemberForm({ member, onDone }: { member: OrgMember; onDone: () => v
             id="edit-business-address"
             label="Business Address"
             value={businessAddress}
-            onChange={setBusinessAddress}
+            onChange={(value) => setBusinessAddress(cleanStreetInput(value))}
             onBlur={() => setBusinessAddress(businessAddress.trim())}
-            maxLength={200}
-            placeholder="Business Address"
+            maxLength={MAX_STREET_TEXT}
+            placeholder="12 Mabini Street, Brgy. San Roque"
             error={visible("businessAddress")}
             className="tw:sm:col-span-2"
           />

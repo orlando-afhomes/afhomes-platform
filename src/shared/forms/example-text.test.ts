@@ -6,6 +6,7 @@ describe("example placeholders", () => {
     ["Email", "juan.delacruz@example.com"],
     ["First name (Extra cardholder)", "Juan"],
     ["Mobile number", "0917 123 4567"],
+    ["Facebook", "Juan Dela Cruz"],
     ["Total Bill Amount", "25,000.00"],
     ["Points to use", "500"],
     ["VIP discount (%)", "5"],

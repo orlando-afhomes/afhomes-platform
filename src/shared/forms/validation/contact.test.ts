@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateLandline } from "./contact";
+import { validateFacebook, validateLandline } from "./contact";
 
 const METRO_MANILA_MESSAGE = "Landline must be 8 digits for Metro Manila (02).";
 const PROVINCIAL_MESSAGE = "Landline must be 7 digits for this area code.";
@@ -44,5 +44,29 @@ describe("validateLandline", () => {
   it("ignores separators and formatting when counting digits", () => {
     expect(validateLandline("8-123-4567", "02")).toBeNull();
     expect(validateLandline("812-3456", "032")).toBeNull();
+  });
+});
+
+describe("validateFacebook", () => {
+  it("never blocks an empty optional value", () => {
+    expect(validateFacebook("")).toBeNull();
+    expect(validateFacebook("   ")).toBeNull();
+  });
+
+  it("accepts a display name", () => {
+    expect(validateFacebook("Juan Dela Cruz")).toBeNull();
+    expect(validateFacebook("  Juan   Dela Cruz  ")).toBeNull();
+    expect(validateFacebook("O'Brien-Smith Jr.")).toBeNull();
+  });
+
+  it("rejects a link or handle instead of a name", () => {
+    expect(validateFacebook("facebook.com/juan.delacruz")).toBe("Enter the Facebook name, not a link.");
+    expect(validateFacebook("https://facebook.com/juan")).toBe("Enter the Facebook name, not a link.");
+    expect(validateFacebook("juan_delacruz")).toBe("Enter the Facebook name, not a link.");
+  });
+
+  it("requires at least two characters and caps the length", () => {
+    expect(validateFacebook("J")).toBe("Facebook name too short.");
+    expect(validateFacebook("A".repeat(151))).toBe("Facebook name too long.");
   });
 });

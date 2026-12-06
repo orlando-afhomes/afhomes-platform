@@ -499,9 +499,9 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
             label="Facebook"
             value={facebook}
             onChange={setFacebook}
-            onBlur={() => setFacebook(facebook.trim())}
+            onBlur={() => setFacebook(facebook.trim().replace(/\s+/g, " "))}
             maxLength={150}
-            placeholder="Facebook"
+            placeholder="Juan Dela Cruz"
             error={visible("facebook")}
           />
           <TinField id="staff-tin" label="TIN" value={tin} onChange={setTin} placeholder="TIN" error={visible("tin")} />

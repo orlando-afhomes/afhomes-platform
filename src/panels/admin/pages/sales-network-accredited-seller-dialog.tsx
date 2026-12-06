@@ -22,7 +22,12 @@ import {
   type CreateAccreditedSellerInput,
 } from "@/modules/sales-network/accredited-seller";
 import {
+  cleanBusinessInput,
+  cleanBusinessLiveInput,
+  cleanStreetInput,
   cleanTitleInput,
+  MAX_BUSINESS_TEXT,
+  MAX_STREET_TEXT,
   normalizeLandline,
   normalizePhilippineMobile,
   normalizePostalCode,
@@ -541,11 +546,11 @@ export function AccreditedSellerDialog({
               <FormSection title="Additional Information (Optional)">
                 <FormGrid>
                   <PhilippineLandlineField id="telephone" label="Landline" localDigitsOnly value={telephone} onChange={setTelephone} maxLength={15} error={visible("telephone")} countryCode={dial.countryCode} areaCode={dial.areaCode ?? undefined} hint={dial.areaCode ? "Area code filled from the address." : undefined} />
-                  <TextField id="facebook" label="Facebook" value={facebook} onChange={setFacebook} onBlur={() => setFacebook(facebook.trim())} maxLength={150} error={visible("facebook")} />
+                  <TextField id="facebook" label="Facebook" value={facebook} onChange={setFacebook} onBlur={() => setFacebook(facebook.trim().replace(/\s+/g, " "))} maxLength={150} error={visible("facebook")} placeholder="Juan Dela Cruz" />
                   <TinField id="tin" label="TIN" value={tin} onChange={setTin} error={visible("tin")} />
                   <TextField id="job-position" label="Job Position" value={jobPosition} onChange={(value) => setJobPosition(cleanTitleInput(value))} onBlur={() => setJobPosition(jobPosition.trim())} maxLength={100} error={visible("jobPosition")} />
-                  <TextField id="business" label="Business" value={businessEmployer} onChange={setBusinessEmployer} onBlur={() => setBusinessEmployer(businessEmployer.trim())} maxLength={150} error={visible("businessEmployer")} className="tw:sm:col-span-2" />
-                  <TextField id="business-address" label="Business Address" value={businessAddress} onChange={setBusinessAddress} onBlur={() => setBusinessAddress(businessAddress.trim())} maxLength={200} error={visible("businessAddress")} className="tw:sm:col-span-2" />
+                  <TextField id="business" label="Business" value={businessEmployer} onChange={(value) => setBusinessEmployer(cleanBusinessLiveInput(value))} onBlur={() => setBusinessEmployer(cleanBusinessInput(businessEmployer))} maxLength={MAX_BUSINESS_TEXT} error={visible("businessEmployer")} className="tw:sm:col-span-2" />
+                  <TextField id="business-address" label="Business Address" value={businessAddress} onChange={(value) => setBusinessAddress(cleanStreetInput(value))} onBlur={() => setBusinessAddress(businessAddress.trim())} maxLength={MAX_STREET_TEXT} error={visible("businessAddress")} className="tw:sm:col-span-2" />
                 </FormGrid>
               </FormSection>
             </div>

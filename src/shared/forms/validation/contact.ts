@@ -1,6 +1,7 @@
 import {
   isValidEmail,
   isValidLandline,
+  isValidName,
   isValidPhilippineMobile,
   MIN_PASSWORD_LENGTH,
   MAX_PASSWORD_LENGTH,
@@ -58,11 +59,15 @@ export function validateLandline(value: string, areaCode?: string | null): strin
   return "Landline must be 7 to 10 digits.";
 }
 
-/** Optional Facebook handle/URL: 2–150 characters, no whitespace. */
+/** Optional Facebook display name: 2–150 characters of ordinary name text, not a link. */
 export function validateFacebook(value: string): string | null {
-  const trimmed = value.trim();
+  const trimmed = value.trim().replace(/\s+/g, " ");
   if (!trimmed) return null;
-  if (trimmed.length < 2) return "Facebook handle too short.";
-  if (/\s/.test(trimmed)) return "Facebook handle invalid.";
+  if (trimmed.length < 2) return "Facebook name too short.";
+  if (trimmed.length > 150) return "Facebook name too long.";
+  if (/[/:_@]/.test(trimmed) || /facebook\.|fb\.|www\./i.test(trimmed)) {
+    return "Enter the Facebook name, not a link.";
+  }
+  if (!isValidName(trimmed)) return "Facebook name must be letters, spaces, hyphens, apostrophes or periods.";
   return null;
 }

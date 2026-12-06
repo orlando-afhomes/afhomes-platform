@@ -54,3 +54,6 @@ next-env.d.ts
 
 # Local staging dev server output (never committed)
 /staging-dev.log
+
+# Generated QA deliverables (never committed)
+/outputs/

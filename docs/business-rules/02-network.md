@@ -414,3 +414,7 @@ Item numbers in the amendments of this document follow the master follow-up list
 - **A5, no Acting leader.** Final: there is no Acting or temporary leader, ever (not "deferred"). The vacant seat rule (section 5.1.1) stays. A seat is filled only by promotion (section 8) or team transfer (section 6) by the Administrator or the Super Administrator. Scenario gap U05 is removed from scope.
 - **A4, HR.** HR may activate and reactivate office staff accounts only (doc 01). HR never manages seller accounts or Administrator and Super Administrator accounts.
 - **Follow-up 5.** Sellers may upload a payment slip photo for their own customer, as proof only (section 9.6; docs 07, 01).
+
+## Owner ruling amendment (2026-12-06, deleting a seller)
+
+An Administrator or Super Administrator may delete a seller (doc 12 amendment of the same date). A seller who still has team members below cannot be deleted until those members are moved with Transfer. Deleting a seller cancels any open accreditation, removes the sign-in account, and keeps the seller's name on past sales, commissions and history.

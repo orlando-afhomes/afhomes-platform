@@ -6,8 +6,7 @@ import type {
 } from "@/modules/accreditation/types";
 import type { DevIdentity } from "@/modules/identity/types";
 import { getEffectiveRoles, isModuleGranted } from "@/modules/identity/permissions";
-import { GENDER_OPTIONS, CIVIL_STATUS_OPTIONS, GOV_ID_OPTIONS, PROGRAM_CATEGORY_OPTIONS } from "@/modules/sales-network/accredited-seller";
-import { isValidTierCode } from "@/modules/vip/types";
+import { GENDER_OPTIONS, CIVIL_STATUS_OPTIONS, GOV_ID_OPTIONS, PROGRAM_CATEGORY_OPTIONS, validateCardLevelForProgram } from "@/modules/sales-network/accredited-seller";
 import { validateDateString, validatePastDate } from "@/shared/forms/validation/dates";
 import { validateEmailAddress, validateMobileNumber } from "@/shared/forms/validation/contact";
 import { validateBarangay, validateCity, validatePostalCode, validateProvince, validateStreet } from "@/shared/forms/validation/address";
@@ -175,7 +174,7 @@ export function validateCompletion(
     validateGovIdNumber(completion.governmentIdNumber, completion.governmentIdType) ??
     validateDateString(completion.cardApplicationDate, "Application date") ??
     (allowed.programCategories.includes(completion.programCategory) ? null : "Select a program category.") ??
-    (isValidTierCode(completion.vipCardLevel) ? null : "Select a card level.") ??
+    validateCardLevelForProgram(completion.programCategory, completion.vipCardLevel, "Select a card level.") ??
     (completion.profilePhotoName.trim() ? null : "Profile photo is required.")
   );
 }

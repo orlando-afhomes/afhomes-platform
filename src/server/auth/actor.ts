@@ -3,15 +3,17 @@ import { getAuth } from "firebase-admin/auth";
 import { ApiError } from "@/server/api/errors";
 import { dbRead, listAll } from "@/server/db";
 import { getAdminApp } from "@/server/firebase-admin";
+import { MUST_CHANGE_PASSWORD_CLAIM } from "@/server/auth/firebase-login";
 import type { AccountStatus, DevIdentity, DevRole } from "@/modules/identity/types";
 
-export type Actor = { identity: DevIdentity; userId: string; portal: string; accountStatus: string };
+/** `mustChangePassword`: the person still has the starting password an administrator typed (claim on the Firebase user). */
+export type Actor = { identity: DevIdentity; userId: string; portal: string; accountStatus: string; mustChangePassword?: boolean; email?: string };
 
 const KNOWN_ROLES = new Set<string>(["super_admin", "admin", "finance", "hr", "clerk", "gsd", "svd", "ssm", "sm", "ost"]);
 
 type DepartmentRoleRow = { id: string; status: string; moduleIds: string[] | null; department: { id: string; status: string } | null };
 type StaffRow = { id: string; status: string; departmentRole: DepartmentRoleRow | null };
-type UserRow = { id: string; displayName: string; status: string; portal: string; member: { id: string; branchId: string } | null; staff: StaffRow | null };
+type UserRow = { id: string; email: string; displayName: string; status: string; portal: string; member: { id: string; branchId: string } | null; staff: StaffRow | null };
 type RoleRow = { role: string; status: string };
 
 /** Department-role module grants count only while the staff member, role and department are all active. */
@@ -42,13 +44,13 @@ function toIdentity(user: UserRow, roleRows: RoleRow[]): DevIdentity {
 /** Loads the account linked to a verified Firebase user, with its current status and roles. Null when none is linked. */
 export async function loadActorByUid(uid: string): Promise<Actor | null> {
   const users = await dbRead<{ userAccounts: UserRow[] }>(
-    `query($uid: String!) { userAccounts(where: { firebaseUid: { eq: $uid } }, limit: 1) { id displayName status portal member { id branchId } staff { id status departmentRole { id status moduleIds department { id status } } } } }`,
+    `query($uid: String!) { userAccounts(where: { firebaseUid: { eq: $uid } }, limit: 1) { id email displayName status portal member { id branchId } staff { id status departmentRole { id status moduleIds department { id status } } } } }`,
     { uid },
   );
   const user = users.userAccounts[0];
   if (!user) return null;
   const roles = await listAll<RoleRow>("roleAssignments", "role status", { where: "{ user: { id: { eq: $id } } }", orderBy: "[{ role: ASC }]", variableDefinitions: "$id: UUID!", variables: { id: user.id } });
-  return { identity: toIdentity(user, roles), userId: user.id, portal: user.portal, accountStatus: user.status };
+  return { identity: toIdentity(user, roles), userId: user.id, portal: user.portal, accountStatus: user.status, mustChangePassword: false, email: user.email };
 }
 
 /**
@@ -60,17 +62,23 @@ export async function resolveActorFromSessionCookie(cookie: string | undefined):
   if (!cookie) return null;
   try {
     const decoded = await getAuth(getAdminApp()).verifySessionCookie(cookie, true);
-    return await loadActorByUid(decoded.uid);
+    const actor = await loadActorByUid(decoded.uid);
+    return actor ? { ...actor, mustChangePassword: decoded[MUST_CHANGE_PASSWORD_CLAIM] === true } : null;
   } catch (error) {
     if (error instanceof Error && "code" in error && String((error as { code: unknown }).code).startsWith("auth/")) return null;
     throw error;
   }
 }
 
-/** For protected endpoints: 401 without a valid session, 403 when the account is not Active. */
-export async function requireActor(cookie: string | undefined): Promise<Actor> {
+/**
+ * For protected endpoints: 401 without a valid session, 403 when the account is not Active, and 403
+ * while the person still has to change the starting password. Only the session read and the
+ * password-change route pass `allowPasswordChange`.
+ */
+export async function requireActor(cookie: string | undefined, options: { allowPasswordChange?: boolean } = {}): Promise<Actor> {
   const actor = await resolveActorFromSessionCookie(cookie);
   if (!actor) throw new ApiError(401, "unauthenticated", "Sign in to continue.");
   if (actor.identity.status !== "active") throw new ApiError(403, "account_not_active", "This account is not active. Contact your administrator.");
+  if (actor.mustChangePassword && !options.allowPasswordChange) throw new ApiError(403, "password_change_required", "Change your starting password to continue.");
   return actor;
 }

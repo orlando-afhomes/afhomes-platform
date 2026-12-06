@@ -210,6 +210,8 @@ export type PhilippineAddressFieldsProps = {
   required?: Partial<Record<keyof AddressValue, boolean>>;
   disabled?: boolean;
   fieldClassName?: string;
+  /** Element-id prefix, so two address blocks on one screen keep unique ids. */
+  idPrefix?: string;
 };
 
 /**
@@ -229,7 +231,7 @@ export type PhilippineAddressFieldsProps = {
  * required. The subdivision is typed inline in the street line; there is no
  * separate subdivision field. AddressValue shape is plain strings.
  */
-export function PhilippineAddressFields({ value, onChange, errors = {}, required = {}, disabled, fieldClassName }: PhilippineAddressFieldsProps) {
+export function PhilippineAddressFields({ value, onChange, errors = {}, required = {}, disabled, fieldClassName, idPrefix = "afhomes" }: PhilippineAddressFieldsProps) {
   const isRequired = (key: keyof AddressValue, fallback: boolean) => required[key] ?? fallback;
   const patch = (key: keyof AddressValue, next: string) => onChange({ ...value, [key]: next });
   const provinceOptions = listProvinces().map((name) => ({ value: name, label: name }));
@@ -239,7 +241,7 @@ export function PhilippineAddressFields({ value, onChange, errors = {}, required
   return (
     <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:sm:grid-cols-2">
       <TextField
-        id="afhomes-street"
+        id={`${idPrefix}-street`}
         label="No./Street/Subdivision"
         required={isRequired("street", true)}
         value={value.street}
@@ -251,7 +253,7 @@ export function PhilippineAddressFields({ value, onChange, errors = {}, required
         className={`tw:sm:col-span-2${fieldClassName ? ` ${fieldClassName}` : ""}`}
       />
       <SelectField
-        id="afhomes-province"
+        id={`${idPrefix}-province`}
         label="Province"
         required={isRequired("province", true)}
         value={value.province || undefined}
@@ -263,7 +265,7 @@ export function PhilippineAddressFields({ value, onChange, errors = {}, required
         className={fieldClassName}
       />
       <SelectField
-        id="afhomes-city"
+        id={`${idPrefix}-city`}
         label="City/Municipality"
         required={isRequired("city", true)}
         value={value.city || undefined}
@@ -278,7 +280,7 @@ export function PhilippineAddressFields({ value, onChange, errors = {}, required
         className={fieldClassName}
       />
       <SelectField
-        id="afhomes-barangay"
+        id={`${idPrefix}-barangay`}
         label="Barangay"
         required={isRequired("barangay", true)}
         value={value.barangay || undefined}
@@ -290,7 +292,7 @@ export function PhilippineAddressFields({ value, onChange, errors = {}, required
         className={fieldClassName}
       />
       <TextField
-        id="afhomes-zip"
+        id={`${idPrefix}-zip`}
         label="ZIP Code"
         required={false}
         value={derivedZip}

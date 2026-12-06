@@ -1,6 +1,6 @@
 import { isValidTierCode, type VipTierCode } from "@/modules/vip/types";
 import { humanize } from "@/shared/lib/humanize";
-import type { Designation } from "@/modules/organization/types";
+import type { BusinessAddress, Designation } from "@/modules/organization/types";
 import {
   addOneYear,
   formatManilaDateParts,
@@ -15,7 +15,7 @@ import {
 } from "@/shared/forms/validation/contact";
 import {
   validateBarangay,
-  validateBusinessAddress,
+  validateBusinessAddressParts,
   validateBusinessName,
   validateCity,
   validateJobPosition,
@@ -49,6 +49,19 @@ export const PROGRAM_CATEGORY_OPTIONS: ReadonlyArray<{ value: string; label: str
   { value: "non_vip_client", label: "Non-VIP Client" },
   { value: "future_vip_privilege_card_holder", label: "Future VIP Privilege Card Holder" },
 ];
+
+/** A Non-VIP Client holds no VIP card, so it carries no card level (owner decision, 2026-12-06). */
+export const NON_VIP_PROGRAM_CATEGORY = "non_vip_client";
+
+export function programHasCardLevel(programCategory: string): boolean {
+  return programCategory !== NON_VIP_PROGRAM_CATEGORY;
+}
+
+/** Non-VIP Client: the level must be empty. Every other category needs a valid tier code. */
+export function validateCardLevelForProgram(programCategory: string, level: string, message = "Card level must be valid."): string | null {
+  if (!programHasCardLevel(programCategory)) return level ? "A Non-VIP Client has no card level." : null;
+  return isValidTierCode(level) ? null : message;
+}
 
 /** Shared person-detail option sets used by the Add and Edit seller modals. */
 export const GENDER_OPTIONS = [
@@ -84,6 +97,8 @@ export function programCategoryLabel(value: string, options: ReadonlyArray<{ val
 }
 
 export type CreateAccreditedSellerInput = {
+  /** Starting password for a new login; the seller must change it at first sign-in. Never stored or audited. */
+  initialPassword?: string;
   mode: AccreditedSellerMode;
   sellerIdentity: SellerIdentityKind;
   /** Required when sellerIdentity is "existing": canonical account id. */
@@ -124,7 +139,8 @@ export type CreateAccreditedSellerInput = {
   facebook?: string | null;
   tin?: string | null;
   businessEmployer?: string | null;
-  businessAddress?: string | null;
+  /** Split employment address; null or all-empty clears it. */
+  businessAddress?: BusinessAddress | null;
   jobPosition?: string | null;
   /** Date-only YYYY-MM-DD approved start. */
   approvedStart: string;
@@ -189,7 +205,7 @@ export function validateAccreditedSellerFields(
     validateSponsor(input) ??
     validateDateString(input.cardApplicationDate, "Application date") ??
     validateProgramCategoryValue(input.programCategory, allowedProgramCategories) ??
-    validateVipTier(input.vipCardLevel) ??
+    validateCardLevelForProgram(input.programCategory, input.vipCardLevel) ??
     validateRequiredText(input.gender, "Gender") ??
     validateRequiredText(input.civilStatus, "Civil Status") ??
     validateGovIdType(input.governmentIdType) ??
@@ -214,10 +230,6 @@ function validateTeamNameForDesignation(input: CreateAccreditedSellerInput): str
 
 function validateProgramCategoryValue(value: string, allowed: readonly string[]): string | null {
   return allowed.includes(value) ? null : "Select a program category.";
-}
-
-function validateVipTier(value: string): string | null {
-  return isValidTierCode(value) ? null : "Card level must be valid.";
 }
 
 function validateRequiredText(value: string, label: string): string | null {
@@ -257,7 +269,7 @@ function validateOptionalFields(input: CreateAccreditedSellerInput): string | nu
     validateLandline(input.telephone ?? "") ??
     validateTinNumber(input.tin ?? "") ??
     validateBusinessName(input.businessEmployer ?? "") ??
-    validateBusinessAddress(input.businessAddress ?? "") ??
+    validateBusinessAddressParts(input.businessAddress) ??
     validateJobPosition(input.jobPosition ?? "")
   );
 }

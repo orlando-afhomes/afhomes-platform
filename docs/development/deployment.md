@@ -1,14 +1,12 @@
 # AFHomes Platform — Deployment, Infrastructure, and Production Operations
 
-> This guide defines the target deployment. The current repository contains the local full-stack build; the frozen `prototype` branch keeps the browser-memory frontend. The [Full-stack implementation roadmap](../implementation/02-full-stack/README.md) gives the approved sequence and verification steps. Provisioning, billing, imports, and deployments each require owner authorization.
+> This guide defines the target deployment. The current repository contains the local full-stack build. The [Full-stack implementation roadmap](../implementation/02-full-stack/README.md) gives the approved sequence and verification steps. Provisioning, billing, imports, and deployments each require owner authorization.
 
 ## 1. Environment and hosting decisions
 
 | Environment | Application | Identity, database, and files |
 | --- | --- | --- |
-| Frozen prototype branch | Next.js on localhost | Browser-memory mock records and simulated identities, reset on full refresh |
 | Local full stack | Same Next.js app and `/api/v1` | Firebase Auth, SQL Connect, and Storage emulators using a dedicated demo project ID |
-| Online demo | Owner-approved Vercel preview using an eligible plan | Synthetic records. Keep the frozen prototype build separate from the connected pilot. |
 | Staging | Connected pilot and production-like rehearsal on the approved Google host | Separate Firebase test project. SQL Connect Spark trial first, approved Blaze services later if needed. Private sample files only. |
 | Production | Firebase App Hosting if verified in staging, otherwise Cloud Run in the same Google project | Company-owned Blaze project. Firebase Auth, SQL Connect/Cloud SQL for PostgreSQL, private Cloud Storage for Firebase. |
 
@@ -36,7 +34,7 @@ Configure platform networking and ingress so staging is limited to approved test
 - Separate emulator, staging, and production project IDs, SQL Connect service IDs, regions, Auth settings, storage buckets, domain settings, feature flags, and runtime identities. Fail safely on a missing or mismatched configuration.
 - Use the approved runtime service identity and Secret Manager for required hosted secrets. Public Firebase client configuration is different from privileged service credentials. Keep private values out of source control, build artifacts, frontend configuration, and logs.
 - Verify Firebase Auth sessions and authorization on the deployed host, including cookie behavior, expiry, revocation, disabled accounts, role changes, and direct API calls. Instance restarts and scaling must preserve these checks.
-- Keep the frozen prototype's mock identities restricted to the demo. Production will use the approved service boundaries for Redemption, Services, and any separately authorized modules. Direct API calls must enforce the same restrictions as the UI.
+- Production will use the approved service boundaries for Redemption, Services, and any separately authorized modules. Direct API calls must enforce the same restrictions as the UI.
 
 [Cloud Run secret configuration](https://docs.cloud.google.com/run/docs/configuring/services/secrets) · [Firebase Auth server sessions](https://firebase.google.com/docs/auth/admin/manage-cookies) · [Security guide](security.md)
 

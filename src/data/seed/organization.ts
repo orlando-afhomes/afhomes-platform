@@ -160,7 +160,7 @@ export function buildNetwork(clock: SeedClock): NetworkSeed {
         facebook: index % 2 === 0 ? displayNameOf(spec) : null,
         tin: spec.designation !== "OST" || hasBusiness ? tinAt(index + 200) : null,
         businessEmployer: spec.employer ?? null,
-        businessAddress: hasBusiness ? `${address.street}, ${address.city}, ${address.province}` : null,
+        businessAddress: hasBusiness ? { street: address.street, province: address.province, city: address.city, barangay: address.barangay, postalCode: address.postalCode } : null,
         jobPosition: spec.jobPosition ?? null,
         sellerSource: "manual-admin", originalAccreditationDate: original, expiryDate,
       },

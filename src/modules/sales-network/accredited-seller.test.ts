@@ -24,7 +24,7 @@ function validSeller(overrides: Partial<CreateAccreditedSellerInput> = {}): Crea
     parentId: "00000000-0000-0000-0000-000000000000",
     cardApplicationDate: "2026-11-01",
     programCategory: "non_vip_client",
-    vipCardLevel: "B1",
+    vipCardLevel: "",
     gender: "Male",
     civilStatus: "Single",
     governmentIdType: "Passport",
@@ -37,6 +37,12 @@ function validSeller(overrides: Partial<CreateAccreditedSellerInput> = {}): Crea
 }
 
 describe("validateAccreditedSellerFields", () => {
+  it("gives a Non-VIP Client no card level and requires one for the other categories", () => {
+    expect(validateAccreditedSellerFields(validSeller({ programCategory: "non_vip_client", vipCardLevel: "" }))).toBeNull();
+    expect(validateAccreditedSellerFields(validSeller({ programCategory: "non_vip_client", vipCardLevel: "B1" }))).toBe("A Non-VIP Client has no card level.");
+    expect(validateAccreditedSellerFields(validSeller({ programCategory: "future_vip_privilege_card_holder", vipCardLevel: "" }))).toBe("Card level must be valid.");
+  });
+
   it("accepts a seller without a profile photo", () => {
     expect(validateAccreditedSellerFields(validSeller({ profilePhotoName: null }), ["non_vip_client"])).toBeNull();
   });

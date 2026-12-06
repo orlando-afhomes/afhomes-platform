@@ -7,6 +7,12 @@ import type { Department, DepartmentRole, StaffMember } from "@/modules/organiza
 
 type Json = Record<string, unknown>;
 
+/** A removed person: kept as a row so past records still show their name, hidden from every list and picker. */
+export const DELETED_STATUS = "deleted";
+
+/** Frees the unique email of a removed account or staff record for reuse. */
+export const deletedEmail = (id: string) => `deleted+${id}@deleted.invalid`;
+
 // ---------------------------------------------------------------- departments
 export type DepartmentRow = { id: string; name: string; code: string; description: string; headStaffId: string | null; status: string };
 export const DEPARTMENT_FIELDS = "id name code description headStaffId status";
@@ -81,12 +87,12 @@ export function toStaff(row: StaffRow): StaffMember {
 }
 
 export async function loadStaff(): Promise<StaffMember[]> {
-  return (await listAll<StaffRow>("staffMembers", STAFF_FIELDS)).map(toStaff);
+  return (await listAll<StaffRow>("staffMembers", STAFF_FIELDS)).filter((row) => row.status !== DELETED_STATUS).map(toStaff);
 }
 
 export async function loadStaffMember(id: string): Promise<StaffMember | null> {
   const result = await dbRead<{ staffMember: StaffRow | null }>(`query($id: UUID!) { staffMember(id: $id) { ${STAFF_FIELDS} } }`, { id });
-  return result.staffMember ? toStaff(result.staffMember) : null;
+  return result.staffMember && result.staffMember.status !== DELETED_STATUS ? toStaff(result.staffMember) : null;
 }
 
 /** Staff record linked to a signed-in account (a user account points at its staff record). */
@@ -96,7 +102,7 @@ export async function loadStaffForAccount(accountId: string): Promise<StaffMembe
     { uid: accountId },
   );
   const row = result.staffMembers[0];
-  return row ? toStaff(row) : null;
+  return row && row.status !== DELETED_STATUS ? toStaff(row) : null;
 }
 
 // ---------------------------------------------------------------- accounts
@@ -126,12 +132,12 @@ export function toAccount(row: AccountRow): Account {
 }
 
 export async function loadAccounts(): Promise<Account[]> {
-  return (await listAll<AccountRow>("userAccounts", ACCOUNT_FIELDS)).map(toAccount);
+  return (await listAll<AccountRow>("userAccounts", ACCOUNT_FIELDS)).filter((row) => row.status !== DELETED_STATUS).map(toAccount);
 }
 
 export async function loadAccount(id: string): Promise<Account | null> {
   const result = await dbRead<{ userAccount: AccountRow | null }>(`query($id: UUID!) { userAccount(id: $id) { ${ACCOUNT_FIELDS} } }`, { id });
-  return result.userAccount ? toAccount(result.userAccount) : null;
+  return result.userAccount && result.userAccount.status !== DELETED_STATUS ? toAccount(result.userAccount) : null;
 }
 
 // ---------------------------------------------------------------- shared

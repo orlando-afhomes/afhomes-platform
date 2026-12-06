@@ -12,7 +12,7 @@ The local full-stack build is complete (F0–F9). All 20 recorded findings passe
 
 [Staging v1.0](02-staging/v1.0/README.md) starts with the online staging database, then verifies a Vercel pilot with private Supabase Storage. [Staging v2.0](02-staging/v2.0/README.md) rehearses Firebase App Hosting and private Cloud Storage for Firebase after v1.0 sign-off and approval for billing and deployment.
 
-The [delivery plan](delivery-plan.md) and [full-stack phase plan](phase-plan.md) record the original build sequence, from the frozen prototype to the full-stack app.
+The [delivery plan](delivery-plan.md) and [full-stack phase plan](phase-plan.md) record the build sequence and current full-stack status.
 
 ## Tools by environment
 

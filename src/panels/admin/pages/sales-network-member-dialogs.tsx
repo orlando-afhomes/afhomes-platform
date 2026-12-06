@@ -1,29 +1,29 @@
 "use client";
 
 import { EMPTY } from "@/shared/lib/empty-value";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
 import type { Designation, OrgMember } from "@/modules/organization/types";
 import {
+  capitalizeAfterSpace,
   cleanBusinessInput,
   cleanBusinessLiveInput,
-  cleanStreetInput,
   MAX_BUSINESS_TEXT,
-  MAX_STREET_TEXT,
+  MAX_FACEBOOK_NAME_LENGTH,
   normalizeLandline,
   normalizePhilippineMobile,
   normalizePostalCode,
 } from "@/shared/utils/input-sanitizers";
-import { CIVIL_STATUS_OPTIONS, GENDER_OPTIONS } from "@/modules/sales-network/accredited-seller";
+import { CIVIL_STATUS_OPTIONS, GENDER_OPTIONS, programHasCardLevel, validateCardLevelForProgram } from "@/modules/sales-network/accredited-seller";
 import { useVipProducts } from "@/data/business-queries";
 import { useReferenceOptions } from "@/data/settings-queries";
 import { defaultProductCode, tierOptions } from "@/modules/vip/tier-options";
-import { isValidTierCode, type VipTierCode } from "@/modules/vip/types";
+import type { VipTierCode } from "@/modules/vip/types";
 import {
+  type AddressValue,
   formatPhilippineLandlineDisplay,
   validateBarangay,
-  validateBusinessAddress,
   validateBusinessName,
   validateCity,
   validateDateString,
@@ -49,6 +49,7 @@ import {
   PersonNameField,
   PhilippineAddressFields,
   PhilippineMobileField,
+  ProfilePhotoUploader,
   SelectField,
   StandardDateField,
   SuffixField,
@@ -56,6 +57,7 @@ import {
   TinField,
 } from "@/shared/forms/modern";
 import { useFormErrors } from "@/shared/forms/modern/use-form-errors";
+import { useFormDirty } from "@/shared/forms/modern/use-form-dirty";
 import { designationLabel, teamDisplayName } from "@/modules/sales-network/display";
 import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
 import { FormGrid, FormSection } from "@/shared/components/modern/form-layout";
@@ -63,7 +65,14 @@ import { Button } from "@/shared/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { Label } from "@/shared/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/shared/ui/radio-group";
-import { useUpdateSalesNetworkMember, useTransferSalesNetworkMember, useEligibleSalesNetworkParents, useMembers } from "@/data/queries";
+import {
+  useDeleteSalesNetworkMemberAvatar,
+  useEligibleSalesNetworkParents,
+  useMembers,
+  useTransferSalesNetworkMember,
+  useUpdateSalesNetworkMember,
+  useUploadSalesNetworkMemberAvatar,
+} from "@/data/queries";
 import { getTotalDescendantCount } from "@/modules/sales-network/genealogy";
 import { initialTransferSelection, transferPositionOptions } from "@/modules/sales-network/transfer";
 
@@ -121,10 +130,16 @@ function splitMemberDisplayName(displayName: string): { first: string; middle: s
 
 const orUndefined = (message: string | null) => message ?? undefined;
 
+const MAX_PROFILE_PHOTO_BYTES = 2 * 1024 * 1024;
+const PROFILE_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
 function EditMemberForm({ member, onDone }: { member: OrgMember; onDone: () => void }) {
   const updateMember = useUpdateSalesNetworkMember();
+  const uploadAvatar = useUploadSalesNetworkMemberAvatar();
+  const deleteAvatar = useDeleteSalesNetworkMemberAvatar();
   const formRef = useRef<HTMLFormElement>(null);
   const profile = member.sellerProfile ?? null;
+  const initialPhotoUrl = profile?.profilePhotoUrl ?? null;
   const split = splitMemberDisplayName(member.displayName);
   // A value already saved on this member stays selectable even if its entry was deactivated.
   const programOptions = useReferenceOptions("program-category", [profile?.programCategory]);
@@ -138,6 +153,10 @@ function EditMemberForm({ member, onDone }: { member: OrgMember; onDone: () => v
   const [mobileNumber, setMobileNumber] = useState(profile?.mobileNumber ?? "");
   const [dateOfBirth, setDateOfBirth] = useState(profile?.dateOfBirth ?? "");
   const [email, setEmail] = useState(profile?.email ?? "");
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [photoCleared, setPhotoCleared] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const [street, setStreet] = useState(profile?.address.street ?? "");
   const [province, setProvince] = useState(profile?.address.province ?? "");
   const [city, setCity] = useState(profile?.address.city ?? "");
@@ -147,7 +166,13 @@ function EditMemberForm({ member, onDone }: { member: OrgMember; onDone: () => v
   const [facebook, setFacebook] = useState(profile?.facebook ?? "");
   const [tin, setTin] = useState(profile?.tin ?? "");
   const [businessEmployer, setBusinessEmployer] = useState(profile?.businessEmployer ?? "");
-  const [businessAddress, setBusinessAddress] = useState(profile?.businessAddress ?? "");
+  const [businessAddress, setBusinessAddress] = useState<AddressValue>(() => ({
+    street: profile?.businessAddress?.street ?? "",
+    province: profile?.businessAddress?.province ?? "",
+    city: profile?.businessAddress?.city ?? "",
+    barangay: profile?.businessAddress?.barangay ?? "",
+    postalCode: profile?.businessAddress?.postalCode ?? "",
+  }));
   const [jobPosition, setJobPosition] = useState(profile?.jobPosition ?? "");
   const [gender, setGender] = useState<string | undefined>(profile?.gender ?? undefined);
   const [civilStatus, setCivilStatus] = useState<string | undefined>(profile?.civilStatus ?? undefined);
@@ -158,11 +183,70 @@ function EditMemberForm({ member, onDone }: { member: OrgMember; onDone: () => v
   const [chosenCardLevel, setVipCardLevel] = useState<VipTierCode>(profile?.vipCardLevel ?? "");
   const products = useVipProducts();
   // Until a card level is picked, it is the first active product.
-  const vipCardLevel = chosenCardLevel || defaultProductCode(products.data);
+  const pickedCardLevel = chosenCardLevel || defaultProductCode(products.data);
+  const showCardLevel = programHasCardLevel(programCategory ?? "");
+  // A Non-VIP Client holds no card, so no level is saved.
+  const vipCardLevel = showCardLevel ? pickedCardLevel : "";
   const [confirmSave, setConfirmSave] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
+  useEffect(() => () => {
+    if (photoPreview) URL.revokeObjectURL(photoPreview);
+  }, [photoPreview]);
+
+  const acceptPhotoFile = (file: File | undefined) => {
+    if (!file) return;
+    if (!PROFILE_PHOTO_TYPES.includes(file.type)) {
+      setPhotoError("Photo must be a JPEG, PNG or WebP image.");
+      return;
+    }
+    if (file.size > MAX_PROFILE_PHOTO_BYTES) {
+      setPhotoError("Photo must be 2 MB or smaller.");
+      return;
+    }
+    setPhotoError(null);
+    setPhotoFile(file);
+    setPhotoCleared(false);
+    setPhotoPreview(URL.createObjectURL(file));
+  };
+
+  const clearPhoto = () => {
+    setPhotoFile(null);
+    setPhotoPreview(null);
+    setPhotoCleared(Boolean(initialPhotoUrl));
+    setPhotoError(null);
+  };
+
   const displayName = [firstName.trim(), noMiddleName ? "" : middleName.trim(), lastName.trim(), suffix.trim()].filter(Boolean).join(" ");
+  const { dirty, reset } = useFormDirty({
+    photo: photoFile ? `${photoFile.name}:${photoFile.size}:${photoFile.lastModified}` : photoCleared ? "removed" : initialPhotoUrl,
+    firstName,
+    middleName: noMiddleName ? null : middleName,
+    noMiddleName,
+    lastName,
+    suffix,
+    mobileNumber,
+    dateOfBirth,
+    email,
+    street,
+    province,
+    city,
+    barangay,
+    postalCode,
+    telephone,
+    facebook,
+    tin,
+    businessEmployer,
+    businessAddress,
+    jobPosition,
+    gender: gender ?? null,
+    civilStatus: civilStatus ?? null,
+    governmentIdType: governmentIdType ?? null,
+    governmentIdNumber,
+    cardApplicationDate,
+    programCategory: programCategory ?? null,
+    vipCardLevel,
+  });
   // A stored legacy ID stays saveable while it is unchanged; the current format applies when it is edited.
   const governmentIdChanged =
     !profile ||
@@ -187,11 +271,10 @@ function EditMemberForm({ member, onDone }: { member: OrgMember; onDone: () => v
       facebook: orUndefined(validateFacebook(facebook)),
       tin: orUndefined(validateTinNumber(tin)),
       businessEmployer: orUndefined(validateBusinessName(businessEmployer)),
-      businessAddress: orUndefined(validateBusinessAddress(businessAddress)),
       jobPosition: orUndefined(validateJobPosition(jobPosition)),
       cardApplicationDate: orUndefined(validateDateString(cardApplicationDate, "Application date")),
       programCategory: programCategory ? undefined : "Select a program category.",
-      vipCardLevel: isValidTierCode(vipCardLevel) ? undefined : "Card level must be valid.",
+      vipCardLevel: validateCardLevelForProgram(programCategory ?? "", vipCardLevel) ?? undefined,
       gender: gender?.trim() ? undefined : "Gender is required.",
       civilStatus: civilStatus?.trim() ? undefined : "Civil Status is required.",
       governmentIdType: governmentIdType ? undefined : "Government ID type is required.",
@@ -204,6 +287,8 @@ function EditMemberForm({ member, onDone }: { member: OrgMember; onDone: () => v
   const save = async () => {
     setSubmitting(true);
     try {
+      if (photoFile) await uploadAvatar.mutateAsync({ id: member.id, file: photoFile });
+      else if (photoCleared) await deleteAvatar.mutateAsync(member.id);
       await updateMember.mutateAsync({
         id: member.id,
         firstName: firstName.trim(),
@@ -222,7 +307,15 @@ function EditMemberForm({ member, onDone }: { member: OrgMember; onDone: () => v
         facebook: facebook.trim() || null,
         tin: tin.trim() ? tin.replace(/\D/g, "") : null,
         businessEmployer: businessEmployer.trim() || null,
-        businessAddress: businessAddress.trim() || null,
+        businessAddress: Object.values(businessAddress).some((part) => part.trim())
+          ? {
+              street: businessAddress.street.trim(),
+              province: businessAddress.province.trim(),
+              city: businessAddress.city.trim(),
+              barangay: businessAddress.barangay.trim(),
+              postalCode: normalizePostalCode(businessAddress.postalCode),
+            }
+          : null,
         jobPosition: jobPosition.trim() || null,
         gender: gender ?? "",
         civilStatus: civilStatus ?? "",
@@ -232,6 +325,7 @@ function EditMemberForm({ member, onDone }: { member: OrgMember; onDone: () => v
         programCategory: programCategory ?? "",
         vipCardLevel,
       });
+      reset();
       setConfirmSave(false);
       onDone();
       toast.success("Member updated successfully.", { description: `${displayName} has been saved.` });
@@ -245,11 +339,21 @@ function EditMemberForm({ member, onDone }: { member: OrgMember; onDone: () => v
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
+    if (!dirty) return;
     if (reveal()) setConfirmSave(true);
   };
 
   return (
     <form ref={formRef} onSubmit={handleSubmit} noValidate className="tw:flex tw:flex-col tw:gap-5">
+      <FormSection title="Profile Photo">
+        <ProfilePhotoUploader
+          value={photoPreview ?? (photoCleared ? null : initialPhotoUrl)}
+          fileName={photoFile?.name ?? (photoCleared ? null : profile?.profilePhotoName ?? null)}
+          onSelect={acceptPhotoFile}
+          onClear={clearPhoto}
+          error={photoError}
+        />
+      </FormSection>
       <FormSection title="Name & Contact">
         <FormGrid>
           <PersonNameField id="edit-first-name" label="First Name" required value={firstName} onChange={setFirstName} placeholder="First Name" error={visible("firstName")} />
@@ -303,7 +407,7 @@ function EditMemberForm({ member, onDone }: { member: OrgMember; onDone: () => v
             placeholder="Telephone"
             error={visible("telephone")}
           />
-          <TextField id="edit-facebook" label="Facebook" value={facebook} onChange={setFacebook} onBlur={() => setFacebook(facebook.trim().replace(/\s+/g, " "))} maxLength={150} placeholder="Juan Dela Cruz" error={visible("facebook")} />
+          <TextField id="edit-facebook" label="Facebook" value={facebook} onChange={(value) => setFacebook(capitalizeAfterSpace(value))} onBlur={() => setFacebook(facebook.trim().replace(/\s+/g, " "))} maxLength={MAX_FACEBOOK_NAME_LENGTH} hint={`Maximum ${MAX_FACEBOOK_NAME_LENGTH} characters.`} placeholder="Juan Dela Cruz" error={visible("facebook")} />
           <TinField id="edit-tin" label="TIN" value={tin} onChange={setTin} placeholder="TIN" error={visible("tin")} />
           <TextField
             id="edit-job-position"
@@ -326,23 +430,20 @@ function EditMemberForm({ member, onDone }: { member: OrgMember; onDone: () => v
             error={visible("businessEmployer")}
             className="tw:sm:col-span-2"
           />
-          <TextField
-            id="edit-business-address"
-            label="Business Address"
-            value={businessAddress}
-            onChange={(value) => setBusinessAddress(cleanStreetInput(value))}
-            onBlur={() => setBusinessAddress(businessAddress.trim())}
-            maxLength={MAX_STREET_TEXT}
-            placeholder="12 Mabini Street, Brgy. San Roque"
-            error={visible("businessAddress")}
-            className="tw:sm:col-span-2"
-          />
         </FormGrid>
+      </FormSection>
+      <FormSection title="Business Address (Optional)">
+        <PhilippineAddressFields
+          idPrefix="afhomes-business-edit"
+          value={businessAddress}
+          onChange={setBusinessAddress}
+          required={{ street: false, province: false, city: false, barangay: false }}
+        />
       </FormSection>
       <FormSection title="Program Details">
         <FormGrid>
           <StandardDateField id="edit-card-application" label="Application Date" required value={cardApplicationDate} onChange={setCardApplicationDate} error={visible("cardApplicationDate")} />
-          <SelectField id="edit-vip-level" label="Card Level" required value={vipCardLevel} options={tierOptions(products.data, [vipCardLevel])} onChange={setVipCardLevel} error={visible("vipCardLevel")} />
+          {showCardLevel ? <SelectField id="edit-vip-level" label="Card Level" required value={vipCardLevel} options={tierOptions(products.data, [vipCardLevel])} onChange={setVipCardLevel} error={visible("vipCardLevel")} /> : null}
           <SelectField
             id="edit-program-category"
             label="Program Category"
@@ -376,7 +477,7 @@ function EditMemberForm({ member, onDone }: { member: OrgMember; onDone: () => v
         <Button type="button" variant="outline" onClick={onDone} className={BUTTON_CLASS}>
           Cancel
         </Button>
-        <Button type="submit" loading={submitting} className={BUTTON_CLASS}>
+        <Button type="submit" loading={submitting} disabled={!dirty} title={!dirty ? "No changes to save." : undefined} className={BUTTON_CLASS}>
           Save
         </Button>
       </DialogFooter>

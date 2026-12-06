@@ -8,7 +8,7 @@ import type { OrgMember } from "@/modules/organization/types";
 import type { TableOrder } from "@/shared/lib/table-order";
 import type { AccreditationRecord } from "@/modules/accreditation/types";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
-import { useAccreditations, useChangeSalesNetworkMemberStatus, useIssuePendingAccreditation, useMembers, useRenewAccreditation } from "@/data/queries";
+import { useAccreditations, useChangeSalesNetworkMemberStatus, useDeleteSalesNetworkMember, useIssuePendingAccreditation, useMembers, useRenewAccreditation } from "@/data/queries";
 import { designationLabel, resolveAccreditationDisplay, teamDisplayName } from "@/modules/sales-network/display";
 import { resolveRenewTarget, buildMemberMenuProps } from "../actions/sales-network-actions";
 import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
@@ -92,6 +92,7 @@ export function SalesNetworkMembersPage({
   const [accreditationChange, setAccreditationChange] = useState<AccreditationChangeTarget | null>(null);
   const [renewTarget, setRenewTarget] = useState<{ record: AccreditationRecord; memberName: string } | null>(null);
   const { mutateAsync: changeStatus } = useChangeSalesNetworkMemberStatus();
+  const { mutateAsync: deleteMember } = useDeleteSalesNetworkMember();
   const issuePending = useIssuePendingAccreditation();
   const renewAccreditation = useRenewAccreditation();
 
@@ -201,6 +202,16 @@ export function SalesNetworkMembersPage({
               onEdit: () => setEditMember(record),
               onTransfer: () => setTransferMember(record),
               onChangeStatus: () => toggleStatus(record),
+              ...(isAdmin
+                ? members.some((item) => item.parentId === record.id)
+                  ? { deleteDisabledReason: "Move this seller's team first (Transfer), then delete." }
+                  : record.id === identity.memberId
+                    ? { deleteDisabledReason: "You cannot delete your own seller record." }
+                    : {
+                        onDelete: () => deleteMember(record.id),
+                        deleteDescription: `Remove ${record.displayName} from the system. Past sales and pay records keep their name.`,
+                      }
+                : {}),
               onSetAccreditation: () => setAccreditMember(record),
               onAccreditationChange: display.kind === "action"
                 ? (requested) => setAccreditationChange({ recordId: display.recordId, current: display.value, requested, memberName: record.displayName, aaNumber: record.aaNumber ?? null })
@@ -212,7 +223,7 @@ export function SalesNetworkMembersPage({
         },
       },
     ];
-  }, [members, accreditationRecordsByMember, canEditAccreditation, canRenew, canManage, canTransfer, canChangeStatus, isAdmin, changeStatus, confirmRun, setEditMember, setTransferMember, setAccreditMember, setRenewTarget, setAccreditationChange]);
+  }, [members, accreditationRecordsByMember, canEditAccreditation, canRenew, canManage, canTransfer, canChangeStatus, isAdmin, identity.memberId, changeStatus, deleteMember, confirmRun, setEditMember, setTransferMember, setAccreditMember, setRenewTarget, setAccreditationChange]);
 
   if (!granted.has("sales-network-members")) {
     return (

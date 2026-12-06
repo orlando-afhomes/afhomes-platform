@@ -1,7 +1,8 @@
 import "server-only";
 import { dbRead, listAll } from "@/server/db";
 import type { AccreditationRecord } from "@/modules/accreditation/types";
-import type { OrgMember } from "@/modules/organization/types";
+import type { OrgMember, SellerProfile } from "@/modules/organization/types";
+import { normalizeBusinessAddress } from "@/modules/sales-network/business-address";
 import type { RegistrationApplication } from "@/modules/accreditation/types";
 import type { SeatVacancy } from "@/modules/sales-network/vacancy";
 
@@ -20,8 +21,12 @@ export type MemberRecord = OrgMember & { rowVersion: number };
 
 export function toMember(row: MemberRow): MemberRecord {
   const details = row.details ?? {};
+  const sellerProfile = details.sellerProfile as SellerProfile | null | undefined;
   return {
     ...details,
+    ...(sellerProfile
+      ? { sellerProfile: { ...sellerProfile, businessAddress: normalizeBusinessAddress(sellerProfile.businessAddress) } }
+      : {}),
     id: row.id,
     displayName: row.displayName,
     designation: row.designation as OrgMember["designation"],
@@ -58,12 +63,13 @@ export function memberColumns(member: OrgMember) {
 }
 
 export async function loadMembers(): Promise<MemberRecord[]> {
-  return (await listAll<MemberRow>("members", MEMBER_FIELDS)).map(toMember);
+  // A removed seller stays in the table for past records but is hidden from the network, pickers and checks.
+  return (await listAll<MemberRow>("members", MEMBER_FIELDS)).filter((row) => row.status !== "deleted").map(toMember);
 }
 
 export async function loadMember(id: string): Promise<MemberRecord | null> {
   const result = await dbRead<{ member: MemberRow | null }>(`query($id: UUID!) { member(id: $id) { ${MEMBER_FIELDS} } }`, { id });
-  return result.member ? toMember(result.member) : null;
+  return result.member && result.member.status !== "deleted" ? toMember(result.member) : null;
 }
 
 // ---------------------------------------------------------------- accreditations

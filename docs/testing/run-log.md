@@ -298,7 +298,7 @@ Next: confirm the staged grants and activation for these accounts, verify their 
 - IGP: project/unit lifecycle, JA&D accreditation and three negatives, live sale `A26120500012T12S`, band 0 sale `A26120500020T12S`, price correction, threshold and grant-tier changes, history import, and cancellation all passed. Receipt verification and commission release are not built, so P19-10/11/12/17 stay blocked.
 - Defect retest: QA1204-006/007/008/009/010/011/012 pass on staging. QA1204-003 is fixed and unit-tested but cannot be retested without a Super Administrator credential. QA1204-004 and QA1204-005 remain open low accessibility findings. The Administrator can now also approve a pending accreditation; that additional block was fixed and deployed.
 - Counts: 382 cases, 174 PASS, 1 FAIL, 38 PARTIAL, 165 BLOCKED, 3 N/A, 1 NOT_TESTED; completion 175 / 379 applicable (46.2%).
-- Cleanup: no bulk deletion. The exact dry-run inventory and preserve list are in `errors.md` under "Cleanup inventory (dry run, 2026-12-05)". Financial records and issued-number reservations remain for audit.
+- Cleanup: dry run only at this checkpoint. The owner approved and applied the cleanup on 2026-12-06; see the cleanup section at the end. The exact pre-delete inventory is in `errors.md` under "Cleanup inventory (dry run, 2026-12-05)".
 
 ## 2026-12-06 final closeout addendum
 
@@ -309,7 +309,7 @@ Next: confirm the staged grants and activation for these accounts, verify their 
 - P21-01 partial: dashboard presets exist and Today/Past 6 Months update the range; the default 28-day figures are Confirmed Sales PHP 644,000 and Collections PHP 421,000, matching the source records. Custom range not exercised.
 - P27-01 partial: IGP threshold, grant tiers, position rates, QA tier and QA payment plans restored/unavailable. Public Verify remains Super-Administrator-only.
 - Final counts: 382 cases, 178 PASS, 0 FAIL, 39 PARTIAL, 164 BLOCKED, 1 NOT_TESTED; 178 / 382 (46.6%).
-- Cleanup deletion still awaits owner approval. No bulk deletion was performed.
+- Cleanup deletion was approved and applied on 2026-12-06; see the cleanup section at the end.
 - Full local validation: 1,287 passed, 113 skipped, 0 failed; `npx tsc --noEmit` clean; `npm run lint` 0 errors (3 pre-existing workflow warnings); deployed-tree production build passed.
 
 ## 2026-12-06 owner-approved completion pass
@@ -327,7 +327,7 @@ Next: confirm the staged grants and activation for these accounts, verify their 
   - P3-22 and P6-25, which need a second live session.
   - IGP receipt verification and commission release (P19-10, P19-11, P19-12, P19-17), which are not built.
   - About 148 matrix rows that only carry the generic note "Verified hosted target and tagged fixtures or authenticated role sessions required". They were not run. Each needs a role login or an owner decision before it can be run on staging.
-  - Cleanup: no deletion was done. Deleting the tagged QA records is permanent, most financial records have no delete API and must stay, and the exact list needs the owner's confirmation first.
+  - Cleanup: applied on 2026-12-06 under the owner's full-clean-slate approval; see the cleanup section at the end.
 
 ## 2026-12-06 staging deployment of the committed closeout
 
@@ -342,3 +342,14 @@ Next: confirm the staged grants and activation for these accounts, verify their 
 - Removed the generated `outputs/afhomes-qa-checklist.html`. It was never tracked and returned 404 on the prior deployment.
 - Added `/outputs/` to `.gitignore` so generated QA deliverables cannot be committed later; committed as `4ee779c` and pushed.
 - Redeployed: Vercel `dpl_9eFNKHYMkhjEQ8KK2ngA4Nr1Hfz6`, Ready, created 2026-12-06T03:20:30Z, serving `afhomes-platform.vercel.app`. No application code changed.
+
+## 2026-12-06 staging cleanup applied
+
+- The owner approved the full clean slate: every QA business record, the owner-named rejected test customer, the staging audit events and the QA catalog fixtures. The audit purge was explicitly approved.
+- A guarded dry run matched the approved list exactly. The first apply transaction rolled back on post-count checks (116 idempotency rows and the Q9 product were not reached by the planned cascades); nothing committed. The corrected pass deleted the idempotency rows and Q9 explicitly, then committed.
+- Deleted 943 audit events, 11 customers, 14 members, 21 QA accounts, 7 QA staff, 7 contracts, 7 sales, 17 payments, 5 commissions, 11 rates, 14 accreditations and numbers, 271 idempotency rows, all QA imports, IGP fixtures, the QA department/role, the QA tier/product, 3 payment plans, 1 category, 1 experience and the open December lock. The full list is in [errors.md](errors.md#applied-cleanup-2026-12-06).
+- Deleted 21 QA Firebase Auth users and 4 private files (3 receipts and 1 customer ID image). The owner sign-in and avatar remain. The 48 AA/VIP reservations, the closed November 2026 month and its lock, and the baseline configuration remain.
+- Customer and IGP/JA&D numbers have no reservation table. Their records were deleted, so the staging allocators can reuse those values. This is a staging-only consequence of the full clean slate; a reservation or tombstone mechanism would be a separate design change.
+- Final SQL and live Chrome checks: 1 account, 1 staff, 1 role, 10 departments; Customers 0, Sales ₱0.00, Finance 0, Commissions 0, Membership 0, Stay Points 0, Sales Network no members, Audit Logs 0, Reports ₱0.00; 3 products, 3 tiers, 4 plans, 20 reference entries, 3 experiences, 2 outlets and 8 templates.
+- **Security finding:** the staging `public.audit_event` table had no append-only trigger at cleanup time. The owner-approved purge was a direct delete. Applying `dataconnect/security/audit-append-only.sql` to staging is still needed in a separate approved task.
+- A local SQL and file backup is stored in the approved temp folder outside the repository. No Git staging, commit or push was performed.

@@ -192,7 +192,7 @@ Login, logout, session creation, session verification, session expiration, sessi
 
 ### 10.2 Password security
 
-The selected authentication framework must use appropriate password security practices. Do not store plaintext passwords; use reversible password encryption as password hashing; log password values; return password hashes to clients. Password hashing and verification must use a suitable vetted authentication implementation.
+The selected authentication framework must use appropriate password security practices. Do not store plaintext passwords; use reversible password encryption as password hashing; log password values; return password hashes to clients. Password hashing and verification must use a suitable vetted authentication implementation. A starting password typed by an administrator (doc 01 amendment 2026-12-06) goes to the authentication service only, is flagged with a server-written claim until changed, and the change route revokes all sessions.
 
 ### 10.3 Account recovery
 

@@ -364,9 +364,20 @@ const members = (): Partial<MemberRepository> => ({
   listUplineSummaries: async (options) => (await apiFetch<{ items: UplineSummary[] }>("/members/uplines", { signal: signalOf(options) })).items,
   create: async (input) => (await apiFetch<{ member: OrgMember }>("/members", { method: "POST", body: input })).member,
   update: async (id, input) => (await apiFetch<{ member: OrgMember }>(`/members/${id}`, { method: "POST", body: input })).member,
+  uploadAvatar: async (id, file) => {
+    const form = new FormData();
+    form.append("file", file);
+    return apiFetch<{ avatarUrl: string }>(`/members/${id}/avatar`, { method: "POST", form });
+  },
+  deleteAvatar: async (id) => {
+    await apiFetch(`/members/${id}/avatar/delete`, { method: "POST" });
+  },
   transfer: async (id, newParentId, options) =>
     (await apiFetch<{ member: OrgMember }>(`/members/${id}/transfer`, { method: "POST", body: { newParentId, designation: options?.designation, teamName: options?.teamName }, signal: signalOf(options) })).member,
   changeStatus: async (id, status) => (await apiFetch<{ member: OrgMember }>(`/members/${id}/status`, { method: "POST", body: { status } })).member,
+  delete: async (id) => {
+    await apiFetch(`/members/${id}/delete`, { method: "POST" });
+  },
   listEligibleParents: async (designation, options) => (await apiFetch<{ items: OrgMember[] }>(`/members/eligible-parents?designation=${designation}`, { signal: signalOf(options) })).items,
   getDirectDownline: async (id, options) => (await apiFetch<{ items: OrgMember[] }>(`/members/${id}/downline`, { signal: signalOf(options) })).items,
   getDescendants: async (id, options) => (await apiFetch<{ items: OrgMember[] }>(`/members/${id}/downline?scope=all`, { signal: signalOf(options) })).items,
@@ -503,6 +514,9 @@ const accounts = (): Partial<AccountRepository> => ({
   getById: async (id, options) => (await fetchOrNull<{ account: Account }>(`/accounts/${id}`, signalOf(options)))?.account ?? null,
   create: async (input) => (await apiFetch<{ account: Account }>("/accounts", { method: "POST", body: input })).account,
   update: async (id, input) => (await apiFetch<{ account: Account }>(`/accounts/${id}`, { method: "POST", body: input })).account,
+  delete: async (id) => {
+    await apiFetch(`/accounts/${id}/delete`, { method: "POST" });
+  },
   assignRole: async (id, role, options) => (await apiFetch<{ account: Account }>(`/accounts/${id}/roles`, { method: "POST", body: { role }, signal: signalOf(options) })).account,
   revokeRole: async (id, role, options) => (await apiFetch<{ account: Account }>(`/accounts/${id}/roles/revoke`, { method: "POST", body: { role }, signal: signalOf(options) })).account,
   updateStatus: async (id, status, options) => (await apiFetch<{ account: Account }>(`/accounts/${id}/status`, { method: "POST", body: { status }, signal: signalOf(options) })).account,

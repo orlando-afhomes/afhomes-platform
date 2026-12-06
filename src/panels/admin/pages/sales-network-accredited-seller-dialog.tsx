@@ -6,7 +6,7 @@ import { notify } from "@/shared/components/modern/app-toaster";
 import { useVipProducts } from "@/data/business-queries";
 import { useReferenceOptions } from "@/data/settings-queries";
 import { defaultProductCode, tierOptions } from "@/modules/vip/tier-options";
-import { isValidTierCode, type VipTierCode } from "@/modules/vip/types";
+import type { VipTierCode } from "@/modules/vip/types";
 import { hasOperationPermission } from "@/modules/identity/permissions";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { designationLabel, teamDisplayName } from "@/modules/sales-network/display";
@@ -20,19 +20,20 @@ import {
   type AccreditationFormStatus,
   type AccreditedSellerMode,
   type CreateAccreditedSellerInput,
+  programHasCardLevel,
+  validateCardLevelForProgram,
 } from "@/modules/sales-network/accredited-seller";
 import {
+  capitalizeAfterSpace,
   cleanBusinessInput,
   cleanBusinessLiveInput,
-  cleanStreetInput,
   cleanTitleInput,
   MAX_BUSINESS_TEXT,
-  MAX_STREET_TEXT,
+  MAX_FACEBOOK_NAME_LENGTH,
   normalizeLandline,
   normalizePhilippineMobile,
   normalizePostalCode,
 } from "@/shared/utils/input-sanitizers";
-import { MAX_UPLOAD_BYTES } from "@/shared/lib/file-data";
 import { dialingPrefixFor } from "@/shared/data/philippine-locations";
 import { CIVIL_CARDS, GENDER_CARDS } from "../components/customer-form-sections";
 import {
@@ -42,6 +43,7 @@ import {
   PhilippineMobileField,
   PhilippineLandlineField,
   EmailField,
+  PasswordField,
   TinField,
   TextField,
   SelectField,
@@ -51,12 +53,15 @@ import {
   ProfilePhotoUploader,
   RadioCardField,
 } from "@/shared/forms/modern";
+import type { AddressValue } from "@/shared/forms";
 import {
   validatePersonName,
   validateMiddleName,
   validateSuffix,
   validateMobileNumber,
   validateEmailAddress,
+  validatePassword,
+  validateConfirmPassword,
   validateStreet,
   validateProvince,
   validateCity,
@@ -66,7 +71,6 @@ import {
   validateGovIdNumber,
   validateTinNumber,
   validateBusinessName,
-  validateBusinessAddress,
   validateJobPosition,
   validateFacebook,
   validateLandline,
@@ -86,13 +90,13 @@ import {
   useCreateAccreditedSeller,
   useEligibleSalesNetworkParents,
   useMembers,
-  useRequestPasswordReset,
   useStaff,
+  useUploadSalesNetworkMemberAvatar,
 } from "@/data/queries";
 
 type IstDesignation = "SVD" | "SSM" | "SM";
 
-const MAX_PHOTO_BYTES = MAX_UPLOAD_BYTES;
+const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 const ACCEPTED_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const STEPS = ["Personal", "Address", "Assignment", "Accreditation", "Review"] as const;
 const LAST_STEP = STEPS.length - 1;
@@ -117,7 +121,7 @@ export function AccreditedSellerDialog({
 }) {
   const { identity } = useDevIdentity();
   const createSeller = useCreateAccreditedSeller();
-  const requestPasswordReset = useRequestPasswordReset();
+  const uploadMemberAvatar = useUploadSalesNetworkMemberAvatar();
   const staffQuery = useStaff();
   const accountsQuery = useAccounts();
   const membersQuery = useMembers();
@@ -138,7 +142,10 @@ export function AccreditedSellerDialog({
   const [mobileNumber, setMobileNumber] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [profilePhotoName, setProfilePhotoName] = useState<string | null>(null);
+  const [profilePhotoFile, setProfilePhotoFile] = useState<File | null>(null);
   const [profilePhotoUrl, setProfilePhotoUrl] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [street, setStreet] = useState("");
@@ -154,7 +161,10 @@ export function AccreditedSellerDialog({
   const [chosenCardLevel, setVipCardLevel] = useState<VipTierCode>("");
   const products = useVipProducts();
   // Until a card level is picked, it is the first active product.
-  const vipCardLevel = chosenCardLevel || defaultProductCode(products.data);
+  const pickedCardLevel = chosenCardLevel || defaultProductCode(products.data);
+  const showCardLevel = programHasCardLevel(programCategory ?? "");
+  // A Non-VIP Client holds no card, so no level is saved.
+  const vipCardLevel = showCardLevel ? pickedCardLevel : "";
   const [gender, setGender] = useState<string | undefined>(undefined);
   const [civilStatus, setCivilStatus] = useState<string | undefined>(undefined);
   const [governmentIdType, setGovernmentIdType] = useState<string | undefined>(undefined);
@@ -163,7 +173,7 @@ export function AccreditedSellerDialog({
   const [facebook, setFacebook] = useState("");
   const [tin, setTin] = useState("");
   const [businessEmployer, setBusinessEmployer] = useState("");
-  const [businessAddress, setBusinessAddress] = useState("");
+  const [businessAddress, setBusinessAddress] = useState<AddressValue>({ street: "", province: "", city: "", barangay: "", postalCode: "" });
   const [jobPosition, setJobPosition] = useState("");
   const [accreditationStatus, setAccreditationStatus] = useState<AccreditationFormStatus | undefined>("pending");
   const [approvedStart, setApprovedStart] = useState(manilaToday());
@@ -218,12 +228,13 @@ export function AccreditedSellerDialog({
       return;
     }
     if (file.size > MAX_PHOTO_BYTES) {
-      setPhotoError("Photo must be smaller.");
+      setPhotoError("Photo must be 2 MB or smaller.");
       return;
     }
     setPhotoError(null);
     if (profilePhotoUrl) URL.revokeObjectURL(profilePhotoUrl);
     setProfilePhotoName(file.name);
+    setProfilePhotoFile(file);
     setProfilePhotoUrl(URL.createObjectURL(file));
   };
 
@@ -231,6 +242,7 @@ export function AccreditedSellerDialog({
     if (profilePhotoUrl) URL.revokeObjectURL(profilePhotoUrl);
     setProfilePhotoUrl(null);
     setProfilePhotoName(null);
+    setProfilePhotoFile(null);
     setPhotoError(null);
   };
 
@@ -259,6 +271,7 @@ export function AccreditedSellerDialog({
     mobileNumber: normalizePhilippineMobile(mobileNumber),
     dateOfBirth,
     email: email.trim(),
+    ...(sellerIdentity === "new" ? { initialPassword: password } : {}),
     profilePhotoName,
     profilePhotoUrl: profilePhotoUrl,
     street,
@@ -280,7 +293,15 @@ export function AccreditedSellerDialog({
     facebook: facebook.trim() || null,
     tin: tin.trim() ? tin.replace(/\D/g, "") : null,
     businessEmployer: businessEmployer.trim() || null,
-    businessAddress: businessAddress.trim() || null,
+    businessAddress: Object.values(businessAddress).some((part) => part.trim())
+      ? {
+          street: businessAddress.street.trim(),
+          province: businessAddress.province.trim(),
+          city: businessAddress.city.trim(),
+          barangay: businessAddress.barangay.trim(),
+          postalCode: normalizePostalCode(businessAddress.postalCode),
+        }
+      : null,
     jobPosition: jobPosition.trim() || null,
     approvedStart,
     accreditationStatus: accreditationStatus ?? "pending",
@@ -299,6 +320,8 @@ export function AccreditedSellerDialog({
     mobile: orUndefined(validateMobileNumber(mobileNumber)),
     dateOfBirth: orUndefined(validatePastDate(dateOfBirth, "Birth date", "Birth date cannot be future.")),
     email: orUndefined(validateEmailAddress(email)),
+    password: sellerIdentity === "new" ? orUndefined(validatePassword(password)) : undefined,
+    confirmPassword: sellerIdentity === "new" ? orUndefined(validateConfirmPassword(password, confirmPassword)) : undefined,
     street: orUndefined(validateStreet(street)),
     province: orUndefined(validateProvince(province)),
     city: orUndefined(validateCity(city)),
@@ -308,14 +331,13 @@ export function AccreditedSellerDialog({
     facebook: orUndefined(validateFacebook(facebook)),
     tin: orUndefined(validateTinNumber(tin)),
     businessEmployer: orUndefined(validateBusinessName(businessEmployer)),
-    businessAddress: orUndefined(validateBusinessAddress(businessAddress)),
     jobPosition: orUndefined(validateJobPosition(jobPosition)),
     position: mode === "IST" && !["SVD", "SSM", "SM"].includes(designation) ? "An Internal Seller needs a Sales Vice Director, Senior Sales Manager or Sales Manager position." : undefined,
     sponsor: effectiveDesignation !== "SVD" && !parentId ? "Sponsor is required." : undefined,
     teamName: effectiveDesignation === "SVD" ? orUndefined(validateTeamName(teamName, true)) : undefined,
     cardApplicationDate: orUndefined(validateDateString(cardApplicationDate, "Application date")),
     programCategory: programCategory ? undefined : "Select a program category.",
-    vipCardLevel: isValidTierCode(vipCardLevel) ? undefined : "Card level must be valid.",
+    vipCardLevel: validateCardLevelForProgram(programCategory ?? "", vipCardLevel) ?? undefined,
     gender: gender?.trim() ? undefined : "Gender is required.",
     civilStatus: civilStatus?.trim() ? undefined : "Civil Status is required.",
     governmentIdType: governmentIdType ? undefined : "Government ID type is required.",
@@ -328,8 +350,8 @@ export function AccreditedSellerDialog({
     approvedStart: orUndefined(validateDateString(approvedStart, "Start date")),
   };
   const stepOf: Record<string, number> = {
-    existingAccount: 0, firstName: 0, middleName: 0, lastName: 0, suffix: 0, mobile: 0, dateOfBirth: 0, email: 0,
-    street: 1, province: 1, city: 1, barangay: 1, postalCode: 1, telephone: 1, facebook: 1, tin: 1, businessEmployer: 1, businessAddress: 1, jobPosition: 1,
+    existingAccount: 0, firstName: 0, middleName: 0, lastName: 0, suffix: 0, mobile: 0, dateOfBirth: 0, email: 0, password: 0, confirmPassword: 0,
+    street: 1, province: 1, city: 1, barangay: 1, postalCode: 1, telephone: 1, facebook: 1, tin: 1, businessEmployer: 1, jobPosition: 1,
     position: 2, sponsor: 2, teamName: 2, cardApplicationDate: 2, programCategory: 2, vipCardLevel: 2, gender: 2, civilStatus: 2, governmentIdType: 2, governmentIdNumber: 2,
     accreditationStatus: 3, approvedStart: 3,
   };
@@ -401,17 +423,16 @@ export function AccreditedSellerDialog({
     setSubmitting(true);
     try {
       const result = await createSeller.mutateAsync(payload);
-      // Doc 01 section 6.2.1: no password is generated, shown or stored. The seller sets
-      // their own through the reset email, so send it as part of creation.
-      let signInEmail = "";
-      if (payload.sellerIdentity === "new" && result.accountId) {
+      let photoWarning = "";
+      if (profilePhotoFile) {
         try {
-          await requestPasswordReset.mutateAsync(result.accountId);
-          signInEmail = ` A sign-in email was sent to ${payload.email}.`;
+          await uploadMemberAvatar.mutateAsync({ id: result.memberId, file: profilePhotoFile });
         } catch {
-          signInEmail = " Send the sign-in email from Staff & Access.";
+          photoWarning = " Profile photo upload failed; set it from Edit Member.";
         }
       }
+      // Doc 01 amendment 2026-12-06: the starting password goes to Firebase only; the seller changes it at first sign-in.
+      const signInEmail = payload.sellerIdentity === "new" ? " Give the seller the starting password; they must change it at first sign-in." : "";
       setConfirmCreate(false);
       onClose();
       // Navigate by official AA number so the detail URL shows the seller ID.
@@ -421,8 +442,8 @@ export function AccreditedSellerDialog({
         {
           description:
             payload.accreditationStatus === "accredited"
-              ? `Issued ${result.aaNumber}, valid until ${result.expiryDate}.${signInEmail}`
-              : `Reserved ${result.aaNumber}; accreditation stays Pending.${signInEmail}`,
+              ? `Issued ${result.aaNumber}, valid until ${result.expiryDate}.${signInEmail}${photoWarning}`
+              : `Reserved ${result.aaNumber}; accreditation stays Pending.${signInEmail}${photoWarning}`,
         },
       );
     } catch (err) {
@@ -513,11 +534,14 @@ export function AccreditedSellerDialog({
               </FormSection>
 
               <FormSection title="Sign-in">
-                <p className="tw:text-sm tw:text-muted-foreground">
-                  {sellerIdentity === "new"
-                    ? "No password is set here. The new seller receives a password-reset email after creation and sets their own password."
-                    : "Existing credentials remain unchanged."}
-                </p>
+                {sellerIdentity === "new" ? (
+                  <FormGrid>
+                    <PasswordField id="seller-password" label="Starting Password" required value={password} onChange={setPassword} error={visible("password")} hint="At least 12 characters. The seller must change it at first sign-in." />
+                    <PasswordField id="seller-confirm-password" label="Confirm Password" required value={confirmPassword} onChange={setConfirmPassword} error={visible("confirmPassword")} />
+                  </FormGrid>
+                ) : (
+                  <p className="tw:text-sm tw:text-muted-foreground">Existing credentials remain unchanged.</p>
+                )}
               </FormSection>
             </div>
           ) : null}
@@ -546,12 +570,19 @@ export function AccreditedSellerDialog({
               <FormSection title="Additional Information (Optional)">
                 <FormGrid>
                   <PhilippineLandlineField id="telephone" label="Landline" localDigitsOnly value={telephone} onChange={setTelephone} maxLength={15} error={visible("telephone")} countryCode={dial.countryCode} areaCode={dial.areaCode ?? undefined} hint={dial.areaCode ? "Area code filled from the address." : undefined} />
-                  <TextField id="facebook" label="Facebook" value={facebook} onChange={setFacebook} onBlur={() => setFacebook(facebook.trim().replace(/\s+/g, " "))} maxLength={150} error={visible("facebook")} placeholder="Juan Dela Cruz" />
+                  <TextField id="facebook" label="Facebook" value={facebook} onChange={(value) => setFacebook(capitalizeAfterSpace(value))} onBlur={() => setFacebook(facebook.trim().replace(/\s+/g, " "))} maxLength={MAX_FACEBOOK_NAME_LENGTH} hint={`Maximum ${MAX_FACEBOOK_NAME_LENGTH} characters.`} error={visible("facebook")} placeholder="Juan Dela Cruz" />
                   <TinField id="tin" label="TIN" value={tin} onChange={setTin} error={visible("tin")} />
                   <TextField id="job-position" label="Job Position" value={jobPosition} onChange={(value) => setJobPosition(cleanTitleInput(value))} onBlur={() => setJobPosition(jobPosition.trim())} maxLength={100} error={visible("jobPosition")} />
                   <TextField id="business" label="Business" value={businessEmployer} onChange={(value) => setBusinessEmployer(cleanBusinessLiveInput(value))} onBlur={() => setBusinessEmployer(cleanBusinessInput(businessEmployer))} maxLength={MAX_BUSINESS_TEXT} error={visible("businessEmployer")} className="tw:sm:col-span-2" />
-                  <TextField id="business-address" label="Business Address" value={businessAddress} onChange={(value) => setBusinessAddress(cleanStreetInput(value))} onBlur={() => setBusinessAddress(businessAddress.trim())} maxLength={MAX_STREET_TEXT} error={visible("businessAddress")} className="tw:sm:col-span-2" />
                 </FormGrid>
+              </FormSection>
+              <FormSection title="Business Address (Optional)">
+                <PhilippineAddressFields
+                  idPrefix="afhomes-business"
+                  value={businessAddress}
+                  onChange={setBusinessAddress}
+                  required={{ street: false, province: false, city: false, barangay: false }}
+                />
               </FormSection>
             </div>
           ) : null}
@@ -607,7 +638,7 @@ export function AccreditedSellerDialog({
                 <FormGrid>
                   <StandardDateField id="card-application" label="Application Date" required value={cardApplicationDate} onChange={setCardApplicationDate} error={visible("cardApplicationDate")} />
                   <SelectField id="program-category" label="Program Category" required value={programCategory} options={programOptions} onChange={setProgramCategory} placeholder="Select program category" error={visible("programCategory")} />
-                  <SelectField id="vip-level" label="Card Level" required value={vipCardLevel} options={tierOptions(products.data, [vipCardLevel])} onChange={setVipCardLevel} error={visible("vipCardLevel")} />
+                  {showCardLevel ? <SelectField id="vip-level" label="Card Level" required value={vipCardLevel} options={tierOptions(products.data, [vipCardLevel])} onChange={setVipCardLevel} error={visible("vipCardLevel")} /> : null}
                 </FormGrid>
               </FormSection>
 
@@ -685,7 +716,7 @@ export function AccreditedSellerDialog({
           ) : null}
 
           <DialogFooter>
-            <Button type="button" variant="outline" className={footerButtonClass} onClick={onClose}>
+            <Button type="button" variant="ghost" className={footerButtonClass} onClick={onClose}>
               Cancel
             </Button>
             {step > 0 ? (

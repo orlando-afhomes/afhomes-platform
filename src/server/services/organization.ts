@@ -3,13 +3,14 @@ import { getAuth } from "firebase-admin/auth";
 import { ApiError } from "@/server/api/errors";
 import { AUDIT_ACTIONS } from "@/modules/audit/types";
 import { selfApprovalNote } from "@/modules/audit/self-approval";
-import { ACCOUNT_STATUS_TRANSITIONS, ACCOUNT_DELETE_DISABLED, type Account, type AccountActionPolicy, type AccountPolicies, type AccountStatus, type LinkedAccountSummary } from "@/modules/accounts/types";
+import { ACCOUNT_STATUS_TRANSITIONS, type Account, type AccountActionPolicy, type AccountPolicies, type AccountStatus, type LinkedAccountSummary } from "@/modules/accounts/types";
 import { getGrantedModuleIds, SYSTEM_ROLES } from "@/modules/identity/permissions";
 import type { DevRole } from "@/modules/identity/types";
-import { STAFF_DELETE_DISABLED, type Department, type DepartmentRole, type DepartmentRoleOption, type StaffActionPolicy, type StaffMember } from "@/modules/organization/types";
+import { type Department, type DepartmentRole, type DepartmentRoleOption, type StaffActionPolicy, type StaffMember } from "@/modules/organization/types";
 import type { StaffProfileInput, StaffSelfProfile } from "@/data/contracts/staff-repository";
 import { validateGovIdNumber } from "@/shared/forms/validation/identification";
 import type { Actor } from "@/server/auth/actor";
+import { createFirebaseLogin } from "@/server/auth/firebase-login";
 import { requireOperation, requireModule } from "@/server/auth/authorize";
 import { getAdminApp } from "@/server/firebase-admin";
 import {
@@ -41,6 +42,8 @@ import {
   loadStaffForAccount,
   loadStaffMember,
   portalForRoles,
+  deletedEmail,
+  DELETED_STATUS,
 } from "@/server/repositories/organization";
 import { dbRead } from "@/server/db";
 import { attachStaffAvatar, deleteStaffAvatar, downloadStaffAvatar, loadStaffProfile, mergeStaffProfile } from "@/server/storage";
@@ -121,6 +124,51 @@ function assertKeepsActiveSuperAdmin(accounts: Account[], accountId: string, nex
 
 const canActivateAccounts = (actor: Actor) => isSuperAdmin(actor) || hasActiveRole(actor, "admin");
 
+/**
+ * Why this account cannot be removed, or null when it can. Archive and retention are internal company
+ * rules outside the system (owner ruling 2026-12-06); these guards only keep the system itself workable.
+ * `viaStaff`: the account is removed together with its employee record, so the staff link is no obstacle.
+ */
+function accountDeleteBlock(actor: Actor, account: Account, accounts: Account[], linkedToStaff: boolean, viaStaff = false): string | null {
+  if (!canActivateAccounts(actor)) return "Only an Administrator or Super Administrator can delete accounts.";
+  if (account.id === actor.userId) return OWN_ACCOUNT_ERROR;
+  if (isActiveSuperAdmin(account) && !isSuperAdmin(actor)) return PROTECTED_ACCOUNT_ERROR;
+  if (removesLastSuperAdmin(accounts, account.id, { roleIds: [], status: DELETED_STATUS })) return LAST_SUPER_ADMIN_ERROR;
+  if (linkedToStaff && !viaStaff) return "This account belongs to an employee. Remove the employee record to remove it.";
+  return null;
+}
+
+/** Writes for removing one account: row hidden, email freed, roles ended. The caller adds them to its own transaction. */
+function accountRemovalFields(alias: string, accountId: string, account: Account) {
+  return {
+    variableDefinitions: [`$${alias}Id: UUID!`, `$${alias}Email: String!`, `$${alias}Event: AccountStatusEvent_Data!`],
+    fields: [
+      `${alias}: userAccount_update(id: $${alias}Id, data: { status: "${DELETED_STATUS}", email: $${alias}Email })`,
+      `${alias}Roles: roleAssignment_updateMany(where: { userId: { eq: $${alias}Id } }, data: { status: "inactive" })`,
+      `${alias}Event: accountStatusEvent_insert(data: $${alias}Event)`,
+    ],
+    variables: (actorId: string) => ({
+      [`${alias}Id`]: accountId,
+      [`${alias}Email`]: deletedEmail(accountId),
+      [`${alias}Event`]: { accountId, actorId, previousStatus: account.status, newStatus: DELETED_STATUS },
+    }),
+  };
+}
+
+/** Ends the person's sign-in after the database commit. Best effort: the account is already unusable without its row. */
+async function endFirebaseLogin(accountId: string): Promise<void> {
+  try {
+    const row = await dbRead<{ userAccount: { firebaseUid: string | null } | null }>(`query($id: UUID!) { userAccount(id: $id) { firebaseUid } }`, { id: accountId });
+    const uid = row.userAccount?.firebaseUid;
+    if (!uid) return;
+    const auth = getAuth(getAdminApp());
+    await auth.revokeRefreshTokens(uid).catch(() => undefined);
+    await auth.deleteUser(uid).catch(() => undefined);
+  } catch {
+    // The account row is already marked deleted; sign-in is refused for it.
+  }
+}
+
 /** An Administrator target needs an Administrator or Super Administrator to activate it. */
 function canActivateTarget(actor: Actor, account: Account): boolean {
   return !account.roleIds.includes("admin") || isSuperAdmin(actor) || hasActiveRole(actor, "admin");
@@ -138,10 +186,9 @@ async function uniqueEmail(email: string, exceptStaffId: string | null, exceptAc
   if (accounts.some((account) => account.id !== exceptAccountId && account.email.toLowerCase() === lowered)) throw conflict("account_email_exists", "An account with this email already exists.");
 }
 
-async function createFirebaseUser(email: string, displayName: string): Promise<string | undefined> {
+async function createFirebaseUser(email: string, displayName: string, password?: string): Promise<string | undefined> {
   try {
-    const user = await getAuth(getAdminApp()).createUser({ email, displayName });
-    return user.uid;
+    return await createFirebaseLogin(email, displayName, password);
   } catch (error) {
     const code = error instanceof Error && "code" in error ? String((error as { code: unknown }).code) : "";
     if (code === "auth/email-already-exists") throw conflict("account_email_exists", "An account with this email already exists.");
@@ -247,7 +294,8 @@ export async function listStaffPolicies(actor: Actor): Promise<Record<string, St
       account && account.roleIds.includes("super_admin") && !self && !isSuperAdmin(actor)
         ? "Only a Super Administrator can change this record's name or email."
         : null;
-    policies[member.id] = { canDelete: false, deleteRestriction: STAFF_DELETE_DISABLED, assignmentRestriction, identityRestriction, linkedAccount: account ? linkedSummary(actor, member, account) : null };
+    const deleteRestriction = staffDeleteBlock(actor, member, account, accounts);
+    policies[member.id] = { canDelete: deleteRestriction === null, deleteRestriction, assignmentRestriction, identityRestriction, linkedAccount: account ? linkedSummary(actor, member, account) : null };
   }
   return policies;
 }
@@ -275,7 +323,8 @@ function removesLastSuperAdmin(accounts: Account[], accountId: string, next: { r
 
 function accountPolicy(actor: Actor, account: Account, accounts: Account[], staff: StaffMember[]): AccountActionPolicy {
   const linkedToStaff = staff.some((member) => member.accountId === account.id);
-  const deletion = { canDelete: false, deleteRestriction: ACCOUNT_DELETE_DISABLED };
+  const deleteRestriction = accountDeleteBlock(actor, account, accounts, linkedToStaff);
+  const deletion = { canDelete: deleteRestriction === null, deleteRestriction };
   const none = { canManageRoles: false, canResetPassword: false, assignableRoles: [], revocableRoles: [], allowedStatuses: [], linkedToStaff, ...deletion };
   if (isActiveSuperAdmin(account) && !isSuperAdmin(actor)) return { ...none, canEdit: false, restriction: PROTECTED_ACCOUNT_ERROR };
   if (account.id === actor.userId) return { ...none, canEdit: true, restriction: OWN_ACCOUNT_ERROR };
@@ -514,7 +563,7 @@ export async function createStaff(
   actor: Actor,
   input: {
     displayName: string; position: string; departmentId?: string | null; departmentRoleId?: string | null; email: string;
-    avatarUrl?: string | null; accountId?: string | null; provisionPendingAccount?: boolean; systemRoleIds?: string[];
+    avatarUrl?: string | null; accountId?: string | null; provisionPendingAccount?: boolean; initialPassword?: string; systemRoleIds?: string[];
   } & StaffProfileInput,
 ): Promise<StaffMember> {
   requireOperation(actor, "organization.staff.manage");
@@ -557,7 +606,7 @@ export async function createStaff(
   const profile = { ...profileData(input), avatarUrl: input.avatarUrl ?? null };
   validateGovernmentIdProfile(profile);
   const staffData = { id: staffId, displayName, position, departmentId: departmentId ?? undefined, departmentRoleId: input.departmentRoleId ?? undefined, status: "active", email, profile };
-  const firebaseUid = input.provisionPendingAccount ? await createFirebaseUser(email, displayName) : undefined;
+  const firebaseUid = input.provisionPendingAccount ? await createFirebaseUser(email, displayName, input.initialPassword) : undefined;
   const accountId = input.provisionPendingAccount ? newId() : (input.accountId ?? null);
   const audit = { action: AUDIT_ACTIONS.STAFF_CREATED, entityType: "staff", entityId: staffId, details: { module: "organization", newValue: systemRoleIds.length > 0 ? `active; system roles [${[...systemRoleIds].sort().join(",")}]` : "active", ...(accountId ? { accountId } : {}) } };
   try {
@@ -720,15 +769,77 @@ export async function updateLinkedAccountStatus(actor: Actor, staffId: string, s
   return linkedSummary(actor, staff, { ...account, status });
 }
 
+/** Why this employee record cannot be removed, or null when it can. A linked account goes with it and follows the account guards. */
+function staffDeleteBlock(actor: Actor, staff: StaffMember, account: Account | null, accounts: Account[]): string | null {
+  if (actor.identity.staffId === staff.id) return "You cannot remove your own staff record.";
+  if (!account) return null;
+  return accountDeleteBlock(actor, account, accounts, true, true);
+}
+
+/** Removes an employee (and the linked account) from the system. Past records keep the name; the login ends. */
 export async function deleteStaff(actor: Actor, id: string): Promise<void> {
   requireOperation(actor, "organization.staff.manage");
   const staff = await loadStaffMember(id);
   if (!staff) throw notFound("Staff member");
-  throw conflict("deletion_disabled", STAFF_DELETE_DISABLED);
+  const accounts = await loadAccounts();
+  const account = staff.accountId ? (accounts.find((item) => item.id === staff.accountId) ?? null) : null;
+  const block = staffDeleteBlock(actor, staff, account, accounts);
+  if (block) throw new ApiError(409, "deletion_blocked", block);
+  const removal = account ? accountRemovalFields("account", account.id, account) : null;
+  await transact(actor, {
+    variableDefinitions: ["$id: UUID!", "$email: String!", ...(removal?.variableDefinitions ?? [])].join(", "),
+    fields: [
+      `staff: staffMember_update(id: $id, data: { status: "${DELETED_STATUS}", email: $email })`,
+      "heads: department_updateMany(where: { headStaffId: { eq: $id } }, data: { headStaffId: null })",
+      ...(removal?.fields ?? []),
+    ].join("\n"),
+    variables: { id, email: deletedEmail(id), ...(removal?.variables(actor.userId) ?? {}) },
+    audit: [{ action: AUDIT_ACTIONS.STAFF_DELETED, entityType: "staff", entityId: id, details: { module: "organization", previousValue: staff.email, newValue: DELETED_STATUS, ...(account ? { accountId: account.id } : {}) } }],
+  });
+  if (account) await endFirebaseLogin(account.id);
+}
+
+/**
+ * Plan for removing the sign-in account of a seller who is being removed. Throws when the account guards
+ * (own account, protected Super Administrator, last Super Administrator) refuse. Null when the account is already gone.
+ * The caller puts `definitions`, `fields` and `variables` into its own transaction and calls `finish` after it commits.
+ */
+export async function planLinkedAccountRemoval(actor: Actor, accountId: string): Promise<{ definitions: string[]; fields: string[]; variables: Record<string, unknown>; audit: { action: string; entityType: "account"; entityId: string; details: Record<string, unknown> }; finish: () => Promise<void> } | null> {
+  const account = await loadAccount(accountId);
+  if (!account) return null;
+  const accounts = await loadAccounts();
+  const block = accountDeleteBlock(actor, account, accounts, true, true);
+  if (block) throw new ApiError(409, "deletion_blocked", block);
+  const removal = accountRemovalFields("account", accountId, account);
+  return {
+    definitions: removal.variableDefinitions,
+    fields: removal.fields,
+    variables: removal.variables(actor.userId),
+    audit: { action: AUDIT_ACTIONS.ACCOUNT_DELETED, entityType: "account", entityId: accountId, details: { module: "organization", previousValue: account.email, newValue: DELETED_STATUS } },
+    finish: () => endFirebaseLogin(accountId),
+  };
+}
+
+/** Removes an account that belongs to no employee. */
+export async function deleteAccount(actor: Actor, id: string): Promise<void> {
+  requireModule(actor, "accounts");
+  const account = await loadAccount(id);
+  if (!account) throw notFound("Account");
+  const [accounts, staff] = await Promise.all([loadAccounts(), loadStaff()]);
+  const block = accountDeleteBlock(actor, account, accounts, staff.some((member) => member.accountId === id));
+  if (block) throw new ApiError(409, "deletion_blocked", block);
+  const removal = accountRemovalFields("account", id, account);
+  await transact(actor, {
+    variableDefinitions: removal.variableDefinitions.join(", "),
+    fields: removal.fields.join("\n"),
+    variables: removal.variables(actor.userId),
+    audit: [{ action: AUDIT_ACTIONS.ACCOUNT_DELETED, entityType: "account", entityId: id, details: { module: "organization", previousValue: account.email, newValue: DELETED_STATUS } }],
+  });
+  await endFirebaseLogin(id);
 }
 
 // ---------------------------------------------------------------- accounts
-export async function createAccount(actor: Actor, input: { displayName: string; email: string; roleIds: string[]; departmentId?: string | null }): Promise<Account> {
+export async function createAccount(actor: Actor, input: { displayName: string; email: string; roleIds: string[]; departmentId?: string | null; initialPassword?: string }): Promise<Account> {
   requireModule(actor, "accounts");
   if (input.departmentId) throw invalid("Assign a department through Staff & Access when the account is linked to an employee.");
   const displayName = text(input.displayName);
@@ -742,7 +853,7 @@ export async function createAccount(actor: Actor, input: { displayName: string; 
   for (const role of roleIds) assertCanAssignSystemRole(actor, role);
   await uniqueEmail(email, null, null);
   const accountId = newId();
-  const firebaseUid = await createFirebaseUser(email, displayName);
+  const firebaseUid = await createFirebaseUser(email, displayName, input.initialPassword);
   try {
     await transact(actor, {
       variableDefinitions: ["$account: UserAccount_Data!", ...(roleIds.length > 0 ? ["$roles: [RoleAssignment_Data!]!"] : [])].join(", "),

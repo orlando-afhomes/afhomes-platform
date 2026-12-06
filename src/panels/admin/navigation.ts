@@ -205,9 +205,9 @@ export const adminNavigation: AdminNavItem[] = [
   areaItem("commissions", "Commissions"),
   areaItem("membership", "Membership"),
   areaItem("stay-points", "Stay Points"),
-  areaItem("vip-products", "Settings"),
   areaItem("sales-network", "Sales Network"),
   areaItem("organization", "Organization"),
+  areaItem("vip-products", "Settings"),
   // Compatibility entry point only: /admin/accounts forwards authorized users to
   // the Account-only view of Staff & Access. Never listed in the sidebar or Drawer.
   { id: "accounts", label: "Staff Access", href: "/admin/accounts", available: true, hideFromNav: true },

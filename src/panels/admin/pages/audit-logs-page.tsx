@@ -55,7 +55,6 @@ export function AuditLogsPage() {
       { id: "time", header: "When", cell: ({ row }) => <span className="tw:font-semibold">{whenText(row.original.timestamp)}</span> },
       { id: "action", header: "Action", cell: ({ row }) => actionLabel(row.original.action) },
       { id: "entity-type", header: "Record Type", meta: { className: "tw:hidden tw:sm:table-cell" }, cell: ({ row }) => humanize(row.original.entityType) },
-      { id: "entity", header: "Record", meta: { className: "tw:hidden tw:sm:table-cell" }, cell: ({ row }) => row.original.entityName },
       { id: "actor", header: "Actor", meta: { className: "tw:hidden tw:md:table-cell" }, cell: ({ row }) => row.original.actorName },
     ],
     [],

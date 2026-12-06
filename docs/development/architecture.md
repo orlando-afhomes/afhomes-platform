@@ -210,7 +210,7 @@ Prefix `/api/v1`. Conventions: resource-oriented endpoints, HTTP methods, Zod va
 
 ## 16. Authentication
 
-Use Firebase Auth for identity. The Next.js server verifies the session and enforces current account status and permissions. Verify sign-in, sign-out, secure cookies, CSRF protection, expiration, revocation, account changes, and audit events on the selected runtime. The frozen prototype branch keeps simulated sessions; the full-stack branch uses Firebase Auth.
+Use Firebase Auth for identity. The Next.js server verifies the session and enforces current account status and permissions. Verify sign-in, sign-out, secure cookies, CSRF protection, expiration, revocation, account changes, and audit events on the local emulator and authorized hosted environments.
 
 ---
 

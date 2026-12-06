@@ -5,6 +5,7 @@ import { errorResponse, ApiError } from "@/server/api/errors";
 import { assertSameOrigin } from "@/server/api/origin";
 import { loadActorByUid, requireActor, resolveActorFromSessionCookie, type Actor } from "@/server/auth/actor";
 import { mfaRequirementFor } from "@/server/auth/mfa";
+import { MUST_CHANGE_PASSWORD_CLAIM } from "@/server/auth/firebase-login";
 import { getGrantedModuleIds, getGrantedOperations } from "@/modules/identity/permissions";
 import { RECENT_SIGN_IN_SECONDS, SESSION_COOKIE, SESSION_MAX_AGE_SECONDS } from "@/server/auth/session-constants";
 import { recordAudit } from "@/server/audit";
@@ -39,6 +40,9 @@ const cookieOptions = { httpOnly: true, secure: true, sameSite: "strict" as cons
 function sessionBody(actor: Actor) {
   return {
     identity: actor.identity,
+    mustChangePassword: actor.mustChangePassword === true,
+    // Only while the starting password is still in use: the change screen re-checks the current password with it.
+    ...(actor.mustChangePassword ? { changePassword: { email: actor.email ?? "", portal: actor.portal } } : {}),
     modules: [...getGrantedModuleIds(actor.identity)],
     operations: [...getGrantedOperations(actor.identity)],
     // Presentation flag only; the review route re-checks the account and role on every open.
@@ -49,7 +53,7 @@ function sessionBody(actor: Actor) {
 /** Current session: the signed-in person's identity and access, or 401. */
 export async function GET(request: NextRequest) {
   try {
-    const actor = await requireActor(request.cookies.get(SESSION_COOKIE)?.value);
+    const actor = await requireActor(request.cookies.get(SESSION_COOKIE)?.value, { allowPasswordChange: true });
     return NextResponse.json(sessionBody(actor), { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return errorResponse(error);
@@ -83,7 +87,8 @@ export async function POST(request: NextRequest) {
       throw new ApiError(401, "recent_sign_in_required", "Sign in again.");
     }
 
-    const actor = await loadActorByUid(decoded.uid);
+    const loaded = await loadActorByUid(decoded.uid);
+    const actor = loaded ? { ...loaded, mustChangePassword: decoded[MUST_CHANGE_PASSWORD_CLAIM] === true } : null;
     const deny = async (message: string, reason: string) => {
       await recordAudit({ actorUserId: actor?.userId ?? null, action: "session.sign_in_denied", entityType: "session", entityId: actor?.userId ?? "unknown", correlationId, details: { reason } });
       throw new ApiError(403, "no_access", message);

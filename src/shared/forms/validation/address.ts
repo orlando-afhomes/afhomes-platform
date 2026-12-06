@@ -59,12 +59,29 @@ export function validateBusinessName(value: string): string | null {
   return null;
 }
 
-/** Business/Employer address: optional, 3–200 characters. */
-export function validateBusinessAddress(value: string): string | null {
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  if (trimmed.length < 3) return "Employer address too short.";
-  if (trimmed.length > 200) return "Employer address too long.";
+export type OptionalAddressParts = {
+  street?: string;
+  province?: string;
+  city?: string;
+  barangay?: string;
+  postalCode?: string;
+};
+
+/** Optional business address parts: every part may stay empty; lengths and ZIP format are checked. */
+export function validateBusinessAddressParts(value: OptionalAddressParts | null | undefined): string | null {
+  if (!value) return null;
+  const street = (value.street ?? "").trim();
+  const province = (value.province ?? "").trim();
+  const city = (value.city ?? "").trim();
+  const barangay = (value.barangay ?? "").trim();
+  const postalCode = (value.postalCode ?? "").trim();
+  if (street.length > MAX_ADDRESS_LENGTH) return `Business street must be ${MAX_ADDRESS_LENGTH} characters or fewer.`;
+  if (province.length > MAX_CITY_LENGTH) return "Business province must be 100 characters or fewer.";
+  if (city.length > MAX_CITY_LENGTH) return "Business city must be 100 characters or fewer.";
+  if (barangay.length > MAX_CITY_LENGTH) return "Business barangay must be 100 characters or fewer.";
+  if (postalCode && (!isValidPostalCode(postalCode) || postalCode.length !== MAX_ZIP_LENGTH)) {
+    return "Business ZIP code must be 4 digits.";
+  }
   return null;
 }
 

@@ -151,7 +151,7 @@ The deployment discrepancy above was later explained by upload timing. Vercel cr
 
 ## Cleanup inventory (dry run, 2026-12-05)
 
-No bulk deletion was performed. Financial records and issued numbers are append-only and must stay for audit. The following tagged records are the current cleanup set. Items marked **preserve** must never be deleted or renumbered.
+**Applied 2026-12-06.** The owner approved the full clean slate, including the audit purge and the owner-named rejected test customer. This inventory is retained as the approved pre-delete list; the applied result is at the end of this section. The following tagged records were the cleanup set. Items marked **preserve** were not renumbered.
 
 **Sellers and accounts**
 - QAEE SVD Victor `0251f622f5ae40d3b592961b5ffec2c3`; QAEE SVD Vilma `2027e258fe9043529a28b7795a5d92f7`; QAEE SSM Sara `6128f546787d435690e0f9da193721ee`; QAEE SM Miguel `01d3566243024aacbce4bb6fe8f061a0`; QAEE OST Olive `8d6e3a92ddc84c21b024be4d47316211`; QAEE OST Oscar `79bea206c7a44aa99c8c9fbc2d7877b1`.
@@ -166,7 +166,7 @@ No bulk deletion was performed. Financial records and issued numbers are append-
 - C-R: customer `ef2079df00d941c18ebe80764497a0a8` (rejected).
 - C-X: customer `ab9216d930cd4bba94e065d8f5b4322a` (`2026-9006`), contract `3fad8cb838ba447d8fab6be3e7a41ea4`, sale `17e3034fc4e94937bd1a2f151826cdeb` (cancelled).
 - Imported drafts: `a7e8936e0b6f4f3586d62ddd40378366`, `28b69139dfe148fe81c0d2e95860e8b6`, `77d3e16f930e44bfa2163a138366edbf`; import jobs `c07046b36cc545a5963eb61e58ced518` and `1cdfee62ce7a4556979c2d0db6d5f701`.
-- Blank seller draft `eea6dc5748064cd18b35cb3e3b6307e6` (owned by OST1); owner customer `ec8aed74f1534548abaee5869cbd71f5` is not QA and must stay.
+- Blank seller draft `eea6dc5748064cd18b35cb3e3b6307e6` (owned by OST1); owner customer `ec8aed74f1534548abaee5869cbd71f5` was created by the Super Administrator during the QA run and **was deleted under the 2026-12-06 full-clean-slate approval**, together with its ID image.
 
 **Payments and financial records**
 - C-S: QA1204E2E-S-002 `abaeb8ace2c8491bba1ccb6c43b87603`, S-003 `8df9e72f0d8540d080e39ccd2ddd2cc8`, reservations `645be666ce1e44e6b87ef30a2a47a140` and `bcd5fd4a99394fc89df5011c6a9b84de`.
@@ -183,14 +183,26 @@ No bulk deletion was performed. Financial records and issued numbers are append-
 **Catalog and content fixtures from the earlier approved list**
 - Tier level `QA1204E2E Level`, payment plan `QA1204E2E Plan`, program category `QA1204E2E Category Edited`, mis-scoped plan `QA1204E2E Gold Price Test`, unpublished experience `573620583a5542c28f5a58ad10a44faf`, QA department/role/staff/accounts, and the tagged QA outlets/list values.
 
-**Preserve, never delete or reuse**
-- All AA numbers: `AAI26120018` to `AAI26120024`, `AAO26120022` to `AAO26120027`, and the earlier QA series.
-- All customer numbers `2026-9001` to `2026-9006`.
-- VIP numbers `26120400009S1T04S`, `26120400010B1C01S`, `26120400011G1T12S`, `26120500012S1T06N`, `26120500013B1T04S`.
-- IGP Series Numbers `A26120500012T12S`, `A26120500020T12S` and imported `A26111500022T12S`; JA&D `JAI26120901`, `JAI26120902`.
-- The closed month `2026-11`, all audit events, and the owner account `orlandodelacruz@afhomes.com.ph`.
+**Number handling after cleanup**
+- The 48 `issued_number_reservation` rows keep every AA and VIP number reserved. Their source rows were removed.
+- Customer numbers and IGP/JA&D numbers have no reservation table. Their source rows were deleted, so the staging allocators can issue those values again. If reuse must be impossible, a reservation or tombstone mechanism is a separate design change.
+- The closed month `2026-11` and its lock were kept. The audit events were purged under the owner's 2026-12-06 approval.
+- The owner account `orlandodelacruz.afhomes@gmail.com` and its Super Admin link were kept.
 
-**Deletion status:** no records were deleted. Most financial records have no delete API. The owner must approve the final batch, or direct that the synthetic financial history stay in staging.
+**Deletion status:** applied on 2026-12-06. See the result below.
+
+### Applied cleanup (2026-12-06)
+
+- Dry-run counts matched exactly: 22 accounts (21 QA), 8 staff (7 QA), 14 members, 11 customers, 7 contracts, 7 sales, 17 payments, 5 commissions, 11 rates, 14 accreditations and 14 numbers, 943 audit events and 48 reservations.
+- The first apply transaction rolled back on post-count checks because 116 idempotency rows and the QA product were not reached by the planned cascades. Nothing was committed. A corrected pass deleted all 271 idempotency rows and the Q9 product explicitly and committed.
+- Deleted: 943 audit events; 11 customers and their cascaded contracts, sales, payments, adjustments, membership and resort spends; 14 members and their cascaded commissions, rates, accreditations, numbers, allowance review and IGP accreditations; 21 QA accounts and 21 role assignments, 10 status events and 271 idempotency rows; 7 QA staff; the QA department and role; the QA tier and product; 3 QA payment plans; 1 QA category; 1 QA experience; the open December lock; 2 import jobs and 6 rows; 1 IGP project, 2 units, 2 sales, 2 accreditations and 1 history batch; 2 receipt batches; 2 unmatched receipts; 5 reconciliation entries; and 1 registration application.
+- Firebase: 21 QA sign-ins deleted; the owner sign-in remains. Supabase: 3 receipt files and 1 customer ID image deleted; the owner avatar remains.
+- Number reuse: the 48 AA/VIP reservations remain. Customer numbers `2026-9001` to `2026-9006` and IGP/JA&D numbers are not covered by a reservation table, so the staging allocators can reuse them. This is a staging-only consequence of the full clean slate.
+- Final SQL counts: 1 account, 1 staff, 1 role assignment, 10 departments, 1 department role, 3 products, 3 tiers, 4 payment plans, 20 reference entries, 3 experiences, 2 outlets, 8 print templates, 8 position rates, 48 issued-number reservations, 1 closed month and 1 month lock. Customers, contracts, sales, payments, members, memberships, commissions, accreditations, imports, IGP records, idempotency rows and audit events are all 0.
+- Settings remained at 3 public Verify searches per 24 hours and an IGP threshold of 10%. The November month stayed closed.
+- Verified independently with SQL, Firebase Auth and Supabase storage, then in the owner's Chrome session: Customers 0, Sales ₱0.00 with 0 sales, Finance 0 receipts, Commissions 0, Membership 0, Stay Points 0, Sales Network has no members, Organization shows only Orlando, Audit Logs 0 and Reports ₱0.00.
+- **Security finding:** staging `public.audit_event` had no append-only trigger at cleanup time (`pg_trigger` returned none). The owner-approved purge was therefore a direct delete. Applying `dataconnect/security/audit-append-only.sql` to staging remains a separate task.
+- A local SQL and file backup is in the approved temp folder outside the repository. No Git staging, commit or push was performed.
 
 ---
 

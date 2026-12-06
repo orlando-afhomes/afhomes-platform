@@ -9,6 +9,7 @@ import { paymentEvidenceOf, type PaymentEvidenceMeta } from "@/server/repositori
 import type { Actor } from "@/server/auth/actor";
 import { invalid, notFound, nowIso, transact } from "@/server/services/common";
 import { supabaseAvatarFile, supabaseCustomerIdFile, supabaseReceiptFile } from "@/server/supabase-storage";
+import type { SellerPhotoFile } from "@/modules/organization/types";
 
 export const MAX_EVIDENCE_BYTES = 5 * 1024 * 1024;
 
@@ -348,4 +349,82 @@ export async function deleteStaffAvatar(profile: Record<string, unknown> | null)
   const meta = staffAvatarFileOf(profile);
   if (!meta) return;
   await deleteAvatarObject(meta).catch(() => undefined);
+}
+
+// ---------------------------------------------------------------- seller profile photos
+/** Private photo metadata on a seller profile; the browser only sees the authenticated URL. */
+export function sellerAvatarFileOf(profile: Record<string, unknown> | null | undefined): SellerPhotoFile | null {
+  const file = profile?.profilePhotoFile as Partial<SellerPhotoFile> | undefined;
+  if (!file || typeof file.fileId !== "string" || typeof file.storagePath !== "string") return null;
+  return {
+    fileId: file.fileId,
+    storagePath: file.storagePath,
+    fileName: typeof file.fileName === "string" ? file.fileName : "profile-photo.jpg",
+    size: typeof file.size === "number" ? file.size : 0,
+    contentType: typeof file.contentType === "string" ? file.contentType : "image/jpeg",
+    uploadedAt: typeof file.uploadedAt === "string" ? file.uploadedAt : "",
+    uploadedBy: typeof file.uploadedBy === "string" ? file.uploadedBy : "",
+    ...(file.storageProvider === "supabase" ? { storageProvider: "supabase" as const } : {}),
+  };
+}
+
+export async function deleteSellerAvatarMeta(meta: SellerPhotoFile): Promise<void> {
+  if (meta.storageProvider === "supabase") await supabaseAvatarFile(meta.storagePath).delete();
+  else await bucket().file(meta.storagePath).delete();
+}
+
+/** Stores one seller profile photo and returns its metadata plus the authenticated streaming URL. */
+export async function writeSellerAvatarObject(
+  actorId: string,
+  memberId: string,
+  bytes: Buffer,
+  originalName: string | null,
+): Promise<{ meta: SellerPhotoFile; photoUrl: string }> {
+  if (bytes.length === 0) throw invalid("The file is empty.");
+  if (bytes.length > MAX_AVATAR_BYTES) throw new ApiError(413, "file_too_large", "Attach an image of 2 MB or less.");
+  const detected = detectAvatarType(bytes);
+  if (!detected) throw invalid("Attach a JPEG, PNG or WebP image.");
+  const fileId = randomUUID();
+  const storagePath = `sellers/${memberId}/profile-photo/${fileId}.${AVATAR_EXTENSIONS[detected]}`;
+  const useSupabase = process.env.FIREBASE_PROJECT_ID === "afhomes-staging";
+  const meta: SellerPhotoFile = {
+    fileId,
+    storagePath,
+    fileName: displayName(originalName ?? "profile-photo", AVATAR_EXTENSIONS[detected]),
+    size: bytes.length,
+    contentType: detected,
+    uploadedAt: nowIso(),
+    uploadedBy: actorId,
+    ...(useSupabase ? { storageProvider: "supabase" } : {}),
+  };
+  if (useSupabase) {
+    await supabaseAvatarFile(storagePath).save(bytes, detected);
+  } else {
+    await bucket().file(storagePath).save(bytes, { contentType: detected, resumable: false, metadata: { metadata: { memberId, uploaderId: actorId } } });
+  }
+  return { meta, photoUrl: `/api/v1/members/${memberId}/avatar/${fileId}` };
+}
+
+/** Streams one private seller photo after the route checked record visibility. */
+export async function readSellerAvatar(profile: Record<string, unknown> | null | undefined, fileId: string) {
+  const meta = sellerAvatarFileOf(profile);
+  if (!meta || meta.fileId !== fileId) throw notFound("Profile photo");
+  if (meta.storageProvider === "supabase") {
+    const bytes = await supabaseAvatarFile(meta.storagePath).download();
+    return { bytes, meta };
+  }
+  try {
+    const [bytes] = await bucket().file(meta.storagePath).download();
+    return { bytes, meta };
+  } catch (error) {
+    if ((error as { code?: number }).code === 404) throw notFound("Profile photo");
+    throw error;
+  }
+}
+
+/** Best-effort removal of the stored object when the seller reference is cleared. */
+export async function deleteSellerAvatar(profile: Record<string, unknown> | null | undefined): Promise<void> {
+  const meta = sellerAvatarFileOf(profile);
+  if (!meta) return;
+  await deleteSellerAvatarMeta(meta).catch(() => undefined);
 }

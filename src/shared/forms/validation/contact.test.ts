@@ -65,8 +65,9 @@ describe("validateFacebook", () => {
     expect(validateFacebook("juan_delacruz")).toBe("Enter the Facebook name, not a link.");
   });
 
-  it("requires at least two characters and caps the length", () => {
+  it("requires at least two characters and caps the length at 50", () => {
     expect(validateFacebook("J")).toBe("Facebook name too short.");
-    expect(validateFacebook("A".repeat(151))).toBe("Facebook name too long.");
+    expect(validateFacebook("A".repeat(50))).toBeNull();
+    expect(validateFacebook("A".repeat(51))).toBe("Facebook name too long (maximum 50 characters).");
   });
 });

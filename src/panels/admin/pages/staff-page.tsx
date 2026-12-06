@@ -13,6 +13,8 @@ import {
   useEffectiveModuleIds,
   useRevokeAccountRole,
   useRequestPasswordReset,
+  useDeleteStaff,
+  useDeleteAccount,
   useRoleOptions,
   useStaff,
   useStaffPolicies,
@@ -95,6 +97,8 @@ export function StaffPage({
   const revokeRole = useRevokeAccountRole();
   const updateAccountStatus = useUpdateAccountStatus();
   const requestPasswordReset = useRequestPasswordReset();
+  const deleteStaff = useDeleteStaff();
+  const deleteAccount = useDeleteAccount();
   const [resetNotice, setResetNotice] = useState<{ name: string; message: string } | null>(null);
   const { confirmRun, dialog: confirmDialog } = useConfirmRun();
 
@@ -240,7 +244,9 @@ export function StaffPage({
               setEditDialog(true);
             }}
             extraItems={items}
-            deleteDisabledReason={staffPolicy?.deleteRestriction}
+            onDelete={staffPolicy?.canDelete ? () => deleteStaff.mutateAsync(member.id) : undefined}
+            deleteDisabledReason={staffPolicy?.canDelete ? null : staffPolicy?.deleteRestriction}
+            deleteDescription="This removes the employee and their account from the system. Past records keep their name."
           />
         );
       } else if (policy) {
@@ -249,7 +255,9 @@ export function StaffPage({
             itemName={row.account.displayName}
             onEdit={policy.canEdit ? () => openAccount("edit", row.account.id) : undefined}
             extraItems={[...activateItems, ...accountItems(row.account)]}
-            deleteDisabledReason={policy.deleteRestriction}
+            onDelete={policy.canDelete ? () => deleteAccount.mutateAsync(row.account.id) : undefined}
+            deleteDisabledReason={policy.canDelete ? null : policy.deleteRestriction}
+            deleteDescription="This removes the account from the system. Past records keep its name."
           />
         );
       }
@@ -331,7 +339,7 @@ export function StaffPage({
     );
     return cols;
     // openAccount and the state setters are stable enough: they only call setState.
-  }, [accountPolicies, roles, departments, staffPolicies, identity.staffId, confirmRun, setAccountStatus, requestPasswordReset, setLinkedStatus]);
+  }, [accountPolicies, roles, departments, staffPolicies, identity.staffId, confirmRun, setAccountStatus, requestPasswordReset, setLinkedStatus, deleteStaff, deleteAccount]);
 
   const filtered = useMemo(
     () =>

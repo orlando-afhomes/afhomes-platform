@@ -112,48 +112,50 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 
 ## 1. Session Metadata
 
-- Saved at: 2026-12-06 11:26 (Asia/Manila).
+- Saved at: 2026-12-06 11:33 (Asia/Manila).
 - Repository: `C:/Users/SSD-ORLANDO/Documents/Project/afhomes-platform`.
-- Branch: `full-stack`. HEAD: `4ee779c` (`chore: remove generated QA checklist and ignore outputs`), pushed to `origin/full-stack` (`b769aac..4ee779c`).
+- Branch: `full-stack`. HEAD: `8e78271` (`docs: record QA checklist removal and redeploy`), pushed to `origin/full-stack`.
 - Tool and model: OpenCode desktop; the current model is not verified in this snapshot.
-- Session objective (Dos's instruction): commit the whole working tree, push, deploy the frontend/backend/API/schema to staging, and verify it; then remove the generated QA checklist and redeploy.
-- Development phase: Vercel staging pilot; the committed QA closeout and review fixes are now live.
+- Session objective (Dos's instructions): commit the whole working tree, push, deploy frontend/backend/API/schema to staging and verify it; then remove the generated QA checklist and redeploy.
+- Development phase: Vercel staging pilot; the committed QA closeout, review fixes and cleanup are live.
 
 ## 2. Current Project State
 
-- Staging alias `https://afhomes-platform.vercel.app` serves `dpl_9eFNKHYMkhjEQ8KK2ngA4Nr1Hfz6` (Ready, 2026-12-06T03:20:30Z / 11:20 Manila), built from `4ee779c` on the Production target.
+- Staging alias `https://afhomes-platform.vercel.app` serves `dpl_9eFNKHYMkhjEQ8KK2ngA4Nr1Hfz6` (Ready, 2026-12-06T03:20:30Z / 11:20 Manila), built from `4ee779c` on the Production target. `8e78271` is docs-only and was not redeployed.
 - Staging database: `firebase dataconnect:sql:diff` reported an exact schema match for `afhomes-staging`; `firebase deploy --only dataconnect` deployed connector `server` and the compatible schema.
 - Review report `docs/review/implementation-review.md`: 44 resolved, 9 open, 2 needs verification, 0 critical.
 - QA matrix (`docs/testing/coverage-matrix.csv`): 382 cases, 178 PASS, 0 FAIL, 39 PARTIAL, 164 BLOCKED, 1 NOT_TESTED; release readiness is still not established.
 
 ## 3. Important Decisions
 
-- Dos explicitly authorized commit, push and staging deploy on 2026-12-06; this superseded the usual "owner commits" restriction for this task only.
-- The earlier cleanup (unused Separator, six retired prototype files, two scratch files) was approved by Dos and included in the commit.
+- Dos explicitly authorized commit, push and staging deploy on 2026-12-06, then authorized the QA checklist removal, commit, push and redeploy.
+- The earlier cleanup (unused Separator, six retired prototype files, two scratch files) was approved by Dos and included in `6cc3e20`.
+- Generated `outputs/` files are now ignored and are not part of the repository or the deployment.
 - Left for the owner: Customer ID reuse after a rejected delete; forfeited amount after a reversal; contract cancellation versus an active membership; public endpoint rate limiting; JSON-array lost updates; `fetchAllPages` server paging; script/style CSP; portal contract; `cleanup-*` scratch copies; document inventory/archive.
 - Restrictions: no production deploy, no further deletions, no infrastructure change without explicit approval.
 
 ## 4. Completed Work
 
-- Committed 80 files as `6cc3e20` (2,549 insertions, 1,144 deletions): rejected-application delete route, pagination, login updates, guards on payment/sale/IGP transitions, client/date/header hardening, retired-file cleanup, QA records, review report and decision updates.
-- Pushed `full-stack` to `origin` (`b9e1060..6cc3e20`).
-- Deployed Vercel staging `dpl_DHSWt22rXoFzBPfmMkTUGDKhFXgA`; deployed the staging SQL Connect connector and schema.
-- Removed the generated `outputs/afhomes-qa-checklist.html` (never tracked; 404 on the prior deployment), added `/outputs/` to `.gitignore`, committed `4ee779c`, and redeployed as `dpl_9eFNKHYMkhjEQ8KK2ngA4Nr1Hfz6`.
-- Updated `docs/testing/release-readiness.md`, `docs/testing/run-log.md` and this snapshot with the deployment and verification evidence.
+- Commit `6cc3e20` (80 files, 2,549 insertions, 1,144 deletions): rejected-application delete route, pagination, login updates, guards on payment/sale/IGP transitions, client/date/header hardening, retired-file cleanup, QA records, review report and decision updates.
+- Commit `b769aac`: deployment records and session snapshot.
+- Commit `4ee779c`: removed the generated `outputs/afhomes-qa-checklist.html`, added `/outputs/` to `.gitignore`.
+- Commit `8e78271`: recorded the checklist removal and redeploy in the QA records and snapshot.
+- Deployed Vercel staging `dpl_DHSWt22rXoFzBPfmMkTUGDKhFXgA`, then `dpl_9eFNKHYMkhjEQ8KK2ngA4Nr1Hfz6`; deployed the staging SQL Connect connector and schema.
 
 ## 5. Git Working Tree
 
 - Staged changes: none.
-- Unstaged: `workflow/save-session.md` and the two QA record edits; they are the follow-up records commit to be pushed after this snapshot.
-- Untracked: none.
-- Deleted: the eight tracked retired/removed files are in `6cc3e20`; the untracked QA checklist is removed from disk and ignored.
+- Unstaged changes: none.
+- Untracked files: none.
+- Deleted files: the eight tracked retired/removed files are in `6cc3e20`; the untracked QA checklist is removed from disk and `/outputs/` is ignored.
+- Unfinished work: none half-edited.
 
 ## 6. Pending Tasks
 
-- Commit and push the records update and this snapshot (covered by the same owner authorization).
 - Browser checks that need a Super Administrator session: Finance dashboard shortcuts, Stay Points note, rejected-application delete menu/dialog.
 - Resolve the 9 open review findings that need owner rulings or design work (section 3).
 - Consider rotating the staging Turnstile secret that appeared once in an earlier tool output; it is not stored in a file.
+- No commit, push or deploy is pending from this session.
 
 ## 7. Verification State
 
@@ -162,13 +164,13 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 - `npx vitest run`: 1,292 tests passed, 116 skipped, 0 test failures; the 21 emulator suites reported setup errors because the disposable database was not seeded at that moment.
 - `npm run test:emulators` after `npm run db:seed:test`: 33 files, 175 tests passed, none skipped.
 - `npm run build`: passed.
-- Live staging: `/`, `/login`, `/login/sales` and `/api/v1/public/experiences` return 200; framing, referrer and nosniff headers present; Turnstile clears on login; signed-out `/api/v1/session` returns 401.
-- QA checklist: `https://afhomes-platform.vercel.app/outputs/afhomes-qa-checklist.html` returned 404 on the prior deployment; the file is removed locally and `/outputs/` is ignored.
-- Not performed: authenticated staging browser flows; production deploy; full axe/DOM recheck after this deployment.
+- Live staging: `/`, `/login` and `/login/sales` return 200; framing, referrer and nosniff headers present; Turnstile clears on login; signed-out `/api/v1/session` returns 401.
+- QA checklist: `https://afhomes-platform.vercel.app/outputs/afhomes-qa-checklist.html` returns 404; the new deployment does not contain it.
+- Not performed: authenticated staging browser flows; production deploy; full axe/DOM recheck after the latest deployment.
 
 ## 8. Next Session Instructions
 
-- Start with `git status --short`, `git branch --show-current`, `git rev-parse --short HEAD`; verify the alias still points to `dpl_DHSWt22rXoFzBPfmMkTUGDKhFXgA`.
+- Start with `git status --short`, `git branch --show-current`, `git rev-parse --short HEAD`; verify the alias still points to `dpl_9eFNKHYMkhjEQ8KK2ngA4Nr1Hfz6`.
 - Run authenticated browser checks only with Dos's chosen credentials; do not retry Cloudflare challenges in a loop.
 - Obtain owner decisions for the 9 open findings before code work that changes financial behavior.
 - Required approvals: production, further file deletions, schema changes beyond the verified match, infrastructure.

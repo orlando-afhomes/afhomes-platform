@@ -29,7 +29,7 @@ It is specific to AFHomes, not a generic React guide.
 | Client asynchronous state | TanStack Query |
 | Local UI state | React state/hooks |
 | Data access | Typed repository and HTTP API adapter interfaces |
-| Frontend development | Full-stack against `/api/v1`; the frozen prototype branch keeps the frontend-first history |
+| Frontend development | Full-stack against `/api/v1` |
 | Local data | SQL Connect Emulator through `/api/v1` |
 | REST integration | `/api/v1` |
 | Backend | Server-side services within the Next.js application |
@@ -435,7 +435,7 @@ Approved architecture allows future extension. Customer Portal: future web panel
 
 ## 40.8 Organization & Staff Management (Frontend)
 
-Historical phase notes: the current implementation is described by the organization and staff pages and repositories. Test results are recorded in `docs/implementation/01-prototype/ui-states/16-verification.md`; do not treat the counts below as current.
+Historical phase notes: the current implementation is described by the organization and staff pages and repositories. Do not treat historical test counts below as current.
 
 Department transfer count update is covered by the department and staff repository tests. Browser visual verification remains pending owner review.
 
@@ -517,7 +517,7 @@ Align with `implementation.md`. Phase 0 documentation; Phase 1 frontend foundati
 13. No client-side production secrets.
 14. Typed HTTP repositories and `/api/v1` as the data path.
 15. No browser persistence of business records; TanStack Query is cache only.
-16. Local database records survive browser refresh; the frozen prototype branch is the only mock mode.
+16. Local database records survive browser refresh and use the SQL Connect Emulator through `/api/v1`.
 17. Development identities never become production authentication.
 18. Permission-aware navigation.
 19. Server-side authorization remains authoritative.

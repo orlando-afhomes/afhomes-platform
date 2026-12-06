@@ -802,7 +802,7 @@ Map tests to the [technical phases](implementation.md). Localhost proves emulato
 1. Tests must follow authoritative business rules.
 2. No invented commercial rates or prices.
 3. No real production customer data in ordinary test fixtures.
-4. The frozen prototype's mock mode is historical and separate from the emulator-backed full stack.
+4. The emulator-backed full stack is the supported local development mode. Browser-memory mock data was retired with the prototype.
 5. The full-stack local database persists across browser refreshes.
 6. Local backend data survives browser refreshes in integration mode.
 7. Automated destructive tests use isolated databases.

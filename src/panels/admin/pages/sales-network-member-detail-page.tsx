@@ -2,12 +2,12 @@
 
 import { EMPTY } from "@/shared/lib/empty-value";
 import { useId, useMemo, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ArrowRightLeft, BadgeCheck, Briefcase, CalendarDays, FileText, History, Home, Layers, MapPin, Network, Pencil, Phone, RefreshCw, User, UserCheck, UserX, Users, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRightLeft, Trash2, BadgeCheck, Briefcase, CalendarDays, FileText, History, Home, Layers, MapPin, Network, Pencil, Phone, RefreshCw, User, UserCheck, UserX, Users, type LucideIcon } from "lucide-react";
 import type { OrgMember } from "@/modules/organization/types";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
-import { useMembers, useSalesNetworkMemberByKey, useMemberAccreditations, useSeatVacancies, useChangeSalesNetworkMemberStatus, useIssuePendingAccreditation } from "@/data/queries";
+import { useMembers, useSalesNetworkMemberByKey, useMemberAccreditations, useSeatVacancies, useChangeSalesNetworkMemberStatus, useDeleteSalesNetworkMember, useIssuePendingAccreditation } from "@/data/queries";
 import { hasOperationPermission } from "@/modules/identity/permissions";
 import { useAccessSnapshot } from "@/data/access-snapshot";
 import { getDescendantIds } from "@/modules/identity/record-scope";
@@ -36,6 +36,7 @@ import { ErrorState } from "@/shared/components/modern/error-state";
 import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-details-sheet";
 import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
+import type { RowActionItem } from "@/shared/components/modern/row-actions-menu";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm-run";
 import { buildMemberMenuProps, resolveRenewTarget } from "../actions/sales-network-actions";
 import { SalesNetworkMemberDialogs } from "./sales-network-member-dialogs";
@@ -91,6 +92,8 @@ export function SalesNetworkMemberDetailPage() {
   const isAdmin = identity.roles.some((role) => role === "super_admin" || role === "admin");
   const { confirmRun, dialog: confirmDialog } = useConfirmRun();
   const { mutateAsync: changeStatus } = useChangeSalesNetworkMemberStatus();
+  const { mutateAsync: deleteMember } = useDeleteSalesNetworkMember();
+  const router = useRouter();
   const issuePending = useIssuePendingAccreditation();
   const [editOpen, setEditOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
@@ -117,8 +120,8 @@ export function SalesNetworkMemberDetailPage() {
   const historyColumns = useMemo<ColumnDef<NonNullable<OrgMember["parentHistory"]>[number], unknown>[]>(
     () => [
       { id: "operation", header: "Operation", cell: ({ row }) => humanize(row.original.operation) },
-      { id: "previousParent", header: "Previous Parent", cell: ({ row }) => parentLabel(row.original.previousParentId) },
-      { id: "newParent", header: "New Parent", cell: ({ row }) => parentLabel(row.original.newParentId) },
+      { id: "previousParent", header: "Previous Head", cell: ({ row }) => parentLabel(row.original.previousParentId) },
+      { id: "newParent", header: "New Head", cell: ({ row }) => parentLabel(row.original.newParentId) },
       { id: "actor", header: "Actor", cell: ({ row }) => actorLabel(row.original.actorId) },
       { id: "timestamp", header: "Timestamp", cell: ({ row }) => row.original.changedAt },
     ],
@@ -240,6 +243,7 @@ export function SalesNetworkMemberDetailPage() {
     "set-accreditation": { variant: "success", rank: 0 },
     transfer: { variant: "warning", rank: 1 },
     deactivate: { variant: "destructive", rank: 3 },
+    delete: { variant: "destructive", rank: 4 },
   };
   const HEADER_ICON: Record<string, LucideIcon> = {
     reactivate: UserCheck,
@@ -247,8 +251,34 @@ export function SalesNetworkMemberDetailPage() {
     transfer: ArrowRightLeft,
     "set-accreditation": BadgeCheck,
     "renew-accreditation": RefreshCw,
+    delete: Trash2,
   };
-  const headerButtons = menu.extraItems
+  const deleteBlock = !isAdmin
+    ? null
+    : directDownline.length > 0
+      ? "Move this seller's team first (Transfer), then delete."
+      : member.id === identity.memberId
+        ? "You cannot delete your own seller record."
+        : null;
+  const removeMember = () =>
+    confirmRun({
+      title: `Delete ${member.displayName}?`,
+      description: `Remove ${member.displayName} from the system. Past sales and pay records keep their name.`,
+      confirmText: "Delete",
+      danger: true,
+      tone: "destructive",
+      action: async () => {
+        await deleteMember(member.id);
+        router.push("/admin/sales-network/members");
+      },
+      successTitle: "Seller deleted.",
+      successDescription: `${member.displayName} has been removed from the system.`,
+      errorTitle: "Delete failed.",
+    });
+  const deleteItems: RowActionItem[] = isAdmin
+    ? [{ key: "delete", label: "Delete", tone: "danger", icon: Trash2, danger: true, onClick: deleteBlock ? () => toast.error(deleteBlock) : removeMember }]
+    : [];
+  const headerButtons = [...menu.extraItems, ...deleteItems]
     .map((item) => ({ ...item, ...(HEADER_BUTTON[item.key] ?? { variant: "info" as const, rank: 2 }) }))
     .sort((a, b) => a.rank - b.rank);
 
@@ -326,7 +356,7 @@ export function SalesNetworkMemberDetailPage() {
           subtitle={aaDisplay(member)}
           meta={[
             { label: "Team", value: teamDisplayName(member, members), Icon: Layers },
-            { label: "Parent", value: parentDisplay, Icon: Network },
+            { label: "Head", value: parentDisplay, Icon: Network },
             { label: "Team Below", value: `${directDownline.length} direct · ${downlineTotal} whole team`, Icon: Users },
             { label: "Validity", value: validityNode, Icon: BadgeCheck },
             { label: "Approved Expiry", value: formatDate(currentAccreditation?.expiryDate), Icon: CalendarDays },
@@ -348,7 +378,7 @@ export function SalesNetworkMemberDetailPage() {
                 </InfoItem>
                 <InfoItem term="Team">{teamDisplayName(member, members)}</InfoItem>
                 {openVacancy ? <InfoItem term="Seat">Vacant since {formatDate(openVacancy.startDate)}</InfoItem> : null}
-                <InfoItem term="Parent" wide>
+                <InfoItem term="Head" wide>
                   {parentDisplay}
                 </InfoItem>
               </InfoGrid>
@@ -433,7 +463,7 @@ export function SalesNetworkMemberDetailPage() {
                 {profile.tin ? <InfoItem term="TIN">{profile.tin}</InfoItem> : null}
                 <InfoItem term="Date of Card Application">{formatDate(profile.cardApplicationDate)}</InfoItem>
                 <InfoItem term="Program Category">{programCategoryLabel(profile.programCategory, programCategoryLabels)}</InfoItem>
-                <InfoItem term="VIP Card Level">{productsQuery.data?.find((product) => product.code === profile.vipCardLevel)?.name ?? profile.vipCardLevel}</InfoItem>
+                {profile.vipCardLevel ? <InfoItem term="VIP Card Level">{productsQuery.data?.find((product) => product.code === profile.vipCardLevel)?.name ?? profile.vipCardLevel}</InfoItem> : null}
                 <InfoItem term="Seller Source">Manual admin creation</InfoItem>
               </InfoGrid>
             </AdminSection>
@@ -442,11 +472,13 @@ export function SalesNetworkMemberDetailPage() {
                 <InfoGrid label="Employment details" columns={2}>
                   {profile.businessEmployer ? <InfoItem term="Business / Employer">{profile.businessEmployer}</InfoItem> : null}
                   {profile.jobPosition ? <InfoItem term="Job Position">{profile.jobPosition}</InfoItem> : null}
-                  {profile.businessAddress ? (
-                    <InfoItem term="Business / Employer Address" wide>
-                      {profile.businessAddress}
-                    </InfoItem>
+                  {profile.businessAddress?.street ? (
+                    <InfoItem term="Business Address" wide>{profile.businessAddress.street}</InfoItem>
                   ) : null}
+                  {profile.businessAddress?.barangay ? <InfoItem term="Barangay">{profile.businessAddress.barangay}</InfoItem> : null}
+                  {profile.businessAddress?.city ? <InfoItem term="City / Municipality">{profile.businessAddress.city}</InfoItem> : null}
+                  {profile.businessAddress?.province ? <InfoItem term="Province">{profile.businessAddress.province}</InfoItem> : null}
+                  {profile.businessAddress?.postalCode ? <InfoItem term="ZIP / Postal Code">{profile.businessAddress.postalCode}</InfoItem> : null}
                 </InfoGrid>
               </AdminSection>
             ) : null}
@@ -501,8 +533,8 @@ export function SalesNetworkMemberDetailPage() {
                         {
                           title: "Change",
                           rows: [
-                            { label: "Previous parent", value: parentLabel(historyDetail.previousParentId) },
-                            { label: "New parent", value: parentLabel(historyDetail.newParentId) },
+                            { label: "Previous head", value: parentLabel(historyDetail.previousParentId) },
+                            { label: "New head", value: parentLabel(historyDetail.newParentId) },
                             { label: "Actor", value: actorLabel(historyDetail.actorId) },
                           ],
                         },

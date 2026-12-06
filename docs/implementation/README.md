@@ -6,8 +6,8 @@ Index of the implementation records, organized by phase. It does not authorize a
 
 | Phase | Folder | Status | What it holds |
 |---|---|---|---|
-| 1 | [`01-prototype/`](01-prototype/README.md) | Built, owner checks remain | Frontend mock prototype: feature phases FP1 to FP16, review fixes and the customer-portal plan. Typed in-memory data only. |
-| 2 | [`02-full-stack/`](02-full-stack/README.md) | Local build complete. All 20 recorded findings passed on Vercel staging. Firebase hosting rehearsal and production launch are pending. | See the [QA findings](02-full-stack/02-staging/qa-records/errors.md) for results and the [full-stack roadmap](02-full-stack/README.md) for remaining steps. |
+| 1 | [`02-full-stack/`](02-full-stack/README.md) | Local full-stack built; staging QA closeout deployed | Authenticated API, Firebase Auth, SQL Connect, Storage, and connected frontend. |
+| 1 | [`02-full-stack/`](02-full-stack/README.md) | Local build complete. Staging QA closeout deployed. Firebase hosting rehearsal and production launch are pending. | See the [QA findings](02-full-stack/02-staging/qa-records/errors.md) and the [full-stack roadmap](02-full-stack/README.md). |
 
 Shared record: [`decision-register.md`](decision-register.md), the decision register for all phases.
 
@@ -26,6 +26,5 @@ Shared record: [`decision-register.md`](decision-register.md), the decision regi
 ## Source and authority
 
 - Business behavior comes from [`docs/business-rules/`](../business-rules/01-roles.md). A prototype behavior or a sample value does not approve a production rule.
-- Technical design comes from [`docs/development/`](../development/README.md). The [technical roadmap](../development/implementation.md) maps technical Phases 0–8 to the [full-stack environment guides](02-full-stack/README.md). It is separate from the feature phases FP1 to FP16, which are recorded under [`01-prototype/`](01-prototype/README.md).
-- The Workflow Atlas is evidence, not authority. See [Source and authority](01-prototype/README.md#source-and-authority) for how its cards, journeys and decision items are used.
+- Technical design comes from [`docs/development/`](../development/README.md). The [technical roadmap](../development/implementation.md) maps technical Phases 0–8 to the [full-stack environment guides](02-full-stack/README.md).
 - Only the owner stages, commits and pushes.

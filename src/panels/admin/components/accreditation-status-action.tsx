@@ -45,12 +45,12 @@ export function AccreditationBadge({ records }: { records: readonly Accreditatio
 }
 
 function copyFor(target: AccreditationChangeTarget): ChangeCopy {
-  const { current, requested, memberName } = target;
+  const { current, requested } = target;
   const sellerRef = target.aaNumber ?? "No accreditation number issued";
   if (requested === "cancel") {
     return {
       title: current === "pending" ? "Cancel Pending Accreditation?" : "Cancel Accreditation?",
-      intro: `This will cancel the ${current === "pending" ? "pending " : ""}accreditation for seller ${memberName} (${sellerRef}). The seller's account, member record, Team, Parent, and existing accreditation number will remain unchanged.`,
+      intro: `Only the ${current === "pending" ? "pending accreditation" : "accreditation"} changes. The account, member record, team, head, and accreditation number stay unchanged.`,
       okText: "Confirm Cancellation",
       cancelText: current === "pending" ? "Keep Pending" : "Keep Accredited",
       successTitle: "Accreditation cancelled.",
@@ -61,7 +61,7 @@ function copyFor(target: AccreditationChangeTarget): ChangeCopy {
   if (requested === "pending") {
     return {
       title: "Revert Accreditation to Pending?",
-      intro: `Change accreditation status from Accredited to Pending for seller ${memberName} (${sellerRef})? The seller will no longer qualify for accreditation-dependent activities. Historical records, Team, Parent, and accreditation number remain unchanged.`,
+      intro: "Only the accreditation status changes to Pending. Everything else stays unchanged.",
       okText: "Confirm Reversal",
       cancelText: "Keep Accredited",
       successTitle: "Accreditation reverted.",

@@ -570,3 +570,11 @@ Support tickets submitted through the Help Center are kept for **one year after 
 1. The same period is shown in the public Privacy Policy at `/privacy` and in `src/modules/audit/retention.ts`.
 2. Google Forms and the company mailbox hold the ticket content; the application stores no ticket records. Deletion is a manual step by the reviewer under the [Help Center runbook](../implementation/help-center/runbook.md); nothing is deleted automatically.
 3. A legal hold pauses deletion. The Data Protection Officer and Legal may replace this period.
+
+## Owner ruling amendment (2026-12-06, deletion of people)
+
+Archive and retention rules for people and their records are internal company rules, kept outside the system. They no longer block deletion in the system.
+
+1. **Who may delete.** An Administrator or Super Administrator may delete a staff member, an account or a seller at any time. Delete is a confirmed action.
+2. **What deletion does.** The person is removed from every list and picker, their sign-in is ended and their email can be used again. Past sales, contracts, commissions, points, approvals and audit events keep the person's name and are never erased. The audit events of the deletion itself are recorded (`STAFF_DELETED`, `ACCOUNT_DELETED`, `MEMBER_DELETED`).
+3. **Guards.** Nobody deletes their own account or record, only a Super Administrator deletes a Super Administrator, and the last active Super Administrator cannot be deleted. Audit events themselves stay append-only (section 71).

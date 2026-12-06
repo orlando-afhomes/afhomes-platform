@@ -333,3 +333,11 @@ This amendment supersedes the interim temporary-password wording in section 6.2.
 1. **Signed-in self-service reset.** A signed-in user may request a password-reset email from My Account. The link is single-use and time-limited. No password is generated, shown or stored, and the request is audited without recording the link or token (doc 12).
 2. **Administrator-initiated reset.** An Administrator or Super Administrator may request a reset for another account through Staff & Access. The target receives the reset email; the requester never sets or sees the password. Protected-account restrictions and the last-Super-Admin lockout protection remain in force.
 3. **Signed-out recovery.** The public Forgot Password panel remains a neutral notice and must not reveal whether an email exists. A user who cannot sign in contacts the office.
+
+## Owner ruling amendment (2026-12-06, starting password)
+
+This amendment changes items 1 to 2 above for **new** logins only; the reset emails stay for existing accounts.
+
+1. **Starting password.** When a seller (Add IST or OST, new individual) or a staff member with an account is created, the creator types a starting password of 12 to 128 characters and confirms it. The platform passes it to the sign-in service only: it is never stored by the platform, shown again, logged or written to audit.
+2. **First sign-in.** A person signing in with a starting password sees a change-password screen first (current, new and confirm password) and nothing else works until it is done. After a successful change the session ends and the person signs in again with the new password. The change is audited without the password (doc 12).
+3. **Not covered.** Registration approval of an online OST application and existing accounts keep the password-reset email. A staff account still starts Pending and cannot sign in until it is activated.

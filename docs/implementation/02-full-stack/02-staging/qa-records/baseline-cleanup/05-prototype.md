@@ -1,13 +1,12 @@
-# Phase 5 — Prototype mock cleanup
+# Archived record — Prototype mock cleanup
 
 ## Goal
 
 Make the prototype open on the same clean organization baseline, with no sample business records in its browser-scoped mock data.
 
-## Branch and data boundary
+## Historical branch and data boundary
 
-- The prototype branch is frozen under project instructions. Perform this phase only in an owner-provided editable checkout or worktree for `prototype`. The project owner performs branch selection and all Git operations.
-- The prototype's business records exist in browser-scoped in-memory mock data. Do not add localStorage, IndexedDB, server-side shared state, or a persistent mock database to implement cleanup.
+- This record describes the retired prototype branch and its browser-scoped mock records. It is retained as historical evidence only.
 
 ## Seed changes
 

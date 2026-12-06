@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { RegistrationCompletion } from "@/modules/accreditation/types";
 import { validateCompletion } from "@/modules/accreditation/registration";
-import { CIVIL_STATUS_OPTIONS, GENDER_OPTIONS } from "@/modules/sales-network/accredited-seller";
+import { CIVIL_STATUS_OPTIONS, GENDER_OPTIONS, programHasCardLevel } from "@/modules/sales-network/accredited-seller";
 import { useVipProducts } from "@/data/business-queries";
 import { useReferenceOptions } from "@/data/settings-queries";
 import { defaultProductCode, tierOptions } from "@/modules/vip/tier-options";
@@ -52,7 +52,9 @@ export function RegistrationCompletionDialog({
   );
 
   // Until the office picks one, the card level is the first active product.
-  const cardLevel = value.vipCardLevel || defaultProductCode(products.data);
+  const showCardLevel = programHasCardLevel(value.programCategory);
+  // A Non-VIP Client holds no card, so no level is saved.
+  const cardLevel = showCardLevel ? value.vipCardLevel || defaultProductCode(products.data) : "";
   const patch = (change: Partial<RegistrationCompletion>) => setValue((previous) => ({ ...previous, ...change }));
 
   const acceptPhoto = (file: File) => {
@@ -124,7 +126,7 @@ export function RegistrationCompletionDialog({
         <FormGrid>
           <StandardDateField id="registration-card-date" label="Application date" required value={value.cardApplicationDate} onChange={(cardApplicationDate) => patch({ cardApplicationDate })} />
           <SelectField id="registration-program" label="Program category" required value={value.programCategory || undefined} options={programOptions} onChange={(programCategory) => patch({ programCategory })} placeholder="Select program category" />
-          <SelectField id="registration-card-level" label="Card level" required value={cardLevel} options={tierOptions(products.data, [cardLevel])} onChange={(vipCardLevel) => patch({ vipCardLevel })} />
+          {showCardLevel ? <SelectField id="registration-card-level" label="Card level" required value={cardLevel} options={tierOptions(products.data, [cardLevel])} onChange={(vipCardLevel) => patch({ vipCardLevel })} /> : null}
         </FormGrid>
       </FormSection>
     </FormDialog>

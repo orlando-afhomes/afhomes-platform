@@ -1,5 +1,6 @@
 import "server-only";
 import { getAuth } from "firebase-admin/auth";
+import { createFirebaseLogin } from "@/server/auth/firebase-login";
 import { ApiError } from "@/server/api/errors";
 import { activeRoles } from "@/modules/identity/active-roles";
 import { getGrantedModuleIds, getGrantedOperations } from "@/modules/identity/permissions";
@@ -8,7 +9,7 @@ import type { Actor } from "@/server/auth/actor";
 import type { AccreditationRecord } from "@/modules/accreditation/types";
 import { getCurrentAccreditationRecord, hasAmbiguousAccreditation, resolveEffectiveAccreditationEligibility, resolveAaNumber } from "@/modules/accreditation/eligibility";
 import { manilaToday, parseManilaDateOnly } from "@/modules/accreditation/dates";
-import { calculateApprovedExpiry, validateAccreditedSellerFields } from "@/modules/sales-network/accredited-seller";
+import { calculateApprovedExpiry, programHasCardLevel, validateAccreditedSellerFields, validateCardLevelForProgram } from "@/modules/sales-network/accredited-seller";
 import { allocateSharedAaNumber, toAaYearMonth } from "@/modules/accreditation/issuance";
 import { validateExistingAaIdentifier } from "@/modules/accreditation/identifiers";
 import type { OrgMember } from "@/modules/organization/types";
@@ -22,6 +23,7 @@ import type {
 } from "@/modules/sales-network/types";
 import type { FillSeatVacancyInput } from "@/data/contracts/member-repository";
 import { findOpenVacancy, vacancyStartDate, type SeatVacancy } from "@/modules/sales-network/vacancy";
+import { normalizeBusinessAddress, sameBusinessAddress } from "@/modules/sales-network/business-address";
 import { getDirectChildren, isValidParentEdge, validateSalesParent } from "@/modules/sales-network/genealogy";
 import { designationLabel } from "@/modules/sales-network/display";
 import { salesRoleForDesignation } from "@/modules/sales-network/sales-role";
@@ -29,19 +31,27 @@ import { defaultVipRateSettings } from "@/modules/commissions/rules";
 import { AUDIT_ACTIONS, BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import { allowedValues } from "@/modules/settings/lists";
 import { normalizeTin } from "@/shared/utils/input-sanitizers";
+import { validateBusinessAddressParts } from "@/shared/forms/validation/address";
 import { validateGovIdNumber } from "@/shared/forms/validation/identification";
 import { getAdminApp } from "@/server/firebase-admin";
 import { requireAnyModule } from "@/server/auth/authorize";
 import {
   loadAccreditations,
+  loadMember,
   loadMembers,
   loadSeatVacancies,
   memberColumns,
   type MemberRecord,
 } from "@/server/repositories/sales-network";
+import {
+  deleteSellerAvatarMeta,
+  readSellerAvatar,
+  sellerAvatarFileOf,
+  writeSellerAvatarObject,
+} from "@/server/storage";
 import { loadAccount } from "@/server/repositories/organization";
 import { loadVipPositionRates } from "@/server/repositories/records";
-import { assertCanChangeSalesAccountRole } from "@/server/services/organization";
+import { assertCanChangeSalesAccountRole, planLinkedAccountRemoval } from "@/server/services/organization";
 import { loadReferenceEntries } from "@/server/repositories/content";
 import { dbRead, listAll, uniqueViolation } from "@/server/db";
 import { conflict, invalid, newId, notFound, nowIso, transact, type AuditSpec } from "@/server/services/common";
@@ -249,7 +259,7 @@ export async function updateMember(actor: Actor, id: string, input: UpdateSalesN
         changed = true;
       }
     };
-    const setNullableText = (key: "middleName" | "suffix" | "telephone" | "facebook" | "tin" | "businessEmployer" | "businessAddress" | "jobPosition", value: string | null | undefined) => {
+    const setNullableText = (key: "middleName" | "suffix" | "telephone" | "facebook" | "tin" | "businessEmployer" | "jobPosition", value: string | null | undefined) => {
       if (value === undefined) return;
       const trimmed = value?.trim() ? value.trim() : null;
       if ((profile[key] as string | null) !== trimmed) {
@@ -307,7 +317,16 @@ export async function updateMember(actor: Actor, id: string, input: UpdateSalesN
     const tin = normalizeTin(input.tin);
     if (tin !== undefined) setNullableText("tin", tin);
     setNullableText("businessEmployer", input.businessEmployer);
-    setNullableText("businessAddress", input.businessAddress);
+    if (input.businessAddress !== undefined) {
+      const nextBusinessAddress = normalizeBusinessAddress(input.businessAddress);
+      const addressError = validateBusinessAddressParts(nextBusinessAddress);
+      if (addressError) throw invalid(addressError, { businessAddress: addressError });
+      const currentBusinessAddress = normalizeBusinessAddress(profile.businessAddress);
+      if (!sameBusinessAddress(currentBusinessAddress, nextBusinessAddress)) {
+        profile.businessAddress = nextBusinessAddress;
+        changed = true;
+      }
+    }
     setNullableText("jobPosition", input.jobPosition);
     setText("gender", input.gender);
     setText("civilStatus", input.civilStatus);
@@ -318,8 +337,14 @@ export async function updateMember(actor: Actor, id: string, input: UpdateSalesN
     setText("governmentIdNumber", input.governmentIdNumber?.trim());
     setText("cardApplicationDate", input.cardApplicationDate);
     setText("programCategory", input.programCategory);
-    if (input.vipCardLevel !== undefined && profile.vipCardLevel !== input.vipCardLevel) {
-      profile.vipCardLevel = input.vipCardLevel;
+    // A Non-VIP Client holds no card, so its level is always empty; any other category needs a valid level.
+    const nextCardLevel = programHasCardLevel(profile.programCategory) ? (input.vipCardLevel ?? profile.vipCardLevel) : "";
+    if (input.vipCardLevel !== undefined || !programHasCardLevel(profile.programCategory)) {
+      const levelError = validateCardLevelForProgram(profile.programCategory, nextCardLevel);
+      if (levelError) throw invalid(levelError, { vipCardLevel: levelError });
+    }
+    if (profile.vipCardLevel !== nextCardLevel) {
+      profile.vipCardLevel = nextCardLevel;
       changed = true;
     }
     const governmentIdChanged = (profile.governmentIdType || null) !== previousGovernmentIdType || (profile.governmentIdNumber || null) !== previousGovernmentIdNumber;
@@ -352,6 +377,68 @@ export async function updateMember(actor: Actor, id: string, input: UpdateSalesN
     audit: [audit("MEMBER_UPDATED", "member", id, { newValue: member.displayName })],
   });
   return member;
+}
+
+/** Uploads one seller profile photo to private storage and points the seller profile at it. */
+export async function uploadSellerProfilePhoto(actor: Actor, id: string, bytes: Buffer, originalName: string | null): Promise<{ avatarUrl: string }> {
+  requireManager(actor);
+  const visible = visibleMember(actor, await loadMembers(), id);
+  if (!visible.sellerProfile) throw invalid("This member has no seller profile.");
+  const { meta, photoUrl } = await writeSellerAvatarObject(actor.userId, id, bytes, originalName);
+  try {
+    const latest = (await loadMember(id)) ?? visible;
+    if (!latest.sellerProfile) throw invalid("This member has no seller profile.");
+    const previous = sellerAvatarFileOf(latest.sellerProfile as unknown as Record<string, unknown>);
+    latest.sellerProfile = {
+      ...latest.sellerProfile,
+      profilePhotoUrl: photoUrl,
+      profilePhotoName: meta.fileName,
+      profilePhotoFile: meta,
+    };
+    const { columns, details } = memberColumns(latest);
+    await transact(actor, {
+      variableDefinitions: "$id: UUID!, $d: Member_Data!",
+      fields: "member: member_update(id: $id, data: $d)",
+      variables: { id, d: { ...columns, details, rowVersion: latest.rowVersion + 1 } },
+      audit: [audit("MEMBER_UPDATED", "member", id, { newValue: "profile photo" })],
+    });
+    if (previous && previous.storagePath !== meta.storagePath) await deleteSellerAvatarMeta(previous).catch(() => undefined);
+  } catch (error) {
+    await deleteSellerAvatarMeta(meta).catch(() => undefined);
+    throw error;
+  }
+  return { avatarUrl: photoUrl };
+}
+
+/** Removes the seller profile photo reference, then best-effort deletes the stored object. */
+export async function deleteSellerProfilePhoto(actor: Actor, id: string): Promise<void> {
+  requireManager(actor);
+  const visible = visibleMember(actor, await loadMembers(), id);
+  if (!visible.sellerProfile) throw invalid("This member has no seller profile.");
+  const latest = (await loadMember(id)) ?? visible;
+  if (!latest.sellerProfile) throw invalid("This member has no seller profile.");
+  const previous = sellerAvatarFileOf(latest.sellerProfile as unknown as Record<string, unknown>);
+  if (!latest.sellerProfile.profilePhotoUrl && !previous) return;
+  latest.sellerProfile = {
+    ...latest.sellerProfile,
+    profilePhotoUrl: null,
+    profilePhotoName: null,
+    profilePhotoFile: null,
+  };
+  const { columns, details } = memberColumns(latest);
+  await transact(actor, {
+    variableDefinitions: "$id: UUID!, $d: Member_Data!",
+    fields: "member: member_update(id: $id, data: $d)",
+    variables: { id, d: { ...columns, details, rowVersion: latest.rowVersion + 1 } },
+    audit: [audit("MEMBER_UPDATED", "member", id, { newValue: "profile photo removed" })],
+  });
+  if (previous) await deleteSellerAvatarMeta(previous).catch(() => undefined);
+}
+
+/** Streams one private seller photo after the actor passes the member visibility check. */
+export async function downloadSellerProfilePhoto(actor: Actor, id: string, fileId: string) {
+  const member = visibleMember(actor, await loadMembers(), id);
+  return readSellerAvatar(member.sellerProfile as unknown as Record<string, unknown> | undefined, fileId);
 }
 
 export async function transferMember(actor: Actor, id: string, newParentId: string | null, options?: TransferSalesNetworkMemberTarget): Promise<OrgMember> {
@@ -531,6 +618,40 @@ export async function changeMemberStatus(actor: Actor, id: string, status: OrgMe
   return { ...member, status };
 }
 
+/**
+ * Why this seller cannot be removed, or null when they can. Archive and retention are internal company
+ * rules outside the system (owner ruling 2026-12-06); these guards only keep the network itself valid.
+ */
+export function memberDeleteBlock(actor: Actor, member: MemberRecord, members: MemberRecord[]): string | null {
+  if (!isAdmin(actor)) return "Only an Administrator or Super Administrator can delete a seller.";
+  if (actor.identity.memberId === member.id) return "You cannot delete your own seller record.";
+  if (getDirectChildren(member.id, members).length > 0) return "Move this seller's team first (Transfer), then delete.";
+  return null;
+}
+
+/**
+ * Removes a seller from the system: hidden from the network and pickers, open accreditation cancelled,
+ * sign-in account removed. Sales, contracts, commissions and points keep the seller's name.
+ */
+export async function deleteMember(actor: Actor, id: string): Promise<void> {
+  const members = await loadMembers();
+  const member = visibleMember(actor, members, id);
+  const block = memberDeleteBlock(actor, member, members);
+  if (block) throw new ApiError(409, "deletion_blocked", block);
+  const account = member.accountId ? await planLinkedAccountRemoval(actor, member.accountId) : null;
+  await transact(actor, {
+    variableDefinitions: ["$id: UUID!", "$version: Int!", "$today: Date!", ...(account?.definitions ?? [])].join(", "),
+    fields: [
+      'member: member_update(id: $id, data: { status: "deleted", rowVersion: $version })',
+      'accreditations: accreditation_updateMany(where: { member: { id: { eq: $id } }, adminStatus: { in: ["pending", "active", "suspended"] } }, data: { adminStatus: "cancelled", endDate: $today })',
+      ...(account?.fields ?? []),
+    ].join("\n"),
+    variables: { id, version: member.rowVersion + 1, today: manilaToday(), ...(account?.variables ?? {}) },
+    audit: [audit("MEMBER_DELETED", "member", id, { previousValue: member.status, newValue: "deleted" }, member.accountId ? [member.accountId] : undefined), ...(account ? [account.audit] : [])],
+  });
+  await account?.finish();
+}
+
 // ---------------------------------------------------------------- seat vacancies
 export async function listSeatVacancies(actor: Actor): Promise<SeatVacancy[]> {
   const members = await loadMembers();
@@ -706,7 +827,7 @@ export async function commitAccreditedSeller(actor: Actor, input: CreateAccredit
       facebook: input.facebook?.trim() ? input.facebook.trim() : null,
       tin: input.tin?.trim() ? input.tin.trim() : null,
       businessEmployer: input.businessEmployer?.trim() ? input.businessEmployer.trim() : null,
-      businessAddress: input.businessAddress?.trim() ? input.businessAddress.trim() : null,
+      businessAddress: normalizeBusinessAddress(input.businessAddress),
       jobPosition: input.jobPosition?.trim() ? input.jobPosition.trim() : null,
       sellerSource: "manual-admin",
       originalAccreditationDate: input.approvedStart.trim(), expiryDate,
@@ -718,7 +839,7 @@ export async function commitAccreditedSeller(actor: Actor, input: CreateAccredit
     aaNumber: null, history: [{ operation: "created", actorId: actor.userId, changedAt: nowIso() }],
   };
   const prefix: "AAI" | "AAO" = input.mode === "IST" ? "AAI" : "AAO";
-  const firebaseUid = createNewAccount ? await createSalesUser(email, displayName) : undefined;
+  const firebaseUid = createNewAccount ? await createSalesUser(email, displayName, input.initialPassword) : undefined;
   const accountId = createNewAccount ? newId() : linkAccountId!;
   try {
     return await withAaAllocation(prefix, yymm, async (aaNumber, sequence) => {
@@ -777,9 +898,9 @@ export async function commitAccreditedSeller(actor: Actor, input: CreateAccredit
   }
 }
 
-async function createSalesUser(email: string, displayName: string): Promise<string | undefined> {
+async function createSalesUser(email: string, displayName: string, password?: string): Promise<string | undefined> {
   try {
-    return (await getAuth(getAdminApp()).createUser({ email, displayName })).uid;
+    return await createFirebaseLogin(email, displayName, password);
   } catch (error) {
     const code = error instanceof Error && "code" in error ? String((error as { code: unknown }).code) : "";
     if (code === "auth/email-already-exists") throw conflict("account_email_exists", "An account with this email already exists.");

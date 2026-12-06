@@ -242,6 +242,9 @@ export const DepartmentRolePatch = z.strictObject({
   status: z.enum(["active", "deactivated"]).optional(),
 });
 
+/** Starting password an administrator sets for a new login; the person must change it at first sign-in. */
+const initialPassword = z.string().min(12).max(128);
+
 export const StaffBody = z.strictObject({
   displayName: orgName,
   position: z.string().max(120),
@@ -251,6 +254,7 @@ export const StaffBody = z.strictObject({
   avatarUrl: z.string().max(500).nullable().optional(),
   accountId: idField.nullable().optional(),
   provisionPendingAccount: z.boolean().optional(),
+  initialPassword: initialPassword.optional(),
   systemRoleIds: z.array(z.string().max(30)).max(20).optional(),
   ...profileFields,
 });
@@ -270,6 +274,7 @@ export const AccountBody = z.strictObject({
   email: orgEmail,
   roleIds: z.array(z.string().max(30)).max(20),
   departmentId: idField.nullable().optional(),
+  initialPassword: initialPassword.optional(),
 });
 export const AccountPatch = z.strictObject({
   displayName: orgName.optional(),
@@ -296,6 +301,14 @@ export const MemberBody = z.strictObject({
   teamName: z.string().max(120).nullable().optional(),
 });
 
+const businessAddressBody = z.strictObject({
+  street: z.string().max(200),
+  province: z.string().max(120),
+  city: z.string().max(120),
+  barangay: z.string().max(120),
+  postalCode: z.string().max(20),
+});
+
 export const MemberPatch = z.strictObject({
   displayName: orgName.optional(),
   firstName: z.string().max(120).optional(),
@@ -315,7 +328,7 @@ export const MemberPatch = z.strictObject({
   facebook: z.string().max(200).nullable().optional(),
   tin: z.string().max(30).nullable().optional(),
   businessEmployer: z.string().max(200).nullable().optional(),
-  businessAddress: z.string().max(300).nullable().optional(),
+  businessAddress: businessAddressBody.nullable().optional(),
   jobPosition: z.string().max(120).nullable().optional(),
   gender: z.string().max(30).optional(),
   civilStatus: z.string().max(30).optional(),
@@ -563,8 +576,9 @@ export const AccreditedSellerBody = z.strictObject({
   cardApplicationDate: dateOnly, programCategory: z.string().max(60), vipCardLevel: z.string().max(10),
   gender: z.string().max(30), civilStatus: z.string().max(30), governmentIdType: z.string().max(60), governmentIdNumber: z.string().max(60),
   telephone: z.string().max(30).nullable().optional(), facebook: z.string().max(200).nullable().optional(), tin: z.string().max(30).nullable().optional(),
-  businessEmployer: z.string().max(200).nullable().optional(), businessAddress: z.string().max(300).nullable().optional(), jobPosition: z.string().max(120).nullable().optional(),
+  businessEmployer: z.string().max(200).nullable().optional(), businessAddress: businessAddressBody.nullable().optional(), jobPosition: z.string().max(120).nullable().optional(),
   approvedStart: dateOnly, accreditationStatus: z.enum(["pending", "accredited", "cancel", "expired"]), aaMethod: z.enum(["automatic", "manual"]), manualAaSuffix: z.string().max(20).optional(),
+  initialPassword: initialPassword.optional(),
 });
 
 // ---------------------------------------------------------------- F6: commissions

@@ -1,5 +1,5 @@
 import type { VipTierCode } from "@/modules/vip/types";
-import type { Designation, OrgMember } from "@/modules/organization/types";
+import type { BusinessAddress, Designation, OrgMember } from "@/modules/organization/types";
 
 export type SalesNetworkDesignation = Designation;
 
@@ -49,7 +49,8 @@ export type UpdateSalesNetworkMemberInput = {
   facebook?: string | null;
   tin?: string | null;
   businessEmployer?: string | null;
-  businessAddress?: string | null;
+  /** Split employment address; null or all-empty clears it. */
+  businessAddress?: BusinessAddress | null;
   jobPosition?: string | null;
   gender?: string;
   civilStatus?: string;

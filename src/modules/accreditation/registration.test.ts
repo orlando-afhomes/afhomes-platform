@@ -49,6 +49,12 @@ describe("OST application rules", () => {
     expect(validateCompletion({ gender: "", civilStatus: "", governmentIdType: "", governmentIdNumber: "", cardApplicationDate: "", programCategory: "", vipCardLevel: "B1", profilePhotoName: "" })).toBe("Select a gender.");
   });
 
+  it("needs no card level for a Non-VIP Client", () => {
+    const completion = { gender: "Male", civilStatus: "Single", governmentIdType: "Passport", governmentIdNumber: "P1234567A", cardApplicationDate: "2026-11-01", programCategory: "non_vip_client", vipCardLevel: "", profilePhotoName: "me.jpg" };
+    expect(validateCompletion(completion)).toBeNull();
+    expect(validateCompletion({ ...completion, programCategory: "vip_privilege_card_holder" })).toBe("Select a card level.");
+  });
+
   it("checks the ID type and program category against the allowed lists passed in", () => {
     const completion = { gender: "Male", civilStatus: "Single", governmentIdType: "Passport", governmentIdNumber: "P1234567A", cardApplicationDate: "2026-11-01", programCategory: "event_guest", vipCardLevel: "B1" as const, profilePhotoName: "me.jpg" };
     expect(validateCompletion(completion)).toBe("Select a program category.");

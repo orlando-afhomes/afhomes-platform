@@ -8,13 +8,21 @@ import { notify } from "@/shared/components/modern/app-toaster";
 import { getSystemRoleLabel } from "@/panels/admin/role-label";
 import { departmentRoleConfersAccess, resolveEmployeeEffectiveModules } from "@/modules/identity/permissions";
 import type { StaffMember } from "@/modules/organization/types";
-import { normalizeLandline, normalizePhilippineMobile, normalizePostalCode } from "@/shared/utils/input-sanitizers";
+import {
+  capitalizeAfterSpace,
+  MAX_FACEBOOK_NAME_LENGTH,
+  normalizeLandline,
+  normalizePhilippineMobile,
+  normalizePostalCode,
+} from "@/shared/utils/input-sanitizers";
 import {
   formatPhilippineLandlineDisplay,
   maskGovIdNumber,
   validateBarangay,
   validateCity,
   validateEmailAddress,
+  validatePassword,
+  validateConfirmPassword,
   validateFacebook,
   validateGovIdNumber,
   validateLandline,
@@ -30,6 +38,7 @@ import {
 } from "@/shared/forms";
 import {
   EmailField,
+  PasswordField,
   GovernmentIdFields,
   MiddleNameField,
   PersonNameField,
@@ -187,6 +196,8 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
   const [suffix, setSuffix] = useState(editStaff?.suffix ?? "");
   const [mobileNumber, setMobileNumber] = useState(editStaff?.mobileNumber ?? "");
   const [email, setEmail] = useState(editStaff?.email ?? "");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [street, setStreet] = useState(editStaff?.street ?? "");
   const [province, setProvince] = useState(editStaff?.province ?? "");
   const [city, setCity] = useState(editStaff?.city ?? "");
@@ -297,6 +308,8 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
     suffix: validateSuffix(suffix) ?? undefined,
     mobile: mobileNumber.trim() ? (validateMobileNumber(mobileNumber) ?? undefined) : undefined,
     email: validateEmailAddress(email) ?? undefined,
+    password: !editStaff ? (validatePassword(password) ?? undefined) : undefined,
+    confirmPassword: !editStaff ? (validateConfirmPassword(password, confirmPassword) ?? undefined) : undefined,
     street: validateStreet(street) ?? undefined,
     province: validateProvince(province) ?? undefined,
     city: validateCity(city) ?? undefined,
@@ -391,6 +404,7 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
         email: email.trim(),
         avatarUrl: null,
         provisionPendingAccount: true,
+        initialPassword: password,
         // Only Accounts-module holders see the picker; the repository re-checks each role.
         ...(canGrantSystemRoles && systemRoleIds.length > 0 ? { systemRoleIds } : {}),
         ...profilePayload(),
@@ -498,9 +512,10 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
             id="staff-facebook"
             label="Facebook"
             value={facebook}
-            onChange={setFacebook}
+            onChange={(value) => setFacebook(capitalizeAfterSpace(value))}
             onBlur={() => setFacebook(facebook.trim().replace(/\s+/g, " "))}
-            maxLength={150}
+            maxLength={MAX_FACEBOOK_NAME_LENGTH}
+            hint={`Maximum ${MAX_FACEBOOK_NAME_LENGTH} characters.`}
             placeholder="Juan Dela Cruz"
             error={visible("facebook")}
           />
@@ -574,8 +589,12 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
       {canProvisionAccounts ? (
         <FormSection title="Account Credentials">
           <p className="tw:text-sm tw:text-muted-foreground">
-            The account starts Pending. After activating it in Staff &amp; Access, send the person a password reset email so they can set their own password.
+            The account starts Pending. After activating it in Staff &amp; Access, give the person this starting password. They must change it at first sign-in.
           </p>
+          <FormGrid>
+            <PasswordField id="staff-password" label="Starting Password" required value={password} onChange={setPassword} error={visible("password")} hint="At least 12 characters." />
+            <PasswordField id="staff-confirm-password" label="Confirm Password" required value={confirmPassword} onChange={setConfirmPassword} error={visible("confirmPassword")} />
+          </FormGrid>
         </FormSection>
       ) : null}
       {canGrantSystemRoles ? (

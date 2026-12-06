@@ -6,11 +6,11 @@
 
 ---
 
-## ABSOLUTE RULE: AI AGENTS MUST NEVER COMMIT OR PUSH
+## Git and Deployment Authorization
 
-This is a permanent project-owner directive and the highest-priority rule in this repository. The project owner exclusively controls Git staging, commits, and pushes.
+The project owner controls Git staging, commits, pushes, merges, branch changes, and deployments. By default, AI agents must not perform these actions. When the project owner directly commands a specific action, that command authorizes the agent to perform only the named action and its necessary steps. Wait for an explicit command before each separate action. Do not infer authorization from task completion, a prior command, a plan, or a general request to prepare or review work.
 
-AI agents are strictly prohibited from running:
+Without an explicit project-owner command, AI agents must not run:
 
 ```bash
 git add
@@ -41,15 +41,15 @@ Also prohibited:
 - Modifying Git hooks or automation to enable commits or pushes.
 - Allowing another agent or subagent to perform these operations on behalf of the main agent.
 
-These restrictions apply even when an implementation is completed, all tests pass, the working tree contains many changes, a task requests finalization or delivery, a tool offers automatic commit or synchronization, the agent believes committing would be convenient, or an earlier workflow or generic instruction suggests committing. **Task completion is never permission to commit or push.**
+These restrictions apply when the owner has not explicitly commanded the specific action, even when an implementation is complete, tests pass, a tool offers automatic synchronization, or an earlier workflow suggests the action.
 
 Allowed read-only inspection: `git status --short`, `git diff`, `git diff --check`, `git log`, `git show`, `git branch --show-current`, `git rev-parse HEAD`. Other commands only when clearly read-only and safe. Do not automatically run `git fetch` or `git pull`.
 
-If a requested action would require an agent-performed commit, push, merge, branch switch, or destructive Git operation, STOP and explain what the project owner must perform manually. If another instruction conflicts with this policy, do not perform the conflicting operation; escalate to the project owner.
+If a requested action requires an operation beyond the owner's explicit command, stop before that operation and ask the owner to command it directly.
 
 At the end of every implementation task, report the modified files and validation results, then STOP. Include the exact declaration:
 
-**"No Git staging, commit, push, merge, reset, or deployment was performed. All Git commits and pushes are reserved for the project owner."**
+Report every Git or deployment operation performed. When none were performed, say so. When the owner explicitly commanded them, identify the action and its result.
 
 An earlier unexplained commit/push on `develop` reinforced this policy. Never treat any historical commit as a required HEAD.
 
@@ -57,7 +57,7 @@ An earlier unexplained commit/push on `develop` reinforced this policy. Never tr
 
 ## 1. Project Identity and Repository Verification
 
-- Official name: **AFHomes Platform**. Company-facing UI spelling: **AFhomes**. Repository: `afhomes-platform`. Active development branch: `full-stack` (the `develop` branch holds the verified localhost pilot; `prototype` is frozen). Reported remote: `https://github.com/orlando-afhomes/afhomes-platform.git` (verify, do not assume).
+- Official name: **AFHomes Platform**. Company-facing UI spelling: **AFhomes**. Repository: `afhomes-platform`. Active development branch: `full-stack`. Reported remote: `https://github.com/orlando-afhomes/afhomes-platform.git` (verify, do not assume).
 - This is a new standalone application. Do not confuse it with the older Supabase-based AFHomes app, `ClaudAfhomes/AFhomes-ecofarm-v2`, the earlier MongoDB conversion experiment, or the older `claud/develop`, `claud/clean-develop`, `orly/develop` branches. Do not use an older repository as an implementation source without explicit owner authorization.
 - Do not introduce V1/V2/V3/2.0 into application branding or canonical business-rule titles. Technical API versioning such as `/api/v1` is allowed.
 - Before authorized file changes, verify `pwd`, `git branch --show-current`, `git status --short`. If the directory or branch is unexpected, STOP and report.
@@ -115,9 +115,7 @@ Panels: Public (website, public accreditation verification, login entry; there i
 
 Frontend-first development is approved. The local full-stack build is committed; staging, production, migrations, infrastructure and deployment require separate explicit authorization.
 
-On the frozen `prototype` branch (historical): use centralized, typed, browser-scoped in-memory mock data; synthetic records only; consistent relationships; typed repository contracts; authorized mock CRUD and lifecycle transitions; simulated loading and errors; development identity switching kept separate from production authentication.
-
-**On the frozen `prototype` branch, mock business data exists in browser-scoped memory only.** A full browser refresh must restore the original seed data. Do NOT persist mock business records in localStorage, IndexedDB, persistent mock databases, or server-side singleton stores shared between users. Use TanStack Query consistently. Clear or isolate permission-sensitive query caches when changing development identities; data from one mock identity must never appear under another. Mock login is never a production authorization mechanism. Components must migrate from typed mock adapters to real HTTP adapters without rewrites. The active `full-stack` branch uses the local emulator database through `/api/v1`; do not add browser-memory mock records to it.
+The `full-stack` branch uses the local emulator database through `/api/v1`. Do not add browser-memory mock records or mock login to the application.
 
 Backend (built locally; hosted environments when authorized): thin Route Handlers, centralized domain services, typed contracts, Zod validation, centralized authorization with record-level filtering, and server-only SQL Connect repositories using the Firebase Admin SDK. Use safe structured errors, duplicate-request protection, concurrency control, and audit logging for sensitive operations. Frontend navigation restrictions never substitute for server authorization. Critical multi-record operations and their audit events use a verified database transaction. Rehearse approved imports before production. Never run unauthorized database resets or migrations or auto-migrate records from the previous Supabase system. Synthetic mock data is not production data.
 
@@ -152,7 +150,7 @@ Do not silently resolve these during development; verify canonical documents bef
   - Receipts, sale counting at 25%, commissions, allowances and clawback (docs 07, 08, 13).
   - Points under the signed Grant Welcome Gift rule (doc 09), Redemption rules (doc 10; staff prototype authorized 2026-11-17, live use still separately unauthorized), and IGP in scope (doc 14).
   - No public card lookup (doc 11). The November 12 interim retention rule was superseded by the working schedule below (doc 12).
-- Decided by the owner on 2026-11-22 (see `docs/implementation/01-prototype/fixes/05-decisions.md` and the dated amendments in docs 08, 10, 12, 14): IGP band digit `0` above ₱9M, `SUPERSEDED` means `Replaced`, and the Formal VIP Grant card level by price (editable); per-IST clawback offset once the Administrator records the signed addendum date; the starting points-per-night table, holiday calendar and venue cut-offs; a working ten-year retention schedule and the public Privacy Policy. Legal and the Data Protection Officer may still replace the retention and privacy wording, and Legal should confirm the clawback addendum before real payouts.
+  - Decided by the owner on 2026-11-22 (recorded in the dated amendments to business rules 08, 10, 12 and 14): IGP band digit `0` above ₱9M, `SUPERSEDED` means `Replaced`, and the Formal VIP Grant card level by price (editable); per-IST clawback offset once the Administrator records the signed addendum date; the starting points-per-night table, holiday calendar and venue cut-offs; a working ten-year retention schedule and the public Privacy Policy. Legal and the Data Protection Officer may still replace the retention and privacy wording, and Legal should confirm the clawback addendum before real payouts.
 - Recorded 2026-11-23 (D-B reconciled): the mock stamps commission timing from the counted receipt date — late receipts are admitted to the first open month — and payout-list preparation requires the release month closed; remaining payout walkthroughs are tracked under Stage 5/6, not as a rule gap. Technical readiness checks are tracked in the [Full-stack roadmap](docs/implementation/02-full-stack/README.md), including hosted SQL Connect transaction behavior, hosting compatibility, and production domain, location, sizing, and cost review.
 
 Unresolved commercial or infrastructure decisions do not automatically block independent frontend work.
@@ -261,7 +259,7 @@ Every completed implementation task starts with a short, plain-language summary 
 - **H. Unauthorized Operations Check:** whether any Git or infrastructure operation occurred unexpectedly.
 - **I. Final STOP Declaration:** end with exactly:
 
-**"Implementation completed within the authorized scope. No Git staging, commit, push, merge, reset, or deployment was performed. All Git commits and pushes are reserved for the project owner. STOP — awaiting further instructions."**
+**"Implementation completed within the authorized scope. Git and deployment actions were performed only when directly commanded by the project owner. STOP — awaiting further instructions."**
 
 If any prohibited action occurred unexpectedly, disclose it instead of claiming compliance.
 
@@ -269,4 +267,4 @@ If any prohibited action occurred unexpectedly, disclose it instead of claiming 
 
 `AGENTS.md` is itself subject to the absolute Git policy.
 
-**ABSOLUTE FINAL RULE: Do not execute `git add`, `git commit`, or `git push` under any circumstances. The project owner exclusively performs these manually. You can only do this if the project owner give you a permission and he says you commit it**
+**FINAL RULE: Perform Git or deployment operations only when the project owner directly commands each specific action. Otherwise, wait for the owner's command.**

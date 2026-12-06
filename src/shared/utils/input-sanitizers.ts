@@ -72,6 +72,8 @@ export const MAX_MOBILE_DIGITS = 11;
 export const MAX_GOV_ID_LENGTH = 40;
 /** Occupation, employed position, and type-of-business text cap (truncated, never rejected). */
 export const MAX_BUSINESS_TEXT = 120;
+/** Facebook display-name limit (Facebook itself allows 50 characters). */
+export const MAX_FACEBOOK_NAME_LENGTH = 50;
 
 /** Display a status value with a capital first letter (Active, Suspended, …). */
 export function formatStatusLabel(value: string): string {

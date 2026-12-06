@@ -276,6 +276,7 @@ export function useCreateStaff() {
       avatarUrl?: string | null;
       accountId?: string | null;
       provisionPendingAccount?: boolean;
+      initialPassword?: string;
       systemRoleIds?: string[];
       firstName?: string | null;
       prefix?: string | null;
@@ -511,6 +512,24 @@ export function useTransferSalesNetworkMember() {
   });
 }
 
+export function useDeleteSalesNetworkMember() {
+  const repositories = useRepositories();
+  const queryClient = useQueryClient();
+  const { identity } = useDevIdentity();
+  return useMutation({
+    meta: { affectsAccess: true },
+    mutationFn: (id: string) => repositories.members.delete(id),
+    onSuccess: () => {
+      invalidateAudit(queryClient);
+      invalidateOrganization(queryClient, identity.id);
+      queryClient.invalidateQueries({ queryKey: ["members", identity.id] });
+      queryClient.invalidateQueries({ queryKey: ["sales-network-members", identity.id] });
+      queryClient.invalidateQueries({ queryKey: ["sales-network-member"] });
+      queryClient.invalidateQueries({ queryKey: ["accreditations"] });
+    },
+  });
+}
+
 export function useChangeSalesNetworkMemberStatus() {
   const repositories = useRepositories();
   const queryClient = useQueryClient();
@@ -545,6 +564,40 @@ export function useUpdateSalesNetworkMember() {
     meta: { affectsAccess: true },
     mutationFn: ({ id, ...body }: { id: string } & UpdateSalesNetworkMemberInput) =>
       repositories.members.update(id, body),
+    onSuccess: () => {
+      invalidateAudit(queryClient);
+      queryClient.invalidateQueries({ queryKey: ["members", identity.id] });
+      queryClient.invalidateQueries({ queryKey: ["sales-network-members", identity.id] });
+      queryClient.invalidateQueries({ queryKey: ["sales-network-member"] });
+    },
+  });
+}
+
+/** Uploads a private seller profile photo; the member record is refreshed after it saves. */
+export function useUploadSalesNetworkMemberAvatar() {
+  const repositories = useRepositories();
+  const queryClient = useQueryClient();
+  const { identity } = useDevIdentity();
+  return useMutation({
+    meta: { affectsAccess: true },
+    mutationFn: ({ id, file }: { id: string; file: File }) => repositories.members.uploadAvatar(id, file),
+    onSuccess: () => {
+      invalidateAudit(queryClient);
+      queryClient.invalidateQueries({ queryKey: ["members", identity.id] });
+      queryClient.invalidateQueries({ queryKey: ["sales-network-members", identity.id] });
+      queryClient.invalidateQueries({ queryKey: ["sales-network-member"] });
+    },
+  });
+}
+
+/** Removes the seller profile photo reference and its private object. */
+export function useDeleteSalesNetworkMemberAvatar() {
+  const repositories = useRepositories();
+  const queryClient = useQueryClient();
+  const { identity } = useDevIdentity();
+  return useMutation({
+    meta: { affectsAccess: true },
+    mutationFn: (id: string) => repositories.members.deleteAvatar(id),
     onSuccess: () => {
       invalidateAudit(queryClient);
       queryClient.invalidateQueries({ queryKey: ["members", identity.id] });

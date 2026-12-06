@@ -100,7 +100,7 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
       mobileNumber: "09170000001", dateOfBirth: "1990-01-01", email,
       profilePhotoName: "f2.jpg", street: "1 Test Street", province: "Laguna", city: "Calamba", barangay: "Banlic", postalCode: "4027",
       designation: "OST", parentId: parent.id,
-      cardApplicationDate: "2025-08-01", programCategory: "non_vip_client", vipCardLevel: "B1",
+      cardApplicationDate: "2025-08-01", programCategory: "vip_privilege_card_holder", vipCardLevel: "B1",
       gender: "Male", civilStatus: "Single", governmentIdType: "Passport", governmentIdNumber: "P1234567",
       approvedStart: "2025-09-01", accreditationStatus: "accredited", aaMethod: "automatic",
     });
@@ -153,7 +153,7 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
       mobileNumber: "09170000003", dateOfBirth: "1991-01-01", email: conversionEmail,
       profilePhotoName: null, street: "1 Test Street", province: "Laguna", city: "Calamba", barangay: "Banlic", postalCode: "4027",
       designation: "OST", parentId: parent.id,
-      cardApplicationDate: "2025-08-01", programCategory: "non_vip_client", vipCardLevel: "B1",
+      cardApplicationDate: "2025-08-01", programCategory: "vip_privilege_card_holder", vipCardLevel: "B1",
       gender: "Male", civilStatus: "Single", governmentIdType: "Passport", governmentIdNumber: "P7654321",
       approvedStart: "2025-09-01", accreditationStatus: "accredited", aaMethod: "automatic",
     });
@@ -303,7 +303,7 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
 
     const completed = await registrations.completeRegistration(clerk, applicationId, {
       gender: "Female", civilStatus: "Single", governmentIdType: "Passport", governmentIdNumber: "P7654321",
-      cardApplicationDate: "2026-11-01", programCategory: "non_vip_client", vipCardLevel: "B1", profilePhotoName: "applicant.jpg",
+      cardApplicationDate: "2026-11-01", programCategory: "vip_privilege_card_holder", vipCardLevel: "B1", profilePhotoName: "applicant.jpg",
     });
     expect(completed.status).toBe("pending_review");
 

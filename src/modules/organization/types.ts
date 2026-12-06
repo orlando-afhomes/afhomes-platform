@@ -53,6 +53,28 @@ export type OrgMember = {
   sellerProfile?: SellerProfile | null;
 };
 
+/** Optional employment address, split like the residential address. */
+export type BusinessAddress = {
+  street: string;
+  province: string;
+  city: string;
+  barangay: string;
+  /** Preserved as text so leading zeros survive. */
+  postalCode: string;
+};
+
+/** Private profile-photo metadata kept on the seller profile; the browser only sees an authenticated URL. */
+export type SellerPhotoFile = {
+  fileId: string;
+  storagePath: string;
+  fileName: string;
+  size: number;
+  contentType: string;
+  uploadedAt: string;
+  uploadedBy: string;
+  storageProvider?: "supabase";
+};
+
 /** Extra seller-application fields captured by manual Add IST/OST creation. */
 export type SellerProfile = {
   firstName: string;
@@ -65,10 +87,12 @@ export type SellerProfile = {
   /** Date-only YYYY-MM-DD. */
   dateOfBirth: string;
   email: string;
-  /** Ephemeral preview file name only; no binary is uploaded or stored. */
+  /** Original photo file name, kept for display. */
   profilePhotoName: string | null;
-  /** Optional placeholder image URL until real photo storage exists. */
+  /** Authenticated URL that streams the private photo. */
   profilePhotoUrl?: string | null;
+  /** Server-owned file metadata; never used by the browser to reach storage directly. */
+  profilePhotoFile?: SellerPhotoFile | null;
   address: {
     street: string;
     province: string;
@@ -91,7 +115,7 @@ export type SellerProfile = {
   facebook: string | null;
   tin: string | null;
   businessEmployer: string | null;
-  businessAddress: string | null;
+  businessAddress: BusinessAddress | null;
   jobPosition: string | null;
   /** Creation source label; manual admin creation only in this workflow. */
   sellerSource: "manual-admin";
@@ -133,11 +157,6 @@ export type DepartmentRoleOption = DepartmentRole & {
   assignable: boolean;
 };
 
-/**
- * Hard deletion is disabled until the owner approves the archive and
- * historical-retention policy (open item R8; doc 01 section 8).
- */
-export const STAFF_DELETE_DISABLED = "Staff deletion is unavailable until the archive and retention policy is approved.";
 
 /** What the acting identity may do to one staff record. */
 export type StaffActionPolicy = {

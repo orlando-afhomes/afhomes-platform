@@ -41,12 +41,17 @@ export interface MemberRepository {
   listUplineSummaries(options?: MockAsyncOptions): Promise<UplineSummary[]>;
   create(input: CreateSalesNetworkMemberInput, options?: MockAsyncOptions): Promise<OrgMember>;
   update(id: string, input: UpdateSalesNetworkMemberInput, options?: MockAsyncOptions): Promise<OrgMember>;
+  /** Uploads a private seller profile photo; the returned URL is saved with the seller profile. */
+  uploadAvatar(id: string, file: File): Promise<{ avatarUrl: string }>;
+  deleteAvatar(id: string): Promise<void>;
   transfer(
     id: string,
     newParentId: string | null,
     options?: MockAsyncOptions & TransferSalesNetworkMemberTarget,
   ): Promise<OrgMember>;
   changeStatus(id: string, status: OrgMember["status"], options?: MockAsyncOptions): Promise<OrgMember>;
+  /** Administrator or Super Administrator, audited. Removes the seller from the system; past records keep the name. */
+  delete(id: string, options?: MockAsyncOptions): Promise<void>;
   listEligibleParents(childDesignation: OrgMember["designation"], options?: MockAsyncOptions): Promise<OrgMember[]>;
   getDirectDownline(id: string, options?: MockAsyncOptions): Promise<OrgMember[]>;
   getDescendants(id: string, options?: MockAsyncOptions): Promise<OrgMember[]>;

@@ -35,7 +35,7 @@ const BADGE_PILL =
 export const NAV_GROUPS: { label: string; icon: LucideIcon; members: readonly AdminNavItem["id"][] }[] = [
   { label: "Finance", icon: Landmark, members: ["finance", "commissions"] },
   { label: "Member Programs", icon: HeartHandshake, members: ["membership", "stay-points", "redemption"] },
-  { label: "Management", icon: Briefcase, members: ["vip-products", "sales-network", "organization"] },
+  { label: "Management", icon: Briefcase, members: ["sales-network", "organization", "vip-products"] },
   { label: "Reports and Audit", icon: ShieldCheck, members: ["reports", "audit-logs"] },
 ];
 

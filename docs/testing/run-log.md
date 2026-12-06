@@ -328,3 +328,11 @@ Next: confirm the staged grants and activation for these accounts, verify their 
   - IGP receipt verification and commission release (P19-10, P19-11, P19-12, P19-17), which are not built.
   - About 148 matrix rows that only carry the generic note "Verified hosted target and tagged fixtures or authenticated role sessions required". They were not run. Each needs a role login or an owner decision before it can be run on staging.
   - Cleanup: no deletion was done. Deleting the tagged QA records is permanent, most financial records have no delete API and must stay, and the exact list needs the owner's confirmation first.
+
+## 2026-12-06 staging deployment of the committed closeout
+
+- Committed the closeout and cleanup as `6cc3e20` and pushed `full-stack` (`b9e1060..6cc3e20`).
+- Validation before deploy: `npx vitest run` reported 1,292 tests passed, 116 skipped and no test failures; its 21 emulator suites exited with setup errors until the disposable database was seeded. After seeding, `npm run test:emulators` ran 33 files and 175 tests, none skipped. `npm run build` passed, `npx tsc --noEmit` was clean and `npm run lint` had 0 errors with the same 3 workflow warnings.
+- Staging database: `firebase dataconnect:sql:diff` reported that `afhomes-staging` matches the schema exactly; `firebase deploy --only dataconnect` deployed connector `server` and the compatible schema.
+- Deploy: Vercel `dpl_DHSWt22rXoFzBPfmMkTUGDKhFXgA`, Ready, created 2026-12-06T03:06:13Z, serving `afhomes-platform.vercel.app` on the Production target.
+- Live checks: `/`, `/login`, `/login/sales` and `/api/v1/public/experiences` return 200; `X-Frame-Options: SAMEORIGIN`, `frame-ancestors 'self'`, `Referrer-Policy: strict-origin-when-cross-origin` and `X-Content-Type-Options: nosniff` are present; the Turnstile widget clears on the login page. A signed-out `/api/v1/session` returns 401 as expected.

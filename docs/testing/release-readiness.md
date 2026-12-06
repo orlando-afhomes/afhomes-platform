@@ -2,7 +2,7 @@
 
 **Release readiness was not established.** The core money, seller, cancellation and month-end paths now pass on staging and no staging case fails, but 39 cases are only partial and 164 remain blocked by missing credentials, missing email access, unbuilt features, or rules that need an owner decision.
 
-**Final deployment verified:** `dpl_8ZWcTWZoEmp2z5AXWnp7wKZJc3nY`, Ready, created 2026-12-05T17:30:45Z, serving `afhomes-platform.vercel.app`. It replaces `dpl_3VsRM9szmiVvRzuRoeUXpyMiZDDW` and also carries the owner's other uncommitted work (see the run log, 2026-12-06 completion pass).
+**Final deployment verified:** `dpl_DHSWt22rXoFzBPfmMkTUGDKhFXgA`, Ready, created 2026-12-06T03:06:13Z (11:06 Manila), serving `afhomes-platform.vercel.app`, built from commit `6cc3e20`. It replaces `dpl_8ZWcTWZoEmp2z5AXWnp7wKZJc3nY` and carries the committed QA closeout, review fixes and cleanup.
 
 | Measure | Result |
 | --- | ---: |

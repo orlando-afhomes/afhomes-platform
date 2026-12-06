@@ -112,76 +112,72 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 
 ## 1. Session Metadata
 
-- Saved at: 2026-12-04 19:35 (Asia/Manila).
+- Saved at: 2026-12-06 11:15 (Asia/Manila).
 - Repository: `C:/Users/SSD-ORLANDO/Documents/Project/afhomes-platform`.
-- Branch: `full-stack`. HEAD: `1bf9d13` (`feat: redesign customer overview, page 2 print names and check marks`). Pushed to `origin/full-stack`.
-- Tool and model: Claude Code desktop (model changed during the session; Sonnet 5.5 at save time).
-- Session objective: fix the extra-cardholder ID upload error, fix the Application Form print layout, fix the manual Customer ID field, redesign the customer Overview tab, then commit, push and deploy to staging on the owner's explicit instruction.
-- Development phase: Vercel staging pilot. All work below is live on staging; owner visual checks are still open.
-- Context note: the conversation was compacted once; the earlier part (public-site fixes, wizard fixes, PDF banner removal) comes from the earlier summary and Git history, not re-verified here.
+- Branch: `full-stack`. HEAD: `6cc3e20` (`feat: complete staging QA closeout with review fixes and cleanup`), pushed to `origin/full-stack` (`b9e1060..6cc3e20`).
+- Tool and model: OpenCode desktop; the current model is not verified in this snapshot.
+- Session objective (Dos's instruction): commit the whole working tree, push, deploy the frontend/backend/API/schema to staging, and verify it.
+- Development phase: Vercel staging pilot; the committed QA closeout and review fixes are now live.
 
 ## 2. Current Project State
 
-- Staging alias `https://afhomes-platform.vercel.app` serves the build of commit `1bf9d13` (deploy log shows READY and aliased; HTTP 200 checked). Project: `orlando-solutions/afhomes-platform`.
-- Customer ID images: the primary holder's image is stored under `profile.identityFile`, the extra cardholder's under `profile.supplementaryIdentityFile`. The client uploads each through `POST /api/v1/customers/{id}/id-image` with a `holder` field; downloads use `?holder=supplementary` for the extra holder (`src/server/storage.ts`, `src/server/services/customers.ts`, `src/data/http/repositories.ts`, the two id-image route files).
-- Application Form print (`src/panels/admin/documents/vip-print-pdf.ts`): printed names sit on the signature lines (page 1 baseline 745, page 2 baseline 586); the typed "x" marks are replaced by a drawn thick check (`writer.check`).
-- Manual Customer ID input is capped at 9 characters (`YYYY-NNNN`) in `customer-form-sections.tsx`.
-- Customer Overview tab: Customer Information is full width in Contact, Identity and Sales groups; Linked Records, Customer Progress and Recent Activity form the bottom row (`customer-detail-panels.tsx`, `.css`, `customer-detail-page.tsx`).
+- Staging alias `https://afhomes-platform.vercel.app` serves `dpl_DHSWt22rXoFzBPfmMkTUGDKhFXgA` (Ready, 2026-12-06T03:06:13Z / 11:06 Manila), built from `6cc3e20` on the Production target.
+- Staging database: `firebase dataconnect:sql:diff` reported an exact schema match for `afhomes-staging`; `firebase deploy --only dataconnect` deployed connector `server` and the compatible schema.
+- Review report `docs/review/implementation-review.md`: 44 resolved, 9 open, 2 needs verification, 0 critical.
+- QA matrix (`docs/testing/coverage-matrix.csv`): 382 cases, 178 PASS, 0 FAIL, 39 PARTIAL, 164 BLOCKED, 1 NOT_TESTED; release readiness is still not established.
 
 ## 3. Important Decisions
 
-- Owner instructed commit, push and staging deploy twice this session; commits `67d272f` and `1bf9d13` were made under that permission. Any later Git or deploy action needs a fresh explicit instruction (`AGENTS.md`).
-- Owner approved deleting the stray Vercel project named "deploy" (created by mistaken deploys); it was deleted. The real project `afhomes-platform` was not affected.
-- Reading taken for "stretch" on the customer page: Customer Information spans full width and the progress and activity panels move to the bottom. The owner has not confirmed this reading.
-- Page 2 name and check mark positions come from the owner's screenshots, not from a rendered PDF.
+- Dos explicitly authorized commit, push and staging deploy on 2026-12-06; this superseded the usual "owner commits" restriction for this task only.
+- The earlier cleanup (unused Separator, six retired prototype files, two scratch files) was approved by Dos and included in the commit.
+- Left for the owner: Customer ID reuse after a rejected delete; forfeited amount after a reversal; contract cancellation versus an active membership; public endpoint rate limiting; JSON-array lost updates; `fetchAllPages` server paging; script/style CSP; portal contract; `cleanup-*` scratch copies; document inventory/archive.
+- Restrictions: no production deploy, no further deletions, no infrastructure change without explicit approval.
 
 ## 4. Completed Work
 
-- Fixed the "Submit failed ... extra cardholder's ID image is not connected" toast with full backend and client support, plus a storage test (`src/server/storage.test.ts`).
-- Fixed print names on pages 1 and 2, replaced "x" with thick drawn checks, removed the sample banner from the seven print templates.
-- Capped the manual Customer ID length; removed one unused import in `customer-form-sections.tsx`.
-- Redesigned the customer Overview tab.
-- Commits: `67d272f` (ID upload, print names, Customer ID length) and `1bf9d13` (Overview redesign, page 2 names, check marks). Both pushed.
-- Staging deploys from clean `git archive` copies in the session scratchpad (`deploy4`, `deploy5`); both aliased to the staging URL.
+- Committed 80 files as `6cc3e20` (2,549 insertions, 1,144 deletions): rejected-application delete route, pagination, login updates, guards on payment/sale/IGP transitions, client/date/header hardening, retired-file cleanup, QA records, review report and decision updates.
+- Pushed `full-stack` to `origin` (`b9e1060..6cc3e20`).
+- Deployed Vercel staging `dpl_DHSWt22rXoFzBPfmMkTUGDKhFXgA`; deployed the staging SQL Connect connector and schema.
+- Updated `docs/testing/release-readiness.md` and `docs/testing/run-log.md` with the new deployment and verification evidence.
 
 ## 5. Git Working Tree
 
 - Staged changes: none.
-- Unstaged tracked changes: `workflow/save-session.md` (this snapshot, this session). `src/panels/admin/pages/verify-limit-panel.tsx` (3-line change, not made by this session; owner or another session, unknown).
-- Untracked files: `src/panels/admin/verify-limit-panel.test.tsx` (not made by this session; unknown), `docs/testing/` (7 QA record files, pre-existing), `outputs/afhomes-qa-checklist.html` (pre-existing). Preserve all of them.
-- Deleted or renamed files: none.
+- Unstaged: `workflow/save-session.md` (this save) and the two QA record edits; they are the follow-up records commit to be pushed after this snapshot.
+- Untracked: `outputs/afhomes-qa-checklist.html` only; intentionally left out of the commit.
+- Deleted: the eight tracked retired/removed files are already in `6cc3e20`.
 
 ## 6. Pending Tasks
 
-- Owner visual checks on staging: print Application Form pages 1 and 2 (name placement, check marks); the redesigned Overview tab; Customer ID field length; a Gold application with a second holder and an ID image for each (no "Submit failed" toast).
-- Confirm the reading of "stretch" for the Overview layout, or adjust.
-- Decide the status of `verify-limit-panel.tsx` and its new test (not part of this session's commits).
-- Earlier QA1204E2E items remain as recorded in `docs/testing/`: Turnstile blocker for role sign-ins and findings QA1204-001, -002, -003.
+- Commit and push the records update and this snapshot (covered by the same owner authorization).
+- Browser checks that need a Super Administrator session: Finance dashboard shortcuts, Stay Points note, rejected-application delete menu/dialog.
+- Resolve the 9 open review findings that need owner rulings or design work (section 3).
+- Consider rotating the staging Turnstile secret that appeared once in an earlier tool output; it is not stored in a file.
 
 ## 7. Verification State
 
-- Typecheck (`npx tsc --noEmit`): passed after each change set.
-- Lint: passed on the changed files at each commit.
-- Tests: `vip-print-pdf.test.ts` 15 passed; `customer-number.test.ts` 19 passed; customer detail panel and admin page tests 22 passed; storage test passed. Full suite and emulator integration tests: not performed.
-- Build: Vercel production build succeeded for both deploys. A local `npm run build` was not run.
-- Browser QA: not performed by this session. The print PDF and the Overview layout were not viewed after the last changes; no PDF renderer was available here.
-- Known failures: none from this session's checks.
+- `npx tsc --noEmit`: 0 errors.
+- `npm run lint`: 0 errors, 3 pre-existing workflow warnings; architecture check passed over 875 files.
+- `npx vitest run`: 1,292 tests passed, 116 skipped, 0 test failures; the 21 emulator suites reported setup errors because the disposable database was not seeded at that moment.
+- `npm run test:emulators` after `npm run db:seed:test`: 33 files, 175 tests passed, none skipped.
+- `npm run build`: passed.
+- Live staging: `/`, `/login`, `/login/sales` and `/api/v1/public/experiences` return 200; framing, referrer and nosniff headers present; Turnstile clears on login; signed-out `/api/v1/session` returns 401.
+- Not performed: authenticated staging browser flows; production deploy; full axe/DOM recheck after this deployment.
 
 ## 8. Next Session Instructions
 
-- Start with `git status --short`, `git branch --show-current` and `git rev-parse --short HEAD`.
-- Ask the owner for the result of the visual checks listed in section 6 before further layout changes.
-- Relevant files: `src/panels/admin/documents/vip-print-pdf.ts`, `src/panels/admin/components/customer-detail-panels.tsx`, `src/panels/admin/pages/customer-detail-page.tsx`.
-- Deploy method that worked: `git archive HEAD` into a scratchpad folder, copy `.vercel/project.json` for project `afhomes-platform`, run `vercel deploy --prod --yes` there. Do not deploy from a folder without `package.json` or without that link.
-- Do not commit, push or deploy without an explicit owner instruction.
+- Start with `git status --short`, `git branch --show-current`, `git rev-parse --short HEAD`; verify the alias still points to `dpl_DHSWt22rXoFzBPfmMkTUGDKhFXgA`.
+- Run authenticated browser checks only with Dos's chosen credentials; do not retry Cloudflare challenges in a loop.
+- Obtain owner decisions for the 9 open findings before code work that changes financial behavior.
+- Required approvals: production, further file deletions, schema changes beyond the verified match, infrastructure.
 
 ## 9. Execution Recommendation
 
-- Phase: Vercel staging pilot, owner visual review.
-- Recommended next mode: wait for the owner's review results.
-- Recommended model: Sonnet 5.5.
-- Effort: medium for layout and print tweaks.
+- Phase: Vercel staging pilot, deployed QA closeout.
+- Recommended next mode: normal; authenticated verification and owner decisions.
+- Recommended model: not verified; use the project's current routing guidance.
+- Effort: medium.
 - Ultracode: off.
-- Token optimization: read only the files named in section 8; no repo-wide scans.
-- Reason: the remaining work is small layout and print adjustments that depend on the owner's visual feedback.
+- Token optimization: read the report and QA records only, no repo-wide scans.
+- Reason: the deployment is verified; what remains is authenticated QA and rulings.
 <!-- SESSION_SNAPSHOT_END -->

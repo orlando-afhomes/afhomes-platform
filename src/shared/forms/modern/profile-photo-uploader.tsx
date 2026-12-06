@@ -49,7 +49,7 @@ export function ProfilePhotoUploader({
   document = false,
   previewAlt = "Selected profile photo preview",
   removeLabel,
-  uploadVariant = "outline",
+  uploadVariant = "default",
   className,
 }: ProfilePhotoUploaderProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);

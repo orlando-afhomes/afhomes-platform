@@ -334,9 +334,22 @@ export function AccreditedSellerDialog({
 
   const focusFirstInvalid = () => requestAnimationFrame(() => bodyRef.current?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus());
 
+  // The dialog body scrolls: Next opens the new step at the top, Back returns to where that step was left.
+  const scrollByStep = useRef<Record<number, number>>({});
+  const moveScroll = (from: number, to: number) => {
+    const scroller = bodyRef.current?.closest<HTMLElement>("[data-slot='dialog-content']");
+    if (!scroller) return;
+    scrollByStep.current[from] = scroller.scrollTop;
+    const top = to < from ? (scrollByStep.current[to] ?? 0) : 0;
+    requestAnimationFrame(() => scroller.scrollTo({ top }));
+  };
+
   // Clicking a step jumps there: backward is free, forward checks every step it skips.
   const goTo = (target: number) => {
-    if (target <= step) return setStep(target);
+    if (target <= step) {
+      moveScroll(step, target);
+      return setStep(target);
+    }
     for (let from = step; from < target; from += 1) {
       if (stepHasErrors(from)) {
         setShownSteps((previous) => (previous.includes(from) ? previous : [...previous, from]));
@@ -345,13 +358,16 @@ export function AccreditedSellerDialog({
         return;
       }
     }
+    moveScroll(step, target);
     setStep(target);
   };
 
   const handleNext = () => goTo(Math.min(step + 1, LAST_STEP));
 
   const handleBack = () => {
-    setStep((value) => Math.max(value - 1, 0));
+    const target = Math.max(step - 1, 0);
+    moveScroll(step, target);
+    setStep(target);
   };
 
   const emailMismatch = (payload: CreateAccreditedSellerInput): boolean => {

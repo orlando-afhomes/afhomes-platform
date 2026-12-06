@@ -28,13 +28,17 @@ for (const filename of files) {
     const declaration = ts.isImportDeclaration(node) || ts.isExportDeclaration(node);
     const specifier = declaration ? node.moduleSpecifier : ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword ? node.arguments[0] : undefined;
     if (specifier && ts.isStringLiteral(specifier)) {
+      // AGENTS.md section 8: no Ant Design, no CSS-in-JS libraries and no CSS Modules. Tailwind and namespaced CSS only.
+      if (/^(antd|@ant-design\/|styled-components|@emotion\/)/.test(specifier.text) || /\.module\.(css|scss|sass|less)$/.test(specifier.text)) {
+        errors.push(relative(filename) + " -> " + specifier.text + " (not allowed by AGENTS.md section 8)");
+      }
       const target = ts.resolveModuleName(specifier.text, filename, options, ts.sys, resolutionCache).resolvedModule?.resolvedFileName;
       if (target && path.resolve(target).startsWith(sourceRoot + path.sep)) {
         const from = relative(filename), to = relative(path.resolve(target));
         const domain = from.startsWith("src/modules/");
         const ui = /^src\/shared\/(ui|components|providers)\//.test(to) || to.startsWith("src/shared/forms/modern");
-        if ((domain && (to.startsWith("src/panels/") || to.startsWith("src/data/mock/") || ui)) ||
-            (from.startsWith("src/data/contracts/") && (to.startsWith("src/panels/") || to.startsWith("src/data/mock/") || ui)) ||
+        if ((domain && (to.startsWith("src/panels/") || to.startsWith("src/data/http/") || ui)) ||
+            (from.startsWith("src/data/contracts/") && (to.startsWith("src/panels/") || to.startsWith("src/data/http/") || ui)) ||
             (from.startsWith("src/shared/") && to.startsWith("src/panels/")) ||
             (domain && !from.includes("/application/") && /^(react|react-dom|next)(\/|$)/.test(specifier.text))) errors.push(from + " -> " + to);
         const clause = node.importClause;

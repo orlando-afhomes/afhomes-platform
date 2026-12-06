@@ -21,6 +21,17 @@ function bill(id: string, date: string, amountCentavos: number): ResortSpend {
 }
 
 describe("Annual Welcome Gift", () => {
+  it("shows the yearly gift schedule before the PAD without setting or releasing it", () => {
+    const ledger = computePointsLedger(terms, [], createStayPointsState(), "2026-06-01");
+    expect(ledger.padDate).toBeNull();
+    expect(ledger.projected).toBe(true);
+    expect(ledger.tranches).toHaveLength(5);
+    expect(ledger.tranches[0]).toMatchObject({ dueDate: "2027-06-01", status: "unreleased" });
+    expect(ledger.tranches[4].dueDate).toBe("2031-06-01");
+    expect(ledger.entries).toHaveLength(0);
+    expect(ledger.balances.released).toBe(0);
+  });
+
   it("caps the first measurement window at 24 months and releases one fixed tranche on the deemed PAD", () => {
     const ledger = computePointsLedger(terms, [
       bill("a", "2027-01-01", 125_050),

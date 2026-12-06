@@ -8,6 +8,9 @@ configureEmulatorEnv();
 const up = await emulatorsUp();
 const { SEED_ACCOUNTS } = await import("@/data/seed/dev-credentials");
 const account = (identityId: string) => SEED_ACCOUNTS.find((row) => row.identityId === identityId)!;
+// QA1204-002: the first SM in ID order can sit under an ended (inactive) SSM, which the eligibility guard rejects.
+const activeParentSm = <T extends { id: string; designation: string; status: string; parentId?: string | null }>(members: T[]): T =>
+  members.find((member) => member.designation === "SM" && member.status === "active" && members.some((parent) => parent.id === member.parentId && parent.status === "active"))!;
 
 describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
   let network: typeof import("@/server/services/sales-network");
@@ -133,7 +136,7 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
 
   it("issues a referral code to an eligible seller and none to an OST", async () => {
     const members = await network.listMembers(admin);
-    const seller = members.find((member) => member.designation === "SM")!;
+    const seller = activeParentSm(members);
     const parent = members.find((member) => member.id === seller.parentId)!;
     const created = await network.createMember(admin, { displayName: `F2 Referral ${suffix}`, designation: "SM", parentId: parent.id });
     createdMemberIds.push(created.id);
@@ -142,7 +145,7 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
 
   it("converts an OST to SM with the AAI prefix and keeps the accreditation dates", async () => {
     const members = await network.listMembers(admin);
-    const sm = members.find((member) => member.designation === "SM")!;
+    const sm = activeParentSm(members);
     const parent = members.find((member) => member.id === sm.parentId)!;
     const target = await network.commitAccreditedSeller(superAdmin, {
       mode: "OST", sellerIdentity: "new",
@@ -314,8 +317,9 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
     createdAccreditationIds.push(...created.map((record) => record.id));
   }, 60_000);
 
-  it("denies accreditation status changes to an Administrator", async () => {
+  it("allows an Administrator to approve or change a seller accreditation", async () => {
     expect(createdAccreditationIds.length).toBeGreaterThan(0);
-    await expect(accreditation.updateAccreditationStatus(admin, createdAccreditationIds[0], "cancel", undefined, "Test")).rejects.toMatchObject({ status: 403 });
+    const changed = await accreditation.updateAccreditationStatus(admin, createdAccreditationIds[0], "cancel", undefined, "QA test cancellation");
+    expect(changed.adminStatus).toBe("cancelled");
   });
 });

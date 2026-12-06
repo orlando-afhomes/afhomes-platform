@@ -15,7 +15,8 @@ import { RegistrationApplicationsPage } from "./registration-applications-page";
 export function SalesNetworkAreaPage() {
   const access = useAdminAreaTabAccess("sales-network");
   const { identity } = useDevIdentity();
-  const canManage = hasOperationPermission(identity, "sales-network.manage");
+  // Seller entry is its own operation: a Clerk may enter a seller, while later changes stay with Admin.
+  const canCreate = hasOperationPermission(identity, "sales-network.create");
   const [accreditedMode, setAccreditedMode] = useState<"IST" | "OST" | null>(null);
   const panels: Record<AdminAreaTabValue<"sales-network">, () => ReactNode> = {
     members: () => <SalesNetworkMembersPage embedded accreditedMode={accreditedMode} onAccreditedModeChange={setAccreditedMode} />,
@@ -30,7 +31,7 @@ export function SalesNetworkAreaPage() {
       title="Sales Network"
       tabs={tabs}
       actions={(active) =>
-        active === "members" && canManage ? (
+        active === "members" && canCreate ? (
           <>
             <Button type="button" onClick={() => setAccreditedMode("IST")}>
               <UserPlus aria-hidden="true" /> Add IST

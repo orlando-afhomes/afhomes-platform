@@ -376,3 +376,26 @@ U01 to U13 descriptions are in the atlas `COVERAGE.md` section "Incomplete and u
   - The older site listed November 2026 for the Smart Wellness Hotel. The owner confirmed on 2026-12-03 that it is still closed. Show “Coming Soon” until the owner confirms a new date.
   - A legal review of the disclaimer and the compliance statements, and a privacy policy page (the old site has none).
   - The old rooms-and-amenities and "what is a homestyle resort" pages were not carried over as separate pages. Their content is in the resort page and the FAQ.
+
+### Delete a rejected customer application (2026-12-04)
+
+- **Owner ruling:** after rejecting an application, the Administrator or the Super Administrator may choose to permanently delete it at once, to keep the customer records clean. Rejecting and deleting stay two separate steps.
+- **What is erased:** the customer record, its personal details and both ID images. The audit history stays, and a `CUSTOMER_REJECTED_DELETED` event (no personal data) is added.
+- **Guard:** an application with a contract attached is refused, so sales, receipts and memberships are never removed with it.
+- **Replaces:** "Nothing is deleted" for rejected applications (doc 04 sections 10 and 22, follow-up 23) and the 2-year keep rule for rejected applications (doc 12 retention table).
+
+### No refund after a cancellation forfeits the money (2026-12-06)
+
+- **Owner ruling:** after a contract cancellation is confirmed and the paid amount is recorded as forfeited, Finance cannot refund any payment on that contract. The system refuses it with a clear message.
+- **Still allowed:** a reversal to correct an entry error. The reservation fee stays non-refundable at all times.
+- **Source:** QA1204 residual finding on case P17-06; doc 07 section 21, item 5.
+
+### VIP Number status shown from the contract (2026-12-06)
+
+- **Owner decision:** a cancelled contract shows its VIP Number with the status CANCELLED (doc 06 section 7.1). The status is derived from the contract status, with no database change. The number is never deleted or issued again.
+
+### IGP receipt verification and commission release are not built (2026-12-06)
+
+- **Gap recorded** from the implementation review (finding IR-A151994567F7AA9E) and QA cases P19-10, P19-11, P19-12 and P19-17: no server code verifies IGP receipts or creates IGP commissions.
+- **What exists:** IGP sales with Series Numbers, JA&D accreditation, history import, and status changes that now apply only while the sale is unchanged (approve, default, cancel, correction, document signing, reissue).
+- **Open:** building the receipt and commission pipeline needs separate owner authorization (doc 14 section 8; doc 08). Two actions on a sale in the same status can still overwrite each other's details until a version column is approved.

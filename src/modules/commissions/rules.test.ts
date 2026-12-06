@@ -1,10 +1,28 @@
 import { describe, expect, it } from "vitest";
 import type { Contract } from "@/modules/contracts/types";
 import type { Payment } from "@/modules/finance/types";
-import { clawbackOffsetEligible, collectedPercent, commissionRateProblem, commissionStageAmounts, MAX_COMMISSION_RATE_BP, meetsPayoutRelease, parseCommissionRate, payoutReleaseDate, payoutReleaseDateFor, payoutThresholdDate, planClawbackOffsets } from "./rules";
+import { clawbackOffsetEligible, collectedPercent, commissionRateProblem, commissionStageAmounts, defaultVipRateSettings, MAX_COMMISSION_RATE_BP, meetsPayoutRelease, parseCommissionRate, payoutReleaseDate, payoutReleaseDateFor, payoutThresholdDate, planClawbackOffsets } from "./rules";
 import type { CommissionClawback } from "./types";
 
 const contract = { priceCentavos: 7_200_000 } as Pick<Contract, "priceCentavos">;
+
+describe("new seller default VIP rates", () => {
+  const positionRates = [
+    { designation: "OST" as const, role: "DSC" as const, rateBp: 500, approvalReference: "ADM-1" },
+    { designation: "OST" as const, role: "DRI" as const, rateBp: 200, approvalReference: "ADM-1" },
+  ];
+
+  it("copies the approved position standard for both roles", () => {
+    expect(defaultVipRateSettings("m1", "OST", positionRates)).toEqual([
+      { memberId: "m1", product: "VIP", role: "DSC", rateBp: 500, standardRateBp: 500 },
+      { memberId: "m1", product: "VIP", role: "DRI", rateBp: 200, standardRateBp: 200 },
+    ]);
+  });
+
+  it("leaves a rate unset when the position has no approved standard", () => {
+    expect(defaultVipRateSettings("m2", "SVD", positionRates)).toEqual([]);
+  });
+});
 
 describe("commission rate ceiling", () => {
   it("accepts 0 and 100% and rejects negative, fractional or above-100% values", () => {

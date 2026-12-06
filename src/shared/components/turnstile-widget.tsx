@@ -58,6 +58,8 @@ export function TurnstileWidget({ action, onToken, resetKey = 0 }: { action: "lo
         widgetId.current = api.render(container.current, {
           sitekey: siteKey,
           action,
+          // Fill the width of the form instead of a fixed 300px box.
+          size: "flexible",
           callback: (token: string) => callback.current(token),
           "expired-callback": () => callback.current(null),
           "error-callback": () => callback.current(null),
@@ -81,5 +83,8 @@ export function TurnstileWidget({ action, onToken, resetKey = 0 }: { action: "lo
   if (!siteKey || failed) {
     return <p role="alert" className="tw:text-sm tw:text-destructive">The robot check is not available right now. Try again later.</p>;
   }
-  return <div ref={container} className="turnstile-widget" aria-label="Robot check" />;
+  // Cloudflare's published test keys (1x…, 2x…, 3x…) add a red "For testing only" line under the box; clip it. Real keys never show it.
+  const testKey = /^[123]x0{10,}/.test(siteKey);
+  // The clip is inline so it applies on every page that shows the widget (login, OST registration, public check), not only the login form.
+  return <div ref={container} className="turnstile-widget" style={testKey ? { height: 50, overflow: "hidden" } : undefined} role="group" aria-label="Robot check" />;
 }

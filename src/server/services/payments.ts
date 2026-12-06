@@ -355,6 +355,10 @@ export async function adjustPayment(actor: Actor, id: string, input: { kind: "re
     const payment = await loadVisiblePayment(actor, id);
     if (payment.status !== "verified") throw conflict("not_verified", "Only a verified payment can be undone or refunded.");
     if (input.kind === "refund" && payment.purpose === "reservation") throw conflict("reservation_non_refundable", "The Reservation Fee is non-refundable. Record an undo only to correct an error.");
+    const { contract, version } = await visibleContract(actor, payment.contractId);
+    // Owner ruling 2026-12-06 (QA1204 P17-06): cancellation records the paid amount as forfeited, so no refund follows it.
+    // A reversal is still allowed to correct an entry error.
+    if (input.kind === "refund" && contract.status === "cancelled") throw conflict("contract_cancelled", "This contract was cancelled and its payments were forfeited. A refund is not allowed.");
     if (!Number.isInteger(input.amountCentavos) || input.amountCentavos <= 0) throw invalid("Enter an amount greater than zero.", { amountCentavos: "Enter an amount greater than zero." });
     if (input.amountCentavos > adjustableCentavos(payment)) throw invalid("The amount exceeds the remaining verified amount of this payment.");
     const closed = await closedMonths();
@@ -364,7 +368,6 @@ export async function adjustPayment(actor: Actor, id: string, input: { kind: "re
     }
     const adjustment: PaymentAdjustment = { id: newId(), kind: input.kind, amountCentavos: input.amountCentavos, date, reason, actorId: actor.userId };
     const adjusted: Payment = { ...payment, adjustments: [...payment.adjustments, adjustment] };
-    const { contract, version } = await visibleContract(actor, payment.contractId);
     const sale = (await loadSaleForContract(contract.id))?.sale ?? null;
     const all = await loadPaymentsOfContract(contract.id, sale?.id ?? null);
     const after = all.map((item) => (item.id === payment.id ? adjusted : item));
@@ -612,18 +615,21 @@ export async function matchUnmatchedReceipt(actor: Actor, id: string, input: { c
       ];
       await transact(actor, {
         variableDefinitions: "$p: Payment_Data!, $id: UUID!, $payment: UUID!, $decider: UUID!, $decidedAt: Timestamp!, $note: String, $details: Any!",
-        fields: "payment: payment_insert(data: $p)\nreceipt: unmatchedReceipt_updateMany(where: { id: { eq: $id }, status: { eq: \"unmatched\" } }, data: { status: \"matched\", matchedPaymentId: $payment, decidedById: $decider, decidedAt: $decidedAt, decisionReason: $note, details: $details })",
+        fields: "payment: payment_insert(data: $p)\nreceipt: unmatchedReceipt_updateMany(where: { id: { eq: $id }, status: { eq: \"unmatched\" } }, data: { status: \"matched\", matchedPaymentId: $payment, decidedById: $decider, decidedAt: $decidedAt, decisionReason: $note, details: $details })\nquery @redact { r: unmatchedReceipt(id: $id) @check(expr: \"response.receipt == 1\", message: \"ALREADY_RESOLVED\") { id } }",
         variables: {
           p: { id: paymentId, contractId: contract.id, customerId: contract.customerId, purpose: input.purpose, amountCentavos: centavosToInt64(record.amountCentavos), method: record.method, paidDate: record.paidDate, referenceNo, documentNo: record.orNumber, status: "submitted", submittedById: record.submittedBy, submittedAt: record.submittedAt, details: { history, evidenceFileName: record.evidenceFileName } },
           id: record.id, payment: paymentId, decider: actor.userId, decidedAt: submittedAt, note: input.note?.trim() || undefined,
           details: { history: [...record.history, { at: submittedAt, actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.UNMATCHED_RECEIPT_MATCHED, note: input.note?.trim() || null }] },
         },
         audit: [{ action: BUSINESS_AUDIT_ACTIONS.UNMATCHED_RECEIPT_MATCHED, entityType: "unmatched-receipt", entityId: record.id, details: { module: "finance", previousValue: "unmatched", newValue: paymentId, reason: input.note?.trim() || undefined, relatedRecordIds: [contract.id], displayReference: record.orNumber } }],
+        markers: { ALREADY_RESOLVED: conflict("already_resolved", "This receipt was already resolved and cannot be matched again.") },
       });
       return (await loadPayment(paymentId))!;
     } catch (error) {
       const index = uniqueViolation(error);
       if (index === REFERENCE_INDEX && attempt < 4) continue;
+      // A second simultaneous match carries the same OR number: the database refuses it, so report a clean conflict.
+      if (index === DOCUMENT_INDEX) throw conflict("duplicate_number", "This OR or reference number is already used by another payment. A duplicate is not accepted.");
       throw error;
     }
   }
@@ -640,9 +646,10 @@ export async function rejectUnmatchedReceipt(actor: Actor, id: string, reason: s
   const decidedAt = nowIso();
   await transact(actor, {
     variableDefinitions: "$id: UUID!, $reason: String!, $decider: UUID!, $at: Timestamp!, $details: Any!",
-    fields: "receipt: unmatchedReceipt_updateMany(where: { id: { eq: $id }, status: { eq: \"unmatched\" } }, data: { status: \"rejected\", decisionReason: $reason, decidedById: $decider, decidedAt: $at, details: $details })",
+    fields: "receipt: unmatchedReceipt_updateMany(where: { id: { eq: $id }, status: { eq: \"unmatched\" } }, data: { status: \"rejected\", decisionReason: $reason, decidedById: $decider, decidedAt: $at, details: $details })\nquery @redact { r: unmatchedReceipt(id: $id) @check(expr: \"response.receipt == 1\", message: \"ALREADY_RESOLVED\") { id } }",
     variables: { id: record.id, reason: text, decider: actor.userId, at: decidedAt, details: { history: [...record.history, { at: decidedAt, actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.UNMATCHED_RECEIPT_REJECTED, note: text }] } },
     audit: [{ action: BUSINESS_AUDIT_ACTIONS.UNMATCHED_RECEIPT_REJECTED, entityType: "unmatched-receipt", entityId: record.id, details: { module: "finance", previousValue: "unmatched", newValue: "rejected", reason: text, displayReference: record.orNumber } }],
+    markers: { ALREADY_RESOLVED: conflict("already_resolved", "This receipt was already resolved.") },
   });
   return (await loadUnmatched(record.id))!;
 }
@@ -716,9 +723,10 @@ export async function signOffReceiptImportBatch(actor: Actor, id: string): Promi
   }
   await transact(actor, {
     variableDefinitions: "$id: UUID!, $decider: UUID!, $at: Timestamp!, $details: Any!",
-    fields: "batch: receiptImportBatch_updateMany(where: { id: { eq: $id }, status: { eq: \"pending_signoff\" } }, data: { status: \"signed_off\", decidedById: $decider, decidedAt: $at, details: $details })",
+    fields: "batch: receiptImportBatch_updateMany(where: { id: { eq: $id }, status: { eq: \"pending_signoff\" } }, data: { status: \"signed_off\", decidedById: $decider, decidedAt: $at, details: $details })\nquery @redact { r: receiptImportBatch(id: $id) @check(expr: \"response.batch == 1\", message: \"ALREADY_RESOLVED\") { id } }",
     variables: { id: batch.id, decider: actor.userId, at: decidedAt, details: { selfSignedOff, createdBy: batch.createdBy } },
     audit: [{ action: BUSINESS_AUDIT_ACTIONS.RECEIPT_IMPORT_SIGNED_OFF, entityType: "receipt-import", entityId: batch.id, details: { module: "finance", previousValue: "pending_signoff", newValue: `signed_off;receipts:${batch.receipts.length}`, reason: selfSignedOff ? "Self-confirmed: the person who confirmed also prepared this batch." : undefined } }],
+    markers: { ALREADY_RESOLVED: conflict("already_resolved", "This import batch was already decided.") },
   });
   return (await loadBatch(batch.id))!;
 }
@@ -732,9 +740,10 @@ export async function rejectReceiptImportBatch(actor: Actor, id: string, reason:
   if (batch.status !== "pending_signoff") throw conflict("not_pending", "Only a batch waiting for confirmation can be rejected.");
   await transact(actor, {
     variableDefinitions: "$id: UUID!, $reason: String!, $decider: UUID!, $at: Timestamp!, $details: Any!",
-    fields: "batch: receiptImportBatch_updateMany(where: { id: { eq: $id }, status: { eq: \"pending_signoff\" } }, data: { status: \"rejected\", decidedById: $decider, decidedAt: $at, decisionReason: $reason, details: $details })",
+    fields: "batch: receiptImportBatch_updateMany(where: { id: { eq: $id }, status: { eq: \"pending_signoff\" } }, data: { status: \"rejected\", decidedById: $decider, decidedAt: $at, decisionReason: $reason, details: $details })\nquery @redact { r: receiptImportBatch(id: $id) @check(expr: \"response.batch == 1\", message: \"ALREADY_RESOLVED\") { id } }",
     variables: { id: batch.id, reason: text.slice(0, 500), decider: actor.userId, at: nowIso(), details: { selfSignedOff: batch.selfSignedOff, createdBy: batch.createdBy } },
     audit: [{ action: BUSINESS_AUDIT_ACTIONS.RECEIPT_IMPORT_REJECTED, entityType: "receipt-import", entityId: batch.id, details: { module: "finance", previousValue: "pending_signoff", newValue: "rejected", reason: text } }],
+    markers: { ALREADY_RESOLVED: conflict("already_resolved", "This import batch was already decided.") },
   });
   return (await loadBatch(batch.id))!;
 }

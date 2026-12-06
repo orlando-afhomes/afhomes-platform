@@ -146,7 +146,10 @@ describe("shared site components", () => {
         badge={{ label: "In development", tone: "progress" }}
       />,
     );
-    expect(screen.getByRole("link", { name: "Experience One: learn more" })).toHaveAttribute("href", "/experiences/one");
+    // WCAG 2.5.3: the link's name is its visible content, so it contains the visible title and call to action.
+    const link = screen.getByRole("link", { name: /Experience One.*Learn more/ });
+    expect(link).toHaveAttribute("href", "/experiences/one");
+    expect(link).not.toHaveAttribute("aria-label");
     expect(screen.getByText("In development")).toHaveClass("site-badge--progress");
     expect(screen.getByRole("heading", { name: "Experience One" })).toBeInTheDocument();
     expect(screen.getByText("Short description.")).toBeInTheDocument();

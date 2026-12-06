@@ -180,11 +180,11 @@ describe("DataTable", () => {
     render(<DataTable data={data} columns={columns} getRowId={(row) => row.id} emptyText="-" />);
     expect(document.querySelectorAll("tbody tr")).toHaveLength(10);
     expect(document.querySelector('p[aria-live="polite"]')).toHaveTextContent("Showing page 1/3");
-    expect(screen.getByRole("button", { name: "Page 1" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("combobox", { name: "Go to page" })).toHaveTextContent("Page 1 of 3");
     expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Next page" }));
     await user.click(screen.getByRole("button", { name: "Next page" }));
-    expect(screen.getByRole("button", { name: "Page 3" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("combobox", { name: "Go to page" })).toHaveTextContent("Page 3 of 3");
     expect(document.querySelectorAll("tbody tr")).toHaveLength(5);
     expect(document.querySelector('p[aria-live="polite"]')).toHaveTextContent("Showing page 3/3");
     expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
@@ -195,7 +195,7 @@ describe("DataTable", () => {
     render(<DataTable data={rows(25)} columns={columns} getRowId={(row) => row.id} emptyText="-" />);
     await user.click(screen.getByRole("combobox", { name: "Go to page" }));
     await user.click(await screen.findByRole("option", { name: "Page 2" }));
-    expect(screen.getByRole("button", { name: "Page 2" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("combobox", { name: "Go to page" })).toHaveTextContent("Page 2 of 3");
     expect(document.querySelector('p[aria-live="polite"]')).toHaveTextContent("Showing page 2/3");
   });
 

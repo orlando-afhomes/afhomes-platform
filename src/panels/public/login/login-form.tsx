@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { Radio } from "@base-ui/react/radio";
 import { useQueryClient } from "@tanstack/react-query";
-import { Eye, EyeOff } from "lucide-react";
+import { ArrowLeftRight, Eye, EyeOff } from "lucide-react";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -27,9 +27,11 @@ type Props = {
   description: string;
   /** Extra links shown beside "Back to website" (for example "Register as OST"). */
   extraLinks?: ReactNode;
+  /** Full-width button that jumps to the other login (admin/staff or sales). */
+  switchTo?: { href: string; label: string };
 };
 
-export function LoginForm({ portals, defaultPortal, description, extraLinks }: Props) {
+export function LoginForm({ portals, defaultPortal, description, extraLinks, switchTo }: Props) {
   const router = useRouter();
   const queryClient = useQueryClient();
   // Page the user asked for before being sent to sign in; the 403 view covers a page their role cannot open.
@@ -209,10 +211,13 @@ export function LoginForm({ portals, defaultPortal, description, extraLinks }: P
         Sign In
       </Button>
 
-      <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-center tw:gap-x-5 tw:gap-y-2">
-        <Link href="/" className="login-form__link">
-          Back to Website
-        </Link>
+      <div className="login-form__footer">
+        {switchTo ? (
+          <Link href={switchTo.href} className="login-form__switch">
+            <ArrowLeftRight className="tw:size-4" aria-hidden="true" />
+            {switchTo.label}
+          </Link>
+        ) : null}
         {extraLinks}
       </div>
     </form>

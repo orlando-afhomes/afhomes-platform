@@ -114,4 +114,14 @@ describe.skipIf(!up)("property sales (IGP) on the emulators", () => {
     const register = await igp.igpRegister(ost!);
     expect(register.sales.some((item) => item.id === saleId)).toBe(false);
   }, 60_000);
+
+  it("lets only one of two simultaneous cancellations of the same sale through", async () => {
+    const attempts = await Promise.allSettled([
+      igp.actIgp(admin, { type: "cancel", id: saleId!, reason: "Buyer withdrew (first).", refundCentavos: 0, refundDate: null }),
+      igp.actIgp(admin, { type: "cancel", id: saleId!, reason: "Buyer withdrew (second).", refundCentavos: 0, refundDate: null }),
+    ]);
+    expect(attempts.filter((attempt) => attempt.status === "fulfilled")).toHaveLength(1);
+    expect((attempts.find((attempt) => attempt.status === "rejected") as PromiseRejectedResult).reason).toMatchObject({ status: 409 });
+    expect((await igp.igpRegister(admin)).sales.find((item) => item.id === saleId)?.status).toBe("cancelled");
+  }, 60_000);
 });

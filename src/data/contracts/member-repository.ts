@@ -51,7 +51,6 @@ export interface MemberRepository {
   getDirectDownline(id: string, options?: MockAsyncOptions): Promise<OrgMember[]>;
   getDescendants(id: string, options?: MockAsyncOptions): Promise<OrgMember[]>;
   getParentHistory(id: string, options?: MockAsyncOptions): Promise<NonNullable<OrgMember["parentHistory"]>>;
-  lookupReferralCode(code: string, options?: MockAsyncOptions): Promise<OrgMember[]>;
   resolveReferralSponsor(code: string, options?: MockAsyncOptions): Promise<ReferralSponsorVerificationResult>;
   /**
    * Owner-authorized administrative creation: seller member + active

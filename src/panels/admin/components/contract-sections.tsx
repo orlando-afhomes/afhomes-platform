@@ -6,7 +6,7 @@ import { Award, Calendar, CalendarCheck, CalendarDays, Check, Clock, CreditCard,
 import { useContracts, useMemberships, usePayments } from "@/data/business-queries";
 import { NotConnectedError } from "@/data/http/client";
 import { useAccounts } from "@/data/queries";
-import { nonStandardStage } from "@/modules/contracts/rules";
+import { nonStandardStage, vipNumberStatus } from "@/modules/contracts/rules";
 import type { ContractView } from "@/data/contracts/contract-repository";
 import type { PaymentView } from "@/data/contracts/payment-repository";
 import { deriveMilestones } from "@/modules/finance/milestones";
@@ -236,7 +236,7 @@ export function ContractTermsSection({ record }: { record: ContractRecord }) {
       : []),
     { icon: Diamond, term: "Contract type", value: contract.classification === "S" ? "Standard (S)" : "Non-Standard (N)" },
     { icon: Star, term: "Benefits", value: `${contract.benefits.vipDiscountPercent}% VIP discount · ${contract.benefits.lifetimePoints.toLocaleString("en-PH")} lifetime points · ${contract.benefits.pointsPerCycle.toLocaleString("en-PH")} per cycle` },
-    { icon: IdCard, term: "VIP Number", value: contract.vipNumber ?? (contract.signedAgreementRecordedDate && contract.status !== "cancelled" ? "Pending issuance" : EMPTY) },
+    { icon: IdCard, term: "VIP Number", value: contract.vipNumber ? (vipNumberStatus(contract) === "CANCELLED" ? `${contract.vipNumber} · Cancelled` : contract.vipNumber) : (contract.signedAgreementRecordedDate && contract.status !== "cancelled" ? "Pending issuance" : EMPTY) },
     ...(contract.raNumber && contract.raNumber !== contract.vipNumber ? [{ icon: IdCard, term: "Historical Reservation Agreement number", value: contract.raNumber }] : []),
     { icon: Check, term: "Customer accepted", value: contract.customerAccepted ? "Yes" : "No" },
     { icon: CalendarCheck, term: "Finalized", value: formatDate(contract.finalizedAt) },

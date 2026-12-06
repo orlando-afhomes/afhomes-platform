@@ -2,7 +2,7 @@ import "server-only";
 import { getAuth } from "firebase-admin/auth";
 import { ApiError } from "@/server/api/errors";
 import { activeRoles } from "@/modules/identity/active-roles";
-import { getGrantedModuleIds } from "@/modules/identity/permissions";
+import { getGrantedModuleIds, getGrantedOperations } from "@/modules/identity/permissions";
 import { getDescendantIds, getUplineSummaries, getVisibleMemberIds } from "@/modules/identity/record-scope";
 import type { Actor } from "@/server/auth/actor";
 import type { AccreditationRecord } from "@/modules/accreditation/types";
@@ -25,6 +25,7 @@ import { findOpenVacancy, vacancyStartDate, type SeatVacancy } from "@/modules/s
 import { getDirectChildren, isValidParentEdge, validateSalesParent } from "@/modules/sales-network/genealogy";
 import { designationLabel } from "@/modules/sales-network/display";
 import { salesRoleForDesignation } from "@/modules/sales-network/sales-role";
+import { defaultVipRateSettings } from "@/modules/commissions/rules";
 import { AUDIT_ACTIONS, BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import { allowedValues } from "@/modules/settings/lists";
 import { normalizeTin } from "@/shared/utils/input-sanitizers";
@@ -39,6 +40,7 @@ import {
   type MemberRecord,
 } from "@/server/repositories/sales-network";
 import { loadAccount } from "@/server/repositories/organization";
+import { loadVipPositionRates } from "@/server/repositories/records";
 import { assertCanChangeSalesAccountRole } from "@/server/services/organization";
 import { loadReferenceEntries } from "@/server/repositories/content";
 import { dbRead, listAll, uniqueViolation } from "@/server/db";
@@ -141,12 +143,6 @@ export async function memberParentHistory(actor: Actor, id: string) {
 export async function uplineSummaries(actor: Actor) {
   if (actor.identity.status !== "active") return [];
   return getUplineSummaries(actor.identity, { members: await loadMembers() });
-}
-
-export async function lookupReferralCode(code: string): Promise<OrgMember[]> {
-  const normalized = code.trim();
-  if (!normalized) return [];
-  return (await loadMembers()).filter((member) => member.referralCode === normalized);
 }
 
 /** Public referral check shared by the OST registration form (doc 03 section 9.2). */
@@ -614,8 +610,15 @@ export async function withAaAllocation<T>(prefix: "AAI" | "AAO", yymm: string, c
 }
 
 export async function createAccreditedSeller(actor: Actor, input: CreateAccreditedSellerInput): Promise<AccreditedSellerResult> {
-  requireManager(actor);
-  if (!activeRoles(actor.identity).includes("super_admin")) throw new ApiError(403, "forbidden", "Complete Now requires Super Administrator authorization.");
+  // Seller entry is its own operation (Clerk, Administrator, Super Administrator), so it must
+  // not inherit the manager-only guard used by later network changes. Sellers can view the
+  // network but never enter another seller (doc 01 section 3.7, doc 03 section 9.1).
+  if (!getGrantedModuleIds(actor.identity).has(MODULE)) {
+    throw new ApiError(403, "forbidden", "Sales Network changes are not allowed for this account.");
+  }
+  if (!getGrantedOperations(actor.identity).has("sales-network.create")) {
+    throw new ApiError(403, "forbidden", "Seller entry is not allowed for this account.");
+  }
   return commitAccreditedSeller(actor, input);
 }
 
@@ -627,7 +630,7 @@ export async function commitAccreditedSeller(actor: Actor, input: CreateAccredit
   const referenceEntries = await loadReferenceEntries();
   const fieldError = validateAccreditedSellerFields(input, allowedValues(referenceEntries, "program-category", [keepProgramCategory]));
   if (fieldError) throw invalid(fieldError);
-  const [members, accreditations] = await Promise.all([loadMembers(), loadAccreditations()]);
+  const [members, accreditations, positionRates] = await Promise.all([loadMembers(), loadAccreditations(), loadVipPositionRates()]);
   const email = input.email.trim();
   const normalizedEmail = email.toLowerCase();
 
@@ -673,7 +676,9 @@ export async function commitAccreditedSeller(actor: Actor, input: CreateAccredit
   const middleName = input.noMiddleName ? null : input.middleName.trim();
   const suffix = input.suffix?.trim() ? input.suffix.trim() : null;
   const displayName = [firstName, middleName, lastName, suffix].filter(Boolean).join(" ");
-  const adminStatus = input.accreditationStatus === "accredited" ? "active" : "pending";
+  // Only the approver roles may enter an already-accredited seller. A Clerk's entry always waits
+  // for approval, even when the form was opened with the accredited option.
+  const adminStatus = isAdmin(actor) && input.accreditationStatus === "accredited" ? "active" : "pending";
   const referralCode = eligibleForReferralCode(input.designation) ? newReferralCode(members.map((item) => item.referralCode)) : null;
   const member: OrgMember = {
     id: memberId,
@@ -741,6 +746,15 @@ export async function commitAccreditedSeller(actor: Actor, input: CreateAccredit
       const salesRole = salesRoleForDesignation(input.designation);
       fieldParts.push("role: roleAssignment_upsert(data: $role)", "accreditation: accreditation_insert(data: $accreditation)", "number: accreditationNumber_insert(data: $number)", "reservation: issuedNumberReservation_insert(data: $reservation)");
       variables.role = { userId: accountId, role: salesRole, status: "active" };
+      // A new seller starts on the approved VIP position standard (doc 08 section 6). No figure is
+      // invented: a position without an approved standard keeps its rate warning.
+      const defaultRates = defaultVipRateSettings(memberId, input.designation, positionRates);
+      defaultRates.forEach((rate, index) => {
+        const alias = `rate${index}`;
+        definitionParts.push(`$${alias}: CommissionRateSetting_Data!`);
+        fieldParts.push(`rate${index}: commissionRateSetting_insert(data: $${alias})`);
+        variables[alias] = { ...rate, updatedAt: nowIso() };
+      });
       const audits: AuditSpec[] = [
         { action: "MEMBER_CREATED", entityType: "member", entityId: memberId, details: { module: MODULE, newValue: input.designation } },
         { action: "ACCREDITATION_ISSUED", entityType: "accreditation", entityId: accreditationId, details: { module: "accreditation", newValue: "pending", aaNumber } },

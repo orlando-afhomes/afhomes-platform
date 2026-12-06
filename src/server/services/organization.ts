@@ -45,6 +45,7 @@ import {
 import { dbRead } from "@/server/db";
 import { attachStaffAvatar, deleteStaffAvatar, downloadStaffAvatar, loadStaffProfile, mergeStaffProfile } from "@/server/storage";
 import { conflict, invalid, newId, notFound, transact } from "@/server/services/common";
+import { manilaToday } from "@/shared/lib/dates";
 
 const STAFF_ACCOUNT_STATUSES: readonly AccountStatus[] = ["active", "suspended", "deactivated"];
 const PROFILE_FIELDS = [
@@ -416,7 +417,7 @@ export async function createDepartmentRole(actor: Actor, input: { name: string; 
     departmentId: department.id,
     moduleIds,
     status: normalizeStatus(input.status),
-    createdAt: new Date().toISOString().slice(0, 10),
+    createdAt: manilaToday(),
     isProtected: false,
   };
   await transact(actor, {
@@ -585,7 +586,7 @@ export async function createStaff(
     if (firebaseUid) await getAuth(getAdminApp()).deleteUser(firebaseUid).catch(() => undefined);
     throw error;
   }
-  return { id: staffId, displayName, position, departmentId, departmentRoleId: input.departmentRoleId ?? null, status: "active", email, createdAt: new Date().toISOString().slice(0, 10), accountId, ...profile } as StaffMember;
+  return { id: staffId, displayName, position, departmentId, departmentRoleId: input.departmentRoleId ?? null, status: "active", email, createdAt: manilaToday(), accountId, ...profile } as StaffMember;
 }
 
 export async function updateStaff(
@@ -756,7 +757,7 @@ export async function createAccount(actor: Actor, input: { displayName: string; 
     if (firebaseUid) await getAuth(getAdminApp()).deleteUser(firebaseUid).catch(() => undefined);
     throw error;
   }
-  return { id: accountId, displayName, email, roleIds, status: "pending", departmentId: null, createdAt: new Date().toISOString().slice(0, 10), createdBy: actor.userId };
+  return { id: accountId, displayName, email, roleIds, status: "pending", departmentId: null, createdAt: manilaToday(), createdBy: actor.userId };
 }
 
 export async function updateAccount(actor: Actor, id: string, input: { displayName?: string; email?: string; departmentId?: string | null }): Promise<Account> {

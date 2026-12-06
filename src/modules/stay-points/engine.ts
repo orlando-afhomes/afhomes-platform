@@ -69,6 +69,9 @@ export function computePointsLedger(
   const deemed = addYearsToDate(claimDate, 2);
   const padDate = redemptionPad ?? state.deemedPads[membershipId] ?? (deemed && deemed <= asOf ? deemed : null);
   if (padDate && !redemptionPad) state.deemedPads[membershipId] = padDate;
+  // Before the PAD, show the schedule anchored to the deemed date so staff can see the five (or
+  // more) yearly gifts. The PAD itself stays unset: nothing is due or released before it.
+  const scheduleAnchor = padDate ?? deemed ?? null;
   const entries = state.ledger.filter((entry) => entry.membershipId === membershipId);
   const expired = asOf >= terms.validityEndDate;
   const transferDate = state.transferDates[membershipId];
@@ -80,11 +83,11 @@ export function computePointsLedger(
   };
 
   const tranches: PointsLedger["tranches"] = [];
-  if (padDate) {
+  if (scheduleAnchor) {
     for (let number = 1; number <= benefits.earningCycles; number += 1) {
-      const dueDate = addYearsToDate(padDate, number - 1)!;
-      const startDate = number === 1 ? fullSettlementDate : addYearsToDate(padDate, number - 2)!;
-      const endDate = number === 1 ? firstPeriodEnd(fullSettlementDate, padDate) : dueDate;
+      const dueDate = addYearsToDate(scheduleAnchor, number - 1)!;
+      const startDate = number === 1 ? fullSettlementDate : addYearsToDate(scheduleAnchor, number - 2)!;
+      const endDate = number === 1 ? firstPeriodEnd(fullSettlementDate, scheduleAnchor) : dueDate;
       const qualifyingCentavos = spendInPeriod(spends, state, startDate, endDate, asOf, number === 1);
       const minimumCentavos = benefits.minSpendPerCycleCentavos;
       const waiver = state.waivers.find((item) => item.membershipId === membershipId && item.tranche === number && item.decision?.granted);
@@ -129,7 +132,7 @@ export function computePointsLedger(
     balances.forfeited += movement?.forfeited[tranche]?.[bucket] ?? 0;
   }
   balances.forfeited += entries.filter((entry) => !isGiftRelease(entry)).reduce((sum, entry) => sum + entry.points, 0);
-  return { padDate, tranches, entries, balances };
+  return { padDate, projected: !padDate && tranches.length > 0, tranches, entries, balances };
 }
 
 export function availableByBucket(ledger: PointsLedger): Record<PointsBucket, number> {

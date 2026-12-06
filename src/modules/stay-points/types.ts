@@ -85,6 +85,8 @@ export type StayPointsState = {
 
 export type PointsLedger = {
   padDate: string | null;
+  /** True while the points start date is not set yet: the gift dates follow the deemed start date (card claim date plus two years). */
+  projected: boolean;
   tranches: PointsTranche[];
   entries: GiftLedgerEntry[];
   balances: { spendableWeekday: number; spendableWeekend: number; released: number; reserved: number; redeemed: number; forfeited: number };

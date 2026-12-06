@@ -21,6 +21,7 @@ function rowCb(): CustomerMenuCallbacks {
   return {
     onEdit: vi.fn(),
     onDiscard: vi.fn(),
+    onDeleteRejected: vi.fn(),
     onApprove: vi.fn(),
     onSendBack: vi.fn(),
     onReject: vi.fn(),
@@ -32,6 +33,7 @@ function detailCb(): CustomerMenuCallbacks {
   return {
     onEdit: vi.fn(),
     onDiscard: vi.fn(),
+    onDeleteRejected: vi.fn(),
     onApprove: vi.fn(),
     onSendBack: vi.fn(),
     onReject: vi.fn(),
@@ -52,7 +54,7 @@ describe("buildCustomerMenuProps", () => {
     expect(menu.extraItems).toEqual([]);
     expect(menu.deleteTitle).toBe("Discard the draft for Juan Dela Cruz?");
     expect(menu.deleteDescription).toBe(
-      "Only drafts can be discarded. Submitted, approved, sent back and rejected customers are never deleted.",
+      "Only drafts can be discarded. Submitted, approved and sent back customers are never deleted.",
     );
   });
 
@@ -75,11 +77,38 @@ describe("buildCustomerMenuProps", () => {
     expect(clerk.onDelete).toBeDefined();
   });
 
-  it("never offers edit or discard on a rejected record", () => {
-    const menu = buildCustomerMenuProps(customer("rejected"), FULL_PERMS, rowCb());
+  it("never offers edit on a rejected record, and offers permanent delete only with the approve right", () => {
+    const cb = rowCb();
+    const menu = buildCustomerMenuProps(customer("rejected"), FULL_PERMS, cb);
     expect(menu.onEdit).toBeUndefined();
-    expect(menu.onDelete).toBeUndefined();
+    expect(menu.onDelete).toBe(cb.onDeleteRejected);
+    expect(menu.deleteTitle).toBe("Permanently delete Juan Dela Cruz?");
     expect(menu.extraItems).toEqual([]);
+    // A Clerk (manage and draft rights, no approve right) cannot delete it, and a restricted view cannot either.
+    const clerk = buildCustomerMenuProps(customer("rejected"), { ...FULL_PERMS, canApprove: false }, rowCb());
+    expect(clerk.onDelete).toBeUndefined();
+    const restricted = buildCustomerMenuProps(customer("rejected", true), { ...FULL_PERMS, ownRecord: false }, rowCb());
+    expect(restricted.onDelete).toBeUndefined();
+  });
+
+  it("keeps Delete visible but unavailable, with the reason, when a rejected application has a contract", () => {
+    const cb = rowCb();
+    const menu = buildCustomerMenuProps(customer("rejected"), { ...FULL_PERMS, hasContract: true }, cb);
+    expect(menu.onDelete).toBeUndefined();
+    expect(menu.deleteDisabledReason).toMatch(/contract attached/);
+    // Without the approve right nothing is shown at all.
+    const clerk = buildCustomerMenuProps(customer("rejected"), { ...FULL_PERMS, canApprove: false, hasContract: true }, cb);
+    expect(clerk.onDelete).toBeUndefined();
+    expect(clerk.deleteDisabledReason).toBeNull();
+    // A draft ignores the contract flag.
+    expect(buildCustomerMenuProps(customer("draft"), { ...FULL_PERMS, hasContract: true }, cb).deleteDisabledReason).toBeNull();
+  });
+
+  it("does not offer permanent delete on records that are not rejected", () => {
+    const cb = rowCb();
+    for (const status of ["submitted", "approved", "sent_back"] as const) {
+      expect(buildCustomerMenuProps(customer(status), FULL_PERMS, cb).onDelete).toBeUndefined();
+    }
   });
 
   it("offers approve (success), send back (warning) and reject (danger) on submitted with the approve right", () => {

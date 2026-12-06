@@ -15,7 +15,8 @@ import { loadAccreditations, loadAccreditationsByMember, loadAccreditation, load
 import { conflict, invalid, newId, notFound, nowIso, transact } from "@/server/services/common";
 import { withAaAllocation } from "@/server/services/sales-network";
 
-const isSuperAdmin = (actor: Actor) => activeRoles(actor.identity).includes("super_admin");
+/** Doc 03 section 9.1: the Administrator (Supervisor) or Super Administrator approves and changes seller accreditation. */
+const canApproveAccreditation = (actor: Actor) => activeRoles(actor.identity).some((role) => role === "admin" || role === "super_admin");
 const isAdmin = (actor: Actor) => activeRoles(actor.identity).some((role) => role === "super_admin" || role === "admin");
 
 function visibleMemberIds(actor: Actor, members: MemberRecord[]): Set<string> {
@@ -94,7 +95,7 @@ export async function updateAccreditationStatus(
   expectedPrevious?: AccreditationAdminStatus,
   reason?: string,
 ): Promise<AccreditationRecord> {
-  if (!isSuperAdmin(actor)) throw new ApiError(403, "forbidden", "Accreditation status changes require Super Administrator authorization.");
+  if (!canApproveAccreditation(actor)) throw new ApiError(403, "forbidden", "Accreditation status changes require Administrator or Super Administrator authorization.");
   const [records, members] = await Promise.all([loadAccreditations(), loadMembers()]);
   const record = records.find((item) => item.id === recordId);
   if (!record) throw notFound("Accreditation");
@@ -131,7 +132,7 @@ export async function updateAccreditationStatus(
 }
 
 export async function issuePendingAccreditation(actor: Actor, memberId: string): Promise<AccreditationRecord> {
-  if (!isSuperAdmin(actor)) throw new ApiError(403, "forbidden", "Accreditation issuance requires Super Administrator authorization.");
+  if (!canApproveAccreditation(actor)) throw new ApiError(403, "forbidden", "Accreditation issuance requires Administrator or Super Administrator authorization.");
   const [members, records] = await Promise.all([loadMembers(), loadAccreditations()]);
   const member = members.find((item) => item.id === memberId);
   if (!member) throw notFound("Member");

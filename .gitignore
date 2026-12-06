@@ -51,3 +51,6 @@ next-env.d.ts
 
 # Temporary report written by `npm run test:emulators`
 .test-emulators-report.json
+
+# Local staging dev server output (never committed)
+/staging-dev.log

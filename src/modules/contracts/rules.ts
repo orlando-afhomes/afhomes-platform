@@ -8,6 +8,14 @@ export function canPrepareVipContract(status: CustomerStatus): boolean {
   return status === "submitted" || status === "approved" || status === "active_member";
 }
 
+/**
+ * Status kept beside an issued VIP Number (doc 06 section 7.1): a cancelled contract keeps its number, marked CANCELLED, and the
+ * number is never reused. shortcut: derived from the contract status, with no saved field; UPGRADED joins when upgrades exist.
+ */
+export function vipNumberStatus(contract: Pick<Contract, "status">): "ACTIVE" | "CANCELLED" {
+  return contract.status === "cancelled" ? "CANCELLED" : "ACTIVE";
+}
+
 export function isEditableContractStatus(status: Contract["status"]): boolean {
   return status === "draft" || status === "returned";
 }

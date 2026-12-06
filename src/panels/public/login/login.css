@@ -45,6 +45,50 @@
   color: var(--color-text-primary);
 }
 
+/* "Back to Website" pill at the top of the white art panel. */
+.login-shell__back {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 10px;
+  height: 38px;
+  padding: 0 18px 0 5px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-brand-primary) 9%, white);
+  box-shadow: 0 1px 2px rgba(14, 43, 32, 0.12), inset 0 0 0 1px color-mix(in srgb, var(--color-brand-primary) 16%, transparent);
+  color: var(--color-brand-primary);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+/* Round badge holding the arrow. */
+.login-shell__back-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background: var(--color-brand-primary);
+  color: var(--color-on-dark);
+}
+.login-shell__back:hover {
+  background: var(--color-brand-primary);
+  color: var(--color-on-dark);
+  box-shadow: 0 6px 14px rgba(14, 43, 32, 0.25);
+}
+.login-shell__back:hover .login-shell__back-icon { background: var(--color-accent); }
+.login-shell__back:focus-visible { outline: 2px solid var(--color-brand-primary); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .login-shell__back { transition: background-color 180ms ease-out, color 180ms ease-out, box-shadow 180ms ease-out, transform 180ms ease-out; }
+  .login-shell__back:hover { transform: translateY(-1px); }
+  .login-shell__back-icon { transition: background-color 180ms ease-out; }
+  .login-shell__back-icon svg { transition: transform 180ms ease-out; }
+  .login-shell__back:hover .login-shell__back-icon svg { transform: translateX(-2px); }
+}
+
 /* Curved organic edge between the white art and the green form (desktop only). */
 .login-shell__edge {
   display: none;
@@ -195,11 +239,12 @@
 .login-form__submit.login-form__submit {
   height: 44px;
   border-radius: 9999px;
-  background: var(--color-accent);
+  /* The deeper gold keeps white text above 4.5:1 (the brand gold #b08328 measured 3.42:1, QA1204-005). */
+  background: var(--color-accent-strong);
   background-image: none;
   color: var(--color-on-dark);
 }
-.login-form__submit:hover:not(:disabled) { background: var(--color-accent-strong); filter: none; }
+.login-form__submit:hover:not(:disabled) { background: color-mix(in srgb, var(--color-accent-strong) 85%, black); filter: none; }
 .login-form__submit:focus-visible { outline: 2px solid var(--color-accent-light); outline-offset: 2px; }
 
 .login-form__link {
@@ -214,6 +259,37 @@
 }
 .login-form__link:hover { color: var(--color-on-dark); }
 .login-form__link:focus-visible { outline: 2px solid var(--color-accent-light); outline-offset: 3px; border-radius: 4px; }
+
+/* Robot check: same width and rounded corners as the inputs and the Sign In button. */
+.login-form__view .turnstile-widget {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-on-dark) 18%, transparent);
+}
+.login-form__view .turnstile-widget iframe { display: block; width: 100%; }
+
+/* Footer: full-width outlined pill buttons (switch login, register). */
+.login-form__footer { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+
+.login-form__switch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 44px;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--color-on-dark) 30%, transparent);
+  background: color-mix(in srgb, var(--color-on-dark) 8%, transparent);
+  color: var(--color-on-dark);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.login-form__switch:hover { background: color-mix(in srgb, var(--color-on-dark) 16%, transparent); border-color: var(--color-accent-light); }
+.login-form__switch:focus-visible { outline: 2px solid var(--color-accent-light); outline-offset: 2px; }
 
 .login-form__error { color: var(--color-accent-light); font-size: 13px; }
 .login-form__toggle { color: var(--color-on-dark-muted); }
@@ -243,7 +319,8 @@
   .login-form__submit:active:not(:disabled) { transform: translateY(0); box-shadow: var(--shadow-soft); }
 
   .login-form__link { transition: color 150ms ease-out, text-decoration-color 150ms ease-out; }
-  .login-form__toggle { transition: color 150ms ease-out; }
+  .login-form__switch { transition: background-color 180ms ease-out, border-color 180ms ease-out, transform 180ms ease-out; }
+  .login-form__switch:hover { transform: translateY(-1px); }  .login-form__toggle { transition: color 150ms ease-out; }
   .login-form__toggle:hover { color: var(--color-on-dark); }
 
   .login-form__error,

@@ -22,7 +22,8 @@ export type SiteFeatureCardProps = {
 export function SiteFeatureCard({ href, title, text, image, badge, cta = "Learn more", ratio = "16 / 10", sizes = "(min-width: 1024px) 400px, 100vw", className }: SiteFeatureCardProps) {
   return (
     <div className={cn("site-feature-card", className)}>
-      <Link href={href} className="site-feature-card__link" aria-label={`${title}: ${cta.toLowerCase()}`}>
+      {/* No aria-label: the link's name comes from its visible title, text and call to action (WCAG 2.5.3 label in name). */}
+      <Link href={href} className="site-feature-card__link">
         <span className="site-feature-card__media" style={{ aspectRatio: ratio }}>
           <Image src={image.src} alt={image.alt} fill sizes={sizes} className="site-feature-card__image" />
           {badge ? <SiteBadge tone={badge.tone} className="site-feature-card__badge">{badge.label}</SiteBadge> : null}

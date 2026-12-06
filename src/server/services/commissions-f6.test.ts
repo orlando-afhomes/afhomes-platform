@@ -354,7 +354,15 @@ describe.skipIf(!up)("commissions end to end (emulators)", () => {
       await payAndVerify(second.contract.id, { purpose: "installment", amountCentavos: required - 1_000_000, paidDate: todayISO, tag: "inst4" });
     }
     expect((await records.loadCommissionsOfSale(second.sale.id)).length).toBe(2);
-    const downgraded = await sales.changeSaleStatus(admin, second.sale.id, { status: "downgraded", reason: "Buyer revised to a lower purchasing amount." });
+    // Two simultaneous requests must not double the reversal and clawback: exactly one succeeds, the other gets a 409.
+    const attempts = await Promise.allSettled([
+      sales.changeSaleStatus(admin, second.sale.id, { status: "downgraded", reason: "Buyer revised to a lower purchasing amount." }),
+      sales.changeSaleStatus(admin, second.sale.id, { status: "downgraded", reason: "Buyer revised to a lower purchasing amount (repeat)." }),
+    ]);
+    expect(attempts.filter((attempt) => attempt.status === "fulfilled")).toHaveLength(1);
+    expect((attempts.find((attempt) => attempt.status === "rejected") as PromiseRejectedResult).reason).toMatchObject({ status: 409 });
+    const downgraded = (await records.loadSale(second.sale.id))!;
+    expect(downgraded.adjustments.filter((item) => item.kind === "reversal").length).toBeLessThanOrEqual(1);
     expect(downgraded.status).toBe("downgraded");
     const heldByDowngrade = await records.loadCommissionsOfSale(second.sale.id);
     expect(heldByDowngrade.every((item) => item.status === "on_hold" && item.holdTrigger === "downgrade")).toBe(true);

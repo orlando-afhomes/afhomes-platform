@@ -33,7 +33,8 @@ export function SiteHeader({ brand, items, actions, mobileExtraLinks = [], page,
           </span>
           <span className="site-header__name">
             <span className="site-header__name-main">{brand.name}</span>
-            {brand.subName ? <span className="site-header__name-sub">{brand.subName}</span> : null}
+            {/* A real space keeps the visible text ("AFHomes Group of Companies") inside the link's accessible name (WCAG 2.5.3). The column layout hides it. */}
+            {brand.subName ? <>{" "}<span className="site-header__name-sub">{brand.subName}</span></> : null}
           </span>
         </Link>
 

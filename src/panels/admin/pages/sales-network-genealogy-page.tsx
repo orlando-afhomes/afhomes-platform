@@ -10,7 +10,7 @@ import { useAccessSnapshot } from "@/data/access-snapshot";
 import { useMembers, useSeatVacancies } from "@/data/queries";
 import { openVacancyStartByMember } from "@/modules/sales-network/vacancy";
 
-import { buildGenealogyIndex, genealogyPath, searchGenealogy, type GenealogyIndex, type GenealogyTreeNode } from "@/modules/sales-network/genealogy";
+import { buildGenealogyIndex, genealogyPath, getAuthorizedGenealogyMemberIds, searchGenealogy, type GenealogyIndex, type GenealogyTreeNode } from "@/modules/sales-network/genealogy";
 import { aaDisplay, designationLabel, teamDisplayName } from "@/modules/sales-network/display";
 import { PageContainer } from "@/shared/components/modern/page-container";
 import { PageHeader } from "@/shared/components/modern/page-header";
@@ -47,9 +47,12 @@ const LEGEND: Array<{ key: keyof GenealogyIndex["totals"]; label: string; positi
 
 export function SalesNetworkGenealogyPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { identity } = useDevIdentity();
-  const { modules: granted, genealogyIds: authorizedIds } = useAccessSnapshot();
+  const { modules: granted } = useAccessSnapshot();
   const membersQuery = useMembers();
   const members = useMemo(() => membersQuery.data ?? [], [membersQuery.data]);
+  // The tree scope comes from the same record scope the member list uses. The session snapshot
+  // carries no genealogy ids, so deriving them here keeps the tree from filtering everyone out.
+  const authorizedIds = useMemo(() => getAuthorizedGenealogyMemberIds(identity, { members }), [identity, members]);
   const vacanciesQuery = useSeatVacancies();
   const vacantSince = useMemo(() => openVacancyStartByMember(vacanciesQuery.data ?? []), [vacanciesQuery.data]);
 

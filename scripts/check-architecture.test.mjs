@@ -26,9 +26,9 @@ function check(files) {
 }
 
 test("rejects aliased domain adapter imports and relative re-exports", () => {
-  const result = check({ "modules/example/rules.ts": 'import { value } from "@/data/mock/example"; export { value };', "data/mock/example.ts": "export const value = 1;", "shared/example.ts": 'export { value } from "../panels/example";', "panels/example.ts": "export const value = 1;" });
+  const result = check({ "modules/example/rules.ts": 'import { value } from "@/data/http/example"; export { value };', "data/http/example.ts": "export const value = 1;", "shared/example.ts": 'export { value } from "../panels/example";', "panels/example.ts": "export const value = 1;" });
   assert.equal(result.status, 1);
-  assert.match(result.output, /modules\/example\/rules.ts -> src\/data\/mock\/example.ts/);
+  assert.match(result.output, /modules\/example\/rules.ts -> src\/data\/http\/example.ts/);
   assert.match(result.output, /shared\/example.ts -> src\/panels\/example.ts/);
 });
 
@@ -47,4 +47,23 @@ test("rejects framework dependencies in repository contracts", () => {
   const result = check({ "data/contracts/example.ts": 'import type { ReactNode } from "react"; export type Value = ReactNode;' });
   assert.equal(result.status, 1);
   assert.match(result.output, /data\/contracts\/example.ts -> react/);
+});
+
+test("rejects Ant Design, CSS-in-JS libraries and CSS Modules (AGENTS.md section 8)", () => {
+  const result = check({
+    "panels/a.tsx": 'import { Button } from "antd"; export const a = Button;',
+    "panels/b.tsx": 'import styled from "styled-components"; export const b = styled;',
+    "panels/c.tsx": 'import css from "./c.module.css"; export const c = css;',
+    "panels/d.tsx": 'import { css } from "@emotion/react"; export const d = css;',
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.output, /panels\/a.tsx -> antd/);
+  assert.match(result.output, /panels\/b.tsx -> styled-components/);
+  assert.match(result.output, /panels\/c.tsx -> \.\/c\.module\.css/);
+  assert.match(result.output, /panels\/d.tsx -> @emotion\/react/);
+});
+
+test("allows Tailwind-style and namespaced CSS imports", () => {
+  const result = check({ "panels/ok.tsx": 'import "./ok.css"; export const ok = 1;' });
+  assert.equal(result.status, 0, result.output);
 });

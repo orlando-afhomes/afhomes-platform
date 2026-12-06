@@ -1,4 +1,6 @@
 import Image from "next/image";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import "./login.css";
 
@@ -18,6 +20,12 @@ export function LoginShell({ children, year }: { children: ReactNode; year?: num
       <span className="login-shell__bubble login-shell__bubble--four" aria-hidden="true" />
       <div className="login-shell__card">
         <section className="login-shell__art" aria-label="AFhomes">
+          <Link href="/" className="login-shell__back">
+            <span className="login-shell__back-icon">
+              <ArrowLeft className="tw:size-3.5" aria-hidden="true" />
+            </span>
+            Back to Website
+          </Link>
           <div className="tw:relative tw:flex tw:items-center tw:gap-3">
             <Image src="/images/logo.png" alt="AFhomes" width={44} height={44} priority className="tw:size-11 tw:object-contain" />
             <span className="tw:text-xl tw:font-bold tw:tracking-tight tw:text-(--color-brand-primary)">AFhomes</span>

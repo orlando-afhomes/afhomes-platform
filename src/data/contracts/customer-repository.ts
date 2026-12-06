@@ -20,8 +20,10 @@ export interface CustomerRepository {
   approve(id: string, options?: MockAsyncOptions): Promise<Customer>;
   /** Returns a submitted registration to the Clerk; a reason is required and nothing is deleted. */
   sendBack(id: string, reason: string, options?: MockAsyncOptions): Promise<Customer>;
-  /** Rejects a submitted registration; a reason is required and nothing is deleted. */
+  /** Rejects a submitted registration; a reason is required. The record is kept until an Administrator deletes it. */
   reject(id: string, reason: string, options?: MockAsyncOptions): Promise<Customer>;
+  /** Permanently deletes a rejected application (owner ruling 2026-12-04); refused when a contract is attached. */
+  deleteRejected(id: string, options?: MockAsyncOptions): Promise<void>;
   /** Audited data correction of a submitted customer (04 section 16). */
   correct(id: string, input: CustomerDraftInput, reason: string, options?: MockAsyncOptions): Promise<Customer>;
   /** Re-validates every record and creates drafts for ready rows only; possible duplicates are skipped for review. */

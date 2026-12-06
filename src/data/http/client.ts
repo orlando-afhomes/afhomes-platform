@@ -36,13 +36,23 @@ export async function apiFetch<T>(path: string, init: Init = {}): Promise<T> {
     cache: "no-store",
   });
   const text = await response.text();
-  const parsed = text ? (JSON.parse(text) as unknown) : null;
+  // The status decides first: a non-JSON error page (a gateway or hosting error) must still become an ApiRequestError.
+  let parsed: unknown = null;
+  let unreadable = false;
+  if (text) {
+    try {
+      parsed = JSON.parse(text) as unknown;
+    } catch {
+      unreadable = true;
+    }
+  }
   if (!response.ok) {
     // Let the session provider clear protected queries and show the sign-in page.
     if (response.status === 401 && typeof window !== "undefined") window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
     const error = (parsed as { error?: { code?: string; message?: string; fields?: Record<string, string> } } | null)?.error;
     throw new ApiRequestError(response.status, error?.code ?? "request_failed", error?.message ?? "The request failed. Try again.", error?.fields);
   }
+  if (unreadable) throw new ApiRequestError(response.status, "invalid_response", "The server sent an unreadable reply. Try again.");
   return parsed as T;
 }
 

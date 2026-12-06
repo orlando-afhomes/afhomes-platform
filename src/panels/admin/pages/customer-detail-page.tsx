@@ -9,7 +9,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, FilePlus2, FileText, Pencil, RotateCcw, Trash2, X } from "lucide-react";
-import { useApproveCustomer, useContracts, useDiscardCustomerDraft, useMemberships, useOperation, usePaymentSchemes, useRejectCustomer, useSales, useSendBackCustomer } from "@/data/business-queries";
+import { useApproveCustomer, useContracts, useDeleteRejectedCustomer, useDiscardCustomerDraft, useMemberships, useOperation, usePaymentSchemes, useRejectCustomer, useSales, useSendBackCustomer } from "@/data/business-queries";
 import { canPrepareVipContract, isEditableContractStatus, preferOpenContract } from "@/modules/contracts/rules";
 import type { ContractView } from "@/data/contracts/contract-repository";
 import { canReviewRegistration } from "@/modules/customers/review";
@@ -57,6 +57,7 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
   const canApprove = useOperation("customers.approve");
   const approve = useApproveCustomer();
   const discard = useDiscardCustomerDraft();
+  const deleteRejected = useDeleteRejectedCustomer();
   const sendBack = useSendBackCustomer();
   const reject = useRejectCustomer();
   const [review, setReview] = useState<"approve" | "send_back" | "reject" | null>(null);
@@ -151,10 +152,11 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
   // Same gates as the table row menu; the header shows each action once, so only the discard slot is read from it.
   const actionSet = buildCustomerMenuProps(
     customer,
-    { canManage, canDraft, canApprove, canPrepare, ownRecord },
+    { canManage, canDraft, canApprove, canPrepare, ownRecord, hasContract: hasPurchaseHistory },
     {
       onEdit: () => router.push(`/admin/customers/${customer.id}/edit`),
       onDiscard: () => discard.mutateAsync(customer.id),
+      onDeleteRejected: () => deleteRejected.mutateAsync(customer.id),
       onApprove: () => setReview("approve"),
       onSendBack: () => setReview("send_back"),
       onReject: () => setReview("reject"),
@@ -206,7 +208,7 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
           ) : null}
           {actionSet.onDelete ? (
             <Button variant="destructive" className="tw:min-h-11 tw:sm:min-h-8" onClick={() => setDiscarding(true)}>
-              <Trash2 aria-hidden="true" /> Discard Draft
+              <Trash2 aria-hidden="true" /> {customer.status === "rejected" ? "Delete Permanently" : "Discard Draft"}
             </Button>
           ) : null}
         </>
@@ -300,12 +302,12 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
         open={discarding}
         title={actionSet.deleteTitle ?? "Discard this draft?"}
         description={actionSet.deleteDescription ?? "This action cannot be undone."}
-        confirmText="Discard Draft"
+        confirmText={customer.status === "rejected" ? "Delete Permanently" : "Discard Draft"}
         danger
-        pending={discard.isPending}
+        pending={discard.isPending || deleteRejected.isPending}
         onClose={() => setDiscarding(false)}
         onConfirm={() => {
-          discard.mutateAsync(customer.id).then(
+          (customer.status === "rejected" ? deleteRejected : discard).mutateAsync(customer.id).then(
             () => {
               setDiscarding(false);
               toast.success(`${actionSet.itemName} deleted successfully.`);
@@ -351,7 +353,7 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
       <ReasonDialog
         open={review === "reject"}
         title="Reject This Registration"
-        description="Rejecting keeps the record and its history. Nothing is deleted."
+        description="The record and its history are kept. An Administrator can delete a rejected application afterwards."
         confirmText="Reject"
         successText="Registration rejected."
         danger

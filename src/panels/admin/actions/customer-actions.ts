@@ -25,12 +25,16 @@ export type CustomerMenuPerms = {
   canApprove: boolean;
   canPrepare: boolean;
   ownRecord: boolean;
+  /** Any contract (also a cancelled one) points to this customer; a rejected application with one cannot be deleted. */
+  hasContract?: boolean;
 };
 
 /** Callbacks wired by the page; the bundle only plugs them into the gated slots. */
 export type CustomerMenuCallbacks = {
   onEdit?: () => void;
   onDiscard?: () => void | Promise<unknown>;
+  /** Permanent delete of a rejected application (Administrator and Super Administrator). */
+  onDeleteRejected?: () => void | Promise<unknown>;
   onApprove?: () => void;
   onSendBack?: () => void;
   onReject?: () => void;
@@ -38,7 +42,9 @@ export type CustomerMenuCallbacks = {
   onPrepare?: () => void;
 };
 
-const DELETE_DESCRIPTION = "Only drafts can be discarded. Submitted, approved, sent back and rejected customers are never deleted.";
+const DELETE_DESCRIPTION = "Only drafts can be discarded. Submitted, approved and sent back customers are never deleted.";
+const CONTRACT_ATTACHED_REASON = "This application has a contract attached, so it cannot be deleted. Sales, receipts and memberships are never removed with a customer.";
+const DELETE_REJECTED_DESCRIPTION = "This permanently deletes the application, the personal details and the ID images. It cannot be undone. The audit history keeps a record that it was deleted.";
 
 /**
  * Single source for the customer action set shared by the directory table menu
@@ -56,7 +62,11 @@ export function buildCustomerMenuProps(
   const itemName = customerRecordName(customer);
   const isDraft = customer.status === "draft";
   const canEdit = perms.ownRecord && (perms.canManage || (perms.canDraft && isDraft)) && customer.status !== "rejected";
-  const canDelete = perms.ownRecord && isDraft && (perms.canManage || perms.canDraft);
+  const canDiscard = perms.ownRecord && isDraft && (perms.canManage || perms.canDraft);
+  const rejectedDeletable = perms.ownRecord && perms.canApprove && customer.status === "rejected";
+  // A rejected application with a contract attached cannot be deleted; Delete stays visible and explains why.
+  const canDeleteRejected = rejectedDeletable && !perms.hasContract;
+  const onDelete = canDeleteRejected ? cb.onDeleteRejected : canDiscard ? cb.onDiscard : undefined;
 
   const extraItems: RowActionItem[] = [];
   if (perms.canApprove && canReviewRegistration(customer.status)) {
@@ -76,8 +86,9 @@ export function buildCustomerMenuProps(
     itemName,
     onEdit: canEdit && cb.onEdit ? cb.onEdit : undefined,
     extraItems,
-    onDelete: canDelete && cb.onDiscard ? cb.onDiscard : undefined,
-    deleteTitle: `Discard the draft for ${itemName}?`,
-    deleteDescription: DELETE_DESCRIPTION,
+    onDelete,
+    deleteDisabledReason: rejectedDeletable && perms.hasContract && cb.onDeleteRejected ? CONTRACT_ATTACHED_REASON : null,
+    deleteTitle: canDeleteRejected ? `Permanently delete ${itemName}?` : `Discard the draft for ${itemName}?`,
+    deleteDescription: canDeleteRejected ? DELETE_REJECTED_DESCRIPTION : DELETE_DESCRIPTION,
   };
 }

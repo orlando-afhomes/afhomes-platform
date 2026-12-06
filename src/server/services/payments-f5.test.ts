@@ -231,6 +231,42 @@ describe.skipIf(!up)("finance receipt decisions and closed months (emulators)", 
     expect(contractPrice).toBeGreaterThan(0);
   });
 
+  it("lets only one of two simultaneous decisions on the same unmatched receipt or import batch through", async () => {
+    const settled = (results: PromiseSettledResult<unknown>[]) => ({
+      winners: results.filter((result) => result.status === "fulfilled") as PromiseFulfilledResult<{ id: string }>[],
+      losers: results.filter((result) => result.status === "rejected") as PromiseRejectedResult[],
+    });
+
+    const toMatch = await payments.submitUnmatchedReceipt(clerk, { amountCentavos: 50_000, method: "Cash", paidDate: manilaToday(), orNumber: `OR-F5-C1-${suffix}`, reason: "Concurrent match." });
+    unmatchedIds.push(toMatch.id);
+    const matched = settled(await Promise.allSettled([
+      payments.matchUnmatchedReceipt(finance, toMatch.id, { contractId: contractId!, purpose: "installment", note: "First." }),
+      payments.matchUnmatchedReceipt(finance, toMatch.id, { contractId: contractId!, purpose: "installment", note: "Second." }),
+    ]));
+    expect(matched.winners).toHaveLength(1);
+    paymentIds.push(matched.winners[0].value.id);
+    expect(matched.losers[0].reason).toMatchObject({ status: 409 });
+
+    const toReject = await payments.submitUnmatchedReceipt(clerk, { amountCentavos: 50_000, method: "Cash", paidDate: manilaToday(), orNumber: `OR-F5-C2-${suffix}`, reason: "Concurrent reject." });
+    unmatchedIds.push(toReject.id);
+    const rejected = settled(await Promise.allSettled([
+      payments.rejectUnmatchedReceipt(finance, toReject.id, "First."),
+      payments.rejectUnmatchedReceipt(finance, toReject.id, "Second."),
+    ]));
+    expect(rejected.winners).toHaveLength(1);
+    expect(rejected.losers[0].reason).toMatchObject({ status: 409 });
+
+    const record = { "Receipt reference": `HIST-F5-C-${suffix}`, "Receipt date": "2026-09-10", "Amount": "25000.00", "Payment method": "Cash", "Purpose": "Down Payment", "Customer": "History Tester", "Sale reference": `26-F5-C-${suffix}`, "Sale status": "Unfinished", "Remarks": "" };
+    const batch = await payments.createReceiptImportBatch(admin, { fileName: "f5-concurrent.csv", records: [record], declaration: true });
+    batchIds.push(batch.id);
+    const decided = settled(await Promise.allSettled([
+      payments.signOffReceiptImportBatch(admin, batch.id),
+      payments.rejectReceiptImportBatch(admin, batch.id, "Concurrent reject."),
+    ]));
+    expect(decided.winners).toHaveLength(1);
+    expect(decided.losers[0].reason).toMatchObject({ status: 409 });
+  }, 60_000);
+
   it("runs the two-step cancellation and records the forfeiture", async () => {
     let sale = (await records.loadSaleForContract(contractId!))!.sale;
     if (sale.status !== "confirmed") {
@@ -250,5 +286,11 @@ describe.skipIf(!up)("finance receipt decisions and closed months (emulators)", 
     expect(after.status).toBe("cancelled");
     expect(after.adjustments.length).toBe(adjustmentsBefore + 1);
     expect(after.adjustments.at(-1)).toMatchObject({ kind: "reversal", amountCentavos: -sale.valueCentavos, date: manilaToday() });
+
+    // Owner ruling 2026-12-06: no refund after a cancellation forfeits the money; a reversal to fix an entry error still works.
+    const remaining = (payment: { amountCentavos: number; adjustments: Array<{ amountCentavos: number }> }) => payment.amountCentavos - payment.adjustments.reduce((sum, item) => sum + item.amountCentavos, 0);
+    const verifiedInstallment = (await records.loadPaymentsOfContract(contractId!, sale.id)).find((payment) => payment.status === "verified" && payment.purpose === "installment" && remaining(payment) >= 100)!;
+    await expect(payments.adjustPayment(finance, verifiedInstallment.id, { kind: "refund", amountCentavos: 100, reason: "Refund after cancel." })).rejects.toMatchObject({ status: 409, code: "contract_cancelled" });
+    await expect(payments.adjustPayment(finance, verifiedInstallment.id, { kind: "reversal", amountCentavos: 100, reason: "Entry error after cancel." })).resolves.toBeDefined();
   });
 });

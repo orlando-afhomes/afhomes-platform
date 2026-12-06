@@ -4,7 +4,9 @@ import {
   validateSalesParent,
   getDirectDownlineCount,
   getTotalDescendantCount,
+  getAuthorizedGenealogyMemberIds,
 } from "@/modules/sales-network/genealogy";
+import { getDevIdentity } from "@/data/seed/dev-identities";
 
 describe("sales network genealogy", () => {
   it("allows SVD to be a root", () => {
@@ -91,6 +93,14 @@ describe("sales network genealogy", () => {
     record.endDate = null;
     parent.status = "suspended";
     expect(validateSalesParent("SSM", parent, store.members, undefined, store.accreditations).ok).toBe(false);
+  });
+
+  it("gives the Administrator and Super Administrator every member for the team tree", () => {
+    const store = createSeedStore();
+    for (const id of ["dev-admin", "dev-super-admin"]) {
+      const ids = getAuthorizedGenealogyMemberIds(getDevIdentity(id), { members: store.members });
+      expect(ids.size).toBe(store.members.length);
+    }
   });
 
   it("counts direct and total descendants", () => {

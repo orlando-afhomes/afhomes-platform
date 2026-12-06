@@ -18,6 +18,7 @@ import { listAll, uniqueViolation } from "@/server/db";
 import {
   customerColumns,
   highestCustomerNumberForYear,
+  loadContractsOfCustomer,
   loadCustomer,
   loadCustomerDuplicateCandidates,
   loadCustomers,
@@ -176,6 +177,46 @@ export async function discardCustomerDraft(actor: Actor, id: string): Promise<vo
     fields: "customer: customer_delete(id: $id)",
     variables: { id },
     audit: [{ action: BUSINESS_AUDIT_ACTIONS.CUSTOMER_DRAFT_DISCARDED, entityType: "customer", entityId: id, details: { module: "customers", previousValue: "draft" } }],
+  });
+  await deleteCustomerIdentityFile(customer as unknown as Record<string, unknown>);
+}
+
+/**
+ * The checks run in the same transaction as the delete. The database does not block the delete when a contract is
+ * attached (a direct customer_delete succeeded on the emulator), so these checks are the guard against a race between
+ * the pre-check below and the delete itself. Contracts carry every sale, receipt and membership; the IGP rows point to
+ * the customer directly.
+ */
+export const DELETE_REJECTED_FIELDS = [
+  "query @redact {",
+  '  k: customer(id: $id) @check(expr: "this.status == \'rejected\'", message: "NOT_REJECTED") { status }',
+  '  c: contracts(where: { customer: { id: { eq: $id } } }, limit: 1) @check(expr: "this.size() == 0", message: "HAS_CONTRACT") { id }',
+  '  i: igpSales(where: { customer: { id: { eq: $id } } }, limit: 1) @check(expr: "this.size() == 0", message: "HAS_CONTRACT") { id }',
+  '  b: igpBuyerMemberships(where: { customer: { id: { eq: $id } } }, limit: 1) @check(expr: "this.size() == 0", message: "HAS_CONTRACT") { id }',
+  "}",
+  "customer: customer_delete(id: $id)",
+].join("\n");
+const DELETE_REJECTED_MARKERS = {
+  NOT_REJECTED: conflict("not_rejected", "Only a rejected application can be deleted."),
+  HAS_CONTRACT: conflict("has_contract", "This application has a contract attached, so it cannot be deleted."),
+};
+
+/**
+ * Owner ruling 2026-12-04: an Admin or Super Admin may permanently delete a rejected application at once.
+ * The audit history stays (it holds no personal data); the record and its ID images are erased.
+ * A customer with a contract is refused, so sales, receipts and memberships are never wiped with it.
+ */
+export async function deleteRejectedCustomer(actor: Actor, id: string): Promise<void> {
+  requireOperation(actor, "customers.approve");
+  const customer = await ownRecord(actor, id);
+  if (customer.status !== "rejected") throw conflict("not_rejected", "Only a rejected application can be deleted.");
+  if ((await loadContractsOfCustomer(id)).length > 0) throw conflict("has_contract", "This application has a contract attached, so it cannot be deleted.");
+  await transact(actor, {
+    variableDefinitions: "$id: UUID!",
+    fields: DELETE_REJECTED_FIELDS,
+    variables: { id },
+    audit: [{ action: BUSINESS_AUDIT_ACTIONS.CUSTOMER_REJECTED_DELETED, entityType: "customer", entityId: id, details: { module: "customers", previousValue: "rejected" } }],
+    markers: DELETE_REJECTED_MARKERS,
   });
   await deleteCustomerIdentityFile(customer as unknown as Record<string, unknown>);
 }

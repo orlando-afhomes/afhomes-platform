@@ -16,6 +16,11 @@ import { loadCommissionsOfSale, loadContract, loadCustomer, loadPaymentsOfContra
 import { conflict, invalid, notFound, nowIso, today, transact, type AuditSpec } from "@/server/services/common";
 import { applyCommissionTriggerFx, commissionEffects, loadSaleCommissionState } from "@/server/services/commissions";
 
+// A status change only applies while the sale is still in the state it was read in. A concurrent second request then
+// fails the row-count check and rolls back its reversal, audit events and commission effects (IR sale-status finding).
+const SALE_GUARD = 'query @redact { s: sale(id: $id) @check(expr: "response.sale == 1", message: "STALE_SALE") { id } }';
+const SALE_MARKERS = { STALE_SALE: conflict("sale_changed", "This sale changed while you were working. Reload and try again.") };
+
 /** Administrator or Super Administrator approves a recorded sale; receipts can be verified only after this (doc 07, 13). */
 export async function approveSale(actor: Actor, id: string): Promise<Sale> {
   requireOperation(actor, "contracts.approve");
@@ -151,7 +156,7 @@ export async function markSaleDefaulted(actor: Actor, id: string, reason: string
   const stored = await dbRead<{ sale: { details: Record<string, unknown> | null } | null }>(`query($id: UUID!) { sale(id: $id) { details } }`, { id });
   const details = { ...(stored.sale?.details ?? {}), ...(sale.team.length > 0 ? { team: sale.team } : {}), ...(sale.expiryReminders ? { expiryReminders: sale.expiryReminders } : {}), defaultedAt: today() };
   const fields = [
-    "sale: sale_update(id: $id, data: { status: \"defaulted\", financialHold: true, details: $details })",
+    `sale: sale_updateMany(where: { id: { eq: $id }, status: { eq: "${previous}" } }, data: { status: "defaulted", financialHold: true, details: $details })`,
     ...(previous === "confirmed" ? ["adjustment: saleAdjustment_insert(data: { saleId: $id, date: $date, amountCentavos: $amount, kind: \"reversal\", reason: $reason, actorId: $actor })"] : []),
   ].join("\n");
   const audit = [
@@ -167,13 +172,14 @@ export async function markSaleDefaulted(actor: Actor, id: string, reason: string
       previous === "confirmed" ? "$id: UUID!, $details: Any!, $date: Date!, $amount: Int64!, $reason: String!, $actor: UUID!" : "$id: UUID!, $details: Any!",
       ...fx.definitions,
     ].filter(Boolean).join(", "),
-    fields: [fields, ...fx.fields].join("\n"),
+    fields: [fields, ...fx.fields, SALE_GUARD].join("\n"),
     variables: {
       id: sale.id, details,
       ...(previous === "confirmed" ? { date, amount: centavosToInt64(-sale.valueCentavos), reason: text, actor: actor.userId } : {}),
       ...fx.variables,
     },
     audit: [...audit, ...fx.audits],
+    markers: SALE_MARKERS,
   });
   return (await loadSale(sale.id))!;
 }
@@ -205,9 +211,10 @@ export async function changeSaleStatus(actor: Actor, id: string, input: { status
   const fx = commissionEffects();
   applyCommissionTriggerFx(fx, actor, commissionState, { saleId: sale.id, trigger: input.status === "rescinded" ? "rescission" : "downgrade", date });
   const fields = [
-    `sale: sale_update(id: $id, data: { status: "${input.status}", details: $details })`,
+    `sale: sale_updateMany(where: { id: { eq: $id }, status: { eq: "${previous}" } }, data: { status: "${input.status}", details: $details })`,
     ...(previous === "confirmed" ? ["adjustment: saleAdjustment_insert(data: { saleId: $id, date: $date, amountCentavos: $amount, kind: \"reversal\", reason: $reason, actorId: $actor })"] : []),
     ...fx.fields,
+    SALE_GUARD,
   ].join("\n");
   const audit: AuditSpec[] = [
     {
@@ -229,6 +236,7 @@ export async function changeSaleStatus(actor: Actor, id: string, input: { status
       ...fx.variables,
     },
     audit,
+    markers: SALE_MARKERS,
   });
   return (await loadSale(sale.id))!;
 }

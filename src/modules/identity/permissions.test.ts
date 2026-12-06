@@ -141,6 +141,17 @@ describe("role-aware permissions", () => {
     for (const id of ["dev-clerk", "dev-finance", "dev-hr", "dev-svd-a", "dev-ost-a1"]) expect(hasOperationPermission(getDevIdentity(id), "customers.approve")).toBe(false);
   });
 
+  it("lets the Clerk, Administrator and Super Administrator enter a seller, but not later manage one", () => {
+    for (const id of ["dev-clerk", "dev-admin", "dev-super-admin"]) {
+      expect(isModuleGranted(getDevIdentity(id), "sales-network")).toBe(true);
+      expect(hasOperationPermission(getDevIdentity(id), "sales-network.create")).toBe(true);
+    }
+    expect(hasOperationPermission(getDevIdentity("dev-clerk"), "sales-network.manage")).toBe(false);
+    for (const id of ["dev-finance", "dev-hr", "dev-svd-a", "dev-ssm-a", "dev-sm-a", "dev-ost-a1"]) {
+      expect(hasOperationPermission(getDevIdentity(id), "sales-network.create")).toBe(false);
+    }
+  });
+
   it("lets the Clerk enter and complete but never approve", () => {
     const clerk = getDevIdentity("dev-clerk");
     for (const operation of ["customers.manage", "customers.draft", "contracts.prepare", "payments.submit"] as const) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PaymentScheme, VipProduct } from "@/modules/vip/types";
-import { buildNonStandardSchedule, buildSchedule, finalizationHolds, nonStandardPaymentCode, nonStandardTermErrors, preferOpenContract } from "./rules";
+import { buildNonStandardSchedule, buildSchedule, finalizationHolds, nonStandardPaymentCode, nonStandardTermErrors, preferOpenContract, vipNumberStatus } from "./rules";
 import type { Contract } from "./types";
 import { paymentSchemeTierTerms } from "@/modules/vip/rules";
 
@@ -146,5 +146,12 @@ describe("finalizationHolds for Non-Standard contracts", () => {
     expect(finalizationHolds({ ...base, nonStandard: { ...terms, approvedBy: "dev-admin" } })).toEqual(["Non-Standard terms need Finance confirmation."]);
     expect(finalizationHolds({ ...base, nonStandard: { ...terms, approvedBy: "dev-admin", confirmedBy: "dev-finance" } })).toEqual([]);
     expect(finalizationHolds({ ...base, classification: "S" })).toEqual([]);
+  });
+});
+
+describe("vipNumberStatus (doc 06 section 7.1)", () => {
+  it("marks the number of a cancelled contract CANCELLED and every other contract ACTIVE", () => {
+    expect(vipNumberStatus({ status: "cancelled" })).toBe("CANCELLED");
+    for (const status of ["draft", "submitted", "under_review", "returned", "finalized"] as const) expect(vipNumberStatus({ status })).toBe("ACTIVE");
   });
 });

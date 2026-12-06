@@ -91,4 +91,12 @@ describe("Sales login page", () => {
     expect(screen.getByRole("link", { name: "Register as Outsourced Seller (OST)" })).toHaveAttribute("href", "/register/ost");
     expect(screen.getByRole("link", { name: "Back to Website" })).toHaveAttribute("href", "/");
   });
+
+  it("links across to the admin and staff login, and the staff login links back to sales", () => {
+    const { unmount } = renderPage(<SalesLoginPage />);
+    expect(screen.getByRole("link", { name: "Admin / staff login" })).toHaveAttribute("href", "/login");
+    unmount();
+    renderPage(<StaffLoginPage />);
+    expect(screen.getByRole("link", { name: "Sales network login" })).toHaveAttribute("href", "/login/sales");
+  });
 });

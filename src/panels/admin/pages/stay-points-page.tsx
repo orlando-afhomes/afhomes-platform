@@ -259,6 +259,7 @@ export function WelcomeGiftPanel() {
       </Card>
       <section aria-label="Yearly gifts" className="tw:flex tw:flex-col tw:gap-3">
         <h2 className="tw:m-0 tw:text-lg tw:font-semibold">Yearly Gifts</h2>
+        {ledger?.projected ? <p className="tw:m-0 tw:text-sm tw:text-muted-foreground">Dates follow the deemed start date, two years after the card claim date, until the points start date is set.</p> : null}
         <DataTable data={ledger?.tranches ?? []} columns={columns} getRowId={(row) => String(row.number)} emptyText="Yearly gift dates appear once the points start date is set." caption="Yearly Gifts"
           onRowOpen={(row) => setDetail({ kind: "tranche", number: row.number })} getRowLabel={(row) => `Open year ${row.number} gift`} />
       </section>

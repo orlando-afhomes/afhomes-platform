@@ -8,7 +8,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { FileCheck, FileText, Plus, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useApproveCustomer, useContracts, useDiscardCustomerDraft, useOperation, useRejectCustomer, useSendBackCustomer } from "@/data/business-queries";
+import { useApproveCustomer, useContracts, useDeleteRejectedCustomer, useDiscardCustomerDraft, useOperation, useRejectCustomer, useSendBackCustomer } from "@/data/business-queries";
 import type { ContractView } from "@/data/contracts/contract-repository";
 import { RowActionsMenu } from "@/shared/components/modern/row-actions-menu";
 import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
@@ -62,6 +62,7 @@ export function CustomersTab() {
   const tierName = useTierDisplayName();
   const members = useMembers();
   const discard = useDiscardCustomerDraft();
+  const deleteRejected = useDeleteRejectedCustomer();
   const approve = useApproveCustomer();
   const sendBack = useSendBackCustomer();
   const reject = useRejectCustomer();
@@ -83,6 +84,8 @@ export function CustomersTab() {
     }
     return lookup;
   }, [contracts.data]);
+  // Any contract, also a cancelled one, stops a rejected application from being deleted.
+  const customersWithContract = useMemo(() => new Set((contracts.data ?? []).map((contract) => contract.customerId)), [contracts.data]);
   const memberName = useMemo(() => new Map((members.data ?? []).map((member) => [member.id, member.displayName])), [members.data]);
   const rows = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -145,10 +148,11 @@ export function CustomersTab() {
             const existingContractId = openContractByCustomer.get(row.id)?.id;
             const menu = buildCustomerMenuProps(
               row,
-              { canManage, canDraft, canApprove, canPrepare, ownRecord: !row.restricted },
+              { canManage, canDraft, canApprove, canPrepare, ownRecord: !row.restricted, hasContract: customersWithContract.has(row.id) },
               {
                 onEdit: () => router.push(`/admin/customers/${row.id}/edit`),
                 onDiscard: () => discard.mutateAsync(row.id),
+                onDeleteRejected: () => deleteRejected.mutateAsync(row.id),
                 onApprove: () => setReviewTarget({ customer: row, action: "approve" }),
                 onSendBack: () => setReviewTarget({ customer: row, action: "send_back" }),
                 onReject: () => setReviewTarget({ customer: row, action: "reject" }),
@@ -195,7 +199,7 @@ export function CustomersTab() {
       <ReasonDialog
         open={reviewTarget?.action === "reject"}
         title="Reject This Registration"
-        description="Rejecting keeps the record and its history. Nothing is deleted."
+        description="The record and its history are kept. An Administrator can delete a rejected application afterwards."
         confirmText="Reject"
         successText="Registration rejected."
         danger

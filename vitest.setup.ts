@@ -7,7 +7,7 @@ beforeEach(() => {
   if (typeof window !== "undefined") window.sessionStorage.clear();
 });
 
-// jsdom lacks these browser APIs required by Ant Design components
+// jsdom lacks these browser APIs required by the shadcn/ui and Base UI components
 // (Table, Modal, Drawer, responsive hooks). Minimal no-op shims for tests.
 class MockResizeObserver {
   observe() {}

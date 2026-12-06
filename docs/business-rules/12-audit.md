@@ -553,7 +553,7 @@ This ruling takes precedence over earlier text in this document where they diffe
 | Contracts, VIP Grants, property sale (IGP) records and memberships | 10 years | End or expiry of the contract |
 | Audit log | 10 years | Date of the event |
 | Customer and seller personal data | 10 years | End of the relationship |
-| Rejected or withdrawn applications | 2 years | Date of the decision |
+| Rejected or withdrawn applications | 2 years, unless deleted earlier (owner ruling, 2026-12-04: the Administrator or Super Administrator may delete a rejected application at once; the `CUSTOMER_REJECTED_DELETED` audit event stays) | Date of the decision |
 | Public accreditation check records | 1 year | Date of the check |
 | Marketing consent | Until withdrawn | Withdrawal |
 

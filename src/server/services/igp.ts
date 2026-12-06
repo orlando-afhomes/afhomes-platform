@@ -337,12 +337,15 @@ async function insertSale(actor: Actor, sale: IgpSaleRecord, audits: AuditSpec[]
 async function saveDetails(actor: Actor, sale: IgpSaleRecord, status: string, audits: AuditSpec[], extra?: { definitions: string; fields: string; variables: Record<string, unknown> }): Promise<void> {
   // Write every column as well as the details: a correction changes `priceCentavos` and
   // `referrerMemberId`, and the reader prefers the columns over `details`.
+  const expected = readStatus.get(sale);
+  if (!expected) throw new Error("An IGP sale must be read through findSale before it is saved.");
   const { id: _id, ...columns } = saleData(sale);
   void _id;
   await transact(actor, {
-    variableDefinitions: ["$id: UUID!", "$data: IgpSale_Data!", extra?.definitions].filter(Boolean).join(", "),
-    fields: `sale: igpSale_update(id: $id, data: $data)\n${extra?.fields ?? ""}`,
-    variables: { id: sale.id, data: { ...columns, status }, ...extra?.variables },
+    variableDefinitions: ["$id: UUID!", "$expected: String!", "$data: IgpSale_Data!", extra?.definitions].filter(Boolean).join(", "),
+    fields: `sale: igpSale_updateMany(where: { id: { eq: $id }, status: { eq: $expected } }, data: $data)\n${extra?.fields ?? ""}\n${igpGuard("$id", "sale")}`,
+    variables: { id: sale.id, expected, data: { ...columns, status }, ...extra?.variables },
+    markers: IGP_MARKERS,
     audit: audits,
   });
 }
@@ -357,9 +360,17 @@ function saleDetails(sale: IgpSaleRecord): Record<string, unknown> {
   return rest as unknown as Record<string, unknown>;
 }
 
+// IGP writes apply only while the sale still has the status it was read with. A second simultaneous request then fails
+// the row-count check and rolls back its status change, details and audit events (IR igp-writes finding).
+// shortcut: this guards status changes; two actions on a sale in the same status can still overwrite each other's details until a version column exists.
+const readStatus = new WeakMap<IgpSaleRecord, string>();
+const igpGuard = (idVariable: string, alias: string) => `query @redact { s: igpSale(id: ${idVariable}) @check(expr: "response.${alias} == 1", message: "STALE_IGP_SALE") { id } }`;
+const IGP_MARKERS = { STALE_IGP_SALE: conflict("igp_sale_changed", "This property sale changed while you were working. Reload and try again.") };
+
 function findSale(actor: Actor, sales: IgpSaleRecord[], id: string): IgpSaleRecord {
   const sale = sales.find((item) => item.id === id);
   if (!sale || !canSeeSale(actor, sale)) throw notFound("Property sale (IGP)");
+  readStatus.set(sale, sale.status);
   return sale;
 }
 
@@ -414,9 +425,10 @@ async function reissueSale(actor: Actor, sale: IgpSaleRecord, input: ReissueIgpS
   sale.receipts = [];
   // The replacement, the old number's closing and both audit entries commit together.
   await transact(actor, {
-    variableDefinitions: "$new: IgpSale_Data!, $oldId: UUID!, $oldStatus: String!, $oldDetails: Any!",
-    fields: "created: igpSale_insert(data: $new)\nreplaced: igpSale_update(id: $oldId, data: { status: $oldStatus, details: $oldDetails })",
-    variables: { new: saleData(next), oldId: sale.id, oldStatus: sale.status, oldDetails: saleDetails(sale) },
+    variableDefinitions: "$new: IgpSale_Data!, $oldId: UUID!, $oldExpected: String!, $oldStatus: String!, $oldDetails: Any!",
+    fields: `created: igpSale_insert(data: $new)\nreplaced: igpSale_updateMany(where: { id: { eq: $oldId }, status: { eq: $oldExpected } }, data: { status: $oldStatus, details: $oldDetails })\n${igpGuard("$oldId", "replaced")}`,
+    variables: { new: saleData(next), oldId: sale.id, oldExpected: readStatus.get(sale)!, oldStatus: sale.status, oldDetails: saleDetails(sale) },
+    markers: IGP_MARKERS,
     audit: [
       auditOf(next, BUSINESS_AUDIT_ACTIONS.IGP_SERIES_ISSUED, { previousValue: sale.seriesNumber, newValue: next.seriesNumber, reason, relatedRecordIds: [sale.id] }),
       auditOf(sale, BUSINESS_AUDIT_ACTIONS.IGP_SERIES_REPLACED, { previousValue: sale.seriesNumber, newValue: next.seriesNumber, reason, relatedRecordIds: [next.id] }),
@@ -554,8 +566,9 @@ export async function actIgp(actor: Actor, action: IgpAction): Promise<IgpSale |
     const note = sale.createdBy === actor.userId ? "Self-approved." : null;
     await transact(actor, {
       variableDefinitions: "$id: UUID!, $by: UUID!, $status: String!, $d: Any!",
-      fields: "sale: igpSale_update(id: $id, data: { status: $status, approvedById: $by, details: $d })",
+      fields: `sale: igpSale_updateMany(where: { id: { eq: $id }, status: { eq: "pending" } }, data: { status: $status, approvedById: $by, details: $d })\n${igpGuard("$id", "sale")}`,
       variables: { id: sale.id, by: actor.userId, status: sale.status, d: saleDetails(sale) },
+      markers: IGP_MARKERS,
       audit: [auditOf(sale, BUSINESS_AUDIT_ACTIONS.IGP_SALE_APPROVED, { previousValue: "pending", newValue: "approved", ...(note ? { reason: note } : {}) })],
     });
     return (await loadIgpSale(sale.id))!;

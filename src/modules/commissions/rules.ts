@@ -3,7 +3,24 @@ import { approvedCollectionMilestone, collectionPercent, totalVerifiedCentavos }
 import type { Payment } from "@/modules/finance/types";
 import { startOfNextMonthDate } from "@/shared/lib/dates";
 import { MoneyError } from "@/shared/lib/money";
-import type { CommissionClawback, CommissionProduct, CommissionStage } from "./types";
+import type { CommissionClawback, CommissionProduct, CommissionRateSetting, CommissionStage, VipPositionRate } from "./types";
+
+/**
+ * A new seller's VIP rates start at the approved position standard (doc 08 section 6). The
+ * administrator may later change them; a missing position rate stays unset and keeps the
+ * seller's contract rate warning, never invents a figure.
+ */
+export function defaultVipRateSettings(
+  memberId: string,
+  designation: VipPositionRate["designation"],
+  positionRates: readonly VipPositionRate[],
+): CommissionRateSetting[] {
+  return (["DSC", "DRI"] as const).flatMap((role) => {
+    const standard = positionRates.find((item) => item.designation === designation && item.role === role);
+    if (!standard) return [];
+    return [{ memberId, product: "VIP" as const, role, rateBp: standard.rateBp, standardRateBp: standard.rateBp }];
+  });
+}
 
 export function clawbackBalance(clawback: CommissionClawback): number {
   return clawback.writeOff ? 0 : clawback.amountCentavos - clawback.recoveries.reduce((sum, item) => sum + item.amountCentavos, 0);

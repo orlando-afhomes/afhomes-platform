@@ -149,6 +149,9 @@ const customers = (): Partial<CustomerRepository> => ({
   approve: async (id) => (await apiFetch<{ customer: Customer }>(`/customers/${id}/approve`, { method: "POST" })).customer,
   sendBack: async (id, reason) => (await apiFetch<{ customer: Customer }>(`/customers/${id}/send-back`, { method: "POST", body: { reason } })).customer,
   reject: async (id, reason) => (await apiFetch<{ customer: Customer }>(`/customers/${id}/reject`, { method: "POST", body: { reason } })).customer,
+  deleteRejected: async (id) => {
+    await apiFetch(`/customers/${id}/delete`, { method: "POST" });
+  },
   correct: (id, input, reason) =>
     withFieldErrors(async () => {
       const { body, uploads } = splitCustomerImages(input);
@@ -368,7 +371,6 @@ const members = (): Partial<MemberRepository> => ({
   getDirectDownline: async (id, options) => (await apiFetch<{ items: OrgMember[] }>(`/members/${id}/downline`, { signal: signalOf(options) })).items,
   getDescendants: async (id, options) => (await apiFetch<{ items: OrgMember[] }>(`/members/${id}/downline?scope=all`, { signal: signalOf(options) })).items,
   getParentHistory: async (id, options) => (await apiFetch<{ items: NonNullable<OrgMember["parentHistory"]> }>(`/members/${id}/history`, { signal: signalOf(options) })).items,
-  lookupReferralCode: async (code, options) => (await apiFetch<{ items: OrgMember[] }>(`/members/referral-lookup?code=${encodeURIComponent(code)}`, { signal: signalOf(options) })).items,
   resolveReferralSponsor: async (code, options) => (await apiFetch<{ result: ReferralSponsorVerificationResult }>(`/public/referral?code=${encodeURIComponent(code)}`, { signal: signalOf(options) })).result,
   createAccreditedSeller: async (input) => apiFetch<AccreditedSellerResult>("/members/accredited-seller", { method: "POST", body: input }),
 });

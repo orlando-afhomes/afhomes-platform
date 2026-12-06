@@ -265,7 +265,7 @@ Submit is distinct from Save as Draft. When Submit is used:
 
 If Submit fails validation: preserve the user's entered data, do not discard the draft, explain which applicable requirements remain incomplete or invalid, and do not fabricate information to make the submission pass.
 
-After successful submission: preserve the customer data, record the submitting user and appropriate timestamp, maintain customer identity and registration status, and make the resulting record available according to Customer Management access rules. The submitted registration then waits for approval by the Administrator or the Super Administrator (section 5); the approver and timestamp are recorded. When reviewing a seller-started customer, the Administrator (or the Super Administrator) may approve it, send it back to the Clerk with a reason, or reject it with a reason. Nothing is deleted (owner follow-up ruling, 2026-11-12). The actual closing seller is required at approval; a blank draft may omit it. Do not automatically activate a VIP membership merely because customer registration was submitted or approved.
+After successful submission: preserve the customer data, record the submitting user and appropriate timestamp, maintain customer identity and registration status, and make the resulting record available according to Customer Management access rules. The submitted registration then waits for approval by the Administrator or the Super Administrator (section 5); the approver and timestamp are recorded. When reviewing a seller-started customer, the Administrator (or the Super Administrator) may approve it, send it back to the Clerk with a reason, or reject it with a reason. Rejecting deletes nothing (owner follow-up ruling, 2026-11-12). **Amendment (owner ruling, 2026-12-04):** after a rejection, the Administrator or the Super Administrator may choose to permanently delete the rejected application at once, to keep the records clean. The record and its ID images are erased; the audit history stays and gains a `CUSTOMER_REJECTED_DELETED` event that holds no personal data. A rejected application with a contract attached is refused. Only a rejected application can be deleted this way; drafts are still discarded by their owner. The actual closing seller is required at approval; a blank draft may omit it. Do not automatically activate a VIP membership merely because customer registration was submitted or approved.
 
 ---
 
@@ -481,7 +481,7 @@ These rulings take precedence over earlier text in this document where they diff
 
 6. **Contracts.** Sellers do not prepare contracts. The office (Clerk) prepares the contract and the Administrator approves it (section 5; doc 05 §11).
 7. **Seller payment slip (master follow-up item 5).** A seller may upload a payment slip photo for their own customer. It is proof only and counts only after a Clerk enters the receipt and Finance, an Administrator or the Super Administrator approves it (section 5; doc 07).
-23. **Review of a seller-started customer.** The Administrator can approve it, send it back to the Clerk with a reason, or reject it with a reason. Nothing is deleted (sections 5 and 10).
+23. **Review of a seller-started customer.** The Administrator can approve it, send it back to the Clerk with a reason, or reject it with a reason. Rejecting deletes nothing, but a rejected application may then be permanently deleted by the Administrator or the Super Administrator (owner ruling, 2026-12-04; section 10).
 
 ## Owner rulings amendment (2026-11-16, Approve deal)
 

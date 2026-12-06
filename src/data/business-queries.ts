@@ -84,6 +84,9 @@ export function useSendBackCustomer() {
 export function useRejectCustomer() {
   return useBusinessMutation((r, v: { id: string; reason: string }) => r.customers.reject(v.id, v.reason));
 }
+export function useDeleteRejectedCustomer() {
+  return useBusinessMutation((r, id: string) => r.customers.deleteRejected(id));
+}
 export function useCustomerImportJobs(enabled: boolean) {
   return useBusinessQuery("customer-imports", (r, signal) => (enabled ? r.customers.listImportJobs({ signal }) : Promise.resolve([])));
 }

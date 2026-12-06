@@ -102,6 +102,7 @@ export type AdminOperation =
   | "sales.viewTeam"
   | "customers.viewOwn"
   | "customers.viewDownline"
+  | "sales-network.create"
   | "sales-network.manage"
   | "sales-network.transfer"
   | "sales-network.status";
@@ -124,8 +125,9 @@ const ROLE_MODULE_GRANTS: Record<DevRole, readonly AdminModuleId[]> = {
   hr: [...BASE_MODULES, "departments", "staff"],
   // Prototype-only General Service Department counter identity: scan and Promo Points use, no broad access.
   gsd: [...BASE_MODULES, "stay-points"],
-  // Interim baseline (doc 01 §3.2: module set per role stays open): the Clerk enters customers, contracts and receipts.
-  clerk: [...BASE_MODULES, "customers", "sales", "accreditation-registrations", "stay-points"],
+  // Interim baseline (doc 01 §3.2: module set per role stays open): the Clerk enters customers, contracts, receipts
+  // and new sellers. Seller entry needs the Sales Network area and its member list; approval stays with Admin.
+  clerk: [...BASE_MODULES, "customers", "sales", "sales-network", "sales-network-members", "accreditation-registrations", "stay-points"],
   finance: [...BASE_MODULES, "finance", "commissions", "membership", "stay-points", "redemption", "reports"],
   svd: [...BASE_MODULES, "sales-network", "sales-network-members", "sales-network-genealogy", ...SELLER_BUSINESS_MODULES],
   ssm: [...BASE_MODULES, "sales-network", "sales-network-members", "sales-network-genealogy", ...SELLER_BUSINESS_MODULES],
@@ -280,6 +282,7 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
     "commission.rates.manage",
     "commission.clawback.collect",
     "commission.clawback.writeOff",
+    "sales-network.create",
     "sales-network.manage",
     "sales-network.transfer",
     "sales-network.status",
@@ -327,6 +330,7 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
     "reconciliation.manage",
     "history-import.manage",
     "history-import.signoff",
+    "sales-network.create",
     "sales-network.manage",
     "sales-network.transfer",
     "sales-network.status",
@@ -352,7 +356,7 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
   // Prototype counter actions are scoped to a scanned cardholder in the repositories.
   gsd: ["customers.lookup", "stay-points.enter", "promo-points.use", "redemption.book"],
   // Doc 01 §3.7/§3.8: the Clerk enters and completes; never approves (no finance.verify, contracts.approve, membership.activate).
-  clerk: ["customers.manage", "customers.draft", "customers.lookup", "contracts.prepare", "payments.submit", "stay-points.enter", "commission.payout.prepare", "igp.enter", "promo-points.use"],
+  clerk: ["customers.manage", "customers.draft", "customers.lookup", "contracts.prepare", "payments.submit", "stay-points.enter", "commission.payout.prepare", "igp.enter", "promo-points.use", "sales-network.create"],
   finance: [
     "customers.lookup",
     "finance.verify",

@@ -43,21 +43,32 @@ if (!loaded) {
   process.exit(1);
 }
 
+// Each run writes its result to its own temporary folder, so two commands never overwrite one file.
+// shortcut: runs still share one disposable database; start them one after another, not at the same time.
+const { mkdtemp, rm: removePath } = await import("node:fs/promises");
+const { tmpdir } = await import("node:os");
+const { join } = await import("node:path");
+const reportDir = await mkdtemp(join(tmpdir(), "afhomes-emulators-"));
+const reportFile = join(reportDir, "report.json");
+const finish = async (code) => {
+  await removePath(reportDir, { recursive: true, force: true });
+  process.exit(code);
+};
+
 const vitest = new URL("../node_modules/vitest/vitest.mjs", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
-const child = spawn(process.execPath, [vitest, "run", "--no-file-parallelism", "--reporter=default", "--reporter=json", "--outputFile.json=.test-emulators-report.json", "src/server", "src/app"], {
+const child = spawn(process.execPath, [vitest, "run", "--no-file-parallelism", "--reporter=default", "--reporter=json", `--outputFile.json=${reportFile}`, "src/server", "src/app"], {
   stdio: "inherit",
   env: { ...process.env, AFHOMES_REQUIRE_TEST_EMULATORS: "1" },
 });
 child.on("exit", async (code) => {
-  if (code !== 0) process.exit(code ?? 1);
+  if (code !== 0) await finish(code ?? 1);
   // A passing run that skipped emulator suites would be a false pass: count what ran.
-  const { readFile, rm } = await import("node:fs/promises");
-  const report = JSON.parse(await readFile(".test-emulators-report.json", "utf8"));
-  await rm(".test-emulators-report.json", { force: true });
+  const { readFile } = await import("node:fs/promises");
+  const report = JSON.parse(await readFile(reportFile, "utf8"));
   if (report.numTotalTests === 0 || report.numPendingTests > 0 || report.numTodoTests > 0) {
     console.error(`The run passed but ${report.numPendingTests} tests were skipped and ${report.numTotalTests} ran. A required test did not run.`);
-    process.exit(1);
+    await finish(1);
   }
   console.log(`Emulator suites ran in full: ${report.numPassedTests} tests passed, none skipped.`);
-  process.exit(0);
+  await finish(0);
 });

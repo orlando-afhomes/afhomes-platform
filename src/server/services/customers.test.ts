@@ -162,6 +162,52 @@ describe.skipIf(!up)("customer applications and record access (emulators)", () =
     await expect(customers.correctCustomer(clerk, draft.id, { ...draftInput(4, draft.ownerMemberId), ...fields } as never, "Fix")).rejects.toMatchObject({ status: 409 });
   }, 60_000);
 
+  it("deletes a rejected application permanently, only for an Administrator, and keeps a data-free audit event", async () => {
+    const { draft } = await createAndSubmit(96);
+    // Not rejected yet: refused for everyone.
+    await expect(customers.deleteRejectedCustomer(admin, draft.id)).rejects.toMatchObject({ status: 409 });
+    await customers.rejectCustomer(admin, draft.id, "Duplicate person.");
+    // A Clerk has no approve right.
+    await expect(customers.deleteRejectedCustomer(clerk, draft.id)).rejects.toMatchObject({ status: 403 });
+    await customers.deleteRejectedCustomer(superAdmin, draft.id);
+    const records = await import("@/server/repositories/records");
+    expect(await records.loadCustomer(draft.id)).toBeNull();
+    const rows = await db.dbRead<{ auditEvents: Array<{ details: Record<string, unknown> | null }> }>(
+      `query($id: String!) { auditEvents(where: { entityId: { eq: $id }, action: { eq: "CUSTOMER_REJECTED_DELETED" } }) { details } }`,
+      { id: draft.id },
+    );
+    expect(rows.auditEvents).toHaveLength(1);
+    expect(JSON.stringify(rows.auditEvents[0].details)).not.toContain("Customer");
+    // The earlier audit history of the deleted record is still there.
+    const history = await db.dbRead<{ auditEvents: Array<{ action: string }> }>(`query($id: String!) { auditEvents(where: { entityId: { eq: $id } }) { action } }`, { id: draft.id });
+    expect(history.auditEvents.map((event) => event.action)).toContain("CUSTOMER_REJECTED");
+    await expect(customers.deleteRejectedCustomer(admin, draft.id)).rejects.toMatchObject({ status: 404 });
+  }, 60_000);
+
+  it("refuses to delete a rejected application that has a contract, in the service and inside the transaction", async () => {
+    const contractsService = await import("@/server/services/contracts");
+    const records = await import("@/server/repositories/records");
+    const { draft } = await createAndSubmit(95);
+    const fields = await fullInput();
+    const contract = await contractsService.prepareContract(clerk, { customerId: draft.id, schemeId: fields.paymentSchemeId, productCode: fields.vipPlan, customerAccepted: true, sellerMemberId: draft.ownerMemberId ?? undefined });
+    // The same guard text the service sends, run alone: it is what stops a race after the service's own pre-check.
+    const guardedDelete = (id: string) => db.dbWrite(`mutation($id: UUID!) @transaction {\n${customers.DELETE_REJECTED_FIELDS}\n}`, { id });
+    try {
+      await customers.rejectCustomer(admin, draft.id, "Duplicate person.");
+      await expect(customers.deleteRejectedCustomer(admin, draft.id)).rejects.toMatchObject({ status: 409, code: "has_contract" });
+      await expect(guardedDelete(draft.id)).rejects.toThrow(/HAS_CONTRACT/);
+      expect(await records.loadCustomer(draft.id)).not.toBeNull();
+      expect((await records.loadContractsOfCustomer(draft.id)).map((item) => item.id)).toContain(contract.id);
+    } finally {
+      await db.dbWrite(`mutation($id: UUID!) { contract_delete(id: $id) }`, { id: contract.id }).catch(() => undefined);
+    }
+
+    // A customer that is not rejected is also kept by the transaction itself.
+    const { draft: submitted } = await createAndSubmit(94);
+    await expect(guardedDelete(submitted.id)).rejects.toThrow(/NOT_REJECTED/);
+    expect(await records.loadCustomer(submitted.id)).not.toBeNull();
+  }, 60_000);
+
   it("imports only ready rows, flags duplicates and keeps personal data out of the audit payload", async () => {
     const schemes = await catalog.loadPaymentSchemes();
     const scheme = schemes[0];

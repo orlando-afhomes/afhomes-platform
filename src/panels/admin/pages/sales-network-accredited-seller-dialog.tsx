@@ -7,6 +7,7 @@ import { useVipProducts } from "@/data/business-queries";
 import { useReferenceOptions } from "@/data/settings-queries";
 import { defaultProductCode, tierOptions } from "@/modules/vip/tier-options";
 import { isValidTierCode, type VipTierCode } from "@/modules/vip/types";
+import { hasOperationPermission } from "@/modules/identity/permissions";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { designationLabel, teamDisplayName } from "@/modules/sales-network/display";
 import { manilaToday } from "@/modules/accreditation/dates";
@@ -118,7 +119,8 @@ export function AccreditedSellerDialog({
   const programOptions = useReferenceOptions("program-category");
   const govIdOptions = useReferenceOptions("gov-id-type");
 
-  const isSuperAdmin = identity.status === "active" && identity.roles.includes("super_admin");
+  // The Clerk, Administrator and Super Administrator may enter a seller (doc 03 section 9.1).
+  const canCreate = identity.status === "active" && hasOperationPermission(identity, "sales-network.create");
 
   const [step, setStep] = useState(0);
   const [sellerIdentity, setSellerIdentity] = useState<"new" | "existing">("new");
@@ -411,7 +413,7 @@ export function AccreditedSellerDialog({
   };
 
   const canComplete =
-    isSuperAdmin &&
+    canCreate &&
     !leapDay &&
     (accreditationStatus === "pending" || accreditationStatus === "accredited");
 
@@ -428,7 +430,7 @@ export function AccreditedSellerDialog({
           <DialogDescription>{mode === "IST" ? "Create an Internal Seller (IST) member." : "Create an Outsourced Seller (OST) member."}</DialogDescription>
         </DialogHeader>
         <div ref={bodyRef} className="tw:flex tw:flex-col tw:gap-4">
-          {!isSuperAdmin ? <InfoNote title="Super Administrator Completion Required">Preview only. Super Administrator required.</InfoNote> : null}
+          {!canCreate ? <InfoNote title="Seller Entry Not Allowed">Preview only. Your account cannot enter a seller.</InfoNote> : null}
 
           <StepIndicator steps={STEPS} current={step} onStepClick={goTo} />
 

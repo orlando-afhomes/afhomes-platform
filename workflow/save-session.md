@@ -112,16 +112,16 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 
 ## 1. Session Metadata
 
-- Saved at: 2026-12-06 11:15 (Asia/Manila).
+- Saved at: 2026-12-06 11:26 (Asia/Manila).
 - Repository: `C:/Users/SSD-ORLANDO/Documents/Project/afhomes-platform`.
-- Branch: `full-stack`. HEAD: `6cc3e20` (`feat: complete staging QA closeout with review fixes and cleanup`), pushed to `origin/full-stack` (`b9e1060..6cc3e20`).
+- Branch: `full-stack`. HEAD: `4ee779c` (`chore: remove generated QA checklist and ignore outputs`), pushed to `origin/full-stack` (`b769aac..4ee779c`).
 - Tool and model: OpenCode desktop; the current model is not verified in this snapshot.
-- Session objective (Dos's instruction): commit the whole working tree, push, deploy the frontend/backend/API/schema to staging, and verify it.
+- Session objective (Dos's instruction): commit the whole working tree, push, deploy the frontend/backend/API/schema to staging, and verify it; then remove the generated QA checklist and redeploy.
 - Development phase: Vercel staging pilot; the committed QA closeout and review fixes are now live.
 
 ## 2. Current Project State
 
-- Staging alias `https://afhomes-platform.vercel.app` serves `dpl_DHSWt22rXoFzBPfmMkTUGDKhFXgA` (Ready, 2026-12-06T03:06:13Z / 11:06 Manila), built from `6cc3e20` on the Production target.
+- Staging alias `https://afhomes-platform.vercel.app` serves `dpl_9eFNKHYMkhjEQ8KK2ngA4Nr1Hfz6` (Ready, 2026-12-06T03:20:30Z / 11:20 Manila), built from `4ee779c` on the Production target.
 - Staging database: `firebase dataconnect:sql:diff` reported an exact schema match for `afhomes-staging`; `firebase deploy --only dataconnect` deployed connector `server` and the compatible schema.
 - Review report `docs/review/implementation-review.md`: 44 resolved, 9 open, 2 needs verification, 0 critical.
 - QA matrix (`docs/testing/coverage-matrix.csv`): 382 cases, 178 PASS, 0 FAIL, 39 PARTIAL, 164 BLOCKED, 1 NOT_TESTED; release readiness is still not established.
@@ -138,14 +138,15 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 - Committed 80 files as `6cc3e20` (2,549 insertions, 1,144 deletions): rejected-application delete route, pagination, login updates, guards on payment/sale/IGP transitions, client/date/header hardening, retired-file cleanup, QA records, review report and decision updates.
 - Pushed `full-stack` to `origin` (`b9e1060..6cc3e20`).
 - Deployed Vercel staging `dpl_DHSWt22rXoFzBPfmMkTUGDKhFXgA`; deployed the staging SQL Connect connector and schema.
-- Updated `docs/testing/release-readiness.md` and `docs/testing/run-log.md` with the new deployment and verification evidence.
+- Removed the generated `outputs/afhomes-qa-checklist.html` (never tracked; 404 on the prior deployment), added `/outputs/` to `.gitignore`, committed `4ee779c`, and redeployed as `dpl_9eFNKHYMkhjEQ8KK2ngA4Nr1Hfz6`.
+- Updated `docs/testing/release-readiness.md`, `docs/testing/run-log.md` and this snapshot with the deployment and verification evidence.
 
 ## 5. Git Working Tree
 
 - Staged changes: none.
-- Unstaged: `workflow/save-session.md` (this save) and the two QA record edits; they are the follow-up records commit to be pushed after this snapshot.
-- Untracked: `outputs/afhomes-qa-checklist.html` only; intentionally left out of the commit.
-- Deleted: the eight tracked retired/removed files are already in `6cc3e20`.
+- Unstaged: `workflow/save-session.md` and the two QA record edits; they are the follow-up records commit to be pushed after this snapshot.
+- Untracked: none.
+- Deleted: the eight tracked retired/removed files are in `6cc3e20`; the untracked QA checklist is removed from disk and ignored.
 
 ## 6. Pending Tasks
 
@@ -162,6 +163,7 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 - `npm run test:emulators` after `npm run db:seed:test`: 33 files, 175 tests passed, none skipped.
 - `npm run build`: passed.
 - Live staging: `/`, `/login`, `/login/sales` and `/api/v1/public/experiences` return 200; framing, referrer and nosniff headers present; Turnstile clears on login; signed-out `/api/v1/session` returns 401.
+- QA checklist: `https://afhomes-platform.vercel.app/outputs/afhomes-qa-checklist.html` returned 404 on the prior deployment; the file is removed locally and `/outputs/` is ignored.
 - Not performed: authenticated staging browser flows; production deploy; full axe/DOM recheck after this deployment.
 
 ## 8. Next Session Instructions

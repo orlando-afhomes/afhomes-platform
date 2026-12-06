@@ -336,3 +336,9 @@ Next: confirm the staged grants and activation for these accounts, verify their 
 - Staging database: `firebase dataconnect:sql:diff` reported that `afhomes-staging` matches the schema exactly; `firebase deploy --only dataconnect` deployed connector `server` and the compatible schema.
 - Deploy: Vercel `dpl_DHSWt22rXoFzBPfmMkTUGDKhFXgA`, Ready, created 2026-12-06T03:06:13Z, serving `afhomes-platform.vercel.app` on the Production target.
 - Live checks: `/`, `/login`, `/login/sales` and `/api/v1/public/experiences` return 200; `X-Frame-Options: SAMEORIGIN`, `frame-ancestors 'self'`, `Referrer-Policy: strict-origin-when-cross-origin` and `X-Content-Type-Options: nosniff` are present; the Turnstile widget clears on the login page. A signed-out `/api/v1/session` returns 401 as expected.
+
+## 2026-12-06 QA checklist removal and redeploy
+
+- Removed the generated `outputs/afhomes-qa-checklist.html`. It was never tracked and returned 404 on the prior deployment.
+- Added `/outputs/` to `.gitignore` so generated QA deliverables cannot be committed later; committed as `4ee779c` and pushed.
+- Redeployed: Vercel `dpl_9eFNKHYMkhjEQ8KK2ngA4Nr1Hfz6`, Ready, created 2026-12-06T03:20:30Z, serving `afhomes-platform.vercel.app`. No application code changed.

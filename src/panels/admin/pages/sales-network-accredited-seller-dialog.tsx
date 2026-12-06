@@ -716,7 +716,7 @@ export function AccreditedSellerDialog({
           ) : null}
 
           <DialogFooter>
-            <Button type="button" variant="ghost" className={footerButtonClass} onClick={onClose}>
+            <Button type="button" variant="outline" className={footerButtonClass} onClick={onClose}>
               Cancel
             </Button>
             {step > 0 ? (

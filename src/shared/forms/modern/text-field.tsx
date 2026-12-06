@@ -101,7 +101,7 @@ export function TextField({
             disabled={disabled}
             // Keep focus in the field so toggling never triggers blur validation.
             onMouseDown={(event) => event.preventDefault()}
-            className="tw:absolute tw:top-1/2 tw:right-0.5 tw:size-9 tw:-translate-y-1/2 tw:sm:size-7"
+            className="tw:absolute tw:inset-y-0 tw:right-0.5 tw:my-auto tw:size-9 tw:sm:size-7"
             onClick={() => setVisible((current) => !current)}
           >
             {visible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}

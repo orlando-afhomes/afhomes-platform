@@ -4,7 +4,7 @@
 
 ## Start when
 
-All approved modules have passed staging, the restricted production release is verified, migration and import results are signed off, and the owner authorizes opening access. Record the verified host, revision, environment, releases to use for recovery, and who can halt the rollout.
+Local release tests and restricted hosted checks have passed for the approved revision. Migration and import results are signed off, any explicitly approved production test records have been cleared, and the owner has authorized opening access. Record the verified host, revision, environment, releases to use for recovery, and who can halt the rollout.
 
 ## Tools and steps
 

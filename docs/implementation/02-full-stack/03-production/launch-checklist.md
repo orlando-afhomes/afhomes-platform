@@ -1,0 +1,71 @@
+# Production Launch Checklist and Run Log
+
+[Production index](README.md) · [Release rehearsal](../02-staging/05-rehearsal.md) · Written 2026-12-07 · Status: **Planned**. Nothing below has been done in the cloud.
+
+Revision to deploy: the one that passed the [rehearsal](../02-staging/05-rehearsal.md) (`63b0ca4` plus the owner-committed documentation). Owner = Dos. Agent = Claude. A step marked TO CONFIRM has no verified command yet.
+
+## What stops the run
+
+| Stop | Why | Needs |
+| --- | --- | --- |
+| Region, database size, backup and recovery settings | `dataconnect/dataconnect.yaml` only holds local values (`afhomes-local`, `asia-southeast1`). The project shows no resource location. | Owner decision |
+| Cost of the Cloud SQL server | Creating it is a billable change. | Owner confirms the tier, region and monthly cost in chat |
+| Production domain | Needed for Auth, sessions and Turnstile. | Owner decision |
+| Restricted-access gate | No restricted mode exists in the code (see Phase 5). | Owner approval of the code change |
+| Staff list, roles, passwords and verification codes | The agent cannot type or approve them. | Owner |
+| Approved import files and scope | Phase 6 cannot start without them. | Owner |
+| Opening access, and deleting any pilot bucket, project or credential | Each needs its own yes at that moment. | Owner |
+| Commit and push of the release revision | Git writes need a direct command. | Owner |
+| Legal confirmation of the clawback addendum | Needed before real payouts. | Legal, via owner |
+
+## Phase 3 · Database ([guide 01](01-database.md))
+
+1. Owner: confirm the owners, billing account, budget alert recipients, region and database size for `afhomes-platform`.
+2. Agent (read-only first): `node_modules/.bin/firebase projects:list` shows both projects. The CLI is signed in as the owner. The project's resource location is not specified.
+3. Agent, after the cost is confirmed: create the SQL Connect service and the Cloud SQL database through a production Firebase config file (name TO CONFIRM; the repo holds only the local `dataconnect.yaml`).
+4. Agent: preview with `firebase dataconnect:sql:diff --project afhomes-platform`. Stop on anything unexpected or destructive. Owner approves the diff.
+5. Agent: `firebase dataconnect:sql:migrate`, then `firebase deploy --only dataconnect`, with the same project flags.
+6. Agent: apply `dataconnect/security/audit-append-only.sql` once, then the documented revoke for the app role (role name TO CONFIRM). The file says to rehearse it first, so rehearse it on the first hosted database before real data.
+7. Owner and agent: turn on Cloud SQL backups and any approved point-in-time recovery before importing.
+8. Verify: schema and connector match the rehearsed revision, constraints, indexes and the audit trigger exist, backups are on, local settings cannot reach production. Record identifiers without credentials.
+
+## Phase 4 · Access ([guide 02](02-access.md))
+
+1. Owner: record the approved roles, sign-in method, access owners, MFA status (deferred in the build) and session length (8 hours decided).
+2. Agent: configure Firebase Auth on the approved domain (Authorized domains).
+3. Owner: create the first Super Administrator account and set its password. Agent links the staff accounts through the app workflows.
+4. Agent: create the runtime service account with only SQL Connect, Auth and Storage access (IAM roles TO CONFIRM). Store `TURNSTILE_SECRET_KEY` and `VERIFY_QUOTA_SECRET` in Secret Manager (names match `apphosting.yaml`).
+5. Owner: create the Turnstile widget for the production host.
+6. Verify: right roles map to right accounts, wrong-project tokens and disabled accounts are rejected, demo, emulator and pilot logins cannot sign in.
+
+## Phase 5 · Backend and restricted deploy ([guide 03](03-backend.md))
+
+1. **Restricted-access gate: built (2026-12-07, owner approved).** `RESTRICTED_ACCESS=1` in `apphosting.yaml` makes `src/proxy.ts` require a verified session on every page and API on every hostname. The cookie is verified through `GET /api/v1/session`, so a forged cookie fails. Sign-in, `/login`, password reset and static files stay open. Tested in `src/proxy.test.ts` and over real HTTP against the built app. Any signed-in account passes, so the owner creates only approved accounts. Remove the flag at launch.
+2. Owner: commit and push the release revision (the owner's direct command).
+3. Agent: set the remaining `apphosting.yaml` values, create the App Hosting backend with automatic rollouts off, and deploy that revision. If App Hosting fails the compatibility check, record it and use the Cloud Run fallback (commands TO CONFIRM).
+4. Agent: deploy `storage.rules` and set private bucket rules, size and type limits.
+5. Agent: run the rehearsal's cloud-only checks listed in [the rehearsal status](../02-staging/05-rehearsal.md).
+6. Verify: an unauthorized account cannot reach screens or APIs on either hostname, private files have no public link, safe errors, readiness.
+
+## Phase 6 · Approved imports ([guide 04](04-imports.md))
+
+Blocked until the owner supplies the approved source files, scope, mappings, duplicate policy and expected counts and totals. Then: rehearse locally, take a recovery point, dry run, load, reconcile counts and exact totals, confirm retries do not double-count, owner signs off exceptions.
+
+## Phase 7 · Launch ([guide 05](05-launch.md))
+
+Owner opens access. Agent smoke-tests sign-in, a read-only collections check, a private-file read, public pages, bypass of the official domain, and audit and service logs, then records the launch time, revision and results. On a failed check, pause affected writes and the owner decides rollback or recovery.
+
+## Phase 8 · Operations and pilot retirement ([guide 06](06-operations.md))
+
+Owner names the people for releases, access, billing, backups and incidents. Agent rehearses an isolated restore of the database and of Storage, inventories the Vercel and Supabase pilot, and confirms production has no dependency on it. Owner decides which files to keep and gives a direct command for each retirement action. Deleting any bucket, object, project or credential needs its own yes.
+
+## Run log
+
+| Date | Phase | Result |
+| --- | --- | --- |
+| 2026-12-07 | 1 · Rehearsal | Verified locally except the items listed as open. See the rehearsal status. |
+| 2026-12-07 | 2 · Prep | `apphosting.yaml` and this checklist written. Gate gap found. |
+| 2026-12-07 | 3 · Database | **Blocked** on the region, size, cost and domain decisions. Read-only check only: the CLI lists both projects, no resource location set. |
+EOF
+| 2026-12-07 | 3 · Database | Owner chose Singapore (`asia-southeast1`), smallest size, backups and recovery to be switched on right before any import, default Firebase URL first, and confirmed the cost. Created SQL Connect service `afhomes` and Cloud SQL instance `afhomes-prod` (database `afhomes`, no-cost trial) in `afhomes-platform` with `firebase deploy --only dataconnect --config firebase.production.json`. The reviewed diff was 54 tables and 123 indexes on an empty database, with no drops or alters. `firebase dataconnect:sql:migrate` and the connector deploy completed. **Open:** the append-only audit SQL (`dataconnect/security/audit-append-only.sql`) is not applied (needs a database connection and the app role name); backups and point-in-time recovery are off until the import step, which ends the trial; budget alerts and operators are unconfirmed. `dataconnect-production/` is a copy of `dataconnect/` schema and connectors: re-copy and `diff -r` before every production deploy. |
+| 2026-12-07 | 5 · Gate | Restricted-access gate built and verified locally (page 307 to login, API 401, forged cookie 401, signed-in session 200). Not yet deployed. |

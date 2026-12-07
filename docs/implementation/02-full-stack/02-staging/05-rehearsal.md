@@ -1,18 +1,48 @@
-# 05 · Staging Release Rehearsal and Sign-Off
+# 05 · Release Rehearsal and Sign-Off
 
-[Staging v2.0](v2.0/README.md) · Previous: [Hosting and deployment](04-hosting.md) · Next environment: [Production](../03-production/README.md)
+[Local verification](../01-localhost/06-verification.md) · [Production](../03-production/README.md)
 
 ## Start when
 
-The selected Google host runs the complete release candidate in staging. Review the [local verification record requirements](../01-localhost/06-verification.md) and [testing guide](../../../development/testing.md).
+The release candidate runs against local Firebase Auth, SQL Connect, and Storage emulators. Review the [testing guide](../../../development/testing.md).
 
 ## Rehearse in order
 
 1. Walk through **all approved modules** using representative test roles. Include public accreditation verification, denied actions, failed requests, duplicate requests, private files, and month-close behavior. Compare collections, payouts, and other authoritative reports with the approved source calculations.
-2. Rehearse each approved production import on isolated staging data. Validate field mappings and references, record rejected rows, reconcile counts and exact totals, and rerun to prove that nothing is counted twice. Use sanitized source-like data only with separate authorization.
-3. Restore an approved Cloud SQL test backup into isolation. Separately recover a sample private Storage object into an isolated test bucket. Verify the restored row counts, identifiers, totals, audit continuity, file reference, and both allowed and denied file access. Rehearse switching back to the prior compatible app release while preserving valid new transactions.
-4. Record the release revision, connector version, migration and import evidence, selected host, recovery results, and outstanding risks. Obtain owner sign-off for the complete launch scope. Resolve any policy or legal dependency before enabling the affected live workflow.
+2. Rehearse schema changes and approved imports locally. Validate mappings and references, reconcile counts and exact totals, and verify that retries do not count records twice. Production test records, files, or accounts require explicit owner approval and verified cleanup before real records are loaded.
+3. Identify hosted behavior the emulators cannot cover. With separate approval, verify hosting, sign-in, SQL Connect and private file access on the restricted production deployment, including its default URL. If a release needs hosted write, load or recovery tests that cannot run safely there, obtain approval for a temporary isolated environment.
+4. Record the exact Git revision, schema and connector changes, results and recovery plan. Rehearse any required cloud restore in isolation. Verify that local settings cannot use production. Once live, use production for quick checks after a release and keep routine business write tests local.
 
 ## Exit check
 
-Each approved module has actual staging evidence. The import list, totals, and rejection handling are signed off. Backup restoration and app rollback have been demonstrated. Production stays gated until the owner separately approves the launch.
+Each approved module has local test evidence and required hosted checks are recorded. Import and recovery evidence is signed off. Production stays restricted until the owner separately approves opening access.
+
+## Rehearsal status (2026-12-07)
+
+Revision `63b0ca4` on `develop`, with 38 uncommitted documentation edits. Environment: disposable test emulators (`demo-afhomes`, Auth 9296, SQL Connect 9596, Storage 9297), freshly seeded with `npm run db:seed:test`. No Git writes and no cloud changes.
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit` | Pass |
+| `npm run lint` (with architecture check) | Pass |
+| `npm run build` | Pass |
+| Client and module suites (`vitest run`, server and API route folders excluded) | 172 files, 1340 tests passed |
+| `npm run test:emulators` (serial) | 39 files, 215 tests passed, none skipped |
+| Browser walkthrough against the built app (test emulators) | Super Administrator: Dashboard, Customer Search, Customers, Sales, Finance, Commissions, Membership, Stay Points, Sales Network, Organization, Settings, Reports and Audit Logs all load with data. Signed-out `/admin/*` redirects to `/login`. An OST seller sees only team records (15 of 50 customers, 21 payments) and gets 403 on Finance, Organization, Audit Logs, `/api/v1/audit` and `/api/v1/reconciliation/totals`. Public pages return 200. Sign-in with the robot check worked. |
+| Bugs found | None. No code was changed. |
+
+Not covered by this pass, so still **open**:
+
+- Approved import rehearsal: **Blocked** until the owner supplies the approved source files and scope.
+- Receipt upload and verify, month close, commission payout and Allowance Review clicked through in the browser, PDF printing, keyboard focus and unsaved-changes checks. The emulator suites cover the server side of these flows.
+- Report totals compared against the company source calculations. Collections on the Finance page and Reports Summary differ because they use different period filters; compare them for one agreed period.
+
+Cloud-only gaps for the restricted production checks:
+
+- The append-only audit trigger (`dataconnect/security/audit-append-only.sql`) is not applied by the emulator.
+- Hosted SQL Connect transaction and race behavior.
+- Firebase App Hosting build, or the Cloud Run fallback.
+- Private Cloud Storage rules on real Firebase.
+- Session cookie over HTTPS on the production domain.
+- Wrong-project token rejection.
+- Restricted access on the default URL and the production domain: **no restricted mode exists in code today.** `src/proxy.ts` gates only `/admin` by cookie presence, and the public pages and `/api/v1/public/*` stay open. See the [launch checklist](../03-production/launch-checklist.md).

@@ -1,6 +1,6 @@
 # Browser timing snippet (performance runs)
 
-Use in Chrome DevTools on a signed-in staging tab. It reports route templates, stage durations and a database call count only: no ids, bodies, cookies or personal data.
+This is a pilot reference. Use it only on a signed-in test tab in an approved environment. It reports route templates, stage durations and a database call count only: no ids, bodies, cookies or personal data.
 
 ```js
 performance.setResourceTimingBufferSize(2000);

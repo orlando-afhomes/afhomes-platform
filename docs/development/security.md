@@ -642,7 +642,7 @@ Use the staging-verified Firebase App Hosting or Cloud Run deployment in the app
 
 ### 34.1 Project controls
 
-Use separate staging and production projects with authorized operators, least privilege, monitored administrative access, and limited deployment permissions.
+Keep emulator settings, test accounts and test files separate from the production database and credential configuration. Limit production runtime and migration access, restrict the hosted release before opening it, and verify local tests cannot reach production. A temporary hosted test environment requires owner approval and access isolation.
 
 ### 34.2 Runtime security
 
@@ -946,7 +946,7 @@ The final `security.md` must use clear English, be specific to AFHomes, be under
 ### Architecture Alignment
 - [ ] Next.js modular monolith.
 - [ ] Local emulator-first development.
-- [ ] Separate staging and production Cloud SQL.
+- [ ] Local emulator access isolated from production Cloud SQL.
 - [ ] Firebase Auth verification.
 - [ ] Correct business-module authority.
 - [ ] Redemption disabled.

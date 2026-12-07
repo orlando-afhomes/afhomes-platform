@@ -2,7 +2,9 @@
 
 Status: **proposal, awaiting owner approval.** This document does not authorize work. Each milestone below needs its own approval, and every commit, push, deploy, migration, staging write and flag change needs a separate direct command (AGENTS.md).
 
-Branch: `develop` (the `full-stack` branch named in AGENTS.md does not exist; owner decision pending on updating AGENTS.md).
+The measurements below are historical pilot evidence. Further hosted performance checks need a separately approved environment if local testing cannot answer the question. Do not run the pilot fixtures or load tests against production.
+
+Branch: `develop` (the owner confirmed this is the active branch for code and documentation changes).
 
 ## 1. Targets and where we are
 
@@ -195,7 +197,6 @@ After M1–M2 targeted reads, review the remaining slow queries' plans on stagin
 
 - Staging test sellers `AAI26120031`–`AAI26120034` (Perf Tester, Testerb, Testerc, Testerd): **decision** — keep as test records, or deactivate. AA numbers are never reused, so they stay in history either way.
 - `workflow/save-session.md` is still uncommitted.
-- AGENTS.md and CLAUDE.md name a `full-stack` branch that does not exist.
 - Run-log entries in `docs/implementation/02-full-stack/02-staging/qa-records/run-log.md` for the deploys made during this work.
 
 ## 8. Approvals summary

@@ -16,4 +16,4 @@ The production Firebase project exists and the approved roles, sign-in method, a
 
 ## Verify
 
-Check the approved account-to-role mappings, service identity permissions, wrong-project token rejection, and disabled-account behavior in the controlled release environment. Confirm that demo identities and staging credentials cannot access production.
+Check the approved account-to-role mappings, service identity permissions, wrong-project token rejection, and disabled-account behavior in the controlled release environment. Confirm that demo identities, emulator credentials, and old pilot credentials cannot access production.

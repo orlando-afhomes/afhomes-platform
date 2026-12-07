@@ -14,13 +14,13 @@ This document defines the complete implementation roadmap for the AFHomes Platfo
 
 ## 2. Current Project Status
 
-The local full-stack build uses authenticated sessions and HTTP repositories following F9. All 20 recorded findings passed on Vercel staging. The Firebase hosting rehearsal and production launch are pending. See the [full-stack roadmap](../implementation/02-full-stack/README.md) for current status and the [feature index](../implementation/README.md) for earlier feature records.
+The local full-stack build uses authenticated sessions and HTTP repositories following F9. All 20 recorded findings passed on Vercel staging. Restricted Firebase launch checks and production launch are pending. See the [full-stack roadmap](../implementation/02-full-stack/README.md) for current status and the [feature index](../implementation/README.md) for earlier feature records.
 
 ---
 
 ## 3. Approved Technical Architecture
 
-Use a single Next.js App Router application with React, TypeScript, shadcn/ui on Base UI, Tailwind CSS 4, TanStack Query, and existing UI conventions. The planned stack uses REST `/api/v1`, Zod, Firebase Auth, centralized authorization, server-only SQL Connect, and PostgreSQL. Use private Firebase Storage in production. Vercel is the approved demo direction. Validate Firebase App Hosting in staging before relying on it, with Cloud Run as fallback. The authorized staff Redemption prototype stays within its separate boundaries. Live Redemption, Services, Customer Portal, and mobile work require their own approvals.
+Use a single Next.js App Router application with React, TypeScript, shadcn/ui on Base UI, Tailwind CSS 4, TanStack Query, and existing UI conventions. The planned stack uses REST `/api/v1`, Zod, Firebase Auth, centralized authorization, server-only SQL Connect, and PostgreSQL. Use private Firebase Storage in production. Vercel is the approved demo direction. Validate Firebase App Hosting under restricted production access before launch, with Cloud Run as fallback. The authorized staff Redemption prototype stays within its separate boundaries. Live Redemption, Services, Customer Portal, and mobile work require their own approvals.
 
 ---
 
@@ -79,7 +79,7 @@ Distinguish Implemented (authorized technical work exists), Verified (required t
 | 7 Cloud deployment | [Production](../implementation/02-full-stack/03-production/README.md) | Approved and verified launch of all approved modules together |
 | 8 Stabilization | [Production operations](../implementation/02-full-stack/03-production/06-operations.md) | Monitoring and recovery runbook |
 
-The phase numbers map to existing technical references. The environment guides carry the step sequence. Within a module, finish its schema, backend, API, and frontend together. The optional mock demo can happen early. After the first local workflow passes, run the hosted SQL Connect pilot before expanding financial workflows. Full staging sign-off remains the gate before production.
+The phase numbers map to existing technical references. The environment guides carry the step sequence. Within a module, finish its schema, backend, API, and frontend together. The optional mock demo can happen early. The hosted SQL Connect pilot was an earlier qualification step. Local release sign-off and restricted hosted checks now gate opening production.
 
 ---
 
@@ -149,7 +149,7 @@ All approved modules operate against the local SQL Connect-backed API with verif
 
 ### Objective
 
-The local build completed the move to the authenticated API in F9. The Vercel staging pilot has also been tested. The Firebase hosting rehearsal is a separate step.
+The local build completed the move to the authenticated API in F9. The Vercel staging pilot has also been tested. The current plan tests releases locally and verifies the Firebase host under restricted production access.
 
 ### Dependencies
 
@@ -214,7 +214,7 @@ testing.md, security.md, database.md, backend.md, frontend.md, all relevant busi
 
 ### Staging sequencing clarification
 
-Start the SQL Connect Spark pilot after the first local workflow passes. Prove hosted transactions before expanding financial workflows. Complete local acceptance for the full scope before the full hosting and staging rehearsal. Paid staging setup and production cutover each need owner approval.
+The Spark pilot records are historical. Complete local acceptance before restricted Firebase launch checks. Use a temporary hosted test environment only when an approved release check cannot be covered safely with local tests and restricted production checks.
 
 ### Acceptance criteria
 
@@ -234,7 +234,7 @@ Prepare, validate and release AFHomes into its approved cloud infrastructure.
 
 ### Approved production architecture
 
-One Next.js application on Firebase App Hosting if verified in staging, or Cloud Run in the same Google project. Use Firebase Auth, SQL Connect with Cloud SQL for PostgreSQL, private Firebase Storage, and managed HTTPS. Production uses its own company-owned Blaze project.
+One Next.js codebase on `develop`, tested with local Firebase emulators. Deploy one production app using Firebase App Hosting if restricted launch checks pass, or the verified Cloud Run fallback. Use Firebase Auth, one SQL Connect and Cloud SQL for PostgreSQL database, private Firebase Storage, and managed HTTPS in `afhomes-platform`.
 
 ### Required documents
 
@@ -242,7 +242,7 @@ deployment.md, database.md, security.md, testing.md, architecture.md, backend.md
 
 ### Core deliverables
 
-- [Qualify the host and runtime in staging](../implementation/02-full-stack/02-staging/04-hosting.md). Identify the build, approved location, domain, SQL Connect service, secrets, hosted logs, and recovery setup.
+- [Qualify the host under restricted production access](../implementation/02-full-stack/03-production/03-backend.md). Identify the build, approved location, domain, SQL Connect service, secrets, hosted logs, and recovery setup.
 - [Provision the production project and PostgreSQL](../implementation/02-full-stack/03-production/01-database.md) only after owner authorization. Apply reviewed schema changes and verify backups.
 - Configure real staff access, least-privilege runtime identity, private files, approved feature exposure, and the validated Next.js production release.
 - [Rehearse and then execute approved imports](../implementation/02-full-stack/03-production/04-imports.md) under owner control. Reconcile before opening the release.
@@ -369,7 +369,7 @@ Follow [AGENTS.md](../../AGENTS.md). The project owner controls Git staging, com
 
 ## 31. Release Management and Version Compatibility
 
-Pin and record the reviewed build, Node.js and Next.js versions, host configuration, schema/connector version, and rollback compatibility. Verify the exact release in staging.
+Pin and record the reviewed build, Node.js and Next.js versions, host configuration, schema/connector version, and rollback compatibility. Test the exact release locally, then verify its hosted configuration under restricted access.
 
 ---
 
@@ -387,7 +387,7 @@ Record phase, environment, revision, approvals, checks run, actual results, bloc
 
 ## 34. Delivery Order and Milestone Gates
 
-Use the [numbered Firebase phase indexes](../implementation/02-full-stack/README.md) to move from Localhost to Staging to Production. Complete approved module and import sign-off before the single production launch.
+Use the [numbered Firebase phase indexes](../implementation/02-full-stack/README.md) for local testing, restricted hosted checks, and production launch. Complete approved module and import sign-off before the single production launch.
 
 ---
 
@@ -441,7 +441,7 @@ Keep this mapping, the technical guides, and the Firebase environment sequence c
 
 ## 43. Acceptance Checklist
 
-Use each phase index's exit checks and the [staging sign-off guide](../implementation/02-full-stack/02-staging/05-rehearsal.md).
+Use each phase index's exit checks and the [release sign-off guide](../implementation/02-full-stack/02-staging/05-rehearsal.md).
 
 ---
 

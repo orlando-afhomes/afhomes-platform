@@ -1,8 +1,8 @@
 # 03 · Production
 
-[Roadmap](../README.md) · Previous environment: [Staging](../02-staging/README.md)
+[Roadmap](../README.md) · Previous: [Local release evidence](../02-staging/05-rehearsal.md)
 
-Set up the separate company-owned production Firebase project and open AFHomes after staging and import sign-off. Use the hosting option verified in staging. All approved modules launch together.
+Set up one production deployment and database in the company-owned `afhomes-platform` Blaze project. Test on localhost first, then check the same revision under restricted production access before opening AFHomes. All approved modules launch together.
 
 ## Work in order
 
@@ -13,6 +13,6 @@ Set up the separate company-owned production Firebase project and open AFHomes a
 | 03 | [Backend, API, and storage](03-backend.md) | The owner has verified the release under restricted access for authorized readiness checks and imports. |
 | 04 | [Approved imports and readiness](04-imports.md) | Import totals, checks, and recovery plan are signed off. |
 | 05 | [Deployment and launch](05-launch.md) | The owner has opened that same checked release to its intended users. |
-| 06 | [Monitoring, backups, and recovery](06-operations.md) | The people responsible for maintenance can perform the documented checks. |
+| 06 | [Operations and pilot retirement](06-operations.md) | The operators can verify monitoring and recovery, and retire the pilot after cutover approval. |
 
-Read the [staging sign-off](../02-staging/05-rehearsal.md) first. The owner approves production provisioning, billing, import execution, and launch. Use separate production identities, secrets, projects, and data. Maintain the authorized boundaries for deferred services after launch.
+Read the [release rehearsal](../02-staging/05-rehearsal.md) first. The owner approves production provisioning, billing, import execution, and launch. Keep local emulator settings, accounts, and data isolated from production credentials, access and files. Maintain the authorized boundaries for deferred services after launch.

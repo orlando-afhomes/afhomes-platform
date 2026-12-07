@@ -1,0 +1,36 @@
+# Firebase App Hosting settings for the one production deployment in `afhomes-platform`.
+# Planned: nothing here has been deployed or tested on App Hosting. Qualify it under restricted access first
+# (docs/implementation/02-full-stack/03-production/launch-checklist.md). Keep automatic rollouts off in the console.
+# No secret values belong in this file; secrets are referenced by their Secret Manager name.
+runConfig:
+  minInstances: 0
+  maxInstances: 2
+  concurrency: 80
+  cpu: 1
+  memoryMiB: 1024
+
+env:
+  # Public web configuration is baked into the browser bundle at build time.
+  - variable: NEXT_PUBLIC_FIREBASE_PROJECT_ID
+    value: afhomes-platform
+    availability: [BUILD, RUNTIME]
+  - variable: FIREBASE_PROJECT_ID
+    value: afhomes-platform
+    availability: [RUNTIME]
+  # Restricted mode: every page and API needs a verified sign-in on every hostname. Remove or set to 0 only when
+  # the owner opens access (docs/implementation/02-full-stack/03-production/05-launch.md).
+  - variable: RESTRICTED_ACCESS
+    value: "1"
+    availability: [RUNTIME]
+  # TO CONFIRM before deploying (owner decisions and values from the Firebase Console):
+  #   NEXT_PUBLIC_FIREBASE_API_KEY   web API key of the production web app (public, BUILD)
+  #   FIREBASE_STORAGE_BUCKET        private production bucket name (RUNTIME)
+  #   DATA_CONNECT_SERVICE_ID        production SQL Connect service id (RUNTIME)
+  #   DATA_CONNECT_LOCATION          approved production region (RUNTIME)
+  #   NEXT_PUBLIC_TURNSTILE_SITE_KEY production Turnstile site key (public, BUILD)
+  # Secrets (create in Secret Manager first, then reference by name):
+  #   - variable: TURNSTILE_SECRET_KEY
+  #     secret: turnstile-secret-key
+  #   - variable: VERIFY_QUOTA_SECRET
+  #     secret: verify-quota-secret
+  # Never set the emulator host variables, FIREBASE_STAGING_SERVICE_ACCOUNT_JSON, or any SUPABASE_* value here.

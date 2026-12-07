@@ -108,91 +108,60 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 ## Part B â€” Latest Session Snapshot
 
 <!-- SESSION_SNAPSHOT_START -->
+
 # Latest Session Snapshot
 
 ## 1. Session Metadata
-
-- Saved at: 2026-12-07, about 01:30 on the app clock (Asia/Manila); the shell clock read 05:33, so the time is approximate.
+- Saved at: 2026-12-07 (Asia/Singapore).
 - Repository: `C:/Users/SSD-ORLANDO/Documents/Project/afhomes-platform`.
-- Branch: `develop`. HEAD: `6165617` (`fix: refine seller dialog and password field controls`). Nothing committed this session.
-- Tool and model: Claude Code desktop app. Dos switched between Sonnet 5.5 and Opus 5.5 with `/model`; the model at save time is not verified.
-- Session objective (Dos's requests, in order): restore the session and run localhost with emulators; many UI and behavior refinements (below); then implementation reviews and fixes.
-- Development phase: local development on `develop`; Vercel staging pilot is live from an earlier session. The conversation was compacted once, so earlier detail comes from the summary and the code.
+- Branch and HEAD: `develop` at `63b0ca4` (`perf: slim members list, edit form loads the full record, PERF fixtures script`), verified locally.
+- Session objective: restore context, decide the Firebase launch topology, align project rules and implementation guides, and plan the first release task. Tool: Codex desktop. The exact model per turn was not recorded.
+- Phase: release planning. The local full-stack build is complete per the roadmap. Local verification of the launch candidate and Firebase production work are pending.
 
 ## 2. Current Project State
-
-- Everything below is uncommitted working-tree work (71 modified, 14 untracked). Local dev server and Firebase emulators were started this session as background tasks; their state is not verified now.
-- Work done this session (all uncommitted):
-  - **Camera:** `src/shared/ui/dialog.tsx` (`dimParentDialog`), `src/shared/forms/modern/camera-capture-dialog.tsx` (selfie mirror, flip camera).
-  - **Add IST/OST dialog** (`sales-network-accredited-seller-dialog.tsx`): outside click ignored plus "Discard this form?", default SVD, sponsor placeholder, gray Cancel, existing employee locks name/email, dropdown shows name and position only, "No middle-name" locks the field. `text-field.tsx`: email domain ghost hint.
-  - **Confirm pop-ups:** no double spinner behind them (`period-close-page.tsx`, `reconciliation-page.tsx`).
-  - **Member detail page:** same actions as the table row menu, round icon back button, Deactivate beside Edit, distinct colors, new `gray` Button variant, Head shows "Self (Top level)" for an SVD.
-  - **Colons** after side-by-side labels (`LABEL_COLON` in `detail-list.tsx`).
-  - **Add/Edit Staff** (`staff-dialogs.tsx`): stepped form (Add 5 steps, Edit 4), landline helpers in `staff-landline.ts`.
-  - **My Account** (`my-account-page.tsx`): read-only first, Edit button in the page header, 4-step edit form, Cancel with discard prompt.
-  - **Sellers are not staff** (owner decision 2026-12-06): recorded in `docs/implementation/decision-register.md`; seller-only accounts hidden from Organization (`staff-access-rows.ts`, hides only when every role is a seller role); `scripts/remove-sales-staff.ts` (dry run by default, `--apply` removes; `npm run db:cleanup:sales-staff`). A dry run on the local database found nothing to remove.
-  - **Card level colors:** presets plus custom hex (`tier-levels.ts`, `types.ts`, `schemas.ts`, `catalog-admin.ts`, `tier-codes-page.tsx`, and the places that show the color).
-  - **Settings:** Receipt History tab restored to the full import screen with an empty state (`history-import-page.tsx`); tab order is Products, Card Levels, Payment Plans.
-  - **Customers → Export merged** into Reports → Customers (full data export in the Export menu, `customer-full-export.ts`; old route redirects); server export takes optional `ids`; CSV formula text is neutralized (`spreadsheet.ts`).
-  - **InfoNote** is now a tinted banner with tones; contract page notices are a two-column row and print buttons share one equal-width row (`vip-print-controls.tsx`, `sales-contract-detail-page.tsx`).
-  - **Reservation Agreement PDF** (`vip-print-pdf.ts`): names centered above the PRIMARY CARDHOLDER line (center 143pt; baselines 810 on page 1, 724 on page 2; extra cardholder +288pt); the Finance box above "Verified by" prints the Reservation Fee verifier (center 351pt, baseline 788) from `verifierName` on payments (`views.ts`) via `reservationVerifierName` in `print-data.ts`.
-- Work by another session, seen in the tree: Print Application button on the customer page (`customer-detail-page.tsx`, `customer-detail-panels.tsx`, `vip-print-controls.tsx`), wizard default payment method Cash, Application Form moved to the Review step, `ImagePreview` `self-start`.
+- Verified in the Firebase Console earlier in this session: `afhomes-platform` showed Blaze, and `afhomes-staging` was listed separately. Production resources, access grants, exact cloud settings, costs, and readiness were not checked or changed.
+- The app is one Next.js codebase with Firebase Auth, SQL Connect/PostgreSQL, and private file handling. The manifest specifies Next.js 16.4.5 and Node.js 24. No App Hosting YAML was found in the tracked workspace search. Qualify the exact build under restricted access before launch, with Cloud Run as the approved fallback if App Hosting fails qualification.
+- The Vercel and private Supabase Storage pilot is historical release evidence and is pending approved retirement. The live pilot was not rechecked. Do not treat earlier deployed revisions, QA notes, or the previous snapshot as verification of the current HEAD.
+- No code implementation or production setup was started in this session.
 
 ## 3. Important Decisions
-
-- Owner decisions this session: sellers (SVD, SSM, SM, OST) are not staff; an existing employee who also sells keeps their own staff record and the "Existing Employee" option stays; seller-only accounts are hidden from Organization; Receipt History tab restores the full import screen; Customers → Export moves into Reports → Customers with the full export kept behind `customers.import` and audited as `CUSTOMERS_EXPORTED`; full export ignores the report's date range; My Account matches Edit Staff (First, Middle, Last), starts read-only, and is edited only through Edit.
-- Restrictions: `AGENTS.md` Git and deploy rules apply. No Git writes, deploys or infrastructure changes without an explicit command from Dos. Final reports must say no Git or deploy operations were performed.
-- Assumption (not confirmed): the PDF coordinates were calibrated from screenshots at 109% zoom (about 1.8 px per point).
+- `develop` is the active branch for code and docs. Dos said the old `full-stack` branch was deleted. The working branch was verified, but remote branch deletion was not verified.
+- Final rollout: routine staging and release tests use isolated localhost Firebase Auth, SQL Connect and Storage emulators. Use one production app deployment and one production database in `afhomes-platform`, with private Firebase Storage. The earlier plan for two hosted database servers and two deployments is superseded. Temporary isolated hosted testing requires separate approval if a specific release risk cannot be tested safely locally.
+- Keep production restricted until sign-off, including on the host's default URL. Use approved real sources for imports and no production test records, accounts, or files without explicit approval and verified cleanup. Never automatically import legacy Supabase data.
+- Dos permits opening Firebase Console in their Chrome session. A specific command is required for any Firebase change, schema migration, provisioning, billing change, or deployment. Commit authorizes the necessary staging for the named scope. Push and deploy require separate direct commands, which may be named together. Automatic production rollouts stay off. Follow `AGENTS.md` and browser safeguards.
+- No business behavior changed. Preserve the prior allowance decision: see business rules 08 section 15.3 and the decision register for the contract-start split and no-date behavior.
 
 ## 4. Completed Work
-
-- All items in section 2 are implemented in the working tree. Findings from two implementation reviews were fixed: full export ignoring the date range, seller-only hiding using `every`, narrowed and dry-run cleanup script, export `ids` so the 5,000 cap applies after the filter, CSV formula neutralization.
-- New or changed tests include: `staff-form.test.tsx`, `sales-network-accredited-seller-dialog.test.tsx`, `detail-list.test.tsx`, `report-shell.test.tsx`, `customer-growth-report-page.test.tsx`, `history-import-page.test.tsx`, `tier-codes-page.test.tsx`, `dashboard-presentation.test.ts`, `schemas.test.ts`, `spreadsheet.test.ts`, `vip-print-controls.test.tsx`, `vip-print-pdf.test.ts`, `print-data.test.ts`, `staff-access-rows.test.ts`, `my-account-page.test.tsx`, `customers.test.ts` (export by ids), `sales-network.test.ts` (IST creates no staff record).
-- Verification of the last full run is in section 7.
+- Updated `AGENTS.md` and `CLAUDE.md` to identify `develop` and record Git, deploy, and Chrome authority.
+- Aligned `docs/project.md`, the affected guides in `docs/development/`, and the phase-by-phase guides under `docs/implementation/02-full-stack/`. Added the pilot retirement checklist in `03-production/06-operations.md`. Marked the old hosted staging procedures historical or superseded.
+- Read-only repository checks and documentation review completed. The latest documentation pass checked 175 relative Markdown links (excluding QA records) and passed `git diff --check`, with line-ending warnings in the performance plan and measurement guide. No Git writes or cloud changes.
 
 ## 5. Git Working Tree
-
-- Staged: none (`git diff --cached --stat` empty).
-- Unstaged: 71 modified tracked files (this session unless noted). The five `dataconnect/.dataconnect/schema/main/*.gql` files differ only by line endings and are not part of this work. The customer-page print items listed in section 2 came from another session.
-- Untracked (14): `scripts/remove-sales-staff.ts`, `src/panels/admin/components/report-shell.test.tsx`, `src/panels/admin/dashboard/dashboard-presentation.test.ts`, `src/panels/admin/documents/vip-print-controls.test.tsx`, `src/panels/admin/pages/customer-full-export.ts`, `customer-growth-report-page.test.tsx`, `history-import-page.test.tsx`, `sales-network-accredited-seller-dialog.test.tsx`, `staff-form.test.tsx`, `staff-landline.ts`, `tier-codes-page.test.tsx`, `src/server/api/schemas.test.ts`, `src/shared/components/modern/detail-list.test.tsx`, `src/shared/lib/spreadsheet.test.ts`.
-- Deleted or renamed: none. Unfinished work: none known beyond section 6.
+- Staged changes: none. Untracked files: none. Deleted or renamed files: none.
+- Unstaged: 38 Markdown files from this conversation: `AGENTS.md`, `CLAUDE.md`, `docs/project.md`, and the affected development and full-stack guides. Use `git diff --name-status` for the exact list.
+- `workflow/save-session.md` was already modified before the save and is updated by this command. Its permanent instructions and marker lines are preserved.
+- The sales-network performance work visible as uncommitted at the initial load is now represented in later commits through `63b0ca4`. This session performed no commit or push. Remote/deployment parity was not verified.
 
 ## 6. Pending Tasks
-
-- Dos to check in the browser, and report back:
-  - the Agreement PDF name and verifier placement on pages 1 and 2 (also a Bronze and a Silver agreement, which share the coordinates);
-  - My Account (read-only start, Edit button, steps), Add/Edit Staff, the contract page banners and button row, Card Levels color picker, Reports → Customers full export.
-- Open: `docs/review/implementation-review.md` is rejected by the review report writer ("unrecognized or manually edited"), so review results were given in chat only. It needs a human decision to repair or replace.
-- Open: the two server tests added this session were not run (they write to the local emulator database).
-- Not requested, offered earlier: confirm the shared `gray` Button variant; optionally lock Middle Name, Mobile and Birth Date for existing employees; clear prefilled seller fields when switching back to "New Individual"; add Renew Accreditation to the member header; make all Cancel buttons gray.
-- Open decision for Dos: whether to commit (needs an explicit command).
-- Stale from the original snapshot: authenticated browser checks, 9 open review findings, Turnstile secret rotation.
+1. Identify the release candidate on `develop` and, after the owner commands the task, run the local rehearsal against isolated emulators. Check sign-in, role and record scope, private files, receipts, commissions, reports, denied actions, duplicate requests, and failure recovery. Rehearse schema changes and the approved import workflow. Record pass/fail and cloud-only gaps.
+2. After separate approvals, verify company ownership, domain, region, capacity and cost, and backups. Review the production schema diff and confirm the exact project, instance, database, service and location before migration. Configure Auth, runtime/migration access, and the private bucket. Deploy the tested revision manually under restricted access. Verify host, sign-in, SQL Connect, and allowed and denied file reads.
+3. Reconcile any approved real imports and open access only on a direct command. Once launch passes, inventory Vercel and pilot Supabase dependencies, verify any files approved for retention, and retire the old services only when separately directed.
+- Carry forward as unverified: historical browser gaps around Allowance Review, PDFs, dashboards and logout; Spot Cash Grant templates; QA/run-log and review-report follow-ups; and open security/performance items. Recheck the current records before treating any of them as open or closed. Do not enter real contract start dates into the pilot by default.
 
 ## 7. Verification State
-
-- Typecheck: `npx tsc --noEmit` clean at the last run.
-- Lint: ESLint clean on all changed files at the last run.
-- Architecture: `node scripts/check-architecture.mjs` passed (886 files).
-- Tests: `npx vitest run src/shared src/modules src/panels/admin` and the schema test passed except 3 known failures, all from the old top-level navigation order of `vip-products`: `src/panels/admin/navigation.test.ts` (2) and `src/panels/admin/components/admin-nav-match.test.ts` (1). The diff to `navigation.ts` touches only tab lists, so these are not caused by this work.
-- Build (`npm run build`): not performed.
-- Server tests against the emulator: not performed.
-- Browser QA: not performed by Claude for the final state. Dos views in their own Chrome at `localhost:3000`. The built-in browser could not screenshot a local PDF.
-- Cleanup script: dry run only, found nothing.
+- Local test suite, emulator tests, typecheck, lint, and production build for `63b0ca4`: not performed in this session. Historical test runs do not establish release readiness.
+- Browser: read-only Firebase Console inspection verified Blaze earlier in this session. Application browser QA, hosted smoke checks, schema validation, private Storage checks, production import, and recovery drill: not performed.
+- Known limits: no release candidate sign-off, no current production readiness evidence. The last document review found only the line-ending warnings described above.
 
 ## 8. Next Session Instructions
-
-- First action: run `/load`, then ask Dos what they saw in the browser, starting with the Agreement PDF placement.
-- Files to inspect: `src/panels/admin/documents/vip-print-pdf.ts` (coordinates around `fillReservation`), `src/panels/admin/pages/my-account-page.tsx`, `src/panels/admin/pages/staff-dialogs.tsx`, `src/panels/admin/pages/customer-growth-report-page.tsx`.
-- Approvals needed: any Git write, deploy or database change (including `npm run db:cleanup:sales-staff -- --apply`) needs Dos's explicit command.
-- Warnings: the working tree holds a lot of uncommitted work from several tasks; do not reset or clean. The 3 navigation-order test failures are old. Do not run the emulator-writing server tests without saying so.
+- Run `/load`, then confirm the release scope and start Phase 1 only after authorization. Preserve local documentation edits and distinguish them from the release commit.
+- Start with `docs/implementation/02-full-stack/README.md`, `02-staging/05-rehearsal.md` and `03-production/README.md` within that directory. Use `docs/development/testing.md` for isolated emulator setup, and `AGENTS.md` for authorization.
+- Keep any live credentials out of local emulator settings and logs. Every Git write, schema migration, infrastructure change, deploy, import, opening of access, or legacy service retirement needs the applicable direct command.
 
 ## 9. Execution Recommendation
+- Phase: identify the candidate and run the local release rehearsal.
+- Recommended next mode: normal execution for authorized local testing. Plan higher-risk migrations, access changes and recovery before execution.
+- Recommended model and effort: an available standard coding model at medium effort for the local rehearsal. Raise effort only for difficult release debugging or critical access/data changes. Current runtime effort is not verified.
+- Ultracode: keep off by default. Use the roadmap and targeted release checks before broad investigation.
 
-- Phase: local UI refinement and review follow-ups.
-- Recommended next mode: normal edit mode, with a plan for anything touching data or permissions.
-- Recommended model: Sonnet 5.5 for UI and PDF placement tweaks; Opus 5.5 only for permission, money or data-model changes.
-- Effort: medium (high for server or permission work).
-- Ultracode: off.
-- Token optimization: read only the files named above; run targeted tests first.
-- Reason: remaining items are small visual checks and fixes.
 <!-- SESSION_SNAPSHOT_END -->

@@ -29,9 +29,9 @@ This guide defines the single Next.js backend, REST `/api/v1`, Firebase Auth, ce
 | Persistence abstraction | Typed repository contracts |
 | Repository integration | Typed SQL Connect operations via the Firebase Admin SDK |
 | Local database | SQL Connect Emulator with its integrated local database |
-| Cloud database | Separate staging and production Cloud SQL for PostgreSQL instances |
+| Cloud database | One production Cloud SQL for PostgreSQL instance, with routine testing on local emulators |
 | Hosting | Vercel demo, then verified Firebase App Hosting or Cloud Run |
-| Deployment | Owner-approved release on the host verified in staging |
+| Deployment | Owner-approved release after local tests and restricted hosted checks |
 | Transport security | HTTPS |
 | Audit | Centralized, protected business audit history |
 
@@ -628,7 +628,7 @@ Use the [implementation phase mapping](implementation.md) and [Full-stack enviro
 11. Module permissions and record visibility remain separate.
 12. No client-trusted role escalation.
 13. Use the SQL Connect Emulator for local database integration.
-14. Cloud SQL for PostgreSQL backs SQL Connect in separate staging and production projects.
+14. Use the SQL Connect Emulator for local release testing and one Cloud SQL for PostgreSQL database in `afhomes-platform` for production.
 15. Privileged Firebase Admin SDK calls and SQL Connect operations stay server-only.
 16. Direct clients use approved API endpoints for protected business records.
 17. No production credentials in client code.

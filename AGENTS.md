@@ -10,6 +10,10 @@
 
 The project owner controls Git staging, commits, pushes, merges, branch changes, and deployments. By default, AI agents must not perform these actions. When the project owner directly commands a specific action, that command authorizes the agent to perform only the named action and its necessary steps. Wait for an explicit command before each separate action. Do not infer authorization from task completion, a prior command, a plan, or a general request to prepare or review work.
 
+- A direct command to commit authorizes the necessary Git staging for that commit, within the requested scope. Push and deploy each need their own explicit instruction. If the owner names several actions together, perform only those named actions, in order. Keep automatic production rollouts disabled.
+- The owner authorizes use of their Google Chrome session to open the Firebase Console and inspect the `afhomes-platform` project. Use that session for Firebase schema, private Storage, hosting, or deployment changes when the owner explicitly commands the specific change. Browser access alone does not authorize provisioning, billing changes, migrations, access changes, deletion, or deployment. Follow browser and platform safeguards and hand off any step that requires owner interaction.
+- Use localhost Firebase emulators for routine staging and release tests. The launch target is one production app deployment and one production database in `afhomes-platform`. Use restricted production access for final hosted checks. Production test records require explicit approval. A temporary hosted test environment needs separate approval if local testing cannot cover a release risk.
+
 Without an explicit project-owner command, AI agents must not run:
 
 ```bash
@@ -57,7 +61,7 @@ An earlier unexplained commit/push on `develop` reinforced this policy. Never tr
 
 ## 1. Project Identity and Repository Verification
 
-- Official name: **AFHomes Platform**. Company-facing UI spelling: **AFhomes**. Repository: `afhomes-platform`. Active development branch: `full-stack`. Reported remote: `https://github.com/orlando-afhomes/afhomes-platform.git` (verify, do not assume).
+- Official name: **AFHomes Platform**. Company-facing UI spelling: **AFhomes**. Repository: `afhomes-platform`. Active branch for code and documentation changes: `develop`. Reported remote: `https://github.com/orlando-afhomes/afhomes-platform.git` (verify, do not assume).
 - This is a new standalone application. Do not confuse it with the older Supabase-based AFHomes app, `ClaudAfhomes/AFhomes-ecofarm-v2`, the earlier MongoDB conversion experiment, or the older `claud/develop`, `claud/clean-develop`, `orly/develop` branches. Do not use an older repository as an implementation source without explicit owner authorization.
 - Do not introduce V1/V2/V3/2.0 into application branding or canonical business-rule titles. Technical API versioning such as `/api/v1` is allowed.
 - Before authorized file changes, verify `pwd`, `git branch --show-current`, `git status --short`. If the directory or branch is unexpected, STOP and report.
@@ -73,7 +77,7 @@ Read the relevant documents before implementation; do not load all of them by de
 - Master context: `docs/project.md`.
 - Business rules `docs/business-rules/`: `01-roles`, `02-network`, `03-accreditation`, `04-customers`, `05-products`, `06-issuance`, `07-payments`, `08-commissions`, `09-membership`, `10-redemption`, `11-reports`, `12-audit`, `13-performance`, `14-igp`.
 - Development specs `docs/development/`: `README`, `architecture`, `frontend`, `database`, `backend`, `security`, `testing`, `implementation`, `deployment`, `permission-matrix`.
-- Feature roadmap [docs/implementation/](docs/implementation/README.md) (FP1 to FP16 and `decision-register.md`). Use the [Full-stack implementation roadmap](docs/implementation/02-full-stack/README.md) for the Localhost → Staging → Production sequence. These planning records do not authorize work.
+- Feature roadmap [docs/implementation/](docs/implementation/README.md) (FP1 to FP16 and `decision-register.md`). Use the [Full-stack implementation roadmap](docs/implementation/02-full-stack/README.md) for local testing, restricted hosted checks, and production release. These planning records do not authorize work.
 
 Precedence: (1) latest verified explicit project-owner instructions, (2) canonical business-rule documents, (3) approved architecture/development specifications, (4) master project context, (5) verified historical material. The Git policy above overrides all of these as an agent-operation restriction.
 
@@ -97,11 +101,11 @@ Single Next.js application: **Panel-Based + Feature-Based Modular Monolith**. Ve
 | Frontend async state | TanStack Query |
 | Tests | Vitest + Testing Library |
 | REST API | `/api/v1` via Next.js Route Handlers, exercised locally and on Vercel staging |
-| Authentication | Firebase Auth, verified by the Next.js server, using the local emulator or the hosted staging project |
+| Authentication | Firebase Auth, verified by the Next.js server, using local emulators or the production project |
 | Authorization | Centralized RBAC plus record-level restrictions |
-| Database | Firebase SQL Connect with PostgreSQL. SQL Connect Emulator locally, separate Cloud SQL for PostgreSQL instances for staging and production. |
+| Database | Firebase SQL Connect with PostgreSQL. SQL Connect Emulator for local testing, Cloud SQL for PostgreSQL for production. |
 | File storage | Firebase Storage Emulator locally, private Cloud Storage for Firebase in production |
-| Hosting | Vercel for the staging pilot. Firebase App Hosting for production if the separate rehearsal verifies it, with Cloud Run as the fallback in the same Google project. |
+| Hosting | Local Next.js for routine testing. Firebase App Hosting for production if restricted launch checks pass, with Cloud Run as the fallback. The Vercel pilot is scheduled for retirement after an approved cutover. |
 
 Do not introduce a separate Express or NestJS backend, microservices, separate frontend/backend repositories, Kubernetes, Turborepo, or unnecessary distributed infrastructure.
 
@@ -115,7 +119,7 @@ Panels: Public (website, public accreditation verification, login entry; there i
 
 Frontend-first development is approved. The local full-stack build is committed; staging, production, migrations, infrastructure and deployment require separate explicit authorization.
 
-The `full-stack` branch uses the local emulator database through `/api/v1`. Do not add browser-memory mock records or mock login to the application.
+Local development on `develop` uses the emulator database through `/api/v1`. Do not add browser-memory mock records or mock login to the application.
 
 Backend (built locally; hosted environments when authorized): thin Route Handlers, centralized domain services, typed contracts, Zod validation, centralized authorization with record-level filtering, and server-only SQL Connect repositories using the Firebase Admin SDK. Use safe structured errors, duplicate-request protection, concurrency control, and audit logging for sensitive operations. Frontend navigation restrictions never substitute for server authorization. Critical multi-record operations and their audit events use a verified database transaction. Rehearse approved imports before production. Never run unauthorized database resets or migrations or auto-migrate records from the previous Supabase system. Synthetic mock data is not production data.
 

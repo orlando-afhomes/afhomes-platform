@@ -100,7 +100,7 @@ Also acknowledge colocated tests where appropriate. Define conventions for test 
 
 ### Environment A — Frozen Prototype Mock Testing (historical)
 
-Use the frozen `prototype` branch's in-memory synthetic records and full-browser-refresh reset. The active full-stack branch does not use this mode.
+Use the frozen `prototype` branch's in-memory synthetic records and full-browser-refresh reset. The active `develop` branch does not use this mode.
 
 ### Environment B — Firebase Emulators on Localhost
 
@@ -128,7 +128,7 @@ The emulator suites run against a separate, disposable emulator instance on its 
 
 ### 9.2 Hosted PostgreSQL
 
-Staging and production must use separate Firebase projects, service identities, and Cloud SQL instances.
+Routine release testing uses the local Firebase emulators, isolated from the `afhomes-platform` production deployment and database. Verify local tests cannot reach production. Use restricted production for approved hosted checks and a separately approved isolated hosted test environment if necessary.
 
 ### 9.3 Production protection
 
@@ -186,7 +186,7 @@ Examples: Submitted Payment versus Verified Payment; Pending Commission versus P
 
 ## 14. Frozen Prototype Testing (historical)
 
-The browser-memory mock layer was removed from the full-stack branch in F9. Keep these checks only for the frozen `prototype` branch.
+The browser-memory mock layer was removed in F9. Keep these checks only for the frozen `prototype` branch.
 
 ### 14.1 In-memory seed
 
@@ -194,7 +194,7 @@ Verify: one canonical seed source; correct synthetic relationships; no direct mu
 
 ### 14.2 Browser refresh
 
-Verify that a full browser refresh restores the original prototype seed. The full-stack branch persists records in the SQL Connect Emulator.
+Verify that a full browser refresh restores the original prototype seed. Local development on `develop` persists records in the SQL Connect Emulator.
 
 ### 14.3 Development identities
 
@@ -623,7 +623,7 @@ Rehearse reviewed SQL Connect schema changes, connector compatibility, backup cr
 
 ### 39.1 Staging rehearsal
 
-Rehearse approved imports and recovery against a separate hosted test project before production cutover.
+Rehearse approved imports locally. Verify cloud recovery in isolation with owner approval before production cutover.
 
 ### 39.2 Synthetic data protection
 

@@ -2,7 +2,7 @@
 
 > Authoritative development documentation index and governance guide for the AFHomes Platform.
 > Read `docs/project.md` for project context and `docs/development/architecture.md` for system architecture.
-> The full-stack app uses local Firebase emulators through `/api/v1`. Browser-memory mocks were removed in F9. Use the [separate test emulators](testing.md#91-local-emulators) for automated integration tests. All 20 recorded findings passed on Vercel staging. See the [full-stack roadmap](../implementation/02-full-stack/README.md) for the pending Firebase hosting rehearsal and production launch.
+> The full-stack app uses local Firebase emulators through `/api/v1`. Browser-memory mocks were removed in F9. Use the [separate test emulators](testing.md#91-local-emulators) for automated integration tests. All 20 recorded findings passed on Vercel staging. See the [full-stack roadmap](../implementation/02-full-stack/README.md) for local release testing, restricted Firebase checks and production launch.
 
 ---
 
@@ -362,7 +362,7 @@ Read the [localhost database guide](../implementation/02-full-stack/01-localhost
 
 ### Example E — Preparing a production release
 
-Read the [staging sign-off guide](../implementation/02-full-stack/02-staging/05-rehearsal.md), [production sequence](../implementation/02-full-stack/03-production/README.md), and [deployment.md](deployment.md). Deployment requires explicit authorization.
+Read the [release sign-off guide](../implementation/02-full-stack/02-staging/05-rehearsal.md), [production sequence](../implementation/02-full-stack/03-production/README.md), and [deployment.md](deployment.md). Deployment requires explicit authorization.
 
 Do not run deployment procedures merely because an example exists in README.
 

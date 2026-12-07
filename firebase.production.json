@@ -1,0 +1,8 @@
+{
+  "dataconnect": {
+    "source": "dataconnect-production"
+  },
+  "storage": {
+    "rules": "storage.rules"
+  }
+}

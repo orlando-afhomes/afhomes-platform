@@ -7,8 +7,7 @@
 | Environment | Application | Identity, database, and files |
 | --- | --- | --- |
 | Local full stack | Same Next.js app and `/api/v1` | Firebase Auth, SQL Connect, and Storage emulators using a dedicated demo project ID |
-| Staging | Connected pilot and production-like rehearsal on the approved Google host | Separate Firebase test project. SQL Connect Spark trial first, approved Blaze services later if needed. Private sample files only. |
-| Production | Firebase App Hosting if verified in staging, otherwise Cloud Run in the same Google project | Company-owned Blaze project. Firebase Auth, SQL Connect/Cloud SQL for PostgreSQL, private Cloud Storage for Firebase. |
+| Production | One Firebase App Hosting deployment if restricted launch checks pass, otherwise the verified Cloud Run setup | One SQL Connect and Cloud SQL for PostgreSQL database in `afhomes-platform`, with production sign-in and private Firebase Storage. |
 
 The site and REST API remain one Next.js runtime. The browser may sign in through Firebase Auth. App permissions and protected record access go through the AFHomes server. The runtime uses a dedicated service identity to access SQL Connect and private files. Firebase Console and Google Cloud Console can display the same project. Firebase is the routine dashboard when using App Hosting. Google Cloud Console provides detailed database, recovery, logs, and infrastructure controls.
 
@@ -17,21 +16,22 @@ The site and REST API remain one Next.js runtime. The browser may sign in throug
 ## 2. Hosting and runtime qualification
 
 1. Compare the lockfile's Next.js version and the proposed Node.js runtime with the current [App Hosting support schedule](https://firebase.google.com/docs/app-hosting/frameworks-tooling). Use a reproducible build from the existing package scripts and lockfile.
-2. Verify the exact build on Firebase App Hosting in staging. Exercise routing, server rendering, `/api/v1`, sessions, SQL Connect, private files, static assets, health, and safe errors. Static export cannot serve the full application.
+2. Test on the local emulators first, then verify the exact approved build on Firebase App Hosting under restricted production access. Exercise routing, server rendering, `/api/v1`, sessions, SQL Connect, private files, static assets, health, and safe errors. Static export cannot serve the full application.
 3. If App Hosting fails the compatibility check, document the failure and rehearse the same build on Cloud Run. Verify supported runtime packaging, required assets, its assigned listening port, startup and graceful shutdown, health, and correct runtime identity.
-4. Compare the approved region, provider quotas, CPU/memory, concurrency, connection behavior, image handling, request duration, and file sizes against measured staging usage. SQL Connect and its Cloud SQL instance need a compatible shared location. Choose the approved capacity and cost settings before production provisioning.
+4. Compare the approved region, provider quotas, CPU/memory, concurrency, connection behavior, image handling, request duration, and file sizes against local workload tests and any approved hosted measurements. SQL Connect and its Cloud SQL instance need a compatible shared location. Choose the approved capacity and cost settings before production provisioning.
 
 [App Hosting setup](https://firebase.google.com/docs/app-hosting/get-started) · [Next.js on Cloud Run](https://docs.cloud.google.com/run/docs/quickstarts/frameworks/deploy-nextjs-service) · [SQL Connect locations](https://firebase.google.com/docs/sql-connect/manage-services-and-databases)
 
 ## 3. Domain, HTTPS, and trust boundaries
 
-Verify domain ownership, correct DNS, HTTPS and certificate renewal for the selected host. Use separate staging and production hostnames and the approved Firebase Auth domain and origin settings. The Admin and public panels share the app with separate route and permission boundaries.
+Verify domain ownership, correct DNS, HTTPS and certificate renewal for the selected host. Use the approved production hostname, Firebase Auth domain, and origin settings. Verify pre-launch access controls on both the custom and default hostnames. The Admin and public panels share the app with separate route and permission boundaries.
 
-Configure platform networking and ingress so staging is limited to approved testers. Use trusted forwarding information, request-size and timeout behavior verified on the selected host, response security headers, and approved request limits. Prevent caching of authenticated or private responses by shared intermediaries. Keep APIs and database operations that require privileges behind application checks. Review direct access to protected routes and file URLs.
+Restrict the production deployment to approved testers and operators before launch. Use trusted forwarding information, request-size and timeout behavior verified on the selected host, response security headers, and approved request limits. Prevent caching of authenticated or private responses by shared intermediaries. Keep APIs and database operations that require privileges behind application checks. Review direct access to protected routes and file URLs.
 
 ## 4. Deployment configuration and server credentials
 
-- Separate emulator, staging, and production project IDs, SQL Connect service IDs, regions, Auth settings, storage buckets, domain settings, feature flags, and runtime identities. Fail safely on a missing or mismatched configuration.
+- Use one repository on `develop`, local emulator settings, and a separate production runtime configuration for `afhomes-platform`. Set `DATA_CONNECT_SERVICE_ID` and `DATA_CONNECT_LOCATION` explicitly in production. Keep production Auth, bucket, secrets, and runtime credentials out of local testing. Fail safely on missing or mismatched configuration. The browser Firebase API key identifies the sign-in project and does not select a SQL Connect service.
+- Use separate runtime and migration permissions. Verify local testing cannot reach production. Provision a temporary isolated hosted test environment only with owner approval for a release risk local testing cannot cover.
 - Use the approved runtime service identity and Secret Manager for required hosted secrets. Public Firebase client configuration is different from privileged service credentials. Keep private values out of source control, build artifacts, frontend configuration, and logs.
 - Verify Firebase Auth sessions and authorization on the deployed host, including cookie behavior, expiry, revocation, disabled accounts, role changes, and direct API calls. Instance restarts and scaling must preserve these checks.
 - Production will use the approved service boundaries for Redemption, Services, and any separately authorized modules. Direct API calls must enforce the same restrictions as the UI.
@@ -62,19 +62,19 @@ Run `npm run check:help-center` against the target environment before release. I
 
 ## 5. Schema releases, imports, and storage
 
-Deploy reviewed SQL Connect schema and connector revisions. Check constraints, index changes, and application/schema compatibility with staged records before applying a production change. Keep schema and business-data changes explicit and independently authorized. App deployment must not trigger a destructive migration.
+Rehearse reviewed SQL Connect schema and connector changes on localhost first. After approval, check the production schema diff, backups, and compatibility with the running app, then apply the same reviewed change and deploy the same Git revision to production. Keep schema and business-data changes independently authorized. Disable automatic production rollouts. App deployment must not trigger a destructive migration.
 
 Use approved import paths only. Rehearse validation, duplicate handling, rejection reporting, reconciliation, source-write handling, and cutover. Keep historical identifiers, relationships, and approved totals. Promote the reviewed schema and release artifact across environments. Load production business records only from approved source inputs and preserve the earlier Supabase system outside the automatic rollout path.
 
-Use private Cloud Storage for Firebase for production files with authorized upload/download, type and size checks, metadata, object retention and recovery, and restricted access. Keep file references in PostgreSQL and durable files out of application instance storage. Use the Storage Emulator locally. An approved private Supabase bucket may serve synthetic demo files before Blaze if necessary, and the paid staging rehearsal must verify Firebase Storage before release.
+Use private Cloud Storage for Firebase for production files with authorized upload/download, type and size checks, metadata, object retention and recovery, and restricted access. Keep file references in PostgreSQL and durable files out of application instance storage. Use the Storage Emulator locally. Verify private Firebase Storage during restricted production checks. Inventory the pilot files, migrate only approved files that must be kept, verify readability and record links, then retire Vercel and the pilot Supabase Storage only on the owner's direct command.
 
-[Database guide](database.md) · [Staging import rehearsal](../implementation/02-full-stack/02-staging/05-rehearsal.md) · [Firebase Storage billing](https://firebase.google.com/docs/storage/faqs-storage-changes-announced-sept-2024)
+[Database guide](database.md) · [Release and import rehearsal](../implementation/02-full-stack/02-staging/05-rehearsal.md) · [Firebase Storage billing](https://firebase.google.com/docs/storage/faqs-storage-changes-announced-sept-2024)
 
 ## 6. Release and operations
 
 1. Record the owner-approved scope, source revision, build logs, schema and connector versions, environment, rollback target, and approval trail. Preview and staging deployments must stay isolated from production. CI may run checks in an authorized setup. Release automation may not bypass the owner's production approval.
-2. Finish the full staging walkthrough and approved import reconciliation before opening production. Confirm security, business accuracy, backups, restore evidence, health and readiness, HTTPS, authorized configuration, and the correct audit and log destinations.
-3. Let the owner publish the approved revision. Confirm the intended domain, public route availability, allowed and denied access, reporting reads, authorized file access, and no credential exposure. Use staging for destructive or financial smoke tests.
+2. Finish local release testing, restricted hosted checks, and approved import reconciliation before opening production. Confirm security, business accuracy, backups, restore evidence, health and readiness, HTTPS, authorized configuration, and the correct audit and log destinations.
+3. Let the owner publish the approved revision. Confirm the intended domain, public route availability, allowed and denied access, reporting reads, authorized file access, and no credential exposure. Use local emulators for business write tests and separate owner approval for any restricted production test.
 4. Monitor availability, startup and health, request latency, errors, sign-in failures, CPU/memory and instance load, SQL Connect and Cloud SQL performance, storage, failed tasks, and backup health. Store service logs with limited access and avoid logging secrets and private documents. AFHomes business audit history supplements platform diagnostics.
 5. Assign release, access, billing, backup, and incident owners. Review actual hosted spend, including app hosting, Cloud SQL, SQL Connect activity, file storage and transfer, build artifacts, logs, backups, and domain charges. Set budget alerts. Approve scaling and recovery expectations based on real measurements, not guessed capacity.
 6. Schedule jobs only if approved. Document the execution identity, timing, retry behavior, monitoring, and duplicate protection. A restart or retry must not repeat a financial effect or activate deferred services.
@@ -85,13 +85,13 @@ Use private Cloud Storage for Firebase for production files with authorized uplo
 
 Maintain a previous compatible app release and the configuration needed to restore service. An app rollback does not undo a schema change or a committed transaction. Check compatibility and recent writes before switching versions. If database recovery is required, restore to an isolated destination, verify counts, balances, official identifiers, history, file references, and app compatibility, then obtain owner approval before cutover.
 
-Protect Cloud SQL backups, private file recovery, configuration, keys, and build artifacts separately. Define recovery objectives, approved retention, restoration authority, and test frequency with the owner. Rehearse restoring both the data and the app in staging before release. On a failed deploy, compromised credential, connectivity issue, or data incident, contain the impact, preserve safe diagnostic evidence, escalate, and reopen only after checks pass. Review dependency and runtime updates in staging.
+Protect Cloud SQL backups, private file recovery, configuration, keys, and build artifacts separately. Define recovery objectives, approved retention, restoration authority, and test frequency with the owner. Rehearse data and app recovery in isolation before release. Use a temporary hosted environment if needed and approved. On a failed deploy, compromised credential, connectivity issue, or data incident, contain the impact, preserve safe diagnostic evidence, escalate, and reopen only after checks pass. Review dependency and runtime updates locally and run approved hosted checks when needed.
 
 [Cloud SQL backups](https://docs.cloud.google.com/sql/docs/postgres/backup-recovery/backups) · [Production recovery guide](../implementation/02-full-stack/03-production/06-operations.md) · [Cloud Billing budgets](https://docs.cloud.google.com/billing/docs/how-to/budgets)
 
 ## 8. Exit criteria and outstanding decisions
 
-Use the [staging sign-off checklist](../implementation/02-full-stack/02-staging/05-rehearsal.md) and the [production index](../implementation/02-full-stack/03-production/README.md). Business modules go live together after sign-off. Keep the domain, final approved location, measured sizing, recurring cost, alert ownership, backup settings, and recovery objectives pending until the responsible people approve them. App Hosting, Cloud Run, cloud provisioning, backup restoration, and deployment remain unverified until tested.
+Use the [release sign-off checklist](../implementation/02-full-stack/02-staging/05-rehearsal.md) and the [production index](../implementation/02-full-stack/03-production/README.md). Business modules go live together after sign-off. Keep the domain, final approved location, measured sizing, recurring cost, alert ownership, backup settings, and recovery objectives pending until the responsible people approve them. App Hosting, Cloud Run, cloud provisioning, backup restoration, and deployment remain unverified until tested.
 
 ---
 

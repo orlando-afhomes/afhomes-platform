@@ -180,21 +180,21 @@ After group 8, follow [guide 06](01-localhost/06-verification.md) and add:
 3. Verify every unbounded list is paged and every list that must be complete uses `listAll`.
 4. Record a one-page evidence table per group: revision, commands, results, open items.
 
-## 7. Staging plan ([staging guides](02-staging/README.md))
+## 7. Release rehearsal ([current guide](02-staging/05-rehearsal.md))
 
-Needs owner approval for project setup, trial provisioning, billing and deployment. Use synthetic data only.
+Routine release testing runs locally on Firebase emulators. The existing Vercel and Supabase pilot remains historical evidence until its approved retirement.
 
-1. **[Staging v1.0](02-staging/v1.0/README.md).** Run Next.js locally against staging Firebase Auth and SQL Connect with sample data. Verify role scope, the version guard under concurrent requests, transaction rollback, paging, unique-index retries, and duplicate-request handling. After owner approval, verify the hosted Vercel pilot on an eligible plan and private Supabase Storage with sample files. Record the results and obtain owner sign-off.
-2. **[Staging v2.0](02-staging/v2.0/README.md).** After v1.0 sign-off and billing and deployment approval, rehearse Firebase App Hosting with private Firebase Storage, with Cloud Run as the fallback. Verify the full workflows, sample imports, recovery, and rollback before staging sign-off. Region, domain, sizing, and cost require owner decisions.
+1. **[Historical Vercel pilot](02-staging/v1.0/README.md).** Retain its hosted test evidence and use the [pilot retirement checklist](03-production/06-operations.md#retire-the-vercel-and-supabase-pilot) for cutover.
+2. **[Current rehearsal](02-staging/05-rehearsal.md).** Verify the release and approved imports locally, then check hosting and private Firebase Storage on restricted production after approval. Use a temporary isolated hosted test environment only if approved for a specific risk.
 
 ## 8. Production plan ([production guides](03-production/README.md))
 
 Needs owner approval for provisioning, billing, import execution and launch.
 
-1. Company-owned production Firebase project, Blaze billing with budget alerts, separate secrets and identities.
-2. Reviewed schema deployed through the same migration path rehearsed in staging; backups and point-in-time recovery on.
+1. Existing company-owned `afhomes-platform` Blaze project with budget alerts, one production Cloud SQL server and SQL Connect service, and separate runtime and migration permissions.
+2. Reviewed schema deployed through the same schema and connector change checked locally; backups and point-in-time recovery on.
 3. Approved staff accounts created by the owner; server credentials held only by the hosting service.
-4. Approved imports with totals, checks and a recovery plan; rehearsed in staging first. Never migrate records from the earlier Supabase system automatically.
+4. Approved imports with totals, checks and a recovery plan; rehearsed locally first. Never migrate records from the earlier Supabase system automatically.
 5. One launch of all approved modules from the same checked build. Redemption, Services and the Customer Portal stay behind their own approvals.
 6. Monitoring, backup restore drill and a short operations guide for the people who will maintain it.
 
@@ -203,13 +203,13 @@ Needs owner approval for provisioning, billing, import execution and launch.
 | Decision | Blocks | Recommended by |
 | --- | --- | --- |
 | Non-Standard monthly payments: 1 to 36 or 1 to 12 | Group 4 Non-Standard | Settle before group 4 |
-| Session length for production | Staging auth | Settle before staging |
-| MFA policy for privileged roles | Group 1, staging | Settle before group 1 |
+| Session length for production | Production sign-in | Confirm before production access setup |
+| MFA policy for privileged roles | Group 1 and production access | Confirm before production access setup |
 | Password-recovery provider and CAPTCHA provider | Group 1 | Settle before group 1 |
 | Who may read the collections report (Administrator today cannot) | Group 8 | Confirm with doc 11 |
 | Commission rate setup and allowance questions G3, G4, G5 | Groups 4 and 6 | Settle before group 6 |
 | Legal confirmation of the clawback addendum | Real payouts | Before production |
-| Production region, domain, sizing, cost, recovery settings | Staging hosting, production | Before staging step 6 |
+| Production region, domain, sizing, cost, recovery settings | Production provisioning and launch | Before the affected production step |
 | Retention schedule and public privacy policy wording | Production | Legal and DPO review |
 | Whether Administrator may approve receipts they entered (already decided: yes, flagged) | None | Done |
 
@@ -227,7 +227,7 @@ Needs owner approval for provisioning, billing, import execution and launch.
 | Group 7 | Work | Opus 5.5, high | 3 |
 | Group 8 | Work | Sonnet 5.5, high | 2 |
 | Local verification | Work | Sonnet 5.5, medium | 1 |
-| Staging | Provisioning, billing, deployment | Sonnet 5.5, high | 3 |
+| Restricted Firebase launch checks | Production provisioning, billing, deployment | Sonnet 5.5, high | 3 |
 | Production | Provisioning, billing, imports, launch | Opus 5.5, high | 3 |
 
 The session counts are estimates. A group may split further when its rules turn out larger than expected. Stop and report when scope or risk grows, as in Step C. Ultracode stays off unless the owner opts in.

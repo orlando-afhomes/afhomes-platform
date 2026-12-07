@@ -35,7 +35,7 @@ This document is the authoritative technical architecture for the AFHomes Platfo
 | Authentication | Firebase Auth with server-verified sessions |
 | Authorization | Centralized RBAC and record-level policies |
 | Demo hosting | Vercel, after owner approval and plan eligibility review |
-| Production hosting | Firebase App Hosting if verified in staging, Cloud Run as fallback |
+| Production hosting | Firebase App Hosting after restricted launch checks, Cloud Run as fallback |
 | Transport | Managed HTTPS |
 | Database hosting | Isolated staging and production Cloud SQL for PostgreSQL |
 | Testing | Manual-first frontend development; automated before production |
@@ -51,7 +51,7 @@ This document is the authoritative technical architecture for the AFHomes Platfo
 - **Historical snapshot (HEAD 0512a31, 2026-11-12):** frontend prototype on typed in-memory mock data (Next.js, mock repositories, mock sign-in, Vitest tests); no API, database or deployment. This snapshot is superseded by the local full-stack build (F9).
 - **Current local build:** Next.js with `/api/v1`, server services, Firebase Auth/Data Connect/Storage emulators and PostgreSQL through SQL Connect.
 - **Approved target architecture:** as above.
-- **Hosted status:** Vercel staging has been tested. The Firebase hosting rehearsal and production launch require separate explicit authorization.
+- **Hosted status:** Vercel staging has been tested. Restricted Firebase launch checks and opening production each require explicit authorization.
 
 Do not present unimplemented components as deployed.
 
@@ -186,7 +186,7 @@ Next.js App Router, React, TypeScript, shadcn/ui on Base UI, Tailwind CSS 4, nam
 
 ## 12. Repository Adapters and Local Data
 
-HTTP repositories under `src/data/http/` implement the contracts and call `/api/v1`; the server persists through the SQL Connect Emulator. The browser-memory mock store was removed in F9. Keep contracts stable and isolate permission-sensitive caches. Do not add browser-memory business records to the full-stack branch.
+HTTP repositories under `src/data/http/` implement the contracts and call `/api/v1`; the server persists through the SQL Connect Emulator. The browser-memory mock store was removed in F9. Keep contracts stable and isolate permission-sensitive caches. Do not add browser-memory business records to `develop`.
 
 ---
 
@@ -358,7 +358,7 @@ Align with `docs/development/implementation.md` Phases 0–8. Phases are plannin
 - Customer/Public website scope → distinguish target capability from current phase; do not permanently exclude approved public website/CMS.
 - Firebase Auth compatibility → verify sessions and app permission checks on the chosen runtime.
 - VD vs SVD terminology → use SVD per authoritative Sales Network docs.
-- Current implementation status → the local full-stack build and Vercel staging pilot are in place. See the [full-stack roadmap](../implementation/02-full-stack/README.md) for the Firebase hosting rehearsal and production launch.
+- Current implementation status → the local full-stack build and Vercel staging pilot are in place. See the [full-stack roadmap](../implementation/02-full-stack/README.md) for local release testing and restricted Firebase launch checks.
 
 ---
 

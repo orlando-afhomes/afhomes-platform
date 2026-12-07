@@ -128,13 +128,13 @@ Use synthetic records and a documented local seed or state procedure. Restrict e
 
 ## 12. Hosted SQL Connect and Cloud SQL
 
-Staging uses the owner-approved SQL Connect Spark trial, then approved paid services as needed for full rehearsal. Production uses a separate company-owned Blaze project. Review service identity, location, database capacity, configuration limits, costs, backups, and monitoring before provisioning.
+The SQL Connect Spark trial was for the original pilot. Use the SQL Connect Emulator for routine testing and one Cloud SQL server in the existing `afhomes-platform` Blaze project for production. Review service identity, location, capacity, costs, backups, and monitoring before provisioning.
 
 ---
 
 ## 13. Development, Staging and Production Isolation
 
-Use separate projects and database instances for staging and production, with distinct server identities and secrets. Keep the sample-data demo and local emulator separate from both.
+Keep the local emulators and sample data separate from production credentials and data. Use distinct production runtime and migration permissions. Verify local testing cannot reach production. Any temporary hosted test environment needs owner approval.
 
 ---
 
@@ -412,7 +412,7 @@ Keep the development guides and [Full-stack roadmap](../implementation/02-full-s
 - [ ] Local mutations and hosted concurrency verified.
 
 ### Hosted SQL Connect
-- [ ] Separate staging and production services.
+- [ ] Local emulators isolated from the production service and credentials.
 - [ ] Typed server-only operations through the Firebase Admin SDK.
 - [ ] Secure connections.
 - [ ] Least-privilege users.

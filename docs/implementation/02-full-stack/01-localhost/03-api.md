@@ -15,4 +15,4 @@ Local authentication, permission checks, and typed server repositories work. Rea
 
 ## Verify
 
-Call the API directly with good and invalid input, absent or invalid sessions, a restricted record, a repeated approval, and a forced failure. Confirm the response and database state agree. Confirm the approved receipt contributes once to the collections report. Repeat the concurrency and rollback checks on real hosted PostgreSQL in staging.
+Call the API directly with good and invalid input, absent or invalid sessions, a restricted record, a repeated approval, and a forced failure. Confirm the response and database state agree. Confirm the approved receipt contributes once to the collections report. If a release depends on hosted PostgreSQL behavior that local tests cannot prove, request approval for an isolated hosted test before release.

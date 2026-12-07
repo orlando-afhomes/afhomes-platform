@@ -2,7 +2,7 @@
 
 [Delivery plan](delivery-plan.md) · [Pilot plan](01-localhost/pilot-plan.md) · [Roadmap](README.md) · Written 2026-11-25 · Status: **Original phase plan. See the roadmap and QA records for current status.**
 
-This is the phase-by-phase execution plan for the branch split and the move to the clean full-stack application: no sample data on screen, no mock repositories in the runtime, and the confirmed business data seeded in the database. It does not authorize any work. Each phase needs separate owner approval under [AGENTS.md](../../../AGENTS.md) section 7, and the owner performs every Git branch, commit and push operation.
+This records the original F0–F9 build phases. The branch split and rollout notes below are historical. Current work uses `develop` and follows the [full-stack roadmap](README.md). Follow [AGENTS.md](../../../AGENTS.md) for direct authorization of each Git, provisioning, migration, and deployment action.
 
 ## 1. Branch model
 
@@ -239,7 +239,7 @@ Safety stays as built: only `127.0.0.1`/`localhost` hosts and `demo-` projects, 
 
 **Routes:** audit read with filters and paging, audited report exports, sales performance, reconciliation decisions, period close and sign-off. The Step C collections report extends here with the permissions in [doc 11](../../business-rules/11-reports.md); confirm who may read it.
 
-**Append-only audit:** enforce it in the database (trigger or revoked privileges through a Cloud SQL migration), not only by exposing insert operations. Rehearse in staging.
+**Append-only audit:** enforce through the approved Cloud SQL trigger or privileges. Verify cloud-specific behavior using an owner-approved isolated environment when local testing cannot cover it.
 
 **Performance:** aggregate in the database, not in the server over all rows; indexed date filters and pre-aggregated totals where a report is slow.
 

@@ -1,6 +1,6 @@
 # 01 · Localhost
 
-[Roadmap](../README.md) · Next environment: [Staging](../02-staging/README.md)
+[Roadmap](../README.md) · Next: [Release rehearsal](../02-staging/05-rehearsal.md)
 
 Build and test on your computer with Firebase emulators and synthetic records. Keep the current browser-memory prototype available for the early demo while the real API is being built.
 
@@ -13,8 +13,8 @@ Build and test on your computer with Firebase emulators and synthetic records. K
 | 03 | [API](03-api.md) | Endpoints enforce validation, record access, and atomic approval. |
 | 04 | [Frontend and file storage](04-integration.md) | The first workflow works in the existing screens. |
 | 05 | [Approved business modules](05-modules.md) | Every approved module has an implemented and tested local workflow. |
-| 06 | [Local verification](06-verification.md) | The evidence is ready for complete staging rehearsal. |
+| 06 | [Local verification](06-verification.md) | The local checks are recorded for production preparation. |
 
 The [pilot implementation plan](pilot-plan.md) breaks Steps 01 to 04 into four build milestones for the first workflow and records the verified status of Steps A to C. The [delivery plan](../delivery-plan.md) details Step D, the eight module groups, staging and production.
 
-Obtain owner authorization for the local backend/database foundation and for each module before implementation. After Step 04 passes the pilot checks, take the first workflow to [staging SQL Connect](../02-staging/01-database.md). Prove its hosted transaction behavior before expanding financial workflows. Continue the remaining local modules against the same approved rules and typed contracts.
+Obtain owner authorization for the local backend/database foundation and for each module before implementation. The earlier Vercel pilot is recorded in the [pilot history](../02-staging/README.md). For new releases, complete local workflow and schema checks, then follow the [release rehearsal](../02-staging/05-rehearsal.md) for any required hosted checks.

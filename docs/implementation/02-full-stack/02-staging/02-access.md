@@ -2,6 +2,8 @@
 
 [Staging v1.0](v1.0/README.md) · Previous: [Database trial](01-database.md) · Next: [Backend and API](03-backend.md)
 
+This guide covers the original Vercel pilot in its separate Firebase project. For current release access checks, use the [release rehearsal](05-rehearsal.md).
+
 ## Start when
 
 The staging project and database exist, and the owner approves enabling test authentication.

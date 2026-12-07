@@ -15,4 +15,4 @@ The pilot API works locally. Use the existing feature screens, TanStack Query, t
 
 ## Verify
 
-Complete the pilot once through the UI and once through the API. Confirm a browser refresh preserves the integration-mode record and resets the mock-mode record. Confirm records and files cannot be accessed under a different staff account without permission. With owner approval, take the successful local pilot to [staging](../02-staging/01-database.md).
+Complete the pilot once through the UI and once through the API. Confirm a browser refresh preserves the emulator-backed record. Confirm records and files cannot be accessed under a different staff account without permission. Record the local results and hand them to the [release rehearsal](../02-staging/05-rehearsal.md).

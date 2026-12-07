@@ -4,7 +4,7 @@
 
 ## Start when
 
-The [restricted production release](03-backend.md) is ready. Staging approved the import process and the owner authorizes the exact production import sources, scope, and time window. Use the [database guide](../../../development/database.md) and the [staging rehearsal](../02-staging/05-rehearsal.md).
+The [restricted production release](03-backend.md) is ready. The local rehearsal verified the import process and the owner authorizes the exact production import sources, scope, and time window. Use the [database guide](../../../development/database.md) and the [release rehearsal](../02-staging/05-rehearsal.md).
 
 ## Tools and steps
 

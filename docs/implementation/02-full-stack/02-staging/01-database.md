@@ -1,5 +1,7 @@
 # 01 · Staging Project and Database Trial
 
+> Historical pilot procedure. For the current release sequence, see [release rehearsal](05-rehearsal.md).
+
 [Staging v1.0](v1.0/README.md) · Next: [Staff access and credentials](02-access.md)
 
 ## Start when

@@ -15,4 +15,4 @@ The stack alignment is complete and the owner approves the local database founda
 
 ## Verify
 
-Start clean, deploy the local schema, run the seed twice, and check the same expected record count. Verify that a receipt can't point to a missing contract, duplicate official receipts are rejected under the approved uniqueness rules, and exact money and date values survive a write/read cycle. Rehearse the same schema changes in staging before any production use.
+Start clean, deploy the local schema, run the seed twice, and check the same expected record count. Verify that a receipt can't point to a missing contract, duplicate official receipts are rejected under the approved uniqueness rules, and exact money and date values survive a write/read cycle. Record the schema and connector revision tested locally for the [production database checks](../03-production/01-database.md).

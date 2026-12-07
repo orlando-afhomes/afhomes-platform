@@ -24,8 +24,12 @@ describe("public experience 404 routing", () => {
     vi.unstubAllGlobals();
   });
 
-  it("matches experience detail paths", () => {
-    expect(config.matcher).toContain("/experiences/:path*");
+  it("runs for pages and APIs but not for Next static files", () => {
+    const pattern = new RegExp(`^${config.matcher[0]}$`);
+    expect(pattern.test("/experiences/smart-wellness-hotel")).toBe(true);
+    expect(pattern.test("/api/v1/public/referral")).toBe(true);
+    expect(pattern.test("/_next/static/chunk.js")).toBe(false);
+    expect(pattern.test("/logo.png")).toBe(false);
   });
 
   it("returns a real 404 with the not-found page for an unknown experience address", async () => {
@@ -37,5 +41,56 @@ describe("public experience 404 routing", () => {
   it("lets a published experience render normally", async () => {
     const response = await proxy(request("/experiences/smart-wellness-hotel"));
     expect(response.headers.get("x-middleware-next")).toBe("1");
+  });
+});
+
+describe("restricted production mode", () => {
+  const withCookie = (path: string, cookie?: string) =>
+    new NextRequest(new URL(path, "http://localhost"), cookie ? { headers: { cookie } } : undefined);
+
+  beforeEach(() => {
+    vi.stubEnv("RESTRICTED_ACCESS", "1");
+    vi.stubGlobal("fetch", vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const cookie = (init?.headers as Record<string, string> | undefined)?.cookie ?? "";
+      return new Response("{}", { status: cookie.includes("afhomes_session=valid") ? 200 : 401 });
+    }));
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("sends a signed-out page visit to sign-in", async () => {
+    const response = await proxy(withCookie("/verify"));
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toContain("/login?next=%2Fverify");
+  });
+
+  it("refuses a signed-out API call, including the public ones", async () => {
+    for (const path of ["/api/v1/public/referral", "/api/v1/customers"]) {
+      expect((await proxy(withCookie(path))).status).toBe(401);
+    }
+  });
+
+  it("refuses a forged session cookie", async () => {
+    const response = await proxy(withCookie("/api/v1/public/experiences", "afhomes_session=forged"));
+    expect(response.status).toBe(401);
+  });
+
+  it("lets a verified session through", async () => {
+    const response = await proxy(withCookie("/verify", "afhomes_session=valid"));
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("keeps sign-in and password reset reachable", async () => {
+    for (const path of ["/login", "/login/sales", "/api/v1/session", "/api/v1/session/password"]) {
+      expect((await proxy(withCookie(path))).headers.get("x-middleware-next")).toBe("1");
+    }
+  });
+
+  it("leaves public pages open when restricted mode is off", async () => {
+    vi.stubEnv("RESTRICTED_ACCESS", "");
+    expect((await proxy(withCookie("/verify"))).headers.get("x-middleware-next")).toBe("1");
   });
 });

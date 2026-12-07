@@ -19,7 +19,7 @@
 | Development Methodology | Incremental, phase-based Agile development |
 | Development Strategy | Incremental full-stack delivery: local emulators, then staging, then production |
 | Development Execution | AI-Assisted Development |
-| Current Phase | Local full-stack build complete (F9). All 20 recorded findings passed on Vercel staging. Firebase hosting rehearsal and production launch are pending. See the [implementation roadmap](implementation/README.md). |
+| Current Phase | Local full-stack build complete (F9). All 20 recorded findings passed on Vercel staging. Restricted Firebase launch checks and production launch are pending. See the [implementation roadmap](implementation/README.md). |
 | Primary Deliverable | Functional Web-Based Platform |
 | Initial Development Environment | Local Development |
 | Target local database | Firebase SQL Connect Emulator |
@@ -61,7 +61,7 @@ AFHomes requires a centralized platform for managing business operations, organi
 19. Preserve audit history.
 20. Enable local database-backed development.
 21. Support reviewed PostgreSQL schema releases and approved business imports.
-22. Prepare a secure Firebase/Google Cloud release after staging verification.
+22. Prepare a secure Firebase/Google Cloud release after local verification and restricted launch checks.
 23. Preserve architectural support for future Customer and Mobile interfaces.
 24. Preserve the authorized Redemption staff prototype and the disabled Services module for separately authorized future activation.
 
@@ -149,7 +149,7 @@ Vitest and Testing Library are installed and used. Playwright and database or en
 
 ### 10. Frontend-First Development
 
-The project began with frontend-first development after documentation approval. Stages: (1) Documentation; (2) Application foundation; (3) Centralized mock repositories; (4) UI implementation and review; (5) Local database foundation; (6) Backend services; (7) Full-stack integration; (8) System testing; (9) Cloud deployment. The frontend-first and local full-stack stages are complete; staging and production remain. These are conceptual development steps. The official Phase 0–8 mapping remains in `implementation.md`. Do not create a separate competing implementation roadmap inside `project.md`.
+The project began with frontend-first development after documentation approval. Stages: (1) Documentation; (2) Application foundation; (3) Centralized mock repositories; (4) UI implementation and review; (5) Local database foundation; (6) Backend services; (7) Full-stack integration; (8) System testing; (9) Cloud deployment. The frontend-first and local full-stack stages are complete; restricted Firebase launch checks and opening production remain. These are conceptual development steps. The official Phase 0–8 mapping remains in `implementation.md`. Do not create a separate competing implementation roadmap inside `project.md`.
 
 ### 11. Prototype Mock Data Requirements (historical)
 
@@ -164,8 +164,8 @@ Start in the SQL Connect Emulator with the Firebase Auth and Storage emulators. 
 ### 13. Cloud and Deployment Strategy
 
 - **Online prototype:** Vercel, sample data, and owner-approved deployment.
-- **Staging:** Separate Firebase project. Start the SQL Connect Spark trial after the local pilot. Rehearse the complete release with approved hosted services.
-- **Production:** Company-owned Firebase project on Blaze with Firebase Auth, SQL Connect and PostgreSQL, private Firebase Storage, and Firebase App Hosting if qualified. Cloud Run is the fallback in the same Google project.
+- **Release testing:** Local Firebase emulators for routine testing. Use restricted production access for hosted launch checks. The Vercel and Supabase Storage pilot is planned for retirement after approved cutover.
+- **Production:** One app deployment and one Cloud SQL database in `afhomes-platform` with approved sign-in and private Firebase Storage. Use Firebase App Hosting if restricted launch checks pass, or the verified Cloud Run fallback.
 - Approve the service location, domain, capacity, cost, and recovery settings before provisioning. Use the [Full-stack roadmap](implementation/02-full-stack/README.md) and [deployment guide](development/deployment.md) for the environment steps.
 
 ### 14. Data Import and Migration Policy

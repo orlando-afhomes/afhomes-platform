@@ -1,6 +1,8 @@
 # 03 · Staging v1.0 Backend, Hosting, and File Storage
 
-[Staging v1.0](v1.0/README.md) · Previous: [Staff access](02-access.md) · Next: [Staging v2.0](v2.0/README.md)
+> Historical pilot procedure. Use the [production hosting guide](../03-production/03-backend.md) for current setup and the [operations guide](../03-production/06-operations.md#retire-the-vercel-and-supabase-pilot) for retirement.
+
+[Staging v1.0](v1.0/README.md) · Previous: [Staff access](02-access.md) · Current: [Release rehearsal](05-rehearsal.md)
 
 ## Start when
 
@@ -12,7 +14,7 @@ The [local pilot](../01-localhost/04-integration.md), staging schema, test ident
 2. Walk through customer, contract, receipt approval, and collections. Submit two authorized approvals simultaneously for the same receipt. Separately inject a controlled test failure within the multi-step approval and check the database, audit record, and report before and after.
 3. After the owner approves billing and deployment, deploy the same Next.js app to a restricted Vercel staging preview on Pro or another plan eligible for company use. Keep Firebase Auth and SQL Connect in the dedicated staging project. Configure the approved sign-in domain and use staging-only server credentials. Review the open access and security findings before granting preview access. [Vercel Fair Use Guidelines](https://vercel.com/docs/limits/fair-use-guidelines#commercial-usage)
 4. Use a private Supabase Storage bucket for synthetic files. The AFHomes server must check the user's role and access to the related record before handling uploads and downloads. Keep storage credentials server-side. Verify an allowed upload and download and denial for a signed-out user or staff member outside the record's scope. [Supabase private buckets](https://supabase.com/docs/guides/storage/serving/downloads)
-5. Verify hosted sign-in, record access, and the main sales flow on Vercel. Record the tested revision, hosting and storage results, and any blockers. Obtain owner sign-off before starting [Staging v2.0](v2.0/README.md), which verifies the Firebase hosting and storage setup.
+5. Verify hosted sign-in, record access, and the main sales flow on Vercel. Record the tested revision, hosting and storage results, and any blockers. The [pilot verification record](v1.0/verification-record.md) preserves the results.
 
 [SQL Connect transactions](https://firebase.google.com/docs/sql-connect/mutations-guide)
 

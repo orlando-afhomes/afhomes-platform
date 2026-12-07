@@ -4,17 +4,17 @@
 
 ## Start when
 
-The complete staging rehearsal is signed off and the owner authorizes the production project, billing, and database work. Read the [deployment guide](../../../development/deployment.md).
+The local rehearsal is signed off and the owner authorizes production provisioning, costs, and database work. Read the [deployment guide](../../../development/deployment.md).
 
 ## Tools and steps
 
-1. In Firebase Console, use a company-owned **Blaze** project separate from staging. Confirm authorized owners, approved region, billing account, and budget alerts. Choose the compatible SQL Connect and Cloud SQL location before creating resources.
-2. Create the production **SQL Connect / Cloud SQL for PostgreSQL** service. Apply the exact schema migration and connector version exercised in staging. Use a reviewed migration identity and verify the application runtime has only the access it needs.
+1. Use the existing company-owned `afhomes-platform` **Blaze** project. Confirm authorized owners, approved region, billing account, budget alerts, and the cost of the production database server before provisioning.
+2. Create one production SQL Connect service and the `afhomes-platform` database on Cloud SQL. Confirm the exact project, instance, service ID, location, and database before reviewing the schema diff. Check compatibility with the currently running app and confirm backup and recovery before any live change. Stop for review if the diff includes an unexpected or destructive change. Apply the same reviewed schema and connector revision that passed local emulator checks. Use separate migration and runtime permissions. Verify local configuration cannot reach production.
 3. Enable Cloud SQL backups and any separately approved point-in-time recovery before importing records. Record the backup and retention settings that were approved. Verify the rehearsed restore procedure can be followed by the assigned operator.
-4. Record project and service identifiers, schema version, backup status, and billing alert recipients. Keep staging seed records and demo credentials out of the production project.
+4. Record project, service, server and database identifiers, schema version, backup status, and billing alert recipients. Keep staging records, demo credentials, and test files out of production. Import only approved real records.
 
 [SQL Connect service and database management](https://firebase.google.com/docs/sql-connect/manage-services-and-databases) · [Cloud SQL backups](https://docs.cloud.google.com/sql/docs/postgres/backup-recovery/backups) · [Google Cloud budget alerts](https://docs.cloud.google.com/billing/docs/how-to/budgets)
 
 ## Verify
 
-The schema and connector revision match the staging release. Required constraints and indexes exist, backups are enabled, and project ownership and billing alerts are confirmed. Save evidence without including credentials.
+The schema and connector revision match the release verified locally. Required constraints and indexes exist, backups are enabled, and project ownership and billing alerts are confirmed. Save evidence without including credentials.

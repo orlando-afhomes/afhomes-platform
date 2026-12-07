@@ -4,11 +4,11 @@
 
 ## Start when
 
-The production schema, runtime identity, and approved accounts are ready. Use the build and host configuration verified in [staging](../02-staging/04-hosting.md).
+The production schema, runtime identity, and approved accounts are ready. Use the exact Git revision that passed [local release testing](../02-staging/05-rehearsal.md).
 
 ## Tools and steps
 
-1. Wire the server-side SQL Connect connector and `/api/v1` to production settings through Firebase App Hosting or the verified Cloud Run fallback. Use the same authorization, validation, and database transaction code checked in staging.
+1. Deploy the same approved Git revision tested locally, using Firebase App Hosting or Cloud Run if App Hosting fails qualification. Keep automatic rollouts disabled. Set the production SQL Connect service ID and location explicitly and verify that `/api/v1` reaches the production database. Use the same authorization, validation, and database transaction code checked locally.
 2. Configure private **Cloud Storage for Firebase**. Tie uploads and downloads to the approved parent record and staff permissions. Enforce size and MIME rules and use the approved access and retention policy. Avoid storing public links to sensitive files.
 3. With separate production deployment approval, the owner deploys the checked release under restricted access for authorized operators. Gate access at the application or host so it applies to both the planned production domain and the default service URL. Verify the release keeps demo modes and deferred modules inactive. Hold general staff access until the imports and final sign-off are complete.
 
@@ -16,4 +16,4 @@ The production schema, runtime identity, and approved accounts are ready. Use th
 
 ## Verify
 
-Confirm server-only data access, readiness, safe errors, and private-file restrictions. Try both hostnames with an unauthorized account and verify that it cannot reach operational screens or APIs. Record the restricted release revision and confirm authorized operators can reach the approved import workflow. Perform write-side business smoke tests in staging unless separately authorized for a production test.
+Confirm server-only data access, readiness, safe errors, and private-file restrictions. Try both hostnames with an unauthorized account and verify that it cannot reach operational screens or APIs. Record the restricted release revision and confirm authorized operators can reach the approved import workflow. Perform business write tests on localhost unless the owner separately authorizes a restricted production test or a temporary hosted test environment.

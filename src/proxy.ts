@@ -31,8 +31,53 @@ async function notFoundResponse(request: NextRequest): Promise<NextResponse> {
   });
 }
 
+/**
+ * Restricted production mode (RESTRICTED_ACCESS=1). Until the owner opens access, every page and API on every
+ * hostname needs a verified signed-in session. Sign-in itself, password reset and static files stay reachable
+ * so operators can still sign in. The cookie is verified by the app's own session endpoint, not just checked
+ * for presence, so a forged cookie value does not pass.
+ */
+const RESTRICTED_OPEN_PATHS = ["/login", "/api/v1/session"];
+
+function isRestricted(): boolean {
+  return process.env.RESTRICTED_ACCESS === "1";
+}
+
+async function restrictedGate(request: NextRequest): Promise<NextResponse | null> {
+  const { pathname } = request.nextUrl;
+  if (RESTRICTED_OPEN_PATHS.some((open) => pathname === open || pathname.startsWith(`${open}/`))) return null;
+  const cookie = request.headers.get("cookie");
+  let signedIn = false;
+  if (cookie && request.cookies.has(SESSION_COOKIE)) {
+    try {
+      const check = await fetch(new URL("/api/v1/session", request.url), { headers: { cookie }, cache: "no-store" });
+      signedIn = check.ok;
+    } catch {
+      signedIn = false;
+    }
+  }
+  if (signedIn) return null;
+  if (pathname.startsWith("/api/")) {
+    return NextResponse.json(
+      { error: { code: "unauthenticated", message: "Sign in to continue." } },
+      { status: 401, headers: { "cache-control": "no-store" } },
+    );
+  }
+  const url = new URL("/login", request.url);
+  url.searchParams.set("next", pathname + request.nextUrl.search);
+  return NextResponse.redirect(url);
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  if (isRestricted()) {
+    const blocked = await restrictedGate(request);
+    if (blocked) return blocked;
+  }
+  if (pathname !== "/admin" && !pathname.startsWith("/admin/") && !pathname.startsWith("/experiences/")) {
+    return NextResponse.next();
+  }
 
   if (pathname.startsWith("/experiences/")) {
     const slug = pathname.slice("/experiences/".length);
@@ -58,4 +103,6 @@ export async function proxy(request: NextRequest) {
   return NextResponse.redirect(url);
 }
 
-export const config = { matcher: ["/admin/:path*", "/experiences/:path*"] };
+// Every page and API path except Next's own static files and public-folder files (anything with a file extension),
+// so restricted mode can cover the whole site. Outside restricted mode, only /admin and /experiences act.
+export const config = { matcher: ["/((?!_next/static|_next/image|.*\\..*).*)"] };

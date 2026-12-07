@@ -1,28 +1,29 @@
 # AFHomes Full-Stack Implementation Roadmap
 
-The local full-stack build is complete (F0–F9). All 20 recorded findings passed on Vercel staging, with the final retest at `d165d6b`. The Firebase hosting rehearsal and production launch are pending. Each build, database, billing, import, and deployment milestone needs separate owner authorization. [Staging QA results](02-staging/qa-records/errors.md) · [Agent operating rules](../../../AGENTS.md)
+The local full-stack build is complete (F0–F9). All 20 recorded findings passed on Vercel staging, with the final retest at `d165d6b`. Restricted Firebase launch checks and production launch are pending. Each build, database, billing, import, and deployment milestone needs separate owner authorization. [Staging QA results](02-staging/qa-records/errors.md) · [Agent operating rules](../../../AGENTS.md)
 
 ## Read in order
 
 | Step | Start here | What it produces |
 | --- | --- | --- |
 | 01 | [Localhost](01-localhost/README.md) | Local database, backend, API, and tested application workflows |
-| 02 | [Staging](02-staging/README.md) | An online database pilot followed by a hosted release rehearsal |
-| 03 | [Production](03-production/README.md) | Approved imports, one launch for all approved modules, and maintenance instructions |
+| 02 | [Release rehearsal](02-staging/05-rehearsal.md) | Local emulator results, the selected Git revision, and a checklist for the restricted hosted checks |
+| 03 | [Production](03-production/README.md) | Provision the database and access, verify the restricted deployment, reconcile approved imports, open access, and retire the pilot after approval |
 
-[Staging v1.0](02-staging/v1.0/README.md) starts with the online staging database, then verifies a Vercel pilot with private Supabase Storage. [Staging v2.0](02-staging/v2.0/README.md) rehearses Firebase App Hosting and private Cloud Storage for Firebase after v1.0 sign-off and approval for billing and deployment.
+[Staging v1.0](02-staging/v1.0/README.md) records the Vercel and Supabase Storage pilot. Use the [retirement checklist](03-production/06-operations.md#retire-the-vercel-and-supabase-pilot) after cutover approval. [The previous hosted staging proposal](02-staging/v2.0/README.md) is superseded.
+
+Develop on `develop` in one repository. Test the app and database changes on localhost with Firebase emulators. The existing `afhomes-platform` Blaze project gets one production app deployment and one production database. Verify the same approved revision on restricted production before launch. A temporary hosted test environment is an exception requiring approval when local tests cannot cover a release risk.
 
 The [delivery plan](delivery-plan.md) and [full-stack phase plan](phase-plan.md) record the build sequence and current full-stack status.
 
 ## Tools by environment
 
-| Area | Localhost | Staging | Production |
-| --- | --- | --- | --- |
-| App and API | Existing Next.js App Router app and Node.js. Zod validation and thin `/api/v1` Route Handlers when authorized. | Same application and API using a test Firebase project. | Same application and API using the company production project. |
-| Database | Firebase SQL Connect Emulator with its integrated local database. | SQL Connect and Cloud SQL for PostgreSQL. Start on the Spark trial once the pilot is ready. | SQL Connect and Cloud SQL for PostgreSQL on Blaze. |
-| Sign-in and access | Firebase Auth Emulator and synthetic staff identities. | Firebase Auth with test accounts and dedicated server identity. | Firebase Auth with approved staff accounts and dedicated server identity. |
-| Files | Firebase Storage Emulator with sample documents. | Private Supabase Storage for sample files in v1.0. Private Firebase Storage in v2.0 after billing approval. | Private Cloud Storage for Firebase. |
-| Hosting | Local Next.js server. | Local Next.js followed by an approved Vercel preview in v1.0. Firebase App Hosting in v2.0 after approval. Cloud Run is the fallback in the same Google project. | Firebase App Hosting if it passes staging. Use the verified Cloud Run setup otherwise. |
+| Area | Local testing | Production (`afhomes-platform`) |
+| --- | --- | --- |
+| App and API | Next.js and `/api/v1` using emulator settings. | Same approved app revision using production settings. |
+| Database | Firebase SQL Connect Emulator. | SQL Connect and one Cloud SQL for PostgreSQL database. |
+| Sign-in and files | Firebase Auth and Storage emulators with test accounts and files. | Approved staff accounts and private Cloud Storage for Firebase. |
+| Hosting | Local Next.js server. | Firebase App Hosting if restricted launch checks pass, otherwise the verified Cloud Run fallback. |
 
 [Firebase Emulator Suite](https://firebase.google.com/docs/emulator-suite) · [SQL Connect pricing and trial](https://firebase.google.com/docs/sql-connect/pricing) · [App Hosting support schedule](https://firebase.google.com/docs/app-hosting/frameworks-tooling)
 
@@ -31,4 +32,4 @@ The [delivery plan](delivery-plan.md) and [full-stack phase plan](phase-plan.md)
 - Use the [business rules](../../business-rules/01-roles.md) and [feature index](../README.md) for what the app must do. Use the [decision register](../decision-register.md) to verify open issues. A prototype behavior or a sample value does not approve a production rule.
 - Follow the [technical roadmap](../../development/implementation.md) for phase and approval boundaries. The guides here give the execution order within each environment. Existing FP1–FP16 files remain the feature checklists.
 - For each task, record its starting revision, environment, approved scope, checks run, actual results, and next approval. Use **Planned**, **Ready**, **Verified**, or **Blocked** so a written procedure cannot be mistaken for a completed setup.
-- The owner controls repository writes that stage or publish changes, cloud billing, and deployments. Use separate accounts and data per environment. The frozen `prototype` branch keeps mock records in browser memory; do not add them to the full-stack branch.
+- The owner controls repository writes that stage or publish changes, cloud billing, and deployments. Use separate accounts and data per environment. The frozen `prototype` branch keeps mock records in browser memory; do not add them to `develop`.

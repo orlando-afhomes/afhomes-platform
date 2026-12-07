@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AdminAuthGate } from "./admin-auth-gate";
 import { SessionIdentityProvider } from "@/shared/providers/session-identity-provider";
@@ -38,11 +38,11 @@ function mount(signedIn: boolean) {
 }
 
 describe("admin auth gate", () => {
-  it("shows the 401 page with sign-in links when signed out", async () => {
+  it("sends a signed-out visitor straight to the login page without a sign-in notice", async () => {
     mount(false);
-    expect(await screen.findByRole("heading", { name: "Please sign in" })).toBeInTheDocument();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/login"));
+    expect(screen.queryByRole("heading", { name: "Please sign in" })).toBeNull();
     expect(screen.queryByText("protected")).toBeNull();
-    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/login");
   });
 
   it("renders the protected page for a signed-in session", async () => {

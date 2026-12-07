@@ -1,6 +1,6 @@
 # Production Deployment Record and Runbook
 
-Written 2026-12-07 · Project `afhomes-platform` · Status: **Current launch verified for the steps listed. A phased rebuild using a new App Hosting backend, a new empty Storage bucket and GitHub release automation is planned, not started.**
+Written 2026-12-07 · Project `afhomes-platform` · Status: **Current launch verified for the steps listed. The phased rebuild is in progress.**
 
 This records what was actually done to put AFHomes Platform on Firebase production, in order, with every problem found on the way and how it was fixed. Use it to repeat or audit the rollout. The plan and decisions live in the [production guides](../implementation/02-full-stack/03-production/README.md) and the [launch checklist](../implementation/02-full-stack/03-production/launch-checklist.md) (the run log). [Deployment design](../development/deployment.md) explains why. No secret values appear here.
 
@@ -21,9 +21,11 @@ This records what was actually done to put AFHomes Platform on Firebase producti
 
 ## Rebuild plan (Planned, 2026-12-08)
 
-The owner requested a cleaner Firebase release and Storage setup. This is a plan only. No new backend or bucket has been created, no branch has been created or connected, and no production resource has been reset. Preserve the live app, database and Auth accounts while preparing the replacement.
+The owner requested a cleaner Firebase release and Storage setup. Preserve the live app, database and Auth accounts while preparing the replacement. Track completed work in the execution update below.
 
 Read-only checks on 2026-12-08 confirmed that App Hosting still lists `afhomes` with a successful source-upload release. Firebase Storage showed no files in the existing bucket. Database file references still need an independent check before the Storage cutover. GitHub branch search did not find `release/v1.0`.
+
+Execution update on 2026-12-08. Phase 2 created `release/v1.0` at `d4234b1` and activated the GitHub rules for administrator merges through pull requests and required release checks. Phase 3 created `afhomes-platform-private` in Singapore in production rules mode and confirmed it was empty. A read-only SQL Connect scan found no file references in the seven checked tables. Recheck the old bucket and database at cutover. The Firebase GitHub connection is awaiting OAuth approval. Select the `release` App Hosting environment before the first rollout so `apphosting.release.yaml` points to the replacement bucket and keeps access restricted.
 
 | Phase | Work | Exit check |
 | --- | --- | --- |

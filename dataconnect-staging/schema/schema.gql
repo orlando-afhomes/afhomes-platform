@@ -124,6 +124,9 @@ type Customer @table {
   # first|last, lowercase, for an indexed name + birth-date duplicate query.
   normalizedName: String
   dateOfBirth: Date
+  # Manila calendar date the record was created, and its list rank (sent back 3, submitted 2, draft 1, else 0); the Customers list sorts on them in SQL. Written with every customer save; nullable until backfilled.
+  createdOn: Date
+  listRank: Int
 }
 
 # vipMonth + vipSequence reserve each monthly VIP Number sequence (doc 06 section 6.1) in the database: two contracts

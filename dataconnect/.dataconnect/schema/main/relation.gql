@@ -2310,6 +2310,15 @@ extend type Customer {
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "Customer.branchId", purpose: QUERY_COUNT)
   """
+  ✨ Count the number of rows in the `Customer` table where the `createdOn` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  createdOn_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "Customer.createdOn", purpose: QUERY_COUNT)
+  """
   ✨ Count the number of rows in the `Customer` table where the `customerNumber` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
   """
   customerNumber_count(
@@ -2345,6 +2354,15 @@ extend type Customer {
     """
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "Customer.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `Customer` table where the `listRank` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  listRank_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "Customer.listRank", purpose: QUERY_COUNT)
   """
   ✨ Count the number of rows in the `Customer` table where the `normalizedEmail` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
   """
@@ -2400,17 +2418,51 @@ extend type Customer {
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "Customer.status", purpose: QUERY_COUNT)
   """
+  ✨ Sum the `listRank` field in the `Customer` table.
+  """
+  listRank_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "Customer.listRank", purpose: QUERY_SUM)
+  """
+  ✨ Average the `listRank` field in the `Customer` table.
+  """
+  listRank_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "Customer.listRank", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `createdOn` field in the `Customer` table.
+  """
+  createdOn_min: Date @fdc_generated(from: "Customer.createdOn", purpose: QUERY_MIN)
+  """
   ✨ Minimum of the `dateOfBirth` field in the `Customer` table.
   """
   dateOfBirth_min: Date @fdc_generated(from: "Customer.dateOfBirth", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `listRank` field in the `Customer` table.
+  """
+  listRank_min: Int @fdc_generated(from: "Customer.listRank", purpose: QUERY_MIN)
   """
   ✨ Minimum of the `profile` field in the `Customer` table.
   """
   profile_min: Any @fdc_generated(from: "Customer.profile", purpose: QUERY_MIN)
   """
+  ✨ Maximum of the `createdOn` field in the `Customer` table.
+  """
+  createdOn_max: Date @fdc_generated(from: "Customer.createdOn", purpose: QUERY_MAX)
+  """
   ✨ Maximum of the `dateOfBirth` field in the `Customer` table.
   """
   dateOfBirth_max: Date @fdc_generated(from: "Customer.dateOfBirth", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `listRank` field in the `Customer` table.
+  """
+  listRank_max: Int @fdc_generated(from: "Customer.listRank", purpose: QUERY_MAX)
   """
   ✨ Maximum of the `profile` field in the `Customer` table.
   """

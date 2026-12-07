@@ -18,6 +18,7 @@ import { activeRoles } from "@/modules/identity/active-roles";
 import { DELEGABLE_MODULES } from "@/modules/identity/permissions";
 import { seedOutlets, seedReferenceEntries } from "@/modules/settings/lists";
 import { normalizePhilippineMobile } from "@/shared/utils/input-sanitizers";
+import { customerCreatedOn, customerListRank } from "@/modules/customers/rules";
 import { seedTierLevels } from "@/modules/vip/tier-levels";
 import { DEFAULT_IGP_GRANT_TIER_RULES, seedIgpCatalog } from "@/modules/igp/types";
 import { addYearsToDate, manilaToday } from "@/shared/lib/dates";
@@ -559,6 +560,8 @@ for (const customer of customers) {
     normalizedMobile: mobile ? normalizePhilippineMobile(mobile) : undefined,
     normalizedName: firstName && lastName ? `${firstName}|${lastName}` : undefined,
     dateOfBirth: dateOfBirth || undefined,
+    createdOn: customerCreatedOn(profile.createdAt),
+    listRank: customerListRank(picked.status as string),
     profile: rest,
   }));
   customerIds.set(customer.id, id!);

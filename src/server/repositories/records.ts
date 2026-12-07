@@ -14,6 +14,7 @@ import { dbRead, listAll } from "@/server/db";
 import { centavosToInt64, int64ToCentavos } from "@/server/money";
 import { manilaDateOf } from "@/shared/lib/dates";
 import { normalizePhilippineMobile } from "@/shared/utils/input-sanitizers";
+import { customerCreatedOn, customerListRank } from "@/modules/customers/rules";
 
 type Json = Record<string, unknown>;
 type Ref = { id: string } | null;
@@ -69,6 +70,8 @@ export function customerColumns(customer: Customer) {
       normalizedMobile: mobile ? normalizePhilippineMobile(mobile) : undefined,
       normalizedName: firstName && lastName ? `${firstName}|${lastName}` : undefined,
       dateOfBirth: typeof profile.dateOfBirth === "string" && profile.dateOfBirth.trim() ? profile.dateOfBirth.trim() : undefined,
+      createdOn: customerCreatedOn(profile.createdAt),
+      listRank: customerListRank(status),
     },
     profile: Object.fromEntries(Object.entries(profile).filter(([, value]) => value !== undefined)),
   };
@@ -76,6 +79,49 @@ export function customerColumns(customer: Customer) {
 
 export async function loadCustomers(): Promise<Customer[]> {
   return (await listAll<CustomerRow>("customers", CUSTOMER_FIELDS)).map(toCustomer);
+}
+
+/**
+ * Customers narrowed in SQL before they are read: `ownerIds` keeps only those owned by one of the members (record scope),
+ * `statuses` keeps only those in one of the stored statuses. A missing option does not narrow; an empty list matches nothing.
+ */
+export async function loadCustomersWhere(filter: { ownerIds?: readonly string[]; statuses?: readonly string[] }): Promise<Customer[]> {
+  if (filter.ownerIds?.length === 0 || filter.statuses?.length === 0) return [];
+  const conditions: string[] = [];
+  const definitions: string[] = [];
+  const variables: Record<string, unknown> = {};
+  if (filter.ownerIds) { conditions.push("ownerMember: { id: { in: $owners } }"); definitions.push("$owners: [UUID!]!"); variables.owners = [...filter.ownerIds]; }
+  if (filter.statuses) { conditions.push("status: { in: $statuses }"); definitions.push("$statuses: [String!]!"); variables.statuses = [...filter.statuses]; }
+  if (conditions.length === 0) return loadCustomers();
+  const rows = await listAll<CustomerRow>("customers", CUSTOMER_FIELDS, { where: `{ ${conditions.join(", ")} }`, variableDefinitions: definitions.join(", "), variables });
+  return rows.map(toCustomer);
+}
+
+/**
+ * One numbered page of the Customers list in the default order (newest day first, then list rank, then id), with the exact
+ * counts per status for the same filter. Reads only the page plus one small aggregate; needs createdOn and listRank filled.
+ */
+export async function loadCustomerListPage(filter: { statuses?: readonly string[]; ownerMemberId?: string }, window: { offset: number; limit: number }): Promise<{ items: Customer[]; statusCounts: Record<string, number> }> {
+  const conditions: string[] = [];
+  const definitions: string[] = [];
+  const variables: Record<string, unknown> = {};
+  if (filter.ownerMemberId) { conditions.push("ownerMember: { id: { eq: $owner } }"); definitions.push("$owner: UUID!"); variables.owner = filter.ownerMemberId; }
+  if (filter.statuses) { conditions.push("status: { in: $statuses }"); definitions.push("$statuses: [String!]!"); variables.statuses = [...filter.statuses]; }
+  const where = conditions.length > 0 ? `where: { ${conditions.join(", ")} }, ` : "";
+  const counted = dbRead<{ customers: Array<{ status: string; _count: number }> }>(`query${definitions.length > 0 ? `(${definitions.join(", ")})` : ""} { customers${where ? `(${where.replace(/, $/, "")})` : ""} { status _count } }`, variables);
+  const rows: CustomerRow[] = [];
+  while (rows.length < window.limit) {
+    const size = Math.min(100, window.limit - rows.length);
+    const page = await dbRead<{ customers: CustomerRow[] }>(
+      `query(${[...definitions, "$limit: Int!", "$offset: Int!"].join(", ")}) { customers(${where}orderBy: [{ createdOn: DESC }, { listRank: DESC }, { id: ASC }], limit: $limit, offset: $offset) { ${CUSTOMER_FIELDS} } }`,
+      { ...variables, limit: size, offset: window.offset + rows.length },
+    );
+    rows.push(...page.customers);
+    if (page.customers.length < size) break;
+  }
+  const statusCounts: Record<string, number> = {};
+  for (const group of (await counted).customers) statusCounts[group.status] = group._count;
+  return { items: rows.map(toCustomer), statusCounts };
 }
 
 export async function loadCustomer(id: string): Promise<Customer | null> {
@@ -259,6 +305,19 @@ export async function loadSaleForContract(contractId: string): Promise<{ sale: S
 export async function loadContractsOfCustomer(customerId: string): Promise<Contract[]> {
   const rows = await listAll<ContractRow>("contracts", CONTRACT_FIELDS, { where: "{ customer: { id: { eq: $c } } }", variableDefinitions: "$c: UUID!", variables: { c: customerId } });
   return rows.map(toContract);
+}
+
+/** Every contract of the given customers in one read, grouped by customer id (the customers list row menu). */
+export async function loadContractsOfCustomers(customerIds: readonly string[]): Promise<Map<string, Contract[]>> {
+  const byCustomer = new Map<string, Contract[]>();
+  if (customerIds.length === 0) return byCustomer;
+  const rows = await listAll<ContractRow>("contracts", CONTRACT_FIELDS, { where: "{ customer: { id: { in: $c } } }", variableDefinitions: "$c: [UUID!]!", variables: { c: [...customerIds] } });
+  for (const contract of rows.map(toContract)) {
+    const list = byCustomer.get(contract.customerId);
+    if (list) list.push(contract);
+    else byCustomer.set(contract.customerId, [contract]);
+  }
+  return byCustomer;
 }
 
 export async function loadVerifiedPayments(): Promise<Payment[]> {

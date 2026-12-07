@@ -275,6 +275,69 @@ describe.skipIf(!up)("customer applications and record access (emulators)", () =
     expect(own.items.every((customer) => !customer.restricted)).toBe(true);
   });
 
+  it("pages and filters the list in SQL with the same totals, scope and one contract link per row", async () => {
+    const everything = await customers.listCustomers(admin, { limit: 5000 });
+    const drafts = everything.items.filter((customer) => customer.status === "draft");
+    const pageOne = await customers.listCustomers(admin, { limit: 3, page: 1 });
+    expect(pageOne.total).toBe(everything.total);
+    expect(pageOne.items.length).toBe(Math.min(3, everything.total));
+    expect(Object.keys("contractLinks" in pageOne ? pageOne.contractLinks : {}).sort()).toEqual(pageOne.items.map((customer) => customer.id).sort());
+    const draftPage = await customers.listCustomers(admin, { limit: 5000, page: 1, status: "draft" });
+    expect(draftPage.total).toBe(drafts.length);
+    expect(draftPage.items.every((customer) => customer.status === "draft")).toBe(true);
+    const own = await customers.listCustomers(ost, { limit: 5000, page: 1, status: "open" });
+    expect(own.items.every((customer) => customer.ownerMemberId === ost.identity.memberId && (customer.status === "draft" || customer.status === "sent_back"))).toBe(true);
+  });
+
+  it("serves the default list from SQL with the same rows, order, totals and counts as the in-memory list", async () => {
+    const { reconcileCustomerListColumns } = await import("@/server/services/customer-list-columns");
+    await reconcileCustomerListColumns({ apply: true });
+    // Two same-day drafts and one submitted record: same date and status, different ids, plus a rank change through a write.
+    const members = await network.listMembers(admin);
+    const seller = members.find((member) => member.designation === "SM")!;
+    const twins: string[] = [];
+    for (const n of [70, 71]) twins.push((await customers.createCustomerDraft(clerk, draftInput(n, seller.id) as never)).id);
+    createdCustomerIds.push(...twins);
+    createdCustomerIds.push((await createAndSubmit(72)).draft.id);
+    expect(await reconcileCustomerListColumns({ apply: false })).toMatchObject({ mismatched: 0 });
+
+    const run = async (actor: typeof admin, query: Parameters<typeof customers.listCustomers>[1], sql: boolean) => {
+      process.env.AFHOMES_CUSTOMERS_SQL_LIST = sql ? "1" : "0";
+      try {
+        return await customers.listCustomers(actor, query);
+      } finally {
+        delete process.env.AFHOMES_CUSTOMERS_SQL_LIST;
+      }
+    };
+    const withMember = { ...admin, identity: { ...admin.identity, memberId: seller.id } } as typeof admin;
+    const noMember = { ...admin, identity: { ...admin.identity, memberId: null } } as typeof admin;
+    for (const actor of [admin, clerk, superAdmin, withMember]) {
+      for (const status of [undefined, "draft", "submitted", "open", "holder", "approved", "rejected"]) {
+        for (const owner of [undefined, "me" as const]) {
+          for (const limit of [1, 3, 7, 100]) {
+            const first = await run(actor, { limit, page: 1, status, owner }, false);
+            const pages = Math.min(Math.ceil(first.total / limit), 4);
+            for (let page = 1; page <= Math.max(pages, 1); page += 1) {
+              const query = { limit, page, status, owner };
+              expect(await run(actor, query, true)).toEqual(await run(actor, query, false));
+            }
+          }
+        }
+      }
+    }
+    const mine = await run(noMember, { limit: 10, page: 1, owner: "me" }, true);
+    expect(mine).toMatchObject({ items: [], total: 0, nextCursor: null, counts: { submitted: 0, draft: 0 } });
+    // Same date, same status: the id decides, ascending, in the SQL list as in the in-memory one.
+    const listed = (await run(admin, { limit: 5000, page: 1, status: "draft" }, true)).items.map((customer) => customer.id).filter((id) => twins.includes(id));
+    expect(listed).toEqual([...twins].sort());
+    // A filled but wrong value is still a mismatch, the SQL list really follows the stored columns, and a repair run puts it right.
+    await db.dbWrite("mutation($id: UUID!) { customer_update(id: $id, data: { createdOn: \"2001-01-01\", listRank: 9 }) }", { id: twins[0] });
+    expect(await reconcileCustomerListColumns({ apply: false })).toMatchObject({ wrongDate: 1, wrongRank: 1, mismatched: 1 });
+    expect((await run(admin, { limit: 5000, page: 1, status: "draft" }, true)).items.at(-1)!.id).toBe(twins[0]);
+    expect(await reconcileCustomerListColumns({ apply: true })).toMatchObject({ mismatched: 1, repaired: 1, skipped: 0 });
+    expect(await reconcileCustomerListColumns({ apply: false })).toMatchObject({ mismatched: 0 });
+  }, 120_000);
+
   it("accepts a recommender and referrer whose accreditation is current", async () => {
     const members = await network.listMembers(admin);
     const seller = members.find((member) => member.designation === "SM")!;

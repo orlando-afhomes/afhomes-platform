@@ -21,10 +21,13 @@ import {
   customerColumns,
   highestCustomerNumberForYear,
   loadContractsOfCustomer,
+  loadContractsOfCustomers,
   loadCustomer,
   loadCustomerDuplicateCandidates,
+  loadCustomerListPage,
   loadCustomers,
   loadCustomersByNumbers,
+  loadCustomersWhere,
 } from "@/server/repositories/records";
 import { loadPaymentSchemes, loadProducts } from "@/server/repositories/catalog";
 import { loadAccreditations } from "@/server/repositories/sales-network";
@@ -108,18 +111,49 @@ export async function visibleCustomerList(actor: Actor): Promise<Customer[] | nu
 
 export type CustomerContractLink = { openContractId: string | null; hasContract: boolean };
 
+/** The stored statuses a list status filter stands for (the same grouping as CUSTOMER_LIST.status). */
+function storedStatuses(status: string | undefined): string[] | undefined {
+  if (!status || status === "all") return undefined;
+  return status === "open" ? ["draft", "sent_back"] : status === "holder" ? ["approved", "active_member"] : [status];
+}
+
+/**
+ * The SQL list reader serves only a numbered page in the default order with no search and no date range, to the office roles whose
+ * records are never redacted. Everything else keeps the in-memory path. It stays off (AFHOMES_CUSTOMERS_SQL_LIST) until
+ * reconcileCustomerListColumns reports no mismatch and the parity test passes.
+ */
+function sqlListEligible(actor: Actor, query: ListQuery): boolean {
+  return process.env.AFHOMES_CUSTOMERS_SQL_LIST === "1" && query.page !== undefined && !query.sort && !query.q?.trim() && !query.from && !query.to && isBroad(actor);
+}
+
+async function sqlCustomerPage(actor: Actor, query: ListQuery & { page: number }) {
+  const statuses = storedStatuses(query.status);
+  const empty = query.owner === "me" && !actor.identity.memberId;
+  const { items, statusCounts } = empty
+    ? { items: [], statusCounts: {} as Record<string, number> }
+    : await loadCustomerListPage({ statuses, ownerMemberId: query.owner === "me" ? actor.identity.memberId ?? undefined : undefined }, { offset: (query.page - 1) * query.limit, limit: query.limit });
+  const total = Object.values(statusCounts).reduce((sum, count) => sum + count, 0);
+  const start = (query.page - 1) * query.limit;
+  return { items, total, nextCursor: start + items.length < total ? String(query.page + 1) : null, counts: { submitted: statusCounts.submitted ?? 0, draft: statusCounts.draft ?? 0 } };
+}
+
 export async function listCustomers(actor: Actor, query: ListQuery) {
   requireModule(actor, "customers");
-  const visible = visibleTo(actor, await loadCustomers(), await loadScopeMembers());
-  const result = listPage(visible, { ...query, memberId: actor.identity.memberId, userId: actor.userId }, CUSTOMER_LIST);
+  const sql = sqlListEligible(actor, query) ? await sqlCustomerPage(actor, query as ListQuery & { page: number }) : null;
+  const members = sql ? [] : await loadScopeMembers();
+  // Narrow in SQL what the person may see and the status asked for; search, date, sort and counts stay in listPage so the result is unchanged.
+  const ownerIds = isBroad(actor) ? (query.owner === "me" ? (actor.identity.memberId ? [actor.identity.memberId] : []) : undefined) : [...getVisibleMemberIds(actor.identity, { members })];
+  const visible = sql ? [] : visibleTo(actor, await loadCustomersWhere({ ownerIds, statuses: storedStatuses(query.status) }), members);
+  const result = sql ?? listPage(visible, { ...query, memberId: actor.identity.memberId, userId: actor.userId }, CUSTOMER_LIST);
   const items = result.items.map(clientCustomer);
   if (query.page === undefined) return { ...result, items };
-  // The table's row menu needs each customer's open contract and whether any contract exists; read only this page's customers.
-  const links = await Promise.all(items.map(async (customer): Promise<[string, CustomerContractLink]> => {
-    const contracts = await loadContractsOfCustomer(customer.id);
+  // The table's row menu needs each customer's open contract and whether any contract exists; one read covers this page's customers.
+  const contractsByCustomer = await loadContractsOfCustomers(items.map((customer) => customer.id));
+  const links = items.map((customer): [string, CustomerContractLink] => {
+    const contracts = contractsByCustomer.get(customer.id) ?? [];
     const open = contracts.filter((contract) => canSeeContractRecord(actor.identity, contract)).reduce<Contract | undefined>((current, contract) => preferOpenContract(current, contract), undefined);
     return [customer.id, { openContractId: open?.id ?? null, hasContract: contracts.length > 0 }];
-  }));
+  });
   return { ...result, items, contractLinks: Object.fromEntries(links) as Record<string, CustomerContractLink> };
 }
 
@@ -198,10 +232,10 @@ export async function createCustomerDraft(actor: Actor, input: CustomerDraftInpu
 async function saveCustomer(actor: Actor, customer: Customer, fromStatuses: string[], audit: { action: string; details: Record<string, unknown> }): Promise<void> {
   const { columns, profile } = customerColumns(customer);
   await transact(actor, {
-    variableDefinitions: "$id: UUID!, $from: [String!]!, $displayName: String!, $owner: UUID, $branch: String, $status: String!, $number: String, $profile: Any!",
-    fields: `upd: customer_updateMany(where: { id: { eq: $id }, status: { in: $from } }, data: { displayName: $displayName, ownerMemberId: $owner, branchId: $branch, status: $status, customerNumber: $number, profile: $profile })
+    variableDefinitions: "$id: UUID!, $from: [String!]!, $displayName: String!, $owner: UUID, $branch: String, $status: String!, $number: String, $createdOn: Date!, $rank: Int!, $profile: Any!",
+    fields: `upd: customer_updateMany(where: { id: { eq: $id }, status: { in: $from } }, data: { displayName: $displayName, ownerMemberId: $owner, branchId: $branch, status: $status, customerNumber: $number, createdOn: $createdOn, listRank: $rank, profile: $profile })
 query @redact { customer(id: $id) @check(expr: "response.upd == 1", message: "STALE_CUSTOMER") { id } }`,
-    variables: { id: customer.id, from: fromStatuses, displayName: columns.displayName, owner: columns.ownerMemberId ?? null, branch: customer.branchId, status: columns.status, number: columns.customerNumber ?? null, profile },
+    variables: { id: customer.id, from: fromStatuses, displayName: columns.displayName, owner: columns.ownerMemberId ?? null, branch: customer.branchId, status: columns.status, number: columns.customerNumber ?? null, createdOn: columns.createdOn, rank: columns.listRank, profile },
     audit: [{ action: audit.action, entityType: "customer", entityId: customer.id, details: { module: "customers", ...audit.details } }],
     markers: { STALE_CUSTOMER: conflict("customer_changed", "This customer changed while you were working. Reload and try again.") },
   });

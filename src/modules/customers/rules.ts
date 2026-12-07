@@ -5,7 +5,7 @@ import { CUSTOMER_CIVIL_STATUSES, CUSTOMER_GENDERS } from "./types";
 import { validateLandline, validateMobileNumber } from "@/shared/forms/validation/contact";
 import { validateGovIdNumber, validateCitizenship, validateTinNumber } from "@/shared/forms/validation/identification";
 import { validatePersonName, validateSuffix } from "@/shared/forms/validation/person-name";
-import { computeAge } from "@/shared/lib/dates";
+import { computeAge, manilaDateOf } from "@/shared/lib/dates";
 
 /** Citizenship validation lives with the other identification rules; re-exported for customer-rule callers. */
 export { validateCitizenship };
@@ -40,6 +40,18 @@ function cityProvinceError(province: string, city: string): string | null {
 /** Compose the directory name from structured name parts. */
 export function composeCustomerName(input: Pick<CustomerDraftInput, "firstName" | "middleName" | "lastName" | "suffix">): string {
   return [input.firstName, input.middleName, input.lastName, input.suffix].map((part) => (part ?? "").trim()).filter(Boolean).join(" ");
+}
+
+/** Order within one day in the Customers list: sent-back and submitted records rise ahead of drafts, then every other status (owner ruling 2026-11-20). */
+export function customerListRank(status: string): number {
+  return status === "sent_back" ? 3 : status === "submitted" ? 2 : status === "draft" ? 1 : 0;
+}
+
+/** The Manila date the Customers list sorts on. A record with no usable creation date takes 1970-01-01, which is where the in-memory sort already put it. */
+export function customerCreatedOn(createdAt: unknown): string {
+  if (typeof createdAt !== "string") return "1970-01-01";
+  const day = manilaDateOf(createdAt);
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.parse(day)) ? day : "1970-01-01";
 }
 
 export function customerRecordName(customer: Pick<Customer, "displayName" | "status">): string {

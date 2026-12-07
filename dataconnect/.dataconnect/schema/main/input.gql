@@ -6084,6 +6084,22 @@ input Customer_Data {
   """
   branchId_expr: String_Expr @fdc_forbiddenInVariables
   """
+  ✨ Generated from Field `Customer`.`createdOn` of type `Date`
+  """
+  createdOn: Date
+  """
+  ✨ `_date` server value variant of `createdOn` (✨ Generated from Field `Customer`.`createdOn` of type `Date`)
+  """
+  createdOn_date: Date_Relative @fdc_forbiddenInVariables
+  """
+  ✨ `_expr` server value variant of `createdOn` (✨ Generated from Field `Customer`.`createdOn` of type `Date`)
+  """
+  createdOn_expr: Date_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `createdOn` (✨ Generated from Field `Customer`.`createdOn` of type `Date`)
+  """
+  createdOn_update: [Date_Update!] @fdc_forbiddenInVariables
+  """
   ✨ Generated from Field `Customer`.`customerNumber` of type `String`
   """
   customerNumber: String
@@ -6115,6 +6131,18 @@ input Customer_Data {
   ✨ `_expr` server value variant of `displayName` (✨ Generated from Field `Customer`.`displayName` of type `String!`)
   """
   displayName_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `Customer`.`listRank` of type `Int`
+  """
+  listRank: Int
+  """
+  ✨ `_expr` server value variant of `listRank` (✨ Generated from Field `Customer`.`listRank` of type `Int`)
+  """
+  listRank_expr: Int_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `listRank` (✨ Generated from Field `Customer`.`listRank` of type `Int`)
+  """
+  listRank_update: [Int_Update!] @fdc_forbiddenInVariables
   """
   ✨ Generated from Field `Customer`.`normalizedEmail` of type `String`
   """
@@ -6213,6 +6241,10 @@ input Customer_Filter {
   """
   branchId: String_Filter
   """
+  ✨ Generated from Field `Customer`.`createdOn` of type `Date`
+  """
+  createdOn: Date_Filter
+  """
   ✨ Generated from Field `Customer`.`customerNumber` of type `String`
   """
   customerNumber: String_Filter
@@ -6224,6 +6256,10 @@ input Customer_Filter {
   ✨ Generated from Field `Customer`.`displayName` of type `String!`
   """
   displayName: String_Filter
+  """
+  ✨ Generated from Field `Customer`.`listRank` of type `Int`
+  """
+  listRank: Int_Filter
   """
   ✨ Generated from Field `Customer`.`normalizedEmail` of type `String`
   """
@@ -6311,6 +6347,10 @@ input Customer_Having {
   """
   branchId_count: Int_Filter
   """
+  ✨ Generated from Field `Customer`.`createdOn_count` of type `Int!`
+  """
+  createdOn_count: Int_Filter
+  """
   ✨ Generated from Field `Customer`.`customerNumber_count` of type `Int!`
   """
   customerNumber_count: Int_Filter
@@ -6326,6 +6366,10 @@ input Customer_Having {
   ✨ Generated from Field `Customer`.`id_count` of type `Int!`
   """
   id_count: Int_Filter
+  """
+  ✨ Generated from Field `Customer`.`listRank_count` of type `Int!`
+  """
+  listRank_count: Int_Filter
   """
   ✨ Generated from Field `Customer`.`normalizedEmail_count` of type `Int!`
   """
@@ -6351,17 +6395,41 @@ input Customer_Having {
   """
   status_count: Int_Filter
   """
+  ✨ Generated from Field `Customer`.`listRank_sum` of type `Int`
+  """
+  listRank_sum: Int_Filter
+  """
+  ✨ Generated from Field `Customer`.`listRank_avg` of type `Float`
+  """
+  listRank_avg: Float_Filter
+  """
+  ✨ Generated from Field `Customer`.`createdOn_min` of type `Date`
+  """
+  createdOn_min: Date_Filter
+  """
   ✨ Generated from Field `Customer`.`dateOfBirth_min` of type `Date`
   """
   dateOfBirth_min: Date_Filter
+  """
+  ✨ Generated from Field `Customer`.`listRank_min` of type `Int`
+  """
+  listRank_min: Int_Filter
   """
   ✨ Generated from Field `Customer`.`profile_min` of type `Any`
   """
   profile_min: Any_Filter
   """
+  ✨ Generated from Field `Customer`.`createdOn_max` of type `Date`
+  """
+  createdOn_max: Date_Filter
+  """
   ✨ Generated from Field `Customer`.`dateOfBirth_max` of type `Date`
   """
   dateOfBirth_max: Date_Filter
+  """
+  ✨ Generated from Field `Customer`.`listRank_max` of type `Int`
+  """
+  listRank_max: Int_Filter
   """
   ✨ Generated from Field `Customer`.`profile_max` of type `Any`
   """
@@ -6414,6 +6482,10 @@ input Customer_Order {
   """
   branchId: OrderDirection
   """
+  ✨ Generated from Field `Customer`.`createdOn` of type `Date`
+  """
+  createdOn: OrderDirection
+  """
   ✨ Generated from Field `Customer`.`customerNumber` of type `String`
   """
   customerNumber: OrderDirection
@@ -6425,6 +6497,10 @@ input Customer_Order {
   ✨ Generated from Field `Customer`.`displayName` of type `String!`
   """
   displayName: OrderDirection
+  """
+  ✨ Generated from Field `Customer`.`listRank` of type `Int`
+  """
+  listRank: OrderDirection
   """
   ✨ Generated from Field `Customer`.`normalizedEmail` of type `String`
   """
@@ -6454,6 +6530,10 @@ input Customer_Order {
   """
   branchId_count: OrderDirection
   """
+  ✨ Generated from Field `Customer`.`createdOn_count` of type `Int!`
+  """
+  createdOn_count: OrderDirection
+  """
   ✨ Generated from Field `Customer`.`customerNumber_count` of type `Int!`
   """
   customerNumber_count: OrderDirection
@@ -6469,6 +6549,10 @@ input Customer_Order {
   ✨ Generated from Field `Customer`.`id_count` of type `Int!`
   """
   id_count: OrderDirection
+  """
+  ✨ Generated from Field `Customer`.`listRank_count` of type `Int!`
+  """
+  listRank_count: OrderDirection
   """
   ✨ Generated from Field `Customer`.`normalizedEmail_count` of type `Int!`
   """
@@ -6494,17 +6578,41 @@ input Customer_Order {
   """
   status_count: OrderDirection
   """
+  ✨ Generated from Field `Customer`.`listRank_sum` of type `Int`
+  """
+  listRank_sum: OrderDirection
+  """
+  ✨ Generated from Field `Customer`.`listRank_avg` of type `Float`
+  """
+  listRank_avg: OrderDirection
+  """
+  ✨ Generated from Field `Customer`.`createdOn_min` of type `Date`
+  """
+  createdOn_min: OrderDirection
+  """
   ✨ Generated from Field `Customer`.`dateOfBirth_min` of type `Date`
   """
   dateOfBirth_min: OrderDirection
+  """
+  ✨ Generated from Field `Customer`.`listRank_min` of type `Int`
+  """
+  listRank_min: OrderDirection
   """
   ✨ Generated from Field `Customer`.`profile_min` of type `Any`
   """
   profile_min: OrderDirection
   """
+  ✨ Generated from Field `Customer`.`createdOn_max` of type `Date`
+  """
+  createdOn_max: OrderDirection
+  """
   ✨ Generated from Field `Customer`.`dateOfBirth_max` of type `Date`
   """
   dateOfBirth_max: OrderDirection
+  """
+  ✨ Generated from Field `Customer`.`listRank_max` of type `Int`
+  """
+  listRank_max: OrderDirection
   """
   ✨ Generated from Field `Customer`.`profile_max` of type `Any`
   """

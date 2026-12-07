@@ -455,3 +455,12 @@ The plan and QA history were moved to:
 - `docs/implementation/02-full-stack/02-staging/qa-records/README.md`
 
 The original `docs/testing/` folder was removed and active documentation links were updated.
+
+### Staging release 2026-12-07 (owner-commanded)
+
+- **Code:** `develop` at `7c0c6c1` deployed to the Vercel staging project as `dpl_CobgNP6FsjrmoZkyM2CBKTR7exHs`, aliased to `https://afhomes-platform.vercel.app`.
+- **Database:** the `version` column (integer, not null, default 0) was added to `commission_clawback`, `membership` and `resort_spend` on `afhomes-staging-instance:afhomes` with `firebase dataconnect:sql:migrate`, then the schema and connector were deployed. `dataconnect:sql:diff` now reports an exact match. The change is additive; no rows were changed.
+- **Storage:** the three private Supabase buckets (`afhomes-staging-receipts`, `afhomes-staging-avatars`, `afhomes-staging-customer-ids`) accepted, returned and deleted a small test image through the server key, and an anonymous read was refused. Uploads of other file types are refused by each bucket's allowed types.
+- **Headers:** the report-only Content-Security-Policy and the Permissions-Policy are served. The policy is not enforced yet; check the browser console on staging before enforcing it.
+- **Not checked:** signed-in flows on staging (sign-in needs the robot check, which an agent must not pass). The owner signs in and checks Customers, Contracts, a receipt upload and a customer ID image.
+

@@ -14,6 +14,7 @@ import { allocateSharedAaNumber, toAaYearMonth } from "@/modules/accreditation/i
 import { validateExistingAaIdentifier } from "@/modules/accreditation/identifiers";
 import type { OrgMember } from "@/modules/organization/types";
 import { composeDisplayName } from "@/modules/organization/name";
+import { slimMemberForList } from "@/modules/sales-network/list-view";
 import type {
   AccreditedSellerResult,
   CreateAccreditedSellerInput,
@@ -110,7 +111,8 @@ export async function listMembers(actor: Actor): Promise<OrgMember[]> {
   requireAnyModule(actor, ["sales-network", "customers"]);
   const members = await loadMembers();
   const visible = visibleIds(actor, members);
-  return members.filter((member) => visible.has(member.id));
+  // The list carries contact and photo only; the single-member read (getMember) carries the whole seller profile.
+  return members.filter((member) => visible.has(member.id)).map(slimMemberForList);
 }
 
 export async function getMember(actor: Actor, id: string): Promise<OrgMember> {

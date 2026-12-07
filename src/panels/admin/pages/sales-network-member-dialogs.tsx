@@ -17,6 +17,8 @@ import {
 } from "@/shared/utils/input-sanitizers";
 import { CIVIL_STATUS_OPTIONS, GENDER_OPTIONS, programHasCardLevel, validateCardLevelForProgram } from "@/modules/sales-network/accredited-seller";
 import { useVipProducts } from "@/data/business-queries";
+import { hasFullSellerProfile } from "@/modules/sales-network/list-view";
+import { DetailSkeleton } from "@/shared/components/modern/skeletons";
 import { useReferenceOptions } from "@/data/settings-queries";
 import { defaultProductCode, tierOptions } from "@/modules/vip/tier-options";
 import type { VipTierCode } from "@/modules/vip/types";
@@ -69,6 +71,7 @@ import {
   useDeleteSalesNetworkMemberAvatar,
   useEligibleSalesNetworkParents,
   useMembers,
+  useSalesNetworkMember,
   useTransferSalesNetworkMember,
   useUpdateSalesNetworkMember,
   useUploadSalesNetworkMemberAvatar,
@@ -100,7 +103,7 @@ export function SalesNetworkMemberDialogs({
             <DialogTitle>Edit Member</DialogTitle>
             <DialogDescription>Update the seller profile for this member.</DialogDescription>
           </DialogHeader>
-          {editMember ? <EditMemberForm key={editMember.id} member={editMember} onDone={onCloseEdit} /> : null}
+          {editMember ? <EditMemberLoader key={editMember.id} member={editMember} onDone={onCloseEdit} /> : null}
         </DialogContent>
       </Dialog>
       <Dialog open={transferMember !== null} onOpenChange={(next) => (!next ? onCloseTransfer() : undefined)}>
@@ -132,6 +135,16 @@ const orUndefined = (message: string | null) => message ?? undefined;
 
 const MAX_PROFILE_PHOTO_BYTES = 2 * 1024 * 1024;
 const PROFILE_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+/** The member list carries only contact and photo, so the form opens on the full record read for this one member. */
+function EditMemberLoader({ member, onDone }: { member: OrgMember; onDone: () => void }) {
+  const full = hasFullSellerProfile(member);
+  const query = useSalesNetworkMember(full ? "" : member.id);
+  if (full) return <EditMemberForm member={member} onDone={onDone} />;
+  if (query.data) return <EditMemberForm member={query.data} onDone={onDone} />;
+  if (query.isError) return <p role="alert" className="tw:p-4 tw:text-destructive">The member details could not be loaded. Close this window and try again.</p>;
+  return <DetailSkeleton />;
+}
 
 function EditMemberForm({ member, onDone }: { member: OrgMember; onDone: () => void }) {
   const updateMember = useUpdateSalesNetworkMember();

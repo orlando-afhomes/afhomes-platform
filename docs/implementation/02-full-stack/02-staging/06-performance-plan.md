@@ -252,3 +252,22 @@ Review the plans on staging only after fixtures exist. Candidates, in order of e
 4. Name search on lists uses `contains`/ILIKE and cannot use a btree index; a trigram index is the usual answer if search on 10k+ rows is slow (needs approval and the `pg_trgm` extension).
 
 Every index is a staging migration (separate approval), then plan check, then production only after rehearsal.
+
+## 12. Measured on staging with fixtures (2026-12-07)
+
+Data: 300 `PERF` sellers and 2,000 `PERF` customers (`scripts/perf-fixtures-staging.ts`; remove with `--clean --apply --confirm=afhomes-staging`), 3 real sellers, 1 real customer. Staging in `hkg1`, measured from the owner's Chrome in the Philippines, one signed-in session. Numbers are small samples, not final p95s.
+
+| Workflow | Samples | Median | p95 / max | Notes |
+|---|---|---|---|---|
+| `GET /customers` page 1, SQL list off (all 2,000 read) | 6 | 2.3 s (server 1.7 s, 27 database calls) | 31.6 s | the p95 coincided with a network failure on the test machine (`getaddrinfo ENOTFOUND` seen at the same time) |
+| `GET /customers` page 1 with `status=draft` (narrowed in SQL) | 6 | 0.76 s | 0.99 s | 9 database calls |
+| Customers page click to rows, SQL list **on** | 5 fresh loads | **0.68 s** | 0.86 s | |
+| SQL list vs in-memory list, 13 request shapes over 2,001 rows (default and status filters, 6 page positions, page size 100, `owner=me`) | 13 | — | — | **identical ids, order, totals, counts and link counts** |
+| Customer draft create / edit / discard (API) | 10 each | 0.51 / 0.58 / 0.51 s | 0.88 / 0.66 / 0.73 s | server 0.42 / 0.48 / 0.41 s; 6 / 7 / 5 database calls; 0 errors |
+| `GET /members` (303 members, 281 KB) | 6 | 5.4 s (server 0.6 s) | 33.8 s | server time is small; the rest is transfer on a flaky connection |
+
+**Hosted query limit:** an explicit `limit` up to 5,000 returned every row on staging (narrow rows 1.9 s for 2,001); wide rows with `profile` cost bandwidth, so full-list reads of customers stay slow however they are paged. This is why the SQL list reads 25 rows.
+
+**Blocked, needs the owner:** the Sales Network page and seller-save timings. The owner's browser session expired mid-run and the app redirected to sign-in; the sign-in page needs the robot check and the owner's own login. Seller saves with a new login also need the owner to type the starting password.
+
+**Decision recorded:** `AFHOMES_CUSTOMERS_SQL_LIST=1` is on in staging after the reconcile (0 mismatches on 2,001 rows) and the parity check above.

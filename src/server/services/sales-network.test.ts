@@ -378,6 +378,14 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
     createdAccreditationIds.push(first.accreditationId);
     const stored = await db.dbRead<{ member: { normalizedEmail: string | null } }>("query($id: UUID!) { member(id: $id) { normalizedEmail } }", { id: first.memberId });
     expect(stored.member.normalizedEmail).toBe(mixedCase.toLowerCase());
+    // The list carries contact and photo only; the single-member read carries the whole seller profile.
+    const listed = (await network.listMembers(admin)).find((member) => member.id === first.memberId)!;
+    expect(listed.sellerProfile).toMatchObject({ email: mixedCase, mobileNumber: "09170000011" });
+    expect(listed.sellerProfile).not.toHaveProperty("address");
+    expect(listed.sellerProfile).not.toHaveProperty("governmentIdNumber");
+    expect(listed.sellerProfile).not.toHaveProperty("dateOfBirth");
+    const full = await network.getMember(admin, first.memberId);
+    expect(full.sellerProfile).toMatchObject({ governmentIdNumber: "P2222222", dateOfBirth: "1990-01-01", address: { street: "1 Test Street" } });
     // The same address in another case is a duplicate seller, found without reading every member.
     const other = `f2-dup-${suffix}@afhomes.local`;
     await expect(network.commitAccreditedSeller(superAdmin, seller(other) as never)).rejects.toMatchObject({ status: 409 });

@@ -72,6 +72,33 @@ export async function loadMember(id: string): Promise<MemberRecord | null> {
   return result.member && result.member.status !== "deleted" ? toMember(result.member) : null;
 }
 
+export async function hasMemberLinkedToAccount(accountId: string): Promise<boolean> {
+  const { members } = await dbRead<{ members: Array<{ id: string }> }>(
+    `query($id: UUID!) {
+      members(where: { status: { ne: "deleted" }, userAccounts_on_member: { exist: { id: { eq: $id } } } }, limit: 1) { id }
+    }`,
+    { id: accountId },
+  );
+  return members.length > 0;
+}
+
+export async function hasSellerProfileEmail(normalizedEmail: string): Promise<boolean> {
+  const members = await listAll<{ details: { sellerProfile?: Pick<SellerProfile, "email"> | null } | null }>("members", "details", {
+    where: '{ status: { ne: "deleted" } }',
+  });
+  return members.some(({ details }) => details?.sellerProfile?.email.toLowerCase() === normalizedEmail);
+}
+
+export async function hasMemberReferralCode(code: string): Promise<boolean> {
+  const { members } = await dbRead<{ members: Array<{ id: string }> }>(
+    `query($code: String!) {
+      members(where: { referralCode: { pattern: { like: $code, ignoreCase: true } } }, limit: 1) { id }
+    }`,
+    { code },
+  );
+  return members.length > 0;
+}
+
 // ---------------------------------------------------------------- accreditations
 export type AccreditationRow = {
   id: string; member: { id: string } | null; classification: string; adminStatus: string;
@@ -141,10 +168,10 @@ export async function loadAccreditation(id: string): Promise<AccreditationRecord
   return result.accreditation ? toAccreditation(result.accreditation, numbers) : null;
 }
 
-export async function loadAccreditationsByMember(memberId: string): Promise<AccreditationRecord[]> {
+export async function loadAccreditationsByMember(memberId: string, { includeNumberHistory = true } = {}): Promise<AccreditationRecord[]> {
   const [rows, numbers] = await Promise.all([
     listAll<AccreditationRow>("accreditations", ACCREDITATION_FIELDS, { where: "{ member: { id: { eq: $id } } }", variableDefinitions: "$id: UUID!", variables: { id: memberId } }),
-    loadAccreditationNumbers(),
+    includeNumberHistory ? loadAccreditationNumbers() : undefined,
   ]);
   return rows.map((row) => toAccreditation(row, numbers));
 }

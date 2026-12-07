@@ -1,7 +1,7 @@
 import "server-only";
 import { getAuth } from "firebase-admin/auth";
 import { ApiError } from "@/server/api/errors";
-import { dbRead, listAll } from "@/server/db";
+import { dbRead } from "@/server/db";
 import { getAdminApp } from "@/server/firebase-admin";
 import { MUST_CHANGE_PASSWORD_CLAIM } from "@/server/auth/firebase-login";
 import { timed } from "@/server/api/timing";
@@ -14,8 +14,8 @@ const KNOWN_ROLES = new Set<string>(["super_admin", "admin", "finance", "hr", "c
 
 type DepartmentRoleRow = { id: string; status: string; moduleIds: string[] | null; department: { id: string; status: string } | null };
 type StaffRow = { id: string; status: string; departmentRole: DepartmentRoleRow | null };
-type UserRow = { id: string; email: string; displayName: string; status: string; portal: string; member: { id: string; branchId: string } | null; staff: StaffRow | null };
 type RoleRow = { role: string; status: string };
+type UserRow = { id: string; email: string; displayName: string; status: string; portal: string; member: { id: string; branchId: string } | null; staff: StaffRow | null; roleAssignments_on_user: RoleRow[] };
 
 /** Department-role module grants count only while the staff member, role and department are all active. */
 function departmentModuleIds(staff: StaffRow | null): string[] {
@@ -45,13 +45,18 @@ function toIdentity(user: UserRow, roleRows: RoleRow[]): DevIdentity {
 /** Loads the account linked to a verified Firebase user, with its current status and roles. Null when none is linked. */
 export async function loadActorByUid(uid: string): Promise<Actor | null> {
   const users = await dbRead<{ userAccounts: UserRow[] }>(
-    `query($uid: String!) { userAccounts(where: { firebaseUid: { eq: $uid } }, limit: 1) { id email displayName status portal member { id branchId } staff { id status departmentRole { id status moduleIds department { id status } } } } }`,
-    { uid },
+    `query($uid: String!, $roles: [String!]!) {
+      userAccounts(where: { firebaseUid: { eq: $uid } }, limit: 1) {
+        id email displayName status portal member { id branchId }
+        staff { id status departmentRole { id status moduleIds department { id status } } }
+        roleAssignments_on_user(where: { role: { in: $roles } }, orderBy: [{ role: ASC }]) { role status }
+      }
+    }`,
+    { uid, roles: [...KNOWN_ROLES] },
   );
   const user = users.userAccounts[0];
   if (!user) return null;
-  const roles = await listAll<RoleRow>("roleAssignments", "role status", { where: "{ user: { id: { eq: $id } } }", orderBy: "[{ role: ASC }]", variableDefinitions: "$id: UUID!", variables: { id: user.id } });
-  return { identity: toIdentity(user, roles), userId: user.id, portal: user.portal, accountStatus: user.status, mustChangePassword: false, email: user.email };
+  return { identity: toIdentity(user, user.roleAssignments_on_user), userId: user.id, portal: user.portal, accountStatus: user.status, mustChangePassword: false, email: user.email };
 }
 
 /**

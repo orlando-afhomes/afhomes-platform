@@ -56,8 +56,10 @@ export async function loadPrintTemplates(): Promise<PrintTemplateView[]> {
     .map((row) => ({ key: row.key, name: row.name, kind: row.kind, revision: row.revision, assetPath: row.assetPath, status: row.status }));
 }
 
-export async function loadReferenceEntries(): Promise<ReferenceEntry[]> {
-  const rows = await listAll<ReferenceEntryRow>("referenceEntries", REFERENCE_FIELDS);
+export async function loadReferenceEntries(list?: ReferenceListId): Promise<ReferenceEntry[]> {
+  const rows = await listAll<ReferenceEntryRow>("referenceEntries", REFERENCE_FIELDS, list ? {
+    where: "{ list: { eq: $list } }", variableDefinitions: "$list: String!", variables: { list },
+  } : undefined);
   return rows
     .sort((a, b) => a.list.localeCompare(b.list) || a.sortOrder - b.sortOrder)
     .map((row) => ({

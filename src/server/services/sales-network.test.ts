@@ -39,6 +39,7 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
   const applicantEmail = `f2-applicant-${suffix}@example.com`;
   const conversionEmail = `f2-convert-${suffix}@afhomes.local`;
   const istNoStaffEmail = `f2-ist-no-staff-${suffix}@afhomes.local`;
+  const concurrentEmails = [1, 2].map((index) => `f2-concurrent-${index}-${suffix}@afhomes.local`);
 
   beforeAll(async () => {
     network = await import("@/server/services/sales-network");
@@ -72,9 +73,33 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
     for (const memberId of createdMemberIds) {
       await db.dbWrite(`mutation($id: UUID!) { member_delete(id: $id) }`, { id: memberId }).catch(() => undefined);
     }
-    for (const address of [email, roleTestEmail, leaderTargetEmail, applicantEmail, conversionEmail, istNoStaffEmail]) {
+    for (const address of [email, roleTestEmail, leaderTargetEmail, applicantEmail, conversionEmail, istNoStaffEmail, ...concurrentEmails]) {
       await getAuth(getAdminApp()).getUserByEmail(address).then((user) => getAuth(getAdminApp()).deleteUser(user.uid)).catch(() => undefined);
     }
+  });
+
+  it("reserves different AA numbers for two simultaneous seller saves in the same month", async () => {
+    const parent = activeParentSm(await network.listMembers(admin));
+    const results = await Promise.allSettled(concurrentEmails.map(async (email, index) => {
+      const seller = await network.commitAccreditedSeller(superAdmin, {
+        mode: "OST", sellerIdentity: "new", designation: "OST", parentId: parent.id,
+        firstName: "Race", middleName: "", noMiddleName: true, lastName: "Seller",
+        mobileNumber: `0917000000${index + 5}`, dateOfBirth: "1990-01-01", email,
+        street: "1 Test Street", province: "Laguna", city: "Calamba", barangay: "Banlic", postalCode: "4027",
+        cardApplicationDate: "2025-08-01", programCategory: "vip_privilege_card_holder", vipCardLevel: "B1",
+        gender: "Male", civilStatus: "Single", governmentIdType: "Passport", governmentIdNumber: `P765432${index + 5}`,
+        approvedStart: "2025-09-01", accreditationStatus: "accredited", aaMethod: "automatic",
+      });
+      createdMemberIds.push(seller.memberId);
+      createdAccountIds.push(seller.accountId);
+      createdAccreditationIds.push(seller.accreditationId);
+      return seller.aaNumber;
+    }));
+    expect(results).toEqual([
+      { status: "fulfilled", value: expect.stringMatching(/^AAO2509\d{4}$/) },
+      { status: "fulfilled", value: expect.stringMatching(/^AAO2509\d{4}$/) },
+    ]);
+    expect(results[0]).not.toEqual(results[1]);
   });
 
   it("scopes the network: office sees all, IST sees the downline, OST sees itself", async () => {
@@ -99,6 +124,7 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
       mode: "OST", sellerIdentity: "new",
       firstName: "Faye", middleName: "", noMiddleName: true, lastName: "Seller", suffix: null,
       mobileNumber: "09170000001", dateOfBirth: "1990-01-01", email,
+      initialPassword: "Emulator-only-123",
       profilePhotoName: "f2.jpg", street: "1 Test Street", province: "Laguna", city: "Calamba", barangay: "Banlic", postalCode: "4027",
       designation: "OST", parentId: parent.id,
       cardApplicationDate: "2025-08-01", programCategory: "vip_privilege_card_holder", vipCardLevel: "B1",
@@ -114,6 +140,14 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
     const { loadAccount, loadStaffForAccount } = await import("@/server/repositories/organization");
     const account = await loadAccount(seller.accountId);
     expect(account?.roleIds).toContain("ost");
+    const { getAuth } = await import("firebase-admin/auth");
+    const { getAdminApp } = await import("@/server/firebase-admin");
+    const firebaseUser = await getAuth(getAdminApp()).getUserByEmail(email);
+    expect(firebaseUser.customClaims?.mustChangePassword).toBe(true);
+    const stored = await db.dbRead<{ userAccount: { firebaseUid: string } }>(
+      `query($id: UUID!) { userAccount(id: $id) { firebaseUid } }`, { id: seller.accountId },
+    );
+    expect(stored.userAccount.firebaseUid).toBe(firebaseUser.uid);
     // Doc 02 section 4.2: the seller account is Active once the seller record is approved.
     expect(account?.status).toBe("active");
     // OSTs are not staff (owner decision 2026-12-06).

@@ -13,6 +13,7 @@ import { calculateApprovedExpiry, programHasCardLevel, validateAccreditedSellerF
 import { allocateSharedAaNumber, toAaYearMonth } from "@/modules/accreditation/issuance";
 import { validateExistingAaIdentifier } from "@/modules/accreditation/identifiers";
 import type { OrgMember } from "@/modules/organization/types";
+import { composeDisplayName } from "@/modules/organization/name";
 import type {
   AccreditedSellerResult,
   CreateAccreditedSellerInput,
@@ -36,7 +37,11 @@ import { validateGovIdNumber } from "@/shared/forms/validation/identification";
 import { getAdminApp } from "@/server/firebase-admin";
 import { requireAnyModule } from "@/server/auth/authorize";
 import {
+  hasMemberLinkedToAccount,
+  hasMemberReferralCode,
+  hasSellerProfileEmail,
   loadAccreditations,
+  loadAccreditationsByMember,
   loadMember,
   loadMembers,
   loadSeatVacancies,
@@ -56,7 +61,7 @@ import { loadReferenceEntries } from "@/server/repositories/content";
 import { dbRead, listAll, uniqueViolation } from "@/server/db";
 import { timed } from "@/server/api/timing";
 import { conflict, invalid, newId, notFound, nowIso, transact, type AuditSpec } from "@/server/services/common";
-import { eligibleForReferralCode, newReferralCode } from "@/server/services/referral-code";
+import { eligibleForReferralCode, newAvailableReferralCode, newReferralCode } from "@/server/services/referral-code";
 
 const MODULE = "sales-network" as const;
 
@@ -497,7 +502,7 @@ export async function transferMember(actor: Actor, id: string, newParentId: stri
     const targetPrefix: "AAI" | "AAO" = targetClassification === "IST" ? "AAI" : "AAO";
     const { yymm, sequence } = conversionParts.parts;
     const preferred = `${targetPrefix}${yymm}${sequence}`;
-    const reserved = await loadReservedNumbers();
+    const reserved = await loadReservedNumbers(yymm);
     convertedAa = reserved.has(preferred)
       ? { ...allocateSharedAaNumber(targetPrefix, yymm, reserved), reusesReservation: false }
       : { aaNumber: preferred, sequence: Number(sequence), reusesReservation: true };
@@ -702,11 +707,13 @@ export async function fillSeatVacancy(actor: Actor, vacancyId: string, input: Fi
 // ---------------------------------------------------------------- accredited sellers
 const ALLOCATION_ATTEMPTS = 5;
 
-async function loadReservedNumbers(): Promise<Set<string>> {
+async function loadReservedNumbers(month: string): Promise<Set<string>> {
+  // Match legacy prefixes, casing and whitespace. The allocator validates the normalized number.
+  const filter = { variableDefinitions: "$month: String!", variables: { month } };
   const [numbers, members, reservations] = await Promise.all([
-    listAll<{ aaNumber: string }>("accreditationNumbers", "aaNumber"),
-    listAll<{ aaNumber: string | null }>("members", "aaNumber"),
-    listAll<{ number: string }>("issuedNumberReservations", "number", { where: `{ numberType: { eq: "AA" } }` }),
+    listAll<{ aaNumber: string }>("accreditationNumbers", "aaNumber", { ...filter, where: "{ aaNumber: { contains: $month } }" }),
+    listAll<{ aaNumber: string | null }>("members", "aaNumber", { ...filter, where: "{ aaNumber: { contains: $month } }" }),
+    listAll<{ number: string }>("issuedNumberReservations", "number", { ...filter, where: '{ numberType: { eq: "AA" }, number: { contains: $month } }' }),
   ]);
   const reserved = new Set<string>();
   for (const row of numbers) reserved.add(row.aaNumber.trim().toUpperCase());
@@ -718,7 +725,7 @@ async function loadReservedNumbers(): Promise<Set<string>> {
 /** Allocates the next shared AA number and runs `commit`, retrying when another request took it first. */
 export async function withAaAllocation<T>(prefix: "AAI" | "AAO", yymm: string, commit: (aaNumber: string, sequence: number) => Promise<T>): Promise<T> {
   for (let attempt = 0; attempt < ALLOCATION_ATTEMPTS; attempt += 1) {
-    const reserved = await loadReservedNumbers();
+    const reserved = await loadReservedNumbers(yymm);
     const { aaNumber, sequence } = allocateSharedAaNumber(prefix, yymm, reserved);
     try {
       return await commit(aaNumber, sequence);
@@ -749,46 +756,71 @@ export async function createAccreditedSeller(actor: Actor, input: CreateAccredit
  * The caller authorizes: createAccreditedSeller (Super Admin) and registration approval (Administrator or Super Admin).
  */
 export async function commitAccreditedSeller(actor: Actor, input: CreateAccreditedSellerInput, keepProgramCategory?: string): Promise<AccreditedSellerResult> {
-  const referenceEntries = await loadReferenceEntries();
+  const referenceEntries = await loadReferenceEntries("program-category");
   const fieldError = validateAccreditedSellerFields(input, allowedValues(referenceEntries, "program-category", [keepProgramCategory]));
   if (fieldError) throw invalid(fieldError);
-  const [members, accreditations, positionRates] = await Promise.all([loadMembers(), loadAccreditations(), loadVipPositionRates()]);
-  const email = input.email.trim();
-  const normalizedEmail = email.toLowerCase();
-
-  let linkAccountId: string | null = null;
-  let createNewAccount = false;
-  if (input.sellerIdentity === "existing") {
-    const account = input.existingAccountId ? await loadAccount(input.existingAccountId) : null;
-    if (!account) throw invalid("Selected employee account missing.");
-    if (account.email.toLowerCase() !== normalizedEmail) throw invalid("Email must match account.");
-    if (members.some((member) => member.accountId === account.id)) throw conflict("account_linked", "Employee already has affiliation.");
-    linkAccountId = account.id;
-  } else {
-    const [accounts, sellerByEmail] = await Promise.all([
-      dbRead<{ userAccounts: Array<{ id: string }> }>(`query($email: String!) { userAccounts(where: { email: { eq: $email } }) { id } }`, { email: normalizedEmail }),
-      Promise.resolve(members.filter((member) => member.sellerProfile?.email.toLowerCase() === normalizedEmail)),
-    ]);
-    if (accounts.userAccounts.length > 0) throw conflict("account_email_exists", "Email already has account.");
-    if (sellerByEmail.length > 0) throw conflict("seller_email_exists", "Email already has seller.");
-    createNewAccount = true;
-  }
-
-  let parent: OrgMember | null = null;
-  if (input.designation !== "SVD") {
-    parent = members.find((member) => member.id === input.parentId) ?? null;
-    if (!parent) throw invalid("Selected sponsor no longer exists.");
-    if (!visibleIds(actor, members).has(parent.id) && !isAdmin(actor)) throw new ApiError(403, "outside_scope", "Sponsor outside authorized scope.");
-    assertParent(actor, input.designation, parent, members, accreditations);
-  } else if (input.parentId !== null) {
-    throw invalid("A Sales Vice Director cannot have a parent.");
-  }
-  const startParts = parseManilaDateOnly(input.approvedStart);
+  if (input.designation === "SVD" && input.parentId !== null) throw invalid("A Sales Vice Director cannot have a parent.");
   const yymm = toAaYearMonth(input.approvedStart);
   const expiryDate = calculateApprovedExpiry(input.approvedStart);
-  if (!startParts || !yymm || !expiryDate) throw invalid("Start date must be valid.");
-  if (startParts.month === 2 && startParts.day === 29) throw invalid("Leap-day starts need policy confirmation.");
+  if (!yymm || !expiryDate) throw invalid("Start date must be valid.");
   if (input.aaMethod === "manual") throw invalid("Accreditation numbers are issued automatically.");
+
+  const email = input.email.trim();
+  const displayName = composeDisplayName(input);
+  // Observe rejection immediately, but preserve validation errors and clean up a login that finishes later.
+  const firebaseLogin = input.sellerIdentity === "existing" ? undefined
+    : Promise.allSettled([timed("fbuser", () => createSalesUser(email, displayName, input.initialPassword))]);
+  try {
+    return await saveAccreditedSeller(actor, input, { email, displayName, yymm, expiryDate, firebaseLogin });
+  } catch (error) {
+    const login = (await firebaseLogin)?.[0];
+    if (login?.status === "fulfilled") await getAuth(getAdminApp()).deleteUser(login.value).catch(() => undefined);
+    throw error;
+  }
+}
+
+async function saveAccreditedSeller(
+  actor: Actor,
+  input: CreateAccreditedSellerInput,
+  { email, displayName, yymm, expiryDate, firebaseLogin }: {
+    email: string; displayName: string; yymm: string; expiryDate: string;
+    firebaseLogin?: Promise<[PromiseSettledResult<string>]>;
+  },
+): Promise<AccreditedSellerResult> {
+  const parentId = input.designation === "SVD" ? null : input.parentId;
+  const needsScope = Boolean(parentId) && !isAdmin(actor);
+  const normalizedEmail = email.toLowerCase();
+  const existingAccountId = input.sellerIdentity === "existing" ? input.existingAccountId : undefined;
+  const [members, sponsor, accreditations, positionRates, account, linkedMember, accounts, sellerByEmail] = await Promise.all([
+    needsScope ? loadMembers() : [],
+    parentId && !needsScope ? loadMember(parentId) : null,
+    parentId ? loadAccreditationsByMember(parentId, { includeNumberHistory: false }) : [],
+    loadVipPositionRates(),
+    existingAccountId ? loadAccount(existingAccountId) : null,
+    existingAccountId ? hasMemberLinkedToAccount(existingAccountId) : false,
+    input.sellerIdentity === "existing" ? null
+      : dbRead<{ userAccounts: Array<{ id: string }> }>(`query($email: String!) { userAccounts(where: { email: { eq: $email } }, limit: 1) { id } }`, { email: normalizedEmail }),
+    input.sellerIdentity === "existing" ? false : hasSellerProfileEmail(normalizedEmail),
+  ]);
+
+  let linkAccountId: string | null = null;
+  const createNewAccount = input.sellerIdentity !== "existing";
+  if (!createNewAccount) {
+    if (!account) throw invalid("Selected employee account missing.");
+    if (account.email.toLowerCase() !== normalizedEmail) throw invalid("Email must match account.");
+    if (linkedMember) throw conflict("account_linked", "Employee already has affiliation.");
+    linkAccountId = account.id;
+  } else {
+    if (accounts?.userAccounts.length) throw conflict("account_email_exists", "Email already has account.");
+    if (sellerByEmail) throw conflict("seller_email_exists", "Email already has seller.");
+  }
+
+  const parent = needsScope ? members.find((member) => member.id === parentId) ?? null : sponsor;
+  if (input.designation !== "SVD") {
+    if (!parent) throw invalid("Selected sponsor no longer exists.");
+    if (needsScope && !visibleIds(actor, members).has(parent.id)) throw new ApiError(403, "outside_scope", "Sponsor outside authorized scope.");
+    assertParent(actor, input.designation, parent, members, accreditations);
+  }
 
   const memberId = newId();
   const accreditationId = newId();
@@ -797,11 +829,10 @@ export async function commitAccreditedSeller(actor: Actor, input: CreateAccredit
   const lastName = input.lastName.trim();
   const middleName = input.noMiddleName ? null : input.middleName.trim();
   const suffix = input.suffix?.trim() ? input.suffix.trim() : null;
-  const displayName = [firstName, middleName, lastName, suffix].filter(Boolean).join(" ");
   // Only the approver roles may enter an already-accredited seller. A Clerk's entry always waits
   // for approval, even when the form was opened with the accredited option.
   const adminStatus = isAdmin(actor) && input.accreditationStatus === "accredited" ? "active" : "pending";
-  const referralCode = eligibleForReferralCode(input.designation) ? newReferralCode(members.map((item) => item.referralCode)) : null;
+  const referralCode = eligibleForReferralCode(input.designation) ? await newAvailableReferralCode(hasMemberReferralCode) : null;
   const member: OrgMember = {
     id: memberId,
     displayName,
@@ -840,66 +871,63 @@ export async function commitAccreditedSeller(actor: Actor, input: CreateAccredit
     aaNumber: null, history: [{ operation: "created", actorId: actor.userId, changedAt: nowIso() }],
   };
   const prefix: "AAI" | "AAO" = input.mode === "IST" ? "AAI" : "AAO";
-  const firebaseUid = createNewAccount ? await timed("fbuser", () => createSalesUser(email, displayName, input.initialPassword)) : undefined;
   const accountId = createNewAccount ? newId() : linkAccountId!;
-  try {
-    return await withAaAllocation(prefix, yymm, async (aaNumber, sequence) => {
-      member.aaNumber = aaNumber;
-      accreditation.aaNumber = aaNumber;
-      const { columns, details } = memberColumns(member);
-      const definitionParts = ["$member: Member_Data!", "$accreditation: Accreditation_Data!", "$number: AccreditationNumber_Data!", "$reservation: IssuedNumberReservation_Data!", "$role: RoleAssignment_Data!"];
-      const fieldParts = ["member: member_insert(data: $member)"];
-      const variables: Record<string, unknown> = {
-        member: { id: memberId, ...columns, details },
-        accreditation: { id: accreditationId, memberId, ...accreditationColumns(accreditation) },
-        number: { aaNumber, memberId, accreditationId, month: yymm, sequence, issuedOn: manilaToday() },
-        reservation: { numberType: "AA", number: aaNumber, month: yymm, sequence },
-      };
-      if (createNewAccount) {
-        definitionParts.unshift("$account: UserAccount_Data!");
-        fieldParts.push("account: userAccount_insert(data: $account)");
-        // Doc 02 section 4.2: a Sales Network account becomes Active when its seller record is approved.
-        variables.account = { id: accountId, email, displayName, status: "active", portal: "sales", memberId, firebaseUid };
-      } else {
-        definitionParts.unshift("$accountId: UUID!", "$memberId: UUID!");
-        fieldParts.push("account: userAccount_update(id: $accountId, data: { memberId: $memberId })");
-        Object.assign(variables, { accountId, memberId });
-      }
-      const salesRole = salesRoleForDesignation(input.designation);
-      fieldParts.push("role: roleAssignment_upsert(data: $role)", "accreditation: accreditation_insert(data: $accreditation)", "number: accreditationNumber_insert(data: $number)", "reservation: issuedNumberReservation_insert(data: $reservation)");
-      variables.role = { userId: accountId, role: salesRole, status: "active" };
-      // A new seller starts on the approved VIP position standard (doc 08 section 6). No figure is
-      // invented: a position without an approved standard keeps its rate warning.
-      const defaultRates = defaultVipRateSettings(memberId, input.designation, positionRates);
-      defaultRates.forEach((rate, index) => {
-        const alias = `rate${index}`;
-        definitionParts.push(`$${alias}: CommissionRateSetting_Data!`);
-        fieldParts.push(`rate${index}: commissionRateSetting_insert(data: $${alias})`);
-        variables[alias] = { ...rate, updatedAt: nowIso() };
-      });
-      const audits: AuditSpec[] = [
-        { action: "MEMBER_CREATED", entityType: "member", entityId: memberId, details: { module: MODULE, newValue: input.designation } },
-        { action: "ACCREDITATION_ISSUED", entityType: "accreditation", entityId: accreditationId, details: { module: "accreditation", newValue: "pending", aaNumber } },
-        { action: AUDIT_ACTIONS.ACCOUNT_ROLE_ASSIGNED, entityType: "account", entityId: accountId, details: { module: "organization", newValue: salesRole } },
-      ];
-      if (referralCode) {
-        audits.push({ action: BUSINESS_AUDIT_ACTIONS.REFERRAL_CODE_ISSUED, entityType: "member", entityId: memberId, details: { module: MODULE, newValue: "issued" } });
-      }
-      await transact(actor, {
-        variableDefinitions: definitionParts.join(", "),
-        fields: fieldParts.join("\n"),
-        variables,
-        audit: audits,
-      });
-      return { memberId, accountId, accreditationId, aaNumber, expiryDate };
+  return withAaAllocation(prefix, yymm, async (aaNumber, sequence) => {
+    const login = (await firebaseLogin)?.[0];
+    if (login?.status === "rejected") throw login.reason;
+    const firebaseUid = login?.value;
+    member.aaNumber = aaNumber;
+    accreditation.aaNumber = aaNumber;
+    const { columns, details } = memberColumns(member);
+    const definitionParts = ["$member: Member_Data!", "$accreditation: Accreditation_Data!", "$number: AccreditationNumber_Data!", "$reservation: IssuedNumberReservation_Data!", "$role: RoleAssignment_Data!"];
+    const fieldParts = ["member: member_insert(data: $member)"];
+    const variables: Record<string, unknown> = {
+      member: { id: memberId, ...columns, details },
+      accreditation: { id: accreditationId, memberId, ...accreditationColumns(accreditation) },
+      number: { aaNumber, memberId, accreditationId, month: yymm, sequence, issuedOn: manilaToday() },
+      reservation: { numberType: "AA", number: aaNumber, month: yymm, sequence },
+    };
+    if (createNewAccount) {
+      definitionParts.unshift("$account: UserAccount_Data!");
+      fieldParts.push("account: userAccount_insert(data: $account)");
+      // Doc 02 section 4.2: a Sales Network account becomes Active when its seller record is approved.
+      variables.account = { id: accountId, email, displayName, status: "active", portal: "sales", memberId, firebaseUid };
+    } else {
+      definitionParts.unshift("$accountId: UUID!", "$memberId: UUID!");
+      fieldParts.push("account: userAccount_update(id: $accountId, data: { memberId: $memberId })");
+      Object.assign(variables, { accountId, memberId });
+    }
+    const salesRole = salesRoleForDesignation(input.designation);
+    fieldParts.push("role: roleAssignment_upsert(data: $role)", "accreditation: accreditation_insert(data: $accreditation)", "number: accreditationNumber_insert(data: $number)", "reservation: issuedNumberReservation_insert(data: $reservation)");
+    variables.role = { userId: accountId, role: salesRole, status: "active" };
+    // A new seller starts on the approved VIP position standard (doc 08 section 6). No figure is
+    // invented: a position without an approved standard keeps its rate warning.
+    const defaultRates = defaultVipRateSettings(memberId, input.designation, positionRates);
+    defaultRates.forEach((rate, index) => {
+      const alias = `rate${index}`;
+      definitionParts.push(`$${alias}: CommissionRateSetting_Data!`);
+      fieldParts.push(`rate${index}: commissionRateSetting_insert(data: $${alias})`);
+      variables[alias] = { ...rate, updatedAt: nowIso() };
     });
-  } catch (error) {
-    if (firebaseUid) await getAuth(getAdminApp()).deleteUser(firebaseUid).catch(() => undefined);
-    throw error;
-  }
+    const audits: AuditSpec[] = [
+      { action: "MEMBER_CREATED", entityType: "member", entityId: memberId, details: { module: MODULE, newValue: input.designation } },
+      { action: "ACCREDITATION_ISSUED", entityType: "accreditation", entityId: accreditationId, details: { module: "accreditation", newValue: "pending", aaNumber } },
+      { action: AUDIT_ACTIONS.ACCOUNT_ROLE_ASSIGNED, entityType: "account", entityId: accountId, details: { module: "organization", newValue: salesRole } },
+    ];
+    if (referralCode) {
+      audits.push({ action: BUSINESS_AUDIT_ACTIONS.REFERRAL_CODE_ISSUED, entityType: "member", entityId: memberId, details: { module: MODULE, newValue: "issued" } });
+    }
+    await transact(actor, {
+      variableDefinitions: definitionParts.join(", "),
+      fields: fieldParts.join("\n"),
+      variables,
+      audit: audits,
+    });
+    return { memberId, accountId, accreditationId, aaNumber, expiryDate };
+  });
 }
 
-async function createSalesUser(email: string, displayName: string, password?: string): Promise<string | undefined> {
+async function createSalesUser(email: string, displayName: string, password?: string): Promise<string> {
   try {
     return await createFirebaseLogin(email, displayName, password);
   } catch (error) {

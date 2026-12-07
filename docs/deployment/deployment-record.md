@@ -29,7 +29,9 @@ Execution update on 2026-12-08. Phase 2 created `release/v1.0` at `d4234b1` and 
 
 Replacement rollout on 2026-12-08. The required GitHub check passed and PR #1 merged at `9fc546d`. Firebase backend `afhomes-platform` was created in Singapore, linked to `orlando-afhomes/afhomes-platform` and `release/v1.0`, and set to the `release` environment with automatic rollouts off. Its first GitHub rollout succeeded. Public access prevention is enabled on `afhomes-platform-private`. The App Hosting runtime has the Storage Object User role on that bucket. The production Turnstile widget includes the replacement hostname and retains the fallback hostname. Signed-out checks returned 307 on `/`, 200 on `/login`, 401 on `/api/v1/customers`, and 403 on anonymous bucket listing through both Storage endpoints. Authenticated sign-in and private file checks are still required before cutover.
 
-Restore drill on 2026-12-08. Cloud SQL accepted the restore from the completed 2026-12-07 automatic backup to the separate Singapore instance `afhomes-platform-restore-check`. Record completion and verify access to the restored database before counting the drill as passed. The production application continues to use `afhomes-prod`.
+Authenticated checks on 2026-12-08. The owner signed in to the restricted backend as Super Administrator. The customer list loaded, and the app saved and discarded one authorized blank draft in production. The customer wizard offered no VIP cards, so it could not advance to the private upload form. No synthetic file was uploaded and no catalog or account changes were made. Authenticated file upload and download remain a cutover gate.
+
+Restore drill on 2026-12-08. Cloud SQL accepted the restore from the completed 2026-12-07 automatic backup to the separate Singapore instance `afhomes-platform-restore-check`. Cloud SQL Studio could not query the copy while it was restoring. Record completion and verify access to the restored database before counting the drill as passed. The production application continues to use `afhomes-prod`.
 
 | Phase | Work | Exit check |
 | --- | --- | --- |

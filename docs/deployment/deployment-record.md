@@ -1,6 +1,6 @@
 # Production Deployment Record and Runbook
 
-Written 2026-12-07 · Project `afhomes-platform` · Status: **Verified for the steps listed. Custom-domain DNS, imports and the restore rehearsal are still open.**
+Written 2026-12-07 · Project `afhomes-platform` · Status: **Current launch verified for the steps listed. A phased rebuild using a new App Hosting backend, a new empty Storage bucket and GitHub release automation is planned, not started.**
 
 This records what was actually done to put AFHomes Platform on Firebase production, in order, with every problem found on the way and how it was fixed. Use it to repeat or audit the rollout. The plan and decisions live in the [production guides](../implementation/02-full-stack/03-production/README.md) and the [launch checklist](../implementation/02-full-stack/03-production/launch-checklist.md) (the run log). [Deployment design](../development/deployment.md) explains why. No secret values appear here.
 
@@ -18,6 +18,23 @@ This records what was actually done to put AFHomes Platform on Firebase producti
 | Sign-in | Firebase Auth, Email/Password, Cloudflare Turnstile robot check |
 | Source | Branch `develop`, deployed by uploading local source, no GitHub link, no automatic rollouts |
 | Access | Opened by the owner on 2026-12-07 (restricted mode removed) |
+
+## Rebuild plan (Planned, 2026-12-08)
+
+The owner requested a cleaner Firebase release and Storage setup. This is a plan only. No new backend or bucket has been created, no branch has been created or connected, and no production resource has been reset. Preserve the live app, database and Auth accounts while preparing the replacement.
+
+Read-only checks on 2026-12-08 confirmed that App Hosting still lists `afhomes` with a successful source-upload release. Firebase Storage showed no files in the existing bucket. Database file references still need an independent check before the Storage cutover. GitHub branch search did not find `release/v1.0`.
+
+| Phase | Work | Exit check |
+| --- | --- | --- |
+| 1 · Record the plan | Preserve this launch history and use this section to track the rebuild. | Existing live resources and status are recorded above and in Sections 8–9. |
+| 2 · Prepare release flow | Use `develop` with local Firebase emulators. Use protected `release/v1.0` for owner-approved production releases. Update `AGENTS.md` before enabling automatic rollouts. | Release protections and owner approval rule are in place. Automatic rollouts remain off until cutover. |
+| 3 · Prepare replacement resources | Create a new App Hosting backend connected to GitHub in `asia-southeast1`. Create a new private Storage bucket in the same region and configure the new backend to use it. Keep the current production database and Firebase Auth. | New backend passes restricted access checks. Before switching Storage, confirm the existing bucket has no files referenced by current records. If any are found, stop and ask the owner how to handle them. The approved target is an empty bucket with no file migration. |
+| 4 · Verify release candidate | Run local checks and emulator tests. On the restricted backend, verify sign-in, Turnstile, database access and private-file access with an approved disposable test record. Confirm anonymous file access is denied and clean up the test record and object. | Checks pass, test data is removed, and the tested GitHub commit is recorded. |
+| 5 · Cut over | During an owner-approved window, pause file uploads, recheck old bucket references, and switch the new and fallback app configurations to the new bucket. Verify the new backend, then open it and enable rollouts from `release/v1.0`. | Production smoke checks pass. A merge to `release/v1.0` triggers the expected commit, while `develop` does not trigger production. |
+| 6 · Record and clean up | Replace active manual-deploy instructions with the verified GitHub flow. Keep the old backend and bucket through the rollback period. Test Cloud SQL restore in an isolated copy as a separate approved task. | New flow and recovery evidence are recorded. Retire each old resource only on a separate direct owner command. |
+
+This plan does not authorize branch creation or protection changes, GitHub connection, production resource creation, configuration of live access, file migration, traffic changes, or deletion. Obtain the owner's direct command for each of those actions under `AGENTS.md` before performing it.
 
 ## 2. Tools and prerequisites
 

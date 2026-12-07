@@ -95,6 +95,8 @@ Use the [release sign-off checklist](../implementation/02-full-stack/02-staging/
 
 ---
 
+The actual production rollout of 2026-12-07, with every step and fix, is in the [production deployment record](../deployment/deployment-record.md).
+
 ## Historical Completion Report
 
 > The report below records the earlier deployment documentation review. Its named stack and section references are historical. The Firebase deployment workflow above is the current plan.

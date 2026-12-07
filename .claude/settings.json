@@ -2,5 +2,18 @@
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "worktree": {
     "bgIsolation": "none"
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Bash|Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/update-deployment-record.mjs\" --hook"
+          }
+        ]
+      }
+    ]
   }
 }

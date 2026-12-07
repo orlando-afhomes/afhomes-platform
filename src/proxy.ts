@@ -43,6 +43,17 @@ function isRestricted(): boolean {
   return process.env.RESTRICTED_ACCESS === "1";
 }
 
+/**
+ * The address this app answers on. Behind App Hosting the request URL is the private Cloud Run address, which
+ * refuses direct calls, so a call back to this app goes to the public address the proxy forwards.
+ */
+function selfOrigin(request: NextRequest): string {
+  const host = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  if (!host) return request.nextUrl.origin;
+  const proto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
+  return `${proto}://${host}`;
+}
+
 async function restrictedGate(request: NextRequest): Promise<NextResponse | null> {
   const { pathname } = request.nextUrl;
   if (RESTRICTED_OPEN_PATHS.some((open) => pathname === open || pathname.startsWith(`${open}/`))) return null;
@@ -50,7 +61,7 @@ async function restrictedGate(request: NextRequest): Promise<NextResponse | null
   let signedIn = false;
   if (cookie && request.cookies.has(SESSION_COOKIE)) {
     try {
-      const check = await fetch(new URL("/api/v1/session", request.url), { headers: { cookie }, cache: "no-store" });
+      const check = await fetch(new URL("/api/v1/session", selfOrigin(request)), { headers: { cookie }, cache: "no-store" });
       signedIn = check.ok;
     } catch {
       signedIn = false;
@@ -83,7 +94,7 @@ export async function proxy(request: NextRequest) {
     const slug = pathname.slice("/experiences/".length);
     if (slug && !slug.includes("/")) {
       try {
-        const response = await fetch(new URL("/api/v1/public/experiences", request.url), { cache: "no-store" });
+        const response = await fetch(new URL("/api/v1/public/experiences", selfOrigin(request)), { cache: "no-store" });
         if (response.ok) {
           const body = (await response.json()) as { items?: Array<{ slug?: string }> };
           if (Array.isArray(body.items) && !body.items.some((item) => item.slug === slug)) {

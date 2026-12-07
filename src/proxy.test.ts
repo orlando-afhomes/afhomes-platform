@@ -94,3 +94,25 @@ describe("restricted production mode", () => {
     expect((await proxy(withCookie("/verify"))).headers.get("x-middleware-next")).toBe("1");
   });
 });
+
+describe("restricted mode behind a hosting proxy", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("verifies the session through the public address, not the private service address", async () => {
+    vi.stubEnv("RESTRICTED_ACCESS", "1");
+    const seen: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      seen.push(String(input));
+      return new Response("{}", { status: 200 });
+    }));
+    const forwarded = new NextRequest(new URL("/admin", "http://service.internal:8080"), {
+      headers: { cookie: "afhomes_session=valid", "x-forwarded-host": "app.example.com", "x-forwarded-proto": "https" },
+    });
+    const response = await proxy(forwarded);
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+    expect(seen).toEqual(["https://app.example.com/api/v1/session"]);
+  });
+});

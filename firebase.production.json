@@ -4,5 +4,27 @@
   },
   "storage": {
     "rules": "storage.rules"
+  },
+  "apphosting": {
+    "backendId": "afhomes",
+    "rootDir": "./",
+    "ignore": [
+      "node_modules",
+      ".git",
+      ".next",
+      ".claude",
+      "docs",
+      "workflow",
+      "dataconnect",
+      "dataconnect-staging",
+      "dataconnect-production",
+      "firebase-debug.log",
+      "firebase-debug.*.log",
+      "dataconnect-debug.log",
+      "pglite-debug.log",
+      "tsconfig.tsbuildinfo",
+      "scripts/api-local.env",
+      "scripts/api-test.env"
+    ]
   }
 }

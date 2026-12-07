@@ -26,20 +26,20 @@ env:
     secret: verify-quota-secret
   - variable: NEXT_PUBLIC_FIREBASE_API_KEY
     value: AIzaSyCscx0LOkAJH1fg0pf8CNZ6AITrdV7Nohw
-    availability: [BUILD, RUNTIME]
+    availability: [ BUILD, RUNTIME ]
   - variable: FIREBASE_STORAGE_BUCKET
     value: afhomes-platform.firebasestorage.app
-    availability: [RUNTIME]
+    availability: [ RUNTIME ]
   - variable: DATA_CONNECT_SERVICE_ID
     value: afhomes
-    availability: [RUNTIME]
+    availability: [ RUNTIME ]
   - variable: DATA_CONNECT_LOCATION
     value: asia-southeast1
-    availability: [RUNTIME]
-  - variable: VERIFY_QUOTA_SECRET
-    secret: verify-quota-secret
-    availability: [RUNTIME]
-  # TO CONFIRM before sign-in works (owner creates the Cloudflare Turnstile widget for the production hostname):
-  #   NEXT_PUBLIC_TURNSTILE_SITE_KEY  public site key (BUILD)
-  #   TURNSTILE_SECRET_KEY            secret, stored in Secret Manager as turnstile-secret-key (RUNTIME)
+    availability: [ RUNTIME ]
+  - variable: TURNSTILE_SECRET_KEY
+    secret: turnstile-secret-key
+  # Public Turnstile site key of the "AFHomes Production" widget (platform.afhomes.com.ph and the default App Hosting URL).
+  - variable: NEXT_PUBLIC_TURNSTILE_SITE_KEY
+    value: 0x4AAAAAAGkWTN94-wvvrdfO
+    availability: [ BUILD, RUNTIME ]
   # Never set the emulator host variables, FIREBASE_STAGING_SERVICE_ACCOUNT_JSON, or any SUPABASE_* value here.

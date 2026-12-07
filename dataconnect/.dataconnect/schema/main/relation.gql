@@ -1356,6 +1356,15 @@ extend type CommissionClawback {
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "CommissionClawback.trigger", purpose: QUERY_COUNT)
   """
+  ✨ Count the number of rows in the `CommissionClawback` table where the `version` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  version_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "CommissionClawback.version", purpose: QUERY_COUNT)
+  """
   ✨ Count the number of rows in the `CommissionClawback` table where the `writeOff` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
   """
   writeOff_count(
@@ -1383,6 +1392,15 @@ extend type CommissionClawback {
     distinct: Boolean = false
   ): Int64 @fdc_generated(from: "CommissionClawback.refundDueCentavos", purpose: QUERY_SUM)
   """
+  ✨ Sum the `version` field in the `CommissionClawback` table.
+  """
+  version_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "CommissionClawback.version", purpose: QUERY_SUM)
+  """
   ✨ Average the `amountCentavos` field in the `CommissionClawback` table.
   """
   amountCentavos_avg(
@@ -1401,6 +1419,15 @@ extend type CommissionClawback {
     distinct: Boolean = false
   ): Float @fdc_generated(from: "CommissionClawback.refundDueCentavos", purpose: QUERY_AVG)
   """
+  ✨ Average the `version` field in the `CommissionClawback` table.
+  """
+  version_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "CommissionClawback.version", purpose: QUERY_AVG)
+  """
   ✨ Minimum of the `amountCentavos` field in the `CommissionClawback` table.
   """
   amountCentavos_min: Int64 @fdc_generated(from: "CommissionClawback.amountCentavos", purpose: QUERY_MIN)
@@ -1416,6 +1443,10 @@ extend type CommissionClawback {
   ✨ Minimum of the `refundDueCentavos` field in the `CommissionClawback` table.
   """
   refundDueCentavos_min: Int64 @fdc_generated(from: "CommissionClawback.refundDueCentavos", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `version` field in the `CommissionClawback` table.
+  """
+  version_min: Int @fdc_generated(from: "CommissionClawback.version", purpose: QUERY_MIN)
   """
   ✨ Minimum of the `writeOff` field in the `CommissionClawback` table.
   """
@@ -1436,6 +1467,10 @@ extend type CommissionClawback {
   ✨ Maximum of the `refundDueCentavos` field in the `CommissionClawback` table.
   """
   refundDueCentavos_max: Int64 @fdc_generated(from: "CommissionClawback.refundDueCentavos", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `version` field in the `CommissionClawback` table.
+  """
+  version_max: Int @fdc_generated(from: "CommissionClawback.version", purpose: QUERY_MAX)
   """
   ✨ Maximum of the `writeOff` field in the `CommissionClawback` table.
   """
@@ -5492,6 +5527,33 @@ extend type Membership {
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "Membership.validityEndDate", purpose: QUERY_COUNT)
   """
+  ✨ Count the number of rows in the `Membership` table where the `version` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  version_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "Membership.version", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `version` field in the `Membership` table.
+  """
+  version_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "Membership.version", purpose: QUERY_SUM)
+  """
+  ✨ Average the `version` field in the `Membership` table.
+  """
+  version_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "Membership.version", purpose: QUERY_AVG)
+  """
   ✨ Minimum of the `activationDate` field in the `Membership` table.
   """
   activationDate_min: Date @fdc_generated(from: "Membership.activationDate", purpose: QUERY_MIN)
@@ -5536,6 +5598,10 @@ extend type Membership {
   """
   validityEndDate_min: Date @fdc_generated(from: "Membership.validityEndDate", purpose: QUERY_MIN)
   """
+  ✨ Minimum of the `version` field in the `Membership` table.
+  """
+  version_min: Int @fdc_generated(from: "Membership.version", purpose: QUERY_MIN)
+  """
   ✨ Maximum of the `activationDate` field in the `Membership` table.
   """
   activationDate_max: Date @fdc_generated(from: "Membership.activationDate", purpose: QUERY_MAX)
@@ -5579,6 +5645,10 @@ extend type Membership {
   ✨ Maximum of the `validityEndDate` field in the `Membership` table.
   """
   validityEndDate_max: Date @fdc_generated(from: "Membership.validityEndDate", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `version` field in the `Membership` table.
+  """
+  version_max: Int @fdc_generated(from: "Membership.version", purpose: QUERY_MAX)
   """
   A generated field that is used for caching results in SDKs.
   """
@@ -8425,6 +8495,15 @@ extend type ResortSpend {
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "ResortSpend.verificationRef", purpose: QUERY_COUNT)
   """
+  ✨ Count the number of rows in the `ResortSpend` table where the `version` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  version_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "ResortSpend.version", purpose: QUERY_COUNT)
+  """
   ✨ Sum the `amountCentavos` field in the `ResortSpend` table.
   """
   amountCentavos_sum(
@@ -8452,6 +8531,15 @@ extend type ResortSpend {
     distinct: Boolean = false
   ): Int64 @fdc_generated(from: "ResortSpend.grossCentavos", purpose: QUERY_SUM)
   """
+  ✨ Sum the `version` field in the `ResortSpend` table.
+  """
+  version_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "ResortSpend.version", purpose: QUERY_SUM)
+  """
   ✨ Average the `amountCentavos` field in the `ResortSpend` table.
   """
   amountCentavos_avg(
@@ -8478,6 +8566,15 @@ extend type ResortSpend {
     """
     distinct: Boolean = false
   ): Float @fdc_generated(from: "ResortSpend.grossCentavos", purpose: QUERY_AVG)
+  """
+  ✨ Average the `version` field in the `ResortSpend` table.
+  """
+  version_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "ResortSpend.version", purpose: QUERY_AVG)
   """
   ✨ Minimum of the `amountCentavos` field in the `ResortSpend` table.
   """
@@ -8511,6 +8608,10 @@ extend type ResortSpend {
   """
   refunds_min: Any @fdc_generated(from: "ResortSpend.refunds", purpose: QUERY_MIN)
   """
+  ✨ Minimum of the `version` field in the `ResortSpend` table.
+  """
+  version_min: Int @fdc_generated(from: "ResortSpend.version", purpose: QUERY_MIN)
+  """
   ✨ Maximum of the `amountCentavos` field in the `ResortSpend` table.
   """
   amountCentavos_max: Int64 @fdc_generated(from: "ResortSpend.amountCentavos", purpose: QUERY_MAX)
@@ -8542,6 +8643,10 @@ extend type ResortSpend {
   ✨ Maximum of the `refunds` field in the `ResortSpend` table.
   """
   refunds_max: Any @fdc_generated(from: "ResortSpend.refunds", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `version` field in the `ResortSpend` table.
+  """
+  version_max: Int @fdc_generated(from: "ResortSpend.version", purpose: QUERY_MAX)
   """
   A generated field that is used for caching results in SDKs.
   """

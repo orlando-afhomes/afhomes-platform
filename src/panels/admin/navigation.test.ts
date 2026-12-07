@@ -25,7 +25,7 @@ function tabAccess(identityId: string, area: keyof typeof ADMIN_AREA_TABS) {
   return Object.keys(access).filter((tab) => access[tab]);
 }
 
-const ALL_AREAS = ["dashboard", "customers", "customer-lookup", "sales", "finance", "commissions", "membership", "stay-points", "vip-products", "sales-network", "organization", "reports", "audit-logs"];
+const ALL_AREAS = ["dashboard", "customer-lookup", "customers", "sales", "finance", "commissions", "membership", "stay-points", "sales-network", "organization", "vip-products", "reports", "audit-logs"];
 const SELLER_AREAS = ["dashboard", "customers", "sales", "commissions", "membership", "stay-points", "sales-network", "reports"];
 
 describe("admin navigation", () => {
@@ -33,16 +33,16 @@ describe("admin navigation", () => {
     const items = getAvailableAdminNavigation();
     expect(items.map((item) => item.href)).toEqual([
       "/admin",
-      "/admin/customers",
       "/admin/customer-lookup",
+      "/admin/customers",
       "/admin/sales",
       "/admin/finance",
       "/admin/commissions",
       "/admin/membership",
       "/admin/stay-points",
-      "/admin/vip-products",
       "/admin/sales-network",
       "/admin/organization",
+      "/admin/vip-products",
       "/admin/reports",
       "/admin/audit-logs",
     ]);
@@ -90,7 +90,7 @@ describe("admin navigation", () => {
   it("shows the staff Customer Search to office roles only, never to sellers", () => {
     for (const identityId of ["dev-super-admin", "dev-admin", "dev-clerk", "dev-finance"]) expect(visibleIds(identityId), identityId).toContain("customer-lookup");
     for (const identityId of ["dev-svd-a", "dev-ost-a1", "dev-hr"]) expect(visibleIds(identityId), identityId).not.toContain("customer-lookup");
-    expect(tabAccess("dev-super-admin", "customers")).toEqual(["customers", "export"]);
+    expect(tabAccess("dev-super-admin", "customers")).toEqual(["customers"]);
   });
 
   it("keeps the former per-page rules for the Administrator", () => {
@@ -108,10 +108,10 @@ describe("admin navigation", () => {
   });
 
   it("shows Settings only to roles with a setup tab and keeps the Payment Plans in Sales for sellers and the Clerk", () => {
-    const SETTINGS_TABS = ["products", "schemes", "tier-codes", "lists", "historical-import", "igp-projects", "experiences"];
+    const SETTINGS_TABS = ["products", "tier-codes", "schemes", "lists", "historical-import", "igp-projects", "experiences"];
     expect(tabAccess("dev-admin", "vip-products")).toEqual(SETTINGS_TABS);
     // Public Verify (the search limit) is Super Administrator only.
-    expect(tabAccess("dev-super-admin", "vip-products")).toEqual(["products", "schemes", "tier-codes", "lists", "verify-limit", "historical-import", "igp-projects", "experiences"]);
+    expect(tabAccess("dev-super-admin", "vip-products")).toEqual(["products", "tier-codes", "schemes", "lists", "verify-limit", "historical-import", "igp-projects", "experiences"]);
     for (const identityId of ["dev-svd-a", "dev-ost-a1", "dev-clerk", "dev-finance", "dev-hr"]) {
       expect(visibleIds(identityId), identityId).not.toContain("vip-products");
     }

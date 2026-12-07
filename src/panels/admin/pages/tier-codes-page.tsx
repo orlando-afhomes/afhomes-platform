@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { useOperation, useVipProducts } from "@/data/business-queries";
 import { useCreateTierLevel, useDeleteTierLevel, useTierLevels, useUpdateTierLevel } from "@/data/tier-level-queries";
 import type { TierLevelView } from "@/data/contracts/tier-level-repository";
-import { TIER_COLOR_OPTIONS } from "@/modules/vip/tier-levels";
+import { isHexColor, readableTextColor, TIER_COLOR_CHOICES, TIER_COLOR_OPTIONS } from "@/modules/vip/tier-levels";
 import { NON_ACTIVE_TIER_CODES, type TierColorKey } from "@/modules/vip/types";
 import { AdminSection } from "@/shared/components/admin";
 import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table";
@@ -18,6 +18,7 @@ import { RowActionsMenu } from "@/shared/components/modern/row-actions-menu";
 import { StatusBadge } from "@/shared/components/modern/status-badge";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm-run";
 import { SelectField, TextField } from "@/shared/forms/modern";
+import { Label } from "@/shared/ui/label";
 import { cn } from "@/shared/lib/utils";
 import { tierColor, tierLevelColor } from "../dashboard/dashboard-presentation";
 
@@ -43,8 +44,19 @@ export function TierChip({ code, color, children, className }: { code?: string; 
   );
 }
 
+const CUSTOM_COLOR = "__custom__";
+const DEFAULT_CUSTOM_HEX = "#7c3aed";
+/** The preset tokens as hex, for the filled preview chip and its readable text. */
+const COLOR_PREVIEW_HEX: Record<string, string> = {
+  bronze: "#9a5b2b",
+  silver: "#8a939c",
+  gold: "#b8891f",
+  neutral: "#6b7280",
+};
+
 const colorOf = (colorKey: TierColorKey) => tierLevelColor(colorKey);
-const colorLabel = (colorKey: TierColorKey) => TIER_COLOR_OPTIONS.find((item) => item.value === colorKey)?.label ?? colorKey;
+const colorLabel = (colorKey: TierColorKey) =>
+  isHexColor(colorKey) ? colorKey : (TIER_COLOR_OPTIONS.find((item) => item.value === colorKey)?.label ?? colorKey);
 
 const NON_ACTIVE_COLUMNS: ColumnDef<NonActiveTier, unknown>[] = [
   { id: "code", header: "Code", cell: ({ row }) => <span className="tw:font-semibold">{row.original.code}</span> },
@@ -169,19 +181,47 @@ function TierLevelDialog({ level, onClose }: { level: TierLevelView | null; onCl
   const create = useCreateTierLevel();
   const update = useUpdateTierLevel();
   const [name, setName] = useState(level?.name ?? "");
-  const [colorKey, setColorKey] = useState<TierColorKey>(level?.colorKey ?? "neutral");
+  const [colorKey, setColorKey] = useState<TierColorKey>(level?.colorKey ?? "bronze");
+  const [customColor, setCustomColor] = useState(level ? isHexColor(level.colorKey) : false);
   const [sortOrder, setSortOrder] = useState(level ? String(level.sortOrder) : "");
   const [error, setError] = useState<string | undefined>();
+  const colorOptions = [
+    ...TIER_COLOR_CHOICES.map((item) => ({ value: item.value, label: item.label })),
+    // Neutral is legacy-only, shown when editing the level that still has it.
+    ...(level?.colorKey === "neutral" ? [{ value: "neutral", label: "Neutral" }] : []),
+    { value: CUSTOM_COLOR, label: "Custom" },
+  ];
+  const previewHex = customColor
+    ? (isHexColor(colorKey) ? colorKey : undefined)
+    : COLOR_PREVIEW_HEX[colorKey];
+  const hexValue = colorKey.startsWith("#") ? (colorKey === "#" ? "" : colorKey) : "";
+
+  const chooseColor = (value: string | null) => {
+    if (!value) return;
+    if (value === CUSTOM_COLOR) {
+      setCustomColor(true);
+      if (!isHexColor(colorKey)) setColorKey(DEFAULT_CUSTOM_HEX);
+    } else {
+      setCustomColor(false);
+      setColorKey(value as TierColorKey);
+    }
+    setError(undefined);
+  };
 
   const submit = async () => {
+    if (customColor && !isHexColor(colorKey)) {
+      setError("Enter a valid six-digit hex color, for example #7c3aed.");
+      return;
+    }
     const order = sortOrder.trim() === "" ? undefined : Number(sortOrder.trim());
     if (order !== undefined && (!Number.isInteger(order) || order < 1)) {
       setError("The sort order must be a whole number from 1.");
       return;
     }
     try {
-      if (level) await update.mutateAsync({ id: level.id, name, colorKey, sortOrder: order });
-      else await create.mutateAsync({ name, colorKey, sortOrder: order });
+      const savedColor = colorKey.toLowerCase() as TierColorKey;
+      if (level) await update.mutateAsync({ id: level.id, name, colorKey: savedColor, sortOrder: order });
+      else await create.mutateAsync({ name, colorKey: savedColor, sortOrder: order });
       toast.success(level ? "Saved." : "Added.", { description: name.trim() });
       onClose();
     } catch (failure) {
@@ -201,9 +241,53 @@ function TierLevelDialog({ level, onClose }: { level: TierLevelView | null; onCl
       onSubmit={() => void submit()}
     >
       <TextField label="Name" required value={name} maxLength={40} onChange={(value) => { setName(value); setError(undefined); }} />
-      <SelectField label="Color" required value={colorKey} options={TIER_COLOR_OPTIONS.map((item) => ({ value: item.value, label: item.label }))} onChange={(value) => setColorKey((value || "neutral") as TierColorKey)} />
-      <p className="tw:flex tw:items-center tw:gap-2 tw:text-sm tw:text-muted-foreground">
-        Preview <TierChip color={colorOf(colorKey)}>{name.trim() || "Card level"}</TierChip>
+      <SelectField label="Color" required value={customColor ? CUSTOM_COLOR : colorKey} options={colorOptions} onChange={chooseColor} />
+      {customColor ? (
+        <div className="tw:grid tw:grid-cols-[5.5rem_minmax(0,1fr)] tw:items-end tw:gap-3">
+          <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-1.5">
+            <Label htmlFor="tier-level-color-picker">Color picker</Label>
+            <input
+              id="tier-level-color-picker"
+              type="color"
+              aria-label="Color picker"
+              value={isHexColor(colorKey) ? colorKey : DEFAULT_CUSTOM_HEX}
+              onChange={(event) => {
+                setColorKey(event.target.value.toLowerCase() as TierColorKey);
+                setError(undefined);
+              }}
+              className="tw:h-11 tw:w-full tw:cursor-pointer tw:rounded-lg tw:border tw:border-input tw:bg-card tw:p-1"
+            />
+          </div>
+          <TextField
+            id="tier-level-color-hex"
+            label="Hex"
+            required
+            value={hexValue}
+            maxLength={7}
+            onChange={(value) => {
+              const raw = value.startsWith("#") ? value : `#${value}`;
+              setColorKey(raw.slice(0, 7).toLowerCase() as TierColorKey);
+              setError(undefined);
+            }}
+            placeholder="#7c3aed"
+            hint="Six digits, for example #7c3aed."
+          />
+        </div>
+      ) : null}
+      <p className="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:text-sm tw:text-muted-foreground">
+        Preview
+        {previewHex ? (
+          <span
+            className="tw:inline-flex tw:items-center tw:rounded-full tw:px-3 tw:py-1 tw:text-sm tw:font-semibold"
+            style={{ backgroundColor: previewHex, color: readableTextColor(previewHex) }}
+          >
+            {name.trim() || "Card level"}
+          </span>
+        ) : (
+          <span className="tw:inline-flex tw:items-center tw:rounded-full tw:border tw:border-border tw:bg-card tw:px-3 tw:py-1 tw:text-sm tw:font-semibold tw:text-muted-foreground">
+            {name.trim() || "Card level"}
+          </span>
+        )}
       </p>
       <TextField label="Sort order" inputMode="numeric" value={sortOrder} onChange={(value) => { setSortOrder(value); setError(undefined); }} hint={level ? "Lower numbers come first." : "Leave blank to put it last."} />
     </FormDialog>

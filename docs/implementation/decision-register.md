@@ -399,3 +399,16 @@ U01 to U13 descriptions are in the atlas `COVERAGE.md` section "Incomplete and u
 - **Gap recorded** from the implementation review (finding IR-A151994567F7AA9E) and QA cases P19-10, P19-11, P19-12 and P19-17: no server code verifies IGP receipts or creates IGP commissions.
 - **What exists:** IGP sales with Series Numbers, JA&D accreditation, history import, and status changes that now apply only while the sale is unchanged (approve, default, cancel, correction, document signing, reissue).
 - **Open:** building the receipt and commission pipeline needs separate owner authorization (doc 14 section 8; doc 08). Two actions on a sale in the same status can still overwrite each other's details until a version column is approved.
+
+### Sellers are not staff (2026-12-06)
+
+- **Owner decision:** SVD, SSM, SM and OST sellers are not regular employees. They are paid by their own sales and quota, so they do not get staff records and are not listed in Organization → Staff.
+- **Management:** sellers are managed only in Sales Network.
+- **Organization:** seller-only sign-in accounts are hidden from the Staff directory, including its Pending Approvals count.
+- **Existing employees:** a real employee who also sells keeps their own staff record and department. The Add IST/OST "Existing Employee" option lists only real employees, and one already linked to a seller stays listed but disabled as "already a seller".
+
+### Customer ID reuse after delete (2026-12-07)
+
+- **Owner decision:** the automatic Customer ID may be given again after its customer is permanently deleted. No reservation table or counter is added.
+- **Scope:** uniqueness is required among current customers only (doc 04 §7.7). Audit events keep the earlier number in their details.
+- **Closes:** review finding IR-C0236443471FC0A6.

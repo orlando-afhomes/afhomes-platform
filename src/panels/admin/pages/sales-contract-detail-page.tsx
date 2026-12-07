@@ -101,7 +101,7 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
           <>
             {dialog}
             <ReasonDialog open={saleDefaultOpen} title="Mark Sale as Stopped Paying" description={sale?.customerName ?? ""} confirmText="Stopped Paying" tone="warning" successText="Sale marked as Stopped Paying." onClose={() => setSaleDefaultOpen(false)} onSubmit={(reason) => sale ? markDefaulted.mutateAsync({ id: sale.id, reason }) : Promise.resolve()} />
-          {record.contract.status === "returned" && record.contract.returnReason ? <InfoNote title="Returned for Correction">{record.contract.returnReason}</InfoNote> : null}
+          {record.contract.status === "returned" && record.contract.returnReason ? <InfoNote tone="warning" title="Returned for Correction">{record.contract.returnReason}</InfoNote> : null}
           {contract.termsAmendment ? <InfoNote title={contract.termsAmendment.status === "pending_admin" ? "Terms Amendment Awaiting Administrator" : contract.termsAmendment.status === "pending_finance" ? "Terms Amendment Awaiting Finance" : "Terms Amendment Confirmed"}>
             <div className="tw:flex tw:flex-col tw:gap-2">
               <span>{contract.termsAmendment.reason} · ₱{(contract.termsAmendment.priceCentavos / 100).toLocaleString("en-PH", { minimumFractionDigits: 2 })}</span>
@@ -111,17 +111,24 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
             </div>
           </InfoNote> : null}
           {canApprove && inReview && contract.holds.length > 0 ? (
-            <InfoNote title="Finalization Is on Hold">
+            <InfoNote tone="warning" title="Finalization Is on Hold">
               <ul className="tw:list-disc tw:pl-5">{contract.holds.map((hold) => <li key={hold}>{hold}</li>)}</ul>
             </InfoNote>
           ) : null}
-          {canApprove && contract.cancellation?.status === "requested" ? <InfoNote title="Cancellation Awaiting Finance Confirmation">Finance confirms or declines this request.</InfoNote> : null}
+          {canApprove && contract.cancellation?.status === "requested" ? <InfoNote tone="warning" title="Cancellation Awaiting Finance Confirmation">Finance confirms or declines this request.</InfoNote> : null}
           <ContractCommissionRateNotice {...record} />
-          {canApprove && contract.vipNumberIssueBlocker && contract.missingCommissionRates.length === 0 ? (
-            <InfoNote title="VIP Number Issuance Is on Hold">{contract.vipNumberIssueBlocker}</InfoNote>
+          {canPrepare || canApprove ? (
+            <ContractPrintControls
+              contract={contract}
+              payments={record.payments}
+              referrerId={sale?.referrerMemberId ?? contract.referrerMemberId}
+              summaryControl={canVerify ? <FinancePrintControl contract={contract} payments={record.payments} /> : undefined}
+            />
+          ) : canVerify ? (
+            <div className="tw:grid tw:w-full tw:gap-2 tw:sm:w-fit">
+              <FinancePrintControl contract={contract} payments={record.payments} />
+            </div>
           ) : null}
-          {canPrepare || canApprove ? <ContractPrintControls contract={contract} payments={record.payments} referrerId={sale?.referrerMemberId ?? contract.referrerMemberId} /> : null}
-          {canVerify ? <FinancePrintControl contract={contract} payments={record.payments} /> : null}
           <ContractTiles contract={record.contract} payments={record.payments} />
           <ContractDetailTabs value={tab} onChange={setTab} />
           {tab === "overview" ? (

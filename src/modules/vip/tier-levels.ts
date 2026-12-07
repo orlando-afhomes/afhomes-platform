@@ -1,14 +1,43 @@
-import type { TierColorKey, TierLevel, VipProduct } from "./types";
+import type { TierLevel, TierPresetColorKey, VipProduct } from "./types";
 
 export const TIER_LEVEL_NAME_MAX = 40;
 
-/** Colors an admin can give a tier level; each maps to an existing design token. */
-export const TIER_COLOR_OPTIONS: ReadonlyArray<{ value: TierColorKey; label: string }> = [
+/** Every valid preset color. Neutral stays valid for levels saved before the custom colors. */
+export const TIER_COLOR_OPTIONS: ReadonlyArray<{ value: TierPresetColorKey; label: string }> = [
   { value: "bronze", label: "Bronze" },
   { value: "silver", label: "Silver" },
   { value: "gold", label: "Gold" },
   { value: "neutral", label: "Neutral" },
 ];
+
+/** Presets offered for a new or edited level; Neutral is legacy-only. */
+export const TIER_COLOR_CHOICES = TIER_COLOR_OPTIONS.filter((item) => item.value !== "neutral");
+
+const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
+
+/** A six-digit hex color, with or without uppercase letters. */
+export function isHexColor(value: string): value is `#${string}` {
+  return HEX_COLOR_PATTERN.test(value);
+}
+
+/** One of the four preset keys, including the legacy neutral. */
+export function isPresetColor(value: string): value is TierPresetColorKey {
+  return TIER_COLOR_OPTIONS.some((item) => item.value === value);
+}
+
+/**
+ * Black or white text for a hex background, whichever has more contrast.
+ * Uses the standard YIQ brightness split; invalid input falls back to black.
+ */
+export function readableTextColor(hex: string): "#000000" | "#ffffff" {
+  if (!isHexColor(hex)) return "#000000";
+  const value = hex.slice(1);
+  const red = Number.parseInt(value.slice(0, 2), 16);
+  const green = Number.parseInt(value.slice(2, 4), 16);
+  const blue = Number.parseInt(value.slice(4, 6), 16);
+  const brightness = (red * 299 + green * 587 + blue * 114) / 1000;
+  return brightness >= 128 ? "#000000" : "#ffffff";
+}
 
 export const TIER_LEVEL_BRONZE_ID = "tier-level-bronze";
 export const TIER_LEVEL_SILVER_ID = "tier-level-silver";

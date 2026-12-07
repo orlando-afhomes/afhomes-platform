@@ -5,7 +5,7 @@ import { createCustomerDraft, listCustomers } from "@/server/services/customers"
 
 export const GET = route({ write: false, template: "GET /customers" }, async ({ actor, request }) => {
   const query = parse(CustomerListQuery, Object.fromEntries(request.nextUrl.searchParams));
-  return { body: await listCustomers(actor, { limit: query.limit, afterId: query.after }) };
+  return { body: await listCustomers(actor, { ...query, afterId: query.after }) };
 });
 
 export const POST = route({ write: true, template: "POST /customers" }, async ({ actor, body }) => ({

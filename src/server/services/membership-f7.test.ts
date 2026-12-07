@@ -208,6 +208,16 @@ describe.skipIf(!up)("membership and Stay Points end to end (emulators)", () => 
     expect(afterRefund.ledger!.tranches[0].status).toBe("released");
     expect(afterRefund.ledger!.balances.released).toBe(10_000);
 
+    // IR-8C34: two refunds at the same moment must not together exceed the bill. 900,000 is left; two of 500,000 would take 1,000,000.
+    const simultaneous = await Promise.allSettled([
+      stayPoints.act(finance, { action: "refund", spendId: bill.id, date: manilaToday(), amountCentavos: 500_000, reason: "F7 race refund A" }),
+      stayPoints.act(finance, { action: "refund", spendId: bill.id, date: manilaToday(), amountCentavos: 500_000, reason: "F7 race refund B" }),
+    ]);
+    expect(simultaneous.filter((item) => item.status === "fulfilled")).toHaveLength(1);
+    expect((simultaneous.find((item) => item.status === "rejected") as PromiseRejectedResult).reason).toMatchObject({ status: 409, code: "retry" });
+    const refundedTotal = (await records.loadMembershipSpends(pending.id)).refunds.reduce((sum, item) => sum + item.amountCentavos, 0);
+    expect(refundedTotal).toBe(800_000);
+
     // An approved transfer closes unused points as not transferred; later tranches continue (doc 09 §18, invariant 14).
     const heirId = await ownCustomer("heir");
     const transferred = await membership.serviceCard(admin, pending.id, {

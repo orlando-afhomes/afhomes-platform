@@ -4,7 +4,7 @@ import { EMPTY } from "@/shared/lib/empty-value";
 import { useId, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ArrowRightLeft, Trash2, BadgeCheck, Briefcase, CalendarDays, FileText, History, Home, Layers, MapPin, Network, Pencil, Phone, RefreshCw, User, UserCheck, UserX, Users, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRightLeft, Trash2, BadgeCheck, Briefcase, CalendarDays, CircleCheck, CircleX, FileText, Undo2, History, Home, Layers, MapPin, Network, Pencil, Phone, RefreshCw, User, UserCheck, UserX, Users, type LucideIcon } from "lucide-react";
 import type { OrgMember } from "@/modules/organization/types";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { useMembers, useSalesNetworkMemberByKey, useMemberAccreditations, useSeatVacancies, useChangeSalesNetworkMemberStatus, useDeleteSalesNetworkMember, useIssuePendingAccreditation } from "@/data/queries";
@@ -43,6 +43,7 @@ import { SalesNetworkMemberDialogs } from "./sales-network-member-dialogs";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
 import { AccreditationEligibilityTag } from "../components/accreditation-status";
+import { AccreditationChangeHost, type AccreditationChangeTarget } from "../components/accreditation-status-action";
 import { AccreditationRenewAction } from "../components/accreditation-renew-action";
 import { AccreditationDateCorrectionAction } from "../components/accreditation-date-correction-action";
 import { DesignationBadge } from "@/shared/components/business/designation-badge";
@@ -98,6 +99,7 @@ export function SalesNetworkMemberDetailPage() {
   const [editOpen, setEditOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
   const [accreditOpen, setAccreditOpen] = useState(false);
+  const [accreditationChange, setAccreditationChange] = useState<AccreditationChangeTarget | null>(null);
   const directDownline = member ? members.filter((item) => item.parentId === member.id) : [];
   const parent = member?.parentId ? members.find((item) => item.id === member.parentId) : undefined;
   const downlineTree = useMemo(() => {
@@ -201,7 +203,12 @@ export function SalesNetworkMemberDetailPage() {
   const display = resolveAccreditationDisplay(accreditations);
   const downlineTotal = Math.max(0, collectKeys(downlineTree).length - 1);
   const hasHistory = (member.parentHistory?.length ?? 0) > 0;
-  const parentDisplay = parent ? `${parent.displayName} (${designationLabel(parent.designation)})` : "—";
+  // A Sales Vice Director is top level (no sponsor), so they head their own team.
+  const parentDisplay = parent
+    ? `${parent.displayName} (${designationLabel(parent.designation)})`
+    : member.designation === "SVD"
+      ? "Self (Top level)"
+      : "—";
 
   const toggleStatus = () => {
     const reactivate = member.status !== "active";
@@ -227,22 +234,30 @@ export function SalesNetworkMemberDetailPage() {
       canRenew,
       accreditationNone: display.kind === "none",
       renewalAllowed: resolveRenewTarget(accreditations).open,
+      accreditationEditable: display.kind === "action" ? display.value : null,
     },
     {
       onEdit: () => setEditOpen(true),
       onTransfer: () => setTransferOpen(true),
       onChangeStatus: toggleStatus,
       onSetAccreditation: () => setAccreditOpen(true),
+      onAccreditationChange: display.kind === "action"
+        ? (requested) => setAccreditationChange({ recordId: display.recordId, current: display.value, requested, memberName: member.displayName, aaNumber: member.aaNumber ?? null })
+        : undefined,
     },
   );
 
   // The menu's actions become header buttons, colored by purpose: the main action
   // first, then success, warning, and destructive last.
-  const HEADER_BUTTON: Record<string, { variant: "success" | "warning" | "destructive" | "info"; rank: number }> = {
+  const HEADER_BUTTON: Record<string, { variant: "success" | "warning" | "destructive" | "info" | "orange" | "gray"; rank: number }> = {
     reactivate: { variant: "success", rank: 0 },
     "set-accreditation": { variant: "success", rank: 0 },
+    "accreditation-accredit": { variant: "success", rank: 0 },
     transfer: { variant: "warning", rank: 1 },
-    deactivate: { variant: "destructive", rank: 3 },
+    "accreditation-revert": { variant: "warning", rank: 2 },
+    "accreditation-cancel": { variant: "orange", rank: 3 },
+    // Right after the main next steps, so it is the one visible beside Edit; the rest go in the "..." menu.
+    deactivate: { variant: "gray", rank: 0.5 },
     delete: { variant: "destructive", rank: 4 },
   };
   const HEADER_ICON: Record<string, LucideIcon> = {
@@ -251,6 +266,9 @@ export function SalesNetworkMemberDetailPage() {
     transfer: ArrowRightLeft,
     "set-accreditation": BadgeCheck,
     "renew-accreditation": RefreshCw,
+    "accreditation-accredit": CircleCheck,
+    "accreditation-revert": Undo2,
+    "accreditation-cancel": CircleX,
     delete: Trash2,
   };
   const deleteBlock = !isAdmin
@@ -327,10 +345,12 @@ export function SalesNetworkMemberDetailPage() {
               </Button>
             );
           })}
-          <Link href="/admin/sales-network/members" className={cn(buttonVariants({ variant: "outline" }), "tw:min-h-11 tw:sm:min-h-8")}>
-            <ArrowLeft aria-hidden="true" /> Back
-          </Link>
         </div>
+      }
+      back={
+        <Link href="/admin/sales-network/members" aria-label="Back to members" title="Back" className={cn(buttonVariants({ variant: "outline", size: "icon" }), "tw:size-11 tw:rounded-full tw:sm:size-10")}>
+          <ArrowLeft aria-hidden="true" />
+        </Link>
       }
     >
       <div className="tw:flex tw:flex-col tw:gap-6">
@@ -576,6 +596,7 @@ export function SalesNetworkMemberDetailPage() {
         onClose={() => setAccreditOpen(false)}
       />
       {confirmDialog}
+      <AccreditationChangeHost target={accreditationChange} onClose={() => setAccreditationChange(null)} />
     </AdminPage>
   );
 }

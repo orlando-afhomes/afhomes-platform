@@ -258,4 +258,12 @@ describe("PlanCardImage fallback", () => {
     render(<PlanCardImage code="P1" colorKey="neutral" />);
     expect(screen.getByRole("img", { name: "VIP card P1" })).toBeInTheDocument();
   });
+
+  it("fills a custom level card with its hex and readable text", () => {
+    render(<PlanCardImage code="P1" colorKey="#7c3aed" />);
+    expect(screen.getByRole("img", { name: "VIP card P1" })).toHaveStyle({
+      backgroundColor: "#7c3aed",
+      color: "#ffffff",
+    });
+  });
 });

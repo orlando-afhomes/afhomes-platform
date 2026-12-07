@@ -161,6 +161,8 @@ Validation: every officially established Customer ID must be unique; duplicates 
 
 The Reservation Agreement has no separate RA Number pattern: it uses the VIP Number issued when the agreement and qualifying payment requirements in doc 06 are met, and the Customer ID format above is not reused for it. Do not reuse the IST/OST `AAI`/`AAO` accreditation number format for customers. Do not confuse Customer ID with the VIP Number, VIP Control Number, VIP Contract Number, IST/OST Accreditation Number, or Sales Transaction Number.
 
+**Owner ruling (2026-12-07): a Customer ID may be reused after its record is permanently deleted.** The automatic ID is the highest existing number for the year plus one, so permanently deleting the newest rejected customer frees that number for the next submission. Uniqueness applies to current customers only. The earlier `CUSTOMER_SUBMITTED` audit event keeps the old number in its details, so read audit history together with its date.
+
 Blank drafts must be possible without requiring a finalized Customer ID. Separate technical draft identification from official customer identity. Because the Customer ID is assigned at submission, blank or abandoned drafts never consume a Customer ID sequence number.
 
 ### 7.8 Section H — Sales and Recommender Details

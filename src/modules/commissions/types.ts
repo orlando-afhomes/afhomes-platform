@@ -46,6 +46,8 @@ export type CommissionClawbackTrigger = "cancellation" | "rescission" | "downgra
 
 export type CommissionClawback = {
   id: string;
+  /** Bumped by every save of its JSON lists; a save commits only if the version it read is still current (IR-8C34). */
+  version?: number;
   commissionId: string;
   saleId: string;
   recipientMemberId: string;

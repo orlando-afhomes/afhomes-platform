@@ -136,7 +136,7 @@ export function toContract(row: ContractRow): Contract {
     id: row.id, customerId: row.customer?.id, productCode: row.productCode, priceCentavos: int64ToCentavos(row.priceCentavos),
     classification: row.classification, status: row.status, raNumber: row.raNumber, sellerMemberId: row.sellerMember?.id ?? null,
     createdAt: manilaDateOf(row.createdAt),
-    ...(row.vipNumber ? { vipNumber: row.vipNumber } : {}),
+    ...(row.vipNumber ? { vipNumber: row.vipNumber, vipNumberIssueBlocker: undefined } : {}),
     ...(row.signedAgreementRecordedDate ? { signedAgreementRecordedDate: row.signedAgreementRecordedDate } : {}),
   };
   return contract as unknown as Contract;
@@ -296,9 +296,9 @@ export type MembershipRow = {
   id: string; productCode: string; status: string; activationDate: string | null; fullSettlementDate: string | null;
   cardClaimDate: string | null; cardClaimKind: string | null; validityEndDate: string | null; deemedPadDate: string | null; cardId: string | null; raNumber: string | null;
   financialHold: boolean; restoredFromHoldOn: string | null; transferDate: string | null;
-  cardServices: unknown; history: unknown; details: Json | null; customer: Ref; contract: Ref; createdAt: string;
+  cardServices: unknown; history: unknown; details: Json | null; version: number; customer: Ref; contract: Ref; createdAt: string;
 };
-export const MEMBERSHIP_FIELDS = "id productCode status activationDate fullSettlementDate cardClaimDate cardClaimKind validityEndDate deemedPadDate cardId raNumber financialHold restoredFromHoldOn transferDate cardServices history details customer { id } contract { id } createdAt";
+export const MEMBERSHIP_FIELDS = "id productCode status activationDate fullSettlementDate cardClaimDate cardClaimKind validityEndDate deemedPadDate cardId raNumber financialHold restoredFromHoldOn transferDate cardServices history details version customer { id } contract { id } createdAt";
 
 export function toMembership(row: MembershipRow): Membership {
   return {
@@ -313,7 +313,7 @@ export function toMembership(row: MembershipRow): Membership {
     ...(row.restoredFromHoldOn ? { restoredFromHoldOn: row.restoredFromHoldOn } : {}),
     ...(row.transferDate ? { transferDate: row.transferDate } : {}),
     ...(row.cardServices ? { cardServices: row.cardServices as Membership["cardServices"] } : {}),
-    createdAt: row.createdAt,
+    createdAt: row.createdAt, version: row.version,
     history: (row.history as unknown as Membership["history"]) ?? [],
   } as Membership;
 }
@@ -335,13 +335,13 @@ export async function loadMembershipForContract(contractId: string): Promise<Mem
 type ResortSpendRow = {
   id: string; date: string; grossCentavos: string; excludedCentavos: string | null; amountCentavos: string; status: string;
   verificationRef: string | null; holder: string | null; description: string | null; approvedDate: string | null;
-  refunds: unknown; details: Json | null; membership: Ref; venue: Ref; enteredBy: Ref; approvedBy: Ref;
+  refunds: unknown; version: number; details: Json | null; membership: Ref; venue: Ref; enteredBy: Ref; approvedBy: Ref;
 };
-export const RESORT_SPEND_FIELDS = "id date grossCentavos excludedCentavos amountCentavos status verificationRef holder description approvedDate refunds details membership { id } venue { id } enteredBy { id } approvedBy { id }";
+export const RESORT_SPEND_FIELDS = "id date grossCentavos excludedCentavos amountCentavos status verificationRef holder description approvedDate refunds version details membership { id } venue { id } enteredBy { id } approvedBy { id }";
 
 function toResortSpend(row: ResortSpendRow): ResortSpend {
   return {
-    ...(row.details ?? {}), id: row.id, membershipId: row.membership?.id ?? "", date: row.date,
+    ...(row.details ?? {}), id: row.id, version: row.version, membershipId: row.membership?.id ?? "", date: row.date,
     amountCentavos: int64ToCentavos(row.amountCentavos), grossCentavos: int64ToCentavos(row.grossCentavos),
     excludedCentavos: int64ToCentavos(row.excludedCentavos ?? "0"),
     status: row.status as ResortSpend["status"], verificationRef: row.verificationRef,
@@ -489,17 +489,17 @@ export async function loadVipPositionRates(): Promise<VipPositionRate[]> {
 
 type ClawbackRow = {
   id: string; trigger: string; raisedDate: string; amountCentavos: string; refundDueCentavos: string | null;
-  recoveries: CommissionClawback["recoveries"] | null; writeOff: CommissionClawback["writeOff"] | null;
+  recoveries: CommissionClawback["recoveries"] | null; writeOff: CommissionClawback["writeOff"] | null; version: number;
   commission: Ref; sale: Ref; igpSale: Ref; recipientMember: Ref;
 };
-export const CLAWBACK_FIELDS = "id trigger raisedDate amountCentavos refundDueCentavos recoveries writeOff commission { id } sale { id } igpSale { id } recipientMember { id }";
+export const CLAWBACK_FIELDS = "id trigger raisedDate amountCentavos refundDueCentavos recoveries writeOff version commission { id } sale { id } igpSale { id } recipientMember { id }";
 
 export function toClawback(row: ClawbackRow): CommissionClawback {
   return {
     id: row.id, commissionId: row.commission?.id ?? "", saleId: row.sale?.id ?? row.igpSale?.id ?? "",
     recipientMemberId: row.recipientMember?.id ?? "", trigger: row.trigger as CommissionClawback["trigger"],
     raisedDate: row.raisedDate, amountCentavos: int64ToCentavos(row.amountCentavos),
-    recoveries: row.recoveries ?? [], writeOff: row.writeOff ?? null,
+    recoveries: row.recoveries ?? [], writeOff: row.writeOff ?? null, version: row.version,
     ...(row.refundDueCentavos != null ? { refundDueCentavos: int64ToCentavos(row.refundDueCentavos) } : {}),
   };
 }

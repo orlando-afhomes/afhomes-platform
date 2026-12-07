@@ -1,7 +1,7 @@
 import type { MockAsyncOptions } from "@/data/contracts/async-options";
 import type { Payment, PaymentMethod, PaymentPurpose, SubmitUnmatchedReceiptInput, UnmatchedReceipt } from "@/modules/finance/types";
 
-export type PaymentView = Payment & { customerName: string; contractLabel: string; submitterName: string; isIgp?: boolean; approvalBlocked?: boolean; referenceConflict?: boolean };
+export type PaymentView = Payment & { customerName: string; contractLabel: string; submitterName: string; /** Name of the person who verified the receipt, once verified. */ verifierName?: string | null; isIgp?: boolean; approvalBlocked?: boolean; referenceConflict?: boolean };
 export type PaymentVerificationOptions = MockAsyncOptions & { exceptionReason?: string };
 export type UnmatchedReceiptView = UnmatchedReceipt & { submitterName: string };
 

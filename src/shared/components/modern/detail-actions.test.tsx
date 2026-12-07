@@ -6,15 +6,34 @@ import { DetailActions } from "./detail-actions";
 
 afterEach(cleanup);
 
-it("keeps the next step visible and runs a destructive action from the menu", async () => {
+it("shows one or two actions right away as buttons, with no menu", async () => {
   const cancel = vi.fn();
   render(<DetailActions actions={[
     { key: "approve", label: "Approve Sale", next: true, icon: Check },
     { key: "cancel", label: "Cancel Sale", variant: "destructive", icon: X, onClick: cancel },
   ]} />);
   const primary = screen.getByRole("button", { name: "Approve Sale" });
-  expect(primary).toBeVisible();
   expect(primary.querySelector("svg")).not.toBeNull();
+  expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Cancel Sale" }));
+  expect(cancel).toHaveBeenCalledOnce();
+});
+
+it("shows a lone action as a button", () => {
+  render(<DetailActions actions={[{ key: "refund", label: "Refund", icon: Check }]} />);
+  expect(screen.getByRole("button", { name: "Refund" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
+});
+
+it("keeps the next step visible and runs a destructive action from the menu when there are three or more", async () => {
+  const cancel = vi.fn();
+  render(<DetailActions actions={[
+    { key: "approve", label: "Approve Sale", next: true, icon: Check },
+    { key: "download", label: "Download", icon: Download },
+    { key: "cancel", label: "Cancel Sale", variant: "destructive", icon: X, onClick: cancel },
+  ]} />);
+  const primary = screen.getByRole("button", { name: "Approve Sale" });
+  expect(primary).toBeVisible();
   expect(screen.queryByText("Cancel Sale")).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "More actions" }));
   const item = await screen.findByRole("menuitem", { name: "Cancel Sale" });

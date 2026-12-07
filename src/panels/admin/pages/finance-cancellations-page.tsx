@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useContracts } from "@/data/business-queries";
+import { useContractsPage } from "@/data/business-queries";
 import { useTierDisplayName } from "../components/use-tier-display-name";
 import { CANCELLATION_GROUND_LABELS } from "@/modules/contracts/types";
 import type { TableOrder } from "@/shared/lib/table-order";
@@ -12,7 +12,10 @@ import { QueryState } from "@/shared/components/modern/query-state";
 import { matchesSearch, optionsFrom } from "@/shared/lib/search";
 import { humanize } from "@/shared/lib/humanize";
 
-type CancellationRow = NonNullable<ReturnType<typeof useContracts>["data"]>[number];
+type CancellationRow = NonNullable<ReturnType<typeof useContractsPage>["data"]>["items"][number];
+
+/** IR-4B0E: the server sends only the requests that wait for Finance (a short list), not every contract. */
+const REQUESTS_QUERY = { limit: 500, page: 1, status: "cancellation-requested" } as const;
 
 /** Newest request first; every row here is awaiting confirmation, so all attention ranks are equal. */
 const CANCELLATION_ORDER: TableOrder<CancellationRow> = { date: (row) => row.cancellation?.requestedAt };
@@ -20,11 +23,11 @@ const CANCELLATION_ORDER: TableOrder<CancellationRow> = { date: (row) => row.can
 /** Cancellations tab of the Finance area ([finance]). */
 export function FinanceCancellationsPanel() {
   const router = useRouter();
-  const contracts = useContracts();
+  const contracts = useContractsPage(REQUESTS_QUERY);
   const tierName = useTierDisplayName();
   const [search, setSearch] = useState("");
   const [groundFilter, setGroundFilter] = useState("all");
-  const requests = useMemo(() => (contracts.data ?? []).filter((item) => item.cancellation?.status === "requested"), [contracts.data]);
+  const requests = useMemo(() => contracts.data?.items ?? [], [contracts.data]);
   const visible = useMemo(
     () => requests.filter((item) => (groundFilter === "all" || item.cancellation?.ground === groundFilter) && matchesSearch(search, item.customerName, tierName(item.productCode), item.productCode)),
     [requests, search, groundFilter, tierName],

@@ -93,7 +93,7 @@ describe("buildMemberMenuProps", () => {
     expect(menu.onEdit).toBeDefined();
     expect(keysOf(menu)).toEqual(["transfer", "deactivate"]);
     expect(menu.extraItems.map((item) => item.label)).toEqual(["Transfer to Outsourced Seller (OST)", "Deactivate"]);
-    expect(menu.extraItems.find((item) => item.key === "deactivate")?.danger).toBe(true);
+    expect(menu.extraItems.find((item) => item.key === "deactivate")?.variant).toBe("gray");
   });
 
   it("offers reactivate (not danger) for inactive members when reactivation is allowed", () => {
@@ -150,7 +150,7 @@ describe("buildMemberMenuProps", () => {
     const active = buildMemberMenuProps(member("OST", "active"), { ...FULL_PERMS, accreditationEditable: "active" }, cb);
     expect(keysOf(active)).toEqual(expect.arrayContaining(["accreditation-revert", "accreditation-cancel"]));
     expect(keysOf(active)).not.toContain("accreditation-accredit");
-    expect(active.extraItems.find((item) => item.key === "accreditation-cancel")?.danger).toBe(true);
+    expect(active.extraItems.find((item) => item.key === "accreditation-cancel")?.variant).toBe("orange");
     const noRight = buildMemberMenuProps(member("OST", "active"), { ...FULL_PERMS, canEditAccreditation: false, accreditationEditable: "active" }, cb);
     expect(keysOf(noRight).some((key) => key.startsWith("accreditation-"))).toBe(false);
     const locked = buildMemberMenuProps(member("OST", "active"), { ...FULL_PERMS, accreditationEditable: null }, cb);

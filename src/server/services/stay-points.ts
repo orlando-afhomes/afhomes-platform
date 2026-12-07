@@ -13,7 +13,7 @@ import { centavosToInt64, int64ToCentavos } from "@/server/money";
 import {
   loadContract, loadCustomers, loadMembership, loadMembershipSpends, loadMemberships, loadWaiversOfMembership,
 } from "@/server/repositories/records";
-import { conflict, invalid, newId, notFound, today, transact } from "@/server/services/common";
+import { conflict, invalid, newId, notFound, today, transact, versionedUpdate } from "@/server/services/common";
 import { paperNumberTaken } from "@/server/services/payments";
 import { ledgerOf } from "@/server/services/stay-points-ledger";
 
@@ -139,9 +139,9 @@ export async function act(actor: Actor, input: StayPointsAction): Promise<Member
       if (!reason) throw invalid("Enter a reason for the refund.", { reason: "Enter a reason for the refund." });
       const refunds = [...spend.refunds, { id: newId(), spendId: spend.id, date: input.date, amountCentavos: input.amountCentavos, reason, actorId: actor.userId }];
       await transact(actor, {
-        variableDefinitions: "$id: UUID!, $refunds: Any!",
-        fields: "row: resortSpend_updateMany(where: { id: { eq: $id } }, data: { refunds: $refunds })",
-        variables: { id: spend.id, refunds },
+        variableDefinitions: "$id: UUID!, $v: Int!, $refunds: Any!",
+        fields: versionedUpdate("resortSpend", "row", "id", "v", "refunds: $refunds"),
+        variables: { id: spend.id, v: spend.version, refunds },
         audit: [{ action: BUSINESS_AUDIT_ACTIONS.RESORT_BILL_REFUNDED, entityType: "resort-spend", entityId: spend.id, details: { module: "stay-points", displayReference: spend.verificationRef, newValue: String(input.amountCentavos), reason, relatedRecordIds: [membership.id] } }],
       });
       return (await build(actor, membership))!;
@@ -201,17 +201,17 @@ export async function act(actor: Actor, input: StayPointsAction): Promise<Member
   }
 }
 
-type SpendRow = { id: string; membershipId: string; date: string; amountCentavos: number; status: string; verificationRef: string | null; enteredBy: string | null; refunds: Array<Record<string, unknown>> };
+type SpendRow = { id: string; membershipId: string; date: string; amountCentavos: number; status: string; verificationRef: string | null; enteredBy: string | null; refunds: Array<Record<string, unknown>>; version: number };
 
 async function loadSpendRow(id: string): Promise<SpendRow> {
-  const result = await dbRead<{ resortSpend: { id: string; membership: { id: string } | null; date: string; amountCentavos: string; status: string; verificationRef: string | null; enteredBy: { id: string } | null; refunds: unknown } | null }>(
-    `query($id: UUID!) { resortSpend(id: $id) { id membership { id } date amountCentavos status verificationRef enteredBy { id } refunds } }`, { id });
+  const result = await dbRead<{ resortSpend: { id: string; membership: { id: string } | null; date: string; amountCentavos: string; status: string; verificationRef: string | null; enteredBy: { id: string } | null; refunds: unknown; version: number } | null }>(
+    `query($id: UUID!) { resortSpend(id: $id) { id membership { id } date amountCentavos status verificationRef enteredBy { id } refunds version } }`, { id });
   const row = result.resortSpend;
   if (!row) throw notFound("Resort bill");
   return {
     id: row.id, membershipId: row.membership?.id ?? "", date: row.date, amountCentavos: int64ToCentavos(row.amountCentavos),
     status: row.status, verificationRef: row.verificationRef, enteredBy: row.enteredBy?.id ?? null,
-    refunds: (row.refunds as unknown as Array<Record<string, unknown>>) ?? [],
+    refunds: (row.refunds as unknown as Array<Record<string, unknown>>) ?? [], version: row.version,
   };
 }
 

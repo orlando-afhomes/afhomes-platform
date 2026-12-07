@@ -19,7 +19,7 @@ import { formatDate } from "@/shared/lib/format-date";
 import { BizBadge } from "@/shared/components/business/biz-badge";
 import type { BreadcrumbItem } from "@/shared/components/modern/breadcrumbs";
 import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table";
-import { DetailList, DetailRow, InfoNote } from "@/shared/components/modern/detail-list";
+import { DetailList, DetailRow, InfoNote, LABEL_COLON } from "@/shared/components/modern/detail-list";
 import { ErrorState } from "@/shared/components/modern/error-state";
 import { Money } from "@/shared/components/modern/money";
 import { ImagePreview } from "@/shared/components/modern/image-preview";
@@ -254,7 +254,7 @@ export function ContractTermsSection({ record }: { record: ContractRecord }) {
               <span aria-hidden="true" className="tw:mt-0.5 tw:flex tw:size-5 tw:shrink-0 tw:items-center tw:justify-center tw:text-muted-foreground">
                 <Icon className="tw:size-4" strokeWidth={1.75} />
               </span>
-              <dt className="tw:w-32 tw:shrink-0 tw:font-medium tw:text-muted-foreground tw:sm:w-40">{row.term}</dt>
+              <dt className={`tw:w-32 tw:shrink-0 tw:font-medium tw:text-muted-foreground tw:sm:w-40 ${LABEL_COLON}`}>{row.term}</dt>
               <dd className="tw:m-0 tw:min-w-0 tw:flex-1 tw:break-words">{row.value}</dd>
             </div>
           );
@@ -350,7 +350,7 @@ export function ContractScheduleSection({ record }: { record: ContractRecord }) 
                         <span aria-hidden="true" className="tw:flex tw:size-5 tw:shrink-0 tw:items-center tw:justify-center tw:text-muted-foreground">
                           <Icon className="tw:size-4" strokeWidth={1.75} />
                         </span>
-                        <dt className="tw:w-20 tw:shrink-0 tw:font-medium tw:text-muted-foreground">{item.label}</dt>
+                        <dt className={`tw:w-20 tw:shrink-0 tw:font-medium tw:text-muted-foreground ${LABEL_COLON}`}>{item.label}</dt>
                         <dd className="tw:m-0 tw:min-w-0 tw:flex-1 tw:break-words">{item.value}</dd>
                       </div>
                     );

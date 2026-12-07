@@ -5,7 +5,7 @@ import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import type { Customer } from "@/modules/customers/types";
 import type { ProductChange, PaymentScheme, TierColorKey, TierLevel, VipProduct } from "@/modules/vip/types";
 import { benefitsLostError, productCodeError, PRODUCT_ECONOMIC_KEYS, productTermErrors, schemeTermErrors, schemeTermsComplete } from "@/modules/vip/rules";
-import { productsInLevel, TIER_COLOR_OPTIONS, tierLevelNameError } from "@/modules/vip/tier-levels";
+import { isHexColor, isPresetColor, productsInLevel, tierLevelNameError } from "@/modules/vip/tier-levels";
 import type { Actor } from "@/server/auth/actor";
 import { requireOperation } from "@/server/auth/authorize";
 import { listAll, dbRead } from "@/server/db";
@@ -81,7 +81,10 @@ export async function createTierLevel(actor: Actor, input: TierLevelInput): Prom
   const levels = await loadTierLevels();
   const problem = tierLevelNameError(input.name ?? "", levels);
   if (problem) throw invalid(problem, { name: problem });
-  if (!TIER_COLOR_OPTIONS.some((item) => item.value === input.colorKey)) throw invalid("Choose a color.", { colorKey: "Choose a color." });
+  const colorKey = input.colorKey.toLowerCase() as TierColorKey;
+  if (!isPresetColor(colorKey) && !isHexColor(colorKey)) {
+    throw invalid("Choose a color or enter a six-digit hex color.", { colorKey: "Choose a color or enter a six-digit hex color." });
+  }
   const sortOrder = input.sortOrder ?? Math.max(0, ...levels.map((item) => item.sortOrder)) + 1;
   if (!Number.isInteger(sortOrder) || sortOrder < 1) throw invalid("The sort order must be a whole number from 1.", { sortOrder: "The sort order must be a whole number from 1." });
   const base = `tier-level-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "level"}`;
@@ -89,7 +92,7 @@ export async function createTierLevel(actor: Actor, input: TierLevelInput): Prom
   let key = base;
   for (let n = 2; keys.has(key); n += 1) key = `${base}-${n}`;
   const row: TierLevelRow = {
-    id: newId(), key, name, colorKey: input.colorKey, sortOrder, status: "active",
+    id: newId(), key, name, colorKey, sortOrder, status: "active",
     configVersion: 1, effectiveDate: today(), changes: [changeEntry(actor, 1, "Created", "created")],
   };
   await transact(actor, {
@@ -107,14 +110,17 @@ export async function updateTierLevel(actor: Actor, id: string, input: Partial<T
   if (!row) throw notFound("Card level");
   const levels = (await loadTierLevels()).filter((item) => item.id !== id);
   if (input.status !== undefined && input.status !== "active" && input.status !== "inactive") throw invalid("The status must be active or inactive.");
-  if (input.colorKey !== undefined && !TIER_COLOR_OPTIONS.some((item) => item.value === input.colorKey)) throw invalid("Choose a color.");
+  const nextColorKey = input.colorKey === undefined ? row.colorKey : (input.colorKey.toLowerCase() as TierColorKey);
+  if (input.colorKey !== undefined && !isPresetColor(nextColorKey) && !isHexColor(nextColorKey)) {
+    throw invalid("Choose a color or enter a six-digit hex color.", { colorKey: "Choose a color or enter a six-digit hex color." });
+  }
   if (input.sortOrder !== undefined && (!Number.isInteger(input.sortOrder) || input.sortOrder < 1)) throw invalid("The sort order must be a whole number from 1.");
   const name = input.name === undefined ? row.name : (input.name ?? "").trim().replace(/\s+/g, " ");
   if (input.name !== undefined) {
     const problem = tierLevelNameError(input.name ?? "", levels);
     if (problem) throw invalid(problem, { name: problem });
   }
-  const next = { name, colorKey: input.colorKey ?? row.colorKey, sortOrder: input.sortOrder ?? row.sortOrder, status: input.status ?? row.status };
+  const next = { name, colorKey: nextColorKey, sortOrder: input.sortOrder ?? row.sortOrder, status: input.status ?? row.status };
   const detailsChanged = next.name !== row.name || next.colorKey !== row.colorKey || next.sortOrder !== row.sortOrder;
   const statusChanged = next.status !== row.status;
   if (!detailsChanged && !statusChanged) return (await listTierLevelViews()).find((item) => item.id === id)!;

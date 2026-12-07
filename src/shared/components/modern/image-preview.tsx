@@ -56,7 +56,7 @@ export function ImagePreview({
         type="button"
         aria-label={`View ${label} full size`}
         className={cn(
-          "tw:group tw:inline-flex tw:max-w-full tw:cursor-zoom-in tw:overflow-hidden tw:rounded-md tw:border tw:border-border tw:bg-muted tw:focus-visible:ring-3 tw:focus-visible:ring-ring/40 tw:focus-visible:outline-none",
+          "tw:group tw:inline-flex tw:max-w-full tw:self-start tw:cursor-zoom-in tw:overflow-hidden tw:rounded-md tw:border tw:border-border tw:bg-muted tw:focus-visible:ring-3 tw:focus-visible:ring-ring/40 tw:focus-visible:outline-none",
           className,
         )}
         onClick={() => setOpen(true)}
@@ -75,7 +75,7 @@ export function ImagePreview({
           if (!next) setZoomed(false);
         }}
       >
-        <DialogContent className="tw:max-w-[min(64rem,calc(100%-2rem))] tw:gap-2 tw:p-2">
+        <DialogContent dimParentDialog className="tw:max-w-[min(64rem,calc(100%-2rem))] tw:gap-2 tw:p-2">
           <DialogTitle className="tw:px-2 tw:pt-1 tw:text-sm">{label}</DialogTitle>
           <div className="tw:flex tw:max-h-[78vh] tw:items-center tw:justify-center tw:overflow-auto tw:rounded-md tw:bg-muted/60">
             {/* eslint-disable-next-line @next/next/no-img-element -- private API route or in-memory data URL, never a public asset */}

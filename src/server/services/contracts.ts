@@ -408,7 +408,33 @@ async function hasVerifiedMoney(contract: Contract): Promise<boolean> {
 
 function assertCancellable(contract: Contract): void {
   if (contract.status === "cancelled") throw conflict("already_cancelled", "The contract is already cancelled.");
-  // shortcut: memberships are built in F7, so the Active-membership guard arrives with that schema.
+}
+
+type CancelExtra = { definitions: string; fields: string; variables: Record<string, unknown>; audits: AuditSpec[] };
+
+/** Owner decision 2026-12-07 (IR-89C7): cancelling the contract also cancels its membership, in the same transaction. */
+async function cancelMembershipExtra(actor: Actor, contract: Contract, reason: string): Promise<CancelExtra | null> {
+  const membership = await loadMembershipForContract(contract.id);
+  if (!membership || membership.status === "cancelled") return null;
+  const history = [...(membership.history ?? []), { at: nowIso(), actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.MEMBERSHIP_CANCELLED, note: reason }];
+  return {
+    definitions: "$mid: UUID!, $mh: Any!",
+    fields: 'membership: membership_updateMany(where: { id: { eq: $mid }, status: { ne: "cancelled" } }, data: { status: "cancelled", history: $mh, version_update: { inc: 1 } })',
+    variables: { mid: membership.id, mh: history },
+    audits: [{ action: BUSINESS_AUDIT_ACTIONS.MEMBERSHIP_CANCELLED, entityType: "membership", entityId: membership.id, details: { module: "membership", previousValue: membership.status, newValue: "cancelled", reason, relatedRecordIds: [contract.id] } }],
+  };
+}
+
+/** The sale and the membership follow the contract's cancellation in one write. */
+async function cancelContractExtra(actor: Actor, contract: Contract, reason: string): Promise<CancelExtra | null> {
+  const parts = (await Promise.all([cancelSaleExtra(actor, contract), cancelMembershipExtra(actor, contract, reason)])).filter((part): part is CancelExtra => part !== null);
+  if (!parts.length) return null;
+  return {
+    definitions: parts.map((part) => part.definitions).filter(Boolean).join(", "),
+    fields: parts.map((part) => part.fields).filter(Boolean).join("\n"),
+    variables: Object.assign({}, ...parts.map((part) => part.variables)),
+    audits: parts.flatMap((part) => part.audits),
+  };
 }
 
 /** The sale follows the contract's cancellation; a confirmed sale gets a dated reversal in the open month (doc 13 §4.5).
@@ -453,7 +479,7 @@ export async function cancelContract(actor: Actor, id: string, reason: string): 
   contract.status = "cancelled";
   contract.cancelReason = text;
   contract.history.push({ at: nowIso(), actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.CONTRACT_CANCELLED, note: text });
-  const sale = await cancelSaleExtra(actor, contract);
+  const sale = await cancelContractExtra(actor, contract, text);
   await saveContract(actor, contract, version,
     [{ action: BUSINESS_AUDIT_ACTIONS.CONTRACT_CANCELLED, entityType: "contract", entityId: contract.id, details: { module: "contracts", previousValue: previous, newValue: "cancelled", reason: text } }, ...(sale?.audits ?? [])],
     sale ? { definitions: sale.definitions, fields: sale.fields, variables: sale.variables } : undefined);
@@ -501,7 +527,7 @@ export async function decideCancellation(actor: Actor, id: string, decision: "co
   contract.cancelReason = `${CANCELLATION_GROUND_LABELS[request.ground]}: ${request.reason}`;
   contract.cancellation = { ...request, status: "confirmed", decidedBy: actor.userId, decidedAt: nowIso(), forfeitedCentavos: forfeited };
   contract.history.push({ at: nowIso(), actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.CONTRACT_CANCELLED, note: [text, selfNote].filter(Boolean).join(" · ") });
-  const saleClose = await cancelSaleExtra(actor, contract);
+  const saleClose = await cancelContractExtra(actor, contract, request.reason);
   await saveContract(actor, contract, version, [
     { action: BUSINESS_AUDIT_ACTIONS.CONTRACT_CANCELLED, entityType: "contract", entityId: contract.id, details: { module: "contracts", previousValue: previous, newValue: "cancelled", reason: [text, selfNote].filter(Boolean).join(" · ") } },
     { action: BUSINESS_AUDIT_ACTIONS.PAYMENTS_FORFEITED, entityType: "contract", entityId: contract.id, details: { module: "finance", newValue: String(forfeited), relatedRecordIds: payments.map((item) => item.id) } },

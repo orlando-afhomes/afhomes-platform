@@ -153,7 +153,7 @@ export function AccreditedSellerDialog({
   const [city, setCity] = useState("");
   const [barangay, setBarangay] = useState("");
   const [postalCode, setPostalCode] = useState("");
-  const [designation, setDesignation] = useState<IstDesignation>("SSM");
+  const [designation, setDesignation] = useState<IstDesignation>("SVD");
   const [teamName, setTeamName] = useState("");
   const [parentId, setParentId] = useState<string | undefined>(undefined);
   const [cardApplicationDate, setCardApplicationDate] = useState(manilaToday());
@@ -179,6 +179,7 @@ export function AccreditedSellerDialog({
   const [approvedStart, setApprovedStart] = useState(manilaToday());
   const [submitting, setSubmitting] = useState(false);
   const [confirmCreate, setConfirmCreate] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   // Steps whose Next was pressed with errors: their messages show on every field of the step.
   const [shownSteps, setShownSteps] = useState<number[]>([]);
   const [finalErrors, setFinalErrors] = useState<string[]>([]);
@@ -195,22 +196,17 @@ export function AccreditedSellerDialog({
 
   const employeeOptions = useMemo(() => {
     const staff = staffQuery.data ?? [];
-    const accounts = accountsQuery.data ?? [];
-    const accountById = new Map(accounts.map((account) => [account.id, account]));
     const linkedAccountIds = new Set(
       (membersQuery.data ?? []).map((member) => member.accountId).filter((id): id is string => Boolean(id)),
     );
     return staff
       .filter((member) => member.status === "active" && member.accountId)
-      .map((member) => {
-        const account = member.accountId ? accountById.get(member.accountId) : undefined;
-        return {
-          value: member.accountId as string,
-          label: `${member.displayName} — ${member.position}${account ? ` (${account.email})` : ""}${linkedAccountIds.has(member.accountId as string) ? " — already a seller" : ""}`,
-          disabled: linkedAccountIds.has(member.accountId as string),
-        };
-      });
-  }, [staffQuery.data, accountsQuery.data, membersQuery.data]);
+      .map((member) => ({
+        value: member.accountId as string,
+        label: `${member.displayName} — ${member.position}${linkedAccountIds.has(member.accountId as string) ? " — already a seller" : ""}`,
+        disabled: linkedAccountIds.has(member.accountId as string),
+      }));
+  }, [staffQuery.data, membersQuery.data]);
 
   const expiryPreview = calculateApprovedExpiry(approvedStart);
   const leapDay = isLeapDayStart(approvedStart);
@@ -245,6 +241,9 @@ export function AccreditedSellerDialog({
     setProfilePhotoFile(null);
     setPhotoError(null);
   };
+
+  // An existing employee's name, suffix and email come from their record and account, so they cannot be edited here.
+  const identityLocked = sellerIdentity === "existing" && Boolean(existingAccountId);
 
   const handleSelectEmployee = (accountId: string) => {
     setExistingAccountId(accountId);
@@ -460,12 +459,29 @@ export function AccreditedSellerDialog({
     (accreditationStatus === "pending" || accreditationStatus === "accredited");
 
 
+  // True once the user has typed or picked anything, so closing needs a confirmation.
+  const dirty =
+    step > 0 ||
+    sellerIdentity === "existing" ||
+    profilePhotoFile !== null ||
+    [
+      existingAccountId, programCategory, parentId, gender, civilStatus, governmentIdType,
+      firstName, middleName, lastName, suffix, mobileNumber, dateOfBirth, email, password, confirmPassword,
+      street, province, city, barangay, postalCode, teamName, governmentIdNumber, telephone, facebook, tin,
+      businessEmployer, jobPosition, ...Object.values(businessAddress),
+    ].some((value) => Boolean(value));
+  const requestClose = () => {
+    if (submitting) return;
+    if (dirty) setConfirmDiscard(true);
+    else onClose();
+  };
+
   const fullName = fullNameOf(firstName, middleName, noMiddleName, lastName, suffix);
   const radioClass = "tw:flex tw:min-h-11 tw:cursor-pointer tw:items-center tw:gap-2 tw:sm:min-h-8";
   const footerButtonClass = "tw:min-h-11 tw:sm:min-h-8";
 
   return (
-    <Dialog open={open} onOpenChange={(next) => (!next ? onClose() : undefined)}>
+    <Dialog open={open} disablePointerDismissal onOpenChange={(next) => (!next ? requestClose() : undefined)}>
       <DialogContent className="tw:max-h-[calc(100dvh-2rem)] tw:overflow-y-auto tw:sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{mode === "IST" ? "Add IST" : "Add OST"}</DialogTitle>
@@ -514,7 +530,7 @@ export function AccreditedSellerDialog({
 
               <FormSection title="Name & Contact">
                 <FormGrid>
-                  <PersonNameField id="first-name" label="First Name" required value={firstName} onChange={setFirstName} error={visible("firstName")} />
+                  <PersonNameField id="first-name" label="First Name" required disabled={identityLocked} value={firstName} onChange={setFirstName} error={visible("firstName")} />
                   <MiddleNameField
                     id="middle-name"
                     label="Middle Name"
@@ -525,11 +541,11 @@ export function AccreditedSellerDialog({
                     onNoMiddleNameChange={setNoMiddleName}
                     error={visible("middleName")}
                   />
-                  <PersonNameField id="last-name" label="Last Name" required value={lastName} onChange={setLastName} error={visible("lastName")} />
-                  <SuffixField id="seller-suffix" value={suffix || undefined} onChange={setSuffix} error={visible("suffix")} />
+                  <PersonNameField id="last-name" label="Last Name" required disabled={identityLocked} value={lastName} onChange={setLastName} error={visible("lastName")} />
+                  <SuffixField id="seller-suffix" disabled={identityLocked} value={suffix || undefined} onChange={setSuffix} error={visible("suffix")} />
                   <PhilippineMobileField id="mobile" label="Mobile Number" required fixedPrefix value={mobileNumber} onChange={setMobileNumber} error={visible("mobile")} />
                   <StandardDateField id="dob" label="Birth Date" required value={dateOfBirth} onChange={setDateOfBirth} error={visible("dateOfBirth")} />
-                  <EmailField id="seller-email" label="Email" required value={email} onChange={setEmail} error={visible("email")} className="tw:sm:col-span-2" />
+                  <EmailField id="seller-email" label="Email" required disabled={identityLocked} value={email} onChange={setEmail} error={visible("email")} className="tw:sm:col-span-2" />
                 </FormGrid>
               </FormSection>
 
@@ -621,7 +637,7 @@ export function AccreditedSellerDialog({
                     value={effectiveDesignation === "SVD" ? undefined : parentId}
                     options={(eligibleQuery.data ?? []).map((member) => ({ value: member.id, label: `${member.displayName} (${designationLabel(member.designation)})` }))}
                     onChange={setParentId}
-                    placeholder={effectiveDesignation === "SVD" ? "Root — no sponsor" : (eligibleQuery.data ?? []).length === 0 ? "No eligible sponsor available" : "Select eligible sponsor"}
+                    placeholder={effectiveDesignation === "SVD" ? "No sponsor needed (top level)" : (eligibleQuery.data ?? []).length === 0 ? "No eligible sponsor available" : "Select eligible sponsor"}
                     loading={eligibleQuery.isLoading}
                     disabled={effectiveDesignation === "SVD"}
                     error={visible("sponsor")}
@@ -697,7 +713,7 @@ export function AccreditedSellerDialog({
                   <ReviewLine term="Name" value={fullName || "—"} />
                   <ReviewLine term="Identity" value={sellerIdentity === "new" ? "New Individual" : "Existing Employee"} />
                   <ReviewLine term="Position" value={designationLabel(effectiveDesignation)} />
-                  <ReviewLine term="Sponsor" value={effectiveDesignation === "SVD" ? "Root — no sponsor" : sponsorName ? `${sponsorName.displayName} (${designationLabel(sponsorName.designation)})` : "—"} />
+                  <ReviewLine term="Sponsor" value={effectiveDesignation === "SVD" ? "No sponsor needed (top level)" : sponsorName ? `${sponsorName.displayName} (${designationLabel(sponsorName.designation)})` : "—"} />
                   <ReviewLine term="Team" value={effectiveDesignation === "SVD" ? teamName.trim() || "—" : (inheritedTeam ?? "—")} />
                   <ReviewLine term="Program Category" value={programCategory ? programCategoryLabel(programCategory, programOptions) : "—"} />
                   <ReviewLine term="Accreditation Status" value={accreditationStatus ? (ACCREDITATION_STATUS_OPTIONS.find((option) => option.value === accreditationStatus)?.label ?? "—") : "—"} />
@@ -716,7 +732,7 @@ export function AccreditedSellerDialog({
           ) : null}
 
           <DialogFooter>
-            <Button type="button" variant="outline" className={footerButtonClass} onClick={onClose}>
+            <Button type="button" variant="outline" className={`${footerButtonClass} tw:border-gray-300 tw:bg-gray-200 tw:text-gray-800 tw:hover:border-gray-400 tw:hover:bg-gray-300 tw:dark:border-gray-600 tw:dark:bg-gray-700 tw:dark:text-gray-100 tw:dark:hover:bg-gray-600`} onClick={requestClose}>
               Cancel
             </Button>
             {step > 0 ? (
@@ -729,7 +745,7 @@ export function AccreditedSellerDialog({
                 Next
               </Button>
             ) : (
-              <Button type="button" className={footerButtonClass} loading={submitting || createSeller.isPending} disabled={!canComplete} onClick={handleFinish}>
+              <Button type="button" className={footerButtonClass} loading={!confirmCreate && (submitting || createSeller.isPending)} disabled={!canComplete || confirmCreate} onClick={handleFinish}>
                 {accreditationStatus === "pending" ? "Create Seller" : "Create & Accredit Seller"}
               </Button>
             )}
@@ -747,6 +763,18 @@ export function AccreditedSellerDialog({
           pending={submitting}
           onConfirm={() => void create()}
           onClose={() => setConfirmCreate(false)}
+        />
+        <ConfirmDialog
+          open={confirmDiscard}
+          title="Discard this form?"
+          description="The details you entered will be lost."
+          confirmText="Discard"
+          danger
+          onConfirm={() => {
+            setConfirmDiscard(false);
+            onClose();
+          }}
+          onClose={() => setConfirmDiscard(false)}
         />
       </DialogContent>
     </Dialog>

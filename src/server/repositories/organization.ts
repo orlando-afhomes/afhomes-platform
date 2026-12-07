@@ -98,7 +98,7 @@ export async function loadStaffMember(id: string): Promise<StaffMember | null> {
 /** Staff record linked to a signed-in account (a user account points at its staff record). */
 export async function loadStaffForAccount(accountId: string): Promise<StaffMember | null> {
   const result = await dbRead<{ staffMembers: StaffRow[] }>(
-    `query($uid: UUID!) { staffMembers(where: { userAccounts_on_staff: { some: { id: { eq: $uid } } } }, limit: 1) { ${STAFF_FIELDS} } }`,
+    `query($uid: UUID!) { staffMembers(where: { userAccounts_on_staff: { exist: { id: { eq: $uid } } } }, limit: 1) { ${STAFF_FIELDS} } }`,
     { uid: accountId },
   );
   const row = result.staffMembers[0];

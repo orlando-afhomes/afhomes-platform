@@ -1,4 +1,5 @@
 import type { MockAsyncOptions } from "@/data/contracts/async-options";
+import type { ListPageQuery, ListPageResult } from "@/data/contracts/list-page";
 import type { Contract, ContractCancellationGround } from "@/modules/contracts/types";
 import type { Sale } from "@/modules/sales/types";
 import type { CommissionRole } from "@/modules/commissions/types";
@@ -12,6 +13,9 @@ export type ContractView = Contract & {
   holds: string[];
   missingCommissionRates: { role: CommissionRole; memberName: string | null }[];
 };
+
+/** With `page`, the server also sends what each row's menu needs: verified money and the membership state. */
+export type ContractPage = ListPageResult<ContractView> & { rowFlags?: Record<string, { hasVerifiedMoney: boolean; membershipActive: boolean; hasCard: boolean }> };
 
 export type ApproveDealResult = {
   customerApproved: boolean;
@@ -54,6 +58,7 @@ export type ProposeTermsAmendmentInput = { priceCentavos: number; schemeId: stri
 
 export interface ContractRepository {
   list(options?: MockAsyncOptions): Promise<ContractView[]>;
+  listPage(query: ListPageQuery, options?: MockAsyncOptions): Promise<ContractPage>;
   getById(id: string, options?: MockAsyncOptions): Promise<ContractView | null>;
   prepare(input: PrepareContractInput, options?: MockAsyncOptions): Promise<ContractView>;
   /** Edits a Draft or Returned contract. */

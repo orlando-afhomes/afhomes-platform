@@ -94,6 +94,17 @@ describe("fixed-layout VIP print samples", () => {
     await checkPdf(await renderVipDocument({ ...data, kind: "grant", contract }, sources), 9, tier.code === "B1" ? 1008 : 936);
   });
 
+  it("prints the Reservation Fee verifier on the Finance box and reports a name that cannot fit", async () => {
+    const contract = purchase(tierContracts[2]);
+    const data = { kind: "reservation" as const, contract, customer, date, contacts: {} };
+    const verified = { ...payment, verifierName: "Fina Finance" };
+    await checkPdf(await renderVipDocument({ ...data, payments: [verified] }, sources), 2, 936);
+    // No verified reservation receipt: the box stays empty and printing still works.
+    await checkPdf(await renderVipDocument({ ...data, payments: [{ ...payment, status: "submitted" }] }, sources), 2, 936);
+    await expect(renderVipDocument({ ...data, payments: [{ ...verified, verifierName: "Very long verifier name ".repeat(40) }] }, sources))
+      .rejects.toThrow(/Reservation Fee verifier is too long/);
+  });
+
   it("reports excess text with the offending field name rather than clipping", async () => {
     const contract = purchase(tierContracts[0]);
     await expect(renderVipDocument({

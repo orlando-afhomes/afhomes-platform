@@ -4,6 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import { ArrowLeftRight, Banknote, CalendarClock, CalendarDays, Database, Pencil, Tag, TriangleAlert, Users } from "lucide-react";
 import { applicablePriceStatus, displayPriceFor } from "@/modules/vip/pricing";
+import { isHexColor, readableTextColor } from "@/modules/vip/tier-levels";
 import type { PaymentScheme, TierColorKey, VipProduct, VipTierCode } from "@/modules/vip/types";
 import { formatPeso } from "@/shared/lib/money";
 import { cn } from "@/shared/lib/utils";
@@ -30,11 +31,21 @@ const COLOR_IMAGES: Partial<Record<TierColorKey, { src: string; alt: string }>> 
  * instead of being reported as a lazy Largest Contentful Paint candidate.
  */
 export function PlanCardImage({ code, colorKey, className, priority = false }: { code: VipTierCode; colorKey?: TierColorKey; className?: string; priority?: boolean }) {
-  const image = PLAN_IMAGES[code] ?? (colorKey ? COLOR_IMAGES[colorKey] : undefined);
-  // A tier with a neutral color has no card art: show its code on a neutral card.
+  const customColor = colorKey && isHexColor(colorKey) ? colorKey : null;
+  const image = PLAN_IMAGES[code] ?? (colorKey && !customColor ? COLOR_IMAGES[colorKey] : undefined);
+  // A custom level has no metal art: fill the plain card with its own color and readable text.
   if (!image) {
     return (
-      <span className={cn("customer-plan__image tw:flex tw:aspect-[1920/1198] tw:items-center tw:justify-center tw:rounded-lg tw:bg-muted tw:text-2xl tw:font-semibold tw:text-muted-foreground", className)} role="img" aria-label={`VIP card ${code}`}>
+      <span
+        className={cn(
+          "customer-plan__image tw:flex tw:aspect-[1920/1198] tw:items-center tw:justify-center tw:rounded-lg tw:text-2xl tw:font-semibold",
+          !customColor && "tw:bg-muted tw:text-muted-foreground",
+          className,
+        )}
+        style={customColor ? { backgroundColor: customColor, color: readableTextColor(customColor) } : undefined}
+        role="img"
+        aria-label={`VIP card ${code}`}
+      >
         {code}
       </span>
     );

@@ -38,7 +38,7 @@ import type { Customer } from "@/modules/customers/types";
 import { formatDate } from "@/shared/lib/format-date";
 import { cn } from "@/shared/lib/utils";
 import { Money } from "@/shared/components/modern/money";
-import { InfoNote } from "@/shared/components/modern/detail-list";
+import { InfoNote, LABEL_COLON } from "@/shared/components/modern/detail-list";
 import { ErrorState } from "@/shared/components/modern/error-state";
 import { ImagePreview } from "@/shared/components/modern/image-preview";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
@@ -118,6 +118,7 @@ export function CustomerInfoCard({
   ownerName,
   recommenderName,
   referralReference,
+  action,
 }: {
   customer: Customer;
   vipPlanName: string | null;
@@ -127,6 +128,8 @@ export function CustomerInfoCard({
   recommenderName: string;
   /** Dated referral reference, shown only when recorded. */
   referralReference?: string | null;
+  /** Optional heading action, e.g. printing the application form. */
+  action?: React.ReactNode;
 }) {
   const addressLines = customer.address
     ? [
@@ -136,7 +139,7 @@ export function CustomerInfoCard({
     : [];
   return (
     <Card className="customer-detail__card tw:rounded-2xl">
-      <CardHeading icon={User} title="Customer Information" />
+      <CardHeading icon={User} title="Customer Information" action={action} />
       <CardContent>
         {customer.profilePhoto ? (
           <div className="tw:mb-4 tw:flex tw:items-center tw:gap-3">
@@ -471,7 +474,7 @@ function FactsTable({ rows }: { rows: readonly CustomerDetailFact[] }) {
           key={row.label}
           className="tw:flex tw:items-start tw:gap-3 tw:border-b tw:border-border tw:py-2.5 tw:last:border-b-0"
         >
-          <dt className="tw:w-40 tw:shrink-0 tw:text-sm tw:text-muted-foreground">{row.label}</dt>
+          <dt className={`tw:w-40 tw:shrink-0 tw:text-sm tw:text-muted-foreground ${LABEL_COLON}`}>{row.label}</dt>
           <dd className="tw:m-0 tw:min-w-0 tw:flex-1 tw:wrap-break-word tw:text-sm tw:font-medium tw:text-foreground">
             {row.value}
           </dd>
@@ -537,7 +540,7 @@ export function MembershipTabPanel({
         <div className="tw:flex tw:items-start tw:gap-3 tw:border-b tw:border-border tw:py-2.5">
           <dt className="tw:flex tw:w-40 tw:shrink-0 tw:items-center tw:gap-1.5 tw:text-sm tw:text-muted-foreground">
             <BadgeCheck aria-hidden="true" className="tw:size-4 tw:shrink-0" />
-            Status
+            <span className={LABEL_COLON}>Status</span>
           </dt>
           <dd className="tw:m-0 tw:min-w-0 tw:flex-1">
             <StatusBadge status={status} />
@@ -546,7 +549,7 @@ export function MembershipTabPanel({
         <div className="tw:flex tw:items-start tw:gap-3 tw:border-b tw:border-border tw:py-2.5">
           <dt className="tw:flex tw:w-40 tw:shrink-0 tw:items-center tw:gap-1.5 tw:text-sm tw:text-muted-foreground">
             <CreditCard aria-hidden="true" className="tw:size-4 tw:shrink-0" />
-            Card ID
+            <span className={LABEL_COLON}>Card ID</span>
           </dt>
           <dd className="tw:m-0 tw:min-w-0 tw:flex-1 tw:wrap-break-word tw:text-sm tw:font-medium tw:text-foreground">
             {cardId ?? "—"}
@@ -555,7 +558,7 @@ export function MembershipTabPanel({
         <div className="tw:flex tw:items-start tw:gap-3 tw:border-b tw:border-border tw:py-2.5">
           <dt className="tw:flex tw:w-40 tw:shrink-0 tw:items-center tw:gap-1.5 tw:text-sm tw:text-muted-foreground">
             <CalendarDays aria-hidden="true" className="tw:size-4 tw:shrink-0" />
-            Valid Until
+            <span className={LABEL_COLON}>Valid Until</span>
           </dt>
           <dd className="tw:m-0 tw:min-w-0 tw:flex-1 tw:wrap-break-word tw:text-sm tw:font-medium tw:text-foreground">
             {formatDate(validUntil)}
@@ -564,7 +567,7 @@ export function MembershipTabPanel({
         <div className="tw:flex tw:items-start tw:gap-3 tw:py-2.5">
           <dt className="tw:flex tw:w-40 tw:shrink-0 tw:items-center tw:gap-1.5 tw:text-sm tw:text-muted-foreground">
             <ShieldAlert aria-hidden="true" className="tw:size-4 tw:shrink-0" />
-            Hold
+            <span className={LABEL_COLON}>Hold</span>
           </dt>
           <dd className="tw:m-0 tw:min-w-0 tw:flex-1 tw:text-sm tw:font-medium tw:text-foreground">
             {onHold ? <ToneBadge tone="warning">On hold</ToneBadge> : "Not on hold"}

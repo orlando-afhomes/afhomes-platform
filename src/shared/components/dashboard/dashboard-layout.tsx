@@ -28,10 +28,11 @@ export const DASHBOARD_TONE_COLORS: Record<DashboardTone, string> = {
  * actions on one line (the actions wrap below the title only when space runs
  * out), plus an optional description of one short sentence (prefer none).
  */
-export function DashboardHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
+export function DashboardHeader({ title, description, actions, back }: { title: string; description?: string; actions?: ReactNode; /** A Back link shown above the title, outside the actions row. */ back?: ReactNode }) {
   return (
     <div className="tw:mt-5 tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-x-4 tw:gap-y-3">
       <div className="tw:min-w-0 tw:flex-[1_1_16rem]">
+        {back ? <div className="tw:mb-2">{back}</div> : null}
         <h1 className="tw:text-[1.75rem] tw:leading-tight tw:font-bold tw:tracking-tight tw:text-foreground">{title}</h1>
         {description ? <p className="tw:mt-1.5 tw:text-sm tw:text-muted-foreground">{description}</p> : null}
       </div>

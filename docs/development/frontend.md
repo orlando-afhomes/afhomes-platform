@@ -110,7 +110,7 @@ Prohibit circular dependencies, shared UI importing feature pages, domain logic 
 
 Location: `src/panels/admin/`. Supports Super Admin, Admin, HR/staff, Finance, SVD, SSM, SM, OST, other approved roles sharing a common shell with different permissions and visible modules.
 
-UI for: Dashboard, Organization/Departments/Staff, Roles & Permissions, Sales Network, Genealogy, IST/OST Accreditation, Customer Management/Search/Import-Export, VIP Products, VIP Contracts, VIP Cards, Sales, Finance, Commission Management, VIP Membership, Stay Points, Reports & Analytics, Audit Logs. Redemption and Services hidden/disabled.
+UI for: Dashboard, Organization/Departments/Staff, Roles & Permissions, Sales Network, Genealogy, IST/OST Accreditation, Customer Management/Search/Import, VIP Products, VIP Contracts, VIP Cards, Sales, Finance, Commission Management, VIP Membership, Stay Points, Reports & Analytics, Audit Logs. Redemption and Services hidden/disabled.
 
 UI patterns: sidebar, top nav, breadcrumbs, tables, search, filters, pagination, detail dialogs, forms, status badges, summary cards, charts, user menus, loading/error states.
 
@@ -486,7 +486,7 @@ Role-aware navigation is resolved in `src/modules/identity/permissions.ts` and c
 
 ## 40.1 Navigation System (Phase 1B-B03)
 
-The Admin navigation is centralized in `src/panels/admin/navigation.ts`. It defines available and future module entries, recursive availability filtering, normalized route matching (`normalizePath`, `isAdminNavItemActive`), and breadcrumb resolution (`getAdminBreadcrumbs`). Only available destinations render as links; future modules remain unavailable until implemented. Nested groups are supported through `AdminNavList` and `NavGroup`, with accessible disclosure controls and `aria-current`. Unknown routes use the global `src/app/not-found.tsx`. Navigation rendering accepts a filtered item list so role-aware filtering can be added without changing rendering components. The historical mock providers are gone; the current data layer is HTTP and emulator-backed.
+The Admin navigation is centralized in `src/panels/admin/navigation.ts`. It defines available and future module entries, recursive availability filtering, normalized route matching (`normalizePath`, `isAdminNavItemActive`), and breadcrumb resolution (`getAdminBreadcrumbs`). Only available destinations render as links; future modules remain unavailable until implemented. Nested groups are supported through `AdminNavList` and `NavGroup`, with accessible disclosure controls and `aria-current`. Unknown routes use the global `src/app/not-found.tsx`. Navigation rendering accepts a filtered item list so role-aware filtering can be added without changing rendering components. The historical mock providers are gone; the current data layer is HTTP and emulator-backed. The full customer data export lives in Reports → Customers; the former Customers → Export tab and `/admin/customers/import-export` redirect there.
 
 ## 41. Frontend Testing Strategy
 

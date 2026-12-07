@@ -6,7 +6,7 @@ import type { Actor } from "@/server/auth/actor";
 const db = vi.hoisted(() => ({ dbRead: vi.fn(), dbWrite: vi.fn() }));
 vi.mock("@/server/db", () => ({ dbRead: db.dbRead, dbWrite: db.dbWrite, uniqueViolation: () => undefined }));
 
-const { consumeVerifySearch, updateVerifyLimit } = await import("./verify-quota");
+const { consumePublicQuota, consumeVerifySearch, updateVerifyLimit, REGISTRATION_LIMIT } = await import("./verify-quota");
 
 const actorFor = (identityId: string): Actor => ({ identity: getDevIdentity(identityId), userId: "u1", portal: "admin", accountStatus: "active" });
 const T0 = Date.parse("2026-12-02T00:00:00.000Z");
@@ -88,5 +88,22 @@ describe("updateVerifyLimit", () => {
     expect(mutation).toContain("auditEvent_insert");
     expect(variables.audit0.action).toBe("VERIFY_LIMIT_CHANGED");
     expect(variables.audit0.details).toMatchObject({ previousValue: "3 tries, reset after 24 hours", newValue: "5 tries, reset after 1 week", reason: "Owner request" });
+  });
+});
+
+describe("consumePublicQuota", () => {
+  beforeEach(() => {
+    db.dbRead.mockReset();
+    db.dbWrite.mockReset();
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+  });
+
+  it("stops a device after its registration limit and uses its own error code", async () => {
+    fakeDatabase(null);
+    for (let used = 0; used < REGISTRATION_LIMIT.maxSearches; used += 1) await consumePublicQuota("registration", "reg-device", null, T0);
+    await expect(consumePublicQuota("registration", "reg-device", null, T0)).rejects.toMatchObject({ status: 429, code: "request_limit_reached" });
+    // Another key (another device) and the AA search counters are unaffected.
+    await expect(consumePublicQuota("registration", "other-device", null, T0)).resolves.toBeDefined();
+    await expect(consumeVerifySearch("verify-device", null, T0)).resolves.toBeDefined();
   });
 });

@@ -2,7 +2,8 @@ import "server-only";
 import type { ContractView } from "@/data/contracts/contract-repository";
 import type { PaymentView } from "@/data/contracts/payment-repository";
 import type { SaleView } from "@/data/contracts/sale-repository";
-import { finalizationHolds } from "@/modules/contracts/rules";
+import { finalizationHolds, nonStandardStage } from "@/modules/contracts/rules";
+import { totalVerifiedCentavos } from "@/modules/finance/rules";
 import type { PaymentAdjustment } from "@/modules/finance/types";
 import { BROAD_BUSINESS_ROLES, BROAD_ROLES, activeIdentityRoles, canSeeContractRecord, getVisibleMemberIds } from "@/modules/identity/record-scope";
 import type { Customer } from "@/modules/customers/types";
@@ -11,22 +12,15 @@ import type { OrgMember } from "@/modules/organization/types";
 import { tierDisplayName } from "@/modules/vip/tier-options";
 import type { Actor } from "@/server/auth/actor";
 import { listAll, dbRead } from "@/server/db";
-import { CONTRACT_FIELDS, PAYMENT_FIELDS, SALE_FIELDS, loadCommissionRateSettings, loadCustomer, loadMembersFull, loadPaymentAdjustments, paymentEvidenceOf, toContract, toPayment, toSale, type ContractRow, type PaymentRow, type SaleRow } from "@/server/repositories/records";
+import { CONTRACT_FIELDS, PAYMENT_FIELDS, SALE_FIELDS, loadCommissionRateSettings, loadCustomer, loadMembersFull, loadMembershipForContract, loadPaymentAdjustments, loadPaymentsOfContract, paymentEvidenceOf, toContract, toPayment, toSale, type ContractRow, type PaymentRow, type SaleRow } from "@/server/repositories/records";
 import type { CommissionRateSetting } from "@/modules/commissions/types";
 import { loadPaymentSchemes, loadProducts, loadTierLevels } from "@/server/repositories/catalog";
 import type { VipProduct } from "@/modules/vip/types";
 import { notFound } from "@/server/services/common";
+import { listPage, type ListConfig, type ListQuery } from "@/server/services/list-page";
 import { clientCustomer } from "@/server/services/customers";
 import { activeRoles } from "@/modules/identity/active-roles";
 import { missingCommissionRatesFor } from "@/modules/commissions/readiness";
-
-/** One page of a list, ordered by id, with the id of the last row as the cursor for the next page. */
-export function pageOf<T extends { id: string }>(rows: T[], query: { limit: number; afterId?: string }) {
-  const sorted = [...rows].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  const remaining = query.afterId === undefined ? sorted : sorted.filter((item) => item.id > query.afterId!);
-  const items = remaining.slice(0, query.limit);
-  return { items, total: sorted.length, nextCursor: remaining.length > items.length ? items.at(-1)!.id : null };
-}
 
 const isBroadBusiness = (actor: Actor) => activeRoles(actor.identity).some((role) => BROAD_BUSINESS_ROLES.has(role));
 
@@ -65,11 +59,33 @@ function contractViewOf(row: ContractViewJoin, sales: Awaited<ReturnType<typeof 
   } as ContractView;
 }
 
-export async function listContractViews(actor: Actor, query: { limit: number; afterId?: string }) {
+const inReview = (view: ContractView) => view.status === "submitted" || view.status === "under_review";
+const CONTRACT_LIST: ListConfig<ContractView> = {
+  id: (view) => view.id,
+  text: (view) => [view.customerName],
+  status: (view, status) =>
+    view.status === status ||
+    (status === "needs-review" && inReview(view)) ||
+    (status === "waiting-finance" && inReview(view) && nonStandardStage(view) === "finance") ||
+    (status === "cancellation-requested" && view.cancellation?.status === "requested"),
+  sorts: { recent: (view) => Date.parse(view.createdAt) || 0, customer: (view) => view.customerName.toLowerCase(), status: (view) => view.status },
+  defaultSort: { key: "recent", dir: "desc" },
+};
+
+export type ContractRowFlags = { hasVerifiedMoney: boolean; membershipActive: boolean; hasCard: boolean };
+
+export async function listContractViews(actor: Actor, query: ListQuery) {
   const [rows, sales, rateSettings, members] = await Promise.all([listAll<ContractViewJoin>("contracts", CONTRACT_VIEW_FIELDS), salesByContract(), loadCommissionRateSettings(), loadMembersFull()]);
   const memberNames = new Map(members.map((member) => [member.id, member.displayName]));
   const views = rows.map((row) => contractViewOf(row, sales, rateSettings, memberNames)).filter((view) => canSeeContractRecord(actor.identity, view));
-  return pageOf(views, query);
+  const result = listPage(views, query, CONTRACT_LIST);
+  if (query.page === undefined) return result;
+  // The row menu needs verified money and the membership state of this page's contracts only.
+  const flags = await Promise.all(result.items.map(async (view): Promise<[string, ContractRowFlags]> => {
+    const [payments, membership] = await Promise.all([loadPaymentsOfContract(view.id, view.sale?.id ?? null), loadMembershipForContract(view.id)]);
+    return [view.id, { hasVerifiedMoney: totalVerifiedCentavos(payments) > 0 || view.sale?.status === "confirmed", membershipActive: membership?.status === "active", hasCard: membership?.cardId != null }];
+  }));
+  return { ...result, rowFlags: Object.fromEntries(flags) as Record<string, ContractRowFlags> };
 }
 
 export async function getContractView(actor: Actor, id: string): Promise<ContractView> {
@@ -86,8 +102,8 @@ export async function getContractView(actor: Actor, id: string): Promise<Contrac
 }
 
 // ---------------------------------------------------------------- payments
-const PAYMENT_VIEW_FIELDS = widen(PAYMENT_FIELDS, { customer: "id displayName", submittedBy: "id displayName", contract: "id productCode status details" });
-type PaymentViewJoin = PaymentRow & { customer: { id: string; displayName: string } | null; submittedBy: { id: string; displayName: string } | null; contract: { id: string; productCode: string; status: string; details: Record<string, unknown> | null } | null };
+const PAYMENT_VIEW_FIELDS = widen(PAYMENT_FIELDS, { customer: "id displayName", submittedBy: "id displayName", verifiedBy: "id displayName", contract: "id productCode status details" });
+type PaymentViewJoin = PaymentRow & { customer: { id: string; displayName: string } | null; submittedBy: { id: string; displayName: string } | null; verifiedBy: { id: string; displayName: string } | null; contract: { id: string; productCode: string; status: string; details: Record<string, unknown> | null } | null };
 
 /** Where a receipt's evidence is served. The file stays private: this address answers only to a signed-in person who may see the receipt. */
 export const evidenceUrl = (paymentId: string, fileId: string) => `/api/v1/payments/${paymentId}/evidence/${fileId}`;
@@ -103,6 +119,8 @@ function paymentViewOf(row: PaymentViewJoin, sales: Awaited<ReturnType<typeof sa
     customerName: row.customer?.displayName ?? "Unknown customer",
     contractLabel: row.contract ? label : "Unknown contract",
     submitterName: row.submittedBy?.displayName ?? payment.submittedBy,
+    // The Finance user who verified the receipt, by name; printed on the Reservation Agreement.
+    verifierName: row.verifiedBy?.displayName ?? null,
     approvalBlocked: !row.contract || row.contract.status === "cancelled" || !sale?.approved,
     referenceConflict: false, // the database refuses a duplicate reference, so one can never exist here
     // The uploaded file's own name is the display name when the receipt did not capture one at entry.
@@ -116,10 +134,18 @@ const withoutScope = ({ genealogy: _genealogy, ...view }: ReturnType<typeof paym
   return view;
 };
 
-export async function listPaymentViews(actor: Actor, query: { limit: number; afterId?: string }) {
+const PAYMENT_LIST: ListConfig<ReturnType<typeof paymentViewOf>> = {
+  id: (view) => view.id,
+  text: (view) => [view.customerName, view.referenceNo, view.contractLabel],
+  status: (view, status) => view.status === status,
+  sorts: { recent: (view) => Date.parse(view.submittedAt) || 0, customer: (view) => view.customerName.toLowerCase(), status: (view) => view.status },
+  defaultSort: { key: "recent", dir: "desc" },
+};
+
+export async function listPaymentViews(actor: Actor, query: ListQuery) {
   const [rows, sales, products, adjustments] = await Promise.all([listAll<PaymentViewJoin>("payments", PAYMENT_VIEW_FIELDS), salesByContract(), loadProducts(), loadPaymentAdjustments()]);
   const visible = rows.map((row) => paymentViewOf(row, sales, products, adjustments)).filter((view) => canSeeContractRecord(actor.identity, view));
-  const page = pageOf(visible, query);
+  const page = listPage(visible, query, PAYMENT_LIST);
   return { ...page, items: page.items.map(withoutScope) };
 }
 
@@ -165,14 +191,26 @@ function canSeeSale(actor: Actor, sale: SaleView, genealogy: ReadonlyArray<{ mem
   return Boolean(member) && (sale.team.some((entry) => entry.memberId === member) || sale.referrerMemberId === member);
 }
 
-export async function listSaleViews(actor: Actor, query: { limit: number; afterId?: string }) {
+const SALE_LIST: ListConfig<SaleView> = {
+  id: (view) => view.id,
+  text: (view) => [view.customerName],
+  status: (view, status) => (status === "no-payment" ? Boolean(view.defaultEligible) : view.status === status),
+  sorts: {
+    recent: (view) => (Date.parse(view.confirmedDate ?? view.recordedDate) || 0) * 10 + (view.status === "pending" ? 2 : view.status === "defaulted" ? 1 : 0),
+    customer: (view) => view.customerName.toLowerCase(),
+    status: (view) => view.status,
+  },
+  defaultSort: { key: "recent", dir: "desc" },
+};
+
+export async function listSaleViews(actor: Actor, query: ListQuery) {
   const [rows, adjustments] = await Promise.all([listAll<SaleViewJoin>("sales", SALE_VIEW_FIELDS), adjustmentsBySale()]);
   const views: SaleView[] = [];
   for (const row of rows) {
     const view = saleViewOf(row, adjustments);
     if (canSeeSale(actor, view, ((row.contract?.details?.genealogy as Array<{ memberId: string }> | undefined) ?? []))) views.push(view);
   }
-  return pageOf(views, query);
+  return listPage(views, query, SALE_LIST);
 }
 
 export async function getSaleView(actor: Actor, id: string): Promise<SaleView> {

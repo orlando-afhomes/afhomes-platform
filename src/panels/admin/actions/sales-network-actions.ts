@@ -93,9 +93,9 @@ export function buildMemberMenuProps(
     extraItems.push({
       key: reactivate ? "reactivate" : "deactivate",
       label: reactivate ? "Reactivate" : "Deactivate",
-      tone: reactivate ? "success" : "danger",
+      // Each risky action keeps its own color: Deactivate gray, Revert Pending yellow, Cancel Accreditation orange, Delete red.
+      ...(reactivate ? { tone: "success" as const } : { variant: "gray" as const }),
       icon: reactivate ? Power : Ban,
-      danger: !reactivate,
       onClick: cb.onChangeStatus,
     });
   }
@@ -111,7 +111,7 @@ export function buildMemberMenuProps(
     const change = cb.onAccreditationChange;
     if (current === "pending") extraItems.push({ key: "accreditation-accredit", label: "Mark Accredited", tone: "success", icon: CircleCheck, onClick: () => change("active") });
     if (current === "active") extraItems.push({ key: "accreditation-revert", label: "Revert Pending", tone: "warning", icon: Undo2, onClick: () => change("pending") });
-    extraItems.push({ key: "accreditation-cancel", label: "Cancel Accreditation", tone: "danger", icon: CircleX, danger: true, onClick: () => change("cancel") });
+    extraItems.push({ key: "accreditation-cancel", label: "Cancel Accreditation", variant: "orange", icon: CircleX, onClick: () => change("cancel") });
   }
 
   return {

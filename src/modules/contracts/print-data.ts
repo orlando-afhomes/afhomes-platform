@@ -57,6 +57,21 @@ export function firstPaymentSummary(contract: PrintContract, payments: readonly 
   };
 }
 
+/** A receipt that may carry the name of the person who verified it. */
+export type PrintPayment = Payment & { verifierName?: string | null };
+
+/**
+ * Who verified the Reservation Fee: the verifier of the earliest approved reservation receipt that is
+ * still net-positive after any reversal. Empty when no reservation receipt is verified yet, so the
+ * printed form never names someone who did not verify it.
+ */
+export function reservationVerifierName(payments: readonly PrintPayment[]): string {
+  const verified = payments
+    .filter((payment) => payment.purpose === "reservation" && netVerifiedCentavos(payment) > 0 && payment.verifierName?.trim())
+    .sort((a, b) => (a.verifiedAt ?? "").localeCompare(b.verifiedAt ?? ""));
+  return verified[0]?.verifierName?.trim() ?? "";
+}
+
 export type PrintCustomer = Pick<Customer, "displayName" | "firstName" | "middleName" | "lastName" | "noMiddleName" | "suffix" | "dateOfBirth" | "gender" | "citizenship" | "civilStatus" | "address" | "landline" | "mobileNumber" | "email" | "tinNumber" | "occupation" | "businessIndustry" | "employedPosition" | "officeAddress" | "supplementaryHolder" | "acquisitionChannel">;
 type PrintHolder = Omit<PrintCustomer, "displayName" | "supplementaryHolder" | "acquisitionChannel"> & { displayName?: string };
 
@@ -88,5 +103,5 @@ export function printHomeAddress(holder: PrintHolder) {
 
 export type PrintDocumentInput =
   | { kind: "application"; customer: PrintCustomer; tierCode: string; priceCentavos: number; schemeLabel: string; contacts: SaleContacts; date: string }
-  | { kind: "reservation" | "grant"; contract: PrintContract; customer: PrintCustomer; contacts: SaleContacts; payments: readonly Payment[]; date: string }
+  | { kind: "reservation" | "grant"; contract: PrintContract; customer: PrintCustomer; contacts: SaleContacts; payments: readonly PrintPayment[]; date: string }
   | { kind: "finance"; contract: PrintContract; customerName: string; payments: readonly Payment[]; date: string };

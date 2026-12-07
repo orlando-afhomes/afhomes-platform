@@ -25,6 +25,18 @@ const staff: StaffMember = {
   createdAt: "2026-01-01",
   avatarUrl: null,
   accountId: "acct-1",
+  firstName: "Orlando",
+  middleName: "",
+  lastName: "Dela Cruz",
+  street: "123 Mabini Street",
+  province: "Metro Manila",
+  city: "Makati City",
+  barangay: "Poblacion",
+  postalCode: "1200",
+  gender: "Male",
+  civilStatus: "Single",
+  governmentIdType: "Philippine National ID",
+  governmentIdNumber: "123456789012",
 };
 
 const linkedAccount: LinkedAccountSummary = {
@@ -53,6 +65,26 @@ function renderPage() {
   return fetchMock;
 }
 
+/** My Account opens read-only; the Edit button is the only way into the form. */
+async function openEdit(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole("button", { name: "Edit" }));
+  await screen.findByText("Personal Details");
+}
+
+/** The profile is saved from Review: press Next through Personal, Contact & Address and Employment. */
+async function goToReview(user: ReturnType<typeof userEvent.setup>) {
+  for (let index = 0; index < 3; index += 1) {
+    await user.click(await screen.findByRole("button", { name: "Next" }));
+  }
+  await screen.findByText("Review and Confirmation");
+}
+
+async function goBackToPersonal(user: ReturnType<typeof userEvent.setup>) {
+  for (let index = 0; index < 3; index += 1) {
+    await user.click(await screen.findByRole("button", { name: "Back" }));
+  }
+}
+
 function UpdateHarness() {
   const update = useUpdateStaff();
   return (
@@ -66,21 +98,77 @@ describe("My Account profile", () => {
   it("shows split name fields and disables Save until changed", async () => {
     const user = userEvent.setup();
     renderPage();
-    await screen.findByText(/First Name/i);
+    await openEdit(user);
     const firstName = document.getElementById("account-first-name") as HTMLInputElement;
     expect(document.getElementById("account-last-name")).toHaveValue("Dela Cruz");
     await waitFor(() => expect(firstName).not.toBeDisabled());
 
-    const save = screen.getByRole("button", { name: "Save Changes" });
-    expect(save).toBeDisabled();
+    await goToReview(user);
+    expect(screen.getByRole("button", { name: "Save Changes" })).toBeDisabled();
+    await goBackToPersonal(user);
 
+    const edited = document.getElementById("account-first-name") as HTMLInputElement;
+    await user.clear(edited);
+    await user.type(edited, "Orly");
+    await goToReview(user);
+    expect(screen.getByRole("button", { name: "Save Changes" })).toBeEnabled();
+    await goBackToPersonal(user);
+
+    const again = document.getElementById("account-first-name") as HTMLInputElement;
+    await user.clear(again);
+    await user.type(again, "Orlando");
+    await goToReview(user);
+    expect(screen.getByRole("button", { name: "Save Changes" })).toBeDisabled();
+  });
+
+  it("opens read-only and only the Edit button opens the form", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    expect(await screen.findByText("Profile Information")).toBeTruthy();
+    expect(document.getElementById("account-first-name")).toBeNull();
+    expect(screen.queryByRole("list", { name: "Progress" })).toBeNull();
+
+    await openEdit(user);
+    expect(document.getElementById("account-first-name")).toBeTruthy();
+
+    // Nothing was changed, so Cancel returns to the read-only view without a prompt.
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(await screen.findByText("Profile Information")).toBeTruthy();
+    expect(document.getElementById("account-first-name")).toBeNull();
+  });
+
+  it("asks before discarding edits made after Edit", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await openEdit(user);
+    const firstName = document.getElementById("account-first-name") as HTMLInputElement;
     await user.clear(firstName);
     await user.type(firstName, "Orly");
-    expect(save).toBeEnabled();
 
-    await user.clear(firstName);
-    await user.type(firstName, "Orlando");
-    expect(save).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    const alert = await screen.findByRole("alertdialog", { name: "Discard your changes?" });
+    await user.click(within(alert).getByRole("button", { name: "Discard" }));
+
+    expect(await screen.findByText("Profile Information")).toBeTruthy();
+    expect(document.getElementById("account-first-name")).toBeNull();
+  });
+
+  it("shows the steps Personal, Contact & Address, Employment and Review", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await openEdit(user);
+    const progress = await screen.findByRole("list", { name: "Progress" });
+    expect(within(progress).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      expect.stringContaining("Personal"),
+      expect.stringContaining("Contact & Address"),
+      expect.stringContaining("Employment"),
+      expect.stringContaining("Review"),
+    ]);
+    const first = document.getElementById("account-first-name") as HTMLElement;
+    const middle = document.getElementById("account-middle-name") as HTMLElement;
+    const last = document.getElementById("account-last-name") as HTMLElement;
+    expect(first.compareDocumentPosition(middle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(middle.compareDocumentPosition(last) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("sends no id in the staff update body", async () => {
@@ -121,10 +209,11 @@ describe("My Account profile", () => {
       return undefined;
     });
     render(<ApiWrapper><MyAccountPage /></ApiWrapper>);
-    await screen.findByText(/First Name/i);
+    await openEdit(user);
     await waitFor(() => expect(document.querySelector('input[type="file"]')).toBeTruthy());
     await user.upload(document.querySelector('input[type="file"]') as HTMLInputElement, new File(["avatar"], "avatar.png", { type: "image/png" }));
 
+    await goToReview(user);
     const save = screen.getByRole("button", { name: "Save Changes" });
     await waitFor(() => expect(save).toBeEnabled());
     await user.click(save);
@@ -151,11 +240,12 @@ describe("My Account profile", () => {
       return undefined;
     });
     render(<ApiWrapper><MyAccountPage /></ApiWrapper>);
-    await screen.findByText(/First Name/i);
+    await openEdit(user);
     const firstName = document.getElementById("account-first-name") as HTMLInputElement;
     await waitFor(() => expect(firstName).not.toBeDisabled());
     await user.clear(firstName);
     await user.type(firstName, "Orly");
+    await goToReview(user);
     const save = screen.getByRole("button", { name: "Save Changes" });
     expect(save).toBeEnabled();
     await user.click(save);

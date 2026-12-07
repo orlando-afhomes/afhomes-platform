@@ -60,7 +60,25 @@ type StoredRow = QuotaRow & { key: string };
  * SQL increment if abuse shows it. A first-search insert race retries once.
  */
 export async function consumeVerifySearch(deviceKey: string, ipKey: string | null, nowMs = Date.now()): Promise<{ remaining: number; resetAt: string; limit: VerifyLimit }> {
-  const limit = await loadVerifyLimit();
+  return consumeQuota(await loadVerifyLimit(), deviceKey, ipKey, nowMs, { code: "verify_limit_reached", message: "You have used all your searches for now." });
+}
+
+/**
+ * IR-E75B: fixed limits for the other public endpoints. Their counters use their own keys (see `quotaKey` scope), so they
+ * never use up the AA search tries.
+ * shortcut: fixed numbers, not settable by the Super Administrator; make them settings if real users are blocked.
+ */
+export const REGISTRATION_LIMIT: VerifyLimit = { maxSearches: 5, resetHours: 24 };
+export const REFERRAL_LIMIT: VerifyLimit = { maxSearches: 30, resetHours: 24 };
+
+export function consumePublicQuota(kind: "registration" | "referral", deviceKey: string, ipKey: string | null, nowMs = Date.now()): Promise<{ remaining: number; resetAt: string; limit: VerifyLimit }> {
+  return consumeQuota(kind === "registration" ? REGISTRATION_LIMIT : REFERRAL_LIMIT, deviceKey, ipKey, nowMs, {
+    code: "request_limit_reached",
+    message: kind === "registration" ? "Too many applications were sent from this device. Try again later or contact the office." : "Too many referral code checks. Try again later.",
+  });
+}
+
+async function consumeQuota(limit: VerifyLimit, deviceKey: string, ipKey: string | null, nowMs: number, denied: { code: string; message: string }): Promise<{ remaining: number; resetAt: string; limit: VerifyLimit }> {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const keys = ipKey ? [deviceKey, ipKey] : [deviceKey];
     const found = await dbRead<{ verifySearchQuotas: StoredRow[] }>(
@@ -71,7 +89,7 @@ export async function consumeVerifySearch(deviceKey: string, ipKey: string | nul
     const deviceRow = byKey(deviceKey);
     const ipRow = byKey(ipKey);
     const plan = planQuota(deviceRow, ipRow, limit, nowMs);
-    if (!plan.allowed) throw new ApiError(429, "verify_limit_reached", "You have used all your searches for now.", { resetAt: plan.resetAt, maxSearches: String(limit.maxSearches) });
+    if (!plan.allowed) throw new ApiError(429, denied.code, denied.message, { resetAt: plan.resetAt, maxSearches: String(limit.maxSearches) });
 
     const writes: Array<{ existing: StoredRow | null; key: string; data: { searches: number; windowStartedAt: string } }> = [{ existing: deviceRow, key: deviceKey, data: plan.device }];
     if (ipKey) writes.push({ existing: ipRow, key: ipKey, data: plan.ip });

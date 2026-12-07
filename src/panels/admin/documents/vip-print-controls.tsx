@@ -8,7 +8,6 @@ import { Button, buttonVariants } from "@/shared/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { Input } from "@/shared/ui/input";
 import { manilaToday } from "@/shared/lib/dates";
-import { InfoNote } from "@/shared/components/modern/detail-list";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm-run";
 import { canPrintGrant, printCustomerData, templateKeyFor, type PrintDocumentInput, type SaleContacts } from "@/modules/contracts/print-data";
 import type { OrgMember } from "@/modules/organization/types";
@@ -275,27 +274,31 @@ function VipPrintSession({ title, variant = "info", input, archiveKey, allowSign
   );
 }
 
-export function ContractPrintControls({ contract, payments, referrerId }: { contract: ContractView; payments: PaymentView[]; referrerId?: string | null }) {
+/** Print buttons sit in one row of equal width, so every button is as wide as the widest. */
+const PRINT_ROW_CLASS = "tw:grid tw:w-full tw:gap-2 tw:sm:w-fit tw:sm:auto-cols-fr tw:sm:grid-flow-col";
+
+/**
+ * The contract's print actions: Print Agreement, Print Grant and an optional `summaryControl`, in one row of equal width.
+ * Each button shows only when its document can be printed (the control hides itself without input). Print Grant needs a
+ * finalized contract with its VIP Number on a plan that has a supplied Grant template (Standard, 4-month plan at the
+ * template price); other plans have no Grant to print, so no button and no warning appear.
+ */
+export function ContractPrintControls({ contract, payments, referrerId, summaryControl }: { contract: ContractView; payments: PaymentView[]; referrerId?: string | null; summaryControl?: ReactNode }) {
   const customers = useCustomers();
   const members = useMembers();
   const customer = customers.data?.find((item) => item.id === contract.customerId && !item.restricted);
-  if (!customer) return null;
   const available = Boolean(templateKeyFor("reservation", contract) && contract.schedule.length && contract.priceCentavos > 0 && contract.status !== "cancelled");
   const grant = canPrintGrant(contract);
+  if (!customer) return summaryControl ? <div className={PRINT_ROW_CLASS}>{summaryControl}</div> : null;
   const contacts = salePrintContacts(members.data ?? [], contract.sellerMemberId, referrerId, contract.genealogy);
   const data = { customer, contract, payments, contacts, date: manilaToday() };
   return (
-    <div className="tw:space-y-2">
-      <div className="tw:flex tw:flex-wrap tw:gap-2">
+    <div className="tw:space-y-3">
+      <div className={PRINT_ROW_CLASS}>
         <VipPrintControl title="Print Agreement" archiveKey={`reservation:${contract.id}`} input={available ? { kind: "reservation", ...data } : undefined} allowSignedSample={Boolean(contract.signedAgreementRecordedDate)} currentVipNumber={contract.vipNumber} />
         <VipPrintControl title="Print Grant" variant="indigo" archiveKey={`grant:${contract.id}`} input={grant ? { kind: "grant", ...data } : undefined} allowSignedSample={grant} />
+        {summaryControl}
       </div>
-      {contract.status === "finalized" && contract.vipNumber && !grant ? (
-        <InfoNote title="Grant template unavailable">This tier and payment schedule need a matching Grant template.</InfoNote>
-      ) : null}
-      {contract.status === "finalized" && !contract.vipNumber ? (
-        <InfoNote title="VIP Grant not available yet">The VIP Grant is available once the VIP Number is issued after the qualifying payment.</InfoNote>
-      ) : null}
     </div>
   );
 }
@@ -305,6 +308,6 @@ export function FinancePrintControl({ contract, payments }: { contract: Contract
   return <VipPrintControl title="Print Summary" variant="violet" input={{ kind: "finance", contract, payments, customerName: contract.customerName, date: manilaToday() }} />;
 }
 
-export function ApplicationReprint({ customerId }: { customerId: string }) {
-  return <VipPrintControl title="Print Form" archiveKey={applicationPrintKey(customerId)} allowSignedSample />;
+export function ApplicationReprint({ customerId, input, title = "Print Application" }: { customerId: string; input?: PrintDocumentInput; title?: string }) {
+  return <VipPrintControl title={title} archiveKey={applicationPrintKey(customerId)} input={input} allowSignedSample />;
 }

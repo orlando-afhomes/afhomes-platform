@@ -23,6 +23,8 @@ export type CardServiceRecord = CardServiceInput & {
 
 export type Membership = {
   id: string;
+  /** Bumped by every save of its JSON lists; a save commits only if the version it read is still current (IR-8C34). */
+  version?: number;
   customerId: string;
   contractId: string;
   productCode: VipTierCode;

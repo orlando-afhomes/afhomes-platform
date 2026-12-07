@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canPrintGrant, firstPaymentSummary, supportedPrintTier, templateKeyFor } from "./print-data";
+import { canPrintGrant, firstPaymentSummary, reservationVerifierName, supportedPrintTier, templateKeyFor } from "./print-data";
 import { createSeedStore } from "@/data/seed/store";
 import { displayPriceFor } from "@/modules/vip/pricing";
 import type { Contract } from "./types";
@@ -50,5 +50,14 @@ describe("printable VIP documents", () => {
     expect(firstPaymentSummary(contract, payments, "2026-11-23")).toMatchObject({
       received: 900_000, reservationReceived: 900_000, downPaymentReceived: 0, balance: 38_100_000,
     });
+  });
+  it("names the person who verified the Reservation Fee, and nobody when it is not verified", () => {
+    const reservation = { contractId: "ctr-1", status: "verified", amountCentavos: 1_000_000, purpose: "reservation", adjustments: [], verifiedAt: "2026-11-02T01:00:00Z", verifierName: "Fina Finance" };
+    const later = { ...reservation, verifiedAt: "2026-11-05T01:00:00Z", verifierName: "Later Verifier" };
+    const installment = { ...reservation, purpose: "installment", verifierName: "Not The Reservation" };
+    expect(reservationVerifierName([later, installment, reservation] as never)).toBe("Fina Finance");
+    expect(reservationVerifierName([{ ...reservation, status: "submitted" }] as never)).toBe("");
+    expect(reservationVerifierName([{ ...reservation, adjustments: [{ amountCentavos: 1_000_000 }] }] as never)).toBe("");
+    expect(reservationVerifierName([{ ...reservation, verifierName: null }] as never)).toBe("");
   });
 });

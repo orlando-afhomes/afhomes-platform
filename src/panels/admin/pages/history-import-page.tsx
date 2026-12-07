@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Upload } from "lucide-react";
+import { History, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
 import { useOperation, usePayments } from "@/data/business-queries";
@@ -9,6 +9,7 @@ import { useReceiptImportAction, useReceiptImportBatches } from "@/data/reconcil
 import { buildReceiptImportRows, importedReceiptStatusLabel, RECEIPT_IMPORT_COLUMNS, rowsToReceiptRecords, type ReceiptImportBatch, type ReceiptImportRecord, type ReceiptImportRow } from "@/modules/imports/receipt-import";
 import { BizBadge } from "@/shared/components/business/biz-badge";
 import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table";
+import { EmptyState } from "@/shared/components/modern/empty-state";
 import { InfoNote } from "@/shared/components/modern/detail-list";
 import { FormDialog } from "@/shared/components/modern/form-dialog";
 import { Money } from "@/shared/components/modern/money";
@@ -61,31 +62,35 @@ const RECEIPT_HISTORY_COLUMNS: ReportColumn<ReceiptImportBatch>[] = [
   ];
 
 
-export function ReceiptHistoryExportPanel() {
-  const allowed = useOperation("history-import.manage");
-  const batches = useReceiptImportBatches(allowed);
-  if (!allowed) return <InfoNote title="Access Restricted">Receipt history exports are limited to authorized administrators.</InfoNote>;
-  return (
-    <QueryState isLoading={batches.isLoading} error={batches.error} onRetry={() => void batches.refetch()}>
-      <section aria-label="Receipt History" className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3">
-        <h2 className="tw:text-base tw:font-semibold">Receipt History</h2>
-        <ReportExport report="Receipt History" fileName="historical-import" columns={RECEIPT_HISTORY_COLUMNS} rows={batches.data ?? []} range={null} printable={false} />
-      </section>
-    </QueryState>
-  );
-}
-
 /** F11.5: Historical import tab of the Finance area. Bring unfinished-sale receipt history in as a batch; it counts only after an Administrator signs the batch off. */
 export function HistoryImportPanel() {
   const canManage = useOperation("history-import.manage");
   const batches = useReceiptImportBatches(canManage);
   if (!canManage) return <InfoNote title="Access Restricted">Importing old records is limited to the Administrator and the Super Administrator.</InfoNote>;
+  const rows = batches.data ?? [];
   return (
     <>
+      <section aria-label="Receipt History" className="tw:flex tw:flex-wrap tw:items-start tw:justify-between tw:gap-3">
+        <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-1">
+          <h2 className="tw:text-base tw:font-semibold">Receipt History</h2>
+          <p className="tw:max-w-2xl tw:text-sm tw:text-muted-foreground">
+            Import every unfinished sale&apos;s receipt history as a batch. It counts only after an Administrator confirms it.
+          </p>
+        </div>
+        <ReportExport
+          report="Receipt History"
+          fileName="historical-import"
+          columns={RECEIPT_HISTORY_COLUMNS}
+          rows={rows}
+          range={null}
+          printable={false}
+          disabled={batches.isLoading || Boolean(batches.error) || rows.length === 0}
+        />
+      </section>
       <ImportPanel />
       <section aria-label="Import batches" className="tw:flex tw:flex-col tw:gap-2">
         <h2 className="tw:text-base tw:font-semibold">Import Batches</h2>
-        <BatchesPanel batches={batches.data ?? []} isLoading={batches.isLoading} error={batches.error} />
+        <BatchesPanel batches={rows} isLoading={batches.isLoading} error={batches.error} />
       </section>
     </>
   );
@@ -246,22 +251,27 @@ function BatchesPanel({ batches, isLoading, error }: { batches: ReceiptImportBat
   return (
     <QueryState isLoading={isLoading} error={error}>
       {dialog}
-      <div className="tw:flex tw:justify-end">
-        <ReportExport report="Old Records Import" fileName="historical-import" columns={RECEIPT_HISTORY_COLUMNS} rows={batches} range={null} printable={false} />
-      </div>
-      <DataTable
-        data={batches}
-        columns={columns}
-        getRowId={(row) => row.id}
-        emptyText="No import batch yet."
-        caption="Old Records Import Batches"
-        onRowOpen={(row) => setDetailId(row.id)}
-        getRowLabel={(row) => `Open import batch ${row.id}`}
-        rowActions={(row) => {
-          const menu = menuPropsFor(row);
-          return <RowActionsMenu itemName={menu.itemName} extraItems={menu.extraItems} />;
-        }}
-      />
+      {batches.length === 0 ? (
+        <EmptyState
+          icon={<History />}
+          title="No receipt history yet"
+          text="Upload a receipt file above to create the first batch. It counts only after an Administrator confirms it."
+        />
+      ) : (
+        <DataTable
+          data={batches}
+          columns={columns}
+          getRowId={(row) => row.id}
+          emptyText="No import batch yet."
+          caption="Old Records Import Batches"
+          onRowOpen={(row) => setDetailId(row.id)}
+          getRowLabel={(row) => `Open import batch ${row.id}`}
+          rowActions={(row) => {
+            const menu = menuPropsFor(row);
+            return <RowActionsMenu itemName={menu.itemName} extraItems={menu.extraItems} />;
+          }}
+        />
+      )}
       <RecordDetailsSheet
         open={detail !== null}
         onClose={() => setDetailId(null)}

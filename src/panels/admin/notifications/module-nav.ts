@@ -52,7 +52,7 @@ const ACTION_TABS: Partial<Record<AuditModule, Readonly<Record<string, string>>>
     REFERENCE_ENTRY_CREATED: "lists", REFERENCE_ENTRY_UPDATED: "lists", REFERENCE_ENTRY_DELETED: "lists",
     OUTLET_CREATED: "lists", OUTLET_UPDATED: "lists", OUTLET_DELETED: "lists",
   },
-  customers: { CUSTOMER_IMPORT_COMPLETED: "customers", CUSTOMERS_EXPORTED: "export" },
+  customers: { CUSTOMER_IMPORT_COMPLETED: "customers" },
   "vip-products": {
     PAYMENT_SCHEME_CREATED: "schemes", PAYMENT_SCHEME_UPDATED: "schemes",
     TIER_LEVEL_CREATED: "tier-codes", TIER_LEVEL_UPDATED: "tier-codes", TIER_LEVEL_DEACTIVATED: "tier-codes",
@@ -77,7 +77,14 @@ const ACTION_TABS: Partial<Record<AuditModule, Readonly<Record<string, string>>>
   },
 };
 
+/** Events that now open another area entirely (the customer export moved to Reports). */
+const ACTION_DESTINATIONS: Partial<Record<AuditModule, Readonly<Record<string, NotificationDestination>>>> = {
+  customers: { CUSTOMERS_EXPORTED: { area: "reports", tab: "customers" } },
+};
+
 export function notificationDestination({ module, action }: Pick<AuditEventView, "module" | "action">): NotificationDestination {
+  const destination = ACTION_DESTINATIONS[module]?.[action];
+  if (destination) return destination;
   const area = MODULE_PRIMARY_NAV[module];
   const tab = ACTION_TABS[module]?.[action] ?? MODULE_PRIMARY_TAB[module];
   // Setup tabs (points table, holidays, lists, receipt history export, IGP projects) live in Settings.

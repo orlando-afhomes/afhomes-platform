@@ -13,7 +13,7 @@ import type { CommissionEffects } from "@/server/services/commissions";
 import { ledgerOf, transferClosure } from "@/server/services/stay-points-ledger";
 import { loadContract, loadCustomers, loadMembership, loadMemberships, loadPaymentsOfContract } from "@/server/repositories/records";
 import { loadProducts } from "@/server/repositories/catalog";
-import { conflict, invalid, newId, notFound, nowIso, today, transact, type AuditSpec } from "@/server/services/common";
+import { conflict, invalid, newId, notFound, nowIso, today, transact, versionedUpdate, type AuditSpec } from "@/server/services/common";
 
 const historyEvent = (membership: Membership, actorId: string, event: string, note: string | null = null) => [
   ...(membership.history ?? []),
@@ -172,9 +172,9 @@ export async function serviceCard(actor: Actor, id: string, input: CardServiceIn
   const history = historyEvent(membership, actor.userId, action, approvalReference);
   if (input.kind === "replacement") {
     await transact(actor, {
-      variableDefinitions: "$id: UUID!, $services: Any!, $h: Any!",
-      fields: "row: membership_updateMany(where: { id: { eq: $id } }, data: { cardServices: $services, history: $h })",
-      variables: { id, services: cardServices, h: history },
+      variableDefinitions: "$id: UUID!, $v: Int!, $services: Any!, $h: Any!",
+      fields: versionedUpdate("membership", "row", "id", "v", "cardServices: $services, history: $h"),
+      variables: { id, v: membership.version ?? 0, services: cardServices, h: history },
       audit: [{ action, entityType: "membership", entityId: id, details: { module: "membership", previousValue: previousCustomerId, newValue: previousCustomerId, reason: approvalReference, relatedRecordIds: [contract.id] } }],
     });
     return viewOf((await loadMembership(id))!, await customerName(previousCustomerId));
@@ -183,9 +183,9 @@ export async function serviceCard(actor: Actor, id: string, input: CardServiceIn
   const nextCustomerId = input.nextCustomerId;
   const ledger = await ledgerOf(actor, membership, contract);
   const closures = ledger ? transferClosure(ledger, membership, date, approvalReference, actor.userId) : [];
-  const definitions = ["$id: UUID!", "$services: Any!", "$h: Any!", "$next: UUID!", "$transferDate: Date!"];
-  const variables: Record<string, unknown> = { id, services: cardServices, h: history, next: nextCustomerId, transferDate: date };
-  const fields = ["row: membership_updateMany(where: { id: { eq: $id } }, data: { customerId: $next, cardServices: $services, history: $h, transferDate: $transferDate })"];
+  const definitions = ["$id: UUID!", "$v: Int!", "$services: Any!", "$h: Any!", "$next: UUID!", "$transferDate: Date!"];
+  const variables: Record<string, unknown> = { id, v: membership.version ?? 0, services: cardServices, h: history, next: nextCustomerId, transferDate: date };
+  const fields = [versionedUpdate("membership", "row", "id", "v", "customerId: $next, cardServices: $services, history: $h, transferDate: $transferDate")];
   const audits: AuditSpec[] = [{ action, entityType: "membership", entityId: id, details: { module: "membership", previousValue: previousCustomerId, newValue: nextCustomerId, reason: approvalReference, relatedRecordIds: [contract.id] } }];
   closures.forEach((entry, index) => {
     const alias = `tc${index}`;

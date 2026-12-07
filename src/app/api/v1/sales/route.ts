@@ -5,5 +5,5 @@ import { listSaleViews } from "@/server/services/views";
 
 export const GET = route({ write: false, template: "GET /sales" }, async ({ actor, request }) => {
   const query = parse(PageQuery, Object.fromEntries(request.nextUrl.searchParams));
-  return { body: await listSaleViews(actor, { limit: query.limit, afterId: query.after }) };
+  return { body: await listSaleViews(actor, { ...query, afterId: query.after }) };
 });

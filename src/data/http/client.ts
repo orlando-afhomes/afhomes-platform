@@ -63,7 +63,7 @@ export async function fetchAllPages<T>(path: string, pageSize: number, signal?: 
   const items: T[] = [];
   let after: string | null = null;
   do {
-    const page: Page<T> = await apiFetch<Page<T>>(`${path}?limit=${pageSize}${after ? `&after=${after}` : ""}`, { signal });
+    const page: Page<T> = await apiFetch<Page<T>>(`${path}?limit=${pageSize}${after ? `&after=${encodeURIComponent(after)}` : ""}`, { signal });
     items.push(...page.items);
     after = page.nextCursor;
   } while (after);

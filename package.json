@@ -29,7 +29,8 @@
     "db:reserve:numbers": "node --env-file=scripts/api-local.env node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/reserve-issued-numbers.ts",
     "db:reserve:numbers:test": "node --env-file=scripts/api-test.env node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/reserve-issued-numbers.ts",
     "db:reserve:numbers:staging": "node --env-file=.env.staging node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/reserve-issued-numbers.ts --staging",
-    "db:backfill:sales-roles": "node --env-file=scripts/api-local.env node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/backfill-sales-roles.ts"
+    "db:backfill:sales-roles": "node --env-file=scripts/api-local.env node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/backfill-sales-roles.ts",
+    "db:cleanup:sales-staff": "node --env-file=scripts/api-local.env node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/remove-sales-staff.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

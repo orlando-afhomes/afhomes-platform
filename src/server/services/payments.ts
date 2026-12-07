@@ -4,7 +4,7 @@ import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import { collectionState } from "@/modules/finance/application/collection-state";
 import { closedMonthSnapshot, firstOpenDate, type ClosedMonth } from "@/modules/finance/month-close";
 import { nextOfficialReceiptNo, nextPaymentReference } from "@/modules/finance/payment-reference";
-import { adjustableCentavos, exceedsContractPrice, findDuplicatePayment, findReferenceConflict, findSuggestedMatch } from "@/modules/finance/rules";
+import { adjustableCentavos, exceedsContractPrice, findDuplicatePayment, findReferenceConflict, findSuggestedMatch, totalVerifiedCentavos } from "@/modules/finance/rules";
 import { PAYMENT_METHODS, PAYMENT_PURPOSES, type Payment, type PaymentAdjustment, type SubmitUnmatchedReceiptInput, type UnmatchedReceipt } from "@/modules/finance/types";
 import { buildReceiptImportRows, type ReceiptImportBatch, type ReceiptImportRecord } from "@/modules/imports/receipt-import";
 import { canCorrectPayment, canSeeContractRecord } from "@/modules/identity/record-scope";
@@ -15,7 +15,7 @@ import { requireOperation } from "@/server/auth/authorize";
 import { dbRead, listAll, uniqueViolation } from "@/server/db";
 import { centavosToInt64, int64ToCentavos } from "@/server/money";
 import {
-  loadAllowanceReviews, loadCommissionPayoutLists, loadCommissions, loadCommissionRateSettings, loadContract, loadMembershipForContract,
+  contractColumns, loadAllowanceReviews, loadCommissionPayoutLists, loadCommissions, loadCommissionRateSettings, loadContract, loadMembershipForContract,
   loadNumbersWithPrefix, loadPayment, loadPaymentsOfContract, loadSaleForContract, loadVerifiedPayments,
 } from "@/server/repositories/records";
 import { conflict, invalid, newId, notFound, nowIso, today, transact, type AuditSpec } from "@/server/services/common";
@@ -412,6 +412,19 @@ export async function adjustPayment(actor: Actor, id: string, input: { kind: "re
       fx.fields.push("membership: membership_updateMany(where: { id: { eq: $memId } }, data: { financialHold: false, restoredFromHoldOn: $memRestored })");
       fx.audits.push({ action: BUSINESS_AUDIT_ACTIONS.FINANCIAL_HOLD_RELEASED, entityType: "membership", entityId: membership.id, details: { module: "membership", previousValue: "financial_hold", newValue: "no_hold", relatedRecordIds: [contract.id] } });
     }
+    // IR-D2B2 (owner choice 2026-12-07): a reversal after a confirmed cancellation recomputes the forfeited amount and audits it.
+    let contractDetails: unknown = null;
+    const forfeitAudit: AuditSpec[] = [];
+    if (input.kind === "reversal" && contract.status === "cancelled" && contract.cancellation?.status === "confirmed") {
+      const previousForfeited = contract.cancellation.forfeitedCentavos ?? 0;
+      const newForfeited = totalVerifiedCentavos(after);
+      if (newForfeited !== previousForfeited) {
+        contract.cancellation = { ...contract.cancellation, forfeitedCentavos: newForfeited };
+        contract.history.push({ at: nowIso(), actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.PAYMENTS_FORFEITED, note: reason });
+        contractDetails = contractColumns(contract).details;
+        forfeitAudit.push({ action: BUSINESS_AUDIT_ACTIONS.PAYMENTS_FORFEITED, entityType: "contract", entityId: contract.id, details: { module: "finance", previousValue: String(previousForfeited), newValue: String(newForfeited), reason, relatedRecordIds: [payment.id] } });
+      }
+    }
     const stored = await dbRead<{ payment: { details: Record<string, unknown> | null } | null }>(`query($id: UUID!) { payment(id: $id) { details } }`, { id });
     const event = { at: nowIso(), actorId: actor.userId, event: input.kind === "reversal" ? BUSINESS_AUDIT_ACTIONS.PAYMENT_REVERSED : BUSINESS_AUDIT_ACTIONS.PAYMENT_REFUNDED, note: reason };
     const details = { ...(stored.payment?.details ?? {}), ...detailsOf(adjusted), history: [...payment.history, event] };
@@ -419,14 +432,14 @@ export async function adjustPayment(actor: Actor, id: string, input: { kind: "re
     // The contract version commits only if no other receipt decision or adjustment ran since the read,
     // so two simultaneous reversals can never both use the same remaining amount (doc 07 section 14).
     const fields = [
-      "bump: contract_updateMany(where: { id: { eq: $contract }, collectionVersion: { eq: $version } }, data: { collectionVersion_update: { inc: 1 } })",
+      `bump: contract_updateMany(where: { id: { eq: $contract }, collectionVersion: { eq: $version } }, data: { collectionVersion_update: { inc: 1 }${contractDetails ? ", details: $cdetails" : ""} })`,
       "adjustment: paymentAdjustment_insert(data: $adj)",
       "payment: payment_update(id: $id, data: { details: $details })",
       ...(sale ? [`saleState: sale_updateMany(where: { id: { eq: $sale } }, data: { financialHold: $hold${dropToPending ? ', status: "pending"' : ""} })`] : []),
       ...(dropToPending ? ["saleAdjustment: saleAdjustment_insert(data: { saleId: $sale, date: $adjDate, amountCentavos: $adjAmount, kind: \"reversal\", reason: $adjReason, actorId: $actor })"] : []),
       "query @redact { c: contract(id: $contract) @check(expr: \"response.bump == 1\", message: \"STALE_CONTRACT\") { id } }",
     ].join("\n");
-    const definitions = ["$contract: UUID!", "$version: Int!", "$adj: PaymentAdjustment_Data!", "$id: UUID!", "$details: Any!", sale ? "$sale: UUID!, $hold: Boolean!" : "", dropToPending ? "$adjDate: Date!, $adjAmount: Int64!, $adjReason: String!, $actor: UUID!" : ""].filter(Boolean).join(", ");
+    const definitions = ["$contract: UUID!", "$version: Int!", "$adj: PaymentAdjustment_Data!", "$id: UUID!", "$details: Any!", sale ? "$sale: UUID!, $hold: Boolean!" : "", dropToPending ? "$adjDate: Date!, $adjAmount: Int64!, $adjReason: String!, $actor: UUID!" : "", contractDetails ? "$cdetails: Any!" : ""].filter(Boolean).join(", ");
     const audit: AuditSpec[] = [{ action, entityType: "payment", entityId: payment.id, details: { module: "finance", newValue: String(input.amountCentavos), reason, relatedRecordIds: [contract.id] } }];
     if (dropToPending && sale) {
       audit.push({ action: BUSINESS_AUDIT_ACTIONS.SALE_REVERSED, entityType: "sale", entityId: sale.id, details: { module: "sales", previousValue: "confirmed", newValue: "pending", relatedRecordIds: [contract.id] } });
@@ -441,11 +454,12 @@ export async function adjustPayment(actor: Actor, id: string, input: { kind: "re
           contract: contract.id, version,
           adj: { id: adjustment.id, paymentId: payment.id, kind: adjustment.kind, amountCentavos: centavosToInt64(adjustment.amountCentavos), date: adjustment.date, reason: adjustment.reason, actorId: actor.userId },
           id: payment.id, details,
+          ...(contractDetails ? { cdetails: contractDetails } : {}),
           ...(sale ? { sale: sale.id, hold: Boolean(dropToPending || (sale.financialHold && !releaseHold)) } : {}),
           ...(dropToPending ? { adjDate: date, adjAmount: centavosToInt64(-(sale?.valueCentavos ?? 0)), adjReason: "Required payment reversed or refunded", actor: actor.userId } : {}),
           ...fx.variables,
         },
-        audit: [...audit, ...fx.audits],
+        audit: [...audit, ...forfeitAudit, ...fx.audits],
         markers: { STALE_CONTRACT: conflict("retry", "Another receipt decision changed this contract. Try again.") },
       });
       return (await loadPayment(payment.id))!;

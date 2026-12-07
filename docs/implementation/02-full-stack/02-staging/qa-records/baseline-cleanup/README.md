@@ -18,7 +18,7 @@ Staging cleanup was applied and checked on 2026-12-02. The owner expanded the ap
 
 For each phase, record the environment, source revision, counts before and after, validation results, skipped records, and recovery reference. Do not mark a phase complete while its acceptance checks remain unverified.
 
-The original Phase 1 inventory and counts are historical. The owner later confirmed that the separately created people are also samples. Use the revised scope in [Phase 1](01-inventory.md) to refresh the inventory before execution. [Original report](01a-original.md) · [original record IDs](01b-phase-1-records-staging.csv)
+The original Phase 1 inventory and counts are historical. The owner later confirmed that the separately created people are also samples. Use the revised scope in [Phase 1](01-inventory.md) to refresh the inventory before execution. The original report and record list were removed on 2026-12-07 after the revised inventory superseded them.
 
 Revised inventory: [report](01a-revised.md) · [record IDs](01b-phase-1-records-staging-revised.csv) · [number reservations](01c-phase-1-number-reservations.csv).
 

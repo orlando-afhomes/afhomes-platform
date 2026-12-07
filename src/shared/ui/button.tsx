@@ -63,6 +63,8 @@ const buttonVariantsBase = cva(
         cyan: "tw:border-(--color-cyan)/40 tw:bg-(--color-cyan)/10 tw:text-(--color-cyan) tw:hover:bg-(--color-cyan)/20 tw:dark:text-[color-mix(in_oklch,var(--color-cyan),white_50%)]",
         burgundy: "tw:border-(--color-burgundy) tw:bg-(--color-burgundy) tw:text-white tw:hover:brightness-110",
         orange: "tw:border-(--color-orange)/40 tw:bg-(--color-orange)/10 tw:text-(--color-orange) tw:hover:bg-(--color-orange)/20 tw:dark:text-[color-mix(in_oklch,var(--color-orange),white_55%)]",
+        // Neutral gray for switching something off (for example Deactivate).
+        gray: "tw:border-gray-300 tw:bg-gray-200 tw:text-gray-800 tw:hover:border-gray-400 tw:hover:bg-gray-300 tw:dark:border-gray-600 tw:dark:bg-gray-700 tw:dark:text-gray-100 tw:dark:hover:bg-gray-600",
         link: "tw:font-medium tw:text-primary tw:underline-offset-4 tw:hover:underline",
       },
       size: {
@@ -137,6 +139,7 @@ const MENU_COLOR: Partial<Record<ActionVariant, string>> = {
   cyan: "tw:text-(--color-cyan) tw:dark:text-[color-mix(in_oklch,var(--color-cyan),white_50%)]",
   burgundy: "tw:text-(--color-burgundy) tw:dark:text-[color-mix(in_oklch,var(--color-burgundy),white_60%)]",
   orange: "tw:text-(--color-orange) tw:dark:text-[color-mix(in_oklch,var(--color-orange),white_55%)]",
+  gray: "tw:text-gray-600 tw:dark:text-gray-300",
 };
 
 export function actionMenuClass(variant: string | null | undefined): string | undefined {

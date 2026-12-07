@@ -1,12 +1,32 @@
 import type { NextConfig } from "next";
 
+const isDev = process.env.NODE_ENV !== "production";
+
+// IR-CB6D: script and style policy, sent report-only first so nothing can break; enforce it once the browser console shows no violations.
+// shortcut: 'unsafe-inline' for scripts and styles because Next adds inline scripts and a per-request nonce would force dynamic
+// rendering (breaks cacheComponents and partial prefetching); move to nonces or hashes if that rendering model changes.
+// The sign-in calls Google's Identity Toolkit and Secure Token hosts directly (no auth iframe); the emulator hosts are development only.
+const contentSecurityPolicyReportOnly = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com${isDev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' data:",
+  `connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://psgc.gitlab.io https://psgc.cloud https://challenges.cloudflare.com${isDev ? " http://127.0.0.1:* http://localhost:* ws://localhost:* ws://127.0.0.1:*" : ""}`,
+  "frame-src https://challenges.cloudflare.com",
+  "media-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join("; ");
+
 const nextConfig: NextConfig = {
   /* config options here */
   agentRules: false,
   cacheComponents: true,
   partialPrefetching: true,
   // QA1204-001: stop other sites from framing the app (clickjacking).
-  // shortcut: framing control only; a full script and style policy needs Turnstile, Firebase and Next inline-script testing first.
   async headers() {
     return [
       {
@@ -14,9 +34,12 @@ const nextConfig: NextConfig = {
         headers: [
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
           { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+          { key: "Content-Security-Policy-Report-Only", value: contentSecurityPolicyReportOnly },
           // IR security-headers finding: stop MIME sniffing and limit what the Referer header leaks.
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          // The camera capture dialog needs the camera for this site only; nothing else needs these features.
+          { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=()" },
         ],
       },
     ];

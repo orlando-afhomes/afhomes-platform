@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { CheckboxField, EmailField, MoneyField, PointsField, PasswordField, PhilippineAddressFields, PhilippineLandlineField, PhilippineMobileField, PrefixField, SelectField, SuffixField, TextField, TIN_DISPLAY_LENGTH, TinField } from ".";
+import { CheckboxField, EmailField, MiddleNameField, MoneyField, PointsField, PasswordField, PhilippineAddressFields, PhilippineLandlineField, PhilippineMobileField, PrefixField, SelectField, SuffixField, TextField, TIN_DISPLAY_LENGTH, TinField } from ".";
 import { GovernmentIdFields, OfficeAddressFields } from "./structured-fields";
 import { validateTinNumber } from "@/shared/forms/validation/identification";
 
@@ -602,6 +602,18 @@ describe("address field shells", () => {
   });
 });
 
+describe("MiddleNameField", () => {
+  it("locks the box when No middle-name is checked, even if the page passes disabled={false}", () => {
+    render(<MiddleNameField id="middle" label="Middle Name" value="" onChange={() => undefined} noMiddleName onNoMiddleNameChange={() => undefined} disabled={false} />);
+    expect(screen.getByRole("textbox", { name: /middle name/i })).toBeDisabled();
+  });
+
+  it("stays editable when No middle-name is unchecked", () => {
+    render(<MiddleNameField id="middle" label="Middle Name" value="" onChange={() => undefined} noMiddleName={false} onNoMiddleNameChange={() => undefined} disabled={false} />);
+    expect(screen.getByRole("textbox", { name: /middle name/i })).toBeEnabled();
+  });
+});
+
 describe("EmailField", () => {
   function EmailHarness({ initial = "" }: { initial?: string }) {
     const [value, setValue] = useState(initial);
@@ -663,6 +675,24 @@ describe("EmailField", () => {
     await user.click(screen.getByRole("combobox", { name: "Email domain" }));
     await user.click(await screen.findByRole("option", { name: "@yahoo.com" }));
     expect(screen.getByTestId("email-value").textContent).toBe("ana@yahoo.com");
+  });
+
+  it("shows the chosen domain in the typed text color after the name, and follows a domain change", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<EmailHarness />);
+    const hint = () => container.querySelector('span[aria-hidden="true"].tw\\:absolute')?.textContent ?? "";
+    expect(hint()).toBe("");
+    await user.type(screen.getByRole("textbox", { name: "Email" }), "juan");
+    expect(hint()).toBe("juan@gmail.com");
+    const ghost = container.querySelector('span[aria-hidden="true"].tw\\:absolute > span:last-child');
+    expect(ghost?.className).toContain("tw:text-foreground");
+    expect(ghost?.className).not.toContain("tw:text-muted-foreground");
+    await user.click(screen.getByRole("combobox", { name: "Email domain" }));
+    await user.click(await screen.findByRole("option", { name: "@yahoo.com" }));
+    expect(hint()).toBe("juan@yahoo.com");
+    await user.click(screen.getByRole("combobox", { name: "Email domain" }));
+    await user.click(await screen.findByRole("option", { name: "Other…" }));
+    expect(hint()).toBe("");
   });
 
   it("shows the name part for a stored Gmail address", () => {

@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { productsInLevel, seedTierLevels, tierLevelNameError, tierLevelOptions } from "./tier-levels";
+import {
+  isHexColor,
+  isPresetColor,
+  productsInLevel,
+  readableTextColor,
+  seedTierLevels,
+  TIER_COLOR_CHOICES,
+  tierLevelNameError,
+  tierLevelOptions,
+} from "./tier-levels";
 import { defaultProductCode, tierDisplayName, tierOptions, configurationTierOptions } from "./tier-options";
 import type { VipProduct } from "./types";
 
@@ -34,6 +43,27 @@ describe("tier levels", () => {
     expect(defaultProductCode([draft])).toBe("");
     expect(defaultProductCode(products)).toBe("B1");
     expect(defaultProductCode([])).toBe("");
+  });
+
+  it("recognizes six-digit hex colors and keeps preset colors valid", () => {
+    expect(isHexColor("#7c3aed")).toBe(true);
+    expect(isHexColor("#7C3AED")).toBe(true);
+    expect(isHexColor("7c3aed")).toBe(false);
+    expect(isHexColor("#12")).toBe(false);
+    expect(isHexColor("#gggggg")).toBe(false);
+    expect(isHexColor("red")).toBe(false);
+    expect(isPresetColor("bronze")).toBe(true);
+    expect(isPresetColor("neutral")).toBe(true);
+    expect(isPresetColor("#7c3aed")).toBe(false);
+    expect(TIER_COLOR_CHOICES.map((item) => item.value)).toEqual(["bronze", "silver", "gold"]);
+  });
+
+  it("chooses readable black or white text for a hex color", () => {
+    expect(readableTextColor("#ffffff")).toBe("#000000");
+    expect(readableTextColor("#000000")).toBe("#ffffff");
+    expect(readableTextColor("#7c3aed")).toBe("#ffffff");
+    expect(readableTextColor("#b8891f")).toBe("#000000");
+    expect(readableTextColor("not-a-color")).toBe("#000000");
   });
 
   it("shows the configured tier and resolves documented historical products without exposing raw codes", () => {

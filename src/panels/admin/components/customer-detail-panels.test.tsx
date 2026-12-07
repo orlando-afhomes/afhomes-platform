@@ -21,6 +21,11 @@ describe("CustomerInfoCard", () => {
     expect(screen.queryByText("1234-5678-9012-3456")).toBeNull();
     expect(screen.getByText(/••••3456/)).toBeInTheDocument();
   });
+
+  it("shows an optional heading action such as printing the application", () => {
+    render(<CustomerInfoCard customer={customer} vipPlanName={null} ownerName="—" recommenderName="—" action={<button type="button">Print Application</button>} />);
+    expect(screen.getByRole("button", { name: "Print Application" })).toBeInTheDocument();
+  });
 });
 
 describe("AuditTabPanel", () => {

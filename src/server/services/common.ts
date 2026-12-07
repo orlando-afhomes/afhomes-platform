@@ -62,7 +62,7 @@ export async function transact(
   try {
     await dbWrite(`mutation(${variableDefinitions}) @transaction {\n${fields}\n${auditFields}\n}`, variables);
   } catch (error) {
-    const markers = { ...(input.markers ?? {}), ...(stagingFault ? { STAGING_FAULT: new ApiError(500, "staging_fault", "The controlled staging failure was injected.") } : {}) };
+    const markers = { STALE_ROW: conflict("retry", "Another change was saved at the same moment. Reload and try again."), ...(input.markers ?? {}), ...(stagingFault ? { STAGING_FAULT: new ApiError(500, "staging_fault", "The controlled staging failure was injected.") } : {}) };
     for (const [marker, apiError] of Object.entries(markers)) if (failedCheck(error, marker)) throw apiError;
     throw error;
   }
@@ -72,6 +72,16 @@ export async function transact(
 export function onUnique(error: unknown, indexName: string, apiError: ApiError): never {
   if (uniqueViolation(error) === indexName) throw apiError;
   throw error;
+}
+
+/**
+ * IR-8C34: a save of a record's JSON list (refunds, recoveries, card services) that commits only if the version it read is still
+ * current. The check sits on the update itself (a mutation allows only one `query @redact` block, but any number of these), and a
+ * stale read aborts the whole transaction with the shared STALE_ROW marker (409 "retry"). `data` is the columns to write; the
+ * version bump is added here.
+ */
+export function versionedUpdate(entity: "commissionClawback" | "resortSpend" | "membership", alias: string, idVariable: string, versionVariable: string, data: string): string {
+  return `${alias}: ${entity}_updateMany(where: { id: { eq: $${idVariable} }, version: { eq: $${versionVariable} } }, data: { ${data}, version_update: { inc: 1 } }) @check(expr: "this == 1", message: "STALE_ROW")`;
 }
 
 export const notFound = (what: string) => new ApiError(404, "not_found", `${what} not found.`);

@@ -9,8 +9,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, FilePlus2, FileText, Pencil, RotateCcw, Trash2, X } from "lucide-react";
-import { useApproveCustomer, useContracts, useDeleteRejectedCustomer, useDiscardCustomerDraft, useMemberships, useOperation, usePaymentSchemes, useRejectCustomer, useSales, useSendBackCustomer } from "@/data/business-queries";
+import { useApproveCustomer, useContracts, useDeleteRejectedCustomer, useDiscardCustomerDraft, useMemberships, useOperation, usePaymentSchemes, useRejectCustomer, useSales, useSendBackCustomer, useVipProducts } from "@/data/business-queries";
 import { canPrepareVipContract, isEditableContractStatus, preferOpenContract } from "@/modules/contracts/rules";
+import { printCustomerData, supportedPrintTier } from "@/modules/contracts/print-data";
+import { displayPriceFor } from "@/modules/vip/pricing";
+import { manilaToday } from "@/shared/lib/dates";
 import type { ContractView } from "@/data/contracts/contract-repository";
 import { canReviewRegistration } from "@/modules/customers/review";
 import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
@@ -28,7 +31,7 @@ import { AdminPage } from "@/shared/components/admin";
 import { PrepareContractDialog } from "../components/prepare-contract-dialog";
 import { buildCustomerMenuProps } from "../actions/customer-actions";
 import { useContractHref } from "../components/use-contract-href";
-import { ApplicationReprint } from "../documents/vip-print-controls";
+import { ApplicationReprint, salePrintContacts } from "../documents/vip-print-controls";
 import { useTierDisplayName } from "../components/use-tier-display-name";
 import { CustomerDetailHero } from "../components/customer-detail-hero";
 import { CustomerDetailTabs, type CustomerDetailTab } from "../components/customer-detail-tabs";
@@ -52,6 +55,7 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
   const sales = useSales();
   const memberships = useMemberships();
   const schemes = usePaymentSchemes();
+  const products = useVipProducts();
   const canManage = useOperation("customers.manage");
   const canDraft = useOperation("customers.draft");
   const canApprove = useOperation("customers.approve");
@@ -143,7 +147,24 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
       };
   const ownerName = owner?.displayName ?? "Company";
   const recommenderName = recommender?.displayName ?? "—";
-  const schemeLabel = contract?.schemeLabel ?? schemes.data?.find((item) => item.id === customer.paymentSchemeId)?.label ?? null;
+  const scheme = schemes.data?.find((item) => item.id === customer.paymentSchemeId) ?? null;
+  const schemeLabel = contract?.schemeLabel ?? scheme?.label ?? null;
+  // A saved application can be reprinted from the customer record; a contract, when present, supplies the agreed price and plan.
+  const printProduct = (products.data ?? []).find((item) => item.code === (contract?.productCode ?? customer.vipPlan));
+  const printTierCode = contract?.productCode ?? customer.vipPlan ?? null;
+  const printPrice = contract?.priceCentavos ?? (printProduct && scheme ? displayPriceFor(printProduct, scheme) : null);
+  const printSchemeLabel = contract?.schemeLabel ?? scheme?.label ?? null;
+  const applicationPrint = canManage && ownRecord && printTierCode && printPrice != null && printSchemeLabel && supportedPrintTier(printTierCode)
+    ? {
+        kind: "application" as const,
+        customer: printCustomerData(customer),
+        tierCode: printTierCode,
+        priceCentavos: printPrice,
+        schemeLabel: printSchemeLabel,
+        contacts: salePrintContacts(members.data ?? [], contract?.sellerMemberId ?? customer.ownerMemberId, customer.referrerMemberId || customer.recommenderMemberId),
+        date: manilaToday(),
+      }
+    : undefined;
   const auditEvents = (audit.data?.items ?? []).map((event) => ({
     id: event.id,
     label: humanize(event.action),
@@ -200,7 +221,6 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
             </Button>
           ) : null}
           {editVisible && !(customer.status === "draft" || customer.status === "sent_back") ? editLink : null}
-          {canManage && ownRecord ? <ApplicationReprint customerId={customer.id} /> : null}
           {canApprove && canReviewRegistration(customer.status) ? (
             <Button variant="destructive" className="tw:min-h-11 tw:sm:min-h-8" onClick={() => setReview("reject")}>
               <X aria-hidden="true" /> Reject
@@ -231,7 +251,14 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
       <CustomerDetailTabs value={tab} onChange={setTab} />
       {tab === "overview" ? (
         <div className="tw:flex tw:flex-col tw:gap-6">
-          <CustomerInfoCard customer={viewCustomer} vipPlanName={tierName(viewCustomer.vipPlan)} ownerName={ownerName} recommenderName={recommenderName} referralReference={ownRecord ? customer.referralReference : null} />
+          <CustomerInfoCard
+            customer={viewCustomer}
+            vipPlanName={tierName(viewCustomer.vipPlan)}
+            ownerName={ownerName}
+            recommenderName={recommenderName}
+            referralReference={ownRecord ? customer.referralReference : null}
+            action={canManage && ownRecord ? <ApplicationReprint customerId={customer.id} input={applicationPrint} /> : undefined}
+          />
           <div className="tw:grid tw:grid-cols-1 tw:items-start tw:gap-6 tw:lg:grid-cols-5">
             <div className="tw:min-w-0 tw:lg:col-span-3">
               <LinkedRecordsCard

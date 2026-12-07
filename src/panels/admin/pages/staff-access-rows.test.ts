@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createSeedStore } from "@/data/seed/store";
-import type { AccountActionPolicy, AccountPolicies } from "@/modules/accounts/types";
+import type { Account, AccountActionPolicy, AccountPolicies } from "@/modules/accounts/types";
 import type { StaffActionPolicy } from "@/modules/organization/types";
 import { accessRowName, buildAccessRows, countPendingRows, filterAccessRows, parseAccessChip, type AccessFilters } from "./staff-access-rows";
 
@@ -73,6 +73,54 @@ describe("staff access rows", () => {
     expect(ids(byRole).sort()).toEqual(["staff-3", "staff-clerk", "staff-records"]);
     expect(ids(byRole)).toEqual(opsStaff.sort((a, b) => a.displayName.localeCompare(b.displayName)).map((member) => member.id));
     expect(filterAccessRows(rows, { ...noFilters, status: "active" }, "asc").some((row) => row.kind === "account")).toBe(false);
+  });
+
+  it("hides seller-only accounts but keeps an employee who also sells", () => {
+    const seller: Account = {
+      ...store.accounts.find((account) => account.id === "acct-pending")!,
+      id: "acct-seller",
+      displayName: "Manny Seller",
+      roleIds: ["sm"],
+      status: "pending",
+    };
+    const employeeSeller: Account = {
+      ...store.accounts.find((account) => account.id === "acct-hr")!,
+      roleIds: ["hr", "sm"],
+    };
+    const accounts = [...store.accounts.filter((account) => account.id !== "acct-hr"), seller, employeeSeller];
+    const policies: AccountPolicies = {
+      creatableRoles: [],
+      accounts: { ...accountPolicies.accounts, "acct-seller": policy(false) },
+    };
+
+    const rows = buildAccessRows(store.staff, accounts, policies, staffPolicies, true);
+
+    // A seller-only sign-in is managed in Sales Network, so it has no staff row.
+    expect(ids(rows)).not.toContain("acct-seller");
+    // An ordinary account-only sign-in still shows.
+    expect(ids(rows)).toContain("acct-pending");
+    // An employee who also sells keeps exactly one employee row.
+    expect(rows.filter((row) => row.id === "staff-1")).toHaveLength(1);
+    expect(rows.find((row) => row.id === "staff-1")?.kind).toBe("employee");
+    // The hidden pending seller does not inflate Pending Approvals.
+    expect(countPendingRows(rows)).toBe(1);
+  });
+
+  it("keeps an account-only sign-in that holds a seller role together with another role", () => {
+    const mixed: Account = {
+      ...store.accounts.find((account) => account.id === "acct-pending")!,
+      id: "acct-admin-seller",
+      displayName: "Admin Who Sells",
+      roleIds: ["admin", "sm"],
+    };
+    const policies: AccountPolicies = {
+      creatableRoles: [],
+      accounts: { ...accountPolicies.accounts, "acct-admin-seller": policy(false) },
+    };
+
+    const rows = buildAccessRows(store.staff, [...store.accounts, mixed], policies, staffPolicies, true);
+
+    expect(ids(rows)).toContain("acct-admin-seller");
   });
 
   it("sorts by display name in either direction", () => {

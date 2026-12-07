@@ -243,6 +243,13 @@ describe.skipIf(!up)("customer applications and record access (emulators)", () =
     expect(JSON.stringify(audits.auditEvents)).not.toContain("@");
   });
 
+  it("exports only the named customers, chosen before the row cap", async () => {
+    const all = await customers.exportCustomers(admin, { format: "csv", count: 5000 });
+    const picked = all.slice(-2).map((customer) => customer.id);
+    const rows = await customers.exportCustomers(admin, { format: "csv", count: picked.length, ids: picked });
+    expect(rows.map((customer) => customer.id).sort()).toEqual([...picked].sort());
+  });
+
   it("stores the ID image privately and serves it only to someone who may see the customer", async () => {
     const members = await network.listMembers(admin);
     const seller = members.find((member) => member.designation === "SM")!;

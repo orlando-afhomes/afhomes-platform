@@ -3,6 +3,8 @@ import type { PointsBucket } from "@/modules/redemption/types";
 
 export type ResortSpend = {
   id: string;
+  /** Bumped by every save of its JSON lists; a save commits only if the version it read is still current (IR-8C34). */
+  version?: number;
   membershipId: string;
   date: string;
   /** Gross pre-discount less excluded components, in exact centavos. */

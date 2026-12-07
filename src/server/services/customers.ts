@@ -7,10 +7,12 @@ import { customerAttributionErrors, pendingAttributionMemberIds } from "@/module
 import { currentManilaYear, nextCustomerId } from "@/modules/customers/customer-number";
 import { buildImportRows, MAX_EXPORT_ROWS, MAX_IMPORT_ROWS, type CustomerImportJob, type CustomerImportRecord } from "@/modules/customers/import";
 import { approvalErrors, canReviewRegistration, isEditableRegistration } from "@/modules/customers/review";
-import { composeCustomerName, restrictCustomer, validateCustomerForSubmit } from "@/modules/customers/rules";
+import { composeCustomerName, customerRecordName, restrictCustomer, validateCustomerForSubmit } from "@/modules/customers/rules";
+import { preferOpenContract } from "@/modules/contracts/rules";
+import type { Contract } from "@/modules/contracts/types";
 import type { Customer, CustomerDraftInput } from "@/modules/customers/types";
 import { hasOperationPermission } from "@/modules/identity/permissions";
-import { BROAD_ROLES, activeIdentityRoles, getVisibleCustomerIds, getVisibleMemberIds } from "@/modules/identity/record-scope";
+import { BROAD_ROLES, activeIdentityRoles, canSeeContractRecord, getVisibleCustomerIds, getVisibleMemberIds } from "@/modules/identity/record-scope";
 import { isSellableProduct } from "@/modules/vip/tier-options";
 import type { Actor } from "@/server/auth/actor";
 import { loadScopeMembers, requireModule, requireOperation } from "@/server/auth/authorize";
@@ -28,6 +30,7 @@ import { loadPaymentSchemes, loadProducts } from "@/server/repositories/catalog"
 import { loadAccreditations } from "@/server/repositories/sales-network";
 import { type IdentityHolder, attachCustomerIdentityImage, customerIdentityFileOf, deleteCustomerIdentityFile, downloadCustomerIdentityImage } from "@/server/storage";
 import { conflict, invalid, newId, notFound, nowIso, today, transact } from "@/server/services/common";
+import { listPage, type ListConfig, type ListQuery } from "@/server/services/list-page";
 import { normalizePhilippineMobile } from "@/shared/utils/input-sanitizers";
 import type { OrgMember } from "@/modules/organization/types";
 
@@ -61,12 +64,35 @@ function visibleTo(actor: Actor, customers: Customer[], members: OrgMember[]): C
   return customers.filter((customer) => ids.has(customer.id)).map((customer) => (broad || customer.ownerMemberId === actor.identity.memberId ? customer : restrictCustomer(customer)));
 }
 
-export async function listCustomers(actor: Actor, query: { limit: number; afterId?: string }) {
+/** Newest first; sent-back and submitted records rise ahead on the same date (owner ruling 2026-11-20), as the table shows them. */
+const CUSTOMER_LIST: ListConfig<Customer> = {
+  id: (customer) => customer.id,
+  text: (customer) => [customerRecordName(customer), customer.customerNumber],
+  status: (customer, status) => customer.status === status,
+  sorts: {
+    recent: (customer) => (Date.parse(customer.createdAt ?? "") || 0) * 10 + (customer.status === "sent_back" ? 3 : customer.status === "submitted" ? 2 : customer.status === "draft" ? 1 : 0),
+    name: (customer) => customerRecordName(customer).toLowerCase(),
+    status: (customer) => customer.status,
+  },
+  defaultSort: { key: "recent", dir: "desc" },
+  counts: (rows) => ({ submitted: rows.filter((row) => row.status === "submitted").length, draft: rows.filter((row) => row.status === "draft").length }),
+};
+
+export type CustomerContractLink = { openContractId: string | null; hasContract: boolean };
+
+export async function listCustomers(actor: Actor, query: ListQuery) {
   requireModule(actor, "customers");
-  const visible = visibleTo(actor, await loadCustomers(), await loadScopeMembers()).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  const remaining = query.afterId === undefined ? visible : visible.filter((item) => item.id > query.afterId!);
-  const items = remaining.slice(0, query.limit).map(clientCustomer);
-  return { items, total: visible.length, nextCursor: remaining.length > items.length ? items.at(-1)!.id : null };
+  const visible = visibleTo(actor, await loadCustomers(), await loadScopeMembers());
+  const result = listPage(visible, query, CUSTOMER_LIST);
+  const items = result.items.map(clientCustomer);
+  if (query.page === undefined) return { ...result, items };
+  // The table's row menu needs each customer's open contract and whether any contract exists; read only this page's customers.
+  const links = await Promise.all(items.map(async (customer): Promise<[string, CustomerContractLink]> => {
+    const contracts = await loadContractsOfCustomer(customer.id);
+    const open = contracts.filter((contract) => canSeeContractRecord(actor.identity, contract)).reduce<Contract | undefined>((current, contract) => preferOpenContract(current, contract), undefined);
+    return [customer.id, { openContractId: open?.id ?? null, hasContract: contracts.length > 0 }];
+  }));
+  return { ...result, items, contractLinks: Object.fromEntries(links) as Record<string, CustomerContractLink> };
 }
 
 /** The owner or an office role; anything else is reported as not found so a record's existence is not leaked. */
@@ -425,9 +451,13 @@ export async function listCustomerImportJobs(actor: Actor): Promise<CustomerImpo
   }));
 }
 
-export async function exportCustomers(actor: Actor, input: { format: "xlsx" | "csv" | "pdf"; count: number }): Promise<Customer[]> {
+export async function exportCustomers(actor: Actor, input: { format: "xlsx" | "csv" | "pdf"; count: number; ids?: string[] }): Promise<Customer[]> {
   requireOperation(actor, "customers.import");
-  const visible = visibleTo(actor, await loadCustomers(), await loadScopeMembers()).filter((customer) => !customer.restricted).slice(0, MAX_EXPORT_ROWS);
+  // When the page names the customers it shows, choose them first and cap afterwards, so a long list is never cut before the filter.
+  const wanted = input.ids ? new Set(input.ids) : null;
+  const visible = visibleTo(actor, await loadCustomers(), await loadScopeMembers())
+    .filter((customer) => !customer.restricted && (wanted === null || wanted.has(customer.id)))
+    .slice(0, MAX_EXPORT_ROWS);
   await transact(actor, {
     variableDefinitions: "",
     fields: "",

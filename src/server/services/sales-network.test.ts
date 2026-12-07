@@ -38,6 +38,7 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
   const leaderTargetEmail = `f2-leader-target-${suffix}@afhomes.local`;
   const applicantEmail = `f2-applicant-${suffix}@example.com`;
   const conversionEmail = `f2-convert-${suffix}@afhomes.local`;
+  const istNoStaffEmail = `f2-ist-no-staff-${suffix}@afhomes.local`;
 
   beforeAll(async () => {
     network = await import("@/server/services/sales-network");
@@ -71,7 +72,7 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
     for (const memberId of createdMemberIds) {
       await db.dbWrite(`mutation($id: UUID!) { member_delete(id: $id) }`, { id: memberId }).catch(() => undefined);
     }
-    for (const address of [email, roleTestEmail, leaderTargetEmail, applicantEmail, conversionEmail]) {
+    for (const address of [email, roleTestEmail, leaderTargetEmail, applicantEmail, conversionEmail, istNoStaffEmail]) {
       await getAuth(getAdminApp()).getUserByEmail(address).then((user) => getAuth(getAdminApp()).deleteUser(user.uid)).catch(() => undefined);
     }
   });
@@ -110,11 +111,13 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
     sellerMemberId = seller.memberId;
     sellerAccountId = seller.accountId;
     expect(seller.aaNumber).toMatch(/^AAO\d{8}$/);
-    const { loadAccount } = await import("@/server/repositories/organization");
+    const { loadAccount, loadStaffForAccount } = await import("@/server/repositories/organization");
     const account = await loadAccount(seller.accountId);
     expect(account?.roleIds).toContain("ost");
     // Doc 02 section 4.2: the seller account is Active once the seller record is approved.
     expect(account?.status).toBe("active");
+    // OSTs are not staff (owner decision 2026-12-06).
+    expect(await loadStaffForAccount(seller.accountId)).toBeNull();
     const sellerMember = (await network.listMembers(admin)).find((member) => member.id === seller.memberId);
     expect(sellerMember?.referralCode).toBeNull();
 
@@ -321,5 +324,24 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
     expect(createdAccreditationIds.length).toBeGreaterThan(0);
     const changed = await accreditation.updateAccreditationStatus(admin, createdAccreditationIds[0], "cancel", undefined, "QA test cancellation");
     expect(changed.adminStatus).toBe("cancelled");
+  });
+
+  it("creates no staff record for a new IST", async () => {
+    const ist = await network.commitAccreditedSeller(superAdmin, {
+      mode: "IST", sellerIdentity: "new",
+      firstName: "Ivy", middleName: "", noMiddleName: true, lastName: "Sales", suffix: null,
+      mobileNumber: "09170000010", dateOfBirth: "1990-01-01", email: istNoStaffEmail,
+      profilePhotoName: null, street: "1 Test Street", province: "Laguna", city: "Calamba", barangay: "Banlic", postalCode: "4027",
+      designation: "SVD", parentId: null, teamName: `F2 IST ${suffix}`,
+      cardApplicationDate: "2025-08-01", programCategory: "vip_privilege_card_holder", vipCardLevel: "B1",
+      gender: "Male", civilStatus: "Single", governmentIdType: "Passport", governmentIdNumber: "P1111111",
+      approvedStart: "2025-09-01", accreditationStatus: "accredited", aaMethod: "automatic",
+    });
+    createdMemberIds.push(ist.memberId);
+    createdAccountIds.push(ist.accountId);
+    createdAccreditationIds.push(ist.accreditationId);
+
+    const { loadStaffForAccount } = await import("@/server/repositories/organization");
+    expect(await loadStaffForAccount(ist.accountId)).toBeNull();
   });
 });

@@ -131,6 +131,37 @@ describe.skipIf(!up)("read endpoints for the screens (emulators)", () => {
     expect(seen).toEqual(expect.arrayContaining(full.map((item) => item.id)));
   }, 60_000);
 
+  it("searches, filters, sorts and pages the contract and customer lists on the server (IR-4B0E)", async () => {
+    const full = await all(routes.contracts.GET, "dev-admin", "/api/v1/contracts");
+    const name = full[0].customerName as string;
+    const word = name.split(" ")[0]!.toLowerCase();
+    const found: Json = (await get(routes.contracts.GET, "dev-admin", `/api/v1/contracts?limit=10&page=1&q=${encodeURIComponent(word)}`)).body;
+    expect(found.total).toBe(full.filter((item) => (item.customerName as string).toLowerCase().includes(word)).length);
+    expect(found.items.length).toBeLessThanOrEqual(10);
+    // Newest first, with the flags each row's menu needs for exactly this page.
+    const dates = found.items.map((item: Json) => item.createdAt as string);
+    expect([...dates].sort().reverse()).toEqual(dates);
+    for (const item of found.items) expect(typeof found.rowFlags[item.id].hasVerifiedMoney).toBe("boolean");
+    const cancelled: Json = (await get(routes.contracts.GET, "dev-admin", "/api/v1/contracts?limit=500&page=1&status=cancelled")).body;
+    expect(cancelled.items.every((item: Json) => item.status === "cancelled")).toBe(true);
+    const requested: Json = (await get(routes.contracts.GET, "dev-admin", "/api/v1/contracts?limit=500&page=1&status=cancellation-requested")).body;
+    expect(requested.items.every((item: Json) => item.cancellation?.status === "requested")).toBe(true);
+    // A seller still sees only the contracts of their team, whatever they search for.
+    const own: Json = (await get(routes.contracts.GET, scope.identity, "/api/v1/contracts?limit=500&page=1")).body;
+    expect(own.total).toBe(scope.contracts.length);
+
+    const customers: Json = (await get(routes.customers.GET, "dev-admin", "/api/v1/customers?limit=10&page=1")).body;
+    expect(customers.counts).toEqual({ submitted: expect.any(Number), draft: expect.any(Number) });
+    for (const customer of customers.items) expect(typeof customers.contractLinks[customer.id].hasContract).toBe("boolean");
+    const drafts: Json = (await get(routes.customers.GET, "dev-admin", "/api/v1/customers?limit=100&page=1&status=draft")).body;
+    expect(drafts.items.every((item: Json) => item.status === "draft")).toBe(true);
+    expect(drafts.total).toBe(customers.counts.draft);
+    // Page 2 continues where page 1 stopped; without `page` the old cursor read is unchanged.
+    const second: Json = (await get(routes.customers.GET, "dev-admin", "/api/v1/customers?limit=10&page=2")).body;
+    expect(second.items.map((item: Json) => item.id).filter((id: string) => customers.items.some((row: Json) => row.id === id))).toEqual([]);
+    expect((await get(routes.customers.GET, "dev-admin", "/api/v1/customers?limit=3")).body.contractLinks).toBeUndefined();
+  }, 60_000);
+
   it("shows members by scope and the confirmed catalog to any signed-in person", async () => {
     const admin = (await get(routes.members.GET, "dev-admin", "/api/v1/members")).body.items as Json[];
     expect(admin.length).toBeGreaterThanOrEqual(15);

@@ -292,5 +292,10 @@ describe.skipIf(!up)("finance receipt decisions and closed months (emulators)", 
     const verifiedInstallment = (await records.loadPaymentsOfContract(contractId!, sale.id)).find((payment) => payment.status === "verified" && payment.purpose === "installment" && remaining(payment) >= 100)!;
     await expect(payments.adjustPayment(finance, verifiedInstallment.id, { kind: "refund", amountCentavos: 100, reason: "Refund after cancel." })).rejects.toMatchObject({ status: 409, code: "contract_cancelled" });
     await expect(payments.adjustPayment(finance, verifiedInstallment.id, { kind: "reversal", amountCentavos: 100, reason: "Entry error after cancel." })).resolves.toBeDefined();
+    // IR-D2B2: the kept amount follows the reversal. IR-89C7: the membership (if any) was cancelled with the contract.
+    const reloaded = (await records.loadContract(contractId!))!.contract;
+    expect(reloaded.cancellation?.forfeitedCentavos).toBe((decided.cancellation?.forfeitedCentavos ?? 0) - 100);
+    const membership = await records.loadMembershipForContract(contractId!);
+    if (membership) expect(membership.status).toBe("cancelled");
   });
 });

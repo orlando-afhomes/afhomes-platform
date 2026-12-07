@@ -14,6 +14,7 @@ import { CUSTOMER_LOOKUP_MIN_LENGTH, type CustomerLookupResult } from "@/data/co
 import { SearchInput } from "@/shared/components/modern/search-input";
 import { TextLinesSkeleton } from "@/shared/components/modern/skeletons";
 import { formatDate } from "@/shared/lib/format-date";
+import { isHexColor } from "@/modules/vip/tier-levels";
 import { Card } from "@/shared/ui/card";
 import { PlanCardImage } from "../components/customer-plan-summary";
 import { useTierDisplayName } from "../components/use-tier-display-name";
@@ -266,6 +267,7 @@ function LoyaltyActions({ membershipId, holderName, vipNumber }: LoyaltyHolder) 
 function LookupCard({ item, tierName, counter }: { item: CustomerLookupResult; tierName: string; counter: boolean }) {
   const { data: products } = useVipProducts();
   const product = products?.find((entry) => entry.code === item.productCode);
+  const tierHex = product?.tierColorKey && isHexColor(product.tierColorKey) ? product.tierColorKey : undefined;
   return (
     <Card className="customer-lookup__summary" aria-label="Customer card">
       <PlanCardImage code={item.productCode} colorKey={product?.tierColorKey} className="customer-lookup__card-image" />
@@ -275,7 +277,13 @@ function LookupCard({ item, tierName, counter }: { item: CustomerLookupResult; t
             <h3>{item.customerName}</h3>
             <span className="customer-lookup__status" title="Active membership"><BadgeCheck aria-hidden="true" /><span className={counter ? undefined : "tw:sr-only"}>Active membership</span></span>
           </div>
-          <span className="customer-lookup__tier" data-tier={product?.tierColorKey}><Crown aria-hidden="true" />{tierName}</span>
+          <span
+            className="customer-lookup__tier"
+            data-tier={product?.tierColorKey}
+            style={tierHex ? { color: tierHex, borderColor: tierHex } : undefined}
+          >
+            <Crown aria-hidden="true" />{tierName}
+          </span>
         </div>
         <dl className="customer-lookup__facts">
           <LookupFact icon={CreditCard} term="VIP Card No." value={item.vipNumber ?? "—"} />

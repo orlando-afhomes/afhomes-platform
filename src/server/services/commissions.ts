@@ -28,7 +28,7 @@ import {
   loadContract, loadMembersFull, loadPaymentsOfContract, loadSaleForContract, loadVipPositionRates,
 } from "@/server/repositories/records";
 import type { AuditSpec } from "@/server/services/common";
-import { conflict, invalid, newId, notFound, nowIso, today, transact } from "@/server/services/common";
+import { conflict, invalid, newId, notFound, nowIso, today, transact, versionedUpdate } from "@/server/services/common";
 
 type Ref = { id: string } | null;
 
@@ -231,11 +231,12 @@ export function restoreDefaultedCommissionsFx(effects: CommissionEffects, actor:
     if (clawback.saleId !== saleId || clawback.trigger !== "default" || clawback.refundDueCentavos !== undefined) continue;
     const writeOff = clawbackBalance(clawback) > 0 ? { date, actorId: actor.userId, reason: "Defaulted sale reinstated." } : null;
     const refunded = clawback.recoveries.reduce((total, entry) => total + entry.amountCentavos, 0);
-    effects.definitions.push(`$cbr${index}Id: UUID!`, `$cbr${index}Wo: Any!`, `$cbr${index}Ref: Int64!`);
+    effects.definitions.push(`$cbr${index}Id: UUID!`, `$cbr${index}V: Int!`, `$cbr${index}Wo: Any!`, `$cbr${index}Ref: Int64!`);
     effects.variables[`cbr${index}Id`] = clawback.id;
+    effects.variables[`cbr${index}V`] = clawback.version ?? 0;
     effects.variables[`cbr${index}Wo`] = writeOff;
     effects.variables[`cbr${index}Ref`] = centavosToInt64(refunded);
-    effects.fields.push(`cbr${index}: commissionClawback_updateMany(where: { id: { eq: $cbr${index}Id } }, data: { writeOff: $cbr${index}Wo, refundDueCentavos: $cbr${index}Ref })`);
+    effects.fields.push(versionedUpdate("commissionClawback", `cbr${index}`, `cbr${index}Id`, `cbr${index}V`, `writeOff: $cbr${index}Wo, refundDueCentavos: $cbr${index}Ref`));
     const commission = state.commissions.find((item) => item.id === clawback.commissionId);
     if (commission) {
       effects.definitions.push(`$cbr${index}C: UUID!`, `$cbr${index}Date: Date!`);
@@ -251,10 +252,11 @@ export function restoreDefaultedCommissionsFx(effects: CommissionEffects, actor:
 /** A clawback recovery appended by a payout-list approval or an allowance review (owner decision 2026-11-22). */
 export function clawbackRecoveryFx(effects: CommissionEffects, actor: Actor, clawback: CommissionClawback, amountCentavos: number, reference: string): void {
   const index = effects.fields.length;
-  effects.definitions.push(`$off${index}Id: UUID!`, `$off${index}R: Any!`);
+  effects.definitions.push(`$off${index}Id: UUID!`, `$off${index}V: Int!`, `$off${index}R: Any!`);
   effects.variables[`off${index}Id`] = clawback.id;
+  effects.variables[`off${index}V`] = clawback.version ?? 0;
   effects.variables[`off${index}R`] = [...clawback.recoveries, { date: today(), actorId: actor.userId, amountCentavos, reference }];
-  effects.fields.push(`off${index}: commissionClawback_updateMany(where: { id: { eq: $off${index}Id } }, data: { recoveries: $off${index}R })`);
+  effects.fields.push(versionedUpdate("commissionClawback", `off${index}`, `off${index}Id`, `off${index}V`, `recoveries: $off${index}R`));
   effects.audits.push({ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_CLAWBACK_OFFSET, entityType: "commission", entityId: clawback.commissionId, details: { module: "commissions", newValue: String(amountCentavos), reason: reference, relatedRecordIds: [clawback.saleId, clawback.id] } });
 }
 
@@ -677,9 +679,9 @@ export async function recordRecovery(actor: Actor, id: string, input: { amountCe
     throw invalid("Enter an amount above zero and within the remaining balance.", { amountCentavos: "Enter an amount above zero and within the remaining balance." });
   }
   await transact(actor, {
-    variableDefinitions: "$id: UUID!, $r: Any!",
-    fields: "row: commissionClawback_updateMany(where: { id: { eq: $id } }, data: { recoveries: $r })",
-    variables: { id, r: [...clawback.recoveries, { date: today(), actorId: actor.userId, amountCentavos: input.amountCentavos, reference }] },
+    variableDefinitions: "$id: UUID!, $v: Int!, $r: Any!",
+    fields: versionedUpdate("commissionClawback", "row", "id", "v", "recoveries: $r"),
+    variables: { id, v: clawback.version ?? 0, r: [...clawback.recoveries, { date: today(), actorId: actor.userId, amountCentavos: input.amountCentavos, reference }] },
     audit: [{ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_CLAWBACK_RECOVERED, entityType: "commission", entityId: clawback.commissionId, details: { module: "commissions", newValue: String(input.amountCentavos), relatedRecordIds: [clawback.saleId, clawback.id] } }],
   });
 }
@@ -693,9 +695,9 @@ export async function writeOff(actor: Actor, id: string, reason: string): Promis
   const balance = clawbackBalance(clawback);
   if (balance <= 0) throw conflict("no_open_balance", "This payback has no open balance.");
   await transact(actor, {
-    variableDefinitions: "$id: UUID!, $w: Any!",
-    fields: "row: commissionClawback_updateMany(where: { id: { eq: $id } }, data: { writeOff: $w })",
-    variables: { id, w: { date: today(), actorId: actor.userId, reason: text } },
+    variableDefinitions: "$id: UUID!, $v: Int!, $w: Any!",
+    fields: versionedUpdate("commissionClawback", "row", "id", "v", "writeOff: $w"),
+    variables: { id, v: clawback.version ?? 0, w: { date: today(), actorId: actor.userId, reason: text } },
     audit: [{ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_CLAWBACK_WRITTEN_OFF, entityType: "commission", entityId: clawback.commissionId, details: { module: "commissions", previousValue: String(balance), newValue: "written_off", reason: text, relatedRecordIds: [clawback.saleId, clawback.id] } }],
   });
 }

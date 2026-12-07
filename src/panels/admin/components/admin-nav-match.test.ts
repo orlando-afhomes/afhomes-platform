@@ -6,7 +6,7 @@ import { getDevIdentity } from "@/data/seed/dev-identities";
 describe("admin navigation matching", () => {
   it("lists the authorized areas as a flat list without a separate Accounts entry", () => {
     const items = getRoleAwareAdminNavigation(getDevIdentity("dev-admin"));
-    expect(items.map((item) => item.id)).toEqual(["dashboard", "customers", "customer-lookup", "sales", "finance", "commissions", "membership", "stay-points", "vip-products", "sales-network", "organization", "reports", "audit-logs"]);
+    expect(items.map((item) => item.id)).toEqual(["dashboard", "customer-lookup", "customers", "sales", "finance", "commissions", "membership", "stay-points", "sales-network", "organization", "vip-products", "reports", "audit-logs"]);
     expect(items.some((item) => item.id === ("accreditation" as string))).toBe(false);
     expect(items.some((item) => item.id === ("insights-group" as string))).toBe(false);
   });
@@ -14,7 +14,7 @@ describe("admin navigation matching", () => {
   it("highlights the area for its nested, detail and former routes", () => {
     const items = getRoleAwareAdminNavigation(getDevIdentity("dev-admin"));
     expect(findSelectedKeys(items, "/admin/customers")).toEqual(["customers"]);
-    expect(findSelectedKeys(items, "/admin/customers/import-export")).toEqual(["customers"]);
+    expect(findSelectedKeys(items, "/admin/customers/import-export")).toEqual(["reports"]);
     expect(findSelectedKeys(items, "/admin/sales")).toEqual(["sales"]);
     expect(findSelectedKeys(items, "/admin/sales/contract-review/c1")).toEqual(["sales"]);
     expect(findSelectedKeys(items, "/admin/vip-products/schemes")).toEqual(["vip-products"]);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ComponentProps } from "react";
-import { Camera } from "lucide-react";
+import { Camera, SwitchCamera } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/lib/utils";
 import {
@@ -49,6 +49,10 @@ export function CameraCaptureDialog({ open, onClose, onCapture, facingMode = "en
   const [status, setStatus] = useState<"starting" | "ready" | "error">("starting");
   const [capturing, setCapturing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [facing, setFacing] = useState<"user" | "environment">(facingMode);
+  // Selfie view: only a camera that faces the user is mirrored, so documents stay readable.
+  const [mirrored, setMirrored] = useState(false);
+  const [canFlip, setCanFlip] = useState(false);
 
   const stopStream = () => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -67,7 +71,7 @@ export function CameraCaptureDialog({ open, onClose, onCapture, facingMode = "en
         return;
       }
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode }, audio: false });
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing }, audio: false });
         if (cancelled) {
           stream.getTracks().forEach((track) => track.stop());
           return;
@@ -81,7 +85,14 @@ export function CameraCaptureDialog({ open, onClose, onCapture, facingMode = "en
             // A muted, inline preview normally plays; if it cannot, capture can still use the stream.
           }
         }
-        if (!cancelled) setStatus("ready");
+        if (cancelled) return;
+        const actual = stream.getVideoTracks?.()[0]?.getSettings?.().facingMode ?? facing;
+        setMirrored(actual === "user");
+        // Device names stay hidden until permission is granted, so count the cameras after the stream starts.
+        const devices = (await navigator.mediaDevices.enumerateDevices?.().catch(() => [])) ?? [];
+        if (cancelled) return;
+        setCanFlip(devices.filter((device) => device.kind === "videoinput").length > 1);
+        setStatus("ready");
       } catch (failure) {
         if (cancelled) return;
         setError(cameraErrorMessage(failure));
@@ -94,7 +105,7 @@ export function CameraCaptureDialog({ open, onClose, onCapture, facingMode = "en
       cancelled = true;
       stopStream();
     };
-  }, [open, facingMode]);
+  }, [open, facing]);
 
   const capture = () => {
     const video = videoRef.current;
@@ -112,6 +123,11 @@ export function CameraCaptureDialog({ open, onClose, onCapture, facingMode = "en
       setCapturing(false);
       setError("Could not capture the photo. Upload a file instead.");
       return;
+    }
+    if (mirrored) {
+      // The saved photo matches the mirrored preview.
+      context.translate(canvas.width, 0);
+      context.scale(-1, 1);
     }
     context.drawImage(video, 0, 0, canvas.width, canvas.height);
     canvas.toBlob(
@@ -134,7 +150,7 @@ export function CameraCaptureDialog({ open, onClose, onCapture, facingMode = "en
 
   return (
     <Dialog open={open} onOpenChange={(next) => (!next ? onClose() : undefined)}>
-      <DialogContent className="tw:sm:max-w-lg" overlayClassName="tw:bg-black/35 tw:backdrop-blur-sm">
+      <DialogContent className="tw:sm:max-w-lg" dimParentDialog overlayClassName="tw:bg-black/35 tw:backdrop-blur-sm">
         <DialogHeader className="tw:flex-row tw:items-start tw:gap-3">
           <span aria-hidden="true" className="tw:flex tw:size-10 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-xl tw:bg-primary/10 tw:text-primary tw:*:[svg]:size-5">
             <Camera />
@@ -154,8 +170,25 @@ export function CameraCaptureDialog({ open, onClose, onCapture, facingMode = "en
             playsInline
             autoPlay
             aria-label="Camera preview"
-            className={cn("tw:absolute tw:inset-0 tw:size-full tw:object-contain", status !== "ready" && "tw:opacity-0")}
+            className={cn("tw:absolute tw:inset-0 tw:size-full tw:object-contain", mirrored && "tw:-scale-x-100", status !== "ready" && "tw:opacity-0")}
           />
+          {canFlip && status === "ready" ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              aria-label="Flip camera"
+              disabled={capturing}
+              onClick={() => {
+                setStatus("starting");
+                setError(null);
+                setFacing((current) => (current === "user" ? "environment" : "user"));
+              }}
+              className="tw:absolute tw:right-2 tw:bottom-2 tw:rounded-full"
+            >
+              <SwitchCamera aria-hidden="true" />
+            </Button>
+          ) : null}
           {status === "starting" || capturing ? (
             <div className="tw:absolute tw:inset-0 tw:grid tw:place-items-center tw:bg-black/40">
               <Spinner label={capturing ? "Capturing photo" : "Starting camera"} />

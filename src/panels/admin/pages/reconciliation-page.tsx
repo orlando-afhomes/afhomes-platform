@@ -256,7 +256,7 @@ function MonthSwitchSection({ period, enabled }: { period: string; enabled: bool
         ) : isSuper ? (
           <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3">
             <p className="tw:text-sm">No unexplained differences for {period}.</p>
-            <Button type="button" variant="success" loading={record.isPending} onClick={signOff}>Complete Comparison</Button>
+            <Button type="button" variant="success" disabled={record.isPending} onClick={signOff}>Complete Comparison</Button>
           </div>
         ) : (
           <p className="tw:text-sm tw:text-muted-foreground">No unexplained differences for {period}. Only the Super Administrator can complete the comparison.</p>

@@ -47,6 +47,7 @@ export function AdminPage({
   description,
   crumbs,
   actions,
+  back,
   allowed = true,
   embedded = false,
   children,
@@ -57,6 +58,8 @@ export function AdminPage({
   description?: string;
   crumbs: BreadcrumbItem[];
   actions?: ReactNode;
+  /** A Back link shown above the title, outside the actions row (so it never folds into the "..." menu). */
+  back?: ReactNode;
   allowed?: boolean;
   embedded?: boolean;
   children: ReactNode;
@@ -87,7 +90,7 @@ export function AdminPage({
   return (
     <PageContainer>
       <Breadcrumbs items={withSectionHrefs([{ label: "Dashboard", href: "/admin" }, ...crumbs])} />
-      <DashboardHeader title={title} description={description} actions={actions} />
+      <DashboardHeader title={title} description={description} actions={actions} back={back} />
       <div className="tw:mt-6 tw:flex tw:flex-col tw:gap-6">{children}</div>
     </PageContainer>
   );

@@ -16,7 +16,7 @@ import { cn } from "@/shared/lib/utils";
 import { manilaDateOf, manilaToday } from "@/shared/lib/dates";
 import { displayValue } from "@/shared/lib/empty-value";
 import { DateRangeFields } from "@/shared/components/modern/date-range-fields";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
 import type { BreadcrumbItem } from "@/shared/components/modern/breadcrumbs";
 import { AdminPage } from "@/shared/components/admin";
 import { createReportPdf, downloadReportPdf, ReportPdfPreview } from "../documents/report-pdf-output";
@@ -109,7 +109,7 @@ export function buildExportRows<T>(columns: ReportColumn<T>[], rows: T[]): strin
 
 /** Audits one explicit output action using the same filtered rows as the report. */
 export function ReportExport<T>({
-  report, fileName, columns, rows, range, metadata, printable = true, pdfOnly = false, disabled = false, className,
+  report, fileName, columns, rows, range, metadata, printable = true, pdfOnly = false, disabled = false, className, extraItems,
 }: {
   report: string;
   fileName: string;
@@ -122,6 +122,8 @@ export function ReportExport<T>({
   pdfOnly?: boolean;
   disabled?: boolean;
   className?: string;
+  /** Extra menu items, shown under a separator after the standard outputs. */
+  extraItems?: ReactNode;
 }) {
   const record = useRecordReportExport();
   const [busy, setBusy] = useState(false);
@@ -174,6 +176,7 @@ export function ReportExport<T>({
           </> : null}
           <DropdownMenuItem className={cn("tw:min-h-11 tw:sm:min-h-8", actionMenuClass("violet"))} onClick={() => void run("pdf")}><FileDown aria-hidden /> Download PDF</DropdownMenuItem>
           {printable ? <DropdownMenuItem className={cn("tw:min-h-11 tw:sm:min-h-8", actionMenuClass("info"))} onClick={() => void run("print")}><Printer aria-hidden /> Print</DropdownMenuItem> : null}
+          {extraItems ? <><DropdownMenuSeparator />{extraItems}</> : null}
         </DropdownMenuContent>
       </DropdownMenu>
       {preview ? <ReportPdfPreview file={preview} title={report} onClose={() => setPreview(undefined)} /> : null}
@@ -202,7 +205,7 @@ function usePrinting(): boolean {
  * The table shows the `screen` columns; opening a row shows every column, and the Excel and CSV files always hold
  * every column. `filters` receives the Export button, so a report places it inside its own filter bar.
  */
-export function ReportTable<T>({ report, fileName, range, metadata, columns, rows, getRowId, getRowTitle, filters, loading, error, emptyText }: { report: string; fileName: string; range: { from: string; to: string } | null; metadata?: readonly string[]; columns: ReportColumn<T>[]; rows: T[]; getRowId: (row: T) => string; /** Names a row in its details panel; defaults to the first column's value. */ getRowTitle?: (row: T) => string; filters?: (exportButton: ReactNode) => ReactNode; loading?: boolean; error?: unknown; emptyText: string }) {
+export function ReportTable<T>({ report, fileName, range, metadata, columns, rows, getRowId, getRowTitle, filters, loading, error, emptyText, exportExtraItems }: { report: string; fileName: string; range: { from: string; to: string } | null; metadata?: readonly string[]; columns: ReportColumn<T>[]; rows: T[]; getRowId: (row: T) => string; /** Names a row in its details panel; defaults to the first column's value. */ getRowTitle?: (row: T) => string; filters?: (exportButton: ReactNode) => ReactNode; loading?: boolean; error?: unknown; emptyText: string; /** Extra Export menu items, e.g. a full-data download. */ exportExtraItems?: ReactNode }) {
   const printing = usePrinting();
   const [detail, setDetail] = useState<T | null>(null);
   const tableColumns = useMemo<ColumnDef<T, unknown>[]>(
@@ -218,7 +221,7 @@ export function ReportTable<T>({ report, fileName, range, metadata, columns, row
     [columns],
   );
   const titleOf = (row: T) => getRowTitle?.(row) ?? columns[0]?.value(row) ?? report;
-  const exportButton = <ReportExport report={report} fileName={fileName} columns={columns} rows={rows} range={range} metadata={metadata} disabled={Boolean(loading || error)} />;
+  const exportButton = <ReportExport report={report} fileName={fileName} columns={columns} rows={rows} range={range} metadata={metadata} disabled={Boolean(loading || error)} extraItems={exportExtraItems} />;
   return (
     <>
       {filters ? <div className="report-print__hide">{filters(exportButton)}</div> : exportButton}

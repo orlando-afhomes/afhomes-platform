@@ -2,7 +2,8 @@ import type { MockAsyncOptions } from "@/data/contracts/async-options";
 import type { AccountRepository } from "@/data/contracts/account-repository";
 import type { AccreditationRepository, AaNumberResolution, PublicVerifyOutcome } from "@/data/contracts/accreditation-repository";
 import { CustomerImageUploadError, CustomerValidationError, type CustomerPage, type CustomerRepository } from "@/data/contracts/customer-repository";
-import type { ApproveDealResult, ContractRepository, ContractView } from "@/data/contracts/contract-repository";
+import type { ApproveDealResult, ContractPage, ContractRepository, ContractView } from "@/data/contracts/contract-repository";
+import type { ListPageQuery } from "@/data/contracts/list-page";
 import type { DepartmentRepository } from "@/data/contracts/department-repository";
 import type { ExperienceInput, ExperienceRepository } from "@/data/contracts/experience-repository";
 import type { MemberRepository, UplineSummary } from "@/data/contracts/member-repository";
@@ -45,6 +46,15 @@ import type { PaymentScheme, VipProduct } from "@/modules/vip/types";
 import { ApiRequestError, NotConnectedError, apiFetch, fetchAllPages, fetchOrNull } from "./client";
 
 const signalOf = (options?: MockAsyncOptions) => options?.signal;
+
+/** The query string of one list page; empty search, status and sort are left out. */
+function pageQueryString(query: ListPageQuery): string {
+  const params = new URLSearchParams({ limit: String(query.limit) });
+  if (query.afterId) params.set("after", query.afterId);
+  if (query.page !== undefined) params.set("page", String(query.page));
+  for (const key of ["q", "status", "sort", "dir"] as const) if (query[key]) params.set(key, query[key]);
+  return params.toString();
+}
 
 /**
  * A repository the real backend only partly serves. Any method that is not implemented rejects with
@@ -105,7 +115,7 @@ const customerView = async (id: string) => (await apiFetch<{ customer: Customer 
 
 const customers = (): Partial<CustomerRepository> => ({
   list: (options) => fetchAllPages<Customer>("/customers", 100, signalOf(options)),
-  listPage: (query, options) => apiFetch<CustomerPage>(`/customers?limit=${query.limit}${query.afterId ? `&after=${query.afterId}` : ""}`, { signal: signalOf(options) }),
+  listPage: (query, options) => apiFetch<CustomerPage>(`/customers?${pageQueryString(query)}`, { signal: signalOf(options) }),
   getById: async (id, options) => (await fetchOrNull<{ customer: Customer }>(`/customers/${id}`, signalOf(options)))?.customer ?? null,
   createDraft: (input) =>
     withFieldErrors(async () => {
@@ -169,6 +179,7 @@ const paymentView = async (id: string) => (await apiFetch<{ payment: PaymentView
 
 const contracts = (): Partial<ContractRepository> => ({
   list: (options) => fetchAllPages<ContractView>("/contracts", 500, signalOf(options)),
+  listPage: (query, options) => apiFetch<ContractPage>(`/contracts?${pageQueryString(query)}`, { signal: signalOf(options) }),
   getById: async (id, options) => (await fetchOrNull<{ contract: ContractView }>(`/contracts/${id}`, signalOf(options)))?.contract ?? null,
   prepare: async (input) => {
     const { contract } = await apiFetch<{ contract: { id: string } }>("/contracts", { method: "POST", body: input });

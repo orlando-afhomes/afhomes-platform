@@ -11,8 +11,11 @@ export function isValidTierCode(value: string): boolean {
   return TIER_CODE_PATTERN.test(value);
 }
 
-/** Chart and chip colors a tier level can use. They map to existing design tokens. */
-export type TierColorKey = "bronze" | "silver" | "gold" | "neutral";
+/** The preset chart and chip colors a tier level can use; each maps to an existing design token. */
+export type TierPresetColorKey = "bronze" | "silver" | "gold" | "neutral";
+
+/** A tier color: one of the presets, or a custom six-digit hex value such as `#7c3aed`. */
+export type TierColorKey = TierPresetColorKey | `#${string}`;
 
 /**
  * Admin-managed VIP tier level (Bronze, Silver, Gold and any later level such as Platinum).

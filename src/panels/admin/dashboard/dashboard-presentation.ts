@@ -1,5 +1,6 @@
 import { BadgeCheck, FileSignature, HandCoins, IdCard, ReceiptText, UserPlus, type LucideIcon } from "lucide-react";
 import { compareKpi, previousPeriod } from "@/modules/reports/kpi-comparison";
+import { isHexColor } from "@/modules/vip/tier-levels";
 import type { DashboardActivityEntry } from "@/shared/components/dashboard/dashboard-activity-list";
 import type { DistributionRow } from "@/shared/components/dashboard/dashboard-distribution-chart";
 import type { DashboardKpiTrend } from "@/shared/components/dashboard/dashboard-kpi";
@@ -26,7 +27,8 @@ const TIER_LEVEL_COLORS: Record<string, string> = {
 };
 
 export function tierLevelColor(colorKey: string | undefined): string | undefined {
-  return colorKey ? TIER_LEVEL_COLORS[colorKey] : undefined;
+  if (!colorKey) return undefined;
+  return isHexColor(colorKey) ? colorKey : TIER_LEVEL_COLORS[colorKey];
 }
 
 /** Extra tiers get a deterministic chart colour by position, from the brand series colours. */

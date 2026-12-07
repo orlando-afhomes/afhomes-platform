@@ -97,7 +97,7 @@ const STEP_KEYS: Record<number, string[]> = {
 
 const LEGACY_WIZARD_STORAGE_KEY = "afhomes.customer-wizard.v1";
 const EMPTY_DRAFT = JSON.stringify(toDraft());
-const DEFAULT_PAYMENT_METHOD: PaymentMethod = "Bank Transfer";
+const DEFAULT_PAYMENT_METHOD: PaymentMethod = "Cash";
 
 const METHOD_ICONS: Record<PaymentMethod, ReactNode> = {
   Cash: <Banknote className="tw:size-4" />,
@@ -819,11 +819,6 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
               <CheckboxField variant="card" label="The customer reviewed and accepted the payment schedule." checked={accepted} onChange={(value) => { setAccepted(value); setReservationErrors((current) => ({ ...current, accepted: undefined })); }} error={reservationErrors.accepted} />
             </div>
           </ReviewBlock>
-        </div>
-      ) : null}
-
-      {step === STEP_RESERVATION ? (
-        <div className="tw:flex tw:flex-col tw:gap-4">
           <SectionBlock title="Application Form" icon={<Receipt className="tw:size-4" />}>
             {product && !supportedPrintTier(product.code) ? <InfoNote title="Application template unavailable">The sample application covers Bronze, Silver, and Gold.</InfoNote> : null}
             <VipPrintControl
@@ -832,7 +827,11 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
               input={applicationPrintInput()}
             />
           </SectionBlock>
+        </div>
+      ) : null}
 
+      {step === STEP_RESERVATION ? (
+        <div className="tw:flex tw:flex-col tw:gap-4">
           {resubmitting ? (
             <InfoNote title="Resubmitting the Customer">The reservation and contract from the first submission stay as they are. Open the customer page to review them.</InfoNote>
           ) : !canPrepare ? (

@@ -3,7 +3,7 @@
  * 10,000 / 20,000 / 25,000 points a year). The points wording follows doc 09: each year's tranche is
  * released when that year's qualifying spend is met, not "upon activation" (owner decision UI22).
  */
-import type { PublicVipProduct, TierColorKey } from "@/modules/vip/types";
+import type { PublicVipProduct } from "@/modules/vip/types";
 
 export type VipTierSummary = {
   code: "bronze" | "silver" | "gold";
@@ -30,7 +30,8 @@ const CARD_PRESENTATION: Record<string, CardPresentation> = {
   B1: { name: "Bronze", style: "bronze", discountYears: 5, registration: "A single Cardholder", image: "/images/cards/bronze.webp" },
 };
 
-const STYLE_BY_COLOR: Record<TierColorKey, "bronze" | "silver" | "gold"> = {
+// A custom hex color keeps the current public "gold" fallback style.
+const STYLE_BY_COLOR: Record<string, "bronze" | "silver" | "gold"> = {
   bronze: "bronze",
   silver: "silver",
   gold: "gold",

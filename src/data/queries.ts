@@ -1,6 +1,7 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { CustomerPageQuery } from "@/data/contracts/customer-repository";
 import type { AdminModuleId } from "@/modules/identity/permissions";
 import type { CustomerDraftInput } from "@/modules/customers/types";
 import type { DepartmentRole, Designation, StaffMember } from "@/modules/organization/types";
@@ -40,6 +41,20 @@ export function useCustomers() {
   return useQuery({
     queryKey: ["customers", identity.id],
     queryFn: ({ signal }) => repositories.customers.list({ signal }),
+  });
+}
+
+/**
+ * One server-searched, filtered and sorted page of customers (IR-4B0E), with the status counts and each customer's contract link.
+ * The key starts with ["customers", identity] so every customer change refreshes it. `placeholderData` keeps the previous page on screen while the next loads.
+ */
+export function useCustomersPage(query: CustomerPageQuery) {
+  const repositories = useRepositories();
+  const { identity } = useDevIdentity();
+  return useQuery({
+    queryKey: ["customers", identity.id, "page", query],
+    queryFn: ({ signal }) => repositories.customers.listPage(query, { signal }),
+    placeholderData: keepPreviousData,
   });
 }
 

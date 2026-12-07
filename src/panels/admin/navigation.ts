@@ -56,6 +56,8 @@ export type AdminAreaTabRule = {
   label: string;
   /** The former route (now a redirect to `area?tab=value`, or the area itself). */
   formerHref: string;
+  /** Additional former routes that should still highlight this area (no redirect of their own). */
+  formerHrefs?: readonly string[];
   rule: NavAccessRule;
 };
 
@@ -68,7 +70,7 @@ export type AdminAreaTabRule = {
  * its payout bar only to payout staff); keep those inside the tab panel.
  *
  * Former sidebar rules (grants default to the item id):
- * - Customers: customers [customers]; Export [customers] + customers.import.
+ * - Customers: customers [customers]. The full export now lives in Reports → Customers.
  * - Sales: Sales Records [sales]; Contracts (including review) [sales, vip-products];
  *   IGP Sales [sales, finance]; Scheme Guide [vip-products, sales] (moved from VIP Products).
  * - Finance: Payment Verification [finance, sales] + finance.verify; Collections (Financial Holds is
@@ -95,7 +97,6 @@ export type AdminAreaTabRule = {
 export const ADMIN_AREA_TABS = {
   customers: [
     { value: "customers", label: "Customers", formerHref: "/admin/customers", rule: { grants: ["customers"] } },
-    { value: "export", label: "Export", formerHref: "/admin/customers/import-export", rule: { grants: ["customers"], operation: "customers.import" } },
   ],
   sales: [
     { value: "sales", label: "Sales", formerHref: "/admin/sales", rule: { grants: ["sales"] } },
@@ -133,8 +134,8 @@ export const ADMIN_AREA_TABS = {
   // Settings: product setup plus the setup tabs moved from Redemption, Organization, Finance and Sales.
   "vip-products": [
     { value: "products", label: "Products", formerHref: "/admin/vip-products", rule: { grants: ["vip-products"] } },
-    { value: "schemes", label: "Payment Plans", formerHref: "/admin/vip-products/schemes", rule: { grants: ["vip-products"] } },
     { value: "tier-codes", label: "Card Levels", formerHref: "/admin/vip-products/tier-codes", rule: { grants: ["vip-products"] } },
+    { value: "schemes", label: "Payment Plans", formerHref: "/admin/vip-products/schemes", rule: { grants: ["vip-products"] } },
     { value: "lists", label: "Reference Lists", formerHref: "/admin/settings/lists", rule: { grants: ["departments"], operation: "settings.lists.manage" } },
     // Public Verify search limit: Super Administrator only (owner decision 2026-12-02).
     { value: "verify-limit", label: "Public Verify", formerHref: "/admin/vip-products", rule: { grants: ["departments"], operation: "settings.security.manage" } },
@@ -156,7 +157,7 @@ export const ADMIN_AREA_TABS = {
   reports: [
     { value: "summary", label: "Summary", formerHref: "/admin/reports", rule: { grants: ["reports"] } },
     { value: "sales", label: "Sales", formerHref: "/admin/reports/sales-performance", rule: { grants: ["reports"] } },
-    { value: "customers", label: "Customers", formerHref: "/admin/reports/customer-growth", rule: { grants: ["reports"] } },
+    { value: "customers", label: "Customers", formerHref: "/admin/reports/customer-growth", formerHrefs: ["/admin/customers/import-export"], rule: { grants: ["reports"] } },
     { value: "collections", label: "Payments Received", formerHref: "/admin/reports/collections", rule: { grants: ["reports"], operation: "finance.reports.view" } },
     { value: "commissions", label: "Commissions", formerHref: "/admin/reports/commissions", rule: { grants: ["reports"] } },
     { value: "membership", label: "Membership", formerHref: "/admin/reports/membership", rule: { grants: ["reports"] } },
@@ -178,7 +179,9 @@ function areaItem(id: AdminAreaKey, label: string): AdminNavItem {
   const href = adminAreaHref(id);
   const tabs: readonly AdminAreaTabRule[] = ADMIN_AREA_TABS[id];
   const grants = [...new Set(tabs.flatMap((tab) => tab.rule.grants))];
-  const formerOutside = tabs.map((tab) => tab.formerHref).filter((path) => path !== href && !path.startsWith(`${href}/`));
+  const formerOutside = tabs
+    .flatMap((tab) => [tab.formerHref, ...(tab.formerHrefs ?? [])])
+    .filter((path) => path !== href && !path.startsWith(`${href}/`));
   return {
     id,
     label,
@@ -198,8 +201,8 @@ export const CUSTOMER_LOOKUP_GRANTS: AdminModuleId[] = ["customers", "membership
 
 export const adminNavigation: AdminNavItem[] = [
   { id: "dashboard", label: "Dashboard", href: "/admin", available: true },
-  areaItem("customers", "Customers"),
   { id: "customer-lookup", label: "Customer Search", href: CUSTOMER_LOOKUP_HREF, available: true, grants: CUSTOMER_LOOKUP_GRANTS, operation: "customers.lookup" },
+  areaItem("customers", "Customers"),
   areaItem("sales", "Sales"),
   areaItem("finance", "Payments"),
   areaItem("commissions", "Commissions"),

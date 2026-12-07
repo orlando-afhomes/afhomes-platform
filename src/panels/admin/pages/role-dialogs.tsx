@@ -33,7 +33,7 @@ const STATUS_OPTIONS = [
 ];
 
 // Long module lists scroll inside the dialog instead of pushing it off screen.
-const FORM_DIALOG_CLASS = "tw:max-h-[calc(100dvh-2rem)] tw:overflow-y-auto tw:sm:max-w-2xl";
+const FORM_DIALOG_CLASS = "tw:max-h-[calc(100dvh-2rem)] tw:overflow-y-auto tw:sm:max-w-3xl";
 
 /** Lazy-loaded department-role dialog group: view, create, edit. */
 export function RoleDialogs({
@@ -317,7 +317,17 @@ function RoleForm({ editRole, onDone }: { editRole: DepartmentRole | null; onDon
           </p>
         ) : null}
       </fieldset>
-      <RadioCardField<"active" | "deactivated"> label="Status" required value={status} options={STATUS_OPTIONS} onChange={setStatus} variant="card" />
+      <div className="tw:border-t tw:border-border tw:pt-4">
+        <RadioCardField<"active" | "deactivated">
+          label="Status"
+          required
+          value={status}
+          options={STATUS_OPTIONS}
+          onChange={setStatus}
+          variant="card"
+          groupClassName="tw:md:grid-cols-1 tw:xl:grid-cols-1"
+        />
+      </div>
       <DialogFooter className="tw:sticky tw:bottom-0 tw:-mx-4 tw:-mb-4 tw:border-t tw:border-border tw:bg-popover tw:px-4 tw:py-3">
         <Button type="button" variant="outline" onClick={onDone} className="tw:min-h-11 tw:sm:min-h-8">
           Cancel

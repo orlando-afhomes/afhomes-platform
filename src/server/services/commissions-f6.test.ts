@@ -267,6 +267,19 @@ describe.skipIf(!up)("commissions end to end (emulators)", () => {
     expect(clawbacks.every((item) => item.trigger === "cancellation" && item.amountCentavos > 0)).toBe(true);
     expect((await records.loadSale(sale.id))!.status).toBe("cancelled");
 
+    // IR-8C34: two paybacks recorded at the same moment on one clawback must not erase each other. One saves, the other
+    // is refused with a 409 "retry"; repeating it afterwards saves it, so both end up in the list.
+    const target = clawbacks[0]!;
+    const first = { amountCentavos: 100, reference: `F6-RACE-A-${suffix}` };
+    const second = { amountCentavos: 100, reference: `F6-RACE-B-${suffix}` };
+    const raced = await Promise.allSettled([commissions.recordRecovery(finance, target.id, first), commissions.recordRecovery(finance, target.id, second)]);
+    expect(raced.filter((item) => item.status === "fulfilled")).toHaveLength(1);
+    const refused = raced.find((item) => item.status === "rejected") as PromiseRejectedResult;
+    expect(refused.reason).toMatchObject({ status: 409, code: "retry" });
+    const lost = raced[0]!.status === "fulfilled" ? second : first;
+    await commissions.recordRecovery(finance, target.id, lost);
+    expect((await records.loadClawback(target.id))!.recoveries.map((entry) => entry.reference).sort()).toEqual([first.reference, second.reference]);
+
     // The sale is cancelled, so the correction refuses on the closed status; the released guard is on test 2's live sale.
     await expect(sales.correctSaleCommission(admin, sale.id, { reason: "Too late" })).rejects.toMatchObject({ code: "sale_closed" });
   }, 120_000);

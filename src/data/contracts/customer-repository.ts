@@ -1,10 +1,12 @@
 import type { MockAsyncOptions } from "@/data/contracts/async-options";
+import type { ListPageQuery, ListPageResult } from "@/data/contracts/list-page";
 import type { CustomerImportJob, CustomerImportRecord } from "@/modules/customers/import";
 import type { Customer, CustomerDraftInput } from "@/modules/customers/types";
 
 /** Stable ID ordering; cursors belong to the current identity's visible collection. */
-export type CustomerPageQuery = { limit: number; afterId?: string };
-export type CustomerPage = { items: Customer[]; total: number; nextCursor: string | null };
+export type CustomerPageQuery = ListPageQuery;
+/** With `page`, the server also sends the status counts and, per customer, the open contract and whether any contract exists. */
+export type CustomerPage = ListPageResult<Customer> & { contractLinks?: Record<string, { openContractId: string | null; hasContract: boolean }> };
 
 export interface CustomerRepository {
   list(options?: MockAsyncOptions): Promise<Customer[]>;
@@ -30,7 +32,7 @@ export interface CustomerRepository {
   importCustomers(input: { fileName: string; records: CustomerImportRecord[]; declaration: boolean }, options?: MockAsyncOptions): Promise<CustomerImportJob>;
   listImportJobs(options?: MockAsyncOptions): Promise<CustomerImportJob[]>;
   /** Audited export of the records visible to the identity (capped at 5,000). */
-  exportCustomers(input: { format: "xlsx" | "csv" | "pdf"; count: number }, options?: MockAsyncOptions): Promise<Customer[]>;
+  exportCustomers(input: { format: "xlsx" | "csv" | "pdf"; count: number; ids?: string[] }, options?: MockAsyncOptions): Promise<Customer[]>;
 }
 
 /** Thrown by submit with field-level messages so the form can show them. */

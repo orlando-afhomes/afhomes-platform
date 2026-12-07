@@ -23,8 +23,8 @@ export function setDeviceCookie(response: NextResponse, id: string): void {
 }
 
 /** One-way key for a device tag or internet address, so the database never holds the raw value. */
-export function quotaKey(kind: "d" | "i", value: string): string {
+export function quotaKey(kind: "d" | "i", value: string, scope = ""): string {
   const secret = process.env.VERIFY_QUOTA_SECRET?.trim() || (process.env.NODE_ENV === "production" ? "" : "local-development-quota-secret");
   if (!secret) throw new ApiError(503, "verify_unavailable", "Verification is not available right now. Try again later.");
-  return createHmac("sha256", secret).update(`${kind}:${value}`).digest("hex");
+  return createHmac("sha256", secret).update(`${scope}${kind}:${value}`).digest("hex");
 }

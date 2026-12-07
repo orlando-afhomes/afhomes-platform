@@ -335,6 +335,8 @@ type CommissionClawback @table {
   recoveries: Any
   writeOff: Any
   refundDueCentavos: Int64
+  # Bumped by every save of the recoveries or write-off. A save commits only if the version it read is still current, so two people never overwrite each other (IR-8C34).
+  version: Int! @default(value: 0)
 }
 
 # The DSC and DRI payout list of a closed month, prepared by the system at month close (doc 08 section 11).
@@ -385,6 +387,8 @@ type Membership @table {
   cardServices: Any
   history: Any
   details: Any
+  # Bumped by every save of the card services or status. A save commits only if the version it read is still current, so two people never overwrite each other (IR-8C34).
+  version: Int! @default(value: 0)
   createdAt: Timestamp! @default(expr: "request.time")
 }
 
@@ -423,6 +427,8 @@ type ResortSpend @table {
   approvedDate: Date
   # Dated refund entries; the original bill stays in history (doc 09 §13).
   refunds: Any
+  # Bumped by every save of the refunds. A save commits only if the version it read is still current, so two people never overwrite each other (IR-8C34).
+  version: Int! @default(value: 0)
   details: Any
   createdAt: Timestamp! @default(expr: "request.time")
 }

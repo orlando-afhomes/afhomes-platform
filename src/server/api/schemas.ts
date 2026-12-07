@@ -5,6 +5,8 @@ import { AUDIT_ENTITY_TYPES, AUDIT_MODULES } from "@/modules/audit/types";
 import type { CustomerDraftInput } from "@/modules/customers/types";
 import { PAYMENT_METHODS, PAYMENT_PURPOSES } from "@/modules/finance/types";
 import { RECONCILIATION_MEASURES } from "@/modules/reconciliation/rules";
+import { isHexColor, isPresetColor } from "@/modules/vip/tier-levels";
+import type { TierColorKey } from "@/modules/vip/types";
 import { normalizeId } from "@/server/repositories/records";
 
 /** An internal id in either UUID spelling, normalised to the database form. */
@@ -56,7 +58,12 @@ export const CustomerImportBody = z.strictObject({
   declaration: z.boolean(),
 });
 
-export const CustomerExportBody = z.strictObject({ format: z.enum(["xlsx", "csv", "pdf"]), count: z.number().int().min(0).max(5_000) });
+export const CustomerExportBody = z.strictObject({
+  format: z.enum(["xlsx", "csv", "pdf"]),
+  count: z.number().int().min(0).max(5_000),
+  /** Export only these customers (the ones the page is showing), so the 5,000-row cap applies after the choice. */
+  ids: z.array(z.string().max(100)).max(5_000).optional(),
+});
 
 export const PrepareContractBody = z.strictObject({
   customerId: idField,
@@ -196,11 +203,19 @@ export const SubmitPaymentBody = z.strictObject({
 
 export const VerifyPaymentBody = z.strictObject({ exceptionReason: z.string().max(500).optional() }).default({});
 
-export const CustomerListQuery = z.object({ limit: z.coerce.number().int().min(1).max(100).default(50), after: idField.optional() });
+/** IR-4B0E: optional search, status filter, sort and 1-based offset page for the directory lists; without `page` the cursor read is unchanged. */
+const ListExtras = {
+  page: z.coerce.number().int().min(1).max(100_000).optional(),
+  q: z.string().trim().max(80).optional(),
+  status: z.string().max(40).optional(),
+  sort: z.string().max(30).optional(),
+  dir: z.enum(["asc", "desc"]).optional(),
+};
+export const CustomerListQuery = z.object({ limit: z.coerce.number().int().min(1).max(100).default(50), after: idField.optional(), ...ListExtras });
 export const CollectionsQuery = z.object({ from: dateOnly, to: dateOnly }).refine((value) => value.from <= value.to, "The start date must not be after the end date.");
 
 /** Paging for lists of views: up to 500 per page, cursor = the last id of the previous page. */
-export const PageQuery = z.object({ limit: z.coerce.number().int().min(1).max(500).default(100), after: idField.optional() });
+export const PageQuery = z.object({ limit: z.coerce.number().int().min(1).max(500).default(100), after: idField.optional(), ...ListExtras });
 
 /** One report export audit event: name, format, range and row count only, never row data. */
 export const ReportExportBody = z.strictObject({
@@ -404,15 +419,20 @@ const tierCodeMap = z.record(z.string().max(10), z.string().max(10));
 const tierCodeAmounts = z.record(z.string().max(10), money);
 const tierCodeCounts = z.record(z.string().max(10), z.number().int().min(1).max(60));
 
+const tierColorKey = z.custom<TierColorKey>(
+  (value) => typeof value === "string" && (isPresetColor(value) || isHexColor(value)),
+  "Choose a color or enter a six-digit hex color.",
+);
+
 export const TierLevelBody = z.strictObject({
   name: z.string().min(1).max(80),
-  colorKey: z.enum(["bronze", "silver", "gold", "neutral"]),
+  colorKey: tierColorKey,
   sortOrder: z.number().int().min(1).max(1000).optional(),
 });
 
 export const TierLevelPatch = z.strictObject({
   name: z.string().min(1).max(80).optional(),
-  colorKey: z.enum(["bronze", "silver", "gold", "neutral"]).optional(),
+  colorKey: tierColorKey.optional(),
   sortOrder: z.number().int().min(1).max(1000).optional(),
   status: z.enum(["active", "inactive"]).optional(),
 });

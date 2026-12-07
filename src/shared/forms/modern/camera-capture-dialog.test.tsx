@@ -63,6 +63,66 @@ describe("CameraCaptureDialog", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  const streamFacing = (facingMode: string | undefined) => ({
+    getTracks: () => [{ stop }],
+    getVideoTracks: () => [{ getSettings: () => ({ facingMode }) }],
+  });
+  const cameras = (count: number) => vi.fn().mockResolvedValue(Array.from({ length: count }, () => ({ kind: "videoinput" })));
+
+  it("mirrors the preview of a front camera and not a rear camera", async () => {
+    vi.stubGlobal("navigator", { ...navigator, mediaDevices: { getUserMedia, enumerateDevices: cameras(1) } });
+    getUserMedia.mockResolvedValue(streamFacing("user"));
+    const { unmount } = render(<CameraCaptureDialog open onClose={vi.fn()} onCapture={vi.fn()} facingMode="user" />);
+    const front = await screen.findByLabelText("Camera preview");
+    await waitFor(() => expect(front.className).toContain("tw:-scale-x-100"));
+    unmount();
+
+    getUserMedia.mockResolvedValue(streamFacing("environment"));
+    render(<CameraCaptureDialog open onClose={vi.fn()} onCapture={vi.fn()} facingMode="environment" />);
+    const rear = await screen.findByLabelText("Camera preview");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Capture photo" })).toBeEnabled());
+    expect(rear.className).not.toContain("tw:-scale-x-100");
+  });
+
+  it("saves a mirrored photo for a front camera", async () => {
+    const scale = vi.fn();
+    Object.defineProperty(HTMLCanvasElement.prototype, "getContext", { configurable: true, value: () => ({ drawImage: vi.fn(), translate: vi.fn(), scale }) });
+    vi.stubGlobal("navigator", { ...navigator, mediaDevices: { getUserMedia, enumerateDevices: cameras(1) } });
+    getUserMedia.mockResolvedValue(streamFacing("user"));
+    const onCapture = vi.fn();
+    render(<CameraCaptureDialog open onClose={vi.fn()} onCapture={onCapture} facingMode="user" />);
+    const captureButton = await screen.findByRole("button", { name: "Capture photo" });
+    await waitFor(() => expect(captureButton).toBeEnabled());
+    await userEvent.click(captureButton);
+    await waitFor(() => expect(onCapture).toHaveBeenCalled());
+    expect(scale).toHaveBeenCalledWith(-1, 1);
+  });
+
+  it("offers a flip button only when the device has more than one camera", async () => {
+    vi.stubGlobal("navigator", { ...navigator, mediaDevices: { getUserMedia, enumerateDevices: cameras(1) } });
+    getUserMedia.mockResolvedValue(streamFacing("user"));
+    const { unmount } = render(<CameraCaptureDialog open onClose={vi.fn()} onCapture={vi.fn()} facingMode="user" />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Capture photo" })).toBeEnabled());
+    expect(screen.queryByRole("button", { name: "Flip camera" })).toBeNull();
+    unmount();
+
+    vi.stubGlobal("navigator", { ...navigator, mediaDevices: { getUserMedia, enumerateDevices: cameras(2) } });
+    render(<CameraCaptureDialog open onClose={vi.fn()} onCapture={vi.fn()} facingMode="user" />);
+    expect(await screen.findByRole("button", { name: "Flip camera" })).toBeInTheDocument();
+  });
+
+  it("flips to the other camera and stops the old stream", async () => {
+    vi.stubGlobal("navigator", { ...navigator, mediaDevices: { getUserMedia, enumerateDevices: cameras(2) } });
+    getUserMedia.mockResolvedValueOnce(streamFacing("user")).mockResolvedValueOnce(streamFacing("environment"));
+    render(<CameraCaptureDialog open onClose={vi.fn()} onCapture={vi.fn()} facingMode="user" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Flip camera" }));
+    await waitFor(() => expect(getUserMedia).toHaveBeenCalledTimes(2));
+    expect(getUserMedia.mock.calls[0][0].video.facingMode).toBe("user");
+    expect(getUserMedia.mock.calls[1][0].video.facingMode).toBe("environment");
+    expect(stop).toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByLabelText("Camera preview").className).not.toContain("tw:-scale-x-100"));
+  });
+
   it("stops the camera when cancelled", async () => {
     getUserMedia.mockResolvedValue({ getTracks: () => [{ stop }] });
     const onClose = vi.fn();

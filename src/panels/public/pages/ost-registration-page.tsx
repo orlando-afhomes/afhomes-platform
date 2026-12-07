@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
+import { ApiRequestError } from "@/data/http/client";
 import { useSubmitRegistration, useVerifyReferralSponsor } from "@/data/queries";
 import { designationLabel } from "@/modules/sales-network/display";
 import type { ReferralSponsorSummary } from "@/modules/sales-network/types";
@@ -116,9 +117,9 @@ export function OstRegistrationPage() {
       } else {
         setVerifyError(result.publicMessage);
       }
-    } catch {
+    } catch (error) {
       if (attemptRef.current !== attempt) return;
-      setVerifyError("Referral code is invalid or currently unavailable.");
+      setVerifyError(error instanceof ApiRequestError && error.code === "request_limit_reached" ? error.message : "Referral code is invalid or currently unavailable.");
     } finally {
       if (attemptRef.current === attempt) setVerifying(false);
     }

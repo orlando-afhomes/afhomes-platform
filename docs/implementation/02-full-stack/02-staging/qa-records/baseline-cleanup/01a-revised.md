@@ -7,7 +7,7 @@ Status: **inventory refreshed; deletion not approved; no data changed.**
 - Owner confirmation applied. Orlando Dela Cruz is the sole genuine account and staff record. Every other customer, staff profile, login, member, and accreditation is a sample. All customer, finance, membership, sales, and contract records in scope are test data. The associated dashboard and report totals come from those records.
 - Revised records: [01b-phase-1-records-staging-revised.csv](01b-phase-1-records-staging-revised.csv) (1,265 rows: 1,264 records plus one audit summary row).
 - Number reservations: [01c-phase-1-number-reservations.csv](01c-phase-1-number-reservations.csv) (48 issued AA/VIP numbers).
-- The original [report](01a-original.md) and [record list](01b-phase-1-records-staging.csv) are historical. This report supersedes them for the revised scope.
+- The original report and record list were superseded by this report and removed on 2026-12-07 (owner-approved cleanup).
 
 ## 1. Result
 

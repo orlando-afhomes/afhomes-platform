@@ -6,7 +6,7 @@ import { listPaymentViews } from "@/server/services/views";
 
 export const GET = route({ write: false, template: "GET /payments" }, async ({ actor, request }) => {
   const query = parse(PageQuery, Object.fromEntries(request.nextUrl.searchParams));
-  return { body: await listPaymentViews(actor, { limit: query.limit, afterId: query.after }) };
+  return { body: await listPaymentViews(actor, { ...query, afterId: query.after }) };
 });
 
 export const POST = route({ write: true, template: "POST /payments" }, async ({ actor, body }) => ({

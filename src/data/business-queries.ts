@@ -2,7 +2,8 @@
 
 import { useAccessSnapshot } from "@/data/access-snapshot";
 
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import type { ListPageQuery } from "@/data/contracts/list-page";
 import type { ApplyVipPositionRateInput, CommissionRateSetting, VipPositionRate } from "@/modules/commissions/types";
 import type { AllowanceReviewInput } from "@/modules/commissions/allowances";
 import type { PrepareContractInput, UpdateContractInput } from "@/data/contracts/contract-repository";
@@ -94,7 +95,7 @@ export function useImportCustomers() {
   return useBusinessMutation((r, v: { fileName: string; records: CustomerImportRecord[]; declaration: boolean }) => r.customers.importCustomers(v));
 }
 export function useExportCustomers() {
-  return useBusinessMutation((r, v: { format: "xlsx" | "csv" | "pdf"; count: number }) => r.customers.exportCustomers(v));
+  return useBusinessMutation((r, v: { format: "xlsx" | "csv" | "pdf"; count: number; ids?: string[] }) => r.customers.exportCustomers(v));
 }
 export function useRecordReportExport() {
   return useBusinessMutation((r, v: ReportExportInput) => r.reports.recordExport(v));
@@ -138,6 +139,19 @@ export function useUpdatePaymentScheme() {
 // Contracts
 export function useContracts() {
   return useBusinessQuery("contracts", (r, signal) => r.contracts.list({ signal }));
+}
+/**
+ * One server-searched, filtered and sorted page of contracts (IR-4B0E), with each row's verified-money and membership flags.
+ * It sits under the business prefix, so every business change refreshes it; the previous page stays on screen while the next loads.
+ */
+export function useContractsPage(query: ListPageQuery) {
+  const repositories = useRepositories();
+  const { identity } = useDevIdentity();
+  return useQuery({
+    queryKey: [...queryKeys.business.list("contracts-page", identity.id), query],
+    queryFn: ({ signal }) => repositories.contracts.listPage(query, { signal }),
+    placeholderData: keepPreviousData,
+  });
 }
 export function usePrepareContract() {
   return useBusinessMutation((r, input: PrepareContractInput) => r.contracts.prepare(input));

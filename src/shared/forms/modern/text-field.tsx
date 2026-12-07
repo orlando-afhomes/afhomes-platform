@@ -22,6 +22,8 @@ export type TextFieldProps = BaseFieldProps & {
   addonBefore?: string;
   /** A control shown at the right edge of the input (for example the email domain picker). */
   addonAfter?: ReactNode;
+  /** Faint text shown right after the typed value (for example the chosen email domain). */
+  ghostSuffix?: string;
   /** Lets a wrapper restore the caret after reformatting the value as it is typed. */
   inputRef?: Ref<HTMLInputElement>;
   onKeyDown?: KeyboardEventHandler<HTMLInputElement>;
@@ -54,6 +56,7 @@ export function TextField({
   type = "text",
   addonBefore,
   addonAfter,
+  ghostSuffix,
   className,
   inputRef,
   onKeyDown,
@@ -61,6 +64,27 @@ export function TextField({
   const ids = useFieldIds(explicitId);
   const [visible, setVisible] = useState(false);
   const isPassword = type === "password";
+  const showGhost = Boolean(ghostSuffix) && value !== "";
+  const input = (
+    <Input
+      ref={inputRef}
+      id={ids.id}
+      type={isPassword && visible ? "text" : type}
+      value={value}
+      maxLength={maxLength}
+      placeholder={placeholder ?? exampleFor(label)}
+      disabled={disabled}
+      autoComplete={autoComplete}
+      inputMode={inputMode}
+      aria-required={required ? "true" : undefined}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={describedBy(ids, error, hint)}
+      className={`${INPUT_HEIGHT}${addonBefore !== undefined ? " tw:rounded-l-none" : ""}${addonAfter ? " tw:rounded-r-none" : ""}${isPassword ? " tw:pr-11" : ""}`}
+      onChange={(event) => onChange(transform ? transform(event.target.value) : event.target.value)}
+      onKeyDown={onKeyDown}
+      onBlur={onBlur}
+    />
+  );
   return (
     <FieldShell ids={ids} label={label} required={required} error={error} hint={hint} className={className}>
       <div className="tw:relative tw:flex">
@@ -72,24 +96,18 @@ export function TextField({
             {addonBefore}
           </span>
         ) : null}
-        <Input
-          ref={inputRef}
-          id={ids.id}
-          type={isPassword && visible ? "text" : type}
-          value={value}
-          maxLength={maxLength}
-          placeholder={placeholder ?? exampleFor(label)}
-          disabled={disabled}
-          autoComplete={autoComplete}
-          inputMode={inputMode}
-          aria-required={required ? "true" : undefined}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={describedBy(ids, error, hint)}
-          className={`${INPUT_HEIGHT}${addonBefore !== undefined ? " tw:rounded-l-none" : ""}${addonAfter ? " tw:rounded-r-none" : ""}${isPassword ? " tw:pr-11" : ""}`}
-          onChange={(event) => onChange(transform ? transform(event.target.value) : event.target.value)}
-          onKeyDown={onKeyDown}
-          onBlur={onBlur}
-        />
+        {ghostSuffix ? (
+          <div className="tw:relative tw:min-w-0 tw:flex-1">
+            {input}
+            {showGhost ? (
+              // Same padding, border and font as the input, so the hint starts exactly where the typed text ends.
+              <span aria-hidden="true" className="tw:pointer-events-none tw:absolute tw:inset-0 tw:flex tw:items-center tw:overflow-hidden tw:border tw:border-transparent tw:px-3 tw:text-base tw:md:text-sm">
+                <span className="tw:invisible tw:whitespace-pre">{value}</span>
+                <span className="tw:whitespace-pre tw:text-foreground">{ghostSuffix}</span>
+              </span>
+            ) : null}
+          </div>
+        ) : input}
         {addonAfter}
         {isPassword ? (
           <Button
@@ -160,9 +178,10 @@ export function EmailField({ onChange, value, ...rest }: Omit<BaseFieldProps, "i
       value={other ? value : name}
       placeholder={rest.placeholder ?? (other ? "juan@example.com" : "juan.delacruz")}
       onChange={typed}
+      ghostSuffix={other ? undefined : current}
       inputMode="email"
       addonAfter={
-        <SearchSelect items={items} value={other ? OTHER_DOMAIN : current} onChange={pick} aria-label="Email domain" wrapperClassName="tw:w-auto tw:shrink-0" className="tw:w-auto tw:min-w-28 tw:rounded-l-none tw:[field-sizing:content]" />
+        <SearchSelect items={items} value={other ? OTHER_DOMAIN : current} onChange={pick} disabled={rest.disabled} aria-label="Email domain" wrapperClassName="tw:w-auto tw:shrink-0" className="tw:w-auto tw:min-w-28 tw:rounded-l-none tw:[field-sizing:content]" />
       }
     />
   );
@@ -185,7 +204,7 @@ export function MiddleNameField({
 }: BaseFieldProps & ValueProps & { noMiddleName: boolean; onNoMiddleNameChange: (checked: boolean) => void }) {
   return (
     <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-1.5">
-      <PersonNameField {...rest} disabled={rest.disabled ?? noMiddleName} onChange={onChange} />
+      <PersonNameField {...rest} disabled={Boolean(rest.disabled) || noMiddleName} onChange={onChange} />
       <label className="tw:flex tw:min-h-11 tw:cursor-pointer tw:items-center tw:gap-2 tw:text-sm tw:sm:min-h-8">
         <Checkbox
           checked={noMiddleName}

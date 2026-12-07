@@ -16,6 +16,9 @@ const staff: StaffMember = {
   createdAt: "2026-01-01",
   avatarUrl: null,
   accountId: "acct-1",
+  province: "Metro Manila",
+  city: "Makati City",
+  telephone: "85501000",
 };
 
 const account: Account = {
@@ -71,5 +74,6 @@ describe("employee profile module access", () => {
     expect(await screen.findByText("Employee Profile")).toBeTruthy();
     expect(await screen.findByText("Effective module access")).toBeTruthy();
     expect(screen.queryByText("Authorized modules")).toBeNull();
+    expect(screen.getByText("(02) 85501000")).toBeTruthy();
   });
 });

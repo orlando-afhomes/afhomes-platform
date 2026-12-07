@@ -1,7 +1,7 @@
 import fontkit from "@pdf-lib/fontkit";
 import { LineCapStyle, PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { buildCollectionLedger } from "@/modules/finance/rules";
-import { firstPaymentSummary, printHolderName, printHomeAddress, supportedPrintTier, templateKeyFor, canPrintGrant, type PrintCustomer, type PrintDocumentInput, type TemplateKey } from "@/modules/contracts/print-data";
+import { firstPaymentSummary, printHolderName, reservationVerifierName, printHomeAddress, supportedPrintTier, templateKeyFor, canPrintGrant, type PrintCustomer, type PrintDocumentInput, type TemplateKey } from "@/modules/contracts/print-data";
 import { TEMPLATE_REVISIONS } from "@/modules/contracts/print-templates";
 
 export { TEMPLATE_REVISIONS };
@@ -229,10 +229,14 @@ function fillReservation(pdf: PDFDocument, writer: Writer, { contract, customer,
   const spotCash = contract.schedule.find((line) => line.purpose === "full");
   fill(319, 671, 89, displayDate(spotCash?.dueDate), "Balance due date");
   fill(414, 602, 163, contract.schemeLabel, "Payment plan");
-  for (const [signaturePage, baseline] of [[page, 845], [terms, 753]] as const) {
-    writer.put(signaturePage, 40, baseline, 245, printHolderName(customer), "Primary printed name");
-    if (supplementary) writer.put(signaturePage, 328, baseline, 245, printHolderName(supplementary), "Supplementary printed name");
+  // Printed names are centered in the template's signature boxes, just above the "PRIMARY CARDHOLDER" line
+  // (page 1, then the terms page). The supplementary box is 288pt to the right of the primary one.
+  for (const [signaturePage, baseline, primaryCenter] of [[page, 810, 143], [terms, 724, 143]] as const) {
+    writer.putCentered(signaturePage, primaryCenter, baseline, 240, printHolderName(customer), "Primary printed name");
+    if (supplementary) writer.putCentered(signaturePage, primaryCenter + 288, baseline, 240, printHolderName(supplementary), "Supplementary printed name");
   }
+  // The Finance box above "Verified by" carries the name of the person who verified the Reservation Fee.
+  writer.putCentered(terms, 351, 788, 100, reservationVerifierName(payments), "Reservation Fee verifier");
   writer.put(terms, 164, 843, 149, contacts.director, "Sales Vice Director");
   writer.put(terms, 164, 854, 149, contacts.seniorManager, "Senior Sales Manager");
   writer.put(terms, 164, 865, 149, contacts.manager, "Sales Manager");

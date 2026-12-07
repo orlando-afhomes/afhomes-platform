@@ -58,6 +58,7 @@ describe("notificationDestination", () => {
     // The redemption prototype is retired (2026-11-26); its events fall back to the Stay Points area.
     expect(notificationDestination({ module: "stay-points", action: "REDEMPTION_HOLIDAY_ADDED" })).toEqual({ area: "stay-points", tab: "welcome-gift" });
     expect(notificationDestination({ module: "finance", action: "FINANCIAL_HOLD_APPLIED" })).toEqual({ area: "finance", tab: "collections" });
+    expect(notificationDestination({ module: "customers", action: "CUSTOMERS_EXPORTED" })).toEqual({ area: "reports", tab: "customers" });
   });
 
   it("sends Experiences content events to the Experiences tab in Settings", () => {

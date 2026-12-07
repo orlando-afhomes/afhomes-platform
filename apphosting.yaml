@@ -17,11 +17,8 @@ env:
   - variable: FIREBASE_PROJECT_ID
     value: afhomes-platform
     availability: [ RUNTIME ]
-  # Restricted mode: every page and API needs a verified sign-in on every hostname. Remove or set to 0 only when
-  # the owner opens access (docs/implementation/02-full-stack/03-production/05-launch.md).
-  - variable: RESTRICTED_ACCESS
-    value: "1"
-    availability: [ RUNTIME ]
+  # Access was opened by the owner on 2026-12-07. To close the site again, add RESTRICTED_ACCESS with value "1"
+  # (RUNTIME): every page and API then needs a verified sign-in on every hostname (src/proxy.ts).
   - variable: VERIFY_QUOTA_SECRET
     secret: verify-quota-secret
   - variable: NEXT_PUBLIC_FIREBASE_API_KEY

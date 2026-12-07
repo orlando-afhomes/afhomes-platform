@@ -454,6 +454,10 @@ export function useSetClawbackAddendum() {
   return useBusinessMutation((r, input: { memberId: string; signedDate: string | null }) => r.commissions.setClawbackAddendum(input.memberId, input.signedDate));
 }
 
+export function useSetContractStartDate() {
+  return useBusinessMutation((r, input: { memberId: string; startDate: string | null }) => r.commissions.setContractStartDate(input.memberId, input.startDate));
+}
+
 export function useAllowanceReviews(enabled: boolean) {
   return useCommissionQuery("allowance-reviews", enabled, (r, signal) => r.commissions.allowanceReviews({ signal }));
 }

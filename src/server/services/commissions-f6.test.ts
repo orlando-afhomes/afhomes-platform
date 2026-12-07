@@ -316,6 +316,24 @@ describe.skipIf(!up)("commissions end to end (emulators)", () => {
     expect(restored.some((item) => item.status === "released")).toBe(true);
   }, 120_000);
 
+  it("records and clears an IST contract start date, and the allowance assembly splits the month by it", async () => {
+    if (!referrerMemberId) await setupFixtures();
+    const month = manilaToday().slice(0, 7);
+    await commissions.setContractStartDate(admin, referrerMemberId, `${month}-01`);
+    const directory = await commissions.rateDirectory(admin);
+    expect(directory.members.find((member) => member.id === referrerMemberId)?.contractStartDate).toBe(`${month}-01`);
+    // Started on the 1st: the Qualifying Period is the whole month and nothing is left for the Extended Period.
+    const split = (await commissions.assembleAllowanceInputs(admin, month)).leaders.find((row) => row.memberId === referrerMemberId)!;
+    expect(split.contractStartDate).toBe(`${month}-01`);
+    expect(split.qualifying.days).toBeGreaterThan(0);
+    await commissions.setContractStartDate(admin, referrerMemberId, null);
+    const cleared = (await commissions.assembleAllowanceInputs(admin, month)).leaders.find((row) => row.memberId === referrerMemberId)!;
+    expect(cleared.contractStartDate).toBeNull();
+    expect(cleared.qualifying.days).toBe(0);
+    expect(cleared.extended.days).toBeGreaterThan(0);
+    await expect(commissions.setContractStartDate(finance, referrerMemberId, `${month}-01`)).rejects.toThrow();
+  }, 60_000);
+
   it("records an IST addendum signing date and saves an allowance review with workbook figures", async () => {
     if (!referrerMemberId) await setupFixtures();
     await commissions.setClawbackAddendum(admin, referrerMemberId, `${manilaToday().slice(0, 7)}-01`);

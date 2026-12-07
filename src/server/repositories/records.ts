@@ -280,14 +280,15 @@ export async function loadNumberHolders(number: string): Promise<Array<{ id: str
 }
 
 // ---------------------------------------------------------------- members (full record)
-type FullMemberRow = { id: string; displayName: string; designation: string; branchId: string; status: string; teamName: string | null; referralCode: string | null; aaNumber: string | null; clawbackAddendumSignedDate: string | null; details: Json | null; parent: Ref };
+type FullMemberRow = { id: string; displayName: string; designation: string; branchId: string; status: string; teamName: string | null; referralCode: string | null; aaNumber: string | null; clawbackAddendumSignedDate: string | null; contractStartDate: string | null; details: Json | null; parent: Ref };
 
 /** Complete member records as the screens expect them. Record scope uses the lighter `loadScopeMembers`. */
 export async function loadMembersFull(): Promise<OrgMember[]> {
-  const rows = await listAll<FullMemberRow>("members", "id displayName designation branchId status teamName referralCode aaNumber clawbackAddendumSignedDate details parent { id }");
+  const rows = await listAll<FullMemberRow>("members", "id displayName designation branchId status teamName referralCode aaNumber clawbackAddendumSignedDate contractStartDate details parent { id }");
   return rows.map((row) => ({
     ...(row.details ?? {}), id: row.id, displayName: row.displayName, designation: row.designation, branchId: row.branchId, status: row.status, parentId: row.parent?.id ?? null,
     teamName: row.teamName, referralCode: row.referralCode, aaNumber: row.aaNumber, clawbackAddendumSignedDate: row.clawbackAddendumSignedDate ?? null,
+    contractStartDate: row.contractStartDate ?? null,
   })) as unknown as OrgMember[];
 }
 

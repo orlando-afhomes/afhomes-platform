@@ -26,6 +26,7 @@
 "POST","/api/v1/commissions/[id]/[action]","confirm","commissions","P15-05 P15-06","Mapped; staging execution tracked in the case matrix"
 "POST","/api/v1/commissions/[id]/[action]","void","commissions","P15-07","Mapped; staging execution tracked in the case matrix"
 "POST","/api/v1/commissions/addendum","","commissions","P15-11 P15-12","Mapped; staging execution tracked in the case matrix"
+"POST","/api/v1/commissions/contract-start","","commissions","P16-01","Mapped; staging execution tracked in the case matrix"
 "GET","/api/v1/commissions/allowances/assemble","","commissions","P16-01 P16-02 P16-05","Mapped; staging execution tracked in the case matrix"
 "GET","/api/v1/commissions/allowances","","commissions","P16-01 P16-04","Mapped; staging execution tracked in the case matrix"
 "POST","/api/v1/commissions/allowances","","commissions","P16-03 P16-04","Mapped; staging execution tracked in the case matrix"

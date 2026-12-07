@@ -354,7 +354,7 @@ export async function rateDirectory(actor: Actor) {
   requireOperation(actor, "commission.rates.manage");
   const [members, rates, positionRates] = await Promise.all([loadMembersFull(), loadCommissionRateSettings(), loadVipPositionRates()]);
   return {
-    members: members.map(({ id, displayName, designation, clawbackAddendumSignedDate }) => ({ id, name: displayName, designation, clawbackAddendumSignedDate: clawbackAddendumSignedDate ?? null })),
+    members: members.map(({ id, displayName, designation, clawbackAddendumSignedDate, contractStartDate }) => ({ id, name: displayName, designation, clawbackAddendumSignedDate: clawbackAddendumSignedDate ?? null, contractStartDate: contractStartDate ?? null })),
     positionRates,
     rates: rates.map((item) => ({ ...item, memberName: members.find((member) => member.id === item.memberId)?.displayName ?? item.memberId })),
   };
@@ -433,6 +433,24 @@ export async function setClawbackAddendum(actor: Actor, memberId: string, signed
     fields: "member: member_updateMany(where: { id: { eq: $m } }, data: { clawbackAddendumSignedDate: $d })",
     variables: { m: memberId, d: signedDate },
     audit: [{ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_ADDENDUM_RECORDED, entityType: "member", entityId: memberId, details: { module: "commissions", previousValue: previous ?? "none", newValue: signedDate ?? "none" } }],
+  });
+}
+
+/** Records the day an Internal Seller's service contract starts, or clears it with null. It sets where the Qualifying Period ends (doc 08 section 15.3). */
+export async function setContractStartDate(actor: Actor, memberId: string, startDate: string | null): Promise<void> {
+  requireOperation(actor, "commission.rates.manage");
+  const member = (await loadMembersFull()).find((item) => item.id === memberId);
+  if (!member) throw notFound("Seller");
+  if (member.designation === "OST") throw conflict("ost_contract_start", "A service contract start date covers Internal Sellers (IST) only.");
+  if (startDate !== null && (startDate !== startDate.trim() || !parseManilaDateOnly(startDate))) {
+    throw invalid("Enter a valid contract start date.", { startDate: "Enter a valid contract start date." });
+  }
+  const previous = member.contractStartDate ?? null;
+  await transact(actor, {
+    variableDefinitions: "$m: UUID!, $d: Date",
+    fields: "member: member_updateMany(where: { id: { eq: $m } }, data: { contractStartDate: $d })",
+    variables: { m: memberId, d: startDate },
+    audit: [{ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_CONTRACT_START_RECORDED, entityType: "member", entityId: memberId, details: { module: "commissions", previousValue: previous ?? "none", newValue: startDate ?? "none" } }],
   });
 }
 

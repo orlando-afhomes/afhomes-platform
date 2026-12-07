@@ -645,6 +645,7 @@ export const ApplyVipPositionRateBody = z.strictObject({
   serviceTermsReference: z.string().min(1).max(200),
 });
 export const ClawbackAddendumBody = z.strictObject({ memberId: idField, signedDate: dateOnly.nullable() });
+export const ContractStartBody = z.strictObject({ memberId: idField, startDate: dateOnly.nullable() });
 export const PreparePayoutListBody = z.strictObject({ month: MONTH });
 export const ClawbackRecoveryBody = z.strictObject({ amountCentavos: z.number().int().min(1), reference: z.string().min(1).max(200) });
 export const CommissionAdjustBody = z.strictObject({ percentBp: z.number().int().min(1).max(10_000), reason: z.string().min(1).max(500) });

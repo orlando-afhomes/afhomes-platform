@@ -32,6 +32,11 @@ export type OrgMember = {
    * Automatic payout offsets apply only to this person, and only to clawbacks raised on or after this date. Never set for an OST.
    */
   clawbackAddendumSignedDate?: string | null;
+  /**
+   * Date-only. The day this Internal Seller's service contract starts (IST service contracts v2.4). The Qualifying Period is that day
+   * to one month later, less a day; the Extended Period follows (doc 08 section 15.3). Never set for an OST.
+   */
+  contractStartDate?: string | null;
   /** Append-only parent/branch relationship history. */
   parentHistory?: Array<{
     previousParentId: string | null;

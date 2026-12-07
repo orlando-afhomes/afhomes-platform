@@ -412,3 +412,10 @@ U01 to U13 descriptions are in the atlas `COVERAGE.md` section "Incomplete and u
 - **Owner decision:** the automatic Customer ID may be given again after its customer is permanently deleted. No reservation table or counter is added.
 - **Scope:** uniqueness is required among current customers only (doc 04 §7.7). Audit events keep the earlier number in their details.
 - **Closes:** review finding IR-C0236443471FC0A6.
+
+### Allowance Review fills both periods (2026-12-07)
+
+- **Owner decision:** each IST leader gets a service contract start date, and the Allowance Review fills the Qualifying and Extended Periods from it. The reviewer checks the figures instead of typing them.
+- **Rule:** Qualifying Period = start date to one month later, less a day (IST service contracts v2.4; allowance workbook RevE, R18). No start date: the whole month is the Extended Period and the review says so (doc 08 section 15.3).
+- **Still manual:** assumed credit on inherited accounts, the appointment-to-post filter, and engagement-end or suspension dates have no source records.
+- **Database:** one additive nullable column, `Member.contractStartDate`. Staging needs the separate migration go-ahead.

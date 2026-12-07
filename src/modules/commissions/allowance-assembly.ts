@@ -5,6 +5,7 @@ import type { OrgMember } from "@/modules/organization/types";
 import type { Sale } from "@/modules/sales/types";
 import { VIP_CLOSED_DEAL_THRESHOLD_BP } from "@/modules/sales/rules";
 import { isSeatVacantOn, type SeatVacancy } from "@/modules/sales-network/vacancy";
+import { addDaysToDate, addMonthsToDate } from "@/shared/lib/dates";
 
 /**
  * Assembly of BA, PA and PB review inputs from a month's business data
@@ -26,10 +27,16 @@ import { isSeatVacantOn, type SeatVacancy } from "@/modules/sales-network/vacanc
  * - Collections are verified receipts on those Closed Deal sales, counted in
  *   the month by accounting date.
  *
+ * The month is split into the Qualifying and Extended stretches (AUG R11) at
+ * the leader's service contract start date: the Qualifying Period is the start
+ * date to one month later, less a day (IST service contracts v2.4; allowance
+ * workbook RevE, R18). Days before the start date belong to neither stretch.
+ * Without a start date the whole month is the Extended stretch, which never
+ * pays BA without its production test, and the row says so.
+ *
  * Genuinely undecided inputs the platform holds no source records for, so the
  * reviewer still supplies them and they are listed on every assembled row:
- * the Qualifying/Extended stretch split (AUG R11 states the split but no
- * boundary rule is on record), assumed collection credit (VIP 40%, IGP 20%;
+ * assumed collection credit (VIP 40%, IGP 20%;
  * no inherited-account records exist), the appointment-to-post filter
  * (OCT I2; members carry no appointment dates), the in-window test (OCT I3;
  * no window definition is on record), and engagement-end or suspension dates
@@ -47,10 +54,22 @@ export type AllowanceAssemblyData = {
   payments: readonly Payment[];
 };
 
+/** One stretch of the month (Qualifying or Extended) with the figures the allowance tests use. */
+export type StretchFigures = {
+  /** Days in the stretch when the seat was not vacant. */
+  days: number;
+  teamTcpCentavos: number;
+  teamCollectionsCentavos: number;
+};
+
 export type LeaderAllowanceAssembly = {
   memberId: string;
   memberName: string;
   position: "SM" | "SSM" | "SVD";
+  /** The service contract start date the split used. Null: none on record, so the whole month is Extended. */
+  contractStartDate: string | null;
+  qualifying: StretchFigures;
+  extended: StretchFigures;
   /** Days in the month the seat was not vacant. A wholly vacant seat earns nothing (doc 08 section 15.2). */
   eligibleDays: number;
   vacantWholeMonth: boolean;
@@ -74,8 +93,10 @@ export type AllowanceAssembly = {
 
 const MONTH_PATTERN = /^(\d{4})-(0[1-9]|1[0-2])$/;
 
+const NO_START_DATE =
+  "No service contract start date is on record, so the whole month is in the Extended Period. Record the start date to split the Qualifying and Extended Periods.";
+
 const UNAPPLIED_ALL = [
-  "Split the month figures into the Qualifying and Extended stretches (AUG R11 states the split but no boundary rule is on record).",
   "Enter assumed collection credit (VIP 40%, IGP 20% on inherited or rolled-up accounts): no inherited-account records exist.",
   "Confirm the appointment-to-post filter (OCT I2): members carry no appointment dates.",
   "Confirm engagement-end and suspension limits (doc 08 section 15.5): members carry only a current status.",
@@ -85,7 +106,26 @@ type CountedSale = {
   tcpCentavos: number;
   parties: string[];
   collectionsCentavos: number;
+  /** The Closed Deal date (VIP: the date the threshold was reached; IGP: its Closed Deal date). */
+  closedDate: string;
+  payments: readonly Payment[];
 };
+
+type DateRange = { from: string; to: string };
+
+/** The Qualifying and Extended ranges inside the month for a start date. A null range means that stretch has no days. */
+function stretchRanges(startDate: string | null, from: string, monthEnd: string): { qualifying: DateRange | null; extended: DateRange | null } {
+  const range = (a: string, b: string): DateRange | null => (a <= b ? { from: a, to: b } : null);
+  if (!startDate) return { qualifying: null, extended: { from, to: monthEnd } };
+  const end = addMonthsToDate(startDate, 1);
+  const qualifyingEnd = end ? addDaysToDate(end, -1) : null;
+  const afterQualifying = qualifyingEnd ? addDaysToDate(qualifyingEnd, 1) : null;
+  if (!qualifyingEnd || !afterQualifying) return { qualifying: null, extended: { from, to: monthEnd } };
+  return {
+    qualifying: range(startDate > from ? startDate : from, qualifyingEnd < monthEnd ? qualifyingEnd : monthEnd),
+    extended: range(afterQualifying > from ? afterQualifying : from, monthEnd),
+  };
+}
 
 function daysInMonthOf(month: string): number | null {
   const match = MONTH_PATTERN.exec(month);
@@ -149,6 +189,8 @@ export function assembleAllowanceInputs(data: AllowanceAssemblyData, month: stri
       tcpCentavos: sale.valueCentavos,
       parties,
       collectionsCentavos: monthCollections(paymentsByContract.get(sale.contractId) ?? [], from, monthEnd),
+      closedDate: milestone.countedDate,
+      payments: paymentsByContract.get(sale.contractId) ?? [],
     });
   }
   for (const sale of data.igpSales) {
@@ -159,6 +201,8 @@ export function assembleAllowanceInputs(data: AllowanceAssemblyData, month: stri
       tcpCentavos: sale.priceCentavos,
       parties,
       collectionsCentavos: monthCollections(paymentsByContract.get(sale.id) ?? [], from, monthEnd),
+      closedDate: sale.closedDealDate,
+      payments: paymentsByContract.get(sale.id) ?? [],
     });
   }
 
@@ -171,10 +215,15 @@ export function assembleAllowanceInputs(data: AllowanceAssemblyData, month: stri
         const date = `${month}-${String(day).padStart(2, "0")}`;
         if (!isSeatVacantOn(data.vacancies, leader.id, date)) eligibleDays += 1;
       }
+      const startDate = leader.contractStartDate ?? null;
+      const ranges = stretchRanges(startDate, from, monthEnd);
       const assembly: LeaderAllowanceAssembly = {
         memberId: leader.id,
         memberName: leader.displayName,
         position: leader.designation,
+        contractStartDate: startDate,
+        qualifying: { days: 0, teamTcpCentavos: 0, teamCollectionsCentavos: 0 },
+        extended: { days: 0, teamTcpCentavos: 0, teamCollectionsCentavos: 0 },
         eligibleDays,
         vacantWholeMonth: eligibleDays === 0,
         ownTcpCentavos: 0,
@@ -182,7 +231,7 @@ export function assembleAllowanceInputs(data: AllowanceAssemblyData, month: stri
         teamTcpCentavos: 0,
         teamCollectionsCentavos: 0,
         assumedCreditCentavos: 0,
-        unapplied: [...UNAPPLIED_ALL],
+        unapplied: [...(startDate ? [] : [NO_START_DATE]), ...UNAPPLIED_ALL],
       };
       if (assembly.vacantWholeMonth) {
         assembly.unapplied.unshift("Seat vacant the whole month: earns no allowance (doc 08 section 15.2).");
@@ -204,6 +253,19 @@ export function assembleAllowanceInputs(data: AllowanceAssemblyData, month: stri
       for (const key of team) {
         assembly.teamTcpCentavos += counted[Number(key)].tcpCentavos;
         assembly.teamCollectionsCentavos += counted[Number(key)].collectionsCentavos;
+      }
+      // Each stretch counts the Closed Deals dated inside it and the collections counted inside it.
+      for (const [name, range] of [["qualifying", ranges.qualifying], ["extended", ranges.extended]] as const) {
+        if (!range) continue;
+        const figures = assembly[name];
+        for (let day = Number(range.from.slice(8)); day <= Number(range.to.slice(8)); day += 1) {
+          if (!isSeatVacantOn(data.vacancies, leader.id, `${month}-${String(day).padStart(2, "0")}`)) figures.days += 1;
+        }
+        for (const key of team) {
+          const sale = counted[Number(key)];
+          if (sale.closedDate >= range.from && sale.closedDate <= range.to) figures.teamTcpCentavos += sale.tcpCentavos;
+          figures.teamCollectionsCentavos += monthCollections(sale.payments, range.from, range.to);
+        }
       }
       return assembly;
     });

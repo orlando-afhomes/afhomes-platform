@@ -108,6 +108,56 @@ describe("allowance assembly from month data (doc 08 section 15)", () => {
     expect(sm.unapplied.join(" ")).toMatch(/Qualifying and Extended/i);
   });
 
+  describe("Qualifying and Extended split at the contract start date", () => {
+    const withStart = (contractStartDate: string | null, overrides: Partial<AllowanceAssemblyData> = {}) => data({
+      members: [
+        member("svd", "SVD", null),
+        member("ssm", "SSM", "svd"),
+        { ...member("sm", "SM", "ssm"), contractStartDate },
+        member("ost", "OST", "sm"),
+      ],
+      sales: [sale("s1", "ctr-1", "ost", null, 1_000_000), sale("s2", "ctr-2", "ost", null, 1_000_000)],
+      payments: [payment("p1", "ctr-1", "2026-09-10", 250_000), payment("p2", "ctr-2", "2026-09-25", 250_000)],
+      ...overrides,
+    });
+    const smOf = (start: string | null) => assembleAllowanceInputs(withStart(start), "2026-09").leaders.find((item) => item.memberId === "sm")!;
+
+    it("ends the Qualifying Period one month after the start, less a day, and starts the Extended Period the day after", () => {
+      // Start 2026-08-20: Qualifying runs through 2026-09-19, Extended from 2026-09-20.
+      const sm = smOf("2026-08-20");
+      expect(sm.qualifying).toEqual({ days: 19, teamTcpCentavos: 1_000_000, teamCollectionsCentavos: 250_000 });
+      expect(sm.extended).toEqual({ days: 11, teamTcpCentavos: 1_000_000, teamCollectionsCentavos: 250_000 });
+      expect(sm.teamTcpCentavos).toBe(2_000_000);
+      expect(sm.unapplied.join(" ")).not.toMatch(/No service contract start date/);
+    });
+
+    it("puts the whole month in the Extended Period once the Qualifying Period is over", () => {
+      const sm = smOf("2026-06-01");
+      expect(sm.qualifying).toEqual({ days: 0, teamTcpCentavos: 0, teamCollectionsCentavos: 0 });
+      expect(sm.extended).toEqual({ days: 30, teamTcpCentavos: 2_000_000, teamCollectionsCentavos: 500_000 });
+    });
+
+    it("leaves days before the start date out of both stretches", () => {
+      // Start 2026-09-16: Qualifying is 15 to 30 September; the 10 September Closed Deal is before it.
+      const sm = smOf("2026-09-16");
+      expect(sm.qualifying).toEqual({ days: 15, teamTcpCentavos: 1_000_000, teamCollectionsCentavos: 250_000 });
+      expect(sm.extended.days).toBe(0);
+    });
+
+    it("gives a contract that starts after the month no days", () => {
+      const sm = smOf("2026-10-05");
+      expect(sm.qualifying.days + sm.extended.days).toBe(0);
+    });
+
+    it("falls back to the Extended Period and says so when there is no start date", () => {
+      const sm = smOf(null);
+      expect(sm.contractStartDate).toBeNull();
+      expect(sm.qualifying.days).toBe(0);
+      expect(sm.extended).toEqual({ days: 30, teamTcpCentavos: 2_000_000, teamCollectionsCentavos: 500_000 });
+      expect(sm.unapplied.join(" ")).toMatch(/No service contract start date/);
+    });
+  });
+
   it("rejects an invalid month and reports eligible days for a partial vacancy", () => {
     expect(() => assembleAllowanceInputs(data(), "2026-13")).toThrow(/valid month/);
     const result = assembleAllowanceInputs(data({

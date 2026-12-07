@@ -601,6 +601,9 @@ const commissions = (): Partial<CommissionRepository> => ({
   setClawbackAddendum: async (memberId, signedDate) => {
     await apiFetch("/commissions/addendum", { method: "POST", body: { memberId, signedDate } });
   },
+  setContractStartDate: async (memberId, startDate) => {
+    await apiFetch("/commissions/contract-start", { method: "POST", body: { memberId, startDate } });
+  },
   recordRecovery: async (id, input) => {
     await apiFetch(`/commissions/clawbacks/${id}/recovery`, { method: "POST", body: input });
   },

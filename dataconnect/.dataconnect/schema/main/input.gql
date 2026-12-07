@@ -11625,6 +11625,22 @@ input Member_Data {
   """
   clawbackAddendumSignedDate_update: [Date_Update!] @fdc_forbiddenInVariables
   """
+  ✨ Generated from Field `Member`.`contractStartDate` of type `Date`
+  """
+  contractStartDate: Date
+  """
+  ✨ `_date` server value variant of `contractStartDate` (✨ Generated from Field `Member`.`contractStartDate` of type `Date`)
+  """
+  contractStartDate_date: Date_Relative @fdc_forbiddenInVariables
+  """
+  ✨ `_expr` server value variant of `contractStartDate` (✨ Generated from Field `Member`.`contractStartDate` of type `Date`)
+  """
+  contractStartDate_expr: Date_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `contractStartDate` (✨ Generated from Field `Member`.`contractStartDate` of type `Date`)
+  """
+  contractStartDate_update: [Date_Update!] @fdc_forbiddenInVariables
+  """
   ✨ Generated from Field `Member`.`designation` of type `String!`
   """
   designation: String
@@ -11810,6 +11826,10 @@ input Member_Filter {
   """
   clawbackAddendumSignedDate: Date_Filter
   """
+  ✨ Generated from Field `Member`.`contractStartDate` of type `Date`
+  """
+  contractStartDate: Date_Filter
+  """
   ✨ Generated from Field `Member`.`designation` of type `String!`
   """
   designation: String_Filter
@@ -11968,6 +11988,10 @@ input Member_Having {
   """
   clawbackAddendumSignedDate_count: Int_Filter
   """
+  ✨ Generated from Field `Member`.`contractStartDate_count` of type `Int!`
+  """
+  contractStartDate_count: Int_Filter
+  """
   ✨ Generated from Field `Member`.`designation_count` of type `Int!`
   """
   designation_count: Int_Filter
@@ -12020,6 +12044,10 @@ input Member_Having {
   """
   clawbackAddendumSignedDate_min: Date_Filter
   """
+  ✨ Generated from Field `Member`.`contractStartDate_min` of type `Date`
+  """
+  contractStartDate_min: Date_Filter
+  """
   ✨ Generated from Field `Member`.`details_min` of type `Any`
   """
   details_min: Any_Filter
@@ -12035,6 +12063,10 @@ input Member_Having {
   ✨ Generated from Field `Member`.`clawbackAddendumSignedDate_max` of type `Date`
   """
   clawbackAddendumSignedDate_max: Date_Filter
+  """
+  ✨ Generated from Field `Member`.`contractStartDate_max` of type `Date`
+  """
+  contractStartDate_max: Date_Filter
   """
   ✨ Generated from Field `Member`.`details_max` of type `Any`
   """
@@ -12103,6 +12135,10 @@ input Member_Order {
   """
   clawbackAddendumSignedDate: OrderDirection
   """
+  ✨ Generated from Field `Member`.`contractStartDate` of type `Date`
+  """
+  contractStartDate: OrderDirection
+  """
   ✨ Generated from Field `Member`.`designation` of type `String!`
   """
   designation: OrderDirection
@@ -12150,6 +12186,10 @@ input Member_Order {
   ✨ Generated from Field `Member`.`clawbackAddendumSignedDate_count` of type `Int!`
   """
   clawbackAddendumSignedDate_count: OrderDirection
+  """
+  ✨ Generated from Field `Member`.`contractStartDate_count` of type `Int!`
+  """
+  contractStartDate_count: OrderDirection
   """
   ✨ Generated from Field `Member`.`designation_count` of type `Int!`
   """
@@ -12203,6 +12243,10 @@ input Member_Order {
   """
   clawbackAddendumSignedDate_min: OrderDirection
   """
+  ✨ Generated from Field `Member`.`contractStartDate_min` of type `Date`
+  """
+  contractStartDate_min: OrderDirection
+  """
   ✨ Generated from Field `Member`.`details_min` of type `Any`
   """
   details_min: OrderDirection
@@ -12218,6 +12262,10 @@ input Member_Order {
   ✨ Generated from Field `Member`.`clawbackAddendumSignedDate_max` of type `Date`
   """
   clawbackAddendumSignedDate_max: OrderDirection
+  """
+  ✨ Generated from Field `Member`.`contractStartDate_max` of type `Date`
+  """
+  contractStartDate_max: OrderDirection
   """
   ✨ Generated from Field `Member`.`details_max` of type `Any`
   """

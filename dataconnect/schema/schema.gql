@@ -100,6 +100,8 @@ type Member @table {
   aaNumber: String
   # The day the IST signed the Commission and Clawback Addendum (doc 08 section 14.3); never for an OST.
   clawbackAddendumSignedDate: Date
+  # The day the IST's service contract starts. The Qualifying Period runs from it to one month later, less a day (doc 08 section 15.3).
+  contractStartDate: Date
   details: Any
   # Append-only create/transfer/status history for this member (doc 02 section 6).
   parentHistory: Any

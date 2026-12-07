@@ -6,7 +6,7 @@ import type { Designation } from "@/modules/organization/types";
 
 export type CommissionRateView = CommissionRateSetting & { memberName: string };
 export type CommissionRateDirectory = {
-  members: { id: string; name: string; designation: Designation; clawbackAddendumSignedDate: string | null }[];
+  members: { id: string; name: string; designation: Designation; clawbackAddendumSignedDate: string | null; contractStartDate: string | null }[];
   rates: CommissionRateView[];
   positionRates: VipPositionRate[];
 };
@@ -29,6 +29,8 @@ export interface CommissionRepository {
   clawbacks(options?: MockAsyncOptions): Promise<CommissionClawback[]>;
   /** Administrator only, audited. Records the day an IST signed the Clawback Addendum, or clears it with null. Never an OST. */
   setClawbackAddendum(memberId: string, signedDate: string | null, options?: MockAsyncOptions): Promise<void>;
+  /** Administrator only, audited. Records the day an IST's service contract starts (the Qualifying Period begins there), or clears it with null. Never an OST. */
+  setContractStartDate(memberId: string, startDate: string | null, options?: MockAsyncOptions): Promise<void>;
   recordRecovery(id: string, input: { amountCentavos: number; reference: string }, options?: MockAsyncOptions): Promise<void>;
   writeOff(id: string, reason: string, options?: MockAsyncOptions): Promise<void>;
   allowanceReviews(options?: MockAsyncOptions): Promise<{ reviews: AllowanceReview[]; members: { id: string; name: string; aaNumber: string | null; position: AllowanceReview["position"] }[] }>;

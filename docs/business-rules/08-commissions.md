@@ -368,6 +368,7 @@ BA, PA and PB are monthly allowances for IST leaders (SM, SSM, SVD) under their 
 ### 15.3 The Monthly Tests
 
 - The month is split into a Qualifying-Period stretch and an Extended-Period stretch (AUG R11). Each is judged on its own days, with **factor = days in the stretch ÷ days in the month**.
+- **Where the split falls (owner decision 2026-12-07):** the Qualifying Period is the leader's service contract start date to one month later, less a day (IST service contracts v2.4; allowance workbook RevE, R18). The Extended Period follows it. An Administrator or the Super Administrator records each leader's start date (audited, `COMMISSION_CONTRACT_START_RECORDED`), and the Allowance Review fills both stretches from it. Days before the start date count in neither stretch. Without a start date the whole month is the Extended Period, so Basic Allowance is never paid without its production test, and the review says so.
 - **KPI = Team Closed Deal TCP + assumed credit. COLLECTION = collections + assumed credit** (OPS §6.2; AUG R23).
 - A target is met when KPI reaches the target × factor AND COLLECTION reaches 40% of the target × factor.
 - **BA:** the Qualifying-Period part is paid by days with no production test (AUG R10a); the Extended-Period part needs the BA target.

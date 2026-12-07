@@ -5091,6 +5091,15 @@ extend type Member {
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "Member.clawbackAddendumSignedDate", purpose: QUERY_COUNT)
   """
+  ✨ Count the number of rows in the `Member` table where the `contractStartDate` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  contractStartDate_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "Member.contractStartDate", purpose: QUERY_COUNT)
+  """
   ✨ Count the number of rows in the `Member` table where the `designation` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
   """
   designation_count(
@@ -5203,6 +5212,10 @@ extend type Member {
   """
   clawbackAddendumSignedDate_min: Date @fdc_generated(from: "Member.clawbackAddendumSignedDate", purpose: QUERY_MIN)
   """
+  ✨ Minimum of the `contractStartDate` field in the `Member` table.
+  """
+  contractStartDate_min: Date @fdc_generated(from: "Member.contractStartDate", purpose: QUERY_MIN)
+  """
   ✨ Minimum of the `details` field in the `Member` table.
   """
   details_min: Any @fdc_generated(from: "Member.details", purpose: QUERY_MIN)
@@ -5218,6 +5231,10 @@ extend type Member {
   ✨ Maximum of the `clawbackAddendumSignedDate` field in the `Member` table.
   """
   clawbackAddendumSignedDate_max: Date @fdc_generated(from: "Member.clawbackAddendumSignedDate", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `contractStartDate` field in the `Member` table.
+  """
+  contractStartDate_max: Date @fdc_generated(from: "Member.contractStartDate", purpose: QUERY_MAX)
   """
   ✨ Maximum of the `details` field in the `Member` table.
   """

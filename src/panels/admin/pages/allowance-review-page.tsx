@@ -3,7 +3,9 @@
 import { useMemo, useState } from "react";
 import { useAllowanceReviews, useAssembledAllowanceInputs, useOperation, useSaveAllowanceReview } from "@/data/business-queries";
 import { calculateAllowances, SHIPPED_ALLOWANCE_TERMS, type AllowanceReview, type AllowanceStretch } from "@/modules/commissions/allowances";
-import type { LeaderAllowanceAssembly } from "@/modules/commissions/allowance-assembly";
+import type { LeaderAllowanceAssembly, StretchFigures } from "@/modules/commissions/allowance-assembly";
+import { formatDate } from "@/shared/lib/format-date";
+import { ContractStartDialog } from "../components/contract-start-dialog";
 import { AdminSection, AdminStatCard, AdminStatGrid, StepBlock } from "@/shared/components/admin";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-details-sheet";
 import { Money } from "@/shared/components/modern/money";
@@ -50,8 +52,15 @@ function toInputs(part: AllowanceStretch): Inputs {
   };
 }
 
+/** A stretch filled from the assembled month data. Credit on inherited accounts has no source records, so it starts blank. */
+function fromStretch(part: StretchFigures): Inputs {
+  return { days: String(part.days), team: centavosInput(part.teamTcpCentavos), collections: centavosInput(part.teamCollectionsCentavos), assumed: "" };
+}
+
 export function AllowanceReviewPanel() {
   const allowed = useOperation("commission.approve");
+  const canSetStart = useOperation("commission.rates.manage");
+  const [startOpen, setStartOpen] = useState(false);
   const query = useAllowanceReviews(allowed);
   const save = useSaveAllowanceReview();
   const [memberId, setMemberId] = useState("");
@@ -81,6 +90,8 @@ export function AllowanceReviewPanel() {
 
   return (
     <>
+      {canSetStart ? <div><Button type="button" variant="outline" onClick={() => setStartOpen(true)}>Contract Start Dates</Button></div> : null}
+      {startOpen ? <ContractStartDialog onClose={() => setStartOpen(false)} /> : null}
       <StepBlock step={1} title="Month and Leader" connector={selected}>
         <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:sm:grid-cols-2">
           <MonthField label="Month" required value={month} onChange={setMonth} />
@@ -91,7 +102,7 @@ export function AllowanceReviewPanel() {
       </StepBlock>
       {selected && member ? (
         <QueryState isLoading={!prior && assembly.isLoading} error={prior || row ? null : assembly.error} onRetry={() => void assembly.refetch()}>
-          {prior || row ? <AllowanceDraft key={`${month}:${memberId}`} month={month} memberId={memberId} position={member.position} prior={prior} row={row} save={save} /> :
+          {prior || row ? <AllowanceDraft key={`${month}:${memberId}:${row?.contractStartDate ?? ""}`} month={month} memberId={memberId} position={member.position} prior={prior} row={row} save={save} /> :
             <p role="status">No allowance figures are available for this leader and month.</p>}
         </QueryState>
       ) : null}
@@ -130,11 +141,8 @@ function AllowanceDraft({ month, memberId, position, prior, row, save }: {
   save: ReturnType<typeof useSaveAllowanceReview>;
 }) {
   const canWithhold = useOperation("commission.rates.manage");
-  const [qualifying, setQualifying] = useState<Inputs>(() => prior ? toInputs(prior.qualifying) : row ? {
-    days: String(row.eligibleDays), team: centavosInput(row.teamTcpCentavos),
-    collections: centavosInput(row.teamCollectionsCentavos), assumed: "",
-  } : empty);
-  const [extended, setExtended] = useState<Inputs>(() => prior ? toInputs(prior.extended) : empty);
+  const [qualifying, setQualifying] = useState<Inputs>(() => prior ? toInputs(prior.qualifying) : row ? fromStretch(row.qualifying) : empty);
+  const [extended, setExtended] = useState<Inputs>(() => prior ? toInputs(prior.extended) : row ? fromStretch(row.extended) : empty);
   const [confirmed, setConfirmed] = useState(false);
   const [withholding, setWithholding] = useState(prior?.withholdingReason ?? "");
   const [withholdOn, setWithholdOn] = useState(Boolean(prior?.withholdingReason));
@@ -177,7 +185,9 @@ function AllowanceDraft({ month, memberId, position, prior, row, save }: {
     <div className="tw:flex tw:flex-col tw:gap-6">
       <StepBlock step={2} title="Figures for Each Period" description={prior
         ? "The latest saved review fills this draft. Check eligible days against appointment, suspension, and end dates, then confirm both periods."
-        : "Monthly totals start in the Qualifying Period. Check eligible days against appointment, suspension, and end dates. Split the totals between periods, and enter any collections credited to the leader. Blank fields count as zero."}>
+        : row?.contractStartDate
+          ? `Filled from system records and split at the contract start date, ${formatDate(row.contractStartDate)}. Check eligible days against appointment, suspension, and end dates, add any collections credited to the leader, then confirm both periods. Blank fields count as zero.`
+          : "Filled from system records. No contract start date is recorded for this leader, so the whole month is in the Extended Period. Record the start date to split the periods. Check eligible days against appointment, suspension, and end dates, and add any collections credited to the leader. Blank fields count as zero."}>
         <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:lg:grid-cols-2">
           <Stretch title="Qualifying Period" value={qualifying} onChange={(value) => { setQualifying(value); clearConfirmation(); }} />
           <Stretch title="Extended Period" value={extended} onChange={(value) => { setExtended(value); clearConfirmation(); }} />

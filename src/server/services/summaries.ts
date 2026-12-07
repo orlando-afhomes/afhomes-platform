@@ -113,7 +113,7 @@ export async function dashboardOverview(actor: Actor, range: { from: string; to:
       total: customers.length,
       open: customers.filter((customer) => customer.status === "draft" || customer.status === "sent_back").length,
       ownDrafts: memberId ? customers.filter((customer) => customer.ownerMemberId === memberId && customer.status === "draft").length : 0,
-      activity: buildActivityFeed({ customers }, 3),
+      activity: buildActivityFeed({ customers }, 5),
     },
     contracts: {
       total: contracts.length,
@@ -124,7 +124,7 @@ export async function dashboardOverview(actor: Actor, range: { from: string; to:
       cancellationRequests: countCancellationRequests(contracts),
       nonStandardToConfirm: contracts.filter((contract) => (contract.status === "submitted" || contract.status === "under_review") && nonStandardStage(contract) === "finance").length,
       tierCounts: countByProduct(contracts.filter((contract) => contract.status !== "cancelled")),
-      activity: buildActivityFeed({ contracts }, 3),
+      activity: buildActivityFeed({ contracts }, 5),
     },
     payments: {
       pendingVerification: countPendingPaymentVerifications(payments),
@@ -141,7 +141,7 @@ export async function dashboardOverview(actor: Actor, range: { from: string; to:
       mine: salesFigures(mine, dates, from, to),
       team: salesFigures(team, dates, from, to),
       contributions: isManager ? teamContributions(members, memberId, sales, from, to) : [],
-      teamActivity: buildActivityFeed({ sales: team }, 3),
+      teamActivity: buildActivityFeed({ sales: team }, 5),
       isManager,
     },
   };

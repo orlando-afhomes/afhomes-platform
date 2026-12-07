@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { Users, Wallet } from "lucide-react";
 import { pesos } from "@/shared/lib/money";
@@ -136,6 +136,20 @@ describe("DashboardTrendChart", () => {
     fireEvent.click(sales);
     expect(sales).toHaveAttribute("aria-checked", "true");
     expect(screen.queryByText("No verified collections in this period.")).toBeNull();
+  });
+
+  it("centers today on the axis by extending it equally into the future", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-07T04:00:00Z"));
+    try {
+      const dates = ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06", "2026-12-07"];
+      render(<DashboardTrendChart {...base} dates={dates} series={[{ key: "s", label: "Sales", color: "red", values: [0, 0, 0, 0, 0, 0, pesos(1000)] }]} />);
+      // Six days before today and six after: the axis ends on Dec 13 and starts on Dec 1.
+      expect(screen.getAllByText("Dec 13", { selector: "span" }).length).toBeGreaterThan(0);
+      expect(screen.getAllByText("Dec 1", { selector: "span" }).length).toBeGreaterThan(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("hides the switch when only one series is authorized", () => {

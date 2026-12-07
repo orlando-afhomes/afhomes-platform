@@ -44,7 +44,7 @@ export function ReportPdfPreview({ file, title, onClose }: { file: Blob; title: 
         {url ? <iframe src={url} title={`${title} PDF preview`} className="tw:h-[60dvh] tw:min-h-48 tw:w-full tw:rounded-lg tw:border tw:border-border" /> : null}
         <DialogFooter>
           {url ? <a href={url} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "info" })}>
-            <Printer aria-hidden="true" /> Open PDF to print
+            <Printer aria-hidden="true" /> Open PDF
           </a> : null}
         </DialogFooter>
       </DialogContent>

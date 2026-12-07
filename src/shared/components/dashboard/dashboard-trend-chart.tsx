@@ -4,6 +4,7 @@ import { Fragment, useId, useRef, useState, type KeyboardEvent, type PointerEven
 import type { LucideIcon } from "lucide-react";
 import { Money } from "@/shared/components/modern/money";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { addDaysToDate, manilaToday } from "@/shared/lib/dates";
 import { formatDate } from "@/shared/lib/format-date";
 import { formatPeso } from "@/shared/lib/money";
 import { cn } from "@/shared/lib/utils";
@@ -106,18 +107,30 @@ export function DashboardTrendChart({
   const values = selected?.values ?? [];
   const domain = niceDomain(Math.min(0, ...values), Math.max(0, ...values));
   const zeroY = yPercent(0, domain);
-  const points = values.map((value, index) => ({ x: xPercent(index, values.length), y: yPercent(value, domain) }));
+  // Today sits in the middle of the axis: the shorter side of the range is padded with empty days.
+  const todayIndex = dates.indexOf(manilaToday());
+  const daysAfterToday = dates.length - 1 - todayIndex;
+  const leadPad = todayIndex >= 0 ? Math.max(0, daysAfterToday - todayIndex) : 0;
+  const trailPad = todayIndex >= 0 ? Math.max(0, todayIndex - daysAfterToday) : 0;
+  const axis = [
+    ...Array.from({ length: leadPad }, (_, k) => addDaysToDate(dates[0], k - leadPad) ?? dates[0]),
+    ...dates,
+    ...Array.from({ length: trailPad }, (_, k) => addDaysToDate(dates[dates.length - 1], k + 1) ?? dates[dates.length - 1]),
+  ];
+  const points = values.map((value, index) => ({ x: xPercent(index + leadPad, axis.length), y: yPercent(value, domain) }));
   const line = monotonePath(points);
   const empty = dates.length === 0 || values.every((value) => value === 0);
-  const wideTicks = new Set(tickIndexes(dates.length, 11));
-  const narrowTicks = new Set(tickIndexes(dates.length, 5));
+  const wideTicks = new Set(tickIndexes(axis.length, 11));
+  const narrowTicks = new Set(tickIndexes(axis.length, 5));
   const xTicks = [...new Set([...wideTicks, ...narrowTicks])].sort((a, b) => a - b);
+  // Index into the real data; null over the empty padded days.
+  const active = hover !== null && hover - leadPad >= 0 && hover - leadPad < values.length ? hover - leadPad : null;
 
   const onPointer = (event: PointerEvent<HTMLDivElement>) => {
     if (dates.length < 2) return;
     const box = event.currentTarget.getBoundingClientRect();
     const ratio = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
-    setHover(Math.round(ratio * (dates.length - 1)));
+    setHover(Math.round(ratio * (axis.length - 1)));
   };
 
   let body: ReactNode;
@@ -130,7 +143,7 @@ export function DashboardTrendChart({
   } else if (!selected || empty) {
     body = <DashboardEmptyState className="tw:min-h-64">{selected?.emptyText ?? emptyText}</DashboardEmptyState>;
   } else {
-    const hoverValue = hover !== null ? values[hover] : null;
+    const hoverValue = active !== null ? values[active] : null;
     body = (
       <div className="tw:@container tw:grid tw:grid-cols-[4.75rem_1fr] tw:gap-x-3" aria-hidden="true">
         <div className="tw:relative tw:h-64">
@@ -175,7 +188,7 @@ export function DashboardTrendChart({
                   <stop offset="100%" stopColor={selected.color} stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <path d={`${line} L 100 ${zeroY.toFixed(3)} L 0 ${zeroY.toFixed(3)} Z`} fill={`url(#${gradientId})`} />
+              <path d={`${line} L ${points[points.length - 1].x} ${zeroY.toFixed(3)} L ${points[0].x} ${zeroY.toFixed(3)} Z`} fill={`url(#${gradientId})`} />
               <path
                 d={line}
                 fill="none"
@@ -188,18 +201,18 @@ export function DashboardTrendChart({
             </svg>
           )}
 
-          {hover !== null ? (
-            <span className="tw:absolute tw:inset-y-0 tw:border-l tw:border-border" style={{ left: `${points[hover].x}%` }} />
+          {active !== null ? (
+            <span className="tw:absolute tw:inset-y-0 tw:border-l tw:border-border" style={{ left: `${points[active].x}%` }} />
           ) : null}
 
           {dates.length > 1 && dates.length <= 31
             ? points.map((point, index) =>
-                values[index] === 0 && hover !== index ? null : (
+                values[index] === 0 && active !== index ? null : (
                 <span
                   key={dates[index]}
                   className={cn(
                     "tw:absolute tw:-translate-x-1/2 tw:-translate-y-1/2 tw:rounded-full tw:ring-2 tw:ring-card",
-                    hover === index ? "tw:size-3" : "tw:size-2",
+                    active === index ? "tw:size-3" : "tw:size-2",
                   )}
                   style={{ left: `${point.x}%`, top: `${point.y}%`, backgroundColor: selected.color }}
                 />
@@ -207,15 +220,15 @@ export function DashboardTrendChart({
               )
             : null}
 
-          {hover !== null && hoverValue !== null ? (
+          {active !== null && hoverValue !== null ? (
             <span
               className={cn(
                 "tw:pointer-events-none tw:absolute tw:z-10 tw:-translate-y-full tw:rounded-lg tw:border tw:border-border tw:bg-popover tw:px-3 tw:py-2 tw:text-xs tw:shadow-(--shadow-raised) tw:whitespace-nowrap",
-                points[hover].x > 70 ? "tw:-translate-x-full" : points[hover].x < 30 ? undefined : "tw:-translate-x-1/2",
+                points[active].x > 70 ? "tw:-translate-x-full" : points[active].x < 30 ? undefined : "tw:-translate-x-1/2",
               )}
-              style={{ left: `${points[hover].x}%`, top: `calc(${Math.max(points[hover].y, 12)}% - 0.75rem)` }}
+              style={{ left: `${points[active].x}%`, top: `calc(${Math.max(points[active].y, 12)}% - 0.75rem)` }}
             >
-              <span className="tw:block tw:text-muted-foreground">{formatDate(dates[hover])}</span>
+              <span className="tw:block tw:text-muted-foreground">{formatDate(dates[active])}</span>
               <span className="tw:block tw:font-semibold tw:text-foreground tw:tabular-nums">
                 {selected.label}: {formatPeso(hoverValue)}
               </span>
@@ -230,16 +243,16 @@ export function DashboardTrendChart({
             const narrow = narrowTicks.has(index);
             return (
               <span
-                key={dates[index]}
+                key={axis[index]}
                 className={cn(
                   "tw:absolute tw:top-0 tw:whitespace-nowrap",
-                  dates.length === 1 ? "tw:-translate-x-1/2" : index === 0 ? undefined : index === dates.length - 1 ? "tw:-translate-x-full" : "tw:-translate-x-1/2",
+                  axis.length === 1 ? "tw:-translate-x-1/2" : index === 0 ? undefined : index === axis.length - 1 ? "tw:-translate-x-full" : "tw:-translate-x-1/2",
                   // Eleven labels only when the chart itself is wide enough; five otherwise.
                   narrow && !wide ? "tw:@[40rem]:hidden" : !narrow && wide ? "tw:hidden tw:@[40rem]:block" : undefined,
                 )}
-                style={{ left: `${xPercent(index, dates.length)}%` }}
+                style={{ left: `${xPercent(index, axis.length)}%` }}
               >
-                {shortDate(dates[index])}
+                {shortDate(axis[index])}
               </span>
             );
           })}

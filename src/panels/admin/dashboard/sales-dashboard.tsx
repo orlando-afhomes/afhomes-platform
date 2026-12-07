@@ -20,7 +20,6 @@ import { DashboardHeader, DashboardSplit } from "@/shared/components/dashboard/d
 import { DashboardPendingActions, DashboardPendingItem } from "@/shared/components/dashboard/dashboard-pending-actions";
 import { DashboardTrendChart, type TrendSeries } from "@/shared/components/dashboard/dashboard-trend-chart";
 import { InfoNote } from "@/shared/components/modern/detail-list";
-import { getSystemRoleLabel } from "../role-label";
 import {
   dailyConfirmedSales,
   dateSpan,
@@ -28,7 +27,6 @@ import {
   tierDistributionFromCounts,
 } from "../dashboard-metrics";
 import { CURRENT_SCOPE, SERIES_COLORS, periodScope, periodTrend, tierRows, toActivityEntries } from "./dashboard-presentation";
-import { primarySalesRole } from "./resolve-dashboard";
 import { SalesTeamOverview } from "./sales-team-overview";
 
 type IgpReportRow = ReturnType<typeof igpSalesReportRows>[number];
@@ -113,7 +111,7 @@ export function SalesDashboard({ identity }: { identity: DevIdentity }) {
   }, [from, to, valid, mine, team]);
   const tiers = useMemo(() => tierRows(tierDistributionFromCounts(data?.sales.team.confirmedTierCounts ?? {}, products.data).rows), [data, products.data]);
   const activity = useMemo(
-    () => toActivityEntries(mergeActivity([canSeeCustomers ? data?.customers?.activity ?? [] : [], data?.contracts.activity ?? [], data?.sales.teamActivity ?? []], 3), products.data),
+    () => toActivityEntries(mergeActivity([canSeeCustomers ? data?.customers?.activity ?? [] : [], data?.contracts.activity ?? [], data?.sales.teamActivity ?? []], 5), products.data),
     [canSeeCustomers, data, products.data],
   );
   const contributions = useMemo(() => (isManager && valid ? data?.sales.contributions ?? [] : []), [isManager, valid, data]);
@@ -122,7 +120,6 @@ export function SalesDashboard({ identity }: { identity: DevIdentity }) {
   const ownReturned = data?.contracts.ownReturned ?? 0;
   const ownDrafts = data?.customers?.ownDrafts ?? 0;
 
-  const role = primarySalesRole(identity);
   const scopeNoun = isManager ? "team" : "own";
   const showReturned = canSeeSales && canPrepareContracts;
   const showDrafts = canSeeCustomers && canManageCustomers;
@@ -130,7 +127,7 @@ export function SalesDashboard({ identity }: { identity: DevIdentity }) {
   return (
     <>
       <DashboardHeader
-        title={`Welcome Back, ${role ? getSystemRoleLabel(role) : "Sales Network"}`}
+        title="Sales Overview"
         actions={canSeeSales ? <DashboardDateFilter range={range} /> : undefined}
       />
 

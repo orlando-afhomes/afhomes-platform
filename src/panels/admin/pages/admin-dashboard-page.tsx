@@ -7,8 +7,6 @@ import { PageHeader } from "@/shared/components/modern/page-header";
 import { Breadcrumbs } from "@/shared/components/modern/breadcrumbs";
 import { InfoNote } from "@/shared/components/modern/detail-list";
 import { getRoleAwareAdminBreadcrumbs } from "@/panels/admin/navigation";
-import { getEffectiveRoles } from "@/modules/identity/permissions";
-import { getRoleDisplayLabel } from "../role-label";
 import { AdminDashboard } from "../dashboard/admin-dashboard";
 import { ClerkDashboard } from "../dashboard/clerk-dashboard";
 import { FinanceDashboard } from "../dashboard/finance-dashboard";
@@ -22,7 +20,6 @@ export function AdminDashboardPage() {
   const pathname = usePathname();
   const { identity } = useDevIdentity();
   const kind = resolveDashboard(identity);
-  const roles = getEffectiveRoles(identity);
 
   return (
     <PageContainer className="tw:max-w-[88rem] tw:lg:px-8">
@@ -30,7 +27,7 @@ export function AdminDashboardPage() {
       {kind === "restricted" ? (
         <PageHeader title="Access Restricted" description="This account does not have access to administration functions." />
       ) : kind === "admin" ? (
-        <AdminDashboard roles={roles} />
+        <AdminDashboard />
       ) : kind === "finance" ? (
         <FinanceDashboard />
       ) : kind === "sales" ? (
@@ -44,7 +41,7 @@ export function AdminDashboardPage() {
       ) : (
         <>
           <PageHeader
-            title={`Welcome Back, ${getRoleDisplayLabel(roles)}`}
+            title="Overview"
             description="Your authorized administration modules are available in the navigation."
           />
           <div className="tw:mt-5">

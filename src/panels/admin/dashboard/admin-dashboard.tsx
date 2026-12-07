@@ -16,7 +16,6 @@ import { DashboardKpiCard, DashboardKpiGrid } from "@/shared/components/dashboar
 import { DashboardHeader, DashboardSplit } from "@/shared/components/dashboard/dashboard-layout";
 import { DashboardPendingActions, DashboardPendingItem } from "@/shared/components/dashboard/dashboard-pending-actions";
 import { DashboardTrendChart, type TrendSeries } from "@/shared/components/dashboard/dashboard-trend-chart";
-import { getRoleDisplayLabel } from "../role-label";
 import {
   buildActivityFeed,
   countPendingMembershipActivations,
@@ -29,7 +28,7 @@ import {
 import { CURRENT_SCOPE, SERIES_COLORS, periodScope, periodTrend, tierRows, toActivityEntries } from "./dashboard-presentation";
 
 /** Super Administrator and Administrator overview. Each widget checks its own grant. */
-export function AdminDashboard({ roles }: { roles: string[] }) {
+export function AdminDashboard() {
   const granted = useEffectiveModuleIds();
   const range = useDashboardRange();
   const canReadAudit = useOperation("audit.read");
@@ -95,7 +94,7 @@ export function AdminDashboard({ roles }: { roles: string[] }) {
   const activity = useMemo(
     () =>
       toActivityEntries(
-        mergeActivity([canSeeCustomers ? data?.customers?.activity ?? [] : [], data?.contracts.activity ?? [], data?.payments.activity ?? [], buildActivityFeed({ memberships: memberships.data }, 3)], 3),
+        mergeActivity([canSeeCustomers ? data?.customers?.activity ?? [] : [], data?.contracts.activity ?? [], data?.payments.activity ?? [], buildActivityFeed({ memberships: memberships.data }, 5)], 5),
         products.data,
       ),
     [canSeeCustomers, data, memberships.data, products.data],
@@ -109,7 +108,7 @@ export function AdminDashboard({ roles }: { roles: string[] }) {
   return (
     <>
       <DashboardHeader
-        title={`Welcome Back, ${getRoleDisplayLabel(roles)}`}
+        title="Company Overview"
         actions={series.length > 0 ? <DashboardDateFilter range={range} /> : undefined}
       />
 

@@ -1,5 +1,5 @@
 import fontkit from "@pdf-lib/fontkit";
-import { LineCapStyle, PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { LineCapStyle, PDFDocument, rgb, type PDFEmbeddedPage, type PDFFont, type PDFPage } from "pdf-lib";
 import { buildCollectionLedger } from "@/modules/finance/rules";
 import { firstPaymentSummary, printHolderName, reservationVerifierName, printHomeAddress, supportedPrintTier, templateKeyFor, canPrintGrant, type PrintCustomer, type PrintDocumentInput, type TemplateKey } from "@/modules/contracts/print-data";
 import { TEMPLATE_REVISIONS } from "@/modules/contracts/print-templates";
@@ -8,6 +8,12 @@ export { TEMPLATE_REVISIONS };
 
 const ink = rgb(0.08, 0.14, 0.19);
 const white = rgb(1, 1, 1);
+// Colors taken from the supplied Grant template: its navy headings, dark red accent and light gray table fill.
+const navy = rgb(0.122, 0.227, 0.373);
+const red = rgb(0.6, 0.106, 0.106);
+const green = rgb(0.18, 0.42, 0.23);
+const tint = rgb(0.953, 0.957, 0.965);
+const muted = rgb(0.36, 0.4, 0.45);
 const money = (centavos: number) => new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format(centavos / 100);
 const displayDate = (date: string | null | undefined) => date ? date.replace(/^(\d{4})-(\d\d)-(\d\d)$/, "$2/$3/$1") : "";
 const showDate = (date: string | null | undefined) => displayDate(date) || "—";
@@ -45,7 +51,7 @@ function pageWriter(fonts: PDFFont[]) {
     fontRuns(text, typefaces, label).reduce((total, run) => total + run.font.widthOfTextAtSize(run.text, size), 0);
 
   return {
-    put(page: PDFPage, x: number, bottom: number, width: number, value: string | null | undefined, label: string, size = 8) {
+    put(page: PDFPage, x: number, bottom: number, width: number, value: string | null | undefined, label: string, size = 8, color = ink) {
       const text = (value ?? "").replace(/\s+/g, " ").trim();
       const runs = fontRuns(text, typefaces, label);
       const widthAtSize = widthOf(text, size, label);
@@ -53,7 +59,7 @@ function pageWriter(fonts: PDFFont[]) {
       if (fitted < 6) throw new Error(`${label} is too long for its space on the form. Review the source record before printing.`);
       let left = x;
       for (const run of runs) {
-        page.drawText(run.text, { x: left, y: page.getHeight() - bottom, size: fitted, font: run.font, color: ink });
+        page.drawText(run.text, { x: left, y: page.getHeight() - bottom, size: fitted, font: run.font, color });
         left += run.font.widthOfTextAtSize(run.text, fitted);
       }
     },
@@ -83,6 +89,12 @@ function pageWriter(fonts: PDFFont[]) {
       if (knockout && text) this.cover(page, center - textWidth / 2 - 3, bottom - fitted - 0.5, textWidth + 6, fitted + 4);
       this.put(page, center - textWidth / 2, bottom, width, text, label, fitted);
     },
+    /** Prints a value that ends at `right`, for money columns. */
+    putRight(page: PDFPage, right: number, bottom: number, width: number, value: string | null | undefined, label: string, size = 8, color = ink) {
+      const text = (value ?? "").replace(/\s+/g, " ").trim();
+      const fitted = Math.min(size, size * width / Math.max(widthOf(text, size, label), width));
+      this.put(page, right - widthOf(text, fitted, label), bottom, width, text, label, fitted, color);
+    },
     /** Draws a thick check mark where a typed "x" used to go: `x` is the left edge and `bottom` the baseline, like `put`. */
     check(page: PDFPage, x: number, bottom: number, size: number) {
       const cx = x + size * 0.3;
@@ -92,8 +104,9 @@ function pageWriter(fonts: PDFFont[]) {
       page.drawLine({ start: point(-0.4, 0.05), end: point(-0.1, 0.4), ...options });
       page.drawLine({ start: point(-0.1, 0.4), end: point(0.5, -0.4), ...options });
     },
-    cover(page: PDFPage, x: number, top: number, width: number, height: number) {
-      page.drawRectangle({ x, y: page.getHeight() - top - height, width, height, color: white });
+    /** Fills a rectangle (white by default) given its top-left corner measured from the top of the page. */
+    cover(page: PDFPage, x: number, top: number, width: number, height: number, color = white) {
+      page.drawRectangle({ x, y: page.getHeight() - top - height, width, height, color });
     },
     wrap(value: string, width: number, maxLines: number, label: string, size = 8) {
       const lines: string[] = [];
@@ -285,7 +298,9 @@ function fillGrant(writer: Writer, pages: PDFPage[], { contract, customer }: Con
   inline(pages[0], 169, 356, 250, 13, address, "Primary cardholder address");
   inline(pages[acceptance], 81, acceptanceTop, 213, 13, name, "Primary cardholder name");
   inline(pages[acceptance], 121, acceptanceTop + 16, 252, 13, address, "Primary cardholder address");
-  inline(signers, 319, signatureTop, 208, 14, name, "Primary printed name");
+  // The printed name is centered on the cardholder signature line (the box spans x 319 to 527).
+  writer.cover(signers, 319, signatureTop - 1, 208, 14);
+  writer.putCentered(signers, 319 + 208 / 2, signatureTop + 9, 208, name, "Primary printed name", 9);
   // Leave execution date blank for the signer and retain the template's signing location.
   inline(signers, 410, coordinates.signingDate, 62, 13, "________", "Signing day");
   inline(signers, 499, coordinates.signingDate, 42, 13, "", "Signing month placeholder");
@@ -297,39 +312,102 @@ function fillGrant(writer: Writer, pages: PDFPage[], { contract, customer }: Con
   });
 }
 
-function financeSummary(pdf: PDFDocument, writer: Writer, input: Extract<PrintDocumentInput, { kind: "finance" }>) {
+/** Height of the supplied Grant's header band (logo and rule) and footer band (rule and head office), in points. */
+const HEADER_BAND = 86;
+const FOOTER_BAND = 90;
+type BrandArt = { header: PDFEmbeddedPage; footer: PDFEmbeddedPage };
+
+function financeSummary(pdf: PDFDocument, writer: Writer, input: Extract<PrintDocumentInput, { kind: "finance" }>, art: BrandArt) {
   const { contract, payments, date } = input;
   const rows = buildCollectionLedger(contract, payments);
   const items = new Map(payments.map((payment) => [payment.id, payment]));
   const summary = firstPaymentSummary(contract, payments, date);
+  const LEFT = 42;
+  const RIGHT = 570;
+  const ROW = 22;
+  const LAST_ROW_TOP = 826;
+  // Every page carries the supplied Grant's header (logo and rule) and footer (rule and head office details).
   const heading = (number: number) => {
     const page = pdf.addPage([612, 936]);
-    writer.put(page, 42, 38, 525, "FINANCE PAYMENT SUMMARY", "Summary title", 15);
-    writer.put(page, 42, 63, 525, input.customerName, "Buyer", 12);
-    writer.put(page, 42, 83, 525, `VIP Number: ${contract.vipNumber ?? "Pending issuance"}   |   As of: ${displayDate(date)}`, "Summary date", 9);
-    writer.put(page, 42, 103, 525, `Agreed price: ${money(contract.priceCentavos)}   |   Net approved: ${money(summary.received)}   |   Balance: ${money(summary.balance)}`, "Totals", 9);
-    for (const [x, width, label] of [[42, 72, "Paid / adjusted"], [118, 126, "Event or method"], [248, 128, "Receipt reference"], [381, 82, "Amount"], [475, 93, "Balance"]] as const) {
-      writer.put(page, x, 130, width, label, "Column label", 9);
+    page.drawPage(art.header, { x: 0, y: 936 - HEADER_BAND });
+    page.drawPage(art.footer, { x: 0, y: 0 });
+    writer.put(page, LEFT, 836, 300, `Payment summary · Page ${number}`, "Page number", 8, muted);
+    let tableTop: number;
+    if (number === 1) {
+      writer.put(page, LEFT, 122, 360, "Finance Payment Summary", "Summary title", 17, navy);
+      writer.putRight(page, RIGHT, 122, 150, `As of ${displayDate(date)}`, "Summary date", 9, muted);
+      writer.cover(page, LEFT, 131, RIGHT - LEFT, 1.2, navy);
+      // Buyer panel.
+      writer.cover(page, LEFT, 146, RIGHT - LEFT, 56, tint);
+      for (const [x, width, label, value] of [
+        [56, 200, "Buyer", input.customerName],
+        [276, 140, "VIP Number", contract.vipNumber ?? "Pending issuance"],
+        [436, 124, "Payment plan", contract.schemeLabel],
+      ] as const) {
+        writer.put(page, x, 166, width, label, `${label} label`, 8, muted);
+        writer.put(page, x, 187, width, value, label, 11);
+      }
+      // Three figures: price, approved payments and what is still owed.
+      const owing = summary.balance > 0;
+      const tileWidth = (RIGHT - LEFT - 24) / 3;
+      [
+        ["Agreed price", money(contract.priceCentavos), navy],
+        ["Net approved", money(summary.received), green],
+        ["Balance", money(summary.balance), owing ? red : green],
+      ].forEach(([label, value, accent], index) => {
+        const x = LEFT + index * (tileWidth + 12);
+        writer.cover(page, x, 218, tileWidth, 58, tint);
+        writer.cover(page, x, 218, 4, 58, accent as typeof navy);
+        writer.put(page, x + 16, 238, tileWidth - 26, label as string, `${label} label`, 8, muted);
+        writer.put(page, x + 16, 262, tileWidth - 26, value as string, label as string, 14, navy);
+      });
+      tableTop = 296;
+    } else {
+      writer.put(page, LEFT, 112, 360, "Finance Payment Summary (continued)", "Summary title", 12, navy);
+      tableTop = 124;
     }
-    writer.put(page, 42, 907, 525, `AFHomes · Payment summary · Page ${number}`, "Page number");
-    return page;
+    writer.cover(page, LEFT, tableTop, RIGHT - LEFT, ROW, navy);
+    for (const [x, width, label] of [[52, 70, "Paid / adjusted"], [130, 116, "Event or method"], [254, 130, "Receipt reference"]] as const) {
+      writer.put(page, x, tableTop + 15, width, label, "Column label", 8.5, white);
+    }
+    writer.putRight(page, 482, tableTop + 15, 80, "Amount", "Column label", 8.5, white);
+    writer.putRight(page, RIGHT - 10, tableTop + 15, 80, "Balance", "Column label", 8.5, white);
+    return { page, firstRowTop: tableTop + ROW };
   };
   let pageNumber = 1;
-  let page = heading(pageNumber);
-  let y = 151;
+  let { page, firstRowTop } = heading(pageNumber);
+  let top = firstRowTop;
+  let shaded = false;
   for (const row of rows) {
-    if (y > 880) {
-      page = heading(++pageNumber);
-      y = 151;
+    if (top + ROW > LAST_ROW_TOP) {
+      ({ page, firstRowTop } = heading(++pageNumber));
+      top = firstRowTop;
+      shaded = false;
     }
     const receipt = items.get(row.paymentId);
-    writer.put(page, 42, y, 72, showDate(row.kind === "payment" ? receipt?.paidDate ?? row.date : row.date), "Payment date");
-    writer.put(page, 118, y, 126, row.kind === "payment" ? receipt?.method : row.kind === "reversal" ? "Reversal" : "Refund", "Payment event");
-    writer.put(page, 248, y, 128, receipt?.documentNo ?? receipt?.referenceNo, "Receipt number");
-    writer.put(page, 381, y, 82, money(row.amountCentavos), "Amount");
-    writer.put(page, 475, y, 93, money(row.balanceCentavos), "Balance");
-    y += 18;
+    const baseline = top + 15;
+    if (shaded) writer.cover(page, LEFT, top, RIGHT - LEFT, ROW, tint);
+    writer.put(page, 52, baseline, 70, showDate(row.kind === "payment" ? receipt?.paidDate ?? row.date : row.date), "Payment date");
+    writer.put(page, 130, baseline, 116, row.kind === "payment" ? receipt?.method : row.kind === "reversal" ? "Reversal" : "Refund", "Payment event");
+    writer.put(page, 254, baseline, 130, receipt?.documentNo ?? receipt?.referenceNo, "Receipt number");
+    writer.putRight(page, 482, baseline, 90, money(row.amountCentavos), "Amount");
+    writer.putRight(page, RIGHT - 10, baseline, 90, money(row.balanceCentavos), "Balance");
+    shaded = !shaded;
+    top += ROW;
   }
+  writer.cover(page, LEFT, top, RIGHT - LEFT, 1, navy);
+}
+
+/** Copies the header and footer artwork from the supplied Grant, so the Finance summary matches the AFhomes forms. */
+async function brandArt(pdf: PDFDocument, sources: Sources): Promise<BrandArt> {
+  const grant = await PDFDocument.load(await sources.template("grant-gold"));
+  const source = grant.getPages().at(-1)!;
+  const { width, height } = source.getSize();
+  const [header, footer] = await Promise.all([
+    pdf.embedPage(source, { left: 0, bottom: height - HEADER_BAND, right: width, top: height }),
+    pdf.embedPage(source, { left: 0, bottom: 0, right: width, top: FOOTER_BAND }),
+  ]);
+  return { header, footer };
 }
 
 export async function renderVipDocument(input: PrintDocumentInput, sources: Sources = browserSources) {
@@ -344,7 +422,7 @@ export async function renderVipDocument(input: PrintDocumentInput, sources: Sour
   if (input.kind === "application") fillApplication(writer, pdf.getPages(), input);
   else if (input.kind === "reservation") fillReservation(pdf, writer, input);
   else if (input.kind === "grant") fillGrant(writer, pdf.getPages(), input);
-  else if (input.kind === "finance") financeSummary(pdf, writer, input);
+  else if (input.kind === "finance") financeSummary(pdf, writer, input, await brandArt(pdf, sources));
   pdf.setTitle(`AFHomes ${input.kind}`);
-  return { bytes: await pdf.save(), revision: key ? TEMPLATE_REVISIONS[key] : "Finance summary 1", label: key ?? "finance-summary" };
+  return { bytes: await pdf.save(), revision: key ? TEMPLATE_REVISIONS[key] : "Finance summary 2", label: key ?? "finance-summary" };
 }

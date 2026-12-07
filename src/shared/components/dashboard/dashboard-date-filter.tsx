@@ -66,8 +66,8 @@ export function useDashboardRange(): DashboardRange {
 
 export function DashboardDateFilter({ range }: { range: DashboardRange }) {
   return (
-    // One row from sm up (dates, then the picker), so the picker lines up with the page title; stacked on phones.
-    <div className="tw:flex tw:w-full tw:flex-wrap tw:items-center tw:gap-x-4 tw:gap-y-2 tw:sm:w-auto tw:sm:justify-end">
+    // From sm up the dates sit right above the picker, aligned to its right edge; stacked on phones.
+    <div className="tw:flex tw:w-full tw:flex-col tw:gap-2 tw:sm:w-auto tw:sm:items-end">
       <div className="tw:w-full tw:sm:order-2 tw:sm:w-60">
         <SearchSelect
           aria-label="Dashboard date range"

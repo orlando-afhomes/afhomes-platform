@@ -51,7 +51,7 @@ export type AppAlertProps = {
   confirmText?: string;
   /** Omit to hide the cancel button (information-only notice). */
   cancelText?: string;
-  /** Provide to show a third, destructive button (for example "Discard all Changes"). */
+  /** Provide to show a third, destructive button (for example "Discard Changes"). */
   denyText?: string;
   danger?: boolean;
   /** Confirm button color; overrides `danger` for the button (default keeps today's look). */

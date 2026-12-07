@@ -944,7 +944,7 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
         title="Leave this application?"
         description={`Save the application as a customer draft to continue it later.${hasReservationChanges ? " Re-enter reservation details and payment evidence when you reopen the draft." : ""}`}
         confirmText="Save Draft"
-        denyText="Discard all Changes"
+        denyText="Discard Changes"
         cancelText="Stay"
         pending={saving}
         onConfirm={() => void saveDraft(exit.destination ?? undefined)}

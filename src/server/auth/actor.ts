@@ -4,6 +4,7 @@ import { ApiError } from "@/server/api/errors";
 import { dbRead, listAll } from "@/server/db";
 import { getAdminApp } from "@/server/firebase-admin";
 import { MUST_CHANGE_PASSWORD_CLAIM } from "@/server/auth/firebase-login";
+import { timed } from "@/server/api/timing";
 import type { AccountStatus, DevIdentity, DevRole } from "@/modules/identity/types";
 
 /** `mustChangePassword`: the person still has the starting password an administrator typed (claim on the Firebase user). */
@@ -61,7 +62,8 @@ export async function loadActorByUid(uid: string): Promise<Actor | null> {
 export async function resolveActorFromSessionCookie(cookie: string | undefined): Promise<Actor | null> {
   if (!cookie) return null;
   try {
-    const decoded = await getAuth(getAdminApp()).verifySessionCookie(cookie, true);
+    // "session" is the Firebase cookie check, including the revocation lookup.
+    const decoded = await timed("session", () => getAuth(getAdminApp()).verifySessionCookie(cookie, true));
     const actor = await loadActorByUid(decoded.uid);
     return actor ? { ...actor, mustChangePassword: decoded[MUST_CHANGE_PASSWORD_CLAIM] === true } : null;
   } catch (error) {

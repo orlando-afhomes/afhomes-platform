@@ -118,10 +118,13 @@ describe.skipIf(!up)("pilot API: customer, contract, receipt approval, collectio
     expect(replay.status).toBe(200);
     expect(replay.headers.get("Idempotent-Replay")).toBe("true");
     expect(replay.body.payment.id).toBe(first.body.payment.id);
+    // Each answer carries stage timings only: the sign-in check, the duplicate guard, the database calls and the total.
+    expect(first.headers.get("Server-Timing")).toMatch(/^session;dur=[\d.]+, auth;dur=[\d.]+, app;dur=[\d.]+, idem;dur=[\d.]+, db;dur=[\d.]+;desc="calls=\d+", total;dur=[\d.]+$/);
 
     const again = await verify(receipt.id); // a different request key
     expect(again.status).toBe(409);
     expect(again.body.error.code).toBe("not_verifiable");
+    expect(again.headers.get("Server-Timing")).toContain("total;dur="); // failures are timed too, so they can be reported apart
 
     expect(((await report()).body as Json).netCentavos).toBe(netAfterFirst);
     const state = await saleState(saleId);

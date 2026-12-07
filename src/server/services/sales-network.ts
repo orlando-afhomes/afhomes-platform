@@ -54,6 +54,7 @@ import { loadVipPositionRates } from "@/server/repositories/records";
 import { assertCanChangeSalesAccountRole, planLinkedAccountRemoval } from "@/server/services/organization";
 import { loadReferenceEntries } from "@/server/repositories/content";
 import { dbRead, listAll, uniqueViolation } from "@/server/db";
+import { timed } from "@/server/api/timing";
 import { conflict, invalid, newId, notFound, nowIso, transact, type AuditSpec } from "@/server/services/common";
 import { eligibleForReferralCode, newReferralCode } from "@/server/services/referral-code";
 
@@ -839,7 +840,7 @@ export async function commitAccreditedSeller(actor: Actor, input: CreateAccredit
     aaNumber: null, history: [{ operation: "created", actorId: actor.userId, changedAt: nowIso() }],
   };
   const prefix: "AAI" | "AAO" = input.mode === "IST" ? "AAI" : "AAO";
-  const firebaseUid = createNewAccount ? await createSalesUser(email, displayName, input.initialPassword) : undefined;
+  const firebaseUid = createNewAccount ? await timed("fbuser", () => createSalesUser(email, displayName, input.initialPassword)) : undefined;
   const accountId = createNewAccount ? newId() : linkAccountId!;
   try {
     return await withAaAllocation(prefix, yymm, async (aaNumber, sequence) => {

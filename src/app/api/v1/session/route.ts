@@ -9,6 +9,7 @@ import { MUST_CHANGE_PASSWORD_CLAIM } from "@/server/auth/firebase-login";
 import { getGrantedModuleIds, getGrantedOperations } from "@/modules/identity/permissions";
 import { RECENT_SIGN_IN_SECONDS, SESSION_COOKIE, SESSION_MAX_AGE_SECONDS } from "@/server/auth/session-constants";
 import { recordAudit } from "@/server/audit";
+import { serverTimingValue, timed, withRequestTiming } from "@/server/api/timing";
 import { getAdminApp } from "@/server/firebase-admin";
 import { canReviewHelpTickets } from "@/server/help-center";
 import { clientIp } from "@/server/security/client-identity";
@@ -50,14 +51,19 @@ function sessionBody(actor: Actor) {
   };
 }
 
-/** Current session: the signed-in person's identity and access, or 401. */
-export async function GET(request: NextRequest) {
-  try {
-    const actor = await requireActor(request.cookies.get(SESSION_COOKIE)?.value, { allowPasswordChange: true });
-    return NextResponse.json(sessionBody(actor), { headers: { "Cache-Control": "no-store" } });
-  } catch (error) {
-    return errorResponse(error);
-  }
+/** Current session: the signed-in person's identity and access, or 401. Also re-read after access-changing saves, so it carries Server-Timing. */
+export function GET(request: NextRequest) {
+  return withRequestTiming(async () => {
+    let response: NextResponse;
+    try {
+      const actor = await timed("auth", () => requireActor(request.cookies.get(SESSION_COOKIE)?.value, { allowPasswordChange: true }));
+      response = NextResponse.json(sessionBody(actor), { headers: { "Cache-Control": "no-store" } });
+    } catch (error) {
+      response = errorResponse(error);
+    }
+    response.headers.set("Server-Timing", serverTimingValue()!);
+    return response;
+  });
 }
 
 /**

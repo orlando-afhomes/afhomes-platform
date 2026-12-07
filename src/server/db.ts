@@ -1,6 +1,7 @@
 import "server-only";
 import { getDataConnect } from "firebase-admin/data-connect";
 import { getAdminApp } from "@/server/firebase-admin";
+import { timedDb } from "@/server/api/timing";
 
 // Local defaults match dataconnect/dataconnect.yaml. Staging overrides both through its
 // environment file; the Admin SDK reads the same service the deployed connector uses.
@@ -18,7 +19,7 @@ function service() {
 }
 
 export async function dbRead<T>(query: string, variables?: Variables): Promise<T> {
-  const result = await service().executeGraphqlRead<T, Variables>(query, variables ? { variables } : undefined);
+  const result = await timedDb(() => service().executeGraphqlRead<T, Variables>(query, variables ? { variables } : undefined));
   return result.data;
 }
 
@@ -34,7 +35,7 @@ export function failedCheck(error: unknown, marker: string): boolean {
 }
 
 export async function dbWrite<T>(query: string, variables?: Variables): Promise<T> {
-  const result = await service().executeGraphql<T, Variables>(query, variables ? { variables } : undefined);
+  const result = await timedDb(() => service().executeGraphql<T, Variables>(query, variables ? { variables } : undefined));
   return result.data;
 }
 

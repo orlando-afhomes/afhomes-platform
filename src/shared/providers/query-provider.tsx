@@ -1,7 +1,7 @@
 "use client";
 
 import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { refreshAccessAfterMutation } from "@/data/protected-cache";
+import { mutationAffectsAccess, refreshAccessAfterMutation } from "@/data/protected-cache";
 import { NotConnectedError } from "@/data/http/client";
 import { useState, type ReactNode } from "react";
 
@@ -10,8 +10,8 @@ export function QueryProvider({ children }: { children: ReactNode }) {
     const client: QueryClient = new QueryClient({
       mutationCache: new MutationCache({
         // Only successful access-affecting commands invalidate authority. Atomic validation failures retain drafts.
-        onSuccess: (_data, _variables, _context, mutation) => {
-          if (mutation.meta?.affectsAccess) return refreshAccessAfterMutation(client);
+        onSuccess: (data, variables, _context, mutation) => {
+          if (mutationAffectsAccess(mutation.meta?.affectsAccess, variables, data)) return refreshAccessAfterMutation(client);
         },
       }),
       defaultOptions: {

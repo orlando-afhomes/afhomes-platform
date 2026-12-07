@@ -6,6 +6,7 @@ import type { AdminModuleId } from "@/modules/identity/permissions";
 import type { CustomerDraftInput } from "@/modules/customers/types";
 import type { DepartmentRole, Designation, StaffMember } from "@/modules/organization/types";
 import type { CreateAccreditedSellerInput, CreateSalesNetworkMemberInput, UpdateSalesNetworkMemberInput } from "@/modules/sales-network/types";
+import { sellerEntryMayChangeOwnAccess } from "@/modules/sales-network/accredited-seller";
 import type { AccreditationStatusRequest } from "@/data/contracts/accreditation-repository";
 import type { AccreditationAdminStatus, RegistrationApplicant, RegistrationCompletion } from "@/modules/accreditation/types";
 import type { SubmitRegistrationRequest } from "@/data/contracts/registration-repository";
@@ -512,17 +513,27 @@ export function useSalesNetworkMember(id: string) {
   });
 }
 
+function memberByKeyQuery(repos: ReturnType<typeof useRepositories>, identityId: string, key: string) {
+  return {
+    queryKey: ["sales-network-member", key, identityId] as const,
+    queryFn: async ({ signal }: { signal: AbortSignal }) =>
+      (await repos.members.getByAaNumber(key, { signal })) ??
+      repos.members.getById(key, { signal }),
+  };
+}
+
+function memberAccreditationsQuery(repos: ReturnType<typeof useRepositories>, identityId: string, memberId: string) {
+  return {
+    queryKey: ["member-accreditations", memberId, identityId] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) => repos.accreditations.listByMember(memberId, { signal }),
+  };
+}
+
 /** Resolve a member by official AA number, falling back to the internal ID. */
 export function useSalesNetworkMemberByKey(key: string) {
   const repositories = useRepositories();
   const { identity } = useDevIdentity();
-  return useQuery({
-    queryKey: ["sales-network-member", key, identity.id],
-    queryFn: async ({ signal }) =>
-      (await repositories.members.getByAaNumber(key, { signal })) ??
-      repositories.members.getById(key, { signal }),
-    enabled: Boolean(key),
-  });
+  return useQuery({ ...memberByKeyQuery(repositories, identity.id, key), enabled: Boolean(key) });
 }
 
 export function useCreateSalesNetworkMember() {
@@ -660,16 +671,22 @@ export function useCreateAccreditedSeller() {
   const queryClient = useQueryClient();
   const { identity } = useDevIdentity();
   return useMutation({
-    meta: { affectsAccess: true },
+    // Only a run that can change the operator's own access wipes the protected cache and reloads the session (see sellerEntryMayChangeOwnAccess).
+    meta: { affectsAccess: (input: CreateAccreditedSellerInput) => sellerEntryMayChangeOwnAccess(identity, input) },
     mutationFn: (input: CreateAccreditedSellerInput) => repositories.members.createAccreditedSeller(input),
-    onSuccess: () => {
+    onSuccess: (result) => {
       invalidateAudit(queryClient);
-      queryClient.invalidateQueries({ queryKey: ["members", identity.id] });
-      queryClient.invalidateQueries({ queryKey: ["sales-network-members", identity.id] });
-      queryClient.invalidateQueries({ queryKey: ["sales-network-member"] });
-      queryClient.invalidateQueries({ queryKey: ["accreditations", identity.id] });
-      queryClient.invalidateQueries({ queryKey: ["accounts", identity.id] });
-      queryClient.invalidateQueries({ queryKey: ["uplines", identity.id] });
+      // The lists are marked out of date but not re-read while the screen is left; the next screen that shows them reads them.
+      const stale = { refetchType: "none" as const };
+      queryClient.invalidateQueries({ queryKey: ["members", identity.id], ...stale });
+      queryClient.invalidateQueries({ queryKey: ["sales-network-members", identity.id], ...stale });
+      queryClient.invalidateQueries({ queryKey: ["sales-network-member"], ...stale });
+      queryClient.invalidateQueries({ queryKey: ["accreditations", identity.id], ...stale });
+      queryClient.invalidateQueries({ queryKey: ["accounts", identity.id], ...stale });
+      queryClient.invalidateQueries({ queryKey: ["uplines", identity.id], ...stale });
+      // The detail page opens on this seller next: start its two reads now, with the same signed-in, permission-checked requests.
+      void queryClient.prefetchQuery(memberByKeyQuery(repositories, identity.id, result.aaNumber ?? result.memberId));
+      void queryClient.prefetchQuery(memberAccreditationsQuery(repositories, identity.id, result.memberId));
     },
   });
 }
@@ -776,11 +793,7 @@ export function useVerifyReferralSponsor() {
 export function useMemberAccreditations(memberId: string) {
   const repositories = useRepositories();
   const { identity } = useDevIdentity();
-  return useQuery({
-    queryKey: ["member-accreditations", memberId, identity.id],
-    queryFn: ({ signal }) => repositories.accreditations.listByMember(memberId, { signal }),
-    enabled: Boolean(memberId),
-  });
+  return useQuery({ ...memberAccreditationsQuery(repositories, identity.id, memberId), enabled: Boolean(memberId) });
 }
 
 export function useAccreditationRecord(id: string) {

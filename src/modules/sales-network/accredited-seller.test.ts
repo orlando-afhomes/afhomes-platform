@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { validateAccreditedSellerFields, type CreateAccreditedSellerInput } from "./accredited-seller";
+import type { DevIdentity } from "@/modules/identity/types";
+import { sellerEntryMayChangeOwnAccess, validateAccreditedSellerFields, type CreateAccreditedSellerInput } from "./accredited-seller";
 
 function validSeller(overrides: Partial<CreateAccreditedSellerInput> = {}): CreateAccreditedSellerInput {
   return {
@@ -45,6 +46,20 @@ describe("validateAccreditedSellerFields", () => {
 
   it("accepts a seller without a profile photo", () => {
     expect(validateAccreditedSellerFields(validSeller({ profilePhotoName: null }), ["non_vip_client"])).toBeNull();
+  });
+
+  it("says a seller entry can change the operator's own access only when it links their account or their visibility comes from the network", () => {
+    const operator = (roles: DevIdentity["roles"], overrides: Partial<DevIdentity> = {}): DevIdentity => ({ id: "account-1", displayName: "Op", roles, memberId: null, branchId: null, status: "active", roleAssignments: roles.map((role) => ({ role, status: "active" as const })), ...overrides });
+    const newSeller = { sellerIdentity: "new" as const, existingAccountId: null };
+    for (const role of ["super_admin", "admin", "clerk"] as const) expect(sellerEntryMayChangeOwnAccess(operator([role]), newSeller)).toBe(false);
+    expect(sellerEntryMayChangeOwnAccess(operator(["admin"]), { sellerIdentity: "existing", existingAccountId: "someone-else" })).toBe(false);
+    // Linking the operator's own account changes their access.
+    expect(sellerEntryMayChangeOwnAccess(operator(["admin"]), { sellerIdentity: "existing", existingAccountId: "account-1" })).toBe(true);
+    // Visibility that comes from the network, or from a department grant without a broad role, can grow with the new member.
+    expect(sellerEntryMayChangeOwnAccess(operator(["svd"]), newSeller)).toBe(true);
+    expect(sellerEntryMayChangeOwnAccess(operator(["finance"]), newSeller)).toBe(true);
+    // An inactive account has no active role, so it is never treated as broad.
+    expect(sellerEntryMayChangeOwnAccess(operator(["admin"], { status: "suspended" }), newSeller)).toBe(true);
   });
 
   it("validates the ID number against the selected type", () => {

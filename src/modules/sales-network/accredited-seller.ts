@@ -1,5 +1,7 @@
 import { isValidTierCode, type VipTierCode } from "@/modules/vip/types";
 import { humanize } from "@/shared/lib/humanize";
+import { BROAD_ROLES, activeIdentityRoles } from "@/modules/identity/record-scope";
+import type { DevIdentity } from "@/modules/identity/types";
 import type { BusinessAddress, Designation } from "@/modules/organization/types";
 import {
   addOneYear,
@@ -157,6 +159,16 @@ export type AccreditedSellerResult = {
   aaNumber: string;
   expiryDate: string;
 };
+
+/**
+ * Entering a seller changes the operator's own access only when it links the operator's own account, or when the operator's
+ * visibility comes from the network (no Super Administrator, Administrator or Clerk role) and so can grow with the new member.
+ * Anything else leaves the operator's authority as it was, so the protected-cache wipe and session reload can be skipped.
+ */
+export function sellerEntryMayChangeOwnAccess(identity: DevIdentity, input: Pick<CreateAccreditedSellerInput, "sellerIdentity" | "existingAccountId">): boolean {
+  if (input.sellerIdentity === "existing" && input.existingAccountId === identity.id) return true;
+  return !activeIdentityRoles(identity).some((role) => BROAD_ROLES.has(role));
+}
 
 /** True for 02-29 starts, whose annual convention is owner-unresolved. */
 export function isLeapDayStart(approvedStart: string): boolean {

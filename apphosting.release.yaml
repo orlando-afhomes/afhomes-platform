@@ -1,0 +1,7 @@
+env:
+  - variable: FIREBASE_STORAGE_BUCKET
+    value: afhomes-platform-private
+    availability: [RUNTIME]
+  - variable: RESTRICTED_ACCESS
+    value: "1"
+    availability: [RUNTIME]

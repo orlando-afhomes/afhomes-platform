@@ -360,6 +360,37 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
     expect(changed.adminStatus).toBe("cancelled");
   });
 
+  it("checks duplicate seller emails through Member.normalizedEmail and repairs a missing value", async () => {
+    const mixedCase = `F2-Dup-${suffix}@Afhomes.Local`;
+    const seller = (address: string) => ({
+      mode: "IST" as const, sellerIdentity: "new" as const,
+      firstName: "Dora", middleName: "", noMiddleName: true, lastName: "Duplicate", suffix: null,
+      mobileNumber: "09170000011", dateOfBirth: "1990-01-01", email: address, initialPassword: "Test-only-123",
+      profilePhotoName: null, street: "1 Test Street", province: "Laguna", city: "Calamba", barangay: "Banlic", postalCode: "4027",
+      designation: "SVD" as const, parentId: null, teamName: `F2 Dup ${suffix}`,
+      cardApplicationDate: "2025-08-01", programCategory: "vip_privilege_card_holder", vipCardLevel: "B1" as const,
+      gender: "Male", civilStatus: "Single", governmentIdType: "Passport", governmentIdNumber: "P2222222",
+      approvedStart: "2025-09-01", accreditationStatus: "accredited" as const, aaMethod: "automatic" as const,
+    });
+    const first = await network.commitAccreditedSeller(superAdmin, seller(mixedCase) as never);
+    createdMemberIds.push(first.memberId);
+    createdAccountIds.push(first.accountId);
+    createdAccreditationIds.push(first.accreditationId);
+    const stored = await db.dbRead<{ member: { normalizedEmail: string | null } }>("query($id: UUID!) { member(id: $id) { normalizedEmail } }", { id: first.memberId });
+    expect(stored.member.normalizedEmail).toBe(mixedCase.toLowerCase());
+    // The same address in another case is a duplicate seller, found without reading every member.
+    const other = `f2-dup-${suffix}@afhomes.local`;
+    await expect(network.commitAccreditedSeller(superAdmin, seller(other) as never)).rejects.toMatchObject({ status: 409 });
+
+    // A legacy member with no column value is found by the reconcile check and repaired, then counts as a duplicate again.
+    const { reconcileMemberEmails } = await import("@/server/services/member-email-column");
+    await reconcileMemberEmails({ apply: true }); // older fixture members carry a profile email but no column value yet
+    await db.dbWrite("mutation($id: UUID!) { member_update(id: $id, data: { normalizedEmail: null }) }", { id: first.memberId });
+    expect(await reconcileMemberEmails({ apply: false })).toMatchObject({ mismatched: 1 });
+    expect(await reconcileMemberEmails({ apply: true })).toMatchObject({ mismatched: 1, repaired: 1, skipped: 0 });
+    expect(await reconcileMemberEmails({ apply: false })).toMatchObject({ mismatched: 0 });
+  }, 60_000);
+
   it("creates no staff record for a new IST", async () => {
     const ist = await network.commitAccreditedSeller(superAdmin, {
       mode: "IST", sellerIdentity: "new",

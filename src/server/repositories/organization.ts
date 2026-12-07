@@ -90,6 +90,22 @@ export async function loadStaff(): Promise<StaffMember[]> {
   return (await listAll<StaffRow>("staffMembers", STAFF_FIELDS)).filter((row) => row.status !== DELETED_STATUS).map(toStaff);
 }
 
+/** Escapes a value for a LIKE pattern so it matches exactly (case aside). */
+const likeExactly = (value: string) => value.replace(/[\\%_]/g, "\\$&");
+
+/** Staff records and accounts holding this email, case-insensitively, in one request. Only ids: callers compare them with the record being saved. */
+export async function findIdsByEmail(email: string): Promise<{ staffIds: string[]; accountIds: string[] }> {
+  const pattern = likeExactly(email.trim());
+  const result = await dbRead<{ staffMembers: Array<{ id: string }>; userAccounts: Array<{ id: string }> }>(
+    `query($e: String!) {
+      staffMembers(where: { email: { pattern: { like: $e, ignoreCase: true } }, status: { ne: "${DELETED_STATUS}" } }, limit: 5) { id }
+      userAccounts(where: { email: { pattern: { like: $e, ignoreCase: true } } }, limit: 5) { id }
+    }`,
+    { e: pattern },
+  );
+  return { staffIds: result.staffMembers.map((row) => row.id), accountIds: result.userAccounts.map((row) => row.id) };
+}
+
 export async function loadStaffMember(id: string): Promise<StaffMember | null> {
   const result = await dbRead<{ staffMember: StaffRow | null }>(`query($id: UUID!) { staffMember(id: $id) { ${STAFF_FIELDS} } }`, { id });
   return result.staffMember && result.staffMember.status !== DELETED_STATUS ? toStaff(result.staffMember) : null;

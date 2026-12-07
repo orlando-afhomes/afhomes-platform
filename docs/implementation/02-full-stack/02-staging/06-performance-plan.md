@@ -218,3 +218,37 @@ After M1–M2 targeted reads, review the remaining slow queries' plans on stagin
 2. M1.1 → M1.2 → M1.4 → M1.3 → M1.5 → M1.6, each measured.
 3. M2.1 → M2.2 → M2.3 → M2.4 → M2.5.
 4. M3 final verification.
+
+## 10. Status after the second build pass (2026-12-07, uncommitted)
+
+Built and tested locally on the disposable emulators; **not committed, deployed or measured on staging**.
+
+| Item | State | Notes |
+|---|---|---|
+| M1.1 login in parallel | Shipped (`3699b82`) | |
+| M1.2 one-read sign-in | Shipped (`3699b82`) | |
+| M1.3 indexed seller-email check | **Built, not shipped** | New `Member.normalizedEmail` column + `@index`, written by every member save through `memberColumns`; `hasSellerProfileEmail` is one indexed lookup. **Rollout order: migrate, deploy, then run `npm run db:reconcile:member-email:staging -- --apply --confirm=afhomes-staging`** (until the backfill runs, an old member with an email only in `details` is not seen as a duplicate). Staging has 0 members today. |
+| M1.4 AA reads by month | Shipped (`3699b82`) | Uses `contains`; `month` columns exist on `AccreditationNumber` and `IssuedNumberReservation` and could replace it (see 11). |
+| M1.5 photo after the page opens | **Built** | Seller page opens at once; photo uploads in the background with a loading notice, success, or failure with Retry (`background-photo-upload.ts`). Photo upload no longer wipes the cache unless it is the operator's own member record. |
+| M1.6 page switch | **Investigated, not resolved** | Vercel CLI logs carry no durations or cold-start flags. Evidence: a first-visit seller URL costs 0.25–0.4 s warm and 1–2.2 s under load or cold; the page is the same 22–27 KB shell for every id. Fewer parallel requests on arrival (M2.3) is the lever that is in our hands; confirm cold starts in the Vercel dashboard (Observability) before any hosting change. |
+| M2.1 staff | **Built** | `uniqueEmail` is one case-insensitive, LIKE-escaped lookup (staff + accounts), also used by account create/edit. Staff create starts the Firebase login in parallel and deletes it on any later failure. Staff create/edit/photo wipe the cache only for the operator's own staff record or account link. |
+| M2.2 customer drafts | **Built (server)** | Office roles read only the members a draft names; attribution reads only the named sellers' accreditations. Sellers and managers keep the full scope read. Browser refresh after a draft save is unchanged (active queries only). |
+| M2.3 lists / detail page | **Partly done** | Seller detail page loads products (Profile tab) and accounts (History tab) only when that tab opens. **Not done:** Sales Network list paging, contracts/sales/payments table paging, the seller page's whole member list (needs a context endpoint: ancestors, descendants, history names), dashboard overview call count. |
+| M2.4 Customers SQL list | Switch **off** on staging | Re-enable only after fixtures + reconcile + parity on staging. |
+| M2.5 indexes | **Analysis only** | See 11. No index added beyond `Member(normalizedEmail)` and the Customer columns already migrated. |
+| M3 verification | **Blocked** | Needs staging fixtures (Dos earlier approved PERF fixtures, then asked for staging to hold only the Super Admin, so this needs a fresh decision) and Dos typing the starting password for every new-login seller save. Local safety tests pass (below). |
+
+**Local checks:** `npx tsc --noEmit`, `npm run lint` (with architecture check), `npm run build` pass; `npm run test:emulators` 215 of 215 (run twice on one database). A plain `npx vitest run` runs the emulator suites in parallel against one shared database and fails 10 of them; this is how the project's runner differs (`--no-file-parallelism`), not a regression.
+
+**Safety tests now in the suite:** duplicate seller email by column, case and backfill repair; seller login cleanup on every failure path; AA numbers unique under concurrent saves; staff/seller/photo cache-wipe rules (kept for others' records, removed for the operator's own); staff email duplicates case-insensitive with `_` not a wildcard.
+
+## 11. Index review (M2.5, no data on staging yet)
+
+Review the plans on staging only after fixtures exist. Candidates, in order of expected value:
+
+1. `Member(normalizedEmail)` — added with M1.3 (equality lookup).
+2. `Customer(createdOn desc, listRank desc, id)` — the default Customers sort; add only if the SQL list is kept and the plan shows a sort step on a few thousand rows.
+3. AA allocation: switch the two tables that have a `month` column to `month = $yymm` (exact, indexable); `Member.aaNumber` has no month column and keeps `contains`.
+4. Name search on lists uses `contains`/ILIKE and cannot use a btree index; a trigram index is the usual answer if search on 10k+ rows is slow (needs approval and the `pg_trgm` extension).
+
+Every index is a staging migration (separate approval), then plan check, then production only after rehearsal.

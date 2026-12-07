@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
+import { uploadPhotoInBackground } from "@/panels/admin/components/background-photo-upload";
 import { useVipProducts } from "@/data/business-queries";
 import { useReferenceOptions } from "@/data/settings-queries";
 import { defaultProductCode, tierOptions } from "@/modules/vip/tier-options";
@@ -422,27 +423,21 @@ export function AccreditedSellerDialog({
     setSubmitting(true);
     try {
       const result = await createSeller.mutateAsync(payload);
-      let photoWarning = "";
-      if (profilePhotoFile) {
-        try {
-          await uploadMemberAvatar.mutateAsync({ id: result.memberId, file: profilePhotoFile });
-        } catch {
-          photoWarning = " Profile photo upload failed; set it from Edit Member.";
-        }
-      }
       // Doc 01 amendment 2026-12-06: the starting password goes to Firebase only; the seller changes it at first sign-in.
       const signInEmail = payload.sellerIdentity === "new" ? " Give the seller the starting password; they must change it at first sign-in." : "";
       setConfirmCreate(false);
       onClose();
       // Navigate by official AA number so the detail URL shows the seller ID.
       onCreated?.(result.aaNumber ?? result.memberId);
+      // The photo uploads after the seller page is open; a failure is shown with Retry and never undoes the saved seller.
+      if (profilePhotoFile) void uploadPhotoInBackground(() => uploadMemberAvatar.mutateAsync({ id: result.memberId, file: profilePhotoFile })).catch(() => undefined);
       toast.success(
         payload.accreditationStatus === "accredited" ? "Seller successfully created and accredited" : "Seller created with Pending accreditation",
         {
           description:
             payload.accreditationStatus === "accredited"
-              ? `Issued ${result.aaNumber}, valid until ${result.expiryDate}.${signInEmail}${photoWarning}`
-              : `Reserved ${result.aaNumber}; accreditation stays Pending.${signInEmail}${photoWarning}`,
+              ? `Issued ${result.aaNumber}, valid until ${result.expiryDate}.${signInEmail}`
+              : `Reserved ${result.aaNumber}; accreditation stays Pending.${signInEmail}`,
         },
       );
     } catch (err) {

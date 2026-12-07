@@ -96,6 +96,22 @@ describe.skipIf(!up)("organization services (emulators)", () => {
     expect(modules.has("experiences")).toBe(true);
   }, 60_000);
 
+  it("checks staff and account email duplicates case-insensitively with a targeted lookup", async () => {
+    const staffEmail = `F1_Email_${suffix}@Afhomes.Local`;
+    const base = { position: "Tester", departmentId: departmentId!, departmentRoleId: roleId! };
+    const first = await org.createStaff(superAdmin, { ...base, displayName: "Email Case Employee", email: staffEmail });
+    try {
+      // Another case of the same address is a duplicate; an underscore in the address is not a wildcard.
+      await expect(org.createStaff(superAdmin, { ...base, displayName: "Duplicate Case", email: staffEmail.toLowerCase() })).rejects.toMatchObject({ status: 409, code: "staff_email_exists" });
+      const lookalike = await org.createStaff(superAdmin, { ...base, displayName: "Lookalike Employee", email: `F1xEmail_${suffix}@afhomes.local` });
+      await db.dbWrite("mutation($id: UUID!) { staffMember_delete(id: $id) }", { id: lookalike.id });
+      // An account email in another case is a duplicate too.
+      await expect(org.createStaff(superAdmin, { ...base, displayName: "Duplicate Account", email: account("dev-admin").email.toUpperCase() })).rejects.toMatchObject({ status: 409 });
+    } finally {
+      await db.dbWrite("mutation($id: UUID!) { staffMember_delete(id: $id) }", { id: first.id }).catch(() => undefined);
+    }
+  });
+
   it("rejects a staff ID number that is invalid for its selected type", async () => {
     expect(departmentId).toBeTruthy();
     expect(roleId).toBeTruthy();

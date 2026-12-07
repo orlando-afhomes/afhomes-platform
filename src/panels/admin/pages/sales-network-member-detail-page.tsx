@@ -68,8 +68,10 @@ export function SalesNetworkMemberDetailPage() {
   const { identity } = useDevIdentity();
   const access = useAccessSnapshot();
   const granted = access.modules;
-  const productsQuery = useProducts();
-  const accountsQuery = useAccounts();
+  const [tab, setTab] = useState<string>("overview");
+  // The product names (VIP card level, Profile tab) and the account names (History tab) are read only when that tab is opened.
+  const productsQuery = useProducts({ enabled: tab === "profile" });
+  const accountsQuery = useAccounts({ enabled: tab === "history" });
   const memberQuery = useSalesNetworkMemberByKey(id);
   const membersQuery = useMembers();
   const accreditationsQuery = useMemberAccreditations(memberQuery.data?.id ?? "");
@@ -112,7 +114,6 @@ export function SalesNetworkMemberDetailPage() {
   // The downline is fully expanded by default; the user can collapse branches.
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const [historyKey, setHistoryKey] = useState<string | null>(null);
-  const [tab, setTab] = useState<string>("overview");
   const tabPrefix = useId();
   const historyDetail = historyKey ? (member?.parentHistory ?? []).find((item) => `${item.changedAt}-${item.operation}-${item.actorId}` === historyKey) ?? null : null;
   const expandedKeys = useMemo(() => collectKeys(downlineTree).filter((key) => !collapsed.includes(key)), [downlineTree, collapsed]);

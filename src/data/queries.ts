@@ -92,11 +92,12 @@ export function useCustomersPage(query: CustomerPageQuery, { enabled = true } = 
   });
 }
 
-export function useProducts() {
+export function useProducts(options: { enabled?: boolean } = {}) {
   const repositories = useRepositories();
   return useQuery({
     queryKey: ["products"],
     queryFn: ({ signal }) => repositories.products.list({ signal }),
+    enabled: options.enabled ?? true,
   });
 }
 
@@ -118,12 +119,13 @@ export function useStaff() {
   });
 }
 
-export function useAccounts() {
+export function useAccounts(options: { enabled?: boolean } = {}) {
   const repositories = useRepositories();
   const { identity } = useDevIdentity();
   return useQuery({
     queryKey: ["accounts", identity.id],
     queryFn: ({ signal }) => repositories.accounts.list({ signal }),
+    enabled: options.enabled ?? true,
   });
 }
 
@@ -315,7 +317,8 @@ export function useCreateStaff() {
   const queryClient = useQueryClient();
   const { identity } = useDevIdentity();
   return useMutation({
-    meta: { affectsAccess: true },
+    // A new staff record changes the operator's own access only when it links the operator's own account.
+    meta: { affectsAccess: (input: { accountId?: string | null }) => input.accountId === identity.id },
     mutationFn: (input: {
       displayName: string;
       position: string;
@@ -355,7 +358,8 @@ export function useUpdateStaff() {
   const queryClient = useQueryClient();
   const { identity } = useDevIdentity();
   return useMutation({
-    meta: { affectsAccess: true },
+    // Editing someone else's staff record leaves the operator's authority as it was; the operator's own record, or linking the operator's own account, does not.
+    meta: { affectsAccess: (variables: { id: string; accountId?: string | null }) => variables.id === identity.staffId || variables.accountId === identity.id },
     mutationFn: ({ id, ...body }: {
       id: string;
       displayName?: string;
@@ -395,7 +399,8 @@ export function useUploadStaffAvatar() {
   const queryClient = useQueryClient();
   const { identity } = useDevIdentity();
   return useMutation({
-    meta: { affectsAccess: true },
+    // A photo changes nobody's access; the operator's own record is re-read like an access change.
+    meta: { affectsAccess: (variables: { id: string; file: File }) => variables.id === identity.staffId },
     mutationFn: ({ id, file }: { id: string; file: File }) => repositories.staff.uploadAvatar(id, file),
     onSuccess: () => invalidateOrganization(queryClient, identity.id),
   });
@@ -638,7 +643,8 @@ export function useUploadSalesNetworkMemberAvatar() {
   const queryClient = useQueryClient();
   const { identity } = useDevIdentity();
   return useMutation({
-    meta: { affectsAccess: true },
+    // A photo changes nobody's access; only the operator's own member record is re-read like an access change.
+    meta: { affectsAccess: (variables: { id: string; file: File }) => variables.id === identity.memberId },
     mutationFn: ({ id, file }: { id: string; file: File }) => repositories.members.uploadAvatar(id, file),
     onSuccess: () => {
       invalidateAudit(queryClient);

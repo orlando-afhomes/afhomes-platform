@@ -43,6 +43,11 @@ export function toMember(row: MemberRow): MemberRecord {
 }
 
 /** Splits a member into its indexed columns and the jsonb `details` (seller profile and fixtures). */
+/** The lowercased seller-profile email, or null when the member has none. */
+export function normalizedSellerEmail(member: Pick<OrgMember, "sellerProfile">): string | null {
+  return member.sellerProfile?.email?.trim().toLowerCase() || null;
+}
+
 export function memberColumns(member: OrgMember) {
   const { id: _id, displayName, designation, branchId, parentId, status, teamName, referralCode, aaNumber, parentHistory, accountId: _account, departmentId: _department, ...details } = member;
   void _id; void _account; void _department;
@@ -57,6 +62,7 @@ export function memberColumns(member: OrgMember) {
       referralCode: referralCode ?? undefined,
       aaNumber: aaNumber ?? undefined,
       parentHistory: parentHistory ?? undefined,
+      normalizedEmail: normalizedSellerEmail(member),
     },
     details,
   };
@@ -83,10 +89,11 @@ export async function hasMemberLinkedToAccount(accountId: string): Promise<boole
 }
 
 export async function hasSellerProfileEmail(normalizedEmail: string): Promise<boolean> {
-  const members = await listAll<{ details: { sellerProfile?: Pick<SellerProfile, "email"> | null } | null }>("members", "details", {
-    where: '{ status: { ne: "deleted" } }',
-  });
-  return members.some(({ details }) => details?.sellerProfile?.email.toLowerCase() === normalizedEmail);
+  const { members } = await dbRead<{ members: Array<{ id: string }> }>(
+    `query($email: String!) { members(where: { status: { ne: "deleted" }, normalizedEmail: { eq: $email } }, limit: 1) { id } }`,
+    { email: normalizedEmail },
+  );
+  return members.length > 0;
 }
 
 export async function hasMemberReferralCode(code: string): Promise<boolean> {

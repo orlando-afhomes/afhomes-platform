@@ -31,16 +31,25 @@ export function requireAnyModule(actor: Actor, moduleIds: readonly AdminModuleId
 type MemberRow = { id: string; displayName: string; designation: string; branchId: string; status: string; parent: { id: string } | null };
 
 // Fields record scope needs. The rest of OrgMember is not read from the database yet.
+const SCOPE_FIELDS = "id displayName designation branchId status parent { id }";
+const toScopeMember = (row: MemberRow) => ({
+  id: row.id,
+  displayName: row.displayName,
+  designation: row.designation,
+  branchId: row.branchId,
+  status: row.status,
+  parentId: row.parent?.id ?? null,
+}) as unknown as OrgMember;
+
 export async function loadScopeMembers(): Promise<OrgMember[]> {
-  const rows = await listAll<MemberRow>("members", "id displayName designation branchId status parent { id }");
-  return rows.map((row) => ({
-    id: row.id,
-    displayName: row.displayName,
-    designation: row.designation,
-    branchId: row.branchId,
-    status: row.status,
-    parentId: row.parent?.id ?? null,
-  })) as unknown as OrgMember[];
+  return (await listAll<MemberRow>("members", SCOPE_FIELDS)).map(toScopeMember);
+}
+
+/** Only the named members, for office roles that see everyone and need nothing but the records a request names. */
+export async function loadScopeMembersByIds(ids: readonly string[]): Promise<OrgMember[]> {
+  if (ids.length === 0) return [];
+  const rows = await listAll<MemberRow>("members", SCOPE_FIELDS, { where: "{ id: { in: $ids } }", variableDefinitions: "$ids: [UUID!]!", variables: { ids: [...ids] } });
+  return rows.map(toScopeMember);
 }
 
 /** Members the actor may see: everyone for office roles, the downline for IST, themselves for OST. */

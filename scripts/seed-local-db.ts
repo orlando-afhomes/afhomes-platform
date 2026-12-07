@@ -19,6 +19,7 @@ import { DELEGABLE_MODULES } from "@/modules/identity/permissions";
 import { seedOutlets, seedReferenceEntries } from "@/modules/settings/lists";
 import { normalizePhilippineMobile } from "@/shared/utils/input-sanitizers";
 import { customerCreatedOn, customerListRank } from "@/modules/customers/rules";
+import { normalizedSellerEmail } from "@/server/repositories/sales-network";
 import { seedTierLevels } from "@/modules/vip/tier-levels";
 import { DEFAULT_IGP_GRANT_TIER_RULES, seedIgpCatalog } from "@/modules/igp/types";
 import { addYearsToDate, manilaToday } from "@/shared/lib/dates";
@@ -269,6 +270,7 @@ while (pending.length) {
       referralCode: picked.referralCode ?? undefined,
       aaNumber: picked.aaNumber ?? undefined,
       parentHistory: picked.parentHistory ?? undefined,
+      normalizedEmail: normalizedSellerEmail(member as never) ?? undefined,
       details: rest,
     }));
     memberIds.set(member.id, id!);

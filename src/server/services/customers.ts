@@ -15,7 +15,7 @@ import { hasOperationPermission } from "@/modules/identity/permissions";
 import { BROAD_ROLES, activeIdentityRoles, canSeeContractRecord, getVisibleCustomerIds, getVisibleMemberIds } from "@/modules/identity/record-scope";
 import { isSellableProduct } from "@/modules/vip/tier-options";
 import type { Actor } from "@/server/auth/actor";
-import { loadScopeMembers, requireModule, requireOperation } from "@/server/auth/authorize";
+import { loadScopeMembers, loadScopeMembersByIds, requireModule, requireOperation } from "@/server/auth/authorize";
 import { listAll, uniqueViolation } from "@/server/db";
 import {
   customerColumns,
@@ -30,7 +30,7 @@ import {
   loadCustomersWhere,
 } from "@/server/repositories/records";
 import { loadPaymentSchemes, loadProducts } from "@/server/repositories/catalog";
-import { loadAccreditations } from "@/server/repositories/sales-network";
+import { loadAccreditationsByMember } from "@/server/repositories/sales-network";
 import { type IdentityHolder, attachCustomerIdentityImage, customerIdentityFileOf, deleteCustomerIdentityFile, downloadCustomerIdentityImage } from "@/server/storage";
 import { manilaDateOf } from "@/shared/lib/dates";
 import { conflict, invalid, newId, notFound, nowIso, today, transact } from "@/server/services/common";
@@ -184,7 +184,9 @@ async function assertAttribution(actor: Actor, members: OrgMember[], input: Cust
     if (id && (!visibleIds.has(id) || !members.some((member) => member.id === id))) unavailable[field] = "Choose a seller available to your account.";
   }
   if (Object.keys(unavailable).length > 0) failValidation(unavailable);
-  const errors = customerAttributionErrors(input, pendingAttributionMemberIds(await loadAccreditations()));
+  const named = [...new Set([input.recommenderMemberId, input.referrerMemberId].filter((id): id is string => Boolean(id)))];
+  const accreditations = (await Promise.all(named.map((id) => loadAccreditationsByMember(id, { includeNumberHistory: false })))).flat();
+  const errors = customerAttributionErrors(input, pendingAttributionMemberIds(accreditations));
   if (Object.keys(errors).length > 0) failValidation(errors as Record<string, string>);
 }
 
@@ -206,9 +208,16 @@ function assignClosingSeller(members: OrgMember[], customer: Customer, input: Cu
   }
 }
 
+/** Office roles see every member, so a draft read only the members it names; sellers and managers still read the network for their scope. */
+async function membersForDraft(actor: Actor, input: CustomerDraftInput, ...alsoNamed: Array<string | null | undefined>): Promise<OrgMember[]> {
+  if (!isBroad(actor)) return loadScopeMembers();
+  const ids = [input.recommenderMemberId, input.referrerMemberId, input.ownerMemberId, actor.identity.memberId, ...alsoNamed].filter((id): id is string => Boolean(id));
+  return loadScopeMembersByIds([...new Set(ids)]);
+}
+
 export async function createCustomerDraft(actor: Actor, input: CustomerDraftInput): Promise<Customer> {
   requireOperation(actor, "customers.draft");
-  const members = await loadScopeMembers();
+  const members = await membersForDraft(actor, input);
   const [products, schemes] = await Promise.all([loadProducts(), loadPaymentSchemes()]);
   await assertAttribution(actor, members, input);
   assertReferences(members, input, products, schemes);
@@ -246,7 +255,7 @@ export async function updateCustomerDraft(actor: Actor, id: string, input: Custo
   const customer = await ownRecord(actor, id);
   const editable = customer.status === "draft" || (customer.status === "sent_back" && canManage(actor));
   if (!editable) throw conflict("not_editable", "Only draft customers can be updated.");
-  const members = await loadScopeMembers();
+  const members = await membersForDraft(actor, input, customer.ownerMemberId);
   const [products, schemes] = await Promise.all([loadProducts(), loadPaymentSchemes()]);
   await assertAttribution(actor, members, input);
   assertReferences(members, input, products, schemes);

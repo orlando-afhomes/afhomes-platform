@@ -5188,6 +5188,15 @@ extend type Member {
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "Member.id", purpose: QUERY_COUNT)
   """
+  ✨ Count the number of rows in the `Member` table where the `normalizedEmail` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  normalizedEmail_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "Member.normalizedEmail", purpose: QUERY_COUNT)
+  """
   ✨ Count the number of rows in the `Member` table where the `parentHistory` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
   """
   parentHistory_count(

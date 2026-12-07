@@ -11773,6 +11773,14 @@ input Member_Data {
   """
   displayName_expr: String_Expr @fdc_forbiddenInVariables
   """
+  ✨ Generated from Field `Member`.`normalizedEmail` of type `String`
+  """
+  normalizedEmail: String
+  """
+  ✨ `_expr` server value variant of `normalizedEmail` (✨ Generated from Field `Member`.`normalizedEmail` of type `String`)
+  """
+  normalizedEmail_expr: String_Expr @fdc_forbiddenInVariables
+  """
   ✨ Generated from Field `Member`.`parentHistory` of type `Any`
   """
   parentHistory: Any
@@ -11950,6 +11958,10 @@ input Member_Filter {
   """
   displayName: String_Filter
   """
+  ✨ Generated from Field `Member`.`normalizedEmail` of type `String`
+  """
+  normalizedEmail: String_Filter
+  """
   ✨ Generated from Field `Member`.`parentHistory` of type `Any`
   """
   parentHistory: Any_Filter
@@ -12116,6 +12128,10 @@ input Member_Having {
   """
   id_count: Int_Filter
   """
+  ✨ Generated from Field `Member`.`normalizedEmail_count` of type `Int!`
+  """
+  normalizedEmail_count: Int_Filter
+  """
   ✨ Generated from Field `Member`.`parentHistory_count` of type `Int!`
   """
   parentHistory_count: Int_Filter
@@ -12259,6 +12275,10 @@ input Member_Order {
   """
   displayName: OrderDirection
   """
+  ✨ Generated from Field `Member`.`normalizedEmail` of type `String`
+  """
+  normalizedEmail: OrderDirection
+  """
   ✨ Generated from Field `Member`.`parentHistory` of type `Any`
   """
   parentHistory: OrderDirection
@@ -12314,6 +12334,10 @@ input Member_Order {
   ✨ Generated from Field `Member`.`id_count` of type `Int!`
   """
   id_count: OrderDirection
+  """
+  ✨ Generated from Field `Member`.`normalizedEmail_count` of type `Int!`
+  """
+  normalizedEmail_count: OrderDirection
   """
   ✨ Generated from Field `Member`.`parentHistory_count` of type `Int!`
   """

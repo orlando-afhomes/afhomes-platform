@@ -7,16 +7,22 @@ import { IdentityContext } from "@/shared/providers/identity-provider";
 import { QueryProvider } from "@/shared/providers/query-provider";
 
 const fake = vi.hoisted(() => ({
+  staff: {
+    create: vi.fn(async () => ({ id: "staff-9" })),
+    update: vi.fn(async () => ({ id: "staff-9" })),
+    uploadAvatar: vi.fn(async () => undefined),
+  },
   members: {
     createAccreditedSeller: vi.fn(async () => ({ memberId: "member-9", accountId: "account-9", accreditationId: "acc-9", aaNumber: "AAI26120099", expiryDate: "2027-12-07" })),
     getByAaNumber: vi.fn(async () => ({ id: "member-9", displayName: "New Seller" })),
     getById: vi.fn(async () => null),
+    uploadAvatar: vi.fn(async () => undefined),
   },
   accreditations: { listByMember: vi.fn(async () => [{ id: "acc-9" }]) },
 }));
 vi.mock("@/data/http/repositories", () => ({ createHttpRepositories: () => fake }));
 
-const { useCreateAccreditedSeller } = await import("./queries");
+const { useCreateAccreditedSeller, useUploadSalesNetworkMemberAvatar, useCreateStaff, useUpdateStaff, useUploadStaffAvatar } = await import("./queries");
 
 afterEach(() => {
   cleanup();
@@ -24,6 +30,18 @@ afterEach(() => {
 });
 
 const identity = (roles: DevIdentity["roles"]): DevIdentity => ({ id: "account-1", displayName: "Operator", roles, roleAssignments: roles.map((role) => ({ role, status: "active" as const })), memberId: null, branchId: null, status: "active" });
+
+function setupUpload(operator: DevIdentity) {
+  const value = { identity: operator, identities: [operator], setIdentityId: vi.fn(), status: "signed-in" as const, signIn: vi.fn(), signOut: vi.fn(), reload: vi.fn(async () => undefined) };
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryProvider>
+      <IdentityContext.Provider value={value}>{children}</IdentityContext.Provider>
+    </QueryProvider>
+  );
+  const { result } = renderHook(() => ({ client: useQueryClient(), upload: useUploadSalesNetworkMemberAvatar() }), { wrapper });
+  result.current.client.setQueryData(["members", operator.id], ["private"]);
+  return result;
+}
 
 function setup(operator: DevIdentity) {
   const value = { identity: operator, identities: [operator], setIdentityId: vi.fn(), status: "signed-in" as const, signIn: vi.fn(), signOut: vi.fn(), reload: vi.fn(async () => undefined) };
@@ -71,5 +89,61 @@ describe("creating an accredited seller", () => {
     const result = setup(identity(["svd"]));
     await act(() => result.current.create.mutateAsync({ sellerIdentity: "new" } as never));
     expect(result.current.client.getQueryData(["members", "account-1"])).toBeUndefined();
+  });
+});
+
+describe("uploading a seller photo", () => {
+  const file = new File(["x"], "photo.png", { type: "image/png" });
+
+  it("keeps the operator's cached data when the photo belongs to another member", async () => {
+    const result = setupUpload({ ...identity(["admin"]), memberId: "member-1" });
+    await act(() => result.current.upload.mutateAsync({ id: "member-9", file }));
+    expect(result.current.client.getQueryData(["members", "account-1"])).toEqual(["private"]);
+    expect(fake.members.uploadAvatar).toHaveBeenCalledWith("member-9", file);
+  });
+
+  it("removes protected cached data when the photo belongs to the operator's own member record", async () => {
+    const result = setupUpload({ ...identity(["admin"]), memberId: "member-1" });
+    await act(() => result.current.upload.mutateAsync({ id: "member-1", file }));
+    expect(result.current.client.getQueryData(["members", "account-1"])).toBeUndefined();
+  });
+});
+
+describe("staff changes and the operator's own access", () => {
+  function setupStaff(operator: DevIdentity) {
+    const value = { identity: operator, identities: [operator], setIdentityId: vi.fn(), status: "signed-in" as const, signIn: vi.fn(), signOut: vi.fn(), reload: vi.fn(async () => undefined) };
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryProvider>
+        <IdentityContext.Provider value={value}>{children}</IdentityContext.Provider>
+      </QueryProvider>
+    );
+    const { result } = renderHook(() => ({ client: useQueryClient(), create: useCreateStaff(), update: useUpdateStaff(), avatar: useUploadStaffAvatar() }), { wrapper });
+    result.current.client.setQueryData(["members", operator.id], ["private"]);
+    return result;
+  }
+  const operator: DevIdentity = { ...identity(["admin"]), staffId: "staff-1" };
+  const kept = (result: ReturnType<typeof setupStaff>) => result.current.client.getQueryData(["members", "account-1"]);
+  const newStaff = { displayName: "New Staff", position: "Tester", email: "new.staff@example.com" };
+
+  it("keeps cached data when staff are created or edited without touching the operator's own record", async () => {
+    const result = setupStaff(operator);
+    await act(() => result.current.create.mutateAsync({ ...newStaff, provisionPendingAccount: true }));
+    await act(() => result.current.update.mutateAsync({ id: "staff-9", position: "Lead" }));
+    await act(() => result.current.avatar.mutateAsync({ id: "staff-9", file: new File(["x"], "p.png") }));
+    expect(kept(result)).toEqual(["private"]);
+  });
+
+  it("removes protected cached data when the operator's own staff record, or own account link, changes", async () => {
+    for (const run of [
+      (r: ReturnType<typeof setupStaff>) => r.current.create.mutateAsync({ ...newStaff, accountId: "account-1" }),
+      (r: ReturnType<typeof setupStaff>) => r.current.update.mutateAsync({ id: "staff-1", position: "Lead" }),
+      (r: ReturnType<typeof setupStaff>) => r.current.update.mutateAsync({ id: "staff-9", accountId: "account-1" }),
+      (r: ReturnType<typeof setupStaff>) => r.current.avatar.mutateAsync({ id: "staff-1", file: new File(["x"], "p.png") }),
+    ]) {
+      const result = setupStaff(operator);
+      await act(async () => { await run(result); });
+      expect(kept(result)).toBeUndefined();
+      cleanup();
+    }
   });
 });

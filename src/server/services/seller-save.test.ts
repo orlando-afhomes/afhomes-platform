@@ -86,6 +86,22 @@ describe("seller save", () => {
     expect(options.variables.account.firebaseUid).toBe("new-user");
   });
 
+  it("rejects a seller email already on a member through the indexed email column, and cleans up the login", async () => {
+    let lookup = "";
+    read.mockImplementation(async (query: string, options?: { variables?: Record<string, unknown> }) => {
+      if (query.includes("normalizedEmail: { eq:")) {
+        lookup = String(options?.variables?.email);
+        return { data: { members: [{ id: "existing-member" }] } };
+      }
+      return readList(query);
+    });
+    await expect(save()).rejects.toMatchObject({ status: 409, code: "seller_email_exists" });
+    expect(lookup).toBe("seller@example.test");
+    expect(read.mock.calls.some(([query]) => /members\(orderBy[^)]*\)\s*\{[^}]*details/.test(query))).toBe(false); // no whole-table member read
+    expect(firebase.deleteUser.mock.calls).toEqual([["new-user"]]);
+    expect(write).not.toHaveBeenCalled();
+  });
+
   it("reports a Firebase email conflict without deleting that existing login", async () => {
     firebase.createUser.mockRejectedValue(Object.assign(new Error("duplicate"), { code: "auth/email-already-exists" }));
     await expect(save()).rejects.toMatchObject({ status: 409, code: "account_email_exists" });
@@ -146,17 +162,8 @@ it("loads one sponsor and its accreditation for an office seller save", async ()
   expect(queries.some((query) => query.includes("members(") && query.includes("displayName"))).toBe(false);
 });
 
-it("still detects a historical seller profile email without a matching account", async () => {
-  read.mockImplementation(async (query: string) => {
-    if (query.includes("members(") && query.includes("details")) {
-      return { data: { members: [{ status: "active", details: { sellerProfile: { email: input.email.toUpperCase() } }, userAccounts_on_member: [] }] } };
-    }
-    return readList(query);
-  });
-  await expect(commitAccreditedSeller(actor, input)).rejects.toMatchObject({ code: "seller_email_exists" });
-  expect(firebase.deleteUser.mock.calls).toEqual([["new-user"]]);
-  expect(write).not.toHaveBeenCalled();
-});
+// A historical seller (profile email, no matching account) is found through Member.normalizedEmail once npm run db:reconcile:member-email
+// has filled the column; the emulator test in sales-network.test.ts proves that repair. Run it on every environment before this release.
 
 it("rejects a missing sponsor and removes the provisional login", async () => {
   await expect(commitAccreditedSeller(actor, { ...input, mode: "OST", designation: "OST", parentId: "missing" })).rejects

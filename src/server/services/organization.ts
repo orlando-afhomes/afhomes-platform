@@ -37,6 +37,7 @@ import {
   loadDepartment,
   loadDepartmentRole,
   loadDepartmentRoles,
+  findIdsByEmail,
   loadDepartments,
   loadStaff,
   loadStaffForAccount,
@@ -180,10 +181,9 @@ function assertAccountEditable(actor: Actor, account: Account): void {
 }
 
 async function uniqueEmail(email: string, exceptStaffId: string | null, exceptAccountId: string | null): Promise<void> {
-  const lowered = email.toLowerCase();
-  const [staff, accounts] = await Promise.all([loadStaff(), loadAccounts()]);
-  if (staff.some((member) => member.id !== exceptStaffId && member.email.toLowerCase() === lowered)) throw conflict("staff_email_exists", "An employee with this email already exists.");
-  if (accounts.some((account) => account.id !== exceptAccountId && account.email.toLowerCase() === lowered)) throw conflict("account_email_exists", "An account with this email already exists.");
+  const { staffIds, accountIds } = await findIdsByEmail(email);
+  if (staffIds.some((id) => id !== exceptStaffId)) throw conflict("staff_email_exists", "An employee with this email already exists.");
+  if (accountIds.some((id) => id !== exceptAccountId)) throw conflict("account_email_exists", "An account with this email already exists.");
 }
 
 async function createFirebaseUser(email: string, displayName: string, password?: string): Promise<string | undefined> {
@@ -591,6 +591,9 @@ export async function createStaff(
     for (const role of systemRoleIds) assertCanAssignSystemRole(actor, role);
   }
   if (input.provisionPendingAccount && input.accountId) throw invalid("A staff record cannot link an existing account and provision a new one.");
+  // Observe a rejection immediately; a login that finishes after a later failure is deleted below.
+  const firebaseLogin = input.provisionPendingAccount ? Promise.allSettled([createFirebaseUser(email, displayName, input.initialPassword)]) : undefined;
+  try {
   const existingAccount = input.accountId ? await loadAccount(input.accountId) : null;
   if (input.accountId && !existingAccount) throw invalid("The linked account does not exist.");
   if (existingAccount && isActiveSuperAdmin(existingAccount) && !isSuperAdmin(actor)) throw new ApiError(403, "forbidden", PROTECTED_STAFF_ERROR);
@@ -606,10 +609,12 @@ export async function createStaff(
   const profile = { ...profileData(input), avatarUrl: input.avatarUrl ?? null };
   validateGovernmentIdProfile(profile);
   const staffData = { id: staffId, displayName, position, departmentId: departmentId ?? undefined, departmentRoleId: input.departmentRoleId ?? undefined, status: "active", email, profile };
-  const firebaseUid = input.provisionPendingAccount ? await createFirebaseUser(email, displayName, input.initialPassword) : undefined;
+  const login = (await firebaseLogin)?.[0];
+  if (login?.status === "rejected") throw login.reason;
+  const firebaseUid = login?.value;
   const accountId = input.provisionPendingAccount ? newId() : (input.accountId ?? null);
   const audit = { action: AUDIT_ACTIONS.STAFF_CREATED, entityType: "staff", entityId: staffId, details: { module: "organization", newValue: systemRoleIds.length > 0 ? `active; system roles [${[...systemRoleIds].sort().join(",")}]` : "active", ...(accountId ? { accountId } : {}) } };
-  try {
+  {
     if (input.provisionPendingAccount && accountId) {
       await transact(actor, {
         variableDefinitions: ["$staff: StaffMember_Data!", "$account: UserAccount_Data!", ...(systemRoleIds.length > 0 ? ["$roles: [RoleAssignment_Data!]!"] : [])].join(", "),
@@ -631,11 +636,13 @@ export async function createStaff(
     } else {
       await transact(actor, { variableDefinitions: "$staff: StaffMember_Data!", fields: "staff: staffMember_insert(data: $staff)", variables: { staff: staffData }, audit: [audit] });
     }
-  } catch (error) {
-    if (firebaseUid) await getAuth(getAdminApp()).deleteUser(firebaseUid).catch(() => undefined);
-    throw error;
   }
   return { id: staffId, displayName, position, departmentId, departmentRoleId: input.departmentRoleId ?? null, status: "active", email, createdAt: manilaToday(), accountId, ...profile } as StaffMember;
+  } catch (error) {
+    const created = (await firebaseLogin)?.[0];
+    if (created?.status === "fulfilled" && created.value) await getAuth(getAdminApp()).deleteUser(created.value).catch(() => undefined);
+    throw error;
+  }
 }
 
 export async function updateStaff(

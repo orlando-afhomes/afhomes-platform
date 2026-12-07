@@ -2,9 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { BadgeCheck, RotateCcw, Wallet } from "lucide-react";
-import { useOperation, usePayments } from "@/data/business-queries";
+import { useOperation, usePeriodPayments, useReceiptsSummary } from "@/data/business-queries";
 import type { PaymentView } from "@/data/contracts/payment-repository";
-import { adjustmentTotalCentavos, paymentCountedDate, periodCollections } from "@/modules/finance/rules";
+import { adjustmentTotalCentavos, paymentCountedDate } from "@/modules/finance/rules";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
 import { formatDate } from "@/shared/lib/format-date";
 import { humanize } from "@/shared/lib/humanize";
@@ -32,21 +32,20 @@ const collectionColumns = (from: string, to: string): ReportColumn<PaymentView>[
  * the first open month (doc 07). Only roles with `finance.reports.view` may see these figures (`allowed`).
  */
 export function useCollectionsFigures(range: { from: string; to: string }) {
-  const payments = usePayments();
   const allowed = useOperation("finance.reports.view");
-  const paymentList = useMemo(() => payments.data ?? [], [payments.data]);
-  const { gross: collected, adjusted } = periodCollections(paymentList, range.from, range.to);
-  return { payments, paymentList, allowed, collected, adjusted, net: collected - adjusted };
+  // IR-4B0E: the server adds up the period; the report's rows below are only the period's payments.
+  const payments = useReceiptsSummary(range, { enabled: allowed && range.from <= range.to });
+  const collected = payments.data?.verified ?? 0;
+  const adjusted = payments.data?.adjusted ?? 0;
+  return { payments, allowed, collected, adjusted, net: collected - adjusted };
 }
 
 /** Collections report body without page chrome, for the Reports area tab. Needs `finance.reports.view`. */
 export function CollectionsReportPanel() {
   const range = useReportRange();
-  const { payments, paymentList, allowed, collected, adjusted, net } = useCollectionsFigures(range);
-  const inPeriod = useMemo(() => paymentList.filter((payment) => {
-    const counted = paymentCountedDate(payment);
-    return (counted !== null && counted >= range.from && counted <= range.to) || payment.adjustments.some((item) => item.date >= range.from && item.date <= range.to);
-  }), [paymentList, range.from, range.to]);
+  const { payments, allowed, collected, adjusted, net } = useCollectionsFigures(range);
+  const periodRows = usePeriodPayments(range, { enabled: allowed && range.from <= range.to });
+  const inPeriod = useMemo(() => periodRows.data ?? [], [periodRows.data]);
   const columns = useMemo(() => collectionColumns(range.from, range.to), [range.from, range.to]);
   const [search, setSearch] = useState("");
   const [method, setMethod] = useState("all");
@@ -65,7 +64,7 @@ export function CollectionsReportPanel() {
         <AdminStatCard loading={payments.isLoading} error={payments.error} label="Refunds and Reversals" value={<Money value={adjusted} />} icon={RotateCcw} tone="danger" />
         <AdminStatCard loading={payments.isLoading} error={payments.error} label="Total After Refunds" value={<Money value={net} />} icon={Wallet} tone="info" />
       </AdminStatGrid>
-      <ReportTable report="Collections Report" fileName="collections" range={range} metadata={metadata} columns={columns} rows={rows} getRowId={(row) => row.id} getRowTitle={(row) => row.customerName} loading={payments.isLoading} error={payments.error} emptyText="No collections match."
+      <ReportTable report="Collections Report" fileName="collections" range={range} metadata={metadata} columns={columns} rows={rows} getRowId={(row) => row.id} getRowTitle={(row) => row.customerName} loading={periodRows.isLoading} error={periodRows.error} emptyText="No collections match."
         filters={(exportButton) => <FilterBar search={search} onSearch={setSearch} searchLabel="Search collections" filters={[
           { label: "Payment method filter", value: method, onChange: setMethod, options: optionsFrom("All methods", inPeriod.map((payment) => payment.method)) },
           { label: "Payment purpose filter", value: purpose, onChange: setPurpose, options: optionsFrom("All purposes", inPeriod.map((payment) => payment.purpose), humanize) },

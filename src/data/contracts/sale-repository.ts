@@ -1,4 +1,5 @@
 import type { MockAsyncOptions } from "@/data/contracts/async-options";
+import type { ListPageQuery, ListPageResult } from "@/data/contracts/list-page";
 import type { Sale } from "@/modules/sales/types";
 import type { ClosedMonth } from "@/modules/finance/month-close";
 
@@ -14,5 +15,8 @@ export interface SaleRepository {
   listClosedMonths(options?: MockAsyncOptions): Promise<ClosedMonth[]>;
   closeMonth(month: string, options?: MockAsyncOptions): Promise<ClosedMonth>;
   list(options?: MockAsyncOptions): Promise<SaleView[]>;
+  listPage(query: ListPageQuery, options?: MockAsyncOptions): Promise<ListPageResult<SaleView>>;
+  /** Only the rows that belong to a period (a report's rows), all pages. */
+  listPeriod(range: { from: string; to: string }, options?: MockAsyncOptions): Promise<SaleView[]>;
   getById(id: string, options?: MockAsyncOptions): Promise<SaleView | null>;
 }

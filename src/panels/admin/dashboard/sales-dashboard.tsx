@@ -3,12 +3,14 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BadgeCheck, ChartColumn, Coins, FilePenLine, Hourglass, Layers, UserPen, UserPlus, UsersRound } from "lucide-react";
-import { useCustomers, useEffectiveModuleIds, useMembers, useRepositories } from "@/data/queries";
-import { useContracts, useOperation, useSales, useVipProducts } from "@/data/business-queries";
+import { useEffectiveModuleIds, useMembers, useRepositories } from "@/data/queries";
+import { useDashboardOverview, useOperation, useVipProducts } from "@/data/business-queries";
 import { useIgpRegister } from "@/data/igp-queries";
 import { igpSalesReportRows } from "@/modules/igp/rules";
 import type { DevIdentity } from "@/modules/identity/types";
-import { confirmedCountInPeriod, confirmedValueInPeriod, mySales, snapshotCounts, teamSales } from "@/modules/sales/rules";
+import { confirmedCountInPeriod, confirmedValueInPeriod } from "@/modules/sales/rules";
+import { previousPeriod } from "@/modules/reports/kpi-comparison";
+import type { SalesFigures } from "@/data/contracts/summary-repository";
 import { Money } from "@/shared/components/modern/money";
 import { DashboardActivityList } from "@/shared/components/dashboard/dashboard-activity-list";
 import { DashboardDateFilter, useDashboardRange } from "@/shared/components/dashboard/dashboard-date-filter";
@@ -20,18 +22,39 @@ import { DashboardTrendChart, type TrendSeries } from "@/shared/components/dashb
 import { InfoNote } from "@/shared/components/modern/detail-list";
 import { getSystemRoleLabel } from "../role-label";
 import {
-  buildActivityFeed,
-  confirmedSalesTierDistribution,
-  countCustomerDrafts,
-  countReturnedContracts,
-  countVisibleCustomers,
   dailyConfirmedSales,
   dateSpan,
-  teamContributions,
+  mergeActivity,
+  tierDistributionFromCounts,
 } from "../dashboard-metrics";
 import { CURRENT_SCOPE, SERIES_COLORS, periodScope, periodTrend, tierRows, toActivityEntries } from "./dashboard-presentation";
 import { primarySalesRole } from "./resolve-dashboard";
 import { SalesTeamOverview } from "./sales-team-overview";
+
+type IgpReportRow = ReturnType<typeof igpSalesReportRows>[number];
+
+const ZERO_FIGURES = { daily: [] as number[], value: { current: 0, previous: 0 }, count: { current: 0, previous: 0 }, snapshot: { confirmed: 0, pending: 0, overall: 0 } };
+
+/**
+ * The server's figures for one set of sales plus the same figures over the IGP sales this page reads itself. Every figure adds up
+ * (sales and IGP sales are distinct records), so the sum equals the figure over both lists together.
+ */
+function combineSales(server: SalesFigures | undefined, igp: ReadonlyArray<IgpReportRow>, dates: readonly string[], from: string, to: string) {
+  const base = server ?? { ...ZERO_FIGURES, daily: dates.map(() => 0) };
+  const igpDaily = dailyConfirmedSales(igp, dates);
+  const previous = previousPeriod(from, to);
+  const igpSnapshot = { confirmed: igp.filter((item) => item.status === "confirmed").length, pending: igp.filter((item) => item.status === "pending").length };
+  return {
+    daily: base.daily.map((value, index) => value + (igpDaily[index] ?? 0)),
+    value: { current: base.value.current + confirmedValueInPeriod(igp, from, to), previous: base.value.previous + (previous ? confirmedValueInPeriod(igp, previous.from, previous.to) : 0) },
+    count: { current: base.count.current + confirmedCountInPeriod(igp, from, to), previous: base.count.previous + (previous ? confirmedCountInPeriod(igp, previous.from, previous.to) : 0) },
+    snapshot: {
+      confirmed: base.snapshot.confirmed + igpSnapshot.confirmed,
+      pending: base.snapshot.pending + igpSnapshot.pending,
+      overall: base.snapshot.overall + igpSnapshot.confirmed + igpSnapshot.pending,
+    },
+  };
+}
 
 /**
  * Sales Network overview for SVD, SSM, SM and OST. Repositories already scope
@@ -49,11 +72,11 @@ export function SalesDashboard({ identity }: { identity: DevIdentity }) {
   const canSeeCustomers = granted.has("customers");
   const canSeeNetwork = granted.has("sales-network");
 
-  const sales = useSales();
+  // IR-4B0E: customers, contracts and sales are added up on the server; IGP sales, members and uplines are read here.
+  const overview = useDashboardOverview(range);
+  const data = overview.data;
   const igp = useIgpRegister(canSeeSales);
-  const contracts = useContracts();
   const products = useVipProducts();
-  const customers = useCustomers();
   const members = useMembers();
   const repositories = useRepositories();
   const uplines = useQuery({
@@ -62,48 +85,42 @@ export function SalesDashboard({ identity }: { identity: DevIdentity }) {
   });
 
   const memberId = identity.memberId;
-  const mine = useMemo(() => mySales(sales.data ?? [], memberId), [sales.data, memberId]);
-  const team = useMemo(() => (isManager ? teamSales(sales.data ?? [], memberId) : mine), [isManager, sales.data, memberId, mine]);
   const igpRows = useMemo(() => igpSalesReportRows(igp.data?.sales ?? []), [igp.data]);
-  const reportingMine = useMemo(() => [...mine, ...igpRows.filter((item) => item.sellerMemberId === memberId)], [mine, igpRows, memberId]);
-  const reportingTeam = useMemo(() => isManager ? [...team, ...igpRows.filter((item) => item.team.some((entry) => entry.memberId === memberId))] : reportingMine, [isManager, team, igpRows, memberId, reportingMine]);
-  const counts = snapshotCounts(reportingTeam);
+  const igpMine = useMemo(() => igpRows.filter((item) => item.sellerMemberId === memberId), [igpRows, memberId]);
+  const igpTeam = useMemo(() => (isManager ? igpRows.filter((item) => item.team.some((entry) => entry.memberId === memberId)) : igpMine), [isManager, igpRows, memberId, igpMine]);
   const { from, to, valid } = range;
   const dates = useMemo(() => (valid ? dateSpan(from, to) : []), [valid, from, to]);
+  const mine = useMemo(() => combineSales(data?.sales.mine, igpMine, dates, from, to), [data, igpMine, dates, from, to]);
+  const team = useMemo(() => combineSales(data?.sales.team, igpTeam, dates, from, to), [data, igpTeam, dates, from, to]);
+  const counts = team.snapshot;
   const series = useMemo(() => {
     const list: TrendSeries[] = [
-      { key: "mine", label: "My sales", color: SERIES_COLORS.primary, values: dailyConfirmedSales(reportingMine, dates), emptyText: "You have no confirmed sales in this period." },
+      { key: "mine", label: "My sales", color: SERIES_COLORS.primary, values: mine.daily, emptyText: "You have no confirmed sales in this period." },
     ];
     if (isManager) {
-      list.push({ key: "team", label: "Team sales", color: SERIES_COLORS.secondary, values: dailyConfirmedSales(reportingTeam, dates), emptyText: "Your team has no confirmed sales in this period." });
+      list.push({ key: "team", label: "Team sales", color: SERIES_COLORS.secondary, values: team.daily, emptyText: "Your team has no confirmed sales in this period." });
     }
     return list;
-  }, [reportingMine, reportingTeam, dates, isManager]);
+  }, [mine, team, isManager]);
   const trends = useMemo(() => {
     const period = { from, to, valid };
+    const pick = (figures: { current: number; previous: number }) => (start: string, end: string) => (start === from && end === to ? figures.current : figures.previous);
     return {
-      mine: periodTrend(period, (start, end) => confirmedValueInPeriod(reportingMine, start, end)),
-      team: periodTrend(period, (start, end) => confirmedValueInPeriod(reportingTeam, start, end)),
-      count: periodTrend(period, (start, end) => confirmedCountInPeriod(reportingTeam, start, end)),
+      mine: periodTrend(period, pick(mine.value)),
+      team: periodTrend(period, pick(team.value)),
+      count: periodTrend(period, pick(team.count)),
     };
-  }, [from, to, valid, reportingMine, reportingTeam]);
-  const tiers = useMemo(() => tierRows(confirmedSalesTierDistribution(team, products.data).rows), [team, products.data]);
+  }, [from, to, valid, mine, team]);
+  const tiers = useMemo(() => tierRows(tierDistributionFromCounts(data?.sales.team.confirmedTierCounts ?? {}, products.data).rows), [data, products.data]);
   const activity = useMemo(
-    () =>
-      toActivityEntries(
-        buildActivityFeed({ customers: canSeeCustomers ? customers.data : [], contracts: contracts.data, sales: team }, 3),
-        products.data,
-      ),
-    [canSeeCustomers, customers.data, contracts.data, team, products.data],
+    () => toActivityEntries(mergeActivity([canSeeCustomers ? data?.customers?.activity ?? [] : [], data?.contracts.activity ?? [], data?.sales.teamActivity ?? []], 3), products.data),
+    [canSeeCustomers, data, products.data],
   );
-  const contributions = useMemo(
-    () => (isManager && valid ? teamContributions(members.data ?? [], memberId, sales.data ?? [], from, to) : []),
-    [isManager, valid, from, to, members.data, memberId, sales.data],
-  );
+  const contributions = useMemo(() => (isManager && valid ? data?.sales.contributions ?? [] : []), [isManager, valid, data]);
   const currentMember = (members.data ?? []).find((member) => member.id === memberId) ?? null;
   // Only the member's own records wait on them; downline records are visible but not theirs to correct.
-  const ownReturned = countReturnedContracts((contracts.data ?? []).filter((contract) => memberId !== null && contract.sellerMemberId === memberId));
-  const ownDrafts = countCustomerDrafts((customers.data ?? []).filter((customer) => memberId !== null && customer.ownerMemberId === memberId));
+  const ownReturned = data?.contracts.ownReturned ?? 0;
+  const ownDrafts = data?.customers?.ownDrafts ?? 0;
 
   const role = primarySalesRole(identity);
   const scopeNoun = isManager ? "team" : "own";
@@ -122,47 +139,47 @@ export function SalesDashboard({ identity }: { identity: DevIdentity }) {
           <DashboardKpiGrid columns={4}>
             <DashboardKpiCard
               label="My confirmed sales value"
-              value={valid ? <Money value={confirmedValueInPeriod(reportingMine, from, to)} /> : "—"}
+              value={valid ? <Money value={mine.value.current} /> : "—"}
               icon={Coins}
               tone="brand"
               scope={periodScope(range)}
               trend={trends.mine}
-              loading={sales.isLoading}
-              error={sales.error}
+              loading={overview.isLoading}
+              error={overview.error}
             />
             {isManager ? (
               <DashboardKpiCard
                 label="Team confirmed sales value"
-                value={valid ? <Money value={confirmedValueInPeriod(reportingTeam, from, to)} /> : "—"}
+                value={valid ? <Money value={team.value.current} /> : "—"}
                 icon={UsersRound}
                 tone="info"
                 scope={periodScope(range)}
                 trend={trends.team}
                 description="Your own plus authorized downline, each sale once"
-                loading={sales.isLoading}
-                error={sales.error}
+                loading={overview.isLoading}
+                error={overview.error}
               />
             ) : (
               <DashboardKpiCard
                 label="My customers"
-                value={canSeeCustomers ? countVisibleCustomers(customers.data ?? []).toLocaleString() : "—"}
+                value={canSeeCustomers ? (data?.customers?.total ?? 0).toLocaleString() : "—"}
                 icon={UserPlus}
                 tone="info"
                 scope={CURRENT_SCOPE}
-                loading={customers.isLoading}
-                error={customers.error}
+                loading={overview.isLoading}
+                error={overview.error}
               />
             )}
             <DashboardKpiCard
               label="Confirmed sales"
-              value={valid ? confirmedCountInPeriod(reportingTeam, from, to).toLocaleString() : "—"}
+              value={valid ? team.count.current.toLocaleString() : "—"}
               icon={BadgeCheck}
               tone="violet"
               scope={periodScope(range)}
               trend={trends.count}
               description={`Distinct ${scopeNoun} sales`}
-              loading={sales.isLoading}
-              error={sales.error}
+              loading={overview.isLoading}
+              error={overview.error}
             />
             <DashboardKpiCard
               label="Pending sales"
@@ -171,8 +188,8 @@ export function SalesDashboard({ identity }: { identity: DevIdentity }) {
               tone="accent"
               scope={CURRENT_SCOPE}
               description={`Awaiting confirmation; ${counts.overall.toLocaleString()} recorded in total`}
-              loading={sales.isLoading}
-              error={sales.error}
+              loading={overview.isLoading}
+              error={overview.error}
             />
           </DashboardKpiGrid>
         ) : (
@@ -192,8 +209,8 @@ export function SalesDashboard({ identity }: { identity: DevIdentity }) {
                 icon={ChartColumn}
                 dates={dates}
                 series={series}
-                loading={sales.isLoading}
-                error={sales.error}
+                loading={overview.isLoading}
+                error={overview.error}
                 invalidRange={!valid}
                 emptyText="No confirmed sales in this period."
               />
@@ -205,8 +222,8 @@ export function SalesDashboard({ identity }: { identity: DevIdentity }) {
                 icon={Layers}
                 rows={tiers}
                 unit={["sale", "sales"]}
-                loading={sales.isLoading}
-                error={sales.error}
+                loading={overview.isLoading}
+                error={overview.error}
                 emptyText="No confirmed sales yet."
               />
             }
@@ -220,8 +237,8 @@ export function SalesDashboard({ identity }: { identity: DevIdentity }) {
             <DashboardActivityList
               description="Latest customer, contract, and sale updates in your scope"
               items={activity}
-              loading={sales.isLoading || contracts.isLoading || (canSeeCustomers && customers.isLoading)}
-              error={sales.error ?? contracts.error ?? (canSeeCustomers ? customers.error : null)}
+              loading={overview.isLoading}
+              error={overview.error}
               emptyText="No recent sales activity."
               viewAllHref={canSeeSales ? "/admin/sales" : undefined}
             />
@@ -236,8 +253,8 @@ export function SalesDashboard({ identity }: { identity: DevIdentity }) {
                     count={ownReturned}
                     icon={FilePenLine}
                     tone="accent"
-                    loading={contracts.isLoading}
-                    error={contracts.error}
+                    loading={overview.isLoading}
+                    error={overview.error}
                   />
                 ) : null}
                 {showDrafts ? (
@@ -247,8 +264,8 @@ export function SalesDashboard({ identity }: { identity: DevIdentity }) {
                     count={ownDrafts}
                     icon={UserPen}
                     tone="info"
-                    loading={customers.isLoading}
-                    error={customers.error}
+                    loading={overview.isLoading}
+                    error={overview.error}
                   />
                 ) : null}
               </DashboardPendingActions>

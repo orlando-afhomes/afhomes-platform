@@ -3,7 +3,8 @@ import type { AccountRepository } from "@/data/contracts/account-repository";
 import type { AccreditationRepository, AaNumberResolution, PublicVerifyOutcome } from "@/data/contracts/accreditation-repository";
 import { CustomerImageUploadError, CustomerValidationError, type CustomerPage, type CustomerRepository } from "@/data/contracts/customer-repository";
 import type { ApproveDealResult, ContractPage, ContractRepository, ContractView } from "@/data/contracts/contract-repository";
-import type { ListPageQuery } from "@/data/contracts/list-page";
+import type { ListPageQuery, ListPageResult } from "@/data/contracts/list-page";
+import type { CollectionPage, DashboardOverview, ReceiptsSummary, SalesSummary, SummaryRepository } from "@/data/contracts/summary-repository";
 import type { DepartmentRepository } from "@/data/contracts/department-repository";
 import type { ExperienceInput, ExperienceRepository } from "@/data/contracts/experience-repository";
 import type { MemberRepository, UplineSummary } from "@/data/contracts/member-repository";
@@ -47,12 +48,15 @@ import { ApiRequestError, NotConnectedError, apiFetch, fetchAllPages, fetchOrNul
 
 const signalOf = (options?: MockAsyncOptions) => options?.signal;
 
+/** `from` and `to` of a summary request. */
+const rangeQuery = (range: { from: string; to: string }) => new URLSearchParams({ from: range.from, to: range.to }).toString();
+
 /** The query string of one list page; empty search, status and sort are left out. */
 function pageQueryString(query: ListPageQuery): string {
   const params = new URLSearchParams({ limit: String(query.limit) });
   if (query.afterId) params.set("after", query.afterId);
   if (query.page !== undefined) params.set("page", String(query.page));
-  for (const key of ["q", "status", "sort", "dir"] as const) if (query[key]) params.set(key, query[key]);
+  for (const key of ["q", "status", "sort", "dir", "contractId", "customerId", "submittedBy", "owner", "seller", "scope", "from", "to"] as const) if (query[key]) params.set(key, query[key]);
   return params.toString();
 }
 
@@ -116,6 +120,13 @@ const customerView = async (id: string) => (await apiFetch<{ customer: Customer 
 const customers = (): Partial<CustomerRepository> => ({
   list: (options) => fetchAllPages<Customer>("/customers", 100, signalOf(options)),
   listPage: (query, options) => apiFetch<CustomerPage>(`/customers?${pageQueryString(query)}`, { signal: signalOf(options) }),
+  listPeriod: (range, options) => fetchAllPages<Customer>("/customers", 100, signalOf(options), { from: range.from, to: range.to }),
+  numberPreview: (query, options) => {
+    const params = new URLSearchParams();
+    if (query.check) params.set("check", query.check);
+    if (query.selfId) params.set("selfId", query.selfId);
+    return apiFetch<{ next: string | null; taken: boolean }>(`/customers/number-preview?${params.toString()}`, { signal: signalOf(options) });
+  },
   getById: async (id, options) => (await fetchOrNull<{ customer: Customer }>(`/customers/${id}`, signalOf(options)))?.customer ?? null,
   createDraft: (input) =>
     withFieldErrors(async () => {
@@ -251,6 +262,8 @@ const contracts = (): Partial<ContractRepository> => ({
 
 const sales = (): Partial<SaleRepository> => ({
   list: (options) => fetchAllPages<SaleView>("/sales", 500, signalOf(options)),
+  listPage: (query, options) => apiFetch<ListPageResult<SaleView>>(`/sales?${pageQueryString(query)}`, { signal: signalOf(options) }),
+  listPeriod: (range, options) => fetchAllPages<SaleView>("/sales", 500, signalOf(options), { from: range.from, to: range.to }),
   getById: async (id, options) => (await fetchOrNull<{ sale: SaleView }>(`/sales/${id}`, signalOf(options)))?.sale ?? null,
   approve: async (id) => {
     await apiFetch(`/sales/${id}/approve`, { method: "POST" });
@@ -285,6 +298,9 @@ async function uploadEvidence(paymentId: string, dataUrl: string, fileName: stri
 
 const payments = (): Partial<PaymentRepository> => ({
   list: (options) => fetchAllPages<PaymentView>("/payments", 500, signalOf(options)),
+  listPage: (query, options) => apiFetch<ListPageResult<PaymentView>>(`/payments?${pageQueryString(query)}`, { signal: signalOf(options) }),
+  getById: async (id, options) => (await fetchOrNull<{ payment: PaymentView }>(`/payments/${id}`, signalOf(options)))?.payment ?? null,
+  listPeriod: (range, options) => fetchAllPages<PaymentView>("/payments", 500, signalOf(options), { from: range.from, to: range.to }),
   submit: async (input: SubmitPaymentInput) => {
     const { payment } = await apiFetch<{ payment: { id: string } }>("/payments", {
       method: "POST",
@@ -548,6 +564,14 @@ const reports = (): Partial<ReportRepository> => ({
   },
 });
 
+/** Totals computed on the server, so a page never downloads a whole list to add it up (IR-4B0E). */
+const summaries = (): Partial<SummaryRepository> => ({
+  overview: (range, options) => apiFetch<DashboardOverview>(`/summaries/overview?${rangeQuery(range)}`, { signal: signalOf(options) }),
+  sales: (query, options) => apiFetch<SalesSummary>(`/summaries/sales?${rangeQuery(query)}${query.scope ? `&scope=${query.scope}` : ""}`, { signal: signalOf(options) }),
+  receipts: (query, options) => apiFetch<ReceiptsSummary>(`/summaries/receipts?${rangeQuery(query)}`, { signal: signalOf(options) }),
+  collections: (query, options) => apiFetch<CollectionPage>(`/collections?${pageQueryString(query)}`, { signal: signalOf(options) }),
+});
+
 // F6: the commissions module reads and writes through the /api/v1/commissions routes.
 const commissions = (): Partial<CommissionRepository> => ({
   list: (options) => (async () => {
@@ -653,6 +677,7 @@ export function createHttpRepositories(): Repositories {
     igpCatalog: partial("igpCatalog", igpCatalog()),
     historyImports: partial("historyImports", historyImports()),
     reports: partial("reports", reports()),
+    summaries: partial("summaries", summaries()),
     commissions: partial("commissions", commissions()),
     memberships: partial("memberships", memberships()),
     stayPoints: partial("stayPoints", stayPoints()),

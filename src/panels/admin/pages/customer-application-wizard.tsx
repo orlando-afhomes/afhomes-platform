@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowLeft, ArrowRight, ArrowLeftRight, Banknote, CalendarClock, CircleCheck, CreditCard, FileText, FileUp, Handshake, Landmark, Layers, Pencil, Plus, Receipt, Save, ShieldCheck, Smartphone, TriangleAlert, UserRound, WalletCards, X, type LucideIcon } from "lucide-react";
 import { CustomerImageUploadError, CustomerValidationError } from "@/data/contracts/customer-repository";
-import { useAccreditations, useCreateCustomerDraft, useCustomers, useMembers } from "@/data/queries";
+import { useAccreditations, useCreateCustomerDraft, useCustomerNumberPreview, useMembers } from "@/data/queries";
 import type { Customer } from "@/modules/customers/types";
 import { useCorrectCustomer, useOperation, usePaymentSchemes, useRegisterCustomer, useUpdateCustomerDraft, useVipProducts } from "@/data/business-queries";
 import { customerAttributionErrors, pendingAttributionMemberIds } from "@/modules/customers/attribution";
@@ -62,6 +62,8 @@ import { VipPrintControl, applicationPrintKey, linkPreparedApplication, salePrin
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { useAdminSidebar } from "../layouts/admin-sidebar-context";
 
+/** Every way out of the new-customer wizard that is not a link elsewhere lands here, never on a half-reset earlier step. */
+const CUSTOMERS_HOME = "/admin/customers";
 // Back shows no fill: just a border, with a light wash on hover. Save Draft is blue and Continue is green, so the three never share a color.
 const PLAIN_ACTION = "tw:border-border tw:bg-transparent tw:hover:border-foreground/30 tw:hover:bg-muted";
 
@@ -193,7 +195,6 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
   const schemes = usePaymentSchemes();
   const members = useMembers();
   const accreditations = useAccreditations();
-  const customers = useCustomers();
   const create = useCreateCustomerDraft();
   const updateDraft = useUpdateCustomerDraft();
   const correct = useCorrectCustomer();
@@ -203,6 +204,8 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
 
   const [step, setStep] = useState(STEP_CARD);
   const [draft, setDraft] = useState<CustomerDraft>(() => toDraft(existing));
+  // The next automatic Customer ID and the duplicate check of a typed one come from the server, not from the whole customer list.
+  const numbering = useCustomerNumberPreview(draft.customerNumber ?? "", existing?.id);
   const [correcting, setCorrecting] = useState(false);
   const isSubmitted = existing != null && !isEditableRegistration(existing.status);
   // A registration sent back for fixes keeps the contract and reservation from its first submission; only the customer data is resubmitted.
@@ -256,7 +259,7 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
     navigate: router.push,
   });
   // The step is in the address, so browser Back and Forward move between steps; Back out of the wizard raises the same prompt.
-  const { allowExit } = useWizardStepHistory({ step, onStep: setStep, guarded: !existing && !submitted && dirty, requestExit: exit.requestExit });
+  const { allowExit } = useWizardStepHistory({ step, onStep: setStep, guarded: !existing && !submitted && dirty, requestExit: exit.requestExit, onLeave: () => router.replace(CUSTOMERS_HOME) });
 
   // Each new step starts at the top of the form, below the sticky header.
   useEffect(() => {
@@ -322,7 +325,7 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
   // A resumed draft may hold a card that was retired or sent back to draft since it was saved.
   const stalePlanErrors = (): CustomerErrors => (draft.vipPlan && products.data && !product ? { vipPlan: "This card is no longer available. Choose another card." } : {});
   const allErrors = (saveAsDraft = false): CustomerErrors => ({
-    ...validateCustomerForSubmit(toInput(draft), customers.data ?? [], existing?.id, supplementaryAllowed),
+    ...validateCustomerForSubmit(toInput(draft), numbering.data?.taken && draft.customerNumber?.trim() ? [{ id: "another-customer", customerNumber: draft.customerNumber.trim() } as Customer] : [], existing?.id, supplementaryAllowed),
     ...stalePlanErrors(),
     ...(saveAsDraft ? {} : attributionErrors),
     ...(saveAsDraft ? {} : nonStandardErrors()),
@@ -425,7 +428,7 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
   const resumedAt = useRef(false);
   useEffect(() => {
     if (!existing || isSubmitted || resumedAt.current) return;
-    if (!products.data || !customers.data || pendingOstIds === null) return;
+    if (!products.data || numbering.isPending || pendingOstIds === null) return;
     resumedAt.current = true;
     const all = allErrors();
     const owner = (key: string) => Number(Object.keys(STEP_KEYS).find((index) => STEP_KEYS[Number(index)].includes(key)));
@@ -441,7 +444,7 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
     /* eslint-enable react-hooks/set-state-in-effect */
     // Runs once when the data it needs has loaded.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [existing, isSubmitted, products.data, customers.data, pendingOstIds]);
+  }, [existing, isSubmitted, products.data, numbering.isPending, pendingOstIds]);
 
   const applicationPrintInput = () => product && supportedPrintTier(product.code) && scheme && Object.keys(allErrors()).length === 0 ? {
     kind: "application" as const,
@@ -753,7 +756,7 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
             set={set}
             errors={errors}
             members={members.data ?? []}
-            existing={customers.data ?? []}
+            nextCustomerNumber={numbering.data?.next ?? null}
             pendingOstIds={pendingOstIds}
             accreditationLoading={accreditations.isFetching}
             office={canManage}
@@ -912,7 +915,7 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
 
       <Card className="customer-application__actions tw:sticky tw:bottom-2 tw:z-10 tw:flex-col-reverse tw:gap-2 tw:p-3 tw:shadow-md tw:sm:flex-row tw:sm:items-center tw:sm:justify-between tw:lg:static tw:lg:shadow-none">
         <div className="tw:flex tw:gap-2">
-          <Button type="button" variant={step === STEP_CARD ? "ghost" : "outline"} disabled={busy} className={`${PLAIN_ACTION} tw:min-h-11 tw:flex-1 tw:sm:min-h-8 tw:sm:flex-none`} onClick={() => (step === STEP_CARD ? exit.requestExit(() => { allowExit(); router.back(); }) : setStep(step - 1))}>
+          <Button type="button" variant={step === STEP_CARD ? "ghost" : "outline"} disabled={busy} className={`${PLAIN_ACTION} tw:min-h-11 tw:flex-1 tw:sm:min-h-8 tw:sm:flex-none`} onClick={() => (step === STEP_CARD ? exit.requestExit(() => { allowExit(); router.replace(CUSTOMERS_HOME); }) : setStep(step - 1))}>
             {step === STEP_CARD ? "Cancel" : (<><ArrowLeft aria-hidden="true" className="tw:size-4" /> Back</>)}
           </Button>
           {!isSubmitted ? (

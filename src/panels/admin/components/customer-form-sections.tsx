@@ -2,15 +2,15 @@
 
 import { useMemo, useState, type FocusEvent, type ReactNode } from "react";
 import { Briefcase, Heart, HeartCrack, HeartHandshake, HeartOff, IdCard, Handshake, MapPin, Mars, Phone, Split, User, UserRound, Users, Venus, type LucideIcon } from "lucide-react";
-import { ACQUISITION_CHANNELS, type AcquisitionChannel, type Customer } from "@/modules/customers/types";
+import { ACQUISITION_CHANNELS, type AcquisitionChannel } from "@/modules/customers/types";
 import { CITIZENSHIP_OPTIONS, citizenshipLabels } from "@/modules/customers/citizenship";
-import { currentManilaYear, nextCustomerId } from "@/modules/customers/customer-number";
 import { validateCustomerField, validateSecondaryField, type CustomerFieldContext } from "@/modules/customers/field-validation";
 import type { OrgMember } from "@/modules/organization/types";
 import { CIVIL_STATUS_OPTIONS, GENDER_OPTIONS } from "@/modules/sales-network/accredited-seller";
 import { useReferenceOptions } from "@/data/settings-queries";
 import { computeAge } from "@/shared/lib/dates";
 import { dialingPrefixFor } from "@/shared/data/philippine-locations";
+import { currentManilaYear } from "@/modules/customers/customer-number";
 import { customerAttributionErrors, sellerUpline } from "@/modules/customers/attribution";
 import { CustomerIdImagePreview, type CustomerIdImagePreviewState } from "./customer-id-image-preview";
 import { CheckboxField, EmailField, GovernmentIdFields, MiddleNameField, PersonNameField, PhilippineAddressFields, PhilippineLandlineField, PhilippineMobileField, RadioCardField, SelectField, StandardDateField, SuffixField, TextField, TIN_DISPLAY_LENGTH, TinField } from "@/shared/forms/modern";
@@ -532,12 +532,13 @@ export type AttributionSectionProps = SectionProps & {
   pendingOstIds: ReadonlySet<string> | null;
   accreditationLoading?: boolean;
   /** Customers already on file, used to preview the next automatic Customer ID. */
-  existing: readonly Customer[];
+  /** The next automatic Customer ID from the server, or null while unknown or once the year is used up. */
+  nextCustomerNumber: string | null;
   /** Office users (Clerk, Administrator, Super Administrator) choose the closing seller and record the referral reference. */
   office?: boolean;
 };
 
-export function AttributionSection({ draft, set, errors, members, existing, pendingOstIds, accreditationLoading, office = false }: AttributionSectionProps) {
+export function AttributionSection({ draft, set, errors, members, nextCustomerNumber, pendingOstIds, accreditationLoading, office = false }: AttributionSectionProps) {
   const attributionErrors = customerAttributionErrors(draft, pendingOstIds);
   const referrerId = attributionErrors.referrerMemberId || attributionErrors.recommenderMemberId ? "" : draft.referrerMemberId || draft.recommenderMemberId;
   const closingSellerId = draft.ownerMemberId;
@@ -583,14 +584,8 @@ export function AttributionSection({ draft, set, errors, members, existing, pend
 
   const customerIdMode = draft.customerIdMode === "manual" ? "manual" : "auto";
 
-  const automaticCustomerId = useMemo(() => {
-    try {
-      return nextCustomerId(existing, currentManilaYear());
-    } catch {
-      // Exhausted year: the submit path reports it; the preview stays blank rather than throwing.
-      return EMPTY_ATTRIBUTION_PARTY;
-    }
-  }, [existing]);
+  // Exhausted year or not loaded yet: the preview stays blank; the submit path reports it.
+  const automaticCustomerId = nextCustomerNumber ?? EMPTY_ATTRIBUTION_PARTY;
 
   return (
     <SectionBlock title="Sales Attribution" icon={<Handshake className="tw:size-4" />}>

@@ -2,7 +2,7 @@
 
 import { Pencil } from "lucide-react";
 import { useState } from "react";
-import { useApproveDeal, useContractAction, useMarkSaleDefaulted, useOperation, useSales } from "@/data/business-queries";
+import { useApproveDeal, useContractAction, useMarkSaleDefaulted, useOperation, useSaleOfContract } from "@/data/business-queries";
 import { canCorrectPayment } from "@/modules/identity/record-scope";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { InfoNote } from "@/shared/components/modern/detail-list";
@@ -37,7 +37,7 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
   const canApprove = useOperation("contracts.approve");
   const canApproveCustomer = useOperation("customers.approve");
   const canVerify = useOperation("finance.verify");
-  const sales = useSales();
+  const { sale: saleOfContract } = useSaleOfContract(contractId);
   const approveDeal = useApproveDeal();
   const markDefaulted = useMarkSaleDefaulted();
   const isSuperAdmin = identity.status === "active" && identity.roles.includes("super_admin");
@@ -54,7 +54,7 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
       actions={({ contract, payments, membership }) => {
         const editable = contract.status === "draft" || contract.status === "returned";
         const moneyLocked = totalVerifiedCentavos(payments) > 0 || contract.sale?.status === "confirmed";
-        const sale = (sales.data ?? []).find((item) => item.contractId === contract.id) ?? null;
+        const sale = saleOfContract ?? null;
         const menu = buildContractMenuProps({ ...contract, saleView: sale }, {
           canPrepare,
           canApprove,
@@ -95,7 +95,7 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
     >
       {(record) => {
         const { contract } = record;
-        const sale = (sales.data ?? []).find((item) => item.contractId === contract.id) ?? null;
+        const sale = saleOfContract ?? null;
         const inReview = contract.status === "submitted" || contract.status === "under_review";
         return (
           <>

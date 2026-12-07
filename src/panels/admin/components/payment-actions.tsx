@@ -2,11 +2,11 @@
 
 import { useMemo, useState, type ReactElement, type ReactNode } from "react";
 import { Link2, Send, ShieldCheck, Undo2, Wrench, X, type LucideIcon } from "lucide-react";
-import { useContracts, useOperation, usePaymentAction, usePayments, useSubmitPayment, useSubmitUnmatchedReceipt } from "@/data/business-queries";
+import { useContract, useContractPayments, useContractsPage, useOperation, usePayment, usePaymentAction, useSubmitPayment, useSubmitUnmatchedReceipt } from "@/data/business-queries";
 import type { PaymentView, UnmatchedReceiptView } from "@/data/contracts/payment-repository";
 import { canCorrectPayment } from "@/modules/identity/record-scope";
 import { useReferenceEntries } from "@/data/settings-queries";
-import { adjustableCentavos, adjustmentTotalCentavos, buildScheduleState, findSuggestedMatch } from "@/modules/finance/rules";
+import { adjustableCentavos, adjustmentTotalCentavos, buildScheduleState } from "@/modules/finance/rules";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { PAYMENT_METHODS, PAYMENT_PURPOSES, type PaymentMethod, type PaymentPurpose } from "@/modules/finance/types";
 import { manilaToday } from "@/shared/lib/dates";
@@ -30,11 +30,11 @@ const PURPOSE_LABELS: Record<PaymentPurpose, string> = { reservation: "Reservati
 
 /** The next unpaid schedule line of a contract (purpose and remaining amount), or null when it cannot be derived. */
 function useNextUnpaidLine(contractId: string): { purpose: PaymentPurpose; amountCentavos: number } | null {
-  const contracts = useContracts();
-  const payments = usePayments();
-  const contract = contracts.data?.find((item) => item.id === contractId);
+  const contractQuery = useContract(contractId);
+  const payments = useContractPayments(contractId);
+  const contract = contractQuery.data;
   if (!contract || !payments.data) return null;
-  const state = buildScheduleState(contract, payments.data.filter((item) => item.contractId === contractId), manilaToday());
+  const state = buildScheduleState(contract, payments.data.items, manilaToday());
   const line = state.find((item) => item.status !== "paid");
   const purpose = line ? contract.schedule.find((item) => item.seq === line.seq)?.purpose : undefined;
   return line && purpose ? { purpose, amountCentavos: line.amountCentavos - line.allocatedCentavos } : null;
@@ -215,15 +215,18 @@ export function UnmatchedReceiptDialog({ open, onClose }: { open: boolean; onClo
 /** Finance links an unmatched receipt to a contract (F6.5). The money stays frozen; only the contract and purpose are assigned. */
 function MatchUnmatchedDialog({ record, onClose }: { record: UnmatchedReceiptView; onClose: () => void }) {
   const action = usePaymentAction();
-  const contracts = useContracts();
+  // The contracts come from the server, searched by customer name (never the whole list).
+  const [find, setFind] = useState("");
+  const contracts = useContractsPage({ limit: 50, page: 1, q: find.trim() || undefined });
   const [contractId, setContractId] = useState("");
+  const [chosen, setChosen] = useState<{ value: string; label: string } | null>(null);
   const [purpose, setPurpose] = useState<PaymentPurpose>("installment");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | undefined>();
-  const options = useMemo(
-    () => (contracts.data ?? []).map((contract) => ({ value: contract.id, label: `${contract.customerName} · ${contract.id}` })),
-    [contracts.data],
-  );
+  const options = useMemo(() => {
+    const found = (contracts.data?.items ?? []).map((contract) => ({ value: contract.id, label: `${contract.customerName} · ${contract.id}` }));
+    return chosen && !found.some((option) => option.value === chosen.value) ? [chosen, ...found] : found;
+  }, [contracts.data, chosen]);
 
   const send = async () => {
     if (!contractId) {
@@ -241,7 +244,8 @@ function MatchUnmatchedDialog({ record, onClose }: { record: UnmatchedReceiptVie
 
   return (
     <FormDialog open title="Match Unmatched Receipt" description={`${formatPeso(record.amountCentavos)} · ${record.method} · ${formatDate(record.paidDate)} · OR ${record.orNumber}. The created payment still needs Finance verification; a receipt dated in a closed month counts in the first open month.`} submitText="Match Receipt" pending={action.isPending} error={error} onClose={onClose} onSubmit={() => void send()}>
-      <SelectField label="Contract" required value={contractId} options={options} onChange={setContractId} placeholder={contracts.isLoading ? "Loading contracts…" : "Choose a contract"} loading={contracts.isLoading} />
+      <TextField label="Find a contract by customer name" value={find} onChange={setFind} />
+      <SelectField label="Contract" required value={contractId} options={options} onChange={(value) => { setContractId(value); setChosen(options.find((option) => option.value === value) ?? null); }} placeholder={contracts.isLoading ? "Loading contracts…" : "Choose a contract"} loading={contracts.isLoading} />
       <SelectField label="Purpose" required value={purpose} options={PAYMENT_PURPOSES.map((value) => ({ value, label: PURPOSE_LABELS[value] }))} onChange={setPurpose} />
       <TextAreaField label="Matching note (optional)" value={note} onChange={setNote} />
     </FormDialog>
@@ -372,7 +376,6 @@ const PURPOSE_TEXT = (value: string) => humanize(value);
  */
 export function usePaymentActions(): { rowActions: (payment: PaymentView) => ReactNode; open: (payment: PaymentView) => void; dialogs: ReactElement } {
   const action = usePaymentAction();
-  const payments = usePayments();
   const canVerify = useOperation("finance.verify");
   const canRefund = useOperation("finance.refund");
   const [reasonFor, setReasonFor] = useState<{ payment: PaymentView; kind: "reject" | "return" | "verify" } | null>(null);
@@ -382,8 +385,9 @@ export function usePaymentActions(): { rowActions: (payment: PaymentView) => Rea
   const [resending, setResending] = useState<PaymentView | null>(null);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
-  const detail = detailId ? (payments.data ?? []).find((item) => item.id === detailId) ?? null : null;
-  const suggestedMatch = detail && (detail.status === "submitted" || detail.status === "under_review") && canVerify ? findSuggestedMatch(payments.data ?? [], detail) : undefined;
+  const detailQuery = usePayment(detailId);
+  const detail = detailId ? detailQuery.data ?? null : null;
+  const suggestedMatchReference = detail && canVerify ? detail.suggestedMatchReference : undefined;
 
   const itemsFor = (payment: PaymentView): PaymentItem[] => {
     const open = payment.status === "submitted" || payment.status === "under_review";
@@ -394,7 +398,7 @@ export function usePaymentActions(): { rowActions: (payment: PaymentView) => Rea
     if (canVerify && open) {
       if (!payment.approvalBlocked && !payment.referenceConflict) {
         items.push({ key: "verify", label: "Verify", tone: "success", icon: ShieldCheck, loading: verifyingId === payment.id, disabled: action.isPending, onClick: () => {
-          if (findSuggestedMatch(payments.data ?? [], payment)) {
+          if (payment.suggestedMatchReference != null) {
             setReasonFor({ payment, kind: "verify" });
             return;
           }
@@ -468,7 +472,7 @@ export function usePaymentActions(): { rowActions: (payment: PaymentView) => Rea
                   rows: [
                     { label: "Verified on", value: detail.verifiedDate ? formatDate(detail.verifiedDate) : null },
                     { label: "Decision note", value: detail.decisionReason },
-                    { label: "Possible match", value: suggestedMatch ? `Another open payment on this contract has the same amount and date (${suggestedMatch.referenceNo ?? EMPTY}). Check it before verifying.` : null },
+                    { label: "Possible match", value: suggestedMatchReference !== undefined && suggestedMatchReference !== null ? `Another open payment on this contract has the same amount and date (${suggestedMatchReference || EMPTY}). Check it before verifying.` : null },
                     { label: "Exception", value: detail.referenceConflict ? "This reference is already in use." : detail.approvalBlocked ? "The sale is awaiting approval or closed." : null },
                     { label: "Adjusted", value: detail.adjustments.length > 0 ? `${detail.adjustments.length} adjustment(s), ${formatPeso(adjustmentTotalCentavos(detail.adjustments))}` : null },
                   ],

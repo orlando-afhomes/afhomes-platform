@@ -29,6 +29,7 @@ import {
 import { loadPaymentSchemes, loadProducts } from "@/server/repositories/catalog";
 import { loadAccreditations } from "@/server/repositories/sales-network";
 import { type IdentityHolder, attachCustomerIdentityImage, customerIdentityFileOf, deleteCustomerIdentityFile, downloadCustomerIdentityImage } from "@/server/storage";
+import { manilaDateOf } from "@/shared/lib/dates";
 import { conflict, invalid, newId, notFound, nowIso, today, transact } from "@/server/services/common";
 import { listPage, type ListConfig, type ListQuery } from "@/server/services/list-page";
 import { normalizePhilippineMobile } from "@/shared/utils/input-sanitizers";
@@ -68,7 +69,11 @@ function visibleTo(actor: Actor, customers: Customer[], members: OrgMember[]): C
 const CUSTOMER_LIST: ListConfig<Customer> = {
   id: (customer) => customer.id,
   text: (customer) => [customerRecordName(customer), customer.customerNumber],
-  status: (customer, status) => customer.status === status,
+  status: (customer, status) => (status === "open" ? customer.status === "draft" || customer.status === "sent_back" : status === "holder" ? customer.status === "approved" || customer.status === "active_member" : customer.status === status),
+  filter: (customer, query) =>
+    (query.owner === "me" ? query.memberId != null && customer.ownerMemberId === query.memberId : true) &&
+    // Customer Growth rows: created in the period (Asia/Manila date).
+    (!query.from || !query.to || (Boolean(customer.createdAt) && manilaDateOf(customer.createdAt!) >= query.from && manilaDateOf(customer.createdAt!) <= query.to)),
   sorts: {
     recent: (customer) => (Date.parse(customer.createdAt ?? "") || 0) * 10 + (customer.status === "sent_back" ? 3 : customer.status === "submitted" ? 2 : customer.status === "draft" ? 1 : 0),
     name: (customer) => customerRecordName(customer).toLowerCase(),
@@ -78,12 +83,35 @@ const CUSTOMER_LIST: ListConfig<Customer> = {
   counts: (rows) => ({ submitted: rows.filter((row) => row.status === "submitted").length, draft: rows.filter((row) => row.status === "draft").length }),
 };
 
+/** The next automatic Customer ID (null once the year is used up) and whether `check` already belongs to a customer other than `selfId`. */
+export async function customerNumberPreview(actor: Actor, query: { check?: string; selfId?: string }) {
+  requireModule(actor, "customers");
+  let next: string | null = null;
+  try {
+    next = nextCustomerId([{ customerNumber: await highestCustomerNumberForYear(String(currentManilaYear())) }], currentManilaYear());
+  } catch {
+    next = null;
+  }
+  const taken = query.check ? (await loadCustomersByNumbers([query.check])).some((item) => item.id !== query.selfId) : false;
+  return { next, taken };
+}
+
+/** The customers the person may see (null when the Customers module is not granted to them). */
+export async function visibleCustomerList(actor: Actor): Promise<Customer[] | null> {
+  try {
+    requireModule(actor, "customers");
+  } catch {
+    return null;
+  }
+  return visibleTo(actor, await loadCustomers(), await loadScopeMembers());
+}
+
 export type CustomerContractLink = { openContractId: string | null; hasContract: boolean };
 
 export async function listCustomers(actor: Actor, query: ListQuery) {
   requireModule(actor, "customers");
   const visible = visibleTo(actor, await loadCustomers(), await loadScopeMembers());
-  const result = listPage(visible, query, CUSTOMER_LIST);
+  const result = listPage(visible, { ...query, memberId: actor.identity.memberId, userId: actor.userId }, CUSTOMER_LIST);
   const items = result.items.map(clientCustomer);
   if (query.page === undefined) return { ...result, items };
   // The table's row menu needs each customer's open contract and whether any contract exists; read only this page's customers.

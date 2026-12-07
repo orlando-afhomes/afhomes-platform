@@ -36,7 +36,7 @@ const installment = {
 
 function renderControls(contract: ContractView, props: Partial<React.ComponentProps<typeof ContractPrintControls>> = {}) {
   return renderWithApi(<ContractPrintControls contract={contract} payments={[]} {...props} />, "dev-super-admin", (url) => {
-    if (url.pathname === "/api/v1/customers") return json({ items: [customer], nextCursor: null });
+    if (url.pathname === "/api/v1/customers/cust-1") return json({ customer });
     if (url.pathname === "/api/v1/members") return json({ items: [], nextCursor: null });
     return undefined;
   });

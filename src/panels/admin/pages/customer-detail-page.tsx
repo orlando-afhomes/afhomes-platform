@@ -5,11 +5,11 @@ import { customerRecordName } from "@/modules/customers/rules";
 import { humanize } from "@/shared/lib/humanize";
 import { recordLabel } from "@/shared/lib/record-label";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, FilePlus2, FileText, Pencil, RotateCcw, Trash2, X } from "lucide-react";
-import { useApproveCustomer, useContracts, useDeleteRejectedCustomer, useDiscardCustomerDraft, useMemberships, useOperation, usePaymentSchemes, useRejectCustomer, useSales, useSendBackCustomer, useVipProducts } from "@/data/business-queries";
+import { useApproveCustomer, useContractsPage, useDeleteRejectedCustomer, useDiscardCustomerDraft, useMemberships, useOperation, usePaymentSchemes, useRejectCustomer, useSaleOfContract, useSendBackCustomer, useVipProducts } from "@/data/business-queries";
 import { canPrepareVipContract, isEditableContractStatus, preferOpenContract } from "@/modules/contracts/rules";
 import { printCustomerData, supportedPrintTier } from "@/modules/contracts/print-data";
 import { displayPriceFor } from "@/modules/vip/pricing";
@@ -20,7 +20,7 @@ import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
 import { ReasonDialog } from "@/shared/components/modern/form-dialog";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
-import { useCustomers, useMembers } from "@/data/queries";
+import { useCustomer, useMembers } from "@/data/queries";
 import { useAuditEvents } from "@/data/queries";
 import { SelectField } from "@/shared/forms/modern";
 import { InfoNote } from "@/shared/components/modern/detail-list";
@@ -48,11 +48,10 @@ import {
 
 export function CustomerDetailPage({ customerId }: { customerId: string }) {
   const router = useRouter();
-  const customers = useCustomers();
+  const customers = useCustomer(customerId);
   const tierName = useTierDisplayName();
   const members = useMembers();
-  const contracts = useContracts();
-  const sales = useSales();
+  const contracts = useContractsPage({ limit: 500, page: 1, customerId });
   const memberships = useMemberships();
   const schemes = usePaymentSchemes();
   const products = useVipProducts();
@@ -72,13 +71,13 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
   const [preparing, setPreparing] = useState<"initial" | "separate" | null>(null);
   const [tab, setTab] = useState<CustomerDetailTab>("overview");
 
-  const customer = customers.data?.find((item) => item.id === customerId);
+  const customer = customers.data ?? undefined;
   const [selectedContractId, setSelectedContractId] = useState("");
-  const purchases = (contracts.data ?? []).filter((item) => item.customerId === customerId);
+  const purchases = useMemo(() => contracts.data?.items ?? [], [contracts.data]);
   const currentPurchase = purchases.reduce<ContractView | undefined>(preferOpenContract, undefined);
   const hasPurchaseHistory = purchases.length > 0;
   const contract = purchases.find((item) => item.id === selectedContractId) ?? currentPurchase ?? purchases[0];
-  const sale = sales.data?.find((item) => item.contractId === contract?.id);
+  const { sale } = useSaleOfContract(contract?.id);
   const membership = memberships.data?.find((item) => item.contractId === contract?.id);
   const owner = members.data?.find((item) => item.id === customer?.ownerMemberId);
   const recommender = members.data?.find((item) => item.id === (customer?.referrerMemberId || customer?.recommenderMemberId));

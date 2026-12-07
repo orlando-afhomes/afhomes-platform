@@ -3,7 +3,8 @@ import type { ContractView } from "@/data/contracts/contract-repository";
 import type { PaymentView } from "@/data/contracts/payment-repository";
 import type { SaleView } from "@/data/contracts/sale-repository";
 import { finalizationHolds, nonStandardStage } from "@/modules/contracts/rules";
-import { totalVerifiedCentavos } from "@/modules/finance/rules";
+import { findSuggestedMatch, paymentCountedDate, totalVerifiedCentavos } from "@/modules/finance/rules";
+import { mySales, referredSales, teamSales } from "@/modules/sales/rules";
 import type { PaymentAdjustment } from "@/modules/finance/types";
 import { BROAD_BUSINESS_ROLES, BROAD_ROLES, activeIdentityRoles, canSeeContractRecord, getVisibleMemberIds } from "@/modules/identity/record-scope";
 import type { Customer } from "@/modules/customers/types";
@@ -63,8 +64,11 @@ const inReview = (view: ContractView) => view.status === "submitted" || view.sta
 const CONTRACT_LIST: ListConfig<ContractView> = {
   id: (view) => view.id,
   text: (view) => [view.customerName],
+  filter: (view, query) =>
+    (!query.customerId || view.customerId === query.customerId) && (query.seller !== "me" || (query.memberId != null && view.sellerMemberId === query.memberId)),
   status: (view, status) =>
     view.status === status ||
+    (status === "open" && (view.status === "draft" || view.status === "returned")) ||
     (status === "needs-review" && inReview(view)) ||
     (status === "waiting-finance" && inReview(view) && nonStandardStage(view) === "finance") ||
     (status === "cancellation-requested" && view.cancellation?.status === "requested"),
@@ -74,11 +78,16 @@ const CONTRACT_LIST: ListConfig<ContractView> = {
 
 export type ContractRowFlags = { hasVerifiedMoney: boolean; membershipActive: boolean; hasCard: boolean };
 
-export async function listContractViews(actor: Actor, query: ListQuery) {
+/** Every contract the person may see (server side only: the lists, summaries and collections all start here). */
+export async function visibleContractViews(actor: Actor): Promise<ContractView[]> {
   const [rows, sales, rateSettings, members] = await Promise.all([listAll<ContractViewJoin>("contracts", CONTRACT_VIEW_FIELDS), salesByContract(), loadCommissionRateSettings(), loadMembersFull()]);
   const memberNames = new Map(members.map((member) => [member.id, member.displayName]));
-  const views = rows.map((row) => contractViewOf(row, sales, rateSettings, memberNames)).filter((view) => canSeeContractRecord(actor.identity, view));
-  const result = listPage(views, query, CONTRACT_LIST);
+  return rows.map((row) => contractViewOf(row, sales, rateSettings, memberNames)).filter((view) => canSeeContractRecord(actor.identity, view));
+}
+
+export async function listContractViews(actor: Actor, query: ListQuery) {
+  const views = await visibleContractViews(actor);
+  const result = listPage(views, { ...query, memberId: actor.identity.memberId, userId: actor.userId }, CONTRACT_LIST);
   if (query.page === undefined) return result;
   // The row menu needs verified money and the membership state of this page's contracts only.
   const flags = await Promise.all(result.items.map(async (view): Promise<[string, ContractRowFlags]> => {
@@ -134,18 +143,52 @@ const withoutScope = ({ genealogy: _genealogy, ...view }: ReturnType<typeof paym
   return view;
 };
 
-const PAYMENT_LIST: ListConfig<ReturnType<typeof paymentViewOf>> = {
-  id: (view) => view.id,
-  text: (view) => [view.customerName, view.referenceNo, view.contractLabel],
-  status: (view, status) => view.status === status,
-  sorts: { recent: (view) => Date.parse(view.submittedAt) || 0, customer: (view) => view.customerName.toLowerCase(), status: (view) => view.status },
-  defaultSort: { key: "recent", dir: "desc" },
-};
+type PaymentRowView = ReturnType<typeof paymentViewOf>;
+
+/** Collections report rows: received (by counted date) in the period, or undone or refunded in it. */
+function paymentInPeriod(view: Pick<PaymentRowView, "status" | "countedDate" | "paidDate" | "adjustments">, from: string, to: string): boolean {
+  const counted = paymentCountedDate(view);
+  return (counted !== null && counted >= from && counted <= to) || view.adjustments.some((item) => item.date >= from && item.date <= to);
+}
+/** The matched receipt's reference (empty text when it has none), or null when nothing matches, so "a match exists" survives a missing reference. */
+const matchReferenceOf = (match: { referenceNo?: string | null } | undefined): string | null => (match ? match.referenceNo ?? "" : null);
+const isWaiting = (view: Pick<PaymentRowView, "status">) => view.status === "submitted" || view.status === "under_review";
+
+/** `waiting` is the Finance queue; `exceptions` are the queued receipts that are blocked, in conflict or look like a duplicate of another queued one. */
+function paymentList(visible: PaymentRowView[]): ListConfig<PaymentRowView> {
+  const queue = visible.filter(isWaiting);
+  const exceptionIds = new Set(queue.filter((item) => item.approvalBlocked || item.referenceConflict || findSuggestedMatch(queue, item)).map((item) => item.id));
+  return {
+    id: (view) => view.id,
+    text: (view) => [view.customerName, view.referenceNo, view.contractLabel],
+    filter: (view, query) =>
+      (!query.contractId || view.contractId === query.contractId) && (query.submittedBy !== "me" || (query.userId != null && view.submittedBy === query.userId)) &&
+      (!query.from || !query.to || paymentInPeriod(view, query.from, query.to)),
+    status: (view, status) => (status === "waiting" ? isWaiting(view) : status === "exceptions" ? exceptionIds.has(view.id) : view.status === status),
+    // Newest receipt date first; unreviewed and blocked receipts rise ahead on the same date (owner ruling 2026-11-20).
+    sorts: {
+      recent: (view) => (Date.parse(view.paidDate) || 0) * 10 + (view.approvalBlocked || view.referenceConflict ? 3 : isWaiting(view) ? 2 : 0),
+      submitted: (view) => Date.parse(view.submittedAt) || 0,
+      customer: (view) => view.customerName.toLowerCase(),
+      status: (view) => view.status,
+    },
+    defaultSort: { key: "recent", dir: "desc" },
+  };
+}
+
+/** Every payment the person may see, with the possible-match reference on the waiting ones (server side only). */
+export async function visiblePaymentViews(actor: Actor): Promise<PaymentRowView[]> {
+  const [rows, sales, products, adjustments] = await Promise.all([listAll<PaymentViewJoin>("payments", PAYMENT_VIEW_FIELDS), salesByContract(), loadProducts(), loadPaymentAdjustments()]);
+  const seen = rows.map((row) => paymentViewOf(row, sales, products, adjustments)).filter((view) => canSeeContractRecord(actor.identity, view));
+  const queue = seen.filter(isWaiting);
+  return seen.map((view) => (isWaiting(view) ? { ...view, suggestedMatchReference: matchReferenceOf(findSuggestedMatch(queue, view)) } : view));
+}
+
+export { withoutScope as paymentWithoutScope };
 
 export async function listPaymentViews(actor: Actor, query: ListQuery) {
-  const [rows, sales, products, adjustments] = await Promise.all([listAll<PaymentViewJoin>("payments", PAYMENT_VIEW_FIELDS), salesByContract(), loadProducts(), loadPaymentAdjustments()]);
-  const visible = rows.map((row) => paymentViewOf(row, sales, products, adjustments)).filter((view) => canSeeContractRecord(actor.identity, view));
-  const page = listPage(visible, query, PAYMENT_LIST);
+  const visible = await visiblePaymentViews(actor);
+  const page = listPage(visible, { ...query, memberId: actor.identity.memberId, userId: actor.userId }, paymentList(visible));
   return { ...page, items: page.items.map(withoutScope) };
 }
 
@@ -154,7 +197,10 @@ export async function getPaymentView(actor: Actor, id: string): Promise<PaymentV
   const [sales, products, adjustments] = await Promise.all([salesByContract(), loadProducts(), loadPaymentAdjustments([id])]);
   const view = result.payment ? paymentViewOf(result.payment, sales, products, adjustments) : null;
   if (!view || !canSeeContractRecord(actor.identity, view)) throw notFound("Payment");
-  return withoutScope(view);
+  if (!isWaiting(view)) return withoutScope(view);
+  // A waiting receipt also says which other waiting receipt on its contract it may duplicate.
+  const siblings = await loadPaymentsOfContract(view.contractId, null);
+  return withoutScope({ ...view, suggestedMatchReference: matchReferenceOf(findSuggestedMatch(siblings, view)) });
 }
 
 // ---------------------------------------------------------------- sales
@@ -191,9 +237,25 @@ function canSeeSale(actor: Actor, sale: SaleView, genealogy: ReadonlyArray<{ mem
   return Boolean(member) && (sale.team.some((entry) => entry.memberId === member) || sale.referrerMemberId === member);
 }
 
+/** The sales page scopes: mine, referred by me, my team (recording-time team), or all the person may see. */
+export function salesInScope<T extends SaleView>(sales: readonly T[], scope: "all" | "mine" | "referred" | "team" | undefined, memberId: string | null | undefined): T[] {
+  if (!scope || scope === "all") return [...sales];
+  if (!memberId) return [];
+  return scope === "mine" ? mySales(sales, memberId) : scope === "referred" ? referredSales(sales, memberId) : teamSales(sales, memberId);
+}
+
 const SALE_LIST: ListConfig<SaleView> = {
   id: (view) => view.id,
   text: (view) => [view.customerName],
+  filter: (view, query) => {
+    if (query.contractId && view.contractId !== query.contractId) return false;
+    // Sales report rows: recorded in the period, or with money confirmed or reversed in it.
+    if (query.from && query.to) {
+      const net = view.adjustments.filter((item) => item.date >= query.from! && item.date <= query.to!).reduce((sum, item) => sum + item.amountCentavos, 0);
+      if (net === 0 && !(view.recordedDate >= query.from && view.recordedDate <= query.to)) return false;
+    }
+    return salesInScope([view], query.scope, query.memberId).length > 0;
+  },
   status: (view, status) => (status === "no-payment" ? Boolean(view.defaultEligible) : view.status === status),
   sorts: {
     recent: (view) => (Date.parse(view.confirmedDate ?? view.recordedDate) || 0) * 10 + (view.status === "pending" ? 2 : view.status === "defaulted" ? 1 : 0),
@@ -203,14 +265,20 @@ const SALE_LIST: ListConfig<SaleView> = {
   defaultSort: { key: "recent", dir: "desc" },
 };
 
-export async function listSaleViews(actor: Actor, query: ListQuery) {
+/** Every sale the person may see (server side only). */
+export async function visibleSaleViews(actor: Actor): Promise<SaleView[]> {
   const [rows, adjustments] = await Promise.all([listAll<SaleViewJoin>("sales", SALE_VIEW_FIELDS), adjustmentsBySale()]);
   const views: SaleView[] = [];
   for (const row of rows) {
     const view = saleViewOf(row, adjustments);
     if (canSeeSale(actor, view, ((row.contract?.details?.genealogy as Array<{ memberId: string }> | undefined) ?? []))) views.push(view);
   }
-  return listPage(views, query, SALE_LIST);
+  return views;
+}
+
+export async function listSaleViews(actor: Actor, query: ListQuery) {
+  const views = await visibleSaleViews(actor);
+  return listPage(views, { ...query, memberId: actor.identity.memberId, userId: actor.userId }, SALE_LIST);
 }
 
 export async function getSaleView(actor: Actor, id: string): Promise<SaleView> {

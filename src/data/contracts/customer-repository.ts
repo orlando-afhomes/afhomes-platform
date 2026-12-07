@@ -12,7 +12,11 @@ export interface CustomerRepository {
   list(options?: MockAsyncOptions): Promise<Customer[]>;
   /** Additive cursor API for future large directories; list() remains compatible. Page sizes are 1–100. */
   listPage(query: CustomerPageQuery, options?: MockAsyncOptions): Promise<CustomerPage>;
+  /** Only the rows that belong to a period (a report's rows), all pages. */
+  listPeriod(range: { from: string; to: string }, options?: MockAsyncOptions): Promise<Customer[]>;
   getById(id: string, options?: MockAsyncOptions): Promise<Customer | null>;
+  /** The next automatic Customer ID, and whether `check` already belongs to a customer other than `selfId`. */
+  numberPreview(query: { check?: string; selfId?: string }, options?: MockAsyncOptions): Promise<{ next: string | null; taken: boolean }>;
   createDraft(input: CustomerDraftInput, options?: MockAsyncOptions): Promise<Customer>;
   updateDraft(id: string, input: CustomerDraftInput, options?: MockAsyncOptions): Promise<Customer>;
   discardDraft(id: string, options?: MockAsyncOptions): Promise<void>;

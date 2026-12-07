@@ -3,9 +3,7 @@
 import { useMemo } from "react";
 import { Ban, ChartColumn, Coins, HandCoins, Landmark, ListChecks, PieChart, ReceiptText, Scale, ShieldAlert, Wallet } from "lucide-react";
 import { useEffectiveModuleIds } from "@/data/queries";
-import { useCommissions, useContracts, useMemberships, useOperation, usePayments } from "@/data/business-queries";
-import { periodCollections } from "@/modules/finance/rules";
-import { nonStandardStage } from "@/modules/contracts/rules";
+import { useCommissions, useDashboardOverview, useMemberships, useOperation } from "@/data/business-queries";
 import { Money } from "@/shared/components/modern/money";
 import { InfoNote } from "@/shared/components/modern/detail-list";
 import { DashboardActivityList } from "@/shared/components/dashboard/dashboard-activity-list";
@@ -20,13 +18,10 @@ import { manilaToday } from "@/shared/lib/dates";
 import {
   buildActivityFeed,
   commissionPayoutSummary,
-  countCancellationRequests,
   countFinancialHolds,
   countPendingMembershipActivations,
-  countPendingPaymentVerifications,
-  dailyCollections,
   dateSpan,
-  receivablesBreakdown,
+  mergeActivity,
   type DashboardActivityItem,
 } from "../dashboard-metrics";
 import { CURRENT_SCOPE, SERIES_COLORS, periodScope, periodTrend, toActivityEntries } from "./dashboard-presentation";
@@ -58,23 +53,28 @@ export function FinanceDashboard() {
   const hasFinance = granted.has("finance");
   const hasCommissions = granted.has("commissions");
 
-  const payments = usePayments();
-  const contracts = useContracts();
+  // IR-4B0E: payments and contracts are added up on the server; commissions and memberships are read here.
+  const overview = useDashboardOverview(range);
+  const data = overview.data;
   const commissions = useCommissions();
   const memberships = useMemberships();
 
   const dates = useMemo(() => (valid ? dateSpan(from, to) : []), [valid, from, to]);
-  const daily = useMemo(() => dailyCollections(payments.data ?? [], dates), [payments.data, dates]);
-  const collections = valid ? periodCollections(payments.data ?? [], from, to) : null;
+  const daily = useMemo(() => {
+    const gross = data?.payments.dailyGross ?? dates.map(() => 0);
+    const adjustments = data?.payments.dailyAdjustments ?? dates.map(() => 0);
+    return { gross, adjustments, net: gross.map((value, index) => value - adjustments[index]) };
+  }, [data, dates]);
+  const collections = valid && data ? { gross: data.payments.gross.current, adjusted: data.payments.adjusted.current, net: data.payments.gross.current - data.payments.adjusted.current } : null;
   const collectionsTrend = useMemo(
-    () => (canViewCollections ? periodTrend({ from, to, valid }, (start, end) => periodCollections(payments.data ?? [], start, end).gross) : undefined),
-    [canViewCollections, from, to, valid, payments.data],
+    () => (canViewCollections && data ? periodTrend({ from, to, valid }, (start, end) => (start === from && end === to ? data.payments.gross.current : data.payments.gross.previous)) : undefined),
+    [canViewCollections, from, to, valid, data],
   );
-  const receivables = useMemo(() => receivablesBreakdown(contracts.data ?? [], payments.data ?? [], today), [contracts.data, payments.data, today]);
+  const receivables = data?.receivables ?? { rows: [], contractCount: 0, outstandingCentavos: 0, overdueCentavos: 0 };
   const payouts = useMemo(() => commissionPayoutSummary(commissions.data ?? [], today), [commissions.data, today]);
   const activity = useMemo(
-    () => toActivityEntries(buildActivityFeed({ payments: payments.data, commissions: commissions.data }, 5, isFinanceEvent)),
-    [payments.data, commissions.data],
+    () => toActivityEntries(mergeActivity([data?.payments.activity ?? [], buildActivityFeed({ commissions: commissions.data }, 5, isFinanceEvent)], 5)),
+    [data, commissions.data],
   );
   const receivableRows: DistributionRow[] = RECEIVABLE_ROWS.map((row) => {
     const totals = receivables.rows.find((item) => item.state === row.state);
@@ -87,8 +87,8 @@ export function FinanceDashboard() {
     };
   });
 
-  const receivablesLoading = contracts.isLoading || payments.isLoading;
-  const receivablesError = contracts.error ?? payments.error;
+  const receivablesLoading = overview.isLoading;
+  const receivablesError = overview.error;
   const kpiCount = [hasFinance, canViewCollections, hasFinance, hasCommissions].filter(Boolean).length;
   const queues = {
     payments: hasFinance && canVerify,
@@ -112,12 +112,12 @@ export function FinanceDashboard() {
             {hasFinance ? (
               <DashboardKpiCard
                 label="Pending payment verifications"
-                value={countPendingPaymentVerifications(payments.data ?? []).toLocaleString()}
+                value={(data?.payments.pendingVerification ?? 0).toLocaleString()}
                 icon={Wallet}
                 tone="accent"
                 scope={CURRENT_SCOPE}
-                loading={payments.isLoading}
-                error={payments.error}
+                loading={overview.isLoading}
+                error={overview.error}
               />
             ) : null}
             {canViewCollections ? (
@@ -129,8 +129,8 @@ export function FinanceDashboard() {
                 scope={periodScope(range)}
                 trend={collectionsTrend}
                 description={collections && collections.adjusted !== 0 ? `Net ${formatPeso(collections.net)} after undone payments and refunds` : undefined}
-                loading={payments.isLoading}
-                error={payments.error}
+                loading={overview.isLoading}
+                error={overview.error}
               />
             ) : null}
             {hasFinance ? (
@@ -177,8 +177,8 @@ export function FinanceDashboard() {
                   { key: "adjustments", label: "Undone payments & refunds", color: SERIES_COLORS.secondary, values: daily.adjustments, emptyText: "No undone payments or refunds in this period." },
                   { key: "net", label: "Net", color: SERIES_COLORS.tertiary, values: daily.net, emptyText: "No net collections in this period." },
                 ]}
-                loading={payments.isLoading}
-                error={payments.error}
+                loading={overview.isLoading}
+                error={overview.error}
                 invalidRange={!valid}
                 emptyText="No verified collections, undone payments, or refunds in this period."
               />
@@ -208,8 +208,8 @@ export function FinanceDashboard() {
               <DashboardActivityList
                 description=""
                 items={activity}
-                loading={payments.isLoading || commissions.isLoading}
-                error={payments.error ?? commissions.error}
+                loading={overview.isLoading || commissions.isLoading}
+                error={overview.error ?? commissions.error}
                 emptyText="No recent Finance activity."
                 viewAllHref="/admin/finance?tab=verification&show=all"
               />
@@ -222,11 +222,11 @@ export function FinanceDashboard() {
                   <DashboardPendingItem
                     href="/admin/finance?tab=verification&show=waiting"
                     label="Payment Verification"
-                    count={countPendingPaymentVerifications(payments.data ?? [])}
+                    count={data?.payments.pendingVerification ?? 0}
                     icon={Wallet}
                     tone="info"
-                    loading={payments.isLoading}
-                    error={payments.error}
+                    loading={overview.isLoading}
+                    error={overview.error}
                   />
                 ) : null}
                 {queues.payouts ? (
@@ -244,22 +244,22 @@ export function FinanceDashboard() {
                   <DashboardPendingItem
                     href="/admin/finance?tab=collections&state=nonstandard"
                     label="Non-Standard Terms to Confirm"
-                    count={(contracts.data ?? []).filter((item) => (item.status === "submitted" || item.status === "under_review") && nonStandardStage(item) === "finance").length}
+                    count={data?.contracts.nonStandardToConfirm ?? 0}
                     icon={Scale}
                     tone="info"
-                    loading={contracts.isLoading}
-                    error={contracts.error}
+                    loading={overview.isLoading}
+                    error={overview.error}
                   />
                 ) : null}
                 {queues.cancellations ? (
                   <DashboardPendingItem
                     href="/admin/finance?tab=cancellations"
                     label="Cancellation Requests"
-                    count={countCancellationRequests(contracts.data ?? [])}
+                    count={data?.contracts.cancellationRequests ?? 0}
                     icon={Ban}
                     tone="accent"
-                    loading={contracts.isLoading}
-                    error={contracts.error}
+                    loading={overview.isLoading}
+                    error={overview.error}
                   />
                 ) : null}
                 {queues.holds ? (

@@ -2,10 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { BadgeCheck, Clock, TrendingUp } from "lucide-react";
-import { useSales } from "@/data/business-queries";
+import { usePeriodSales, useSalesSummary } from "@/data/business-queries";
 import { useIgpRegister } from "@/data/igp-queries";
 import { igpSalesReportRows } from "@/modules/igp/rules";
-import { confirmedCountInPeriod, confirmedValueInPeriod, totalsFor } from "@/modules/sales/rules";
+import { confirmedCountInPeriod, confirmedValueInPeriod } from "@/modules/sales/rules";
 import { Money } from "@/shared/components/modern/money";
 import { AdminPage, AdminStatCard, AdminStatGrid } from "@/shared/components/admin";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
@@ -34,19 +34,18 @@ const COLUMNS: ReportColumn<SalesRow>[] = [
  * when their series number was issued (docs 07, 13, 14). The period figure nets adjustments in the range.
  */
 export function useSalesFigures(range: { from: string; to: string }) {
-  const sales = useSales();
+  // IR-4B0E: the VIP sales are added up on the server; the IGP register is read here and added on top.
+  const sales = useSalesSummary({ from: range.from, to: range.to }, { enabled: range.from <= range.to });
   const igp = useIgpRegister(true);
-  const saleList = useMemo(() => sales.data ?? [], [sales.data]);
   const igpSales = useMemo(() => igp.data?.sales ?? [], [igp.data]);
-  const totals = totalsFor(saleList);
-  const confirmedInPeriod = confirmedValueInPeriod([...saleList, ...igpSales], range.from, range.to);
+  const totals = sales.data?.totals ?? { confirmed: 0, pending: 0, overall: 0, confirmedCount: 0, pendingCount: 0 };
+  const confirmedInPeriod = (sales.data?.inPeriod ?? 0) + confirmedValueInPeriod(igpSales, range.from, range.to);
   const confirmedIgp = igpSales.filter((item) => item.status === "approved" && item.closedDealDate);
   const pendingIgp = igpSales.filter((item) => item.status === "pending" || (item.status === "approved" && !item.closedDealDate));
   return {
-    saleList,
     igpSales,
     confirmedInPeriod,
-    periodCount: confirmedCountInPeriod([...saleList, ...igpSalesReportRows(igpSales)], range.from, range.to),
+    periodCount: (sales.data?.periodCount ?? 0) + confirmedCountInPeriod(igpSalesReportRows(igpSales), range.from, range.to),
     confirmedValue: totals.confirmed + confirmedIgp.reduce((sum, item) => sum + item.priceCentavos, 0),
     confirmedCount: totals.confirmedCount + confirmedIgp.length,
     pendingValue: totals.pending + pendingIgp.reduce((sum, item) => sum + item.priceCentavos, 0),
@@ -61,7 +60,11 @@ export function SalesReportPanel() {
   const range = useReportRange();
   const tierName = useTierDisplayName();
   const figures = useSalesFigures(range);
-  const { saleList, igpSales, loading, error } = figures;
+  const periodSales = usePeriodSales(range, { enabled: range.from <= range.to });
+  const saleList = useMemo(() => periodSales.data ?? [], [periodSales.data]);
+  const { igpSales } = figures;
+  const loading = figures.loading || periodSales.isLoading;
+  const error = figures.error ?? periodSales.error;
   const allRows = useMemo<SalesRow[]>(
     () => {
       const periodNet = (adjustments: { date: string; amountCentavos: number }[]) => adjustments.filter((item) => item.date >= range.from && item.date <= range.to).reduce((sum, item) => sum + item.amountCentavos, 0);

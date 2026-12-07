@@ -5,7 +5,7 @@ import { ArrowLeft, BadgeCheck, Ban, Check, Crown, FileSignature, FileText, Gift
 import { DetailActions } from "@/shared/components/modern/detail-actions";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
 import { matchesSearch } from "@/shared/lib/search";
-import { useOperation, usePayments } from "@/data/business-queries";
+import { useContractPayments, useOperation } from "@/data/business-queries";
 import type { IgpSaleView } from "@/data/contracts/igp-repository";
 import type { TableOrder } from "@/shared/lib/table-order";
 import { useIgpAction, useIgpRegister } from "@/data/igp-queries";
@@ -93,11 +93,10 @@ export function IgpTab({ headerDialog, onHeaderDialogClose, historyOpen, onHisto
   const canManage = useOperation("igp.manage");
   const canSubmit = useOperation("payments.submit");
   const registerQuery = useIgpRegister(modules.has("sales") || modules.has("finance"));
-  const paymentQuery = usePayments();
+  const [selected, setSelected] = useState<string | null>(null);
   const paymentActions = usePaymentActions();
   const { confirmRun, dialog: confirmation } = useConfirmRun();
   const action = useIgpAction();
-  const [selected, setSelected] = useState<string | null>(null);
   const [dialog, setDialog] = useState<IgpDialog | null>(null);
   const [document, setDocument] = useState<IgpDocumentKey>();
   const register = registerQuery.data;
@@ -111,7 +110,9 @@ export function IgpTab({ headerDialog, onHeaderDialogClose, historyOpen, onHisto
   const sale = register?.sales.find(({ id }) => id === selected);
   const closed = sale?.status === "cancelled" || sale?.status === "replaced" || sale?.status === "pending_review";
   const close = () => setDialog(null);
-  const receipts = sale ? (paymentQuery.data ?? []).filter(({ contractId }) => contractId === sale.id) : [];
+  // Only the receipts of the open sale come from the server (an IGP receipt carries its sale in `contractId`).
+  const paymentQuery = useContractPayments(sale?.id);
+  const receipts = sale ? paymentQuery.data?.items ?? [] : [];
   const sellerAccreditations = canManage && sale ? (register?.accreditations ?? []).filter(({ memberId }) => memberId === sale.sellerMemberId) : [];
   const sellerName = (memberId: string) => register?.sellers.find(({ value }) => value === memberId)?.label ?? "Former seller";
   const membership = sale ? register?.buyerMemberships.find(({ saleId }) => saleId === sale.id) : undefined;

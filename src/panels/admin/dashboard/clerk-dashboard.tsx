@@ -1,22 +1,17 @@
 "use client";
 
 import { FileText, ReceiptText, Users } from "lucide-react";
-import { useContracts, usePayments } from "@/data/business-queries";
-import { useCustomers } from "@/data/queries";
-import { useDevIdentity } from "@/shared/providers/identity-provider";
+import { useDashboardOverview } from "@/data/business-queries";
 import { DashboardHeader } from "@/shared/components/dashboard/dashboard-layout";
 import { DashboardPendingActions, DashboardPendingItem } from "@/shared/components/dashboard/dashboard-pending-actions";
 
 /** Clerk to-do list: what needs the Clerk's own attention. Each count links to the page where it is handled. */
 export function ClerkDashboard() {
-  const { identity } = useDevIdentity();
-  const payments = usePayments();
-  const contracts = useContracts();
-  const customers = useCustomers();
-
-  const returnedReceipts = (payments.data ?? []).filter((payment) => payment.status === "returned" && payment.submittedBy === identity.id).length;
-  const openContracts = (contracts.data ?? []).filter((contract) => contract.status === "draft" || contract.status === "returned").length;
-  const openCustomers = (customers.data ?? []).filter((customer) => customer.status === "draft" || customer.status === "sent_back").length;
+  // IR-4B0E: the counts come from the server; this page has no date range, so it asks for today alone.
+  const overview = useDashboardOverview({ from: "", to: "", valid: false });
+  const returnedReceipts = overview.data?.payments.returnedByMe ?? 0;
+  const openContracts = overview.data?.contracts.open ?? 0;
+  const openCustomers = overview.data?.customers?.open ?? 0;
 
   return (
     <>
@@ -29,8 +24,8 @@ export function ClerkDashboard() {
             count={returnedReceipts}
             icon={ReceiptText}
             tone="accent"
-            loading={payments.isLoading}
-            error={payments.error}
+            loading={overview.isLoading}
+            error={overview.error}
           />
           <DashboardPendingItem
             href="/admin/sales?tab=contracts"
@@ -38,8 +33,8 @@ export function ClerkDashboard() {
             count={openContracts}
             icon={FileText}
             tone="info"
-            loading={contracts.isLoading}
-            error={contracts.error}
+            loading={overview.isLoading}
+            error={overview.error}
           />
           <DashboardPendingItem
             href="/admin/customers"
@@ -47,8 +42,8 @@ export function ClerkDashboard() {
             count={openCustomers}
             icon={Users}
             tone="brand"
-            loading={customers.isLoading}
-            error={customers.error}
+            loading={overview.isLoading}
+            error={overview.error}
           />
         </DashboardPendingActions>
       </div>

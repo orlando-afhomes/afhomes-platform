@@ -1,16 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FileText, Wallet } from "lucide-react";
 import { RowActionsMenu } from "@/shared/components/modern/row-actions-menu";
-import { useContracts, useMemberships, usePayments } from "@/data/business-queries";
+import { useCollectionsPage } from "@/data/business-queries";
 import { useTierDisplayName } from "../components/use-tier-display-name";
-import type { ContractView } from "@/data/contracts/contract-repository";
-import { collectionStateFor, type CollectionState } from "@/modules/finance/rules";
-import { nonStandardStage } from "@/modules/contracts/rules";
-import { manilaToday } from "@/shared/lib/dates";
-import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table";
+import type { CollectionRow } from "@/data/contracts/summary-repository";
+import type { CollectionState } from "@/modules/finance/rules";
+import { DataTable, TABLE_PAGE_SIZE, type ColumnDef } from "@/shared/components/modern/data-table";
 import { AdminStatCard, AdminStatGrid } from "@/shared/components/admin";
 import { BizBadge } from "@/shared/components/business/biz-badge";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
@@ -21,8 +19,6 @@ import { useContractHref } from "../components/use-contract-href";
 import { humanize } from "@/shared/lib/humanize";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-details-sheet";
 import { Button } from "@/shared/ui/button";
-
-type CollectionRow = CollectionState & { contract: ContractView };
 
 const COLLECTION_FILTERS = [
   { value: "all", label: "All" },
@@ -37,35 +33,19 @@ const COLLECTION_FILTERS = [
 /** Collections tab of the Finance area ([finance]). */
 export function FinanceCollectionsPanel() {
   const router = useRouter();
-  const payments = usePayments();
-  const contracts = useContracts();
   const tierName = useTierDisplayName();
-  const memberships = useMemberships();
   const contractHref = useContractHref();
-  const today = manilaToday();
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const requestedState = useSearchParams()?.get("state");
   const [collectionState, setCollectionState] = useState(() => COLLECTION_FILTERS.find((option) => option.value === requestedState)?.value ?? "all");
   const [detailId, setDetailId] = useState<string | null>(null);
 
-  const allPayments = useMemo(() => payments.data ?? [], [payments.data]);
-  const allCollections = useMemo<CollectionRow[]>(
-    () => (contracts.data ?? []).filter((contract) => contract.status === "finalized").map((contract) => ({ contract, ...collectionStateFor(contract, allPayments.filter((item) => item.contractId === contract.id), today) })),
-    [contracts.data, allPayments, today],
-  );
-  const nonStandardRows = useMemo<CollectionRow[]>(
-    () => (contracts.data ?? []).filter((contract) => (contract.status === "submitted" || contract.status === "under_review") && nonStandardStage(contract) === "finance").map((contract) => ({ contract, ...collectionStateFor(contract, allPayments.filter((item) => item.contractId === contract.id), today) })),
-    [contracts.data, allPayments, today],
-  );
-  const receivables = allCollections.reduce((sum, row) => sum + row.balance, 0);
-  const heldContractIds = useMemo(() => new Set((memberships.data ?? []).filter((item) => item.financialHold).map((item) => item.contractId)), [memberships.data]);
-  const collections = useMemo<CollectionRow[]>(() => {
-    const term = search.trim().toLowerCase();
-    if (collectionState === "nonstandard") return nonStandardRows.filter((row) => term === "" || row.contract.customerName.toLowerCase().includes(term));
-    const matchesState = (row: CollectionRow) => collectionState === "all" || (collectionState === "on-hold" ? heldContractIds.has(row.contract.id) : row.state === collectionState);
-    return allCollections.filter((row) => (term === "" || row.contract.customerName.toLowerCase().includes(term)) && matchesState(row));
-  }, [allCollections, nonStandardRows, search, collectionState, heldContractIds]);
-
+  // IR-4B0E: the server works out each contract's collection state, filters (state, on hold, Non-Standard), searches and pages the rows.
+  const term = useDeferredValue(search.trim());
+  const query = useCollectionsPage({ limit: TABLE_PAGE_SIZE, page, q: term || undefined, status: collectionState === "all" ? undefined : collectionState });
+  const collections = useMemo<CollectionRow[]>(() => query.data?.items ?? [], [query.data]);
+  const receivables = query.data?.receivablesCentavos ?? 0;
   const columns = useMemo<ColumnDef<CollectionRow, unknown>[]>(
     () => [
       { id: "customer", header: "Customer", cell: ({ row }) => <span className="tw:font-semibold">{row.original.contract.customerName}</span> },
@@ -76,17 +56,17 @@ export function FinanceCollectionsPanel() {
     ],
     [],
   );
-  const detail = detailId ? [...allCollections, ...nonStandardRows].find((row) => row.contract.id === detailId) ?? null : null;
+  const detail = detailId ? collections.find((row) => row.contract.id === detailId) ?? null : null;
   const openContract = (row: CollectionRow) => router.push(contractHref(row.contract.id));
 
   return (
     <>
       <AdminStatGrid>
-        <AdminStatCard label="Receivables" value={<Money value={receivables} />} icon={Wallet} tone="accent" />
+        <AdminStatCard loading={query.isLoading} error={query.error} label="Receivables" value={<Money value={receivables} />} icon={Wallet} tone="accent" />
       </AdminStatGrid>
-      <FilterBar search={search} onSearch={setSearch} searchLabel="Search customers" filters={[{ label: "Status filter", value: collectionState, onChange: setCollectionState, options: COLLECTION_FILTERS }]} />
-      <QueryState isLoading={payments.isLoading || contracts.isLoading} error={payments.error ?? contracts.error}>
-        <DataTable data={collections} columns={columns} getRowId={(row) => row.contract.id} emptyText="No contracts match." caption="Payment Status" onRowOpen={(row) => setDetailId(row.contract.id)} getRowLabel={(row) => `View collection for ${row.contract.customerName}`} rowActions={(row) => <RowActionsMenu itemName={`collection for ${row.contract.customerName}`} extraItems={[{ key: "contract", label: "Open Contract", variant: "indigo", icon: FileText, onClick: () => openContract(row) }]} />} />
+      <FilterBar search={search} onSearch={(value) => { setSearch(value); setPage(1); }} searchLabel="Search customers" filters={[{ label: "Status filter", value: collectionState, onChange: (value) => { setCollectionState(value); setPage(1); }, options: COLLECTION_FILTERS }]} />
+      <QueryState isLoading={query.isLoading} error={query.error}>
+        <DataTable data={collections} columns={columns} getRowId={(row) => row.contract.id} emptyText="No contracts match." caption="Payment Status" loading={query.isPlaceholderData} serverPagination={{ page, pageSize: TABLE_PAGE_SIZE, total: query.data?.total ?? 0, onPageChange: setPage }} onRowOpen={(row) => setDetailId(row.contract.id)} getRowLabel={(row) => `View collection for ${row.contract.customerName}`} rowActions={(row) => <RowActionsMenu itemName={`collection for ${row.contract.customerName}`} extraItems={[{ key: "contract", label: "Open Contract", variant: "indigo", icon: FileText, onClick: () => openContract(row) }]} />} />
       </QueryState>
       <RecordDetailsSheet
         open={detail !== null}

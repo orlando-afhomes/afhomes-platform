@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Download, ExternalLink, Printer, X } from "lucide-react";
-import { useCustomers, useMembers } from "@/data/queries";
+import { useCustomer, useMembers } from "@/data/queries";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { Button, buttonVariants } from "@/shared/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
@@ -284,9 +284,9 @@ const PRINT_ROW_CLASS = "tw:grid tw:w-full tw:gap-2 tw:sm:w-fit tw:sm:auto-cols-
  * template price); other plans have no Grant to print, so no button and no warning appear.
  */
 export function ContractPrintControls({ contract, payments, referrerId, summaryControl }: { contract: ContractView; payments: PaymentView[]; referrerId?: string | null; summaryControl?: ReactNode }) {
-  const customers = useCustomers();
+  const customerQuery = useCustomer(contract.customerId);
   const members = useMembers();
-  const customer = customers.data?.find((item) => item.id === contract.customerId && !item.restricted);
+  const customer = customerQuery.data && !customerQuery.data.restricted ? customerQuery.data : undefined;
   const available = Boolean(templateKeyFor("reservation", contract) && contract.schedule.length && contract.priceCentavos > 0 && contract.status !== "cancelled");
   const grant = canPrintGrant(contract);
   if (!customer) return summaryControl ? <div className={PRINT_ROW_CLASS}>{summaryControl}</div> : null;

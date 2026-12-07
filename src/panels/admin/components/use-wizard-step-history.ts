@@ -32,18 +32,21 @@ export function useWizardStepHistory({
   onStep,
   guarded,
   requestExit,
+  onLeave,
 }: {
   step: number;
   onStep: (step: number) => void;
   guarded: boolean;
   requestExit: (leave: () => void) => void;
+  /** Where leaving the wizard goes. Without it the hook walks the browser history back past the wizard, which lands on whatever page came before. */
+  onLeave?: () => void;
 }) {
   const indexRef = useRef(0);
   const entryStepRef = useRef(0);
   const allowExitRef = useRef(false);
-  const latest = useRef({ guarded, requestExit, onStep });
+  const latest = useRef({ guarded, requestExit, onStep, onLeave });
   useEffect(() => {
-    latest.current = { guarded, requestExit, onStep };
+    latest.current = { guarded, requestExit, onStep, onLeave };
   });
 
   // First render: reset the URL to step 1 and add the first step entry above the base entry.
@@ -88,7 +91,9 @@ export function useWizardStepHistory({
       window.history.go(1);
       latest.current.requestExit(() => {
         allowExitRef.current = true;
-        window.history.go(-(indexRef.current + 1));
+        const leave = latest.current.onLeave;
+        if (leave) leave();
+        else window.history.go(-(indexRef.current + 1));
       });
     }
     window.addEventListener("popstate", onPop);

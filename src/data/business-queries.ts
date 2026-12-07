@@ -1,6 +1,7 @@
 "use client";
 
 import { useAccessSnapshot } from "@/data/access-snapshot";
+import { manilaToday } from "@/shared/lib/dates";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { ListPageQuery } from "@/data/contracts/list-page";
@@ -192,6 +193,134 @@ export function useApproveDeal() {
     mutationFn: (input: { contractId: string; approvalReference?: string }) => approveDeal(repositories, input.contractId, input.approvalReference),
     // A step that fails partway still leaves the earlier steps done.
     onSettled: () => invalidateBusiness(queryClient),
+  });
+}
+
+/** One contract by id, from the single-record endpoint (IR-4B0E: detail pages never load the whole list). */
+export function useContract(contractId: string | undefined) {
+  const repositories = useRepositories();
+  const { identity } = useDevIdentity();
+  return useQuery({
+    queryKey: [...queryKeys.business.list("contract", identity.id), contractId],
+    queryFn: ({ signal }) => repositories.contracts.getById(contractId!, { signal }),
+    enabled: Boolean(contractId),
+  });
+}
+
+/** Every payment of one contract (a contract has a handful of receipts). */
+export function useContractPayments(contractId: string | undefined) {
+  return usePaymentsPage({ limit: 500, page: 1, contractId }, { enabled: Boolean(contractId) });
+}
+
+/** The sale of one contract, or undefined once loaded when it has none. */
+export function useSaleOfContract(contractId: string | undefined) {
+  const query = useSalesPage({ limit: 1, page: 1, contractId }, { enabled: Boolean(contractId) });
+  return { ...query, sale: query.data?.items[0] };
+}
+
+/** Everything a dashboard takes from customers, contracts, payments and sales, worked out on the server for one date range. */
+export function useDashboardOverview(range: { from: string; to: string; valid: boolean }) {
+  const repositories = useRepositories();
+  const { identity } = useDevIdentity();
+  // An invalid range still needs the snapshot counts, so it asks for today alone; the pages ignore the period figures then.
+  const effective = range.valid ? { from: range.from, to: range.to } : { from: manilaToday(), to: manilaToday() };
+  return useQuery({
+    queryKey: [...queryKeys.business.list("dashboard-overview", identity.id), effective.from, effective.to],
+    queryFn: ({ signal }) => repositories.summaries.overview(effective, { signal }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** The payments that belong to a period (a report's rows): counted in it, or undone or refunded in it. */
+export function usePeriodPayments(range: { from: string; to: string }, { enabled = true } = {}) {
+  const repositories = useRepositories();
+  const { identity } = useDevIdentity();
+  return useQuery({
+    queryKey: [...queryKeys.business.list("payments-period", identity.id), range.from, range.to],
+    queryFn: ({ signal }) => repositories.payments.listPeriod(range, { signal }),
+    enabled,
+  });
+}
+
+/** The sales that belong to a period (a report's rows): recorded in it, or with money confirmed or reversed in it. */
+export function usePeriodSales(range: { from: string; to: string }, { enabled = true } = {}) {
+  const repositories = useRepositories();
+  const { identity } = useDevIdentity();
+  return useQuery({
+    queryKey: [...queryKeys.business.list("sales-period", identity.id), range.from, range.to],
+    queryFn: ({ signal }) => repositories.sales.listPeriod(range, { signal }),
+    enabled,
+  });
+}
+
+/** Sales cards (Confirmed, Pending, Overall, period value) computed on the server for one scope and period. */
+export function useSalesSummary(query: { from: string; to: string; scope?: ListPageQuery["scope"] }, { enabled = true } = {}) {
+  const repositories = useRepositories();
+  const { identity } = useDevIdentity();
+  return useQuery({
+    queryKey: [...queryKeys.business.list("sales-summary", identity.id), query],
+    queryFn: ({ signal }) => repositories.summaries.sales(query, { signal }),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+/** Receipts cards: the waiting queue and a period's verified and adjusted money, computed on the server. */
+export function useReceiptsSummary(range: { from: string; to: string }, { enabled = true } = {}) {
+  const repositories = useRepositories();
+  const { identity } = useDevIdentity();
+  return useQuery({
+    // Only the two dates: a report's range object also carries its date fields (React elements), which must never reach a query key.
+    queryKey: [...queryKeys.business.list("receipts-summary", identity.id), range.from, range.to],
+    queryFn: ({ signal }) => repositories.summaries.receipts({ from: range.from, to: range.to }, { signal }),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+/** One page of the Payment Status list (finalized contracts with their collection state). */
+export function useCollectionsPage(query: ListPageQuery) {
+  const repositories = useRepositories();
+  const { identity } = useDevIdentity();
+  return useQuery({
+    queryKey: [...queryKeys.business.list("collections-page", identity.id), query],
+    queryFn: ({ signal }) => repositories.summaries.collections(query, { signal }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** One payment by id, fresh after any business change (the details panel of a receipt). */
+export function usePayment(paymentId: string | null) {
+  const repositories = useRepositories();
+  const { identity } = useDevIdentity();
+  return useQuery({
+    queryKey: [...queryKeys.business.list("payment", identity.id), paymentId],
+    queryFn: ({ signal }) => repositories.payments.getById(paymentId!, { signal }),
+    enabled: Boolean(paymentId),
+  });
+}
+
+/** One page of sales, searched, filtered and scoped by the server (IR-4B0E). */
+export function useSalesPage(query: ListPageQuery, { enabled = true } = {}) {
+  const repositories = useRepositories();
+  const { identity } = useDevIdentity();
+  return useQuery({
+    queryKey: [...queryKeys.business.list("sales-page", identity.id), query],
+    queryFn: ({ signal }) => repositories.sales.listPage(query, { signal }),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+/** One page of payments: any status, `waiting` (the Finance queue) or `exceptions`; filter by contract or by who submitted. */
+export function usePaymentsPage(query: ListPageQuery, { enabled = true } = {}) {
+  const repositories = useRepositories();
+  const { identity } = useDevIdentity();
+  return useQuery({
+    queryKey: [...queryKeys.business.list("payments-page", identity.id), query],
+    queryFn: ({ signal }) => repositories.payments.listPage(query, { signal }),
+    placeholderData: keepPreviousData,
+    enabled,
   });
 }
 

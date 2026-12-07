@@ -1,6 +1,6 @@
 "use client";
 
-import { useCustomers } from "@/data/queries";
+import { useCustomer } from "@/data/queries";
 import { InfoNote } from "@/shared/components/modern/detail-list";
 import { ErrorState } from "@/shared/components/modern/error-state";
 import { FormSkeleton } from "@/shared/components/modern/skeletons";
@@ -13,8 +13,8 @@ import { CustomerApplicationWizard } from "./customer-application-wizard";
  * saved through the audited correction workflow.
  */
 export function CustomerFormPage({ customerId }: { customerId?: string }) {
-  const customers = useCustomers();
-  const existing = customerId ? customers.data?.find((item) => item.id === customerId) : undefined;
+  const customers = useCustomer(customerId);
+  const existing = customerId ? customers.data ?? undefined : undefined;
   const loading = Boolean(customerId) && customers.isLoading;
   return (
     <AdminPage anyOf={["customers"]} title={customerId ? "Edit Customer" : "New Customer"} crumbs={[{ label: "Customers", href: "/admin/customers" }, { label: customerId ? "Edit" : "New" }]}>

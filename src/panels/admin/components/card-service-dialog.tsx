@@ -4,13 +4,15 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useServiceCard } from "@/data/business-queries";
 import type { MembershipView } from "@/data/contracts/membership-repository";
-import { useCustomers } from "@/data/queries";
+import { useCustomersPage } from "@/data/queries";
 import type { CardServiceInput } from "@/modules/membership/types";
 import { FormDialog } from "@/shared/components/modern/form-dialog";
 import { CheckboxField, SelectField, TextField } from "@/shared/forms/modern";
 
 export function CardServiceDialog({ membership, onClose }: { membership: MembershipView; onClose: () => void }) {
-  const customers = useCustomers();
+  // The new holder is found on the server by name, among approved customers and active members (never the whole list).
+  const [find, setFind] = useState("");
+  const customers = useCustomersPage({ limit: 50, page: 1, status: "holder", q: find.trim() || undefined });
   const action = useServiceCard();
   const [kind, setKind] = useState<CardServiceInput["kind"]>("replacement");
   const [custody, setCustody] = useState<"voided" | "recalled">("voided");
@@ -21,7 +23,9 @@ export function CardServiceDialog({ membership, onClose }: { membership: Members
   const [inheritanceReference, setInheritance] = useState("");
   const [acknowledgementReference, setAcknowledgement] = useState("");
   const [error, setError] = useState<string>();
-  const holders = (customers.data ?? []).filter((item) => item.id !== membership.customerId && ["approved", "active_member"].includes(item.status));
+  const [chosen, setChosen] = useState<{ id: string; displayName: string } | null>(null);
+  const holders = (customers.data?.items ?? []).filter((item) => item.id !== membership.customerId);
+  const holderOptions = [...(chosen && !holders.some((item) => item.id === chosen.id) ? [chosen] : []), ...holders].map((item) => ({ value: item.id, label: item.displayName }));
   const submit = async () => {
     const references = { requestReference, approvalReference };
     const service: CardServiceInput = kind === "replacement" ? { ...references, kind, custody }
@@ -41,7 +45,7 @@ export function CardServiceDialog({ membership, onClose }: { membership: Members
       <TextField label="Written request reference" required value={requestReference} onChange={setRequest} />
       <TextField label="Management approval reference" required value={approvalReference} onChange={setApproval} />
       {kind === "replacement" ? <SelectField label="Former card" value={custody} onChange={setCustody} options={[{ value: "voided", label: "Voided" }, { value: "recalled", label: "Recalled" }]} />
-        : <SelectField label="New holder" required value={nextCustomerId} onChange={setHolder} options={holders.map((item) => ({ value: item.id, label: item.displayName }))} />}
+        : <><TextField label="Find the new holder by name" value={find} onChange={setFind} /><SelectField label="New holder" required value={nextCustomerId} onChange={(value) => { setHolder(value); setChosen(holders.find((item) => item.id === value) ?? null); }} options={holderOptions} /></>}
       {kind === "transfer" ? <CheckboxField label="The former holder was informed about future bookings." checked={holderNotified} onChange={setNotified} /> : null}
       {kind === "inheritance" ? <>
         <TextField label="Inheritance document reference" required value={inheritanceReference} onChange={setInheritance} />

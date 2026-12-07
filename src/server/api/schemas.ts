@@ -210,8 +210,22 @@ const ListExtras = {
   status: z.string().max(40).optional(),
   sort: z.string().max(30).optional(),
   dir: z.enum(["asc", "desc"]).optional(),
+  contractId: idField.optional(),
+  customerId: idField.optional(),
+  submittedBy: z.literal("me").optional(),
+  owner: z.literal("me").optional(),
+  seller: z.literal("me").optional(),
+  scope: z.enum(["all", "mine", "referred", "team"]).optional(),
+  from: dateOnly.optional(),
+  to: dateOnly.optional(),
 };
 export const CustomerListQuery = z.object({ limit: z.coerce.number().int().min(1).max(100).default(50), after: idField.optional(), ...ListExtras });
+/** Date range (and optional sales scope) of a summary request; `today` is never read from the client. */
+export const SummaryQuery = z.object({
+  from: dateOnly,
+  to: dateOnly,
+  scope: z.enum(["all", "mine", "referred", "team"]).optional(),
+}).refine((value) => value.from <= value.to, "The start date must not be after the end date.");
 export const CollectionsQuery = z.object({ from: dateOnly, to: dateOnly }).refine((value) => value.from <= value.to, "The start date must not be after the end date.");
 
 /** Paging for lists of views: up to 500 per page, cursor = the last id of the previous page. */

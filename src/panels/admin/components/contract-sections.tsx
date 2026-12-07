@@ -3,7 +3,7 @@
 import { useId, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Award, Calendar, CalendarCheck, CalendarDays, Check, Clock, CreditCard, Diamond, FileText, Hourglass, IdCard, Layers, Receipt, Scale, Star, Tag, User, UserCheck, type LucideIcon } from "lucide-react";
-import { useContracts, useMemberships, usePayments } from "@/data/business-queries";
+import { useContract, useContractPayments, useMemberships } from "@/data/business-queries";
 import { NotConnectedError } from "@/data/http/client";
 import { useAccounts } from "@/data/queries";
 import { nonStandardStage, vipNumberStatus } from "@/modules/contracts/rules";
@@ -34,8 +34,8 @@ import { useTierDisplayName } from "./use-tier-display-name";
 
 /** Contract with its payments, membership, schedule, ledger and milestones, derived once for every detail page. */
 export function useContractRecord(contractId: string, includePaymentReference = false) {
-  const contracts = useContracts();
-  const payments = usePayments();
+  const contracts = useContract(contractId);
+  const payments = useContractPayments(contractId);
   const memberships = useMemberships();
   const tierName = useTierDisplayName();
   // A first-load failure of payments or memberships leaves no data to render, so the page
@@ -47,9 +47,9 @@ export function useContractRecord(contractId: string, includePaymentReference = 
   const dataError = (payments.isError && payments.data === undefined) || (memberships.isError && !membershipUnavailable && memberships.data === undefined);
   const error = contracts.error ?? payments.error ?? memberships.error;
   const refetch = () => Promise.all([contracts.refetch(), payments.refetch(), memberships.refetch()]);
-  const contract = contracts.data?.find((item) => item.id === contractId);
+  const contract = contracts.data ?? undefined;
   const planName = tierName(contract?.productCode);
-  const contractPayments = useMemo(() => (payments.data ?? []).filter((item) => item.contractId === contractId), [payments.data, contractId]);
+  const contractPayments = useMemo(() => payments.data?.items ?? [], [payments.data]);
   const membership = memberships.data?.find((item) => item.contractId === contractId);
   const today = manilaToday();
   const schedule = useMemo(() => (contract ? buildScheduleState(contract, contractPayments, today) : []), [contract, contractPayments, today]);

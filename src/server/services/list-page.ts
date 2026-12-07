@@ -9,12 +9,22 @@
  * shortcut: the caller has already read every visible row from the database, so this filters in memory. It moves the transfer and
  * memory off the browser; query-level filtering in SQL is the next step if the tables grow past tens of thousands of rows.
  */
-export type ListQuery = { limit: number; afterId?: string; page?: number; q?: string; status?: string; sort?: string; dir?: "asc" | "desc" };
+export type ListQuery = {
+  limit: number; afterId?: string; page?: number; q?: string; status?: string; sort?: string; dir?: "asc" | "desc";
+  /** Record filters from the request (the contract, the customer, "mine" and the sales scope). */
+  contractId?: string; customerId?: string; submittedBy?: "me"; owner?: "me"; seller?: "me"; scope?: "all" | "mine" | "referred" | "team";
+  /** The reports list only the rows that belong to a period; each list says what that means. */
+  from?: string; to?: string;
+  /** Set by the server from the signed-in person, never read from the request. */
+  memberId?: string | null; userId?: string;
+};
 
 export type ListConfig<T> = {
   id: (row: T) => string;
   /** Text a search term is matched against (case-insensitive substring). */
   text?: (row: T) => ReadonlyArray<string | null | undefined>;
+  /** Record filters (contract, customer, mine, scope); a row that fails stays out of the list and its total. */
+  filter?: (row: T, query: ListQuery) => boolean;
   /** True when the row belongs to the named status filter; "all" or no status never reaches it. */
   status?: (row: T, status: string) => boolean;
   /** Named sort keys; an unknown key falls back to id order. */
@@ -33,6 +43,7 @@ export function listPage<T>(rows: readonly T[], query: ListQuery, config: ListCo
   const term = query.q?.trim().toLowerCase() ?? "";
   const status = query.status && query.status !== "all" ? query.status : null;
   const matched = rows.filter((row) => {
+    if (config.filter && !config.filter(row, query)) return false;
     if (status && config.status && !config.status(row, status)) return false;
     if (term && !(config.text?.(row) ?? []).some((part) => part?.toLowerCase().includes(term))) return false;
     return true;

@@ -27,6 +27,7 @@ import type { ExperienceRepository } from "@/data/contracts/experience-repositor
 import type { AuditRepository } from "@/data/contracts/audit-repository";
 import type { AccreditationRepository } from "@/data/contracts/accreditation-repository";
 import type { RegistrationRepository } from "@/data/contracts/registration-repository";
+import type { SummaryRepository } from "@/data/contracts/summary-repository";
 
 /** Adapter-neutral repository collection. Each implementation selects its own composition. */
 export type Repositories = {
@@ -59,4 +60,5 @@ export type Repositories = {
   igp: IgpRepository;
   igpCatalog: IgpCatalogRepository;
   reports: ReportRepository;
+  summaries: SummaryRepository;
 };

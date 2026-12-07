@@ -1,19 +1,17 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { BadgeCheck, Hourglass, Scale, Undo2 } from "lucide-react";
-import { usePayments, useUnmatchedReceipts } from "@/data/business-queries";
+import { usePaymentsPage, useReceiptsSummary, useUnmatchedReceipts } from "@/data/business-queries";
 import type { PaymentView, UnmatchedReceiptView } from "@/data/contracts/payment-repository";
-import type { TableOrder } from "@/shared/lib/table-order";
-import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table";
+import { DataTable, TABLE_PAGE_SIZE, type ColumnDef } from "@/shared/components/modern/data-table";
 import { AdminStatCard, AdminStatGrid } from "@/shared/components/admin";
 import { BizBadge } from "@/shared/components/business/biz-badge";
 import { Money } from "@/shared/components/modern/money";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { formatDate } from "@/shared/lib/format-date";
 import { usePaymentActions, useUnmatchedReceiptActions } from "../components/payment-actions";
-import { findSuggestedMatch, periodCollections } from "@/modules/finance/rules";
 import { addMonthsToDate, manilaToday } from "@/shared/lib/dates";
 import { StandardDateField } from "@/shared/forms/modern";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
@@ -53,11 +51,6 @@ function useUnmatchedColumns() {
     [],
   );
 }
-/** Newest receipt date first; unreviewed and blocked receipts rise ahead on the same date. */
-const PAYMENT_ORDER: TableOrder<PaymentView> = {
-  date: (row) => row.paidDate,
-  attention: (row) => (row.approvalBlocked || row.referenceConflict ? 3 : row.status === "submitted" || row.status === "under_review" ? 2 : 0),
-};
 
 export function FinanceVerificationPanel() {
   const requested = useSearchParams().get("show");
@@ -67,7 +60,6 @@ export function FinanceVerificationPanel() {
 
 /** Receipts tab of the Finance area (waiting, exceptions, or every receipt). The area page gates it on [finance, sales] + finance.verify. */
 function ReceiptsPanel({ initialShow }: { initialShow: string }) {
-  const payments = usePayments();
   const paymentActions = usePaymentActions();
   const unmatched = useUnmatchedReceipts();
   const unmatchedActions = useUnmatchedReceiptActions();
@@ -77,16 +69,16 @@ function ReceiptsPanel({ initialShow }: { initialShow: string }) {
   const [show, setShow] = useState(initialShow);
   const [from, setFrom] = useState(addMonthsToDate(today, -1) ?? today);
   const [to, setTo] = useState(today);
-  const allPayments = useMemo(() => payments.data ?? [], [payments.data]);
-  const queue = useMemo(() => allPayments.filter((item) => item.status === "submitted" || item.status === "under_review").sort((a, b) => a.submittedAt.localeCompare(b.submittedAt)), [allPayments]);
-  const exceptions = useMemo(() => queue.filter((item) => item.approvalBlocked || item.referenceConflict || findSuggestedMatch(queue, item)), [queue]);
-  const history = useMemo(() => [...allPayments].sort((a, b) => b.submittedAt.localeCompare(a.submittedAt)), [allPayments]);
   const openUnmatched = useMemo(() => (unmatched.data ?? []).filter((item) => item.status === "unmatched"), [unmatched.data]);
-  const { gross: verifiedInPeriod, adjusted: adjustedInPeriod } = periodCollections(allPayments, from, to);
-
+  // IR-4B0E: the server searches, filters (all, waiting, exceptions), orders and pages the receipts, and adds up the cards.
   const [search, setSearch] = useState("");
-  const source = show === "all" ? history : show === "exceptions" ? exceptions : queue;
-  const visible = useMemo(() => source.filter((item) => matchesSearch(search, item.customerName, item.referenceNo, item.contractLabel)), [source, search]);
+  const [page, setPage] = useState(1);
+  const term = useDeferredValue(search.trim());
+  const payments = usePaymentsPage({ limit: TABLE_PAGE_SIZE, page, q: term || undefined, status: show === "all" ? undefined : show });
+  const summary = useReceiptsSummary({ from, to });
+  const visible = useMemo(() => payments.data?.items ?? [], [payments.data]);
+  const verifiedInPeriod = summary.data?.verified ?? 0;
+  const adjustedInPeriod = summary.data?.adjusted ?? 0;
   const visibleUnmatched = useMemo(() => openUnmatched.filter((item) => matchesSearch(search, item.orNumber, item.reason, item.submitterName)), [openUnmatched, search]);
 
   return (
@@ -96,15 +88,15 @@ function ReceiptsPanel({ initialShow }: { initialShow: string }) {
       <AdminStatGrid>
         {show === "all" ? (
           <>
-            <AdminStatCard label="Verified" value={<Money value={verifiedInPeriod} />} icon={BadgeCheck} tone="success" />
-            <AdminStatCard label="Reversals and Refunds" value={<Money value={adjustedInPeriod} />} icon={Undo2} tone="danger" />
-            <AdminStatCard label="Total Received" description="After refunds and reversals" value={<Money value={verifiedInPeriod - adjustedInPeriod} />} icon={Scale} tone="info" />
+            <AdminStatCard loading={summary.isLoading} error={summary.error} label="Verified" value={<Money value={verifiedInPeriod} />} icon={BadgeCheck} tone="success" />
+            <AdminStatCard loading={summary.isLoading} error={summary.error} label="Reversals and Refunds" value={<Money value={adjustedInPeriod} />} icon={Undo2} tone="danger" />
+            <AdminStatCard loading={summary.isLoading} error={summary.error} label="Total Received" description="After refunds and reversals" value={<Money value={verifiedInPeriod - adjustedInPeriod} />} icon={Scale} tone="info" />
           </>
         ) : (
-          <AdminStatCard label="Awaiting Verification" value={queue.length} icon={Hourglass} tone="warning" />
+          <AdminStatCard loading={summary.isLoading} error={summary.error} label="Awaiting Verification" value={summary.data?.awaiting ?? 0} icon={Hourglass} tone="warning" />
         )}
       </AdminStatGrid>
-      <FilterBar search={search} onSearch={setSearch} searchLabel="Search receipts" filters={[{ label: "Show", value: show, onChange: setShow, options: SHOW_OPTIONS }]}>
+      <FilterBar search={search} onSearch={(value) => { setSearch(value); setPage(1); }} searchLabel="Search receipts" filters={[{ label: "Show", value: show, onChange: (value) => { setShow(value); setPage(1); }, options: SHOW_OPTIONS }]}>
         {show === "all" ? (
           <>
             <StandardDateField label="Period from" value={from} onChange={setFrom} className="tw:md:w-56" />
@@ -120,7 +112,7 @@ function ReceiptsPanel({ initialShow }: { initialShow: string }) {
           void unmatched.refetch();
         }}
       >
-        <DataTable data={visible} columns={columns} getRowId={(row) => row.id} emptyText={source.length > 0 ? "No receipts match the search." : show === "all" ? "No payments yet." : show === "exceptions" ? "No receipt exceptions need review." : "Nothing is waiting for verification."} caption={show === "all" ? "All payments" : show === "exceptions" ? "Receipt exceptions" : "Verification queue"} orderBy={PAYMENT_ORDER} rowActions={paymentActions.rowActions} onRowOpen={paymentActions.open} getRowLabel={(row) => `Open payment from ${row.customerName}`} />
+        <DataTable data={visible} columns={columns} getRowId={(row) => row.id} emptyText={term !== "" ? "No receipts match the search." : show === "all" ? "No payments yet." : show === "exceptions" ? "No receipt exceptions need review." : "Nothing is waiting for verification."} caption={show === "all" ? "All payments" : show === "exceptions" ? "Receipt exceptions" : "Verification queue"} loading={payments.isPlaceholderData} serverPagination={{ page, pageSize: TABLE_PAGE_SIZE, total: payments.data?.total ?? 0, onPageChange: setPage }} rowActions={paymentActions.rowActions} onRowOpen={paymentActions.open} getRowLabel={(row) => `Open payment from ${row.customerName}`} />
         {show === "exceptions" ? (
           <section aria-label="Unmatched receipts" className="tw:mt-6">
             <div className="tw:mb-3 tw:flex tw:items-center tw:justify-between tw:gap-3">

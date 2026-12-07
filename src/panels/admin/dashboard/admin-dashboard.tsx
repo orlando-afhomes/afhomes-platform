@@ -2,10 +2,9 @@
 
 import { useMemo } from "react";
 import { ChartColumn, ClipboardCheck, Coins, FileText, Layers, ListChecks, UserPlus, Users, Wallet } from "lucide-react";
-import { useCustomers, useEffectiveModuleIds, useMembers } from "@/data/queries";
-import { useContracts, useMemberships, useOperation, usePayments, useSales, useVipProducts } from "@/data/business-queries";
+import { useEffectiveModuleIds, useMembers } from "@/data/queries";
+import { useDashboardOverview, useMemberships, useOperation, useVipProducts } from "@/data/business-queries";
 import { useIgpRegister } from "@/data/igp-queries";
-import { periodCollections } from "@/modules/finance/rules";
 import { confirmedValueInPeriod } from "@/modules/sales/rules";
 import { Money } from "@/shared/components/modern/money";
 import { InfoNote } from "@/shared/components/modern/detail-list";
@@ -20,15 +19,12 @@ import { DashboardTrendChart, type TrendSeries } from "@/shared/components/dashb
 import { getRoleDisplayLabel } from "../role-label";
 import {
   buildActivityFeed,
-  contractTierDistribution,
-  countPendingContractReviews,
   countPendingMembershipActivations,
-  countPendingPaymentVerifications,
-  countVisibleCustomers,
   countVisibleMembers,
-  dailyCollections,
   dailyConfirmedSales,
   dateSpan,
+  mergeActivity,
+  tierDistributionFromCounts,
 } from "../dashboard-metrics";
 import { CURRENT_SCOPE, SERIES_COLORS, periodScope, periodTrend, tierRows, toActivityEntries } from "./dashboard-presentation";
 
@@ -52,16 +48,20 @@ export function AdminDashboard({ roles }: { roles: string[] }) {
   const canSeeActivity = canSeeContracts || granted.has("finance");
 
   const products = useVipProducts();
-  const customers = useCustomers();
   const members = useMembers();
-  const contracts = useContracts();
-  const sales = useSales();
+  // IR-4B0E: customers, contracts, payments and sales are added up on the server; only IGP, memberships and members are read here.
+  const overview = useDashboardOverview(range);
   const igp = useIgpRegister(canSeeSales);
-  const reportingSales = useMemo(() => [...(sales.data ?? []), ...(igp.data?.sales ?? [])], [sales.data, igp.data]);
-  const payments = usePayments();
+  const igpSales = useMemo(() => igp.data?.sales ?? [], [igp.data]);
   const memberships = useMemberships();
+  const data = overview.data;
 
   const dates = useMemo(() => (range.valid ? dateSpan(range.from, range.to) : []), [range.valid, range.from, range.to]);
+  // Server sales plus the IGP sales this page still reads, day by day.
+  const salesSeries = useMemo(() => {
+    const igpDaily = dailyConfirmedSales(igpSales, dates);
+    return (data?.sales.all.daily ?? dates.map(() => 0)).map((value, index) => value + igpDaily[index]);
+  }, [data, igpSales, dates]);
   const series = useMemo(() => {
     const list: TrendSeries[] = [];
     if (canSeeSales) {
@@ -69,7 +69,7 @@ export function AdminDashboard({ roles }: { roles: string[] }) {
         key: "sales",
         label: "Sales",
         color: SERIES_COLORS.primary,
-        values: dailyConfirmedSales(reportingSales, dates),
+        values: salesSeries,
         emptyText: "No confirmed sales in this period.",
       });
     }
@@ -78,40 +78,33 @@ export function AdminDashboard({ roles }: { roles: string[] }) {
         key: "collections",
         label: "Collections",
         color: SERIES_COLORS.secondary,
-        values: dailyCollections(payments.data ?? [], dates).gross,
+        values: data?.payments.dailyGross ?? dates.map(() => 0),
         emptyText: "No verified collections in this period.",
       });
     }
     return list;
-  }, [canSeeSales, canViewCollections, reportingSales, payments.data, dates]);
+  }, [canSeeSales, canViewCollections, salesSeries, data, dates]);
   const { from, to, valid } = range;
   const salesTrend = useMemo(
-    () => (canSeeSales ? periodTrend({ from, to, valid }, (start, end) => confirmedValueInPeriod(reportingSales, start, end)) : undefined),
-    [canSeeSales, from, to, valid, reportingSales],
+    () => (canSeeSales && data ? periodTrend({ from, to, valid }, (start, end) => (start === from && end === to ? data.sales.all.value.current : data.sales.all.value.previous) + confirmedValueInPeriod(igpSales, start, end)) : undefined),
+    [canSeeSales, from, to, valid, igpSales, data],
   );
-  const adjusted = canViewCollections && range.valid ? periodCollections(payments.data ?? [], range.from, range.to).adjusted : 0;
-  const tiers = useMemo(() => tierRows(contractTierDistribution(contracts.data ?? [], products.data).rows), [contracts.data, products.data]);
+  const salesValue = (data?.sales.all.value.current ?? 0) + confirmedValueInPeriod(igpSales, from, to);
+  const adjusted = canViewCollections && range.valid ? data?.payments.adjusted.current ?? 0 : 0;
+  const tiers = useMemo(() => tierRows(tierDistributionFromCounts(data?.contracts.tierCounts ?? {}, products.data).rows), [data, products.data]);
   const activity = useMemo(
     () =>
       toActivityEntries(
-        buildActivityFeed(
-          {
-            customers: canSeeCustomers ? customers.data : [],
-            contracts: contracts.data,
-            payments: payments.data,
-            memberships: memberships.data,
-          },
-          3,
-        ),
+        mergeActivity([canSeeCustomers ? data?.customers?.activity ?? [] : [], data?.contracts.activity ?? [], data?.payments.activity ?? [], buildActivityFeed({ memberships: memberships.data }, 3)], 3),
         products.data,
       ),
-    [canSeeCustomers, customers.data, contracts.data, payments.data, memberships.data, products.data],
+    [canSeeCustomers, data, memberships.data, products.data],
   );
 
   const kpiCount = [canSeeCustomers, canSeeMembers, canReview, canSeeSales].filter(Boolean).length;
   const hasQueues = canReview || canSeePaymentQueue || canSeeActivation;
-  const chartLoading = (canSeeSales && sales.isLoading) || (canViewCollections && payments.isLoading);
-  const chartError = (canSeeSales ? sales.error : null) ?? (canViewCollections ? payments.error : null);
+  const chartLoading = overview.isLoading;
+  const chartError = overview.error;
 
   return (
     <>
@@ -137,35 +130,35 @@ export function AdminDashboard({ roles }: { roles: string[] }) {
             {canSeeCustomers ? (
               <DashboardKpiCard
                 label="Customers"
-                value={countVisibleCustomers(customers.data ?? []).toLocaleString()}
+                value={(data?.customers?.total ?? 0).toLocaleString()}
                 icon={UserPlus}
                 tone="info"
                 scope={CURRENT_SCOPE}
-                loading={customers.isLoading}
-                error={customers.error}
+                loading={overview.isLoading}
+                error={overview.error}
               />
             ) : null}
             {canReview ? (
               <DashboardKpiCard
                 label="Contracts requiring review"
-                value={countPendingContractReviews(contracts.data ?? []).toLocaleString()}
+                value={(data?.contracts.pendingReview ?? 0).toLocaleString()}
                 icon={FileText}
                 tone="accent"
                 scope={CURRENT_SCOPE}
-                loading={contracts.isLoading}
-                error={contracts.error}
+                loading={overview.isLoading}
+                error={overview.error}
               />
             ) : null}
             {canSeeSales ? (
               <DashboardKpiCard
                 label="Confirmed sales value"
-                value={range.valid ? <Money value={confirmedValueInPeriod(reportingSales, range.from, range.to)} /> : "—"}
+                value={range.valid ? <Money value={salesValue} /> : "—"}
                 icon={Coins}
                 tone="violet"
                 scope={periodScope(range)}
                 trend={salesTrend}
-                loading={sales.isLoading}
-                error={sales.error}
+                loading={overview.isLoading}
+                error={overview.error}
               />
             ) : null}
           </DashboardKpiGrid>
@@ -204,8 +197,8 @@ export function AdminDashboard({ roles }: { roles: string[] }) {
                 icon={Layers}
                 rows={tiers}
                 unit={["contract", "contracts"]}
-                loading={contracts.isLoading}
-                error={contracts.error}
+                loading={overview.isLoading}
+                error={overview.error}
                 emptyText="No contracts are visible for your role."
               />
             ) : undefined
@@ -219,8 +212,8 @@ export function AdminDashboard({ roles }: { roles: string[] }) {
             canSeeActivity ? (
               <DashboardActivityList
                 items={activity}
-                loading={contracts.isLoading || payments.isLoading || memberships.isLoading || (canSeeCustomers && customers.isLoading)}
-                error={contracts.error ?? payments.error ?? memberships.error ?? (canSeeCustomers ? customers.error : null)}
+                loading={overview.isLoading || memberships.isLoading}
+                error={overview.error ?? memberships.error}
                 emptyText="No recent activity is visible for your role."
                 viewAllHref={canReadAudit && granted.has("audit-logs") ? "/admin/audit-logs" : undefined}
               />
@@ -233,22 +226,22 @@ export function AdminDashboard({ roles }: { roles: string[] }) {
                   <DashboardPendingItem
                     href="/admin/sales?tab=contracts&status=needs-review"
                     label="Contract Review"
-                    count={countPendingContractReviews(contracts.data ?? [])}
+                    count={data?.contracts.pendingReview ?? 0}
                     icon={ClipboardCheck}
                     tone="accent"
-                    loading={contracts.isLoading}
-                    error={contracts.error}
+                    loading={overview.isLoading}
+                    error={overview.error}
                   />
                 ) : null}
                 {canSeePaymentQueue ? (
                   <DashboardPendingItem
                     href="/admin/finance?tab=verification&show=waiting"
                     label="Payment Verification"
-                    count={countPendingPaymentVerifications(payments.data ?? [])}
+                    count={data?.payments.pendingVerification ?? 0}
                     icon={Wallet}
                     tone="info"
-                    loading={payments.isLoading}
-                    error={payments.error}
+                    loading={overview.isLoading}
+                    error={overview.error}
                   />
                 ) : null}
                 {canSeeActivation ? (

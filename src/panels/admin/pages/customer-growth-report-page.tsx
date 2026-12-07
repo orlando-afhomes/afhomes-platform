@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { FileSpreadsheet, FileText, UserPlus, Users } from "lucide-react";
 import { useOperation } from "@/data/business-queries";
-import { useCustomers } from "@/data/queries";
+import { useCustomersPage, usePeriodCustomers, useRepositories } from "@/data/queries";
 import { AdminPage, AdminStatCard, AdminStatGrid } from "@/shared/components/admin";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
 import { DropdownMenuItem } from "@/shared/ui/dropdown-menu";
@@ -23,18 +23,22 @@ const COLUMNS: ReportColumn<Customer>[] = [
   { header: "Created", value: (customer) => formatDate(customer.createdAt) },
 ];
 
-/** Customers created in the range (by creation date) plus every customer this role can see. */
-export function useCustomerGrowthFigures(range: { inRange: (date: string | null | undefined) => boolean }) {
-  const customers = useCustomers();
-  const customerList = useMemo(() => customers.data ?? [], [customers.data]);
-  const inPeriod = useMemo(() => customerList.filter((item) => range.inRange(item.createdAt)), [customerList, range]);
-  return { customers, customerList, inPeriod, newCustomers: inPeriod.length };
+/** Customers created in the range (by creation date) and the count of every customer this role can see, both counted by the server (IR-4B0E). */
+export function useCustomerGrowthFigures(range: { from: string; to: string }) {
+  const valid = range.from <= range.to;
+  const customers = useCustomersPage({ limit: 1, page: 1, from: range.from, to: range.to }, { enabled: valid });
+  const everyone = useCustomersPage({ limit: 1, page: 1 });
+  return { customers, everyone, newCustomers: customers.data?.total ?? 0, allCustomers: everyone.data?.total ?? 0 };
 }
 
 /** Customer Growth report body without page chrome, for the Reports area tab. */
 export function CustomerGrowthReportPanel() {
   const range = useReportRange();
-  const { customers, customerList, inPeriod, newCustomers } = useCustomerGrowthFigures(range);
+  const { customers, everyone, newCustomers, allCustomers } = useCustomerGrowthFigures(range);
+  // The report's rows are only the customers created in the period.
+  const periodRows = usePeriodCustomers(range);
+  const inPeriod = useMemo(() => periodRows.data ?? [], [periodRows.data]);
+  const repositories = useRepositories();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [plan, setPlan] = useState("all");
@@ -43,8 +47,9 @@ export function CustomerGrowthReportPanel() {
     [status, plan, search],
   );
   const rows = useMemo(() => inPeriod.filter(matchesFilters), [inPeriod, matchesFilters]);
-  // The full data export ignores the date range: it is a copy of every customer that matches the other filters.
-  const fullExportRows = useMemo(() => customerList.filter(matchesFilters), [customerList, matchesFilters]);
+  // The full data export ignores the date range: it is a copy of every customer that matches the other filters,
+  // read from the server only when the export is asked for.
+  const fullExport = async (format: "xlsx" | "csv") => runFullExport((await repositories.customers.list()).filter(matchesFilters), format);
   const metadata = describeFilters([
     search.trim() ? `Search "${search.trim()}"` : null,
     status !== "all" ? `Status: ${humanize(status)}` : null,
@@ -55,10 +60,10 @@ export function CustomerGrowthReportPanel() {
   const fullExportItems = canFullExport ? (
     <>
       <p className="tw:px-2 tw:py-1.5 tw:text-xs tw:text-muted-foreground">All fields, import format, up to 5,000 rows. Ignores the date range.</p>
-      <DropdownMenuItem className="tw:min-h-11 tw:sm:min-h-8" disabled={isExporting} onClick={() => void runFullExport(fullExportRows, "xlsx")}>
+      <DropdownMenuItem className="tw:min-h-11 tw:sm:min-h-8" disabled={isExporting} onClick={() => void fullExport("xlsx")}>
         <FileSpreadsheet aria-hidden /> Full customer data — Excel
       </DropdownMenuItem>
-      <DropdownMenuItem className="tw:min-h-11 tw:sm:min-h-8" disabled={isExporting} onClick={() => void runFullExport(fullExportRows, "csv")}>
+      <DropdownMenuItem className="tw:min-h-11 tw:sm:min-h-8" disabled={isExporting} onClick={() => void fullExport("csv")}>
         <FileText aria-hidden /> Full customer data — CSV
       </DropdownMenuItem>
     </>
@@ -67,9 +72,9 @@ export function CustomerGrowthReportPanel() {
     <ReportFrame range={range}>
       <AdminStatGrid columns={2}>
         <AdminStatCard loading={customers.isLoading} error={customers.error} label="New Customers" value={newCustomers} icon={UserPlus} tone="success" />
-        <AdminStatCard loading={customers.isLoading} error={customers.error} label="All Customers" value={customerList.length} icon={Users} tone="info" />
+        <AdminStatCard loading={everyone.isLoading} error={everyone.error} label="All Customers" value={allCustomers} icon={Users} tone="info" />
       </AdminStatGrid>
-      <ReportTable report="Customer Growth" fileName="customer-growth" range={range} metadata={metadata} columns={COLUMNS} rows={rows} getRowId={(row) => row.id} loading={customers.isLoading} error={customers.error} emptyText="No customers match." exportExtraItems={fullExportItems}
+      <ReportTable report="Customer Growth" fileName="customer-growth" range={range} metadata={metadata} columns={COLUMNS} rows={rows} getRowId={(row) => row.id} loading={periodRows.isLoading} error={periodRows.error} emptyText="No customers match." exportExtraItems={fullExportItems}
         filters={(exportButton) => <FilterBar search={search} onSearch={setSearch} searchLabel="Search customers" filters={[
           { label: "Status filter", value: status, onChange: setStatus, options: optionsFrom("All statuses", inPeriod.map((item) => item.status), humanize) },
           { label: "VIP plan filter", value: plan, onChange: setPlan, options: optionsFrom("All VIP plans", inPeriod.map((item) => item.vipPlan)) },

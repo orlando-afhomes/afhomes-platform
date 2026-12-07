@@ -44,17 +44,50 @@ export function useCustomers() {
   });
 }
 
+/** The next automatic Customer ID and whether a typed one is already taken, both from the server. */
+export function useCustomerNumberPreview(check: string, selfId?: string) {
+  const repositories = useRepositories();
+  const { identity } = useDevIdentity();
+  const typed = check.trim();
+  return useQuery({
+    queryKey: ["customers", identity.id, "number-preview", typed, selfId ?? null],
+    queryFn: ({ signal }) => repositories.customers.numberPreview({ check: typed || undefined, selfId }, { signal }),
+  });
+}
+
+/** The customers created in a period (the Customer Growth report's rows). */
+export function usePeriodCustomers(range: { from: string; to: string }) {
+  const repositories = useRepositories();
+  const { identity } = useDevIdentity();
+  return useQuery({
+    queryKey: ["customers", identity.id, "period", range.from, range.to],
+    queryFn: ({ signal }) => repositories.customers.listPeriod(range, { signal }),
+  });
+}
+
+/** One customer by id, from the single-record endpoint. */
+export function useCustomer(customerId: string | undefined) {
+  const repositories = useRepositories();
+  const { identity } = useDevIdentity();
+  return useQuery({
+    queryKey: ["customers", identity.id, "one", customerId],
+    queryFn: ({ signal }) => repositories.customers.getById(customerId!, { signal }),
+    enabled: Boolean(customerId),
+  });
+}
+
 /**
  * One server-searched, filtered and sorted page of customers (IR-4B0E), with the status counts and each customer's contract link.
  * The key starts with ["customers", identity] so every customer change refreshes it. `placeholderData` keeps the previous page on screen while the next loads.
  */
-export function useCustomersPage(query: CustomerPageQuery) {
+export function useCustomersPage(query: CustomerPageQuery, { enabled = true } = {}) {
   const repositories = useRepositories();
   const { identity } = useDevIdentity();
   return useQuery({
     queryKey: ["customers", identity.id, "page", query],
     queryFn: ({ signal }) => repositories.customers.listPage(query, { signal }),
     placeholderData: keepPreviousData,
+    enabled,
   });
 }
 

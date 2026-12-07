@@ -59,11 +59,12 @@ export async function apiFetch<T>(path: string, init: Init = {}): Promise<T> {
 type Page<T> = { items: T[]; total: number; nextCursor: string | null };
 
 /** Reads every page of a list and returns all rows. */
-export async function fetchAllPages<T>(path: string, pageSize: number, signal?: AbortSignal): Promise<T[]> {
+export async function fetchAllPages<T>(path: string, pageSize: number, signal?: AbortSignal, extra: Readonly<Record<string, string>> = {}): Promise<T[]> {
   const items: T[] = [];
   let after: string | null = null;
+  const more = Object.entries(extra).map(([key, value]) => `&${key}=${encodeURIComponent(value)}`).join("");
   do {
-    const page: Page<T> = await apiFetch<Page<T>>(`${path}?limit=${pageSize}${after ? `&after=${encodeURIComponent(after)}` : ""}`, { signal });
+    const page: Page<T> = await apiFetch<Page<T>>(`${path}?limit=${pageSize}${more}${after ? `&after=${encodeURIComponent(after)}` : ""}`, { signal });
     items.push(...page.items);
     after = page.nextCursor;
   } while (after);

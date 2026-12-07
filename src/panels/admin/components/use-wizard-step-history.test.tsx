@@ -10,9 +10,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function Harness({ guarded, requestExit }: { guarded: boolean; requestExit: (leave: () => void) => void }) {
+function Harness({ guarded, requestExit, onLeave }: { guarded: boolean; requestExit: (leave: () => void) => void; onLeave?: () => void }) {
   const [step, setStep] = useState(0);
-  useWizardStepHistory({ step, onStep: setStep, guarded, requestExit });
+  useWizardStepHistory({ step, onStep: setStep, guarded, requestExit, onLeave });
   return (
     <div>
       <output aria-label="step">{step}</output>
@@ -61,5 +61,22 @@ describe("wizard step history", () => {
     act(() => window.history.back());
     await waitFor(() => expect(go).toHaveBeenCalledWith(-1));
     expect(requestExit).not.toHaveBeenCalled();
+  });
+
+
+  it("leaves through onLeave, not by walking the browser history back past the wizard", async () => {
+    const user = userEvent.setup();
+    const onLeave = vi.fn();
+    let leave: (() => void) | undefined;
+    render(<Harness guarded requestExit={(next) => { leave = next; }} onLeave={onLeave} />);
+    await user.click(screen.getByText("next"));
+    act(() => window.history.back());
+    await waitFor(() => expect(stepText()).toBe("0"));
+    act(() => window.history.back());
+    await waitFor(() => expect(leave).toBeDefined());
+    const go = vi.spyOn(window.history, "go");
+    act(() => leave!());
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    expect(go).not.toHaveBeenCalled();
   });
 });

@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { BadgeCheck, CalendarCheck, Clock, Receipt, SlidersHorizontal } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useApproveDeal, useCorrectVipCommission, useMarkSaleDefaulted, useOperation, useSales } from "@/data/business-queries";
+import { useApproveDeal, useCorrectVipCommission, useMarkSaleDefaulted, useOperation, useSalesPage, useSalesSummary } from "@/data/business-queries";
 import { useTierDisplayName } from "../components/use-tier-display-name";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm-run";
 import { useMembers } from "@/data/queries";
@@ -11,10 +11,9 @@ import { parsePesoToCentavos } from "@/shared/lib/money";
 import { FormDialog, ReasonDialog } from "@/shared/components/modern/form-dialog";
 import { approveDealConfirm, buildSalesMenuProps } from "../actions/sales-contract-actions";
 import type { SaleView } from "@/data/contracts/sale-repository";
-import type { TableOrder } from "@/shared/lib/table-order";
-import { confirmedValueInPeriod, mySales, referredSales, teamSales, totalsFor } from "@/modules/sales/rules";
+import type { SalesTotals } from "@/modules/sales/rules";
 import { manilaToday } from "@/shared/lib/dates";
-import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table";
+import { DataTable, TABLE_PAGE_SIZE, type ColumnDef } from "@/shared/components/modern/data-table";
 import { RowActionsMenu } from "@/shared/components/modern/row-actions-menu";
 import { SelectField, StandardDateField, TextField } from "@/shared/forms/modern";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
@@ -83,16 +82,12 @@ function saleBadgeStatus(sale: SaleView): string {
 
 type SalesScope = "mine" | "team" | "referred" | "all";
 
-/** Sales tab of the Sales area (the area page checks the `sales` grant). */
-/** Newest recorded sale first; pending and defaulted sales rise ahead on the same date. */
-const SALE_ORDER: TableOrder<SaleView> = {
-  date: (row) => row.confirmedDate ?? row.recordedDate,
-  attention: (row) => (row.status === "pending" ? 2 : row.status === "defaulted" ? 1 : 0),
-};
+const NO_TOTALS: SalesTotals = { confirmed: 0, pending: 0, overall: 0, confirmedCount: 0, pendingCount: 0 };
+
+/** Sales tab of the Sales area (the area page checks the `sales` grant). The server searches, scopes, orders (newest first, pending and defaulted ahead) and pages the list, and adds up the cards. */
 
 export function SalesTab() {
   const router = useRouter();
-  const sales = useSales();
   const tierName = useTierDisplayName();
   const approveDeal = useApproveDeal();
   const markDefaulted = useMarkSaleDefaulted();
@@ -112,25 +107,18 @@ export function SalesTab() {
   const [from, setFrom] = useState(monthStart);
   const [to, setTo] = useState(manilaToday());
   const [detailId, setDetailId] = useState<string | null>(null);
-
-  const scoped = useMemo(() => {
-    const all = sales.data ?? [];
-    if (!identity.memberId || scope === "all") return all;
-    if (scope === "mine") return mySales(all, identity.memberId);
-    if (scope === "referred") return referredSales(all, identity.memberId);
-    return teamSales(all, identity.memberId);
-  }, [sales.data, scope, identity.memberId]);
-
-  const rows = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    return scoped.filter((sale) => (status === "all" || (status === "no-payment" ? sale.defaultEligible : sale.status === status)) && (term === "" || sale.customerName.toLowerCase().includes(term))).sort((a, b) => b.recordedDate.localeCompare(a.recordedDate));
-  }, [scoped, status, search]);
-
-  const totals = totalsFor(scoped);
-  const inPeriod = confirmedValueInPeriod(scoped, from, to);
-
+  const [page, setPage] = useState(1);
+  const term = useDeferredValue(search.trim());
+  // Without a member record the person sees everything the server lets them see; otherwise one scope at a time.
+  const serverScope = identity.memberId ? scope : "all";
   // A referrer may sit outside the sale's team, so the referred list offers no contract link.
   const referredView = scope === "referred";
+  const sales = useSalesPage({ limit: TABLE_PAGE_SIZE, page, scope: serverScope, q: term || undefined, status: status === "all" ? undefined : status });
+  const summary = useSalesSummary({ from, to, scope: serverScope }, { enabled: !referredView });
+  const rows = useMemo(() => sales.data?.items ?? [], [sales.data]);
+  const totals = summary.data?.totals ?? NO_TOTALS;
+  const inPeriod = summary.data?.inPeriod ?? 0;
+
   const columns = useMemo<ColumnDef<SaleView, unknown>[]>(
     () => [
       { id: "customer", header: "Customer", cell: ({ row }) => <span className="tw:font-semibold">{row.original.customerName}</span> },
@@ -151,12 +139,12 @@ export function SalesTab() {
       {correction ? <VipCommissionCorrectionDialog sale={correction} canApprove={canApprove} onClose={() => setCorrection(null)} /> : null}
       <ReasonDialog open={defaultSale !== null} title="Mark Sale as Stopped Paying" description={defaultSale?.customerName ?? ""} confirmText="Stopped Paying" tone="warning" successText="Sale marked as Stopped Paying." onClose={() => setDefaultSale(null)} onSubmit={(reason) => defaultSale ? markDefaulted.mutateAsync({ id: defaultSale.id, reason }) : Promise.resolve()} />
       {referredView ? null : <AdminStatGrid>
-        <AdminStatCard label="Confirmed" value={<Money value={totals.confirmed} />} icon={BadgeCheck} tone="brand" description={`${totals.confirmedCount} sale(s)`} />
-        <AdminStatCard label="Pending" value={<Money value={totals.pending} />} icon={Clock} tone="warning" description={`${totals.pendingCount} sale(s)`} />
-        <AdminStatCard label="Overall Recorded" value={<Money value={totals.overall} />} icon={Receipt} tone="info" />
-        <AdminStatCard label="Confirmed This Period" value={<Money value={inPeriod} />} icon={CalendarCheck} tone="violet" description="After refunds and reversals" />
+        <AdminStatCard loading={summary.isLoading} error={summary.error} label="Confirmed" value={<Money value={totals.confirmed} />} icon={BadgeCheck} tone="brand" description={`${totals.confirmedCount} sale(s)`} />
+        <AdminStatCard loading={summary.isLoading} error={summary.error} label="Pending" value={<Money value={totals.pending} />} icon={Clock} tone="warning" description={`${totals.pendingCount} sale(s)`} />
+        <AdminStatCard loading={summary.isLoading} error={summary.error} label="Overall Recorded" value={<Money value={totals.overall} />} icon={Receipt} tone="info" />
+        <AdminStatCard loading={summary.isLoading} error={summary.error} label="Confirmed This Period" value={<Money value={inPeriod} />} icon={CalendarCheck} tone="violet" description="After refunds and reversals" />
       </AdminStatGrid>}
-      <FilterBar search={search} onSearch={setSearch} searchLabel="Search sales" filters={[...(scopes.length > 1 ? [{ label: "Show", value: scope, onChange: (value: string) => setScope(value as SalesScope), options: scopes }] : []), { label: "Sale status filter", value: status, onChange: setStatus, options: canApprove ? [...STATUS_OPTIONS, { value: "no-payment", label: "No approved receipt for 90 days" }] : STATUS_OPTIONS }]}>
+      <FilterBar search={search} onSearch={(value) => { setSearch(value); setPage(1); }} searchLabel="Search sales" filters={[...(scopes.length > 1 ? [{ label: "Show", value: scope, onChange: (value: string) => { setScope(value as SalesScope); setPage(1); }, options: scopes }] : []), { label: "Sale status filter", value: status, onChange: (value: string) => { setStatus(value); setPage(1); }, options: canApprove ? [...STATUS_OPTIONS, { value: "no-payment", label: "No approved receipt for 90 days" }] : STATUS_OPTIONS }]}>
         <StandardDateField label="Period from" value={from} onChange={setFrom} className="tw:md:min-w-0 tw:md:flex-1" />
         <StandardDateField label="Period to" value={to} onChange={setTo} className="tw:md:min-w-0 tw:md:flex-1" />
       </FilterBar>
@@ -167,7 +155,8 @@ export function SalesTab() {
           getRowId={(row) => row.id}
           emptyText="No sales match."
           caption="Sales"
-          orderBy={SALE_ORDER}
+          loading={sales.isPlaceholderData}
+          serverPagination={{ page, pageSize: TABLE_PAGE_SIZE, total: sales.data?.total ?? 0, onPageChange: setPage }}
           onRowOpen={(row) => setDetailId(row.id)}
           getRowLabel={(row) => `Open the sale for ${row.customerName}`}
           rowActions={referredView ? undefined : (row) => {

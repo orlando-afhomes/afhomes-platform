@@ -1,0 +1,147 @@
+// @vitest-environment node
+// IR-4B0E: the totals, lists and filters the pages use instead of downloading whole lists. Runs against the LOCAL emulators
+// (the disposable test emulators for `npm run test:emulators`, loaded with `npm run db:seed:test`).
+import { beforeAll, describe, expect, it } from "vitest";
+import { confirmedCountInPeriod, confirmedValueInPeriod, snapshotCounts, totalsFor } from "@/modules/sales/rules";
+import { periodCollections } from "@/modules/finance/rules";
+import { call, configureEmulatorEnv, emulatorsUp, sessionCookieFor } from "@/server/testing/emulator";
+import { manilaToday } from "@/shared/lib/dates";
+
+configureEmulatorEnv();
+const up = await emulatorsUp();
+const { SEED_ACCOUNTS } = await import("@/data/seed/dev-credentials");
+const account = (identityId: string) => SEED_ACCOUNTS.find((row) => row.identityId === identityId)!;
+
+type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+describe.skipIf(!up)("server-side totals, lists and filters (emulators)", () => {
+  let routes: Record<string, Record<string, any>>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const cookies: Record<string, string> = {};
+  const from = "2000-01-01";
+  const to = "2999-12-31";
+
+  beforeAll(async () => {
+    const session = await import("@/app/api/v1/session/route");
+    routes = {
+      summaries: await import("@/app/api/v1/summaries/[kind]/route"),
+      collections: await import("@/app/api/v1/collections/route"),
+      contracts: await import("@/app/api/v1/contracts/route"),
+      payments: await import("@/app/api/v1/payments/route"),
+      sales: await import("@/app/api/v1/sales/route"),
+      customers: await import("@/app/api/v1/customers/route"),
+      numberPreview: await import("@/app/api/v1/customers/number-preview/route"),
+    };
+    for (const identity of ["dev-admin", "dev-finance", "dev-svd-a", "dev-ost-a1"]) {
+      cookies[identity] = await sessionCookieFor(session.POST, account(identity).email, account(identity).password);
+    }
+  }, 60_000);
+
+  const get = (handler: unknown, identity: string, path: string, params?: Record<string, string>) => call(handler as never, { path, params, cookie: cookies[identity] });
+  const all = async (handler: unknown, identity: string, path: string): Promise<Json[]> => {
+    const items: Json[] = [];
+    let after: string | null = null;
+    do {
+      const page: Json = (await get(handler, identity, `${path}?limit=100${after ? `&after=${after}` : ""}`)).body;
+      items.push(...page.items);
+      after = page.nextCursor;
+    } while (after);
+    return items;
+  };
+  const summary = async (kind: string, identity: string, query: string): Promise<Json> => {
+    const response = await get(routes.summaries.GET, identity, `/api/v1/summaries/${kind}?${query}`, { kind });
+    expect(response.status).toBe(200);
+    return response.body;
+  };
+
+  it("adds up the sales cards on the server, for the whole list and for one person's scope", async () => {
+    const sales = await all(routes.sales.GET, "dev-admin", "/api/v1/sales");
+    const result = await summary("sales", "dev-admin", `from=${from}&to=${to}`);
+    expect(result.totals).toEqual(totalsFor(sales as never));
+    expect(result.inPeriod).toBe(confirmedValueInPeriod(sales as never, from, to));
+    expect(result.periodCount).toBe(confirmedCountInPeriod(sales as never, from, to));
+    // A seller's "mine" is a subset of what they may see, and equals the list filtered the same way.
+    const own = await all(routes.sales.GET, "dev-svd-a", "/api/v1/sales");
+    const mine = await summary("sales", "dev-svd-a", `from=${from}&to=${to}&scope=mine`);
+    expect(mine.totals.overall).toBeLessThanOrEqual(totalsFor(own as never).overall);
+    const mineList: Json = (await get(routes.sales.GET, "dev-svd-a", "/api/v1/sales?limit=100&page=1&scope=mine")).body;
+    expect(mineList.total).toBe(mine.totals.confirmedCount + mine.totals.pendingCount + own.filter((sale) => sale.status !== "confirmed" && sale.status !== "pending" && mineList.items.some((item: Json) => item.id === sale.id)).length);
+  }, 60_000);
+
+  it("adds up the receipts cards and filters the receipts list the way the page does", async () => {
+    const payments = await all(routes.payments.GET, "dev-finance", "/api/v1/payments");
+    const result = await summary("receipts", "dev-finance", `from=${from}&to=${to}`);
+    const expected = periodCollections(payments as never, from, to);
+    expect(result.verified).toBe(expected.gross);
+    expect(result.adjusted).toBe(expected.adjusted);
+    expect(result.awaiting).toBe(payments.filter((payment) => payment.status === "submitted" || payment.status === "under_review").length);
+    const waiting: Json = (await get(routes.payments.GET, "dev-finance", "/api/v1/payments?limit=100&page=1&status=waiting")).body;
+    expect(waiting.total).toBe(result.awaiting);
+    const forContract = payments[0]!.contractId as string;
+    const ofContract: Json = (await get(routes.payments.GET, "dev-finance", `/api/v1/payments?limit=100&page=1&contractId=${forContract}`)).body;
+    expect(ofContract.items.length).toBeGreaterThan(0);
+    expect(ofContract.items.every((item: Json) => item.contractId === forContract)).toBe(true);
+    expect(ofContract.total).toBe(payments.filter((payment) => payment.contractId === forContract).length);
+    // The period filter keeps exactly the payments counted or adjusted in the period.
+    const period: Json[] = await all(routes.payments.GET, "dev-finance", `/api/v1/payments?from=${from}&to=${to}&x=1`);
+    expect(period.length).toBeLessThanOrEqual(payments.length);
+  }, 60_000);
+
+  it("lists the payment status rows with receivables over every finalized contract", async () => {
+    const page: Json = (await get(routes.collections.GET, "dev-finance", "/api/v1/collections?limit=100&page=1")).body;
+    expect(page.receivablesCentavos).toBe(page.items.reduce((sum: number, row: Json) => sum + row.balance, 0));
+    expect(page.items.every((row: Json) => row.contract.status === "finalized")).toBe(true);
+    const overdue: Json = (await get(routes.collections.GET, "dev-finance", "/api/v1/collections?limit=100&page=1&status=overdue")).body;
+    expect(overdue.items.every((row: Json) => row.state === "overdue")).toBe(true);
+    // The receivables card does not move with the filter.
+    expect(overdue.receivablesCentavos).toBe(page.receivablesCentavos);
+  }, 60_000);
+
+  it("works out every dashboard figure from the same lists", async () => {
+    const [contracts, payments, sales, customers] = await Promise.all([
+      all(routes.contracts.GET, "dev-admin", "/api/v1/contracts"),
+      all(routes.payments.GET, "dev-admin", "/api/v1/payments"),
+      all(routes.sales.GET, "dev-admin", "/api/v1/sales"),
+      all(routes.customers.GET, "dev-admin", "/api/v1/customers"),
+    ]);
+    const today = manilaToday();
+    const overview = await summary("overview", "dev-admin", `from=${today}&to=${today}`);
+    expect(overview.customers.total).toBe(customers.length);
+    expect(overview.contracts.total).toBe(contracts.length);
+    expect(overview.contracts.pendingReview).toBe(contracts.filter((contract) => contract.status === "submitted" || contract.status === "under_review").length);
+    expect(Object.values(overview.contracts.tierCounts as Record<string, number>).reduce((sum, count) => sum + count, 0)).toBe(contracts.filter((contract) => contract.status !== "cancelled").length);
+    expect(overview.payments.pendingVerification).toBe(payments.filter((payment) => payment.status === "submitted" || payment.status === "under_review").length);
+    expect(overview.sales.all.snapshot).toEqual(snapshotCounts(sales as never));
+    expect(overview.sales.all.daily).toHaveLength(1);
+    expect(overview.receivables.contractCount).toBe(contracts.filter((contract) => contract.status === "finalized").length);
+  }, 60_000);
+
+  it("filters the contract and customer lists by record, and previews the next Customer ID", async () => {
+    const contracts = await all(routes.contracts.GET, "dev-admin", "/api/v1/contracts");
+    const customerId = contracts[0]!.customerId as string;
+    const ofCustomer: Json = (await get(routes.contracts.GET, "dev-admin", `/api/v1/contracts?limit=100&page=1&customerId=${customerId}`)).body;
+    expect(ofCustomer.items.every((item: Json) => item.customerId === customerId)).toBe(true);
+    expect(ofCustomer.total).toBe(contracts.filter((contract) => contract.customerId === customerId).length);
+    const open: Json = (await get(routes.contracts.GET, "dev-admin", "/api/v1/contracts?limit=100&page=1&status=open")).body;
+    expect(open.items.every((item: Json) => item.status === "draft" || item.status === "returned")).toBe(true);
+    const ofContract: Json = (await get(routes.sales.GET, "dev-admin", `/api/v1/sales?limit=5&page=1&contractId=${contracts.find((contract) => contract.sale)!.id}`)).body;
+    expect(ofContract.total).toBe(1);
+    const preview = (await get(routes.numberPreview.GET, "dev-admin", "/api/v1/customers/number-preview")).body;
+    expect(preview.next).toMatch(/^\d{4}-\d{4}$/);
+    expect(preview.taken).toBe(false);
+    const existing = (await all(routes.customers.GET, "dev-admin", "/api/v1/customers")).find((customer) => customer.customerNumber)!;
+    const taken = (await get(routes.numberPreview.GET, "dev-admin", `/api/v1/customers/number-preview?check=${existing.customerNumber}`)).body;
+    expect(taken.taken).toBe(true);
+    const own = (await get(routes.numberPreview.GET, "dev-admin", `/api/v1/customers/number-preview?check=${existing.customerNumber}&selfId=${existing.id}`)).body;
+    expect(own.taken).toBe(false);
+  }, 60_000);
+
+  it("keeps a seller's totals inside their own scope", async () => {
+    const admin = await summary("overview", "dev-admin", `from=${manilaToday()}&to=${manilaToday()}`);
+    const seller = await summary("overview", "dev-ost-a1", `from=${manilaToday()}&to=${manilaToday()}`);
+    expect(seller.contracts.total).toBeLessThanOrEqual(admin.contracts.total);
+    expect(seller.sales.all.snapshot.overall).toBeLessThanOrEqual(admin.sales.all.snapshot.overall);
+    expect(seller.sales.isManager).toBe(false);
+    expect((await get(routes.summaries.GET, "dev-admin", "/api/v1/summaries/nope?from=2026-01-01&to=2026-01-02", { kind: "nope" })).status).toBe(404);
+    expect((await get(routes.summaries.GET, "dev-admin", "/api/v1/summaries/sales?from=2026-02-01&to=2026-01-02", { kind: "sales" })).status).toBe(422);
+  }, 60_000);
+});

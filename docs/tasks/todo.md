@@ -6,21 +6,6 @@ Rules that apply to every phase (`AGENTS.md`): each phase starts only on the own
 
 Releases: Phase 3, Phase 5 fixes and Phase 5b go live together in one release at the end (push or PR into `release/v1.0` on the owner's command, then production smoke checks).
 
-## Phase 2: Production safety (planned, not started)
-
-Decisions made with the owner:
-- Maintenance window: Sunday 1:00 to 5:00 AM Manila.
-- Owners: Dos (Orlando Dela Cruz) for database, storage, hosting, deployment, backups, staff access, and outages. Dan Conner (primary, his card pays the Blaze plan) and Ruben Conner for billing.
-- Cost control: email alerts only, no spend cap. Budget US$25 per month, set by Dan.
-- Deleted-file recovery: 30 days on the private bucket, proven with a test file in a separate folder.
-
-Steps (cloud changes only on the owner's direct command, in the owner's Chrome on project `afhomes-platform`):
-- [ ] Cloud SQL `afhomes-prod`: read the 2026-12-11 maintenance notice (date, time, expected downtime). Set the maintenance window to Sunday 1:00 AM Manila. If 2026-12-11 falls in office hours, move it to the next window (Sunday 2026-12-13, 1:00 AM) if Google allows it. After the maintenance, run the production smoke checks and one signed-in read.
-- [ ] Budget alerts: find the existing US$25 budget in Cloud Billing (read-only first). Confirm it covers `afhomes-platform`. Set alerts at 50%, 90% and 100% of actual spend, emailed to Dan, Ruben and Dos. No spend cap.
-- [ ] File recovery on `afhomes-platform-private`: read the current soft-delete setting, set retention to 30 days, then prove it. Upload a tiny fake file to a `recovery-test/` folder, delete it, restore it, check size and checksum, and remove it again. No app records are touched.
-- [ ] Record the results in `docs/implementation/02-full-stack/03-production/06-operations.md` (owners by name and area only, window, budget, 30-day recovery, test result) and in `docs/deployment/deployment-record.md` section 3 item 4. Add `npm run deployment:record` notes for each console change.
-- [ ] Owner to provide: Dan's and Ruben's email addresses (not written into the repo) and the correct spelling of their surname for the docs ("Conner" or "Coner").
-
 ## Phase 3: Remove dead pilot code (planned)
 
 - [ ] Remove the code that only served the deleted pilot: `src/server/supabase-storage.ts`; the `afhomes-staging`, `AFHOMES_RECEIPT_STORAGE === "supabase"` and `storageProvider: "supabase"` branches in `src/server/storage.ts`, `src/server/services/common.ts` and `src/server/repositories/records.ts`; the Vercel staging block in `src/server/firebase-admin.ts`; `vercel.json`; and their tests. Keep everything production uses.

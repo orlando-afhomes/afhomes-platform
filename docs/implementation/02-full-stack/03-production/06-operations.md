@@ -6,6 +6,18 @@
 
 Before production opens, the owner assigns people to handle releases, access, billing, backups, and incidents. Keep their contact details in the approved operational location.
 
+## Production settings (recorded 2026-12-08)
+
+| Area | Owner or setting |
+| --- | --- |
+| Releases, access, database, storage, hosting, backups, incidents | Dos (Orlando Dela Cruz) |
+| Billing | Dan Coner (primary; his card pays the Blaze plan) and Ruben Coner. Both, and Dos, are project Owners in Google Cloud IAM. Contact details stay in the approved operational location. |
+| Cloud SQL `afhomes-prod` maintenance window | Sunday 1:00 to 2:00 AM Manila (GMT+8). Maintenance ran once on 2026-12-08 (about 3:51 to 4:02 AM) and the instance is on the latest version. Maintenance email is on for Dos only (owner decision). |
+| Budget alerts | Billing account budget "Firebase Project afhomes-platform", US$25 per month, alerts at 50%, 90% and 100% of actual spend, emailed to billing admins and users and to project owners. Email alerts only; there is no spend cap. |
+| Private file recovery, bucket `afhomes-platform-private` | Soft delete keeps deleted objects for 30 days (set 2026-12-08; Google applies a changed policy after 24 hours). Restore test passed: a 49-byte fake file in `recovery-test/` was uploaded, deleted, restored and checked (same size, same MD5 `14d3b464357fdf19f216f14bb3c2b7ac`), then deleted again. It stays soft-deleted for 30 days and holds no real data. |
+
+To restore a deleted file: Cloud Storage, open the bucket, set **Show** to **Soft-deleted objects only**, open the file, **Version history**, **Show: Soft-deleted**, then **Restore** (scroll the table right to see it).
+
 ## Where to work
 
 | Task | Dashboard and action |

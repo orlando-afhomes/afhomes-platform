@@ -25,7 +25,7 @@ env:
     value: AIzaSyCscx0LOkAJH1fg0pf8CNZ6AITrdV7Nohw
     availability: [ BUILD, RUNTIME ]
   - variable: FIREBASE_STORAGE_BUCKET
-    value: afhomes-platform.firebasestorage.app
+    value: afhomes-platform-private
     availability: [ RUNTIME ]
   - variable: DATA_CONNECT_SERVICE_ID
     value: afhomes

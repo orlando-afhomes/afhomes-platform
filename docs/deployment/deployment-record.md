@@ -39,6 +39,8 @@ The upload retry on 2026-12-08 confirmed that the Chrome extension lacks local f
 
 Private Storage checks on 2026-12-08 passed after the owner signed in and selected the test image again. The restricted app saved the disposable draft and displayed the full-size private image. A signed-out request to the same URL returned 401. The draft was discarded and the replacement bucket was empty afterward. The old bucket was also empty and a follow-up SQL Connect scan found zero file references. Both backends must use the replacement bucket before opening the new URL.
 
+Cutover procedure. Confirm the fallback rollout is serving with `FIREBASE_STORAGE_BUCKET=afhomes-platform-private` before merging the release that opens public pages. Keep app authorization and private-file access checks in place. Use the GitHub check and Firebase rollout dashboard to match the deployed commit to the merge into `release/v1.0`. If the replacement fails after opening, use the fallback release that already points to the replacement bucket.
+
 | Phase | Work | Exit check |
 | --- | --- | --- |
 | 1 · Record the plan | Preserve this launch history and use this section to track the rebuild. | Existing live resources and status are recorded above and in Sections 8–9. |

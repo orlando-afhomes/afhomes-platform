@@ -6,7 +6,7 @@ The production release procedure is in the [deployment runbook](deployment-recor
 
 
 <!-- DEPLOYMENT_CONFIG_START -->
-Generated 2026-12-08 20:02 (Manila) from the files in this repository at develop 4fe2a8b + uncommitted changes. Do not edit this section by hand.
+Generated 2026-12-08 20:09 (Manila) from the files in this repository at develop ecab3d4 + uncommitted changes. Do not edit this section by hand.
 
 | Setting | Value |
 | --- | --- |
@@ -38,6 +38,7 @@ Environment variables in `apphosting.yaml` (secrets show their Secret Manager na
 <!-- DEPLOYMENT_LOG_START -->
 | When (Manila) | Action | Result | Revision | Source |
 | --- | --- | --- | --- | --- |
+| 2026-12-08 20:09 | Release ecab3d4 (build-2026-12-08-012) is Current: Payout Early (commission.payout.early). Smoke checks: / 200, /login 200, /login/sales 200, /admin 307, /api/v1/customers 401, /api/v1/staff/self 401. The production browser session had expired, so the new role form was not opened on production. | noted | develop ecab3d4 + uncommitted changes | Manual note |
 | 2026-12-08 20:02 | Renamed the special permission and action label to Payout Early. | noted | develop 4fe2a8b + uncommitted changes | Manual note |
 | 2026-12-08 19:59 | Phase 5b built in develop (not released): commission.payout.early permission (Finance, Administrator, Super Admin; grantable to department roles as a special permission stored as op:commission.payout.early, no database change), one-step Pay Early with payback offset, audit events, duplicate guard, list exclusion; doc 08, doc 01 and permission matrix amended. Verified: tsc, eslint, architecture check, client tests 1375 pass, emulator suites 212 pass, build, browser check on test emulators (Pay Early paid PHP 5,000; role created with the special permission). | noted | develop 4fe2a8b + uncommitted changes | Manual note |
 | 2026-12-08 19:23 | Release bc9a6e7 (build-2026-12-08-010) is Current: bulk Record Payouts fix, hand-worked and company training exercise tests. Smoke checks: / 200, /login 200, /login/sales 200, /admin 307, /api/v1/customers 401, /api/v1/staff/self 401. Phase 5 closed. | noted | develop bc9a6e7 + uncommitted changes | Manual note |

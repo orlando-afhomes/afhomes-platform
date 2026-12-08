@@ -6,7 +6,7 @@ The production release procedure is in the [deployment runbook](deployment-recor
 
 
 <!-- DEPLOYMENT_CONFIG_START -->
-Generated 2026-12-08 17:00 (Manila) from the files in this repository at develop 0c940f4 + uncommitted changes. Do not edit this section by hand.
+Generated 2026-12-08 17:58 (Manila) from the files in this repository at develop ca50dfe + uncommitted changes. Do not edit this section by hand.
 
 | Setting | Value |
 | --- | --- |
@@ -38,6 +38,9 @@ Environment variables in `apphosting.yaml` (secrets show their Secret Manager na
 <!-- DEPLOYMENT_LOG_START -->
 | When (Manila) | Action | Result | Revision | Source |
 | --- | --- | --- | --- | --- |
+| 2026-12-08 17:58 | Phase 5 follow-ups (owner decisions, develop only, not released): removed GSD Scan Member QR button; Allowance Review discard prompt; report PDF assets fetched by plain address (verified: PDF preview renders without workaround); deleted dataconnect-staging/ and firebase.staging.json. Verified: tsc, eslint, architecture check, build, client tests 1360 pass, emulator suites 208 pass earlier on same code base, browser check of prompt (Cancel keeps entries, Discard leaves). | noted | develop ca50dfe + uncommitted changes | Manual note |
+| 2026-12-08 17:36 | Phase 5 browser pass (owner-approved) on disposable test emulators, production-mode build at localhost:3100: Finance, Administrator, Super Admin, Clerk, HR, GSD, 2 OST sellers, deactivated account checked; receipt verify, month close (Nov: sales 870,000, net collections 560,000 match independent sums), Allowance Review, PDF preview, keyboard and discard prompts passed. Test database reseeded afterwards; emulator suites 208 pass. Findings in docs/tasks/todo.md. No production change. | noted | develop ca50dfe + uncommitted changes | Manual note |
+| 2026-12-08 17:09 | Phase 5 step: added src/modules/reports/hand-worked-totals.test.ts (20 hand-worked cases from docs 07, 08, 11, 13: 25% and 40% thresholds, period collections, reversals, team sales, price amendment, clawback set-off, allowances). All pass; tsc, eslint and architecture check clean. Test-only change, not committed. | noted | develop ca50dfe + uncommitted changes | Manual note |
 | 2026-12-08 17:00 | Phase 4 (owner-approved, Chrome): deleted empty Storage bucket afhomes-platform.firebasestorage.app (0 objects; soft-delete 7 days) and Cloud SQL instance afhomes-platform-restore-check (no final backup). Production smoke checks passed afterwards; afhomes-prod and afhomes-platform-private untouched. | noted | develop 0c940f4 + uncommitted changes | Manual note |
 | 2026-12-08 16:56 | Release 0c940f4 (build-2026-12-08-007) is Current. Live upload test on production (owner-approved, Super Admin session): 9.5 MB PNG staff photo upload 201, read back 200 byte-for-byte (image/png, private no-store), signed-out read 401, 11 MB upload 413. Test photo cleared (old URL 404). Receipt and ID-image uploads not tested live: production has no payment or customer records; covered by emulator suites (208 pass). | noted | develop 0c940f4 | Manual note |
 | 2026-12-08 16:49 | Phase 3 (owner-approved): removed dead pilot code from develop working tree (supabase-storage, afhomes-staging/Vercel branches, vercel.json, .vercelignore, staging scripts, staging seed/reconcile modes). Verified: tsc, eslint src+scripts, architecture check, build, client tests 1339 pass, emulator suites 208 pass. Not committed, not released. | noted | develop f4eb8b9 + uncommitted changes | Manual note |

@@ -34,7 +34,7 @@ Revision `63b0ca4` on `develop`, with 38 uncommitted documentation edits. Enviro
 Not covered by this pass, so still **open**:
 
 - Approved import rehearsal: **Blocked** until the owner supplies the approved source files and scope.
-- Receipt upload and verify, month close, commission payout and Allowance Review clicked through in the browser, PDF printing, keyboard focus and unsaved-changes checks. The emulator suites cover the server side of these flows.
+- Browser pass of 2026-12-08 (test emulators, production-mode build): sign-in and role limits for Finance, Administrator, Super Admin, Clerk, HR, GSD, two OST sellers and a deactivated account all behaved as expected. Receipt verify raised Verified by exactly PHP 5,000. Month close for November 2026 locked Sales PHP 870,000 and Net Collections PHP 560,000, the same as independent sums from the lists. Allowance Review for an SM matched hand-worked figures (PHP 15,000 BA; PHP 9,677.42 for 20 of 31 days), saved, and showed locked for a closed month. Report PDF preview rendered (3 pages). Keyboard focus returned to the trigger after menus and dialogs closed, and forms asked "Discard this form?" with Cancel keeping the entries. Still open: commission payout list and bulk payout (no commissions in the test data), SVD, SSM, SM and multi-role sign-ins, and a PDF check in a normal Chrome window. Findings are listed in `docs/tasks/todo.md`.
 - Report totals compared against the company source calculations. Collections on the Finance page and Reports Summary differ because they use different period filters; compare them for one agreed period.
 
 Cloud-only gaps for the restricted production checks:

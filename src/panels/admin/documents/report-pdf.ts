@@ -23,7 +23,8 @@ const lineHeight = 12;
 const fontSize = 9;
 
 async function fetchAsset(url: string | URL): Promise<Uint8Array> {
-  const response = await fetch(url);
+  // A plain text address, not a URL object: some browsers hand back altered bytes for a URL object.
+  const response = await fetch(typeof url === "string" ? url : url.href);
   if (!response.ok) throw new Error("The report PDF assets are unavailable. Try again.");
   return new Uint8Array(await response.arrayBuffer());
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useAllowanceReviews, useAssembledAllowanceInputs, useOperation, useSaveAllowanceReview } from "@/data/business-queries";
 import { calculateAllowances, SHIPPED_ALLOWANCE_TERMS, type AllowanceReview, type AllowanceStretch } from "@/modules/commissions/allowances";
 import type { LeaderAllowanceAssembly, StretchFigures } from "@/modules/commissions/allowance-assembly";
@@ -10,6 +11,9 @@ import { AdminSection, AdminStatCard, AdminStatGrid, StepBlock } from "@/shared/
 import { RecordDetailsSheet } from "@/shared/components/modern/record-details-sheet";
 import { Money } from "@/shared/components/modern/money";
 import { MoneyField, SelectField, TextField } from "@/shared/forms/modern";
+import { useFormDirty } from "@/shared/forms/modern/use-form-dirty";
+import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
+import { useNewCustomerExit } from "../components/use-new-customer-exit";
 import { parsePesoToCentavos } from "@/shared/lib/money";
 import { Button } from "@/shared/ui/button";
 import { Switch } from "@/shared/ui/switch";
@@ -147,6 +151,10 @@ function AllowanceDraft({ month, memberId, position, prior, row, save }: {
   const [withholding, setWithholding] = useState(prior?.withholdingReason ?? "");
   const [withholdOn, setWithholdOn] = useState(Boolean(prior?.withholdingReason));
   const [saveError, setSaveError] = useState("");
+  const router = useRouter();
+  const { dirty, reset } = useFormDirty({ qualifying, extended, withholdOn, withholding });
+  // Leaving the page with changed figures asks first (the same prompt the other forms use).
+  const exit = useNewCustomerExit({ enabled: true, dirty, busy: save.isPending, navigate: router.push });
   const withholdingReason = withholdOn ? withholding.trim() : "";
   const [year, monthNumber] = month.split("-").map(Number);
   const daysInMonth = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
@@ -175,6 +183,7 @@ function AllowanceDraft({ month, memberId, position, prior, row, save }: {
     setSaveError("");
     try {
       await save.mutateAsync({ month, memberId, ...calculation.values, workbook: null, ...(canWithhold ? { withholdingReason } : {}) });
+      reset();
       toast.success("Allowance review saved.");
     } catch (failure) {
       setSaveError(failure instanceof Error ? failure.message : "Could not save the allowance review.");
@@ -220,6 +229,19 @@ function AllowanceDraft({ month, memberId, position, prior, row, save }: {
       <div>
         <Button type="button" disabled={!result} loading={save.isPending} onClick={() => void saveReview()}>Save Review</Button>
       </div>
+      <ConfirmDialog
+        open={exit.destination !== null}
+        title="Discard this form?"
+        description="The figures you entered will be lost."
+        confirmText="Discard"
+        danger
+        onConfirm={() => {
+          const leave = exit.destination;
+          exit.dismiss();
+          leave?.();
+        }}
+        onClose={exit.dismiss}
+      />
     </div>
   );
 }

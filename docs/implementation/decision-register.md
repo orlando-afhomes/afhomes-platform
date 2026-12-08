@@ -15,7 +15,7 @@ Related list: `AGENTS.md` section 5 "Unresolved decisions" covers the same groun
   - ROLL: Rollout Guide v1.4.
   - REG: Master File Register.
   - GRANT: the signed VIP Grant contracts.
-- AUG and OCT count as approved company practice. The IST Commission and Clawback Addendum is a DRAFT and is not applied until signed.
+- AUG and OCT count as approved company practice. The IST Commission and Clawback Addendum was approved by the company president (2026-12-08, see below) and is applied for each IST only after that IST's signing date is recorded.
 - Decisions are made in domain rounds (R1 to R13). Each answer is written directly into the affected business-rule document as a dated owner amendment.
 
 ## Round results
@@ -251,7 +251,7 @@ Kept as official names: VIP Number, Reservation Agreement, Grant, Series Number,
 The company papers in `Documents\AFHomes Document\Business Rules` were searched first. Where they gave no answer, the owner decided and the rule was built into the prototype. Details and acceptance checks: fixes/05-decisions.md.
 
 - **JA&D grant and band (doc 14):** band digit `0` for a TCP above ₱9M; `SUPERSEDED` means `Replaced`; the Formal VIP Grant carries Bronze from ₱1M, Silver from ₱2M and Gold from ₱4M, editable and frozen at signing.
-- **IST Clawback Addendum (doc 08):** the Administrator records each IST's signing date; open paybacks raised on or after it are offset automatically from payouts and then allowances, capped at the amount payable. Others are collected directly. Legal should confirm the addendum before real payouts.
+- **IST Clawback Addendum (doc 08):** the Administrator records each IST's signing date; open paybacks raised on or after it are offset automatically from payouts and then allowances, capped at the amount payable. Others are collected directly. The company president approved the addendum on 2026-12-08, so nothing waits for Legal.
 - **Points table, holidays and cut-offs (doc 10):** adopted starting table, calendar to December 2027, and 48 h Hotel and 72 h Resort cut-offs; an Administrator can publish a new dated version.
 - **Retention and privacy (doc 12):** working ten-year schedule and a public Privacy Policy at `/privacy`; Legal and the Data Protection Officer may replace them.
 
@@ -419,3 +419,10 @@ U01 to U13 descriptions are in the atlas `COVERAGE.md` section "Incomplete and u
 - **Rule:** Qualifying Period = start date to one month later, less a day (IST service contracts v2.4; allowance workbook RevE, R18). No start date: the whole month is the Extended Period and the review says so (doc 08 section 15.3).
 - **Still manual:** assumed credit on inherited accounts, the appointment-to-post filter, and engagement-end or suspension dates have no source records.
 - **Database:** one additive nullable column, `Member.contractStartDate`. Staging needs the separate migration go-ahead.
+
+
+### Clawback addendum approved (2026-12-08)
+
+- **Owner decision:** the company president has confirmed (approved) the IST Commission and Clawback Addendum. No approval date was given.
+- **Effect:** Legal confirmation is no longer awaited before real payouts. Offsets still apply only to an IST whose signing date the Administrator or Super Administrator has recorded, for clawbacks raised on or after that date; everyone else is collected directly. No platform behavior changes.
+- **Recorded in:** doc 08 (owner amendment, 2026-12-08) and the deployment record section 3 item 3.

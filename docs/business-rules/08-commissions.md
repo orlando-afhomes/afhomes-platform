@@ -32,7 +32,7 @@ The structure of this document follows the owner rulings of 2026-11-12 (rounds R
 - **AUG**: Upgrade Memorandum, Ruling Addendum of 2026-08-20.
 - **OCT**: Upgrade Memorandum, Ruling Addendum of 2026-09-24, Issue 3.
 - **ROLL**: AFhomes Rollout Guide, Training and Go-Live v1.4 (2026-10-25).
-- **Clawback Addendum**: IST Contract Addendum, Commission and Clawback, DRAFT of 2026-09-24 (not signed).
+- **Clawback Addendum**: IST Contract Addendum, Commission and Clawback, draft of 2026-09-24, approved by the company president (owner statement, 2026-12-08; see the amendment at the end of this document). Each IST's own signing date is still recorded per IST.
 
 This document does not define tax withholding, commission dispute procedures or special promotional schemes. Those remain open (section 24) and must not be invented.
 
@@ -667,3 +667,12 @@ This ruling takes precedence over earlier text in this document where they diffe
 3. **Retroactivity.** A clawback raised before the signing date is not offset. It is collected directly, as in section 14.3.
 4. **Everything else is unchanged.** An IST without a signing date, and every OST, stay on direct collection. Direct demand remains the last step. Write-off, reinstatement refunds and the Rev H exception for a Paid PB are unchanged.
 5. **Legal review.** The addendum remains a draft in the company's files. This ruling lets the system apply the terms for each IST whose signing date the Administrator records; Legal should confirm the addendum before the platform is used for real payouts.
+
+
+## Owner amendment (2026-12-08, Clawback Addendum approved)
+
+This ruling takes precedence over earlier text in this document where they differ.
+
+1. **Approval.** The owner reports that the company president has confirmed (approved) the IST Commission and Clawback Addendum. No approval date was given. The earlier wording that calls it a draft, and the 2026-11-22 ruling's item 5 that waits for Legal, are superseded: nothing waits for Legal before real payouts.
+2. **Signing date per IST is unchanged.** The company's approval does not replace each IST's own signature. An open clawback is still offset only for an IST whose signing date the Administrator or Super Administrator has recorded, and only for a clawback raised on or after that date (2026-11-22 ruling, items 1 to 4). An IST without a recorded date, and every OST, stay on direct collection.
+3. **Source:** the owner's statement of 2026-12-08. No platform behavior changes with this amendment.

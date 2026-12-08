@@ -112,56 +112,78 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 # Latest Session Snapshot
 
 ## 1. Session Metadata
-- Saved at: 2026-12-07 (Asia/Singapore).
-- Repository: `C:/Users/SSD-ORLANDO/Documents/Project/afhomes-platform`.
-- Branch and HEAD: `develop` at `63b0ca4` (`perf: slim members list, edit form loads the full record, PERF fixtures script`), verified locally.
-- Session objective: restore context, decide the Firebase launch topology, align project rules and implementation guides, and plan the first release task. Tool: Codex desktop. The exact model per turn was not recorded.
-- Phase: release planning. The local full-stack build is complete per the roadmap. Local verification of the launch candidate and Firebase production work are pending.
+
+- Saved on 2026-12-08 at 11:35 (Asia/Manila) using OpenCode with DeepSeek V4.1 Flash. Saving is documentation only.
+- Repository `C:/Users/SSD-ORLANDO/Documents/Project/afhomes-platform`, branch `develop`, HEAD `8885a733bab26922bf08f34f9ea67a04317cfd73` (`Record verified Firebase production cutover`). Verified with read-only Git commands.
+- Context limitation: this save had no earlier conversation turns, decisions or commands available, only the `/save` request. The handoff was reconstructed from the working tree, committed documents and Git history, so change ownership is marked unknown where it cannot be attributed.
+- Session objective: capture the state after the Firebase production cutover and the in-progress split of the deployment record into a runbook and generated evidence. Phase: post-cutover documentation and operations cleanup.
 
 ## 2. Current Project State
-- Verified in the Firebase Console earlier in this session: `afhomes-platform` showed Blaze, and `afhomes-staging` was listed separately. Production resources, access grants, exact cloud settings, costs, and readiness were not checked or changed.
-- The app is one Next.js codebase with Firebase Auth, SQL Connect/PostgreSQL, and private file handling. The manifest specifies Next.js 16.4.5 and Node.js 24. No App Hosting YAML was found in the tracked workspace search. Qualify the exact build under restricted access before launch, with Cloud Run as the approved fallback if App Hosting fails qualification.
-- The Vercel and private Supabase Storage pilot is historical release evidence and is pending approved retirement. The live pilot was not rechecked. Do not treat earlier deployed revisions, QA notes, or the previous snapshot as verification of the current HEAD.
-- No code implementation or production setup was started in this session.
+
+- Production is recorded as live on Firebase App Hosting at `https://afhomes-platform--afhomes-platform.asia-southeast1.hosted.app`, backend `afhomes-platform`, region `asia-southeast1`, Node 24. Source is GitHub `orlando-afhomes/afhomes-platform`, protected branch `release/v1.0`.
+- The runbook records the verified GitHub release flow: PR #2 merged at `103908c`, Firebase automatically deployed it, and smoke checks returned 200 on `/` and `/login`, 307 to login on signed-out `/admin`, and 401 on `/api/v1/customers`.
+- The evidence log records the owner-directed retirement of the original source-upload backend `afhomes` on 2026-12-08 11:14; its URL returns 404. The runbook no longer offers it as a fallback.
+- Runtime: Firebase Auth with Cloudflare Turnstile, SQL Connect service `afhomes` on Cloud SQL `afhomes-prod` (database `afhomes`), private bucket `afhomes-platform-private`. Restricted mode is off and public pages are open.
+- The working tree is mid-refactor: `docs/deployment/deployment-record.md` is now the concise runbook, while the new `docs/deployment/deployment-evidence.md` holds the generated configuration snapshot and activity log.
+- No application source code, business-rule document or database schema was changed in the visible uncommitted work.
 
 ## 3. Important Decisions
-- `develop` is the active branch for code and docs. Dos said the old `full-stack` branch was deleted. The working branch was verified, but remote branch deletion was not verified.
-- Final rollout: routine staging and release tests use isolated localhost Firebase Auth, SQL Connect and Storage emulators. Use one production app deployment and one production database in `afhomes-platform`, with private Firebase Storage. The earlier plan for two hosted database servers and two deployments is superseded. Temporary isolated hosted testing requires separate approval if a specific release risk cannot be tested safely locally.
-- Keep production restricted until sign-off, including on the host's default URL. Use approved real sources for imports and no production test records, accounts, or files without explicit approval and verified cleanup. Never automatically import legacy Supabase data.
-- Dos permits opening Firebase Console in their Chrome session. A specific command is required for any Firebase change, schema migration, provisioning, billing change, or deployment. Commit authorizes the necessary staging for the named scope. Push and deploy require separate direct commands, which may be named together. Automatic production rollouts stay off. Follow `AGENTS.md` and browser safeguards.
-- No business behavior changed. Preserve the prior allowance decision: see business rules 08 section 15.3 and the decision register for the contract-start split and no-date behavior.
+
+- The owner-directed retirement of backend `afhomes` is recorded in the evidence log. This save did not independently check Firebase or the live URL.
+- Splitting the deployment runbook from generated evidence is reflected in `CLAUDE.md`, the generator (`scripts/update-deployment-record.mjs` now targets `docs/deployment/deployment-evidence.md`) and the new evidence file. Whether the split is approved as final was not confirmed in conversation.
+- `AGENTS.md` still governs: Git writes and each deployment or cloud action require a direct owner command; routine tests use local emulators; production uses one app deployment and one database.
+- No business-rule decisions were changed. The business-rule documents and the company source pack remain authoritative.
+- Uncommitted edits other than this snapshot could not be attributed to a session; their ownership is unknown.
 
 ## 4. Completed Work
-- Updated `AGENTS.md` and `CLAUDE.md` to identify `develop` and record Git, deploy, and Chrome authority.
-- Aligned `docs/project.md`, the affected guides in `docs/development/`, and the phase-by-phase guides under `docs/implementation/02-full-stack/`. Added the pilot retirement checklist in `03-production/06-operations.md`. Marked the old hosted staging procedures historical or superseded.
-- Read-only repository checks and documentation review completed. The latest documentation pass checked 175 relative Markdown links (excluding QA records) and passed `git diff --check`, with line-ending warnings in the performance plan and measurement guide. No Git writes or cloud changes.
+
+- Commits after the previous snapshot (`91d21af`): `d4234b1`, `ba88dc7`, `7d9af95`, `94011d8`, `a2f9a48`, `cec2684`, `8885a73`. They cover the protected Firebase release flow, restricted replacement configuration, recovery drill, authenticated checks and upload blocker, private-bucket fallback, GitHub release backend, and the verified cutover record.
+- Uncommitted edits: rewrote `docs/deployment/deployment-record.md` as a runbook (procedure, troubleshooting, remaining tasks); added `docs/deployment/deployment-evidence.md`; retargeted the generator and its test; removed the App Hosting block from `firebase.production.json`; updated the deployment-record convention in `CLAUDE.md`.
+- `workflow/save-session.md` held the previous snapshot (HEAD `91d21af`) before this save.
+- Actual verification: not performed in this save. Prior records report the local rehearsal and production smoke checks, but they were not re-run or independently confirmed here.
 
 ## 5. Git Working Tree
-- Staged changes: none. Untracked files: none. Deleted or renamed files: none.
-- Unstaged: 38 Markdown files from this conversation: `AGENTS.md`, `CLAUDE.md`, `docs/project.md`, and the affected development and full-stack guides. Use `git diff --name-status` for the exact list.
-- `workflow/save-session.md` was already modified before the save and is updated by this command. Its permanent instructions and marker lines are preserved.
-- The sales-network performance work visible as uncommitted at the initial load is now represented in later commits through `63b0ca4`. This session performed no commit or push. Remote/deployment parity was not verified.
+
+- Staged: none.
+- Unstaged: `CLAUDE.md` (deployment-record convention), `docs/deployment/deployment-record.md` (rewritten from a 230-line record to a 42-line runbook), `firebase.production.json` (App Hosting block removed, 22 lines), `scripts/update-deployment-record.mjs` (target path and snapshot row), `scripts/update-deployment-record.test.mjs` (fixture no longer writes `firebase.production.json`), `workflow/save-session.md` (this snapshot).
+- Untracked: `docs/deployment/deployment-evidence.md`.
+- Deleted or renamed: none.
+- Ownership: the `workflow/save-session.md` change is this save; the other edits predate this call and are marked unknown.
+- HEAD unchanged at `8885a73`; no Git writes or deployment actions were performed.
 
 ## 6. Pending Tasks
-1. Identify the release candidate on `develop` and, after the owner commands the task, run the local rehearsal against isolated emulators. Check sign-in, role and record scope, private files, receipts, commissions, reports, denied actions, duplicate requests, and failure recovery. Rehearse schema changes and the approved import workflow. Record pass/fail and cloud-only gaps.
-2. After separate approvals, verify company ownership, domain, region, capacity and cost, and backups. Review the production schema diff and confirm the exact project, instance, database, service and location before migration. Configure Auth, runtime/migration access, and the private bucket. Deploy the tested revision manually under restricted access. Verify host, sign-in, SQL Connect, and allowed and denied file reads.
-3. Reconcile any approved real imports and open access only on a direct command. Once launch passes, inventory Vercel and pilot Supabase dependencies, verify any files approved for retention, and retire the old services only when separately directed.
-- Carry forward as unverified: historical browser gaps around Allowance Review, PDFs, dashboards and logout; Spot Cash Grant templates; QA/run-log and review-report follow-ups; and open security/performance items. Recheck the current records before treating any of them as open or closed. Do not enter real contract start dates into the pilot by default.
+
+- Decide whether to keep the runbook/evidence split and, if yes, verify it: run `npm run test:deployment`, check references, then request the owner's commit command.
+- Sync stale documentation: `docs/development/deployment.md` still calls `deployment-record.md` the "production deployment record"; `docs/implementation/02-full-stack/03-production/launch-checklist.md` has no 2026-12-08 rebuild or cutover rows and its run log still describes the retired `afhomes` backend. The full-stack index and older rehearsal gap lists may also be stale.
+- Custom domain `platform.afhomes.com.ph`: add the DNS records generated for the live backend, verify, wait for the certificate, add the Firebase Auth authorized domain, then test sign-in and Turnstile on it.
+- Approved imports (sources, scope, mapping, totals); hosted SQL Connect concurrency and wrong-project token checks; remaining browser workflow and report-total checks; Legal confirmation of the clawback addendum before real payouts.
+- Operations ownership and alerts; the Cloud SQL maintenance notice for 2026-12-11; file recovery checked separately from database recovery.
+- Retire legacy resources only on separate owner commands: old Storage bucket, isolated restore instance, Vercel and Supabase pilot.
+- Live state and commit `103908c` are unverified locally: the local `origin/release/v1.0` ref is stale at `d4234b1`, and `git fetch` was not run because it is not automatic under `AGENTS.md`.
 
 ## 7. Verification State
-- Local test suite, emulator tests, typecheck, lint, and production build for `63b0ca4`: not performed in this session. Historical test runs do not establish release readiness.
-- Browser: read-only Firebase Console inspection verified Blaze earlier in this session. Application browser QA, hosted smoke checks, schema validation, private Storage checks, production import, and recovery drill: not performed.
-- Known limits: no release candidate sign-off, no current production readiness evidence. The last document review found only the line-ending warnings described above.
+
+- Performed this save: read-only `git status`, `git branch`, `git rev-parse`, `git diff`, `git log`, `git show`, `git branch -a` and `git cat-file`; read the runbook, evidence file and save-session instructions; read back the snapshot.
+- Tests, lint, typecheck, build, browser QA and live production checks: not performed in this save.
+- `npm run test:deployment` for the changed generator and test: not performed.
+- Recorded prior evidence: local rehearsal passed typecheck, lint, build, 1,340 client and module tests, 215 emulator tests; production smoke and private-file checks passed. Not re-verified here.
+- Known gap: the cutover commit `103908c` is absent from the local clone, so the recorded production state relies on the runbook and evidence log.
 
 ## 8. Next Session Instructions
-- Run `/load`, then confirm the release scope and start Phase 1 only after authorization. Preserve local documentation edits and distinguish them from the release commit.
-- Start with `docs/implementation/02-full-stack/README.md`, `02-staging/05-rehearsal.md` and `03-production/README.md` within that directory. Use `docs/development/testing.md` for isolated emulator setup, and `AGENTS.md` for authorization.
-- Keep any live credentials out of local emulator settings and logs. Every Git write, schema migration, infrastructure change, deploy, import, opening of access, or legacy service retirement needs the applicable direct command.
+
+- Run `/load`, confirm branch `develop` and HEAD, and inspect the working tree before touching files. Preserve all uncommitted work.
+- Read `AGENTS.md`, `docs/deployment/deployment-record.md` and `docs/deployment/deployment-evidence.md`. Ask the owner whether the runbook/evidence split is approved before committing or extending it.
+- If approved, run `npm run test:deployment`, fix stale references, then stop and request the owner's commit command.
+- Do not repeat production or DNS checks without the applicable owner command. Verify live state through approved read-only access and record the exact revision.
+- Keep credentials, customer data and access details out of handoffs. Do not fetch, push or deploy without a direct owner command.
 
 ## 9. Execution Recommendation
-- Phase: identify the candidate and run the local release rehearsal.
-- Recommended next mode: normal execution for authorized local testing. Plan higher-risk migrations, access changes and recovery before execution.
-- Recommended model and effort: an available standard coding model at medium effort for the local rehearsal. Raise effort only for difficult release debugging or critical access/data changes. Current runtime effort is not verified.
-- Ultracode: keep off by default. Use the roadmap and targeted release checks before broad investigation.
+
+- Phase: post-cutover documentation and operations cleanup.
+- Recommended next mode: read-only review of the uncommitted runbook/evidence split, then a small targeted verification and documentation sync.
+- Recommended model and effort: a standard coding model at medium effort; use higher effort for production, DNS or recovery work.
+- Ultracode: off. Read only the deployment documents and the generator.
+- Token optimization: start from the runbook, evidence file and the six changed files; avoid re-reading the full documentation tree.
+- Reason: application code is unchanged; the open work is a documentation refactor that needs owner approval and one generator test.
 
 <!-- SESSION_SNAPSHOT_END -->

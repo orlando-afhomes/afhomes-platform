@@ -34,7 +34,6 @@ function fixture() {
   };
   write(RECORD, `# Record\n${CONFIG_MARKERS[0]}\nold\n${CONFIG_MARKERS[1]}\n${LOG_MARKERS[0]}\n${LOG_MARKERS[1]}\n`);
   write("package.json", JSON.stringify({ engines: { node: "24.x" }, dependencies: { next: "16.4.5" } }));
-  write("firebase.production.json", JSON.stringify({ apphosting: { backendId: "afhomes", rootDir: "./" } }));
   write("dataconnect-production/dataconnect.yaml", 'serviceId: "afhomes"\nlocation: "asia-southeast1"\nschema:\n  datasource:\n    postgresql:\n      database: "afhomes"\n      cloudSql:\n        instanceId: "afhomes-prod"\n');
   write("dataconnect/schema/schema.gql", "type A @table { id: String }");
   write("dataconnect-production/schema/schema.gql", "type A @table { id: String }");

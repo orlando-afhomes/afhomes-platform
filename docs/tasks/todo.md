@@ -6,12 +6,6 @@ Rules that apply to every phase (`AGENTS.md`): each phase starts only on the own
 
 Releases: Phase 3, Phase 5 fixes and Phase 5b go live together in one release at the end (push or PR into `release/v1.0` on the owner's command, then production smoke checks).
 
-## Phase 5: Workflow testing (finished 2026-12-08, one release step left)
-
-All checks are done: hand-worked totals, the company's own training-exercise answers, browser checks as all roles, the payout flow, and the production database checks. One real bug was found and fixed in `develop`.
-
-- [ ] Release the bulk Record Payouts fix (`src/data/business-queries.ts`) and the new tests (`bulk-commission-payout.test.ts`, `company-training-exercises.test.ts`) to production. Needs the owner's command to commit, push and merge to `release/v1.0`. After the rollout, run the production smoke checks. Then Phase 5 can be closed and removed from this file.
-
 ## Phase 5b: Early commission payout button (new feature, after Phase 5)
 
 - [ ] Add a button to pay a commission that has already been released by the 40% rule, at any time, without waiting for the month-end payout list. Automatic release at 40% stays unchanged. Unreleased commissions cannot be paid early.

@@ -95,7 +95,7 @@ Use the [release sign-off checklist](../implementation/02-full-stack/02-staging/
 
 ---
 
-The actual production rollout of 2026-12-07, with every step and fix, is in the [production deployment record](../deployment/deployment-record.md).
+The release procedure is in the [production deployment runbook](../deployment/deployment-record.md). The 2026-12-07 rollout steps and fixes are in the [launch checklist run log](../implementation/02-full-stack/03-production/launch-checklist.md#run-log), and dated deployment activity is in the [deployment evidence log](../deployment/deployment-evidence.md).
 
 ## Historical Completion Report
 

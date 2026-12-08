@@ -35,8 +35,35 @@
 
 ## 3. Remaining deployment tasks
 
-1. **Complete the custom domain.** Attach `platform.afhomes.com.ph` to the live `afhomes-platform` backend. Use the DNS records generated for that backend, verify ownership, wait for HTTPS, add the authorized Firebase Auth domain, and test sign-in and Turnstile on it.
+1. **Complete the custom domain (Pending).**
+   The live backend is `afhomes-platform`. The DNS records must be generated for this backend; do not reuse the A, TXT, or CNAME values recorded for the retired `afhomes` backend in the [launch checklist run log](../implementation/02-full-stack/03-production/launch-checklist.md#run-log).
+
+   Procedure:
+
+   1. **Owner: open the domain setup.** Firebase Console, project `afhomes-platform`, App Hosting, backend `afhomes-platform`, Settings, Domains, **Add custom domain**. Enter `platform.afhomes.com.ph`.
+   2. **Copy the records Firebase shows.** Expect one A record, one TXT record (`fah-claim=...`), and one CNAME record whose name starts with `_acme-challenge_`. Use only the values shown for this backend. Write down the full CNAME name Firebase shows; the `<id>` below is the part after `_acme-challenge_`.
+
+      | Full name | Type | Value |
+      | --- | --- | --- |
+      | `platform.afhomes.com.ph` | `A` | `<from Firebase>` |
+      | `platform.afhomes.com.ph` | `TXT` | `fah-claim=<from Firebase>` |
+      | `_acme-challenge_<id>.platform.afhomes.com.ph` | `CNAME` | `<from Firebase>` |
+   3. **Owner: add the records at the DNS host.** `afhomes.com.ph` uses `ns1.dns-parking.com` and `ns2.dns-parking.com` (Hostinger panel). Hostinger takes the host name relative to `afhomes.com.ph`. Enter `platform` for the A and TXT records, and `_acme-challenge_<id>.platform` for the CNAME. The CNAME host must end in `.platform`; leaving it off creates the record in the wrong place and HTTPS will not issue. If the panel asks for a full name instead, use the full names from the table. Save, after removing any older `platform` record from the retired backend.
+   4. **Check DNS (copy-paste, PowerShell).** Replace `<id>` with the value from step 2.
+      - `Resolve-DnsName platform.afhomes.com.ph -Type A`
+      - `Resolve-DnsName platform.afhomes.com.ph -Type TXT`
+      - `Resolve-DnsName _acme-challenge_<id>.platform.afhomes.com.ph -Type CNAME`
+   5. **Verify in Firebase.** Click **Verify records** and wait until the domain shows **Connected** and HTTPS is issued. Certificate issuance can take a while after DNS propagates.
+   6. **Owner: authorize the domain for sign-in.** Firebase Console, Authentication, Settings, Authorized domains, **Add domain**: `platform.afhomes.com.ph`.
+   7. **Check Turnstile.** Confirm the widget "AFHomes Production" in Cloudflare lists `platform.afhomes.com.ph`. No change is expected.
+   8. **Smoke test (copy-paste, PowerShell).** Expected: 200, 200, 307, 401.
+      - `curl.exe -s -o NUL -w "%{http_code}\n" https://platform.afhomes.com.ph/`
+      - `curl.exe -s -o NUL -w "%{http_code}\n" https://platform.afhomes.com.ph/login`
+      - `curl.exe -s -o NUL -w "%{http_code}\n" https://platform.afhomes.com.ph/admin`
+      - `curl.exe -s -o NUL -w "%{http_code}\n" https://platform.afhomes.com.ph/api/v1/customers`
+   9. **Sign in on the new domain** with an approved account. The login page must show the Cloudflare check, and the session must survive a refresh.
+   10. **Record it.** `npm run deployment:record -- --note "Custom domain platform.afhomes.com.ph connected and verified"`. Then move this item out of "Remaining deployment tasks" and mention the live domain in section 1, step 1.
 2. **Rehearse and reconcile approved real-data imports.** Obtain the approved files, scope, field mapping, and expected counts and totals. Rehearse locally and verify the recovery point. Apply the authorized import and reconcile the written records before sign-off. The approved VIP catalog and payment schemes are already loaded. [Production import guide](../implementation/02-full-stack/03-production/04-imports.md)
 3. **Finish testing business workflows.** Verify hosted SQL Connect behavior on concurrent requests and wrong-project token rejection. Complete the recorded browser checks for receipts, month close, payouts, Allowance Review, PDF printing, keyboard focus, and unsaved changes. Reconcile report totals with company source calculations. Obtain Legal confirmation of the clawback addendum before real payouts. [Release rehearsal](../implementation/02-full-stack/02-staging/05-rehearsal.md)
 4. **Confirm production operations.** Assign owners for releases, access, billing alerts, backups, and incidents. Check the recorded Cloud SQL maintenance notice. Confirm file recovery separately from database recovery. The isolated Cloud SQL restore and readback have already passed. [Operations guide](../implementation/02-full-stack/03-production/06-operations.md)
-5. **Close the remaining legacy and test resources.** Verify whether the original Storage bucket and isolated restore instance are still needed. Inventory the Vercel and Supabase pilot dependencies and any approved files to retain. Carry out each retirement on the owner's direct instruction after verifying production independence. [Pilot retirement procedure](../implementation/02-full-stack/03-production/06-operations.md#retire-the-vercel-and-supabase-pilot)
+5. **Close the remaining legacy and test resources.** On 2026-12-08 the owner directed deletion of the Vercel project `afhomes-platform`, the Supabase project `afhomes-platform` (empty database and three staging file buckets of test files), and the Firebase project `afhomes-staging`. Google can restore `afhomes-staging` for about 30 days. Still open: verify whether the original Storage bucket and the isolated restore instance are still needed, and retire each on the owner's direct instruction. The code that still handles the old pilot (Supabase storage and `afhomes-staging` branches) is not yet removed. [Pilot retirement procedure](../implementation/02-full-stack/03-production/06-operations.md#retire-the-vercel-and-supabase-pilot)

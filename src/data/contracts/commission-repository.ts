@@ -43,6 +43,8 @@ export interface CommissionRepository {
   cancel(id: string, reason: string, options?: MockAsyncOptions): Promise<CommissionView>;
   /** Records an initiated payout. Not Paid until disbursement is confirmed (08 section 15.4). */
   recordPayout(id: string, input: { reference: string; method?: string | null; payoutDate: string; evidenceFileName?: string; evidenceDataUrl?: string }, options?: MockAsyncOptions): Promise<CommissionView>;
+  /** Pays an already-released commission at once, outside the month-end list (doc 08 amendment 2026-12-08). Returns the payback taken out first. */
+  payEarly(id: string, input: { reference: string; method: string; payoutDate: string; reason: string; evidenceFileName?: string }, options?: MockAsyncOptions): Promise<{ commission: CommissionView; paybackCentavos: number }>;
   confirmPayout(id: string, options?: MockAsyncOptions): Promise<CommissionView>;
   voidPayout(id: string, reason: string, options?: MockAsyncOptions): Promise<CommissionView>;
 }

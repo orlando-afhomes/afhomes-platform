@@ -617,6 +617,7 @@ const commissions = (): Partial<CommissionRepository> => ({
   resolveHold: async (id, action, reason) => (await apiFetch<{ commission: CommissionView }>(`/commissions/${id}/resolve-hold`, { method: "POST", body: { action, reason } })).commission,
   cancel: async (id, reason) => (await apiFetch<{ commission: CommissionView }>(`/commissions/${id}/cancel`, { method: "POST", body: { reason } })).commission,
   recordPayout: async (id, input) => (await apiFetch<{ commission: CommissionView }>(`/commissions/${id}/payout`, { method: "POST", body: input })).commission,
+  payEarly: async (id, input) => apiFetch<{ commission: CommissionView; paybackCentavos: number }>(`/commissions/${id}/pay-early`, { method: "POST", body: input }),
   confirmPayout: async (id) => (await apiFetch<{ commission: CommissionView }>(`/commissions/${id}/confirm`, { method: "POST" })).commission,
   voidPayout: async (id, reason) => (await apiFetch<{ commission: CommissionView }>(`/commissions/${id}/void`, { method: "POST", body: { reason } })).commission,
 });

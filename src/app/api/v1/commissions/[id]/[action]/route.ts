@@ -1,8 +1,8 @@
 import { route } from "@/server/api/route";
 import { ApiError } from "@/server/api/errors";
-import { CommissionAdjustBody, CommissionHoldBody, CommissionPayoutBody, ReasonBody } from "@/server/api/schemas";
+import { CommissionAdjustBody, CommissionEarlyPayoutBody, CommissionHoldBody, CommissionPayoutBody, ReasonBody } from "@/server/api/schemas";
 import { parse, pathId } from "@/server/api/validate";
-import { adjust, cancel, confirmPayout, recordPayout, resolveHold, voidPayout } from "@/server/services/commissions";
+import { adjust, cancel, confirmPayout, payEarly, recordPayout, resolveHold, voidPayout } from "@/server/services/commissions";
 
 /** Finance decisions on one commission: rate adjust, hold resolution, cancel and the payout steps. */
 export const POST = route({ write: true, template: "POST /commissions/{id}/{action}" }, async ({ actor, params, body }) => {
@@ -20,6 +20,8 @@ export const POST = route({ write: true, template: "POST /commissions/{id}/{acti
       return { body: { commission: await cancel(actor, id, parse(ReasonBody, body).reason) } };
     case "payout":
       return { body: { commission: await recordPayout(actor, id, parse(CommissionPayoutBody, body)) } };
+    case "pay-early":
+      return { body: await payEarly(actor, id, parse(CommissionEarlyPayoutBody, body)) };
     case "confirm":
       return { body: { commission: await confirmPayout(actor, id) } };
     case "void":

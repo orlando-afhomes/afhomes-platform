@@ -96,7 +96,7 @@ export function RolesPage({
         id: "modules",
         header: "Modules",
         meta: HIDE_BELOW_LG,
-        cell: ({ row }) => row.original.moduleIds.length,
+        cell: ({ row }) => row.original.moduleIds.filter((id) => !id.startsWith("op:")).length,
       },
       {
         id: "assigned",

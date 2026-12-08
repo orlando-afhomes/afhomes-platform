@@ -490,6 +490,12 @@ export function useCommissionAction() {
   });
 }
 
+/** Pays one released commission at once, outside the month-end list (doc 08 amendment 2026-12-08). */
+export function usePayCommissionEarly() {
+  return useBusinessMutation((r, v: { id: string; reference: string; method: string; payoutDate: string; reason: string; evidenceFileName?: string }) =>
+    r.commissions.payEarly(v.id, { reference: v.reference, method: v.method, payoutDate: v.payoutDate, reason: v.reason, evidenceFileName: v.evidenceFileName }));
+}
+
 // Stay points
 export function useStayPoints() {
   return useBusinessQuery("stay-points", (r, signal) => r.stayPoints.list({ signal }));

@@ -1041,6 +1041,90 @@ export async function recordPayout(actor: Actor, id: string, input: { reference:
   return viewOf((await loadCommission(id))!, await viewContext());
 }
 
+/**
+ * Owner decision 2026-12-08 (doc 08 amendment): a commission that the 40% rule has already released can be paid at once,
+ * outside the month-end payout list. One step records the payout and marks it Paid. Paybacks owed by a signed IST come
+ * out first, oldest first, never below zero (same rule as the payout list). An early-paid commission is no longer
+ * "released", so no later payout list picks it up.
+ */
+export async function payEarly(
+  actor: Actor,
+  id: string,
+  input: { reference: string; method: string; payoutDate: string; reason: string; evidenceFileName?: string },
+): Promise<{ commission: CommissionView; paybackCentavos: number }> {
+  requireOperation(actor, "commission.payout.early");
+  const commission = await loadCommission(id);
+  if (!commission) throw notFound("Commission");
+  if (commission.payout || commission.status === "paid") throw conflict("payout_recorded", "This commission was already paid out. Duplicate payouts are not allowed.");
+  if (commission.status !== "released") throw conflict("not_released", "Only a commission that is released and not yet on a payout list can be paid early.");
+  await requireConfirmedSale(commission);
+  if (commission.product !== "IGP" && !(await contractMeetsRelease(commission.contractId))) {
+    throw conflict("release_not_met", "Commission pays out once 40% of the contract value is Finance-verified.");
+  }
+  if (!commission.releaseDate) throw conflict("no_release_date", "Finance must check the receipt and verification dates before paying this commission.");
+  const reference = input.reference.trim();
+  if (!reference) throw invalid("Enter the payment reference.", { reference: "Enter the payment reference." });
+  const method = input.method.trim();
+  if (!(PAYOUT_METHODS as readonly string[]).includes(method)) throw invalid("Choose a payment method from the list.", { method: "Choose a payment method from the list." });
+  const reason = input.reason.trim();
+  if (!reason) throw invalid("Enter the reason for paying early.", { reason: "Enter the reason for paying early." });
+  if (!parseManilaDateOnly(input.payoutDate)) throw invalid("Enter a valid payout date.", { payoutDate: "Enter a valid payout date." });
+  if (input.payoutDate < commission.releaseDate) throw invalid("The payout date must be on or after the date the commission was released.", { payoutDate: "The payout date must be on or after the date the commission was released." });
+  if (input.payoutDate > today()) throw invalid("The payout date cannot be in the future.", { payoutDate: "The payout date cannot be in the future." });
+
+  // Paybacks owed by this seller come out first (a signed IST only; an OST is collected directly).
+  const [members, allClawbacks] = await Promise.all([loadMembersFull(), loadCommissionClawbacks()]);
+  const recipient = members.find((member) => member.id === commission.recipientMemberId);
+  const offsets = recipient && recipient.designation !== "OST"
+    ? planClawbackOffsets(allClawbacks.filter((item) => item.recipientMemberId === commission.recipientMemberId), recipient.clawbackAddendumSignedDate ?? null, commission.amountCentavos)
+    : [];
+  const paybackCentavos = offsets.reduce((sum, item) => sum + item.amountCentavos, 0);
+  const at = nowIso();
+  const history = [
+    ...(commission.history ?? []),
+    { at, actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.COMMISSION_PAYOUT_RECORDED, note: `Paid early. Reason: ${reason}` },
+    { at, actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.COMMISSION_PAID, note: paybackCentavos ? `Payback taken out: ${paybackCentavos} centavos.` : null },
+  ];
+  const fileName = input.evidenceFileName?.trim() || null;
+  // The payout's counted month is locked like a receipt approval's: a month that closed meanwhile is read again.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const closed = await listAll<{ month: string }>("closedMonths", "month");
+    const countedDate = firstOpenDate(closed, input.payoutDate);
+    const effects = commissionEffects();
+    for (const { clawbackId, amountCentavos } of offsets) {
+      const clawback = allClawbacks.find((item) => item.id === clawbackId)!;
+      clawbackRecoveryFx(effects, actor, clawback, amountCentavos, `EARLY-PAYOUT-OFFSET:${id}:${clawbackId}`);
+    }
+    try {
+      await transact(actor, {
+        variableDefinitions: ["$id: UUID!", "$ref: String!", "$m: String!", "$d: Date!", "$cd: Date!", "$cm: String!", "$by: UUID!", "$at: Timestamp!", "$fn: String", "$h: Any!", ...effects.definitions].join(", "),
+        fields: [
+          "monthLock: monthLock_upsert(data: { month: $cm })",
+          "monthBump: monthLock_updateMany(where: { month: { eq: $cm }, closedAt: { isNull: true } }, data: { version_update: { inc: 1 } })",
+          'row: commission_updateMany(where: { id: { eq: $id }, status: { eq: "released" }, payoutInitiatedAt: { isNull: true } }, data: { status: "paid", approvedById: $by, approvedAt: $at, payoutReference: $ref, payoutMethod: $m, payoutDate: $d, payoutCountedDate: $cd, payoutProcessedById: $by, payoutInitiatedAt: $at, payoutConfirmedAt: $at, payoutEvidenceFileName: $fn, history: $h })',
+          ...effects.fields,
+          'query @redact { m: monthLock(key: { month: $cm }) @check(expr: "response.monthBump == 1", message: "MONTH_CLOSED") { month } c: commission(id: $id) @check(expr: "response.row == 1", message: "ALREADY_DECIDED") { id } }',
+        ].join("\n"),
+        variables: { id, ref: reference, m: method, d: input.payoutDate, cd: countedDate, cm: countedDate.slice(0, 7), by: actor.userId, at, fn: fileName, h: history, ...effects.variables },
+        audit: [
+          { action: BUSINESS_AUDIT_ACTIONS.COMMISSION_PAYOUT_RECORDED, entityType: "commission", entityId: id, details: { module: "commissions", previousValue: "released", newValue: "payout_initiated", reason: `Paid early: ${reason}` } },
+          { action: BUSINESS_AUDIT_ACTIONS.COMMISSION_PAID, entityType: "commission", entityId: id, details: { module: "commissions", previousValue: "released", newValue: "paid", reason: `Paid early: ${reason}` } },
+          ...effects.audits,
+        ],
+        markers: {
+          ALREADY_DECIDED: conflict("already_decided", "This commission was decided by someone else, so it was not paid again."),
+          MONTH_CLOSED: conflict("retry", "The month closed while this payout was being recorded."),
+        },
+      });
+      return { commission: viewOf((await loadCommission(id))!, await viewContext()), paybackCentavos };
+    } catch (error) {
+      if (error instanceof Error && "code" in error && (error as { code: string }).code === "retry" && attempt < 2) continue;
+      throw error;
+    }
+  }
+  throw conflict("busy", "This payout is busy. Try again in a moment.");
+}
+
 export async function confirmPayout(actor: Actor, id: string): Promise<CommissionView> {
   requireOperation(actor, "commission.payout");
   const commission = await loadCommissionForDecision(actor, id);

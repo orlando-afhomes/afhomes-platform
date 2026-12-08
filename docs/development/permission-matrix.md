@@ -146,6 +146,7 @@ Every operation below is also allowed to the Administrator and the Super Adminis
 - Approve commissions: Finance (A, `08` Decision 1).
 - Apply holds: system automatic; Finance manual resolution (A).
 - Record payout: Finance (A, Decision 7).
+- Pay a released commission early (`commission.payout.early`): Finance, Administrator, Super Administrator, and any department role a Super Administrator or Administrator grants it to (owner decision 2026-12-08; `08` amendment).
 - View payout history: Finance (A).
 
 ### Sales Network (`02`)

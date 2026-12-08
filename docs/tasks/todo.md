@@ -6,15 +6,12 @@ Rules that apply to every phase (`AGENTS.md`): each phase starts only on the own
 
 Releases: Phase 3, Phase 5 fixes and Phase 5b go live together in one release at the end (push or PR into `release/v1.0` on the owner's command, then production smoke checks).
 
-## Phase 5b: Early commission payout button (new feature, after Phase 5)
+## Phase 5b: Early commission payout button (built 2026-12-08, release step left)
 
-- [ ] Add a button to pay a commission that has already been released by the 40% rule, at any time, without waiting for the month-end payout list. Automatic release at 40% stays unchanged. Unreleased commissions cannot be paid early.
-- [ ] Who can use it: Finance, Administrator, Super Admin and any role the owner grants a new permission (for example `commission.payout.early`).
-- [ ] One step: the button records the payment (date, method, reference, optional proof, reason) and marks it Paid at once.
-- [ ] Open clawback balances of that seller are deducted first, same rule as the month-end list.
-- [ ] Safety: audit entry, duplicate-payout protection, and an early-paid commission is excluded from later month-end payout lists.
-- [ ] Update doc 08 with a dated owner amendment.
-- [ ] Tests: permission, unreleased commission refused, offset math, no double payment, list exclusion.
+Built and tested in `develop`: the new permission `commission.payout.early` (Finance, Administrator, Super Admin, and any department role granted it as a special permission), the one-step Pay Early action with paybacks taken out first, audit events, duplicate protection, and list exclusion. No database change is needed. Doc 08, doc 01 and the permission matrix are updated.
+
+- [ ] Release it to production: commit, push and merge to `release/v1.0` on the owner's command, then the production smoke checks. After that, remove Phase 5b from this file.
+- [ ] Owner: after release, tick "Payout Early" on any custom role that should have it (Organization, Roles).
 
 ## Phase 6: Excel workbook replacement (on hold, waits for the owner's company consultation)
 

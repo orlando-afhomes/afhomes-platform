@@ -654,6 +654,10 @@ export const CommissionPayoutBody = z.strictObject({
   reference: z.string().min(1).max(200), method: z.string().max(40).nullable().optional(),
   payoutDate: dateOnly, evidenceFileName: z.string().max(200).optional(), evidenceDataUrl: z.string().max(4_000_000).optional(),
 });
+export const CommissionEarlyPayoutBody = z.strictObject({
+  reference: z.string().min(1).max(200), method: z.string().min(1).max(40), payoutDate: dateOnly,
+  reason: z.string().min(1).max(500), evidenceFileName: z.string().max(200).optional(),
+});
 export const AllowanceReviewBody = z.strictObject({
   month: MONTH, memberId: idField, qualifying: AllowanceStretchBody, extended: AllowanceStretchBody,
   withholdingReason: z.string().max(300).optional(),

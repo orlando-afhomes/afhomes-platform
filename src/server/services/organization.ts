@@ -455,7 +455,7 @@ export async function createDepartmentRole(actor: Actor, input: { name: string; 
   const department = await loadDepartment(input.departmentId);
   if (!department) throw invalid("Department does not exist.", { departmentId: "Choose a department." });
   if (department.status !== "active") throw conflict("department_inactive", "Roles cannot be created under a deactivated department.");
-  if (!Array.isArray(input.moduleIds) || input.moduleIds.length === 0) throw invalid("At least one authorized module is required.", { moduleIds: "Choose at least one module." });
+  if (!Array.isArray(input.moduleIds) || !input.moduleIds.some((id) => !id.startsWith("op:"))) throw invalid("At least one authorized module is required.", { moduleIds: "Choose at least one module." });
   const roles = await loadDepartmentRoles();
   if (roles.some((role) => role.departmentId === input.departmentId && role.name.toLowerCase() === name.toLowerCase())) throw conflict("role_exists", "A role with this name already exists in the department.");
   const moduleIds = [...new Set(input.moduleIds)];
@@ -502,7 +502,7 @@ export async function updateDepartmentRole(actor: Actor, id: string, input: { na
     throw conflict("role_exists", "A role with this name already exists in the department.");
   }
   if (input.moduleIds !== undefined) {
-    if (!Array.isArray(input.moduleIds) || input.moduleIds.length === 0) throw invalid("At least one authorized module is required.");
+    if (!Array.isArray(input.moduleIds) || !input.moduleIds.some((id) => !id.startsWith("op:"))) throw invalid("At least one authorized module is required.");
     const current = new Set(role.moduleIds);
     assertCanDelegate(actor, [...new Set(input.moduleIds)].filter((moduleId) => !current.has(moduleId)));
     next.moduleIds = [...new Set(input.moduleIds)];

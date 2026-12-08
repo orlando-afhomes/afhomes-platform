@@ -341,3 +341,7 @@ This amendment changes items 1 to 2 above for **new** logins only; the reset ema
 1. **Starting password.** When a seller (Add IST or OST, new individual) or a staff member with an account is created, the creator types a starting password of 12 to 128 characters and confirms it. The platform passes it to the sign-in service only: it is never stored by the platform, shown again, logged or written to audit.
 2. **First sign-in.** A person signing in with a starting password sees a change-password screen first (current, new and confirm password) and nothing else works until it is done. After a successful change the session ends and the person signs in again with the new password. The change is audited without the password (doc 12).
 3. **Not covered.** Registration approval of an online OST application and existing accounts keep the password-reset email. A staff account still starts Pending and cannot sign in until it is activated.
+
+## Owner decision amendment (2026-12-08, special permissions on department roles)
+
+A department role normally confers modules only (section 3.1). The owner added one exception: a Super Administrator or Administrator can tick a **special permission** on a department role. The first one is **Payout Early** (`commission.payout.early`, doc 08 amendment of 2026-12-08). It is stored with the role's grants as `op:commission.payout.early`, takes effect only while the staff member, role and department are active, and can be handed on only by an account that holds it. No other operation can be given to a department role this way.

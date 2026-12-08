@@ -13,7 +13,7 @@ import { RowActionsMenu } from "@/shared/components/modern/row-actions-menu";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { AdminStatGrid, AdminStatCard } from "@/shared/components/admin";
 import { Ban, BadgeCheck, Check, CircleCheck, CircleSlash, Clock, HandCoins, ReceiptText, RotateCcw, SlidersHorizontal, X } from "lucide-react";
-import { AdjustDialog, awaitingConfirmation, COMMISSION_COLUMNS, CommissionDetailsSheet, HoldDialog, menuItemButtons, PayoutDialog, readyToPay, type CommissionMenuItem } from "../components/commission-shared";
+import { AdjustDialog, awaitingConfirmation, COMMISSION_COLUMNS, CommissionDetailsSheet, HoldDialog, menuItemButtons, PayEarlyDialog, PayoutDialog, readyToPay, type CommissionMenuItem } from "../components/commission-shared";
 import { CommissionPayoutBar } from "./commission-payouts-page";
 import { clawbackBalance } from "@/modules/commissions/rules";
 import type { CommissionClawback } from "@/modules/commissions/types";
@@ -33,7 +33,7 @@ const COMMISSION_ORDER: TableOrder<CommissionView> = {
   attention: (row) => (row.status === "on_hold" ? 2 : row.status === "approved" ? 1 : 0),
 };
 
-type DialogState = { kind: "adjust" | "cancel" | "hold" | "payout" | "void"; commission: CommissionView } | null;
+type DialogState = { kind: "adjust" | "cancel" | "hold" | "payout" | "payEarly" | "void"; commission: CommissionView } | null;
 
 /** Payout filter options added to the status filter for payout staff. */
 const PAYOUT_FILTERS: Record<string, { label: string; matches: (item: CommissionView) => boolean }> = {
@@ -48,6 +48,7 @@ const PAYOUT_FILTERS: Record<string, { label: string; matches: (item: Commission
 export function CommissionsPanel() {
   const canApprove = useOperation("commission.approve");
   const canPayout = useOperation("commission.payout");
+  const canPayEarly = useOperation("commission.payout.early");
   const commissions = useCommissions();
   const action = useCommissionAction();
   const { confirmRun, dialog } = useConfirmRun();
@@ -63,6 +64,7 @@ export function CommissionsPanel() {
   /** Workflow actions for a commission, in the row menu and the details sheet footer. */
   const itemsFor = (item: CommissionView): CommissionMenuItem[] => {
     const items: CommissionMenuItem[] = [];
+    if (canPayEarly && item.status === "released" && !item.payout) items.push({ key: "payEarly", label: "Payout Early", tone: "success", icon: HandCoins, onClick: () => setState({ kind: "payEarly", commission: item }) });
     if (canPayout && readyToPay(item)) items.push({ key: "payout", label: "Record Payout", icon: HandCoins, onClick: () => setState({ kind: "payout", commission: item }) });
     if (canPayout && awaitingConfirmation(item)) {
       items.push({ key: "confirm", label: "Mark Paid", tone: "success", icon: Check, onClick: () => confirmRun({ title: "Mark Paid?", description: `Mark ${item.recipientName}'s commission as paid.`, confirmText: "Confirm", tone: "success", action: () => action.mutateAsync({ id: item.id, action: "confirm" }), successTitle: "Commission marked as Paid.", errorTitle: "Could not confirm" }) });
@@ -130,6 +132,7 @@ export function CommissionsPanel() {
       <ReasonDialog open={state?.kind === "cancel"} title="Cancel Commission" description="A cancelled commission can no longer be paid. This is recorded in the audit history." confirmText="Cancel Commission" danger successText="Commission cancelled." onClose={() => setState(null)} onSubmit={(reason) => (state?.kind === "cancel" ? action.mutateAsync({ id: state.commission.id, action: "cancel", reason }) : Promise.resolve())} />
       {state?.kind === "hold" ? <HoldDialog commission={state.commission} onClose={() => setState(null)} /> : null}
       {state?.kind === "payout" ? <PayoutDialog commissions={[state.commission]} onClose={() => setState(null)} /> : null}
+      {state?.kind === "payEarly" ? <PayEarlyDialog commission={state.commission} onClose={() => setState(null)} /> : null}
       <ReasonDialog open={state?.kind === "void"} title="Void Initiated Payout" description="The voided payout stays in the record." confirmText="Void Payout" danger successText="Payout voided."
         onClose={() => setState(null)} onSubmit={(reason) => (state?.kind === "void" ? action.mutateAsync({ id: state.commission.id, action: "void", reason }) : Promise.resolve())} />
     </>

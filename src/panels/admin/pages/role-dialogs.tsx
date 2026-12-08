@@ -5,7 +5,8 @@ import { useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
 import { Ban, CircleCheck, LayoutGrid, LockKeyhole, ShieldCheck, UserRound, UsersRound } from "lucide-react";
-import { DELEGABLE_MODULES, MODULE_CATALOG, MODULE_GROUPS, type AdminModuleId } from "@/modules/identity/permissions";
+import { DELEGABLE_MODULES, DELEGABLE_OPERATIONS, MODULE_CATALOG, MODULE_GROUPS, type AdminModuleId } from "@/modules/identity/permissions";
+import { useOperation } from "@/data/business-queries";
 import type { DepartmentRole } from "@/modules/organization/types";
 import { cleanTitleInput, isValidName } from "@/shared/utils/input-sanitizers";
 import {
@@ -109,6 +110,19 @@ function RoleViewDialog({ viewRole, onClose }: { viewRole: DepartmentRole | null
           content: <ModuleAccessList moduleIds={viewRole?.moduleIds ?? []} showAll label="Authorized modules" />,
         },
         {
+          title: "Special Permissions",
+          icon: <ShieldCheck />,
+          content: DELEGABLE_OPERATIONS.some((entry) => viewRole?.moduleIds.includes(entry.id)) ? (
+            <div className="tw:flex tw:flex-wrap tw:gap-1.5">
+              {DELEGABLE_OPERATIONS.filter((entry) => viewRole?.moduleIds.includes(entry.id)).map((entry) => (
+                <ToneBadge key={entry.id} tone="brand" icon={CircleCheck}>{entry.label}</ToneBadge>
+              ))}
+            </div>
+          ) : (
+            <p className="tw:text-sm tw:text-muted-foreground">No special permissions.</p>
+          ),
+        },
+        {
           title: `Assigned Staff (${assigned.length})`,
           icon: <UsersRound />,
           content:
@@ -137,6 +151,20 @@ function RoleViewDialog({ viewRole, onClose }: { viewRole: DepartmentRole | null
 const DELEGABLE = new Set<AdminModuleId>(DELEGABLE_MODULES);
 
 type FieldErrors = { name?: string; department?: string; modules?: string };
+
+/** One operation a Super Administrator can hand to a role; locked for anyone who does not hold it. */
+function SpecialPermissionOption({ entry, checked, onChange }: { entry: (typeof DELEGABLE_OPERATIONS)[number]; checked: boolean; onChange: (checked: boolean) => void }) {
+  const held = useOperation(entry.operation);
+  return (
+    <label className={`tw:flex tw:min-h-11 tw:items-start tw:gap-2 tw:rounded-xl tw:border tw:border-border tw:bg-card tw:p-3 tw:sm:min-h-8 ${held ? "tw:cursor-pointer" : "tw:cursor-not-allowed tw:text-muted-foreground"}`}>
+      <Checkbox checked={checked} disabled={!held} onCheckedChange={(next) => onChange(next === true)} />
+      <span className="tw:flex tw:flex-col">
+        <span className="tw:font-medium">{entry.label}{held ? null : <span className="tw:ml-2 tw:text-xs tw:font-normal">Not held</span>}</span>
+        <span className="tw:text-xs tw:text-muted-foreground">{entry.description}</span>
+      </span>
+    </label>
+  );
+}
 
 function RoleForm({ editRole, onDone }: { editRole: DepartmentRole | null; onDone: () => void }) {
   const createRole = useCreateDepartmentRole();
@@ -183,7 +211,7 @@ function RoleForm({ editRole, onDone }: { editRole: DepartmentRole | null; onDon
     if (!trimmed) next.name = "Role name is required.";
     else if (!isValidName(trimmed)) next.name = "Role name must contain letters only.";
     if (!departmentId) next.department = "Department is required.";
-    if (moduleIds.length === 0) next.modules = "Select at least one authorized module.";
+    if (!moduleIds.some((id) => !id.startsWith("op:"))) next.modules = "Select at least one authorized module.";
     return next;
   };
 
@@ -278,7 +306,7 @@ function RoleForm({ editRole, onDone }: { editRole: DepartmentRole | null; onDon
           <span>
             Authorized Modules <span aria-hidden="true">*</span>
           </span>
-          <span className="tw:text-xs tw:font-normal tw:text-muted-foreground">{moduleIds.length} selected</span>
+          <span className="tw:text-xs tw:font-normal tw:text-muted-foreground">{moduleIds.filter((id) => !id.startsWith("op:")).length} selected</span>
         </legend>
         <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:sm:grid-cols-2">
           {MODULE_GROUPS.map((group) => {
@@ -316,6 +344,12 @@ function RoleForm({ editRole, onDone }: { editRole: DepartmentRole | null; onDon
             {errors.modules}
           </p>
         ) : null}
+      </fieldset>
+      <fieldset className="tw:m-0 tw:flex tw:min-w-0 tw:flex-col tw:gap-1.5 tw:border-0 tw:p-0">
+        <legend className="tw:mb-2 tw:p-0 tw:font-medium">Special Permissions</legend>
+        {DELEGABLE_OPERATIONS.map((entry) => (
+          <SpecialPermissionOption key={entry.id} entry={entry} checked={moduleIds.includes(entry.id)} onChange={(checked) => toggleModule(entry.id, checked)} />
+        ))}
       </fieldset>
       <div className="tw:border-t tw:border-border tw:pt-4">
         <RadioCardField<"active" | "deactivated">

@@ -40,7 +40,8 @@ export function ModuleAccessList({
       total: modules.length,
     };
   }).filter((group) => showAll || group.modules.length > 0);
-  const unknown = moduleIds.filter((id) => !MODULE_CATALOG.some((entry) => entry.id === id));
+  // "op:" ids are special permissions, shown by the role screens themselves.
+  const unknown = moduleIds.filter((id) => !id.startsWith("op:") && !MODULE_CATALOG.some((entry) => entry.id === id));
 
   if (groups.length === 0 && unknown.length === 0) {
     return <p className="tw:text-sm tw:text-muted-foreground">{emptyText}</p>;

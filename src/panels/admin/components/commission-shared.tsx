@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
-import { useBulkCommissionPayout, useCommissionAction, type BulkCommissionResult } from "@/data/business-queries";
+import { useBulkCommissionPayout, useCommissionAction, usePayCommissionEarly, type BulkCommissionResult } from "@/data/business-queries";
 import type { CommissionView } from "@/data/contracts/commission-repository";
 import { formatBasisPoints, formatPeso, parsePercentToBasisPoints } from "@/shared/lib/money";
 import { manilaToday } from "@/shared/lib/dates";
@@ -262,6 +262,64 @@ export function PayoutDialog({ commissions, onClose }: { commissions: Commission
         />
         <TakePictureButton onCapture={chooseProof} facingMode="environment" className="tw:min-h-11 tw:sm:min-h-8" />
         <p className="tw:text-xs tw:text-muted-foreground">Image or PDF up to 5 MB; Finance can view it full size.</p>
+      </div>
+    </FormDialog>
+  );
+}
+
+/**
+ * Pays one released commission at once, outside the month-end list (doc 08 amendment 2026-12-08). One step records the
+ * payout and marks it Paid; paybacks owed by a signed IST come out first.
+ */
+export function PayEarlyDialog({ commission, onClose }: { commission: CommissionView; onClose: () => void }) {
+  const pay = usePayCommissionEarly();
+  const [reference, setReference] = useState("");
+  const [method, setMethod] = useState("");
+  const [date, setDate] = useState(manilaToday());
+  const [reason, setReason] = useState("");
+  const [proofName, setProofName] = useState("");
+  const [error, setError] = useState<string | undefined>();
+  const send = async () => {
+    if (!method) return setError("Choose the payment method.");
+    if (!reason.trim()) return setError("Enter the reason for paying early.");
+    try {
+      const result = await pay.mutateAsync({ id: commission.id, reference, method, payoutDate: date, reason: reason.trim(), evidenceFileName: proofName || undefined });
+      const paid = commission.amountCentavos - result.paybackCentavos;
+      toast.success(result.paybackCentavos
+        ? `Paid early: ${formatPeso(paid)} after ${formatPeso(result.paybackCentavos)} payback was taken out.`
+        : `Paid early: ${formatPeso(paid)}.`);
+      onClose();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not pay early.");
+    }
+  };
+  return (
+    <FormDialog open title="Payout Early" description={commission.recipientName} submitText="Pay Now" submitVariant="success" pending={pay.isPending} error={error} onClose={onClose} onSubmit={() => void send()}>
+      <div className="tw:flex tw:items-center tw:gap-3 tw:rounded-xl tw:border tw:border-border tw:bg-muted/40 tw:p-3">
+        <span aria-hidden="true" className="tw:flex tw:size-11 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-lg tw:bg-(--color-brand-soft) tw:text-primary"><HandCoins className="tw:size-5" /></span>
+        <div className="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col">
+          <span className="tw:truncate tw:text-sm tw:font-medium">{commission.recipientName}</span>
+          <span className="tw:text-xs tw:text-muted-foreground">Released commission, paid now and marked Paid</span>
+        </div>
+        <strong className="tw:text-lg tw:tabular-nums">{formatPeso(commission.amountCentavos)}</strong>
+      </div>
+      <p className="tw:text-xs tw:text-muted-foreground">Paybacks this seller owes under a signed addendum are taken out first, so the amount paid can be lower.</p>
+      <TextField label="Payment reference" required value={reference} onChange={setReference} />
+      <div className="tw:grid tw:gap-3 tw:sm:grid-cols-2">
+        <SelectField label="Payment method" required value={method} placeholder="Search or choose a method"
+          options={PAYOUT_METHODS.map((item) => ({ value: item, label: item, icon: PAYOUT_METHOD_ICONS[item] }))} onChange={setMethod} />
+        <StandardDateField label="Payout date" required value={date} onChange={setDate} />
+      </div>
+      <TextField label="Reason for paying early" required placeholder="Why is this paid before month-end?" value={reason} onChange={setReason} />
+      <div className="tw:grid tw:gap-2">
+        <Label htmlFor="commission-early-evidence">Payment proof (optional)</Label>
+        <Input
+          id="commission-early-evidence"
+          type="file"
+          accept="image/*,application/pdf"
+          onChange={(event) => setProofName(event.target.files?.[0]?.name ?? "")}
+        />
+        <p className="tw:text-xs tw:text-muted-foreground">Only the file name is kept with the payout.</p>
       </div>
     </FormDialog>
   );

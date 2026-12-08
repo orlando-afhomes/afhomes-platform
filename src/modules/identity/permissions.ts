@@ -65,6 +65,8 @@ export type AdminOperation =
   | "commission.approve"
   | "commission.payout"
   | "commission.payout.prepare"
+  /** Pay an already-released commission at once, outside the month-end list (owner decision 2026-12-08; Finance, Administrator, Super Administrator, and any department role granted it). */
+  | "commission.payout.early"
   | "commission.rates.manage"
   | "commission.clawback.collect"
   | "commission.clawback.writeOff"
@@ -184,6 +186,24 @@ export function getDelegableGrants(moduleIds: readonly string[]): AdminModuleId[
 }
 
 /**
+ * Operations a department role may be granted, one by one (owner decision 2026-12-08). They are kept in the role's grant
+ * list with the prefix "op:", so no database change is needed; module checks ignore them. Only an acting account that holds
+ * the operation itself may hand it on.
+ */
+export const DELEGABLE_OPERATIONS = [
+  {
+    id: "op:commission.payout.early",
+    operation: "commission.payout.early",
+    label: "Payout Early",
+    description: "Pay a commission that is already released at any time, without waiting for the month-end payout list.",
+  },
+] as const satisfies ReadonlyArray<{ id: string; operation: AdminOperation; label: string; description: string }>;
+
+export function getDelegableOperations(grantIds: readonly string[]): AdminOperation[] {
+  return DELEGABLE_OPERATIONS.filter((entry) => grantIds.includes(entry.id)).map((entry) => entry.operation);
+}
+
+/**
  * A department role confers access only while the employee, the role, and the
  * role's department are all present and active.
  */
@@ -279,6 +299,7 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
     "commission.approve",
     "commission.payout",
     "commission.payout.prepare",
+    "commission.payout.early",
     "commission.rates.manage",
     "commission.clawback.collect",
     "commission.clawback.writeOff",
@@ -321,6 +342,7 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
     "commission.approve",
     "commission.payout",
     "commission.payout.prepare",
+    "commission.payout.early",
     "commission.rates.manage",
     "commission.clawback.collect",
     "commission.clawback.writeOff",
@@ -367,6 +389,7 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
     "commission.approve",
     "commission.payout",
     "commission.payout.prepare",
+    "commission.payout.early",
     "commission.clawback.collect",
     // Owner ruling 2026-11-09: Finance activates memberships alongside Admin and Super Administrator.
     "membership.activate",
@@ -424,6 +447,8 @@ export function getGrantedOperations(identity: DevIdentity): Set<AdminOperation>
       granted.add(operation);
     }
   }
+  // Operations a Super Administrator handed to the employee's department role, one by one.
+  for (const operation of getDelegableOperations(identity.departmentRoleModuleIds ?? [])) granted.add(operation);
   return granted;
 }
 

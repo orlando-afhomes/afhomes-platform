@@ -3,9 +3,11 @@ import { ApiError } from "@/server/api/errors";
 import { activeRoles } from "@/modules/identity/active-roles";
 import {
   DELEGABLE_MODULES,
+  DELEGABLE_OPERATIONS,
   getDelegableGrants,
   getGrantedModuleIds,
   getRoleModuleGrants,
+  hasOperationPermission,
   type AdminModuleId,
 } from "@/modules/identity/permissions";
 import type { DevRole } from "@/modules/identity/types";
@@ -48,13 +50,21 @@ export function canManageRoleGrants(actor: Actor, role: { moduleIds: readonly st
 /** Assigning, changing, reactivating or deleting a role needs authority over everything it confers. */
 export function assertCanManageRoleGrants(actor: Actor, role: { moduleIds: readonly string[]; isProtected?: boolean }): void {
   if (role.isProtected && !isSuperAdmin(actor)) throw new ApiError(403, "forbidden", PROTECTED_ROLE_ERROR);
-  assertCanDelegate(actor, getDelegableGrants(role.moduleIds));
+  // Handing out or managing a role also needs the operations the role carries.
+  assertCanDelegate(actor, [...getDelegableGrants(role.moduleIds), ...role.moduleIds.filter((id) => DELEGABLE_OPERATIONS.some((entry) => entry.id === id))]);
 }
 
-/** The actor may delegate only delegable modules it holds itself; module pages never grant operations. */
+/** The actor may delegate only delegable modules it holds itself, and only listed operations (never others) it holds itself. */
 export function assertCanDelegate(actor: Actor, moduleIds: readonly string[]): void {
   const granted = actorModules(actor);
   for (const moduleId of moduleIds) {
+    const operation = DELEGABLE_OPERATIONS.find((entry) => entry.id === moduleId);
+    if (operation) {
+      if (!hasOperationPermission(actor.identity, operation.operation)) {
+        throw new ApiError(403, "outside_scope", `"${operation.label}" is outside the acting account's authorized scope.`);
+      }
+      continue;
+    }
     if (!DELEGABLE.has(moduleId as AdminModuleId)) {
       throw new ApiError(422, "module_not_delegable", `Module "${moduleId}" cannot be delegated through a department role.`);
     }

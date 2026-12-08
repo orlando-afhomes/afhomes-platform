@@ -1,225 +1,42 @@
-# Production Deployment Record and Runbook
+# AFHomes Production Deployment Runbook
 
-Written 2026-12-07 · Project `afhomes-platform` · Status: **Current launch verified for the steps listed. The phased rebuild is in progress.**
+## 1. Step-by-step production deployment
 
-This records what was actually done to put AFHomes Platform on Firebase production, in order, with every problem found on the way and how it was fixed. Use it to repeat or audit the rollout. The plan and decisions live in the [production guides](../implementation/02-full-stack/03-production/README.md) and the [launch checklist](../implementation/02-full-stack/03-production/launch-checklist.md) (the run log). [Deployment design](../development/deployment.md) explains why. No secret values appear here.
+1. **Confirm the release target.** Use Firebase project `afhomes-platform`, App Hosting backend `afhomes-platform` in Singapore (`asia-southeast1`), and Node 24. The GitHub source is `orlando-afhomes/afhomes-platform` with `release/v1.0` as the protected production branch. The live Firebase URL is [AFHomes production](https://afhomes-platform--afhomes-platform.asia-southeast1.hosted.app). Follow the owner authorization rules before changing Git, production resources, or data. [Agent operating rules](../../AGENTS.md)
+2. **Rehearse on `develop`.** Run `npx tsc --noEmit`, `npm run lint`, `npm run build`, and the client and module suites with `npm test -- --exclude "src/server/**" --exclude "src/app/api/**"`. Start the disposable Auth, SQL Connect, and Storage emulators with `npm run emulators:test`, load test fixtures with `npm run db:seed:test`, then run `npm run test:emulators` to run the server and API suites serially. Check the affected workflows, sign-in, role boundaries, and private files. Record the tested revision and actual results. [Testing guide](../development/testing.md)
+3. **Check database and Storage changes if the release needs them.** The production SQL Connect service is `afhomes`, backed by database `afhomes` on Cloud SQL instance `afhomes-prod`. Keep `dataconnect-production/` schema and connectors aligned with the reviewed `dataconnect/` sources while preserving each environment's configuration. Compile and preview the production schema diff using `--config firebase.production.json --project afhomes-platform`. Review the diff, verify the recovery point, and apply any approved migration and connector deploy as separate operations. For Storage rules, verify the deploy target is the private `afhomes-platform-private` bucket. Preserve server-only object access and bucket-scoped runtime permissions. [Production database guide](../implementation/02-full-stack/03-production/01-database.md)
+4. **Verify hosting, sign-in, and secrets.** Check Firebase Auth, Cloudflare Turnstile, SQL Connect, and the Storage bucket settings against `apphosting.yaml` and `apphosting.release.yaml`. Set public build-time values before App Hosting builds the app. Store private values in Secret Manager and confirm the runtime can read the approved secret references. For an initial setup or a replacement backend, connect GitHub, select the protected live branch and `release` environment, then validate the deployment with `RESTRICTED_ACCESS=1` before opening public pages. Keep the existing database and Auth when replacing App Hosting. For a new database, verify the approved initial admin setup, append-only audit protection, automatic backups, and recovery settings before opening access. [Deployment design](../development/deployment.md)
+5. **Approve and merge the release.** Open a pull request from the tested changes into `release/v1.0`. Wait for the required **Verify release** check. The owner-approved merge authorizes the app rollout. The configured Firebase App Hosting backend builds the merged commit automatically. After merging, match the full GitHub commit ID to the Firebase **Rollouts** entry and wait until it becomes **Current**. The approved merge of PR #2 verified this flow with release `103908c`.
+6. **Run production smoke checks.** On the live URL, expect 200 on `/` and `/login`, a redirect to login on signed-out `/admin`, and 401 on the signed-out `/api/v1/customers` endpoint. Sign in with an approved account and check the affected area and SQL Connect reads. If the release changes private file handling, use an authorized disposable draft and synthetic file. Verify the signed-in upload and read, confirm the same URL is denied while signed out, then verify removal of the test draft and file. Record the commit, rollout result, and smoke checks. [Generated deployment evidence](deployment-evidence.md)
+7. **Handle a failed release.** Check App Hosting **Rollouts** for the build status, then open its Cloud Build logs. For a runtime failure, use the backend's **Logs** tab or Cloud Logging. If live checks fail, use **Rollouts** to restore a previously verified app build that uses `afhomes-platform-private`. Rebuild from the known GitHub commit if the earlier build has expired. For database recovery, restore an approved backup into an isolated Cloud SQL instance and verify it with a read-only query before any decision about production.
 
-**How this file stays current.** Sections 1 to 7 are the written procedure: whoever changes how the app is deployed updates them in the same change (rule in [CLAUDE.md](../../CLAUDE.md)). Sections 8 and 9 are generated by [`scripts/update-deployment-record.mjs`](../../scripts/update-deployment-record.mjs) and must not be edited by hand: a Claude Code hook (`.claude/settings.json`) refreshes the configuration snapshot whenever `apphosting.yaml`, `firebase.production.json` or `dataconnect-production/` change, and adds a row to the activity log after every state-changing Firebase command. Console steps that no command can capture are added with `npm run deployment:record -- --note "what was done"`.
+## 2. Errors encountered, checks, and solutions
 
-## 1. What is deployed
-
-| Item | Value |
-| --- | --- |
-| Firebase project | `afhomes-platform` (Blaze) |
-| App | Next.js on Firebase App Hosting, backend `afhomes`, region `asia-southeast1`, Node 24 |
-| Address | `https://afhomes--afhomes-platform.asia-southeast1.hosted.app` (custom domain `platform.afhomes.com.ph` added, DNS pending) |
-| Database | SQL Connect service `afhomes`, Cloud SQL for PostgreSQL 18 instance `afhomes-prod`, database `afhomes`, `asia-southeast1` |
-| Files | Private bucket `afhomes-platform.firebasestorage.app`, `asia-southeast1`, production-mode rules (all client access denied) |
-| Sign-in | Firebase Auth, Email/Password, Cloudflare Turnstile robot check |
-| Source | Branch `develop`, deployed by uploading local source, no GitHub link, no automatic rollouts |
-| Access | Opened by the owner on 2026-12-07 (restricted mode removed) |
-
-## Rebuild plan (Planned, 2026-12-08)
-
-The owner requested a cleaner Firebase release and Storage setup. Preserve the live app, database and Auth accounts while preparing the replacement. Track completed work in the execution update below.
-
-Read-only checks on 2026-12-08 confirmed that App Hosting still lists `afhomes` with a successful source-upload release. Firebase Storage showed no files in the existing bucket. Database file references still need an independent check before the Storage cutover. GitHub branch search did not find `release/v1.0`.
-
-Execution update on 2026-12-08. Phase 2 created `release/v1.0` at `d4234b1` and activated the GitHub rules for administrator merges through pull requests and required release checks. Phase 3 created `afhomes-platform-private` in Singapore in production rules mode and confirmed it was empty. A read-only SQL Connect scan found no file references in the seven checked tables. Recheck the old bucket and database at cutover. The `release` App Hosting environment applies `apphosting.release.yaml`, which points to the replacement bucket and keeps access restricted during verification.
-
-Replacement rollout on 2026-12-08. The required GitHub check passed and PR #1 merged at `9fc546d`. Firebase backend `afhomes-platform` was created in Singapore, linked to `orlando-afhomes/afhomes-platform` and `release/v1.0`, and set to the `release` environment with automatic rollouts off. Its first GitHub rollout succeeded. Public access prevention is enabled on `afhomes-platform-private`. The App Hosting runtime has the Storage Object User role on that bucket. The production Turnstile widget includes the replacement hostname and retains the fallback hostname. Signed-out checks returned 307 on `/`, 200 on `/login`, 401 on `/api/v1/customers`, and 403 on anonymous bucket listing through both Storage endpoints. Authenticated sign-in and private file checks are still required before cutover.
-
-Authenticated checks on 2026-12-08. The owner signed in to the restricted backend as Super Administrator. The customer list loaded, and the app saved and discarded one authorized blank draft in production. The customer wizard offered no VIP cards, so it could not advance to the private upload form. No synthetic file was uploaded and no catalog or account changes were made. Authenticated file upload and download remain a cutover gate.
-
-Restore drill on 2026-12-08. Cloud SQL restored the 2026-12-07 automatic backup to the separate Singapore instance `afhomes-platform-restore-check`. The operation finished at 12:46:24 a.m. Manila. A read-only query in Cloud SQL Studio authenticated through IAM and returned database `afhomes`, 10 departments, and one user account. The production application continues to use `afhomes-prod`.
-
-Catalog load on 2026-12-08. The owner authorized legitimate company catalog records. The isolated restore finished at 12:46:24 a.m. Manila and Cloud SQL listed the restored `afhomes` database. The catalog transaction was rehearsed against a fresh SQL Connect emulator, where a repeat load was rejected. Production readback confirmed three tier levels, three approved products (Bronze ₱72,000, Silver ₱240,000 and Gold ₱390,000 on installment), four matching approved payment schemes and 13 audit records. No people, customers, contracts, or sales were created. The restricted app showed all three cards and four payment options for Bronze. The synthetic file selection was blocked by the browser's upload permission, so the private-file test remains pending. The replacement stays restricted until that check passes.
-
-The upload retry on 2026-12-08 confirmed that the Chrome extension lacks local file access. The owner selected a test image manually. Saving the draft redirected to login because the app session had expired. A fresh SQL Connect query found zero customer and sales records. A new sign-in is required before repeating the Storage check.
-
-Private Storage checks on 2026-12-08 passed after the owner signed in and selected the test image again. The restricted app saved the disposable draft and displayed the full-size private image. A signed-out request to the same URL returned 401. The draft was discarded and the replacement bucket was empty afterward. The old bucket was also empty and a follow-up SQL Connect scan found zero file references. Both backends must use the replacement bucket before opening the new URL.
-
-Cutover procedure. Confirm the fallback rollout is serving with `FIREBASE_STORAGE_BUCKET=afhomes-platform-private` before merging the release that opens public pages. Keep app authorization and private-file access checks in place. Use the GitHub check and Firebase rollout dashboard to match the deployed commit to the merge into `release/v1.0`. If the replacement fails after opening, use the fallback release that already points to the replacement bucket.
-
-| Phase | Work | Exit check |
+| Symptom | What to check | Solution or next action |
 | --- | --- | --- |
-| 1 · Record the plan | Preserve this launch history and use this section to track the rebuild. | Existing live resources and status are recorded above and in Sections 8–9. |
-| 2 · Prepare release flow | Use `develop` with local Firebase emulators. Use protected `release/v1.0` for owner-approved production releases. Update `AGENTS.md` before enabling automatic rollouts. | Release protections and owner approval rule are in place. Automatic rollouts remain off until cutover. |
-| 3 · Prepare replacement resources | Create a new App Hosting backend connected to GitHub in `asia-southeast1`. Create a new private Storage bucket in the same region and configure the new backend to use it. Keep the current production database and Firebase Auth. | New backend passes restricted access checks. Before switching Storage, confirm the existing bucket has no files referenced by current records. If any are found, stop and ask the owner how to handle them. The approved target is an empty bucket with no file migration. |
-| 4 · Verify release candidate | Run local checks and emulator tests. On the restricted backend, verify sign-in, Turnstile, database access and private-file access with an approved disposable test record. Confirm anonymous file access is denied and clean up the test record and object. | Checks pass, test data is removed, and the tested GitHub commit is recorded. |
-| 5 · Cut over | During an owner-approved window, pause file uploads, recheck old bucket references, and switch the new and fallback app configurations to the new bucket. Verify the new backend, then open it and enable rollouts from `release/v1.0`. | Production smoke checks pass. A merge to `release/v1.0` triggers the expected commit, while `develop` does not trigger production. |
-| 6 · Record and clean up | Replace active manual-deploy instructions with the verified GitHub flow. Keep the old backend and bucket through the rollback period. Test Cloud SQL restore in an isolated copy as a separate approved task. | New flow and recovery evidence are recorded. Retire each old resource only on a separate direct owner command. |
+| SQL Connect deploy reported a `serviceusage` permission error during first setup | Confirm whether Cloud SQL is still provisioning. | Wait for the instance to become runnable, then retry once. Inspect IAM only if the error remains after provisioning. |
+| SQL Connect reported an incompatible database schema | Inspect the production `dataconnect:sql:diff` output and check whether the schema is missing or behind. | Review the required changes, apply the authorized migration, and deploy the connectors with the same production config. |
+| SQL Connect compile could not read `..\dataconnect\connector\connector.yaml` | Check the source paths relative to the project directory. | Use the production copy under `dataconnect-production/` instead of parent-directory references, and compile again. |
+| Initial browser ZIP upload exceeded the browser tool's size limit | Confirm the deployment source and size. | The initial setup used a CLI source upload. Routine releases use the GitHub connection and build the approved commit. |
+| Cloud Run rejected a duplicate `VERIFY_QUOTA_SECRET` environment variable | Look for two entries in `apphosting.yaml`. Firebase CLI may add a secret reference automatically. | Keep one Secret Manager reference per variable and rebuild. |
+| “The robot check is not available right now” in a local build | Check if the Turnstile public build-time key was present during the build. | Use Cloudflare test keys for local testing and rebuild. Use the authorized production widget and secret in production. |
+| Cloudflare cleared a hostname entry without adding it | Look for the **Add … as a custom hostname** suggestion. | Wait for the suggestion, click it, save, and verify the hostname appears on the widget. |
+| Sign-in returned “This request did not come from this site” | Compare the browser's public origin with the trusted forwarded host and protocol in App Hosting. | Keep the existing public-origin handling in `src/server/api/origin.ts` and re-run the login check. |
+| Sign-in succeeded but restricted pages redirected back to login | Check whether `GET /api/v1/session` returns 200 and whether the proxy calls the public App Hosting address. | Use the public address through `selfOrigin` in `src/proxy.ts`. Keep server session verification active. |
+| **Save Draft** reported “Sign in to continue” after the form was left open | Check the session and look for a saved record before retrying. | Sign in again if the session expired. If a draft exists, resume it. A successful create returns 201. Verify the file separately. |
+| Private upload could not proceed because the customer wizard showed no cards | Check for active, approved products and payment schemes in the production catalog. | Load or activate only approved company configurations. Reopen the wizard and verify the choices before testing the upload. |
+| Automated Chrome file selection was blocked | Check the upload permission prompt and whether the extension can access local files. | Ask the operator to select the synthetic test file manually. Resume the draft and verify both signed-in and signed-out access after submission. |
+| The App Hosting runtime only had Storage Object Viewer | Check the active bucket and the App Hosting service account's permissions on it. A viewer role cannot upload objects. | Apply the approved bucket-scoped **Storage Object User** grant on the correct private bucket. Keep anonymous access denied. |
+| `firebase dataconnect:execute` printed `UV_HANDLE_CLOSING` on Windows | Check the structured output and read back the target records. The CLI can exit nonzero after the operation succeeds. | Verify state before retrying a write. For a partial catalog check, compare the exact keys and counts before taking further action. |
+| Firebase rollout command rejected `--location` | Check the installed Firebase CLI help. | Use `firebase apphosting:rollouts:create afhomes-platform --project afhomes-platform --git-commit <commit> --non-interactive` for a manual rollout when authorized, or use Firebase Console. Normal releases roll out automatically. |
+| GitHub said the protected release PR was not mergeable after the check passed | Check the release rulesets, PR head commit, and whether the merge identity is authorized for the administrator-only rule. | Have the authorized administrator merge the approved PR after confirming the required check passed. The successful setup used the administrator merge for the update rule while the independent release-check ruleset remained in force. |
+| The test emulator ports were already in use, or a second `next dev` instance failed to start | Check which project and ports are running and whether the test emulator already has fixtures. | Reuse the verified disposable test emulators, or start isolated ones. Verify the project and ports before seeding. For a second Next.js instance, use the built app on another port. |
+| Initial Super Admin credentials needed replacement | Verify who owns the account and confirm the current sign-in state before opening production. | Have the owner set an approved strong password through Firebase Auth, then verify sign-in. Keep passwords and reset details out of logs. |
 
-This plan does not authorize branch creation or protection changes, GitHub connection, production resource creation, configuration of live access, file migration, traffic changes, or deletion. Obtain the owner's direct command for each of those actions under `AGENTS.md` before performing it.
+## 3. Remaining deployment tasks
 
-## 2. Tools and prerequisites
-
-- The repository's own Firebase CLI, `node_modules/.bin/firebase` (15.37.0), signed in as the project owner. No global `firebase` or `gcloud` was installed.
-- Node 24 and a built app (`npm run build`).
-- The owner's Chrome with the Firebase, Google Cloud and Cloudflare consoles signed in, used through Claude in Chrome. Anything that needs a password or code was left to the owner.
-- Every cloud action followed [AGENTS.md](../../AGENTS.md): the owner commanded the run, confirmed the database cost in chat, and each Git write was a direct command.
-
-## 3. Procedure, step by step
-
-### Step 1 · Local release rehearsal (no cloud)
-
-1. Started the disposable test emulators (`npm run emulators:test`; Auth 9296, SQL Connect 9596, Storage 9297) and seeded fixtures (`npm run db:seed:test`).
-2. Ran `npx tsc --noEmit`, `npm run lint`, `npm run build`, the client suites, and `npm run test:emulators` (serial). Results: all pass; 215 emulator tests, 1340 client tests.
-3. Built the app against the emulators, started it on port 3100, and walked through every admin area as the Super Administrator and as an OST seller (screens load, restricted areas return 403, public pages return 200).
-4. Recorded the result in [05-rehearsal.md](../implementation/02-full-stack/02-staging/05-rehearsal.md).
-
-### Step 2 · Production configuration files
-
-1. Created `firebase.production.json` and `dataconnect-production/` (a copy of the schema and connectors with the production service and instance names: service `afhomes`, location `asia-southeast1`, instance `afhomes-prod`). Re-copy and `diff -r dataconnect/schema dataconnect-production/schema` before every production deploy.
-2. Checked it compiles: `firebase dataconnect:compile --config firebase.production.json --project afhomes-platform`.
-3. Wrote `apphosting.yaml` (runtime sizing, public values, secret references). Public values are the project id, web API key, bucket, SQL Connect service id and location, and the Turnstile site key. Secrets are referenced by name only.
-
-### Step 3 · Database
-
-1. Read-only first: `firebase projects:list`, `dataconnect:services:list`, `apphosting:backends:list` (nothing existed).
-2. Deployed with the owner's cost confirmation (smallest Cloud SQL size, no-cost trial, Singapore): `firebase deploy --only dataconnect --config firebase.production.json --project afhomes-platform --non-interactive`. This created the SQL Connect service and the instance.
-3. Reviewed the schema change before applying: `firebase dataconnect:sql:diff ...` showed 54 tables and 123 indexes on an empty database and no DROP, ALTER, TRUNCATE or DELETE.
-4. Applied it: `firebase dataconnect:sql:migrate ... --non-interactive --force`, then redeployed the connectors with the same deploy command.
-
-### Step 4 · Firebase web app, sign-in and file bucket (Firebase Console)
-
-1. Project settings: registered the web app `AFHomes Platform` and read its public config.
-2. Authentication, Sign-in method: enabled Email/Password.
-3. Storage: created the default bucket in `asia-southeast1` with **production mode** rules. The location cannot be changed later.
-
-### Step 5 · Secrets
-
-1. Generated a random value into a temporary file, stored it with `firebase apphosting:secrets:set verify-quota-secret --data-file <file>`, and deleted the file at once.
-2. Gave the backend access: `firebase apphosting:secrets:grantaccess verify-quota-secret --backend afhomes --location asia-southeast1`.
-3. Repeated for `turnstile-secret-key` once the Cloudflare widget existed (Step 9).
-
-### Step 6 · App Hosting backend and deploy method
-
-1. Created the backend: `firebase apphosting:backends:create --backend afhomes --primary-region asia-southeast1 --app <web app id> --runtime nodejs24 --project afhomes-platform --non-interactive`.
-2. Added an `apphosting` block to `firebase.production.json` (backend id, root `./`, an ignore list for `node_modules`, `.git`, `.next`, `docs`, `dataconnect*`, local env files and logs). This deploys the local source without GitHub and keeps automatic rollouts off.
-3. Deployed: `firebase deploy --only apphosting --config firebase.production.json --project afhomes-platform --non-interactive`. Each rollout takes about 4 minutes. Cloud Build logs and Cloud Run logs are in the Google Cloud console.
-
-### Step 7 · Restricted mode (code, before opening)
-
-1. Added `RESTRICTED_ACCESS=1` support in `src/proxy.ts`: every page and API needs a verified session on every hostname, except `/login`, `/api/v1/session` and static files. The cookie is verified by calling `GET /api/v1/session`, not just checked for presence.
-2. Tests in `src/proxy.test.ts`; verified over real HTTP on the local build.
-
-### Step 8 · Runtime access to the bucket
-
-The App Hosting runtime account `firebase-app-hosting-compute@afhomes-platform.iam.gserviceaccount.com` had only Storage Object Viewer. In Google Cloud console, bucket Permissions, granted it **Storage Object User** on `afhomes-platform.firebasestorage.app` only (not project-wide).
-
-### Step 9 · Robot check (Cloudflare Turnstile)
-
-Created the widget `AFHomes Production` in Cloudflare with hostnames `platform.afhomes.com.ph` and the default `hosted.app` host (mode Managed). Stored the secret key with `firebase apphosting:secrets:set turnstile-secret-key` and put the site key in `apphosting.yaml`, then redeployed. The sign-in page on the live host showed the Cloudflare check passing.
-
-### Step 10 · Custom domain
-
-Firebase Console, App Hosting, backend `afhomes`, Settings, Domains: added `platform.afhomes.com.ph`. Its three DNS records (A, TXT, `_acme-challenge` CNAME) are in the [launch checklist](../implementation/02-full-stack/03-production/launch-checklist.md). `afhomes.com.ph` uses `ns1/ns2.dns-parking.com`; the records have not been added yet. After they are, use **Verify records**, wait for the certificate, and add the domain under Authentication, Settings, Authorized domains.
-
-### Step 11 · First Super Administrator
-
-1. The owner added the Firebase Auth user in the Console (email and password typed by the owner).
-2. Exported the baseline departments and module list with `vite-node`, then wrote the database rows through `firebase dataconnect:execute --service afhomes --location asia-southeast1 --project afhomes-platform`: 10 departments, the protected Super Admin role, one staff record, one active account with the `super_admin` role, and the department head. Read the rows back to check them.
-3. The owner changed the password after the first sign-in (the first one was a common password).
-
-### Step 12 · Backups and recovery
-
-Google Cloud console, Cloud SQL, `afhomes-prod`, Backups, Edit: automated daily backups on (window 11 PM to 3 AM Manila, 7 kept) and point-in-time recovery on (7 days of logs), Standard tier. A first automatic backup was created. Enabling backups ends the free trial.
-
-### Step 13 · Audit append-only lock
-
-Cloud SQL Studio, IAM database sign-in (no password), database `afhomes`: ran the statements of `dataconnect/security/audit-append-only.sql` plus `revoke update, delete on audit_event from firebasewriter_afhomes_public;`. Verified by query: trigger present, audit rows intact, that role has no update or delete right.
-
-### Step 14 · Private-file test (owner-approved)
-
-On the live host, signed in as the Super Administrator: created a throwaway draft customer, uploaded a 70-byte PNG to the ID image endpoint (201), downloaded it (200, `private, no-store`), then discarded the draft. Without a session the download returned 401; the bucket listing returned 401 and a direct object read 403. After the discard the database and the bucket were empty.
-
-### Step 15 · Opening access
-
-After the owner confirmed the new password: removed `RESTRICTED_ACCESS` from `apphosting.yaml`, redeployed, and probed: public pages 200, `/admin` redirects to `/login`, `/api/v1/customers` 401.
-
-## 4. Problems found and how they were fixed
-
-| # | What happened | Cause | Fix |
-| --- | --- | --- | --- |
-| 1 | `firebase deploy --only dataconnect` stopped with a permission error about `serviceusage` right after the instance began creating. | The new Cloud SQL instance was still being created. | Waited about 5 minutes and ran the same deploy again; no role was granted. |
-| 2 | The deploy then said the database schema was incompatible. | The database was empty and not yet migrated. | Reviewed `dataconnect:sql:diff` (creates only), ran `dataconnect:sql:migrate`, then deployed again. |
-| 3 | `dataconnect:compile` failed: could not read `..\dataconnect\connector\connector.yaml`. | Relative `../` paths in the production config resolve from the working folder. | Used the staging pattern: a full copy of schema and connectors in `dataconnect-production/`. |
-| 4 | Browser upload of the source zip was not possible. | The zip was about 24 MB and the browser upload tool accepts under 10 MB. | Used CLI local-source deploy (Step 6). |
-| 5 | First rollout failed: `template.containers[0].env: Duplicate secret environment variable: VERIFY_QUOTA_SECRET`. | `firebase apphosting:secrets:set` had already added the variable to `apphosting.yaml`, and it had also been added by hand. | Removed the duplicate entry and redeployed. After each `secrets:set`, check the file for an added entry. |
-| 6 | Local build showed "The robot check is not available right now". | `NEXT_PUBLIC_*` values are baked in at build time and the test env had no Turnstile keys. | Rebuilt with an env file that included the always-pass test keys for local testing. |
-| 7 | Cloudflare would not add the production hostname (field cleared, no chip). | Not a Cloudflare refusal: Enter was pressed before the "Add ... as a custom hostname" suggestion had loaded. | Typed the hostname, waited for the suggestion, then clicked it. (This was first reported wrongly as a refusal.) |
-| 8 | Sign-in on the live host showed "This request did not come from this site." | `assertSameOrigin` compared the browser's `Origin` with the server's own address, which behind App Hosting is the private Cloud Run address. | `src/server/api/origin.ts` also accepts the public address from `x-forwarded-host` and `x-forwarded-proto`. Tests added. |
-| 9 | After sign-in the page loaded forever (login to `/admin` to login). The Cloud Run log showed `/admin` answered 307 to login and `GET /api/v1/session` answered 200. | The restricted-mode check in `src/proxy.ts` called the app's own session endpoint on the private `run.app` address, which refuses direct calls, so every visit looked signed out. | The proxy now calls the public address (`selfOrigin(request)`, from the forwarded host). Test added. |
-| 10 | `firebase dataconnect:execute` printed a Windows assertion (`UV_HANDLE_CLOSING`) and exited non-zero even though the query worked. | A Node and Windows shutdown bug in the CLI. | The one-off bootstrap script read the output from stdout when the exit failed, and the rows were read back to confirm. |
-| 11 | The owner typed a very weak Super Administrator password. | Owner choice at the console. | Flagged before and after; the owner changed it before access was opened. An attempt to send a reset email from the Console was blocked by the tool's safeguard and was not worked around. |
-| 12 | A second `next dev` for the same folder would not start. | Next.js allows one dev server per folder and the owner already had one. | Did not stop the owner's server; built and started the app on another port instead. |
-
-## 5. Checks that were run
-
-| Check | Result |
-| --- | --- |
-| Local `tsc`, `lint`, `build`, client and emulator tests | Pass |
-| Live host, restricted: pages 307 to login, APIs 401, `/login` 200 | Pass |
-| Live host, sign-in with robot check | Pass after fixes 8 and 9 |
-| Audit log in production records `session.sign_in` | Pass (runtime reads and writes SQL Connect) |
-| Audit trigger and revoke | Verified by query |
-| Backups and point-in-time recovery | Enabled; first backup created |
-| Private file upload, download, anonymous refusal, cleanup | Pass |
-| Open access probe | Pass |
-
-## 6. How to redeploy, close or investigate
-
-- **Redeploy the current local source:** `node_modules/.bin/firebase deploy --only apphosting --config firebase.production.json --project afhomes-platform --non-interactive` (about 4 minutes; the Console shows the rollout under App Hosting, Rollouts).
-- **Close the site again:** add `RESTRICTED_ACCESS` with value `"1"` (RUNTIME) to `apphosting.yaml` and redeploy.
-- **Change a secret:** `firebase apphosting:secrets:set <name> --data-file <file>`, delete the file, check `apphosting.yaml` for a duplicate entry, redeploy.
-- **Schema changes:** change `dataconnect/`, copy to `dataconnect-production/`, `diff -r`, run `dataconnect:sql:diff` and read it, then `sql:migrate` and `deploy --only dataconnect` with `--config firebase.production.json`.
-- **Read errors:** Google Cloud console, Logs Explorer, resource `cloud_run_revision`, service `afhomes`; build logs under Cloud Build, region `asia-southeast1`.
-- **Roll back:** redeploy the last good source, or use App Hosting Rollouts to roll back. A rollback does not undo database changes.
-
-## 7. Still open
-
-1. DNS for `platform.afhomes.com.ph`, then verification, certificate and authorized domain.
-2. Approved imports (sources, scope, mapping, totals), rehearsed locally first.
-3. A restore rehearsal into an isolated copy of the database.
-4. Operators, billing alert recipients and incident owners ([operations guide](../implementation/02-full-stack/03-production/06-operations.md)); Google's database maintenance notice for 2026-12-11.
-5. Retirement of the Vercel and Supabase pilot, each action on the owner's direct command.
-6. Optional: switch the bucket to uniform access control; Legal's confirmation of the clawback addendum before real payouts.
-
-## 8. Current configuration (generated)
-
-<!-- DEPLOYMENT_CONFIG_START -->
-Generated 2026-12-07 23:07 (Manila) from the files in this repository at develop 65163b9 + uncommitted changes. Do not edit this section by hand.
-
-| Setting | Value |
-| --- | --- |
-| App Hosting backend | `afhomes`, root `./` (`firebase.production.json`) |
-| Runtime sizing | cpu 1, memory 1024 MiB, instances 0 to 2, concurrency 80 (`apphosting.yaml`) |
-| Node and Next.js | Node 24.x, Next.js 16.4.5 (`package.json`) |
-| SQL Connect | service `afhomes`, location `asia-southeast1`, Cloud SQL instance `afhomes-prod`, database `afhomes` |
-| Production schema copy | in sync with `dataconnect/schema` |
-| Production connector copy | in sync with `dataconnect/connector` |
-| Restricted mode | off (public pages are open, protected areas need a sign-in) |
-
-Environment variables in `apphosting.yaml` (secrets show their Secret Manager name only):
-
-| Variable | Kind | Value or secret name | Available |
-| --- | --- | --- | --- |
-| `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | value | `afhomes-platform` | BUILD, RUNTIME |
-| `FIREBASE_PROJECT_ID` | value | `afhomes-platform` | RUNTIME |
-| `VERIFY_QUOTA_SECRET` | secret | `verify-quota-secret` | default |
-| `NEXT_PUBLIC_FIREBASE_API_KEY` | value | `set (public client key, not shown)` | BUILD, RUNTIME |
-| `FIREBASE_STORAGE_BUCKET` | value | `afhomes-platform.firebasestorage.app` | RUNTIME |
-| `DATA_CONNECT_SERVICE_ID` | value | `afhomes` | RUNTIME |
-| `DATA_CONNECT_LOCATION` | value | `asia-southeast1` | RUNTIME |
-| `TURNSTILE_SECRET_KEY` | secret | `turnstile-secret-key` | default |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | value | `set (public client key, not shown)` | BUILD, RUNTIME |
-<!-- DEPLOYMENT_CONFIG_END -->
-
-## 9. Activity log (generated, newest first)
-
-<!-- DEPLOYMENT_LOG_START -->
-| When (Manila) | Action | Result | Revision | Source |
-| --- | --- | --- | --- | --- |
-| 2026-12-07 23:07 | Automatic deployment record started: configuration snapshot and activity log are now generated by scripts/update-deployment-record.mjs. | noted | develop 65163b9 + uncommitted changes | Manual note |
-<!-- DEPLOYMENT_LOG_END -->
+1. **Complete the custom domain.** Attach `platform.afhomes.com.ph` to the live `afhomes-platform` backend. Use the DNS records generated for that backend, verify ownership, wait for HTTPS, add the authorized Firebase Auth domain, and test sign-in and Turnstile on it.
+2. **Rehearse and reconcile approved real-data imports.** Obtain the approved files, scope, field mapping, and expected counts and totals. Rehearse locally and verify the recovery point. Apply the authorized import and reconcile the written records before sign-off. The approved VIP catalog and payment schemes are already loaded. [Production import guide](../implementation/02-full-stack/03-production/04-imports.md)
+3. **Finish testing business workflows.** Verify hosted SQL Connect behavior on concurrent requests and wrong-project token rejection. Complete the recorded browser checks for receipts, month close, payouts, Allowance Review, PDF printing, keyboard focus, and unsaved changes. Reconcile report totals with company source calculations. Obtain Legal confirmation of the clawback addendum before real payouts. [Release rehearsal](../implementation/02-full-stack/02-staging/05-rehearsal.md)
+4. **Confirm production operations.** Assign owners for releases, access, billing alerts, backups, and incidents. Check the recorded Cloud SQL maintenance notice. Confirm file recovery separately from database recovery. The isolated Cloud SQL restore and readback have already passed. [Operations guide](../implementation/02-full-stack/03-production/06-operations.md)
+5. **Close the remaining legacy and test resources.** Verify whether the original Storage bucket and isolated restore instance are still needed. Inventory the Vercel and Supabase pilot dependencies and any approved files to retain. Carry out each retirement on the owner's direct instruction after verifying production independence. [Pilot retirement procedure](../implementation/02-full-stack/03-production/06-operations.md#retire-the-vercel-and-supabase-pilot)

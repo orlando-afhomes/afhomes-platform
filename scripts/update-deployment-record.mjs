@@ -1,4 +1,4 @@
-// Keeps docs/deployment/deployment-record.md current.
+// Keeps the generated deployment evidence separate from the release runbook.
 //
 //   node scripts/update-deployment-record.mjs --refresh          regenerate the configuration snapshot
 //   node scripts/update-deployment-record.mjs --note "text"      add a manual row to the activity log
@@ -16,7 +16,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const RECORD = "docs/deployment/deployment-record.md";
+export const RECORD = "docs/deployment/deployment-evidence.md";
 export const CONFIG_MARKERS = ["<!-- DEPLOYMENT_CONFIG_START -->", "<!-- DEPLOYMENT_CONFIG_END -->"];
 export const LOG_MARKERS = ["<!-- DEPLOYMENT_LOG_START -->", "<!-- DEPLOYMENT_LOG_END -->"];
 const LOG_HEADER = ["| When (Manila) | Action | Result | Revision | Source |", "| --- | --- | --- | --- | --- |"];
@@ -148,7 +148,6 @@ export function readEnv(yamlText) {
 
 export function buildConfigSnapshot(root) {
   const app = read(root, "apphosting.yaml");
-  const firebase = read(root, "firebase.production.json");
   const dc = read(root, "dataconnect-production/dataconnect.yaml");
   const pkg = JSON.parse(read(root, "package.json") ?? "{}");
   const env = readEnv(app);
@@ -159,7 +158,6 @@ export function buildConfigSnapshot(root) {
     "",
     "| Setting | Value |",
     "| --- | --- |",
-    `| App Hosting backend | \`${pick(firebase, /"backendId":\s*"([^"]+)"/)}\`, root \`${pick(firebase, /"rootDir":\s*"([^"]+)"/)}\` (\`firebase.production.json\`) |`,
     `| Runtime sizing | cpu ${pick(app, /cpu:\s*(\S+)/)}, memory ${pick(app, /memoryMiB:\s*(\S+)/)} MiB, instances ${pick(app, /minInstances:\s*(\S+)/)} to ${pick(app, /maxInstances:\s*(\S+)/)}, concurrency ${pick(app, /concurrency:\s*(\S+)/)} (\`apphosting.yaml\`) |`,
     `| Node and Next.js | Node ${pkg.engines?.node ?? "not set"}, Next.js ${pkg.dependencies?.next ?? "not set"} (\`package.json\`) |`,
     `| SQL Connect | service \`${pick(dc, /serviceId:\s*(\S+)/)}\`, location \`${pick(dc, /location:\s*(\S+)/)}\`, Cloud SQL instance \`${pick(dc, /instanceId:\s*(\S+)/)}\`, database \`${pick(dc, /database:\s*(\S+)/)}\` |`,

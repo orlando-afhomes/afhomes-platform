@@ -11,7 +11,7 @@ import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { PAYMENT_METHODS, PAYMENT_PURPOSES, type PaymentMethod, type PaymentPurpose } from "@/modules/finance/types";
 import { manilaToday } from "@/shared/lib/dates";
 import { centavosToInputText, formatPeso, parsePesoToCentavos } from "@/shared/lib/money";
-import { MAX_UPLOAD_BYTES, readFileAsDataUrl } from "@/shared/lib/file-data";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, readFileAsDataUrl } from "@/shared/lib/file-data";
 import { MoneyField, SelectField, StandardDateField, TakePictureButton, TextAreaField, TextField } from "@/shared/forms/modern";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
@@ -94,7 +94,7 @@ export function PaymentSubmitDialog({ contractId, open, onClose }: { contractId:
   const chooseEvidence = (file: File | undefined) => {
     if (!file) return;
     if (file.size > MAX_UPLOAD_BYTES) {
-      setError("Choose a receipt file up to 5 MB.");
+      setError(`Choose a receipt file up to ${MAX_UPLOAD_LABEL}.`);
       return;
     }
     setError(undefined);
@@ -123,7 +123,7 @@ export function PaymentSubmitDialog({ contractId, open, onClose }: { contractId:
         <Label htmlFor="payment-evidence">Receipt file</Label>
         <Input id="payment-evidence" type="file" accept="image/*,application/pdf" onChange={(event) => chooseEvidence(event.target.files?.[0])} />
         <TakePictureButton onCapture={chooseEvidence} facingMode="environment" className="tw:min-h-11 tw:sm:min-h-8" />
-        <p className="tw:text-xs tw:text-muted-foreground">{evidenceFile ? `${evidenceFile.name}. Finance can view it full size.` : "Image or PDF up to 5 MB; Finance can view it full size."}</p>
+        <p className="tw:text-xs tw:text-muted-foreground">{evidenceFile ? `${evidenceFile.name}. Finance can view it full size.` : `Image or PDF up to ${MAX_UPLOAD_LABEL}; Finance can view it full size.`}</p>
       </div>
     </FormDialog>
   );
@@ -181,7 +181,7 @@ export function UnmatchedReceiptDialog({ open, onClose }: { open: boolean; onClo
   const chooseEvidence = (file: File | undefined) => {
     if (!file) return;
     if (file.size > MAX_UPLOAD_BYTES) {
-      setError("Choose a receipt file up to 5 MB.");
+      setError(`Choose a receipt file up to ${MAX_UPLOAD_LABEL}.`);
       return;
     }
     setError(undefined);
@@ -206,7 +206,7 @@ export function UnmatchedReceiptDialog({ open, onClose }: { open: boolean; onClo
         <Label htmlFor="unmatched-evidence">Receipt file</Label>
         <Input id="unmatched-evidence" type="file" accept="image/*,application/pdf" onChange={(event) => chooseEvidence(event.target.files?.[0])} />
         <TakePictureButton onCapture={chooseEvidence} facingMode="environment" className="tw:min-h-11 tw:sm:min-h-8" />
-        <p className="tw:text-xs tw:text-muted-foreground">{evidenceFile ? `${evidenceFile.name}. Finance can view it full size.` : "Image or PDF up to 5 MB; Finance can view it full size."}</p>
+        <p className="tw:text-xs tw:text-muted-foreground">{evidenceFile ? `${evidenceFile.name}. Finance can view it full size.` : `Image or PDF up to ${MAX_UPLOAD_LABEL}; Finance can view it full size.`}</p>
       </div>
     </FormDialog>
   );
@@ -287,7 +287,7 @@ function MatchUnmatchedDialog({ record, onClose }: { record: UnmatchedReceiptVie
 
   const chooseEvidence = (file: File | undefined) => {
     if (!file) return;
-    if (file.size > MAX_UPLOAD_BYTES) return setError("Choose a receipt file up to 5 MB.");
+    if (file.size > MAX_UPLOAD_BYTES) return setError(`Choose a receipt file up to ${MAX_UPLOAD_LABEL}.`);
     setError(undefined);
     setEvidenceFile(file);
   };
@@ -314,7 +314,7 @@ function MatchUnmatchedDialog({ record, onClose }: { record: UnmatchedReceiptVie
             label="Current receipt file"
           />
         ) : null}
-        <p className="tw:text-xs tw:text-muted-foreground">{payment.evidenceFileName ? `Current file: ${payment.evidenceFileName}. Leave empty to keep it.` : "Image or PDF up to 5 MB; Finance can view it full size."}</p>
+        <p className="tw:text-xs tw:text-muted-foreground">{payment.evidenceFileName ? `Current file: ${payment.evidenceFileName}. Leave empty to keep it.` : `Image or PDF up to ${MAX_UPLOAD_LABEL}; Finance can view it full size.`}</p>
       </div>
     </FormDialog>
   );

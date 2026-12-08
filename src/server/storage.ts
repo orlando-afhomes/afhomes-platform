@@ -1,5 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/shared/lib/file-data";
 import { getStorage } from "firebase-admin/storage";
 import { AUDIT_ACTIONS, BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import { ApiError } from "@/server/api/errors";
@@ -11,7 +12,7 @@ import { invalid, notFound, nowIso, transact } from "@/server/services/common";
 import { supabaseAvatarFile, supabaseCustomerIdFile, supabaseReceiptFile } from "@/server/supabase-storage";
 import type { SellerPhotoFile } from "@/modules/organization/types";
 
-export const MAX_EVIDENCE_BYTES = 5 * 1024 * 1024;
+export const MAX_EVIDENCE_BYTES = MAX_UPLOAD_BYTES;
 
 const TYPES = {
   "image/jpeg": "jpg",
@@ -65,7 +66,7 @@ export async function attachPaymentEvidence(actor: Actor, paymentId: string, byt
   const found = await loadDetails(paymentId);
   if (!found.payment) throw notFound("Payment");
   if (bytes.length === 0) throw invalid("The file is empty.");
-  if (bytes.length > MAX_EVIDENCE_BYTES) throw new ApiError(413, "file_too_large", "Attach a file of 5 MB or less.");
+  if (bytes.length > MAX_EVIDENCE_BYTES) throw new ApiError(413, "file_too_large", `Attach a file of ${MAX_UPLOAD_LABEL} or less.`);
   const contentType = detectEvidenceType(bytes);
   if (!contentType) throw invalid("Attach a JPEG, PNG or PDF file.");
   const previous = paymentEvidenceOf(found.payment.details);
@@ -123,7 +124,7 @@ export async function downloadPaymentEvidence(paymentId: string, fileId: string)
 
 // ---------------------------------------------------------------- customer identity images
 const IMAGE_EXTENSIONS = { "image/jpeg": "jpg", "image/png": "png" } as const;
-export const MAX_CUSTOMER_ID_BYTES = 5 * 1024 * 1024;
+export const MAX_CUSTOMER_ID_BYTES = MAX_UPLOAD_BYTES;
 
 /** Server-only metadata for the private government ID image. The client sees an authenticated URL, never the path. */
 export type CustomerIdentityFile = { fileId: string; storagePath: string; fileName: string; size: number; contentType: string; uploadedAt: string; uploadedBy: string; storageProvider?: "supabase" };
@@ -160,7 +161,7 @@ async function deleteCustomerIdentityObject(meta: CustomerIdentityFile) {
  */
 export async function attachCustomerIdentityImage(actor: Actor, customerId: string, profile: Record<string, unknown> | null, bytes: Buffer, originalName: string | null, holder: IdentityHolder = "primary") {
   if (bytes.length === 0) throw invalid("The file is empty.");
-  if (bytes.length > MAX_CUSTOMER_ID_BYTES) throw new ApiError(413, "file_too_large", "Attach an image of 5 MB or less.");
+  if (bytes.length > MAX_CUSTOMER_ID_BYTES) throw new ApiError(413, "file_too_large", `Attach an image of ${MAX_UPLOAD_LABEL} or less.`);
   const detected = detectEvidenceType(bytes);
   if (!detected || !(detected in IMAGE_EXTENSIONS)) throw invalid("Attach a JPEG or PNG image.");
   const contentType = detected as keyof typeof IMAGE_EXTENSIONS;
@@ -225,7 +226,7 @@ export async function deleteCustomerIdentityFile(profile: Record<string, unknown
 
 // ---------------------------------------------------------------- staff avatars
 const AVATAR_EXTENSIONS = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as const;
-export const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+export const MAX_AVATAR_BYTES = MAX_UPLOAD_BYTES;
 
 /** Reads the bytes, not the browser-reported type. JPEG, PNG and WebP only. */
 export function detectAvatarType(bytes: Buffer): keyof typeof AVATAR_EXTENSIONS | null {
@@ -287,7 +288,7 @@ export function mergeStaffProfile(
  */
 export async function attachStaffAvatar(actor: Actor, staffId: string, profile: Record<string, unknown> | null, bytes: Buffer, originalName: string | null) {
   if (bytes.length === 0) throw invalid("The file is empty.");
-  if (bytes.length > MAX_AVATAR_BYTES) throw new ApiError(413, "file_too_large", "Attach an image of 2 MB or less.");
+  if (bytes.length > MAX_AVATAR_BYTES) throw new ApiError(413, "file_too_large", `Attach an image of ${MAX_UPLOAD_LABEL} or less.`);
   const detected = detectAvatarType(bytes);
   if (!detected) throw invalid("Attach a JPEG, PNG or WebP image.");
   const fileId = randomUUID();
@@ -381,7 +382,7 @@ export async function writeSellerAvatarObject(
   originalName: string | null,
 ): Promise<{ meta: SellerPhotoFile; photoUrl: string }> {
   if (bytes.length === 0) throw invalid("The file is empty.");
-  if (bytes.length > MAX_AVATAR_BYTES) throw new ApiError(413, "file_too_large", "Attach an image of 2 MB or less.");
+  if (bytes.length > MAX_AVATAR_BYTES) throw new ApiError(413, "file_too_large", `Attach an image of ${MAX_UPLOAD_LABEL} or less.`);
   const detected = detectAvatarType(bytes);
   if (!detected) throw invalid("Attach a JPEG, PNG or WebP image.");
   const fileId = randomUUID();

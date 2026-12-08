@@ -78,6 +78,7 @@ import {
   normalizePostalCode,
 } from "@/shared/utils/input-sanitizers";
 import { validateProfileImageFile } from "@/shared/forms/validation/image";
+import { MAX_UPLOAD_LABEL } from "@/shared/lib/file-data";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
 import { Button } from "@/shared/ui/button";
 import { FormSkeleton } from "@/shared/components/modern/skeletons";
@@ -399,7 +400,7 @@ function MyAccountEditForm({ staff, linkedAccount, onClose }: { staff: StaffMemb
                 onClear={() => { setAvatarUrl(null); setAvatarFile(null); }}
                 error={avatarError}
                 accept="image/*"
-                hint="Any image, max 2MB."
+                hint={`Any image, max ${MAX_UPLOAD_LABEL}.`}
                 uploadLabel="Select image"
               />
             ) : (

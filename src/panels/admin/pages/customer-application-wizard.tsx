@@ -19,7 +19,7 @@ import { supportedPrintTier } from "@/modules/contracts/print-data";
 import { isSellableProduct } from "@/modules/vip/tier-options";
 import type { VipTierCode } from "@/modules/vip/types";
 import { manilaToday } from "@/shared/lib/dates";
-import { MAX_UPLOAD_BYTES, readFileAsDataUrl } from "@/shared/lib/file-data";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, readFileAsDataUrl } from "@/shared/lib/file-data";
 import { formatPeso } from "@/shared/lib/money";
 import { cn } from "@/shared/lib/utils";
 import type { RadioCardOption } from "@/shared/components/modern/radio-card-group";
@@ -458,7 +458,7 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
 
   const chooseProof = (file: File) => {
     if (file.size > MAX_UPLOAD_BYTES) {
-      setReservationErrors((current) => ({ ...current, proof: "Choose a file up to 5 MB." }));
+      setReservationErrors((current) => ({ ...current, proof: `Choose a file up to ${MAX_UPLOAD_LABEL}.` }));
       setProofKey((key) => key + 1);
       return;
     }
@@ -857,7 +857,7 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
                         : "Number of the Invoice, Official Receipt, Collection Receipt, or Acknowledgment Receipt issued for this collection."}
                     />
                   </div>
-                  <FieldShell ids={proofIds} label="Proof of payment" required error={reservationErrors.proof} hint="Image or PDF up to 5 MB. Finance reviews this proof with the payment.">
+                  <FieldShell ids={proofIds} label="Proof of payment" required error={reservationErrors.proof} hint={`Image or PDF up to ${MAX_UPLOAD_LABEL}. Finance reviews this proof with the payment.`}>
                     <div className="tw:flex tw:items-stretch tw:gap-2">
                       <input
                         key={proofKey}

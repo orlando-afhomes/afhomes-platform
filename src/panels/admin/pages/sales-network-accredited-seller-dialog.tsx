@@ -12,6 +12,7 @@ import { hasOperationPermission } from "@/modules/identity/permissions";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { designationLabel, teamDisplayName } from "@/modules/sales-network/display";
 import { manilaToday } from "@/modules/accreditation/dates";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/shared/lib/file-data";
 import {
   ACCREDITATION_STATUS_OPTIONS,
   calculateApprovedExpiry,
@@ -97,7 +98,6 @@ import {
 
 type IstDesignation = "SVD" | "SSM" | "SM";
 
-const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 const ACCEPTED_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const STEPS = ["Personal", "Address", "Assignment", "Accreditation", "Review"] as const;
 const LAST_STEP = STEPS.length - 1;
@@ -224,8 +224,8 @@ export function AccreditedSellerDialog({
       setPhotoError("Photo must be an image.");
       return;
     }
-    if (file.size > MAX_PHOTO_BYTES) {
-      setPhotoError("Photo must be 2 MB or smaller.");
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setPhotoError(`Photo must be ${MAX_UPLOAD_LABEL} or smaller.`);
       return;
     }
     setPhotoError(null);

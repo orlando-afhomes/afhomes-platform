@@ -4,6 +4,7 @@ import { useId, useRef, useState } from "react";
 import { Camera, Trash2, Upload } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/lib/utils";
+import { MAX_UPLOAD_LABEL } from "@/shared/lib/file-data";
 import { TakePictureButton } from "./camera-capture-dialog";
 
 export type ProfilePhotoUploaderProps = {
@@ -42,7 +43,7 @@ export function ProfilePhotoUploader({
   onClear,
   error,
   accept = "image/jpeg,image/png,image/webp",
-  hint = "JPEG, PNG, WebP, max 5MB.",
+  hint = `JPEG, PNG, WebP, max ${MAX_UPLOAD_LABEL}.`,
   label,
   uploadLabel = "Upload Photo",
   ariaLabel = "Upload profile photo",

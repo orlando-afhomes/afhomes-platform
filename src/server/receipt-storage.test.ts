@@ -108,7 +108,7 @@ describe("private receipt storage", () => {
 
   it("rejects unsupported and oversized files before contacting Supabase", async () => {
     await expect(attachPaymentEvidence(actor, "test-payment", Buffer.from("not a receipt"), null)).rejects.toMatchObject({ status: 422 });
-    await expect(attachPaymentEvidence(actor, "test-payment", Buffer.alloc(5 * 1024 * 1024 + 1), null)).rejects.toMatchObject({ status: 413 });
+    await expect(attachPaymentEvidence(actor, "test-payment", Buffer.alloc(10 * 1024 * 1024 + 1), null)).rejects.toMatchObject({ status: 413 });
     expect(fetchStorage).not.toHaveBeenCalled();
   });
 
@@ -129,6 +129,15 @@ describe("private receipt storage", () => {
 describe("private staff avatar storage", () => {
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=", "base64");
   const avatarBucket = "afhomes-staging-avatars";
+
+  it("accepts an avatar at the 10 MB limit and rejects one byte more", async () => {
+    mocks.read.mockResolvedValue({ staffMember: { profile: null } });
+    fetchStorage.mockImplementation(async () => new Response(png));
+    const atLimit = Buffer.concat([png, Buffer.alloc(10 * 1024 * 1024 - png.length)]);
+    await expect(attachStaffAvatar(actor, "s1", null, atLimit, "photo.png")).resolves.toMatchObject({ avatarUrl: expect.stringContaining("/api/v1/staff/s1/avatar/") });
+    await expect(attachStaffAvatar(actor, "s1", null, Buffer.alloc(10 * 1024 * 1024 + 1), "photo.png")).rejects.toMatchObject({ status: 413 });
+    expect(fetchStorage).toHaveBeenCalledOnce();
+  });
 
   it("stores a staging avatar separately from receipts and keeps it readable and removable after saving name fields", async () => {
     mocks.read.mockResolvedValue({ staffMember: { profile: { firstName: "Ana" } } });

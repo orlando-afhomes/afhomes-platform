@@ -8,11 +8,14 @@ const dataUrlOf = (bytes: number) => {
   return `data:image/png;base64,${"A".repeat(full * 4)}${rest === 0 ? "" : rest === 1 ? "AA==" : "AAA="}`;
 };
 
-it("accepts a file exactly at the 2MB limit and rejects one byte more, in the picker and when saving", () => {
-  expect(validateProfileImageFile({ type: "image/png", size: PROFILE_IMAGE_MAX_BYTES })).toBeNull();
-  expect(validateProfileImageFile({ type: "image/png", size: PROFILE_IMAGE_MAX_BYTES + 1 })).toBe("Image must be 2MB or smaller.");
-  expect(validateProfileImageDataUrl(dataUrlOf(PROFILE_IMAGE_MAX_BYTES))).toBeNull();
-  expect(validateProfileImageDataUrl(dataUrlOf(PROFILE_IMAGE_MAX_BYTES + 1))).toBe("Image must be 2MB or smaller.");
+const TEN_MB = 10 * 1024 * 1024;
+
+it("accepts a file exactly at the 10 MB limit and rejects one byte more, in the picker and when saving", () => {
+  expect(PROFILE_IMAGE_MAX_BYTES).toBe(TEN_MB);
+  expect(validateProfileImageFile({ type: "image/png", size: TEN_MB })).toBeNull();
+  expect(validateProfileImageFile({ type: "image/png", size: TEN_MB + 1 })).toBe("Image must be 10 MB or smaller.");
+  expect(validateProfileImageDataUrl(dataUrlOf(TEN_MB))).toBeNull();
+  expect(validateProfileImageDataUrl(dataUrlOf(TEN_MB + 1))).toBe("Image must be 10 MB or smaller.");
 });
 
 it("rejects an empty or badly padded image body", () => {

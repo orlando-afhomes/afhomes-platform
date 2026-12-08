@@ -10,6 +10,7 @@ import { defaultProductCode, tierOptions } from "@/modules/vip/tier-options";
 import { FormDialog } from "@/shared/components/modern/form-dialog";
 import { FormGrid, FormSection } from "@/shared/components/modern/form-layout";
 import { GovernmentIdFields, ProfilePhotoUploader, SelectField, StandardDateField } from "@/shared/forms/modern";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/shared/lib/file-data";
 
 const EMPTY: RegistrationCompletion = {
   gender: "",
@@ -22,7 +23,6 @@ const EMPTY: RegistrationCompletion = {
   profilePhotoName: "",
 };
 
-const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 /** Check and complete step: the office adds the seller details the applicant does not give on the public form. Mount it only while open. */
@@ -58,8 +58,8 @@ export function RegistrationCompletionDialog({
   const patch = (change: Partial<RegistrationCompletion>) => setValue((previous) => ({ ...previous, ...change }));
 
   const acceptPhoto = (file: File) => {
-    if (!PHOTO_TYPES.includes(file.type) || file.size > MAX_PHOTO_BYTES) {
-      setError("Photo must be a JPEG, PNG or WebP image of 5MB or less.");
+    if (!PHOTO_TYPES.includes(file.type) || file.size > MAX_UPLOAD_BYTES) {
+      setError(`Photo must be a JPEG, PNG or WebP image of ${MAX_UPLOAD_LABEL} or less.`);
       return;
     }
     setError(undefined);

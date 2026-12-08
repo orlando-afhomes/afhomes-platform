@@ -2,7 +2,7 @@
 
 [Staging index](../README.md) · [Current release rehearsal](../05-rehearsal.md)
 
-> Historical pilot procedure and evidence. The current launch uses local emulators and one Firebase production deployment.
+> Historical pilot procedure and evidence. The Vercel and Supabase pilot was retired on 2026-12-08; the current launch uses local emulators and one Firebase production deployment.
 
 Start after the localhost pilot passes and the owner approves staging provisioning.
 

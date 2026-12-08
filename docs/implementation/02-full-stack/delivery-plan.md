@@ -182,9 +182,9 @@ After group 8, follow [guide 06](01-localhost/06-verification.md) and add:
 
 ## 7. Release rehearsal ([current guide](02-staging/05-rehearsal.md))
 
-Routine release testing runs locally on Firebase emulators. The existing Vercel and Supabase pilot remains historical evidence until its approved retirement.
+Routine release testing runs locally on Firebase emulators. The Vercel and Supabase pilot was retired on 2026-12-08 and remains historical evidence.
 
-1. **[Historical Vercel pilot](02-staging/v1.0/README.md).** Retain its hosted test evidence and use the [pilot retirement checklist](03-production/06-operations.md#retire-the-vercel-and-supabase-pilot) for cutover.
+1. **[Historical Vercel pilot](02-staging/v1.0/README.md).** Retain its hosted test evidence; the [pilot retirement checklist](03-production/06-operations.md#retire-the-vercel-and-supabase-pilot) records the 2026-12-08 retirement and open items.
 2. **[Current rehearsal](02-staging/05-rehearsal.md).** Verify the release and approved imports locally, then check hosting and private Firebase Storage on restricted production after approval. Use a temporary isolated hosted test environment only if approved for a specific risk.
 
 ## 8. Production plan ([production guides](03-production/README.md))

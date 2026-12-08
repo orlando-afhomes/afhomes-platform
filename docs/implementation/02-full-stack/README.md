@@ -8,9 +8,9 @@ The local full-stack build is complete (F0–F9). All 20 recorded findings passe
 | --- | --- | --- |
 | 01 | [Localhost](01-localhost/README.md) | Local database, backend, API, and tested application workflows |
 | 02 | [Release rehearsal](02-staging/05-rehearsal.md) | Local emulator results, the selected Git revision, and a checklist for the restricted hosted checks |
-| 03 | [Production](03-production/README.md) | Provision the database and access, verify the restricted deployment, reconcile approved imports, open access, and retire the pilot after approval |
+| 03 | [Production](03-production/README.md) | Provision the database and access, verify the restricted deployment, reconcile approved imports, open access, and retire the pilot (completed 2026-12-08) |
 
-[Staging v1.0](02-staging/v1.0/README.md) records the Vercel and Supabase Storage pilot. Use the [retirement checklist](03-production/06-operations.md#retire-the-vercel-and-supabase-pilot) after cutover approval. [The previous hosted staging proposal](02-staging/v2.0/README.md) is superseded.
+[Staging v1.0](02-staging/v1.0/README.md) records the Vercel and Supabase Storage pilot. The pilot was retired on 2026-12-08; the [retirement checklist](03-production/06-operations.md#retire-the-vercel-and-supabase-pilot) records what remains. [The previous hosted staging proposal](02-staging/v2.0/README.md) is superseded.
 
 Develop on `develop` in one repository. Test the app and database changes on localhost with Firebase emulators. The existing `afhomes-platform` Blaze project gets one production app deployment and one production database. Verify the same approved revision on restricted production before launch. A temporary hosted test environment is an exception requiring approval when local tests cannot cover a release risk.
 

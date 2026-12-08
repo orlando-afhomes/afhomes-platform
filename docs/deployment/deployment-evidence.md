@@ -6,7 +6,7 @@ The production release procedure is in the [deployment runbook](deployment-recor
 
 
 <!-- DEPLOYMENT_CONFIG_START -->
-Generated 2026-12-08 14:16 (Manila) from the files in this repository at develop d6b29b4 + uncommitted changes. Do not edit this section by hand.
+Generated 2026-12-08 14:35 (Manila) from the files in this repository at develop 876d2f5 + uncommitted changes. Do not edit this section by hand.
 
 | Setting | Value |
 | --- | --- |
@@ -38,6 +38,8 @@ Environment variables in `apphosting.yaml` (secrets show their Secret Manager na
 <!-- DEPLOYMENT_LOG_START -->
 | When (Manila) | Action | Result | Revision | Source |
 | --- | --- | --- | --- | --- |
+| 2026-12-08 14:35 | Live 10 MB upload test on production (owner-approved): signed in as Super Admin, staff photo upload of 9.5 MB PNG returned 201 and read back byte-for-byte (200, image/png, private no-store); signed-out read 401; 11 MB upload rejected 413 with the 10 MB message. Test photo then cleared (old URL 404, profile photo empty). Audit rows remain by design. | noted | develop 876d2f5 + uncommitted changes | Manual note |
+| 2026-12-08 14:32 | PR #4 merged into release/v1.0 as 5cad7d0 (owner-directed administrator bypass merge after Verify release passed). Firebase App Hosting rolled it out automatically and it is the live rollout. Smoke checks: / 200, /login 200, /admin 307, /api/v1/customers 401. Release includes the 10 MB image upload limit. Live 10 MB upload not yet tested. | noted | develop 876d2f5 | Manual note |
 | 2026-12-08 14:16 | Owner-directed deletion of pilot services: Vercel project afhomes-platform, Supabase project afhomes-platform (empty database, 3 staging buckets), and Firebase project afhomes-staging (restorable about 30 days). Production smoke checks passed afterwards; the old Vercel URL returns 404. jad-realty projects untouched. | noted | develop d6b29b4 + uncommitted changes | Manual note |
 | 2026-12-08 11:14 | Owner-directed retirement of source-upload backend afhomes. The original URL returns 404 and the GitHub production backend passed smoke checks. | noted | develop 8885a73 + uncommitted changes | Manual note |
 | 2026-12-08 10:49 | Firebase cutover completed. GitHub release 103908c automatically deployed to afhomes-platform. Fallback afhomes uses the same private bucket and passed smoke checks. | noted | develop cec2684 + uncommitted changes | Manual note |

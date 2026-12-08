@@ -6,7 +6,7 @@ The production release procedure is in the [deployment runbook](deployment-recor
 
 
 <!-- DEPLOYMENT_CONFIG_START -->
-Generated 2026-12-08 16:49 (Manila) from the files in this repository at develop f4eb8b9 + uncommitted changes. Do not edit this section by hand.
+Generated 2026-12-08 17:00 (Manila) from the files in this repository at develop 0c940f4 + uncommitted changes. Do not edit this section by hand.
 
 | Setting | Value |
 | --- | --- |
@@ -38,6 +38,8 @@ Environment variables in `apphosting.yaml` (secrets show their Secret Manager na
 <!-- DEPLOYMENT_LOG_START -->
 | When (Manila) | Action | Result | Revision | Source |
 | --- | --- | --- | --- | --- |
+| 2026-12-08 17:00 | Phase 4 (owner-approved, Chrome): deleted empty Storage bucket afhomes-platform.firebasestorage.app (0 objects; soft-delete 7 days) and Cloud SQL instance afhomes-platform-restore-check (no final backup). Production smoke checks passed afterwards; afhomes-prod and afhomes-platform-private untouched. | noted | develop 0c940f4 + uncommitted changes | Manual note |
+| 2026-12-08 16:56 | Release 0c940f4 (build-2026-12-08-007) is Current. Live upload test on production (owner-approved, Super Admin session): 9.5 MB PNG staff photo upload 201, read back 200 byte-for-byte (image/png, private no-store), signed-out read 401, 11 MB upload 413. Test photo cleared (old URL 404). Receipt and ID-image uploads not tested live: production has no payment or customer records; covered by emulator suites (208 pass). | noted | develop 0c940f4 | Manual note |
 | 2026-12-08 16:49 | Phase 3 (owner-approved): removed dead pilot code from develop working tree (supabase-storage, afhomes-staging/Vercel branches, vercel.json, .vercelignore, staging scripts, staging seed/reconcile modes). Verified: tsc, eslint src+scripts, architecture check, build, client tests 1339 pass, emulator suites 208 pass. Not committed, not released. | noted | develop f4eb8b9 + uncommitted changes | Manual note |
 | 2026-12-08 16:27 | Phase 2 production safety (owner-approved, Chrome): Cloud SQL afhomes-prod maintenance window set to Sunday 1:00-2:00 AM GMT+8; owner maintenance email on; budget 'Firebase Project afhomes-platform' US$25 (50/90/100%) now also emails project owners; bucket afhomes-platform-private soft delete 7 -> 30 days; restore test passed (49 B file in recovery-test/, MD5 14d3b464357fdf19f216f14bb3c2b7ac), file deleted again. | noted | develop 6707780 + uncommitted changes | Manual note |
 | 2026-12-08 14:35 | Live 10 MB upload test on production (owner-approved): signed in as Super Admin, staff photo upload of 9.5 MB PNG returned 201 and read back byte-for-byte (200, image/png, private no-store); signed-out read 401; 11 MB upload rejected 413 with the 10 MB message. Test photo then cleared (old URL 404, profile photo empty). Audit rows remain by design. | noted | develop 876d2f5 + uncommitted changes | Manual note |

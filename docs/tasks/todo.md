@@ -6,11 +6,6 @@ Rules that apply to every phase (`AGENTS.md`): each phase starts only on the own
 
 Releases: Phase 3, Phase 5 fixes and Phase 5b go live together in one release at the end (push or PR into `release/v1.0` on the owner's command, then production smoke checks).
 
-## Phase 4: Legacy cloud items (planned)
-
-- [ ] Inspect the original Storage bucket `afhomes-platform.firebasestorage.app` and the isolated Cloud SQL restore instance. Check that nothing production uses references them.
-- [ ] If they hold nothing production needs, delete them directly on the owner's command (no export, owner decision).
-
 ## Phase 5: Workflow testing on local emulators (planned)
 
 - [ ] Browser checks as all roles (Clerk, Finance, Administrator, Super Admin, HR, sellers): receipts, month close, payouts, Allowance Review, PDF printing, keyboard use, unsaved-changes prompts.

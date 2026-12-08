@@ -36,10 +36,7 @@ The Vercel and Supabase pilot was retired on 2026-12-08 on the owner's direct in
 
 Production now runs only on Firebase `afhomes-platform`: App Hosting backend `afhomes-platform`, live release `5cad7d0`.
 
-**Still open (pending):**
-
-- The original Storage bucket `afhomes-platform.firebasestorage.app`.
-- The isolated Cloud SQL restore instance.
+On 2026-12-08 the owner also directed deletion of two leftover resources, after checking that production uses neither: the empty original Storage bucket `afhomes-platform.firebasestorage.app` (Google keeps a deleted bucket for 7 days) and the isolated Cloud SQL restore instance `afhomes-platform-restore-check` (deleted without a final backup). Production keeps only `afhomes-prod` and the private bucket `afhomes-platform-private`. Nothing is left open from the pilot retirement. A future recovery drill creates a new isolated restore instance and deletes it afterwards.
 
 The leftover pilot code (Supabase storage code, the `afhomes-staging` and Vercel branches, `vercel.json`, `.vercelignore` and the staging scripts) was removed from the codebase on 2026-12-08. It reaches production with the next release. The pilot QA records stay as history.
 

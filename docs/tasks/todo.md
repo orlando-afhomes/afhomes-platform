@@ -6,19 +6,11 @@ Rules that apply to every phase (`AGENTS.md`): each phase starts only on the own
 
 Releases: Phase 3, Phase 5 fixes and Phase 5b go live together in one release at the end (push or PR into `release/v1.0` on the owner's command, then production smoke checks).
 
-## Phase 5: Workflow testing on local emulators (planned)
+## Phase 5: Workflow testing (finished 2026-12-08, one release step left)
 
-Order: easiest to hardest.
+All checks are done: hand-worked totals, the company's own training-exercise answers, browser checks as all roles, the payout flow, and the production database checks. One real bug was found and fixed in `develop`.
 
-Browser checks as all roles were done on 2026-12-08 against the disposable test emulators (production-mode build on localhost:3100). Passed: sign-in and role limits for Finance, Administrator, Super Admin, Clerk, HR, GSD, two OST sellers and a deactivated account; receipt verify (+PHP 5,000 exact); month close (totals match hand-worked figures); PDF preview; Allowance Review calculation and save; keyboard use; discard prompts on forms. Details are in `05-rehearsal.md`.
-
-- [ ] 1. Leftovers from the browser checks:
-  - Fixed on 2026-12-08 (uncommitted, not released): GSD "Scan Member QR" button removed, Allowance Review now asks before leaving with unsaved figures, report PDF assets fetched with plain addresses (PDF preview verified working in the automated browser), and `dataconnect-staging/` and `firebase.staging.json` deleted. They reach production with the next release.
-  - Owner: after the release, open Reports, Payments Received, Export, Print once in your own Chrome on production to confirm the PDF preview.
-  - Not clicked through: commission payout list and bulk payout (the test data has no commissions; the emulator suites cover it), and the SVD, SSM, SM and multi-role sign-ins.
-- [ ] 2. Two hosted database checks (many requests at once, and rejecting a token from another Firebase project) as a short, off-hours production test that the owner approves.
-- [ ] 3. Fix what fails in steps 1 and 2, one small task at a time. (Size depends on what is found.)
-- [ ] 4. Optional: reconcile report totals with the company workbooks (the hand-worked checks used the business-rule examples; the workbook calculations were not recomputed). Needs the owner's direction on which months and workbooks.
+- [ ] Release the bulk Record Payouts fix (`src/data/business-queries.ts`) and the new tests (`bulk-commission-payout.test.ts`, `company-training-exercises.test.ts`) to production. Needs the owner's command to commit, push and merge to `release/v1.0`. After the rollout, run the production smoke checks. Then Phase 5 can be closed and removed from this file.
 
 ## Phase 5b: Early commission payout button (new feature, after Phase 5)
 

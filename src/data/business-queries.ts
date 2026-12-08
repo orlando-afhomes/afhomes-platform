@@ -521,8 +521,11 @@ export async function runBulkCommissionPayout(r: Pick<Repositories, "commissions
   const result: BulkCommissionResult = { done: 0, failed: [] };
   for (const id of input.ids) {
     try {
-      if (input.kind === "payout") await r.commissions.recordPayout(id, input);
-      else await r.commissions.confirmPayout(id);
+      if (input.kind === "payout") {
+        // Send only the payout fields: the server rejects the bulk wrapper's `kind` and `ids`.
+        const { reference, method, payoutDate, evidenceFileName, evidenceDataUrl } = input;
+        await r.commissions.recordPayout(id, { reference, method, payoutDate, evidenceFileName, evidenceDataUrl });
+      } else await r.commissions.confirmPayout(id);
       result.done += 1;
     } catch (error) {
       result.failed.push({ id, reason: error instanceof Error ? error.message : "Request failed." });

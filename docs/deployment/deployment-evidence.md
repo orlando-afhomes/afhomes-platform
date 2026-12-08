@@ -6,7 +6,7 @@ The production release procedure is in the [deployment runbook](deployment-recor
 
 
 <!-- DEPLOYMENT_CONFIG_START -->
-Generated 2026-12-08 17:58 (Manila) from the files in this repository at develop ca50dfe + uncommitted changes. Do not edit this section by hand.
+Generated 2026-12-08 19:11 (Manila) from the files in this repository at develop f206bb4 + uncommitted changes. Do not edit this section by hand.
 
 | Setting | Value |
 | --- | --- |
@@ -38,6 +38,8 @@ Environment variables in `apphosting.yaml` (secrets show their Secret Manager na
 <!-- DEPLOYMENT_LOG_START -->
 | When (Manila) | Action | Result | Revision | Source |
 | --- | --- | --- | --- | --- |
+| 2026-12-08 19:11 | Phase 5 production database checks (owner-approved, safe checks only): 60 parallel authenticated reads all 200 (single request about 370 ms; 40 in parallel p50 2.5 s, max 4.1 s); 20 parallel identical-key invalid writes gave 7x 422 and 13x 409 request_in_progress, no 5xx, no records; five forged or other-project session cookies refused with 401; report PDF preview works on production (one audit row REPORT_EXPORTED written). Company Training Exercises (v1.2) Sept 2026 answers reproduced by new test. | noted | develop f206bb4 + uncommitted changes | Manual note |
+| 2026-12-08 19:08 | Phase 5 step 1 finished on test emulators: commission payout flow clicked through as Finance (approve list, record payouts, confirm: PHP 7,000 = 5,000 + 2,000 matches hand calc). Found and fixed a real bug in develop (not yet released): bulk Record Payouts sent kind and ids to the single-payout endpoint and always failed with 422; now sends only payout fields (test added). SVD, SSM, SM and multi-role sign-ins checked: nested team scopes (24, 20, 17 contracts). Test database now holds a closed Nov 2026 and a paid payout list (reseed before running suites again). | noted | develop f206bb4 + uncommitted changes | Manual note |
 | 2026-12-08 17:58 | Phase 5 follow-ups (owner decisions, develop only, not released): removed GSD Scan Member QR button; Allowance Review discard prompt; report PDF assets fetched by plain address (verified: PDF preview renders without workaround); deleted dataconnect-staging/ and firebase.staging.json. Verified: tsc, eslint, architecture check, build, client tests 1360 pass, emulator suites 208 pass earlier on same code base, browser check of prompt (Cancel keeps entries, Discard leaves). | noted | develop ca50dfe + uncommitted changes | Manual note |
 | 2026-12-08 17:36 | Phase 5 browser pass (owner-approved) on disposable test emulators, production-mode build at localhost:3100: Finance, Administrator, Super Admin, Clerk, HR, GSD, 2 OST sellers, deactivated account checked; receipt verify, month close (Nov: sales 870,000, net collections 560,000 match independent sums), Allowance Review, PDF preview, keyboard and discard prompts passed. Test database reseeded afterwards; emulator suites 208 pass. Findings in docs/tasks/todo.md. No production change. | noted | develop ca50dfe + uncommitted changes | Manual note |
 | 2026-12-08 17:09 | Phase 5 step: added src/modules/reports/hand-worked-totals.test.ts (20 hand-worked cases from docs 07, 08, 11, 13: 25% and 40% thresholds, period collections, reversals, team sales, price amendment, clawback set-off, allowances). All pass; tsc, eslint and architecture check clean. Test-only change, not committed. | noted | develop ca50dfe + uncommitted changes | Manual note |

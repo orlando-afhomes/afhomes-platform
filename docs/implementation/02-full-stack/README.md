@@ -1,6 +1,6 @@
 # AFHomes Full-Stack Implementation Roadmap
 
-The local full-stack build is complete (F0–F9). All 20 recorded findings passed on Vercel staging, with the final retest at `d165d6b`. Restricted Firebase launch checks and production launch are pending. Each build, database, billing, import, and deployment milestone needs separate owner authorization. [Staging QA results](02-staging/qa-records/errors.md) · [Agent operating rules](../../../AGENTS.md)
+The local full-stack build is complete (F0–F9). All 20 recorded findings passed on Vercel staging, with the final retest at `d165d6b`. Production is live on Firebase App Hosting (`afhomes-platform`) since 2026-12-08. Each build, database, billing, import, and deployment milestone needs separate owner authorization. [Staging QA results](02-staging/qa-records/errors.md) · [Agent operating rules](../../../AGENTS.md)
 
 ## Read in order
 

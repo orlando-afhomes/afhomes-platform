@@ -4,14 +4,7 @@ How this file works: it holds the latest implementation plan and only the work t
 
 Rules that apply to every phase (`AGENTS.md`): each phase starts only on the owner's yes. Commit, push, release, production migration, deletion and any cloud change each need the owner's direct command. Check read-only first. Report real results.
 
-Releases: Phase 3, Phase 5 fixes and Phase 5b go live together in one release at the end (PR into `release/v1.0`, merged on the owner's command, then production smoke checks).
-
-## Phase 1: Housekeeping (in progress)
-
-Done by OpenCode and waiting for review: `develop` was fast-forwarded to the release merge `5cad7d0`, and the docs commit `38ec8e2` records the pilot retirement and rollout evidence. Not pushed.
-
-- [ ] Optional small docs fix (found in review): `03-production/README.md:16` still says "retire the pilot after cutover approval", and the root roadmap line 3 still says production launch is pending. Update both.
-- [ ] Push `develop` to GitHub, on the owner's command after the review.
+Releases: Phase 3, Phase 5 fixes and Phase 5b go live together in one release at the end (push or PR into `release/v1.0` on the owner's command, then production smoke checks).
 
 ## Phase 2: Production safety (planned, not started)
 

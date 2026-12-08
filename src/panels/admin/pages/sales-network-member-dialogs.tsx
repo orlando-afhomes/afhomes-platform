@@ -1,6 +1,7 @@
 "use client";
 
 import { EMPTY } from "@/shared/lib/empty-value";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/shared/lib/file-data";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
@@ -133,7 +134,6 @@ function splitMemberDisplayName(displayName: string): { first: string; middle: s
 
 const orUndefined = (message: string | null) => message ?? undefined;
 
-const MAX_PROFILE_PHOTO_BYTES = 2 * 1024 * 1024;
 const PROFILE_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 /** The member list carries only contact and photo, so the form opens on the full record read for this one member. */
@@ -213,8 +213,8 @@ function EditMemberForm({ member, onDone }: { member: OrgMember; onDone: () => v
       setPhotoError("Photo must be a JPEG, PNG or WebP image.");
       return;
     }
-    if (file.size > MAX_PROFILE_PHOTO_BYTES) {
-      setPhotoError("Photo must be 2 MB or smaller.");
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setPhotoError(`Photo must be ${MAX_UPLOAD_LABEL} or smaller.`);
       return;
     }
     setPhotoError(null);

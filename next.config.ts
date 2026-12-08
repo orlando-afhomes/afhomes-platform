@@ -26,6 +26,10 @@ const nextConfig: NextConfig = {
   agentRules: false,
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    // src/proxy.ts runs on /api routes; the default 10 MB proxy body limit would cut off a 10 MB file plus multipart overhead.
+    proxyClientMaxBodySize: "12mb",
+  },
   // QA1204-001: stop other sites from framing the app (clickjacking).
   async headers() {
     return [

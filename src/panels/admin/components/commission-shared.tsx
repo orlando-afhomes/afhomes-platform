@@ -7,7 +7,7 @@ import { useBulkCommissionPayout, useCommissionAction, type BulkCommissionResult
 import type { CommissionView } from "@/data/contracts/commission-repository";
 import { formatBasisPoints, formatPeso, parsePercentToBasisPoints } from "@/shared/lib/money";
 import { manilaToday } from "@/shared/lib/dates";
-import { MAX_UPLOAD_BYTES, readFileAsDataUrl } from "@/shared/lib/file-data";
+import { readFileAsDataUrl } from "@/shared/lib/file-data";
 import type { ColumnDef } from "@/shared/components/modern/data-table";
 import { FieldShell, PercentField, SelectField, StandardDateField, TakePictureButton, TextField, describedBy, useFieldIds } from "@/shared/forms/modern";
 import { Banknote, FileText, HandCoins, Landmark, Smartphone, Upload, WalletCards, X, type LucideIcon } from "lucide-react";
@@ -26,6 +26,9 @@ import { formatDate } from "@/shared/lib/format-date";
 import { designationLabel } from "@/modules/sales-network/display";
 
 export const RELEASE_PERCENT = PAYOUT_RELEASE_THRESHOLD_BP / 100;
+
+// shortcut: payout proof is stored as a data URL in the database; move it to private storage (separate task) before raising it.
+const MAX_PAYOUT_PROOF_BYTES = 5 * 1024 * 1024;
 
 /** A workflow action, shown in the row menu and as a footer button; `tone` colors both (rule: success approves or pays, warning adjusts, danger cancels). */
 export type CommissionMenuItem = { key: string; label: string; tone?: RowActionTone; icon: LucideIcon; onClick: () => void };
@@ -187,7 +190,7 @@ export function PayoutDialog({ commissions, onClose }: { commissions: Commission
   const single = commissions.length === 1;
   const proofRequired = commissions.some((item) => Boolean(item.releaseDate));
   const chooseProof = (file: File) => {
-    if (file.size > MAX_UPLOAD_BYTES) {
+    if (file.size > MAX_PAYOUT_PROOF_BYTES) {
       setError("Choose a proof file up to 5 MB.");
       return;
     }

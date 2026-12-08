@@ -2,6 +2,7 @@
 
 import { Briefcase, ShieldCheck, SlidersHorizontal, UserRound, type LucideIcon } from "lucide-react";
 import { EMPTY } from "@/shared/lib/empty-value";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/shared/lib/file-data";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
@@ -284,8 +285,8 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
       setAvatarError("Unsupported image format.");
       return;
     }
-    if (file.size > 2 * 1024 * 1024) {
-      setAvatarError("Image must be 2MB or smaller.");
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setAvatarError(`Image must be ${MAX_UPLOAD_LABEL} or smaller.`);
       return;
     }
     setAvatarFile(file);
@@ -537,7 +538,7 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
                     onClear={() => { setAvatarUrl(null); setAvatarFile(null); }}
                     error={avatarError}
                     accept="image/*"
-                    hint="Any image, max 2MB."
+                    hint={`Any image, max ${MAX_UPLOAD_LABEL}.`}
                     uploadLabel="Select image"
                   />
                 </FormSection>

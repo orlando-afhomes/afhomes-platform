@@ -1,10 +1,10 @@
 /**
- * Upload helpers for the mock phase. Business records live in browser memory
- * only (AGENTS.md section 4), so a selected file is read into a data URL that
- * survives navigation within the session and disappears on refresh.
+ * Shared upload limit and data-URL reader. MAX_UPLOAD_BYTES is the one cap for
+ * photo and file uploads; next.config.ts keeps the proxy body limit above it.
  */
 
-export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+export const MAX_UPLOAD_LABEL = "10 MB";
 
 export function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {

@@ -3,10 +3,9 @@
 import { useCallback, useState } from "react";
 import { ProfilePhotoUploader } from "@/shared/forms/modern";
 import type { CustomerImage } from "@/modules/customers/types";
-import { readFileAsDataUrl } from "@/shared/lib/file-data";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, readFileAsDataUrl } from "@/shared/lib/file-data";
 
 const ACCEPTED_TYPES = ["image/jpeg", "image/png"];
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 /**
  * Government ID image for the application wizard. The selected file is read
@@ -28,8 +27,8 @@ export function useCustomerIdImagePreview() {
       setError("Choose a JPEG or PNG image.");
       return;
     }
-    if (file.size === 0 || file.size > MAX_IMAGE_BYTES) {
-      setError("Choose a non-empty image up to 5 MB.");
+    if (file.size === 0 || file.size > MAX_UPLOAD_BYTES) {
+      setError(`Choose a non-empty image up to ${MAX_UPLOAD_LABEL}.`);
       return;
     }
     setError(null);
@@ -61,7 +60,7 @@ export function CustomerIdImagePreview({ preview, secondary = false }: { preview
       previewAlt={secondary ? "Extra cardholder Government ID image preview" : "Government ID image preview"}
       removeLabel={secondary ? "Remove secondary holder Government ID image" : "Remove Government ID image"}
       accept={ACCEPTED_TYPES.join(",")}
-      hint="JPEG or PNG up to 5 MB."
+      hint={`JPEG or PNG up to ${MAX_UPLOAD_LABEL}.`}
       className="tw:sm:col-span-2"
     />
   );

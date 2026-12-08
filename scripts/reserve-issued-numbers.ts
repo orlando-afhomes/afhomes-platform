@@ -1,25 +1,13 @@
 import { buildIssuedNumberReservations } from "@/modules/identity/issued-number-reservations";
 import { dbWrite, listAll } from "@/server/db";
 
-const STAGING_PROJECT = "afhomes-staging";
 const LOCAL_PROJECT = "demo-afhomes";
-const STAGING = process.argv.includes("--staging");
 const APPLY = process.argv.includes("--apply");
 const CONFIRM = process.argv.find((argument) => argument.startsWith("--confirm="))?.slice("--confirm=".length);
 const PROJECT = process.env.FIREBASE_PROJECT_ID;
 
 function assertTarget() {
-  if (STAGING) {
-    if (PROJECT !== STAGING_PROJECT || process.env.STAGING_PROJECT_ID !== STAGING_PROJECT) {
-      throw new Error("Staging reservation backfill requires the approved staging project.");
-    }
-    if (process.env.DATA_CONNECT_LOCATION !== "asia-east1" || process.env.DATA_CONNECT_SERVICE_ID !== "afhomes") {
-      throw new Error("Staging reservation backfill requires the approved SQL Connect service.");
-    }
-    if (process.env.DATA_CONNECT_EMULATOR_HOST || process.env.FIREBASE_AUTH_EMULATOR_HOST) {
-      throw new Error("Staging reservation backfill cannot use an emulator.");
-    }
-  } else if (PROJECT !== LOCAL_PROJECT || !/^(127\.0\.0\.1|localhost|\[::1\]):\d+$/.test(process.env.DATA_CONNECT_EMULATOR_HOST ?? "")) {
+  if (PROJECT !== LOCAL_PROJECT || !/^(127\.0\.0\.1|localhost|\[::1\]):\d+$/.test(process.env.DATA_CONNECT_EMULATOR_HOST ?? "")) {
     throw new Error("Local reservation backfill requires the demo-afhomes Data Connect emulator on this computer.");
   }
   if (APPLY && CONFIRM !== PROJECT) throw new Error(`Applying reservations requires --confirm=${PROJECT}.`);

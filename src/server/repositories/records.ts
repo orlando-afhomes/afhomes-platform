@@ -212,7 +212,7 @@ export type PaymentRow = {
 export const PAYMENT_FIELDS = "id purpose amountCentavos method paidDate countedDate referenceNo documentNo status submittedAt verifiedAt verifiedDate decisionReason details contract { id } customer { id } submittedBy { id } verifiedBy { id }";
 
 /** Where a receipt file lives. Server-only: the storage path never leaves the API. */
-export type PaymentEvidenceMeta = { fileId: string; storagePath: string; storageProvider?: "supabase"; fileName: string; size: number; contentType: string; uploadedBy: string; uploadedAt: string };
+export type PaymentEvidenceMeta = { fileId: string; storagePath: string; fileName: string; size: number; contentType: string; uploadedBy: string; uploadedAt: string };
 
 export function paymentEvidenceOf(details: Json | null): PaymentEvidenceMeta | null {
   const evidence = (details as { evidence?: Partial<PaymentEvidenceMeta> } | null)?.evidence;

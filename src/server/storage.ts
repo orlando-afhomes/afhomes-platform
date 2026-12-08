@@ -9,7 +9,6 @@ import { dbRead } from "@/server/db";
 import { paymentEvidenceOf, type PaymentEvidenceMeta } from "@/server/repositories/records";
 import type { Actor } from "@/server/auth/actor";
 import { invalid, notFound, nowIso, transact } from "@/server/services/common";
-import { supabaseAvatarFile, supabaseCustomerIdFile, supabaseReceiptFile } from "@/server/supabase-storage";
 import type { SellerPhotoFile } from "@/modules/organization/types";
 
 export const MAX_EVIDENCE_BYTES = MAX_UPLOAD_BYTES;
@@ -54,8 +53,7 @@ async function loadDetails(paymentId: string) {
 export type UploadedEvidence = Pick<PaymentEvidenceMeta, "fileId" | "fileName" | "size" | "contentType" | "uploadedAt">;
 
 async function deleteReceiptFile(meta: PaymentEvidenceMeta) {
-  if (meta.storageProvider === "supabase") await supabaseReceiptFile(meta.storagePath).delete();
-  else await bucket().file(meta.storagePath).delete();
+  await bucket().file(meta.storagePath).delete();
 }
 
 /**
@@ -72,16 +70,10 @@ export async function attachPaymentEvidence(actor: Actor, paymentId: string, byt
   const previous = paymentEvidenceOf(found.payment.details);
   const fileId = randomUUID();
   const storagePath = `payments/${paymentId}/${fileId}.${TYPES[contentType]}`;
-  const useSupabase = process.env.AFHOMES_RECEIPT_STORAGE === "supabase";
   const meta: PaymentEvidenceMeta = {
     fileId, storagePath, fileName: displayName(originalName, TYPES[contentType]), size: bytes.length, contentType, uploadedBy: actor.userId, uploadedAt: nowIso(),
-    ...(useSupabase ? { storageProvider: "supabase" } : {}),
   };
-  if (useSupabase) {
-    await supabaseReceiptFile(storagePath).save(bytes, contentType);
-  } else {
-    await bucket().file(storagePath).save(bytes, { contentType, resumable: false, metadata: { metadata: { paymentId, uploaderId: actor.userId } } });
-  }
+  await bucket().file(storagePath).save(bytes, { contentType, resumable: false, metadata: { metadata: { paymentId, uploaderId: actor.userId } } });
   try {
     await transact(actor, {
       variableDefinitions: "$id: UUID!, $details: Any!",
@@ -109,10 +101,6 @@ export async function downloadPaymentEvidence(paymentId: string, fileId: string)
   const found = await loadDetails(paymentId);
   const meta = paymentEvidenceOf(found.payment?.details ?? null);
   if (!found.payment || !meta || meta.fileId !== fileId) throw notFound("Receipt file");
-  if (meta.storageProvider === "supabase") {
-    const bytes = await supabaseReceiptFile(meta.storagePath).download();
-    return { bytes, meta };
-  }
   try {
     const [bytes] = await bucket().file(meta.storagePath).download();
     return { bytes, meta };
@@ -127,7 +115,7 @@ const IMAGE_EXTENSIONS = { "image/jpeg": "jpg", "image/png": "png" } as const;
 export const MAX_CUSTOMER_ID_BYTES = MAX_UPLOAD_BYTES;
 
 /** Server-only metadata for the private government ID image. The client sees an authenticated URL, never the path. */
-export type CustomerIdentityFile = { fileId: string; storagePath: string; fileName: string; size: number; contentType: string; uploadedAt: string; uploadedBy: string; storageProvider?: "supabase" };
+export type CustomerIdentityFile = { fileId: string; storagePath: string; fileName: string; size: number; contentType: string; uploadedAt: string; uploadedBy: string };
 
 /** Which cardholder an ID image belongs to; each has its own metadata key on the customer profile. */
 export type IdentityHolder = "primary" | "supplementary";
@@ -144,15 +132,11 @@ export function customerIdentityFileOf(profile: Record<string, unknown> | null |
     contentType: typeof file.contentType === "string" ? file.contentType : "image/jpeg",
     uploadedAt: typeof file.uploadedAt === "string" ? file.uploadedAt : "",
     uploadedBy: typeof file.uploadedBy === "string" ? file.uploadedBy : "",
-    ...(file.storageProvider === "supabase" ? { storageProvider: "supabase" as const } : {}),
   };
 }
 
-const usesSupabaseIdentityStorage = () => process.env.FIREBASE_PROJECT_ID === "afhomes-staging";
-
 async function deleteCustomerIdentityObject(meta: CustomerIdentityFile) {
-  if (meta.storageProvider === "supabase") await supabaseCustomerIdFile(meta.storagePath).delete();
-  else await bucket().file(meta.storagePath).delete();
+  await bucket().file(meta.storagePath).delete();
 }
 
 /**
@@ -168,7 +152,6 @@ export async function attachCustomerIdentityImage(actor: Actor, customerId: stri
   const previous = customerIdentityFileOf(profile, holder);
   const fileId = randomUUID();
   const storagePath = `customers/${customerId}/${holder === "primary" ? "identity" : "identity-supplementary"}/${fileId}.${IMAGE_EXTENSIONS[contentType]}`;
-  const useSupabase = usesSupabaseIdentityStorage();
   const meta: CustomerIdentityFile = {
     fileId,
     storagePath,
@@ -177,13 +160,8 @@ export async function attachCustomerIdentityImage(actor: Actor, customerId: stri
     contentType,
     uploadedAt: nowIso(),
     uploadedBy: actor.userId,
-    ...(useSupabase ? { storageProvider: "supabase" } : {}),
   };
-  if (useSupabase) {
-    await supabaseCustomerIdFile(storagePath).save(bytes, contentType);
-  } else {
-    await bucket().file(storagePath).save(bytes, { contentType, resumable: false, metadata: { metadata: { customerId, uploaderId: actor.userId } } });
-  }
+  await bucket().file(storagePath).save(bytes, { contentType, resumable: false, metadata: { metadata: { customerId, uploaderId: actor.userId } } });
   try {
     await transact(actor, {
       variableDefinitions: "$id: UUID!, $profile: Any!",
@@ -203,10 +181,6 @@ export async function attachCustomerIdentityImage(actor: Actor, customerId: stri
 export async function downloadCustomerIdentityImage(customerId: string, profile: Record<string, unknown> | null, fileId: string, holder: IdentityHolder = "primary"): Promise<{ bytes: Buffer; meta: CustomerIdentityFile }> {
   const meta = customerIdentityFileOf(profile, holder);
   if (!meta || meta.fileId !== fileId) throw notFound("Identity image");
-  if (meta.storageProvider === "supabase") {
-    const bytes = await supabaseCustomerIdFile(meta.storagePath).download();
-    return { bytes, meta };
-  }
   try {
     const [bytes] = await bucket().file(meta.storagePath).download();
     return { bytes, meta };
@@ -237,7 +211,7 @@ export function detectAvatarType(bytes: Buffer): keyof typeof AVATAR_EXTENSIONS 
 }
 
 /** Server-only metadata for a staff avatar; the browser only sees an authenticated URL. */
-export type StaffAvatarFile = { fileId: string; storagePath: string; fileName: string; size: number; contentType: string; uploadedAt: string; uploadedBy: string; storageProvider?: "supabase" };
+export type StaffAvatarFile = { fileId: string; storagePath: string; fileName: string; size: number; contentType: string; uploadedAt: string; uploadedBy: string };
 
 export function staffAvatarFileOf(profile: Record<string, unknown> | null | undefined): StaffAvatarFile | null {
   const file = profile?.avatarFile as Partial<StaffAvatarFile> | undefined;
@@ -250,13 +224,11 @@ export function staffAvatarFileOf(profile: Record<string, unknown> | null | unde
     contentType: typeof file.contentType === "string" ? file.contentType : "image/jpeg",
     uploadedAt: typeof file.uploadedAt === "string" ? file.uploadedAt : "",
     uploadedBy: typeof file.uploadedBy === "string" ? file.uploadedBy : "",
-    ...(file.storageProvider === "supabase" ? { storageProvider: "supabase" } : {}),
   };
 }
 
 async function deleteAvatarObject(meta: StaffAvatarFile) {
-  if (meta.storageProvider === "supabase") await supabaseAvatarFile(meta.storagePath).delete();
-  else await bucket().file(meta.storagePath).delete();
+  await bucket().file(meta.storagePath).delete();
 }
 
 type StaffProfileRow = { staffMember: { profile: Record<string, unknown> | null } | null };
@@ -293,7 +265,6 @@ export async function attachStaffAvatar(actor: Actor, staffId: string, profile: 
   if (!detected) throw invalid("Attach a JPEG, PNG or WebP image.");
   const fileId = randomUUID();
   const storagePath = `staff/${staffId}/avatar/${fileId}.${AVATAR_EXTENSIONS[detected]}`;
-  const useSupabase = process.env.FIREBASE_PROJECT_ID === "afhomes-staging";
   const meta: StaffAvatarFile = {
     fileId,
     storagePath,
@@ -302,14 +273,9 @@ export async function attachStaffAvatar(actor: Actor, staffId: string, profile: 
     contentType: detected,
     uploadedAt: nowIso(),
     uploadedBy: actor.userId,
-    ...(useSupabase ? { storageProvider: "supabase" } : {}),
   };
   const avatarUrl = `/api/v1/staff/${staffId}/avatar/${fileId}`;
-  if (useSupabase) {
-    await supabaseAvatarFile(storagePath).save(bytes, detected);
-  } else {
-    await bucket().file(storagePath).save(bytes, { contentType: detected, resumable: false, metadata: { metadata: { staffId, uploaderId: actor.userId } } });
-  }
+  await bucket().file(storagePath).save(bytes, { contentType: detected, resumable: false, metadata: { metadata: { staffId, uploaderId: actor.userId } } });
   try {
     // Merge into the newest profile so a concurrent field edit is not reverted by the avatar write.
     const latest = (await loadStaffProfile(staffId)) ?? profile;
@@ -332,10 +298,6 @@ export async function attachStaffAvatar(actor: Actor, staffId: string, profile: 
 export async function downloadStaffAvatar(staffId: string, profile: Record<string, unknown> | null, fileId: string) {
   const meta = staffAvatarFileOf(profile);
   if (!meta || meta.fileId !== fileId) throw notFound("Avatar");
-  if (meta.storageProvider === "supabase") {
-    const bytes = await supabaseAvatarFile(meta.storagePath).download();
-    return { bytes, meta };
-  }
   try {
     const [bytes] = await bucket().file(meta.storagePath).download();
     return { bytes, meta };
@@ -365,13 +327,11 @@ export function sellerAvatarFileOf(profile: Record<string, unknown> | null | und
     contentType: typeof file.contentType === "string" ? file.contentType : "image/jpeg",
     uploadedAt: typeof file.uploadedAt === "string" ? file.uploadedAt : "",
     uploadedBy: typeof file.uploadedBy === "string" ? file.uploadedBy : "",
-    ...(file.storageProvider === "supabase" ? { storageProvider: "supabase" as const } : {}),
   };
 }
 
 export async function deleteSellerAvatarMeta(meta: SellerPhotoFile): Promise<void> {
-  if (meta.storageProvider === "supabase") await supabaseAvatarFile(meta.storagePath).delete();
-  else await bucket().file(meta.storagePath).delete();
+  await bucket().file(meta.storagePath).delete();
 }
 
 /** Stores one seller profile photo and returns its metadata plus the authenticated streaming URL. */
@@ -387,7 +347,6 @@ export async function writeSellerAvatarObject(
   if (!detected) throw invalid("Attach a JPEG, PNG or WebP image.");
   const fileId = randomUUID();
   const storagePath = `sellers/${memberId}/profile-photo/${fileId}.${AVATAR_EXTENSIONS[detected]}`;
-  const useSupabase = process.env.FIREBASE_PROJECT_ID === "afhomes-staging";
   const meta: SellerPhotoFile = {
     fileId,
     storagePath,
@@ -396,13 +355,8 @@ export async function writeSellerAvatarObject(
     contentType: detected,
     uploadedAt: nowIso(),
     uploadedBy: actorId,
-    ...(useSupabase ? { storageProvider: "supabase" } : {}),
   };
-  if (useSupabase) {
-    await supabaseAvatarFile(storagePath).save(bytes, detected);
-  } else {
-    await bucket().file(storagePath).save(bytes, { contentType: detected, resumable: false, metadata: { metadata: { memberId, uploaderId: actorId } } });
-  }
+  await bucket().file(storagePath).save(bytes, { contentType: detected, resumable: false, metadata: { metadata: { memberId, uploaderId: actorId } } });
   return { meta, photoUrl: `/api/v1/members/${memberId}/avatar/${fileId}` };
 }
 
@@ -410,10 +364,6 @@ export async function writeSellerAvatarObject(
 export async function readSellerAvatar(profile: Record<string, unknown> | null | undefined, fileId: string) {
   const meta = sellerAvatarFileOf(profile);
   if (!meta || meta.fileId !== fileId) throw notFound("Profile photo");
-  if (meta.storageProvider === "supabase") {
-    const bytes = await supabaseAvatarFile(meta.storagePath).download();
-    return { bytes, meta };
-  }
   try {
     const [bytes] = await bucket().file(meta.storagePath).download();
     return { bytes, meta };

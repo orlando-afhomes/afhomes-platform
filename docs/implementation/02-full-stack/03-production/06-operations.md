@@ -40,7 +40,8 @@ Production now runs only on Firebase `afhomes-platform`: App Hosting backend `af
 
 - The original Storage bucket `afhomes-platform.firebasestorage.app`.
 - The isolated Cloud SQL restore instance.
-- Removing leftover pilot code (Supabase storage code, `afhomes-staging` branches, `vercel.json`, staging scripts) is a separate task.
+
+The leftover pilot code (Supabase storage code, the `afhomes-staging` and Vercel branches, `vercel.json`, `.vercelignore` and the staging scripts) was removed from the codebase on 2026-12-08. It reaches production with the next release. The pilot QA records stay as history.
 
 ## Respond to a failed release
 

@@ -11,19 +11,6 @@ export const today = () => manilaToday();
 /** A fresh internal id in the database's own format (32 hex digits, no hyphens). */
 export const newId = () => randomUUID().replaceAll("-", "");
 
-const FAULT_SELECTION = 'f: tierLevels(limit: 1) @check(expr: "false", message: "STAGING_FAULT") { id }';
-
-/**
- * Adds the staging failing check to a mutation's fields. SQL Connect allows one `query @redact` block per
- * mutation, so the check joins an existing block and only opens its own when there is none. It runs after the
- * writes that come before the block, so the whole transaction rolls back.
- */
-export function withFaultCheck(fields: string): string {
-  return /query @redact\s*\{/.test(fields)
-    ? fields.replace(/query @redact\s*\{/, `query @redact { ${FAULT_SELECTION}\n`)
-    : `${fields}\nquery @redact { ${FAULT_SELECTION} }`;
-}
-
 export type AuditSpec ={ action: string; entityType: string; entityId: string; details?: Record<string, unknown> };
 
 /** The module an audit event belongs to: the stored column, then its payload's value, then the record type's module. */
@@ -50,19 +37,10 @@ export async function transact(
   const variableDefinitions = [input.variableDefinitions, ...audits.map((item) => `${item.variable}: AuditEvent_Data!`)].filter(Boolean).join(", ");
   const auditFields = audits.map((item) => `${item.alias}: auditEvent_insert(data: ${item.variable})`).join("\n");
   const variables = { ...input.variables, ...Object.fromEntries(audits.map((item) => [item.variable.slice(1), item.data])) };
-  // Test-only v1.0 controlled-failure hook. It is inert unless the server is running against the
-  // approved staging project, not production, and the named audit action matches. The failing
-  // query runs after the real writes, so the whole transaction rolls back.
-  const stagingFaultAction = process.env.AFHOMES_STAGING_FAULT;
-  const stagingFault = Boolean(stagingFaultAction)
-    && process.env.FIREBASE_PROJECT_ID === "afhomes-staging"
-    && process.env.NODE_ENV !== "production"
-    && input.audit.some((spec) => spec.action === stagingFaultAction);
-  const fields = stagingFault ? withFaultCheck(input.fields) : input.fields;
   try {
-    await dbWrite(`mutation(${variableDefinitions}) @transaction {\n${fields}\n${auditFields}\n}`, variables);
+    await dbWrite(`mutation(${variableDefinitions}) @transaction {\n${input.fields}\n${auditFields}\n}`, variables);
   } catch (error) {
-    const markers = { STALE_ROW: conflict("retry", "Another change was saved at the same moment. Reload and try again."), ...(input.markers ?? {}), ...(stagingFault ? { STAGING_FAULT: new ApiError(500, "staging_fault", "The controlled staging failure was injected.") } : {}) };
+    const markers = { STALE_ROW: conflict("retry", "Another change was saved at the same moment. Reload and try again."), ...(input.markers ?? {}) };
     for (const [marker, apiError] of Object.entries(markers)) if (failedCheck(error, marker)) throw apiError;
     throw error;
   }

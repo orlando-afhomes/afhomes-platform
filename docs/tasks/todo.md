@@ -6,12 +6,6 @@ Rules that apply to every phase (`AGENTS.md`): each phase starts only on the own
 
 Releases: Phase 3, Phase 5 fixes and Phase 5b go live together in one release at the end (push or PR into `release/v1.0` on the owner's command, then production smoke checks).
 
-## Phase 3: Remove dead pilot code (planned)
-
-- [ ] Remove the code that only served the deleted pilot: `src/server/supabase-storage.ts`; the `afhomes-staging`, `AFHOMES_RECEIPT_STORAGE === "supabase"` and `storageProvider: "supabase"` branches in `src/server/storage.ts`, `src/server/services/common.ts` and `src/server/repositories/records.ts`; the Vercel staging block in `src/server/firebase-admin.ts`; `vercel.json`; and their tests. Keep everything production uses.
-- [ ] Delete the staging-only scripts (`cleanup-qa1202*`, `qa1203-*`, `perf-fixtures-staging` and similar). Keep the written QA records as history.
-- [ ] Verify: `npx tsc --noEmit`, `npm run lint`, `npm run build`, client and module tests, emulator suites. Production behavior unchanged.
-
 ## Phase 4: Legacy cloud items (planned)
 
 - [ ] Inspect the original Storage bucket `afhomes-platform.firebasestorage.app` and the isolated Cloud SQL restore instance. Check that nothing production uses references them.

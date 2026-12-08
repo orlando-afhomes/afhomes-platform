@@ -77,7 +77,6 @@ export type SellerPhotoFile = {
   contentType: string;
   uploadedAt: string;
   uploadedBy: string;
-  storageProvider?: "supabase";
 };
 
 /** Extra seller-application fields captured by manual Add IST/OST creation. */

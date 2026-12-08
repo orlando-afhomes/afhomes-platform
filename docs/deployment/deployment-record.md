@@ -1,6 +1,6 @@
 # Production Deployment Record and Runbook
 
-Written 2026-12-07 · Project `afhomes-platform` · Status: **Current launch verified for the steps listed. The phased rebuild is in progress.**
+Written 2026-12-07 · Project `afhomes-platform` · Status: **GitHub deployment opened and verified on 2026-12-08. The original backend is available for rollback.**
 
 This records what was actually done to put AFHomes Platform on Firebase production, in order, with every problem found on the way and how it was fixed. Use it to repeat or audit the rollout. The plan and decisions live in the [production guides](../implementation/02-full-stack/03-production/README.md) and the [launch checklist](../implementation/02-full-stack/03-production/launch-checklist.md) (the run log). [Deployment design](../development/deployment.md) explains why. No secret values appear here.
 
@@ -11,13 +11,13 @@ This records what was actually done to put AFHomes Platform on Firebase producti
 | Item | Value |
 | --- | --- |
 | Firebase project | `afhomes-platform` (Blaze) |
-| App | Next.js on Firebase App Hosting, backend `afhomes`, region `asia-southeast1`, Node 24 |
-| Address | `https://afhomes--afhomes-platform.asia-southeast1.hosted.app` (custom domain `platform.afhomes.com.ph` added, DNS pending) |
+| App | Next.js on Firebase App Hosting, primary backend `afhomes-platform` and fallback `afhomes`, region `asia-southeast1`, Node 24 |
+| Address | `https://afhomes-platform--afhomes-platform.asia-southeast1.hosted.app` (custom domain `platform.afhomes.com.ph` is a separate setup task) |
 | Database | SQL Connect service `afhomes`, Cloud SQL for PostgreSQL 18 instance `afhomes-prod`, database `afhomes`, `asia-southeast1` |
-| Files | Private bucket `afhomes-platform.firebasestorage.app`, `asia-southeast1`, production-mode rules (all client access denied) |
+| Files | Private bucket `afhomes-platform-private`, `asia-southeast1`, with public access prevention and production-mode rules. Both backends use it. |
 | Sign-in | Firebase Auth, Email/Password, Cloudflare Turnstile robot check |
-| Source | Branch `develop`, deployed by uploading local source, no GitHub link, no automatic rollouts |
-| Access | Opened by the owner on 2026-12-07 (restricted mode removed) |
+| Source | `orlando-afhomes/afhomes-platform`, protected branch `release/v1.0`, automatic app rollout after an approved merge |
+| Access | Public pages opened on the replacement on 2026-12-08. The admin area and protected APIs require sign-in. |
 
 ## Rebuild plan (Planned, 2026-12-08)
 
@@ -40,6 +40,8 @@ The upload retry on 2026-12-08 confirmed that the Chrome extension lacks local f
 Private Storage checks on 2026-12-08 passed after the owner signed in and selected the test image again. The restricted app saved the disposable draft and displayed the full-size private image. A signed-out request to the same URL returned 401. The draft was discarded and the replacement bucket was empty afterward. The old bucket was also empty and a follow-up SQL Connect scan found zero file references. Both backends must use the replacement bucket before opening the new URL.
 
 Cutover procedure. Confirm the fallback rollout is serving with `FIREBASE_STORAGE_BUCKET=afhomes-platform-private` before merging the release that opens public pages. Keep app authorization and private-file access checks in place. Use the GitHub check and Firebase rollout dashboard to match the deployed commit to the merge into `release/v1.0`. If the replacement fails after opening, use the fallback release that already points to the replacement bucket.
+
+Cutover completed on 2026-12-08. Removed the App Hosting runtime's write grant on the old empty bucket before deploying fallback `afhomes` from `a2f9a48` and switching it to the new bucket. The old bucket remained empty. Enabled automatic rollouts for `release/v1.0` and merged PR #2 at `103908c`. Firebase automatically promoted that commit on backend `afhomes-platform`. Both URLs returned 200 for the public home and login, 307 to login for signed-out admin, and 401 for the protected customer API. The new production URL also loaded Customers as Super Administrator. Anonymous access to the replacement bucket returned 403. Retain the fallback backend and old bucket through the rollback window.
 
 | Phase | Work | Exit check |
 | --- | --- | --- |
@@ -93,7 +95,7 @@ This plan does not authorize branch creation or protection changes, GitHub conne
 2. Gave the backend access: `firebase apphosting:secrets:grantaccess verify-quota-secret --backend afhomes --location asia-southeast1`.
 3. Repeated for `turnstile-secret-key` once the Cloudflare widget existed (Step 9).
 
-### Step 6 · App Hosting backend and deploy method
+### Step 6 · Original App Hosting backend and launch deploy method
 
 1. Created the backend: `firebase apphosting:backends:create --backend afhomes --primary-region asia-southeast1 --app <web app id> --runtime nodejs24 --project afhomes-platform --non-interactive`.
 2. Added an `apphosting` block to `firebase.production.json` (backend id, root `./`, an ignore list for `node_modules`, `.git`, `.next`, `docs`, `dataconnect*`, local env files and logs). This deploys the local source without GitHub and keeps automatic rollouts off.
@@ -168,14 +170,14 @@ After the owner confirmed the new password: removed `RESTRICTED_ACCESS` from `ap
 | Private file upload, download, anonymous refusal, cleanup | Pass |
 | Open access probe | Pass |
 
-## 6. How to redeploy, close or investigate
+## 6. How to release, roll back or investigate
 
-- **Redeploy the current local source:** `node_modules/.bin/firebase deploy --only apphosting --config firebase.production.json --project afhomes-platform --non-interactive` (about 4 minutes; the Console shows the rollout under App Hosting, Rollouts).
-- **Close the site again:** add `RESTRICTED_ACCESS` with value `"1"` (RUNTIME) to `apphosting.yaml` and redeploy.
-- **Change a secret:** `firebase apphosting:secrets:set <name> --data-file <file>`, delete the file, check `apphosting.yaml` for a duplicate entry, redeploy.
+- **Release the app:** test on `develop`, open a pull request into `release/v1.0`, wait for Verify release, and obtain the owner's merge approval. App Hosting builds the merged commit. Check that commit and its status in the `afhomes-platform` backend's Rollouts tab.
+- **Restrict public access:** set `RESTRICTED_ACCESS` to `"1"` in `apphosting.release.yaml`, then release that change using the same approval and verification steps.
+- **Change a secret:** update the approved production secret in Secret Manager, then roll out the selected GitHub commit if the running app needs a rebuild. Review `apphosting.yaml` after any CLI secret change for duplicate entries.
 - **Schema changes:** change `dataconnect/`, copy to `dataconnect-production/`, `diff -r`, run `dataconnect:sql:diff` and read it, then `sql:migrate` and `deploy --only dataconnect` with `--config firebase.production.json`.
 - **Read errors:** Google Cloud console, Logs Explorer, resource `cloud_run_revision`, service `afhomes`; build logs under Cloud Build, region `asia-southeast1`.
-- **Roll back:** redeploy the last good source, or use App Hosting Rollouts to roll back. A rollback does not undo database changes.
+- **Roll back:** use a previously verified rollout that uses `afhomes-platform-private`, or use the checked fallback at `https://afhomes--afhomes-platform.asia-southeast1.hosted.app`. Keep both backends pointed at the same bucket during the rollback window. App rollback and Cloud SQL recovery are separate operations.
 
 ## 7. Still open
 
@@ -188,8 +190,10 @@ After the owner confirmed the new password: removed `RESTRICTED_ACCESS` from `ap
 
 ## 8. Current configuration (generated)
 
+The generated snapshot reads repository files, including the original backend binding used to upload fallback source. The live GitHub branch and active backend are recorded above and in Firebase App Hosting.
+
 <!-- DEPLOYMENT_CONFIG_START -->
-Generated 2026-12-07 23:07 (Manila) from the files in this repository at develop 65163b9 + uncommitted changes. Do not edit this section by hand.
+Generated 2026-12-08 10:49 (Manila) from the files in this repository at develop cec2684 + uncommitted changes. Do not edit this section by hand.
 
 | Setting | Value |
 | --- | --- |
@@ -209,7 +213,7 @@ Environment variables in `apphosting.yaml` (secrets show their Secret Manager na
 | `FIREBASE_PROJECT_ID` | value | `afhomes-platform` | RUNTIME |
 | `VERIFY_QUOTA_SECRET` | secret | `verify-quota-secret` | default |
 | `NEXT_PUBLIC_FIREBASE_API_KEY` | value | `set (public client key, not shown)` | BUILD, RUNTIME |
-| `FIREBASE_STORAGE_BUCKET` | value | `afhomes-platform.firebasestorage.app` | RUNTIME |
+| `FIREBASE_STORAGE_BUCKET` | value | `afhomes-platform-private` | RUNTIME |
 | `DATA_CONNECT_SERVICE_ID` | value | `afhomes` | RUNTIME |
 | `DATA_CONNECT_LOCATION` | value | `asia-southeast1` | RUNTIME |
 | `TURNSTILE_SECRET_KEY` | secret | `turnstile-secret-key` | default |
@@ -221,5 +225,6 @@ Environment variables in `apphosting.yaml` (secrets show their Secret Manager na
 <!-- DEPLOYMENT_LOG_START -->
 | When (Manila) | Action | Result | Revision | Source |
 | --- | --- | --- | --- | --- |
+| 2026-12-08 10:49 | Firebase cutover completed. GitHub release 103908c automatically deployed to afhomes-platform. Fallback afhomes uses the same private bucket and passed smoke checks. | noted | develop cec2684 + uncommitted changes | Manual note |
 | 2026-12-07 23:07 | Automatic deployment record started: configuration snapshot and activity log are now generated by scripts/update-deployment-record.mjs. | noted | develop 65163b9 + uncommitted changes | Manual note |
 <!-- DEPLOYMENT_LOG_END -->

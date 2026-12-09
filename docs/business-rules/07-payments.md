@@ -154,7 +154,7 @@ A payment that satisfies an applicable remaining contractual obligation or the e
 
 ### 7.5 Existing Technical Values
 
-Where the repository uses machine-readable purpose values `reservation`, `down_payment`, `installment`, `full`, preserve their exact implemented meaning and spelling. Explain how human-readable labels relate to verified existing technical values. Do not change technical enums as part of this documentation task.
+Where the repository uses machine-readable purpose values `reservation`, `down_payment`, `installment`, `full`, preserve their exact implemented meaning and spelling. A card level change adds one internal purpose, `credit_transfer`, created only by the change-confirmation step; it is never offered on the receipt form. Payment adjustments keep `reversal` and `refund`, and add `transfer_out` for money moved from a replaced contract to its replacement (2026-12-09 amendment). Explain how human-readable labels relate to verified existing technical values. Do not change technical enums as part of this documentation task.
 
 ---
 
@@ -278,6 +278,8 @@ Do not delete the original payment transaction. Do not silently overwrite a veri
 Idempotency: repeated requests for the same completed reversal or refund must not cause repeated financial deductions. A transaction must not be refunded or reversed beyond its applicable eligible amount without an explicitly authorized policy.
 
 Refund vs Reversal: Reversal corrects or negates previously recognized payment effects. Refund returns funds to the customer under an applicable authorized basis. The two may have different financial and operational consequences. Do not assume every reversal necessarily sends money to the customer. Do not invent external fund-transfer automation or disbursement providers.
+
+**Card level change (2026-12-09 amendment).** When a card level change replaces a contract, Finance confirmation creates an internal verified payment with purpose `credit_transfer` on the replacement contract for the verified money on the old contract, up to the new price, and a dated `transfer_out` adjustment on the old receipts. The transfer is dated the first open business date and never rewrites the old receipt. On a downgrade, verified money above the new price remains on the old contract as the refundable amount; the existing refund process may refund it against the old receipt. The old receipt itself is never deleted and its `transfer_out` remains in history. Finance cannot verify a new receipt against a replaced contract; the receipt is reviewed against the replacement contract.
 
 Reservation non-refundable rule: respect the applicable contractual non-refundable reservation provision. Finance authority to process approved refunds does not automatically cancel an existing contractual restriction on refund eligibility. If a commercial exception or waiver is required, follow the applicable approved policy or identify the missing authorization rule.
 
@@ -609,6 +611,10 @@ A previously verified payment affects a reported Confirmed Sale. The correction 
 - **Major Finance sections completed:** Purpose and scope; responsibilities; roles/authorization/visibility; payment schemes vs types; payment purposes; payment record info; submission/verification workflow; schedules; balances; collection monitoring; overdue tracking; reversals/refunds; Confirmed Sale integration; Fully Paid; activation eligibility; Card ID integration; Financial Hold; historical payments; permission boundaries; reporting; audit; cross-module invariants; contractual restrictions; invariants; scenarios; unresolved dependencies; acceptance checklist.
 - **Payment authorization rules (original text, superseded by the 2026-11-12 amendment):** Staff/IST/OST may submit; only Finance verifies; Finance may reverse/refund without Admin approval.
 - **Verification workflow (original text, superseded by the 2026-11-12 amendment):** submission, Finance review, verify/reject/return, verified payment counts; no self-verification; duplicate prevention.
+
+## Owner decision amendment (2026-12-09, permanent receipt and sale delete)
+
+The Super Administrator may permanently delete a single receipt or sale only while Testing mode is on (doc 12 amendment, 2026-12-09). Deleting a verified receipt re-runs the existing collection checks (25% Closed Deal, 40% release, fully paid) so the sale and commissions match the remaining money. Deleting a sale removes its contract, receipts, adjustments, commissions, clawbacks, membership, points and files. A delete touching a closed month or a paid payout list goes through and the month is flagged "changed after close" for Finance. The receipt evidence file and its audit entries are deleted with it.
 - **Overdue tracking:** automatic from contractual schedules; no unauthorized penalties.
 - **Refund/reversal rules:** Finance authority, audit, idempotency, refund vs reversal distinction, reservation non-refundable.
 - **Financial Hold:** automatic on Active membership when verified payment reversed/refunded creating outstanding balance; restricts new benefit usage; preserves identity/history; restoration via verified settlement.
@@ -667,3 +673,13 @@ These rulings take precedence over earlier text in this document where they diff
 ## Owner ruling — 2026-11-23: VIP Number and Pending Activation
 
 Receipt approval remains separate from sale approval and official activation. The first scheduled payment after the reservation fee can satisfy the payment requirement for issuing a VIP Number (doc 06). The full price must be verified and the contract finalized before creating a Pending Activation Membership. If a reversal reopens the balance before activation, the record is hidden from Membership until verified settlement is restored. Receipts, reversals and the membership history remain on file.
+
+## Owner decision amendment (2026-12-09, card level change money)
+
+Approved by the owner on 2026-12-08 and built under doc 06 §9.3.
+
+1. **All money paid on the old level is credited to the new level, the ₱10,000 reservation fee included.** "Paid" means Finance-verified money. Unverified, rejected or returned receipts are not credited automatically; Finance handles them against the replacement contract. This is the owner's ruling for the same customer and does not change the Reservation Agreement's non-refundable, non-transferable wording for other transactions. Legal should confirm the wording.
+2. **Credit transfer.** On Finance confirmation, the replacement contract receives one verified payment with purpose `credit_transfer` for the smaller of the verified old money and the new price, dated the first open business date. Each old receipt used receives a dated `transfer_out` adjustment for the same total. Historical receipts and their months are never rewritten.
+3. **Downgrade excess.** Verified money above the new price stays on the old contract. It is the refundable amount under the existing refund process; the old contract's sale is `Downgraded` and the old contract points to its replacement. A refund there follows the normal Finance authority and safeguards.
+4. **Closed months.** The credit transfer and the old sale's reversal are posted in the first open month. If the month closes during confirmation, the change retries into the next open month; closed totals never change.
+5. **Replaced contracts stop taking money.** A receipt cannot be submitted, matched or verified against a replaced contract. Finance reviews any such receipt against the replacement contract.

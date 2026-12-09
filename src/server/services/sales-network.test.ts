@@ -32,6 +32,7 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
   let sellerAccountId = "";
   let roleTestAccountId = "";
   let applicationId: string | null = null;
+  let approvedRegistrationMemberId = "";
   const suffix = Date.now();
   const email = `f2-seller-${suffix}@afhomes.local`;
   const roleTestEmail = `f2-role-${suffix}@afhomes.local`;
@@ -204,6 +205,12 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
     expect(record?.classification).toBe("IST");
     expect(record?.aaNumber).toBe(moved.aaNumber);
     expect(record?.originalAccreditationDate).toBe("2025-09-01");
+    // Round trip: the seller's own earlier number is restored, not issued again (doc 03 §7.5).
+    const back = await network.transferMember(admin, target.memberId, parent.id, { designation: "OST" });
+    expect(back.designation).toBe("OST");
+    expect(back.aaNumber).toBe(target.aaNumber);
+    const restored = await accreditation.currentMemberAccreditation(admin, target.memberId);
+    expect(restored?.aaNumber).toBe(target.aaNumber);
   });
 
   it("corrects the original date and keeps the current number after a renewal", async () => {
@@ -348,10 +355,22 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
     expect(approved.status).toBe("approved");
     expect(approved.memberId).toBeTruthy();
     expect(approved.accountId).toBeTruthy();
+    approvedRegistrationMemberId = approved.memberId!;
     createdMemberIds.push(approved.memberId!);
     createdAccountIds.push(approved.accountId!);
     const created = await accreditation.listMemberAccreditations(admin, approved.memberId!);
     createdAccreditationIds.push(...created.map((record) => record.id));
+  }, 60_000);
+
+  it("reconciles a repeated registration approval from the seller it already created", async () => {
+    expect(applicationId).toBeTruthy();
+    expect(approvedRegistrationMemberId).toBeTruthy();
+    await db.dbWrite(`mutation($id: UUID!) { registrationApplication_update(id: $id, data: { status: "pending_review", memberId: null, accountId: null }) }`, { id: applicationId });
+    const again = await registrations.approveRegistration(admin, applicationId!, { approvedStart: "2026-11-25" });
+    expect(again.status).toBe("approved");
+    expect(again.memberId).toBe(approvedRegistrationMemberId);
+    const sellers = (await network.listMembers(admin)).filter((member) => member.sellerProfile?.email === applicantEmail);
+    expect(sellers).toHaveLength(1);
   }, 60_000);
 
   it("allows an Administrator to approve or change a seller accreditation", async () => {

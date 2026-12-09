@@ -1,6 +1,8 @@
 import type { MockAsyncOptions } from "@/data/contracts/async-options";
 import type { AccountRepository } from "@/data/contracts/account-repository";
 import type { AccreditationRepository, AaNumberResolution, PublicVerifyOutcome } from "@/data/contracts/accreditation-repository";
+import type { DataCleanupRepository } from "@/data/contracts/data-cleanup-repository";
+import type { PurgePreview, PurgeRecordView, PurgeSettings } from "@/modules/data-cleanup/types";
 import { CustomerImageUploadError, CustomerValidationError, type CustomerPage, type CustomerRepository } from "@/data/contracts/customer-repository";
 import type { ApproveDealResult, ContractPage, ContractRepository, ContractView } from "@/data/contracts/contract-repository";
 import type { ListPageQuery, ListPageResult } from "@/data/contracts/list-page";
@@ -26,6 +28,7 @@ import type { ReconciliationEntry, SourceTotal } from "@/modules/reconciliation/
 import type { MonthSwitchSignOff, MonthSwitchStatus } from "@/modules/reconciliation/switch-signoff";
 import type { Repositories } from "@/data/contracts/repositories";
 import type { DepartmentRoleRepository } from "@/data/contracts/role-repository";
+import type { BuiltInRoleAccess, BuiltInRoleAccessList, RoleAccessRepository } from "@/data/contracts/role-access-repository";
 import type { SaleRepository, SaleView } from "@/data/contracts/sale-repository";
 import type { ClosedMonth } from "@/modules/finance/month-close";
 import type { StaffRepository } from "@/data/contracts/staff-repository";
@@ -218,6 +221,18 @@ const contracts = (): Partial<ContractRepository> => ({
   },
   confirmTermsAmendment: async (id) => {
     await apiFetch(`/contracts/${id}/terms-amendment-confirm`, { method: "POST" });
+    return contractView(id);
+  },
+  requestTierChange: async (id, input) => {
+    await apiFetch(`/contracts/${id}/tier-change`, { method: "POST", body: input });
+    return contractView(id);
+  },
+  approveTierChange: async (id) => {
+    await apiFetch(`/contracts/${id}/tier-change-approve`, { method: "POST" });
+    return contractView(id);
+  },
+  confirmTierChange: async (id) => {
+    await apiFetch(`/contracts/${id}/tier-change-confirm`, { method: "POST" });
     return contractView(id);
   },
   returnForCorrection: async (id, reason) => {
@@ -428,7 +443,18 @@ const accreditations = (): Partial<AccreditationRepository> => ({
   issuePendingAccreditation: async (memberId) => (await apiFetch<{ accreditation: AccreditationRecord }>("/accreditations/issue", { method: "POST", body: { memberId } })).accreditation,
   renew: async (recordId, input) => (await apiFetch<{ accreditation: AccreditationRecord }>(`/accreditations/${recordId}/renew`, { method: "POST", body: input ?? {} })).accreditation,
   correctDate: async (recordId, input, options) => (await apiFetch<{ accreditation: AccreditationRecord }>(`/accreditations/${recordId}/correct-date`, { method: "POST", body: input, signal: signalOf(options) })).accreditation,
+  suspend: async (recordId, input, options) => (await apiFetch<{ accreditation: AccreditationRecord }>(`/accreditations/${recordId}/suspend`, { method: "POST", body: input, signal: signalOf(options) })).accreditation,
+  liftSuspension: async (recordId, input, options) => (await apiFetch<{ accreditation: AccreditationRecord }>(`/accreditations/${recordId}/lift-suspension`, { method: "POST", body: input, signal: signalOf(options) })).accreditation,
+  end: async (recordId, input, options) => (await apiFetch<{ accreditation: AccreditationRecord }>(`/accreditations/${recordId}/end`, { method: "POST", body: input, signal: signalOf(options) })).accreditation,
   resolveAaNumber: async (aaNumber, options) => (await apiFetch<{ resolution: AaNumberResolution | null }>(`/accreditations/resolve?number=${encodeURIComponent(aaNumber)}`, { signal: signalOf(options) })).resolution,
+});
+
+const dataCleanup = (): Partial<DataCleanupRepository> => ({
+  getSettings: async () => apiFetch<PurgeSettings>("/data-cleanup/settings"),
+  setTestingMode: async (testingMode) => apiFetch<PurgeSettings>("/data-cleanup/settings", { method: "POST", body: { testingMode } }),
+  preview: async (input) => apiFetch<PurgePreview>("/data-cleanup/preview", { method: "POST", body: input }),
+  purge: async (input) => apiFetch<PurgeRecordView>("/data-cleanup/purge", { method: "POST", body: input }),
+  listRecords: async () => (await apiFetch<{ items: PurgeRecordView[] }>("/data-cleanup/records")).items,
 });
 
 const registrations = (): Partial<RegistrationRepository> => ({
@@ -514,6 +540,11 @@ const roles = (): Partial<DepartmentRoleRepository> => ({
   delete: async (id) => {
     await apiFetch(`/roles/${id}/delete`, { method: "POST" });
   },
+});
+
+const roleAccess = (): Partial<RoleAccessRepository> => ({
+  list: async (options) => apiFetch<BuiltInRoleAccessList>("/role-access", { signal: signalOf(options) }),
+  save: async (role, input) => (await apiFetch<{ role: BuiltInRoleAccess }>(`/role-access/${role}`, { method: "POST", body: input })).role,
 });
 
 const staff = (): Partial<StaffRepository> => ({
@@ -674,6 +705,7 @@ export function createHttpRepositories(): Repositories {
     payments: partial("payments", payments()),
     members: partial("members", members()),
     accreditations: partial("accreditations", accreditations()),
+    dataCleanup: partial("dataCleanup", dataCleanup()),
     registrations: partial("registrations", registrations()),
     products: partial("products", products()),
     tierLevels: partial("tierLevels", tierLevels()),
@@ -692,6 +724,7 @@ export function createHttpRepositories(): Repositories {
     outlets: partial("outlets", outlets()),
     departments: partial("departments", departments()),
     roles: partial("roles", roles()),
+    roleAccess: partial("roleAccess", roleAccess()),
     staff: partial("staff", staff()),
     accounts: partial("accounts", accounts()),
   } as unknown as Repositories;

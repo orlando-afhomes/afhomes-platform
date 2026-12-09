@@ -105,6 +105,8 @@ export type CreateAccreditedSellerInput = {
   sellerIdentity: SellerIdentityKind;
   /** Required when sellerIdentity is "existing": canonical account id. */
   existingAccountId?: string | null;
+  /** A cancelled or ended seller returning: reuse this old member's login for a new member and number. */
+  returningMemberId?: string | null;
   firstName: string;
   middleName: string;
   noMiddleName: boolean;

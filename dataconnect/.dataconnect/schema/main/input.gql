@@ -221,6 +221,24 @@ It has the same format as `PublicSecuritySettings_Key`, but is only used as muta
 """
 scalar PublicSecuritySettings_KeyOutput
 """
+✨ `PurgeJob_KeyOutput` returns the primary key fields of table type `PurgeJob`.
+
+It has the same format as `PurgeJob_Key`, but is only used as mutation return value.
+"""
+scalar PurgeJob_KeyOutput
+"""
+✨ `PurgeRecord_KeyOutput` returns the primary key fields of table type `PurgeRecord`.
+
+It has the same format as `PurgeRecord_Key`, but is only used as mutation return value.
+"""
+scalar PurgeRecord_KeyOutput
+"""
+✨ `PurgeSettings_KeyOutput` returns the primary key fields of table type `PurgeSettings`.
+
+It has the same format as `PurgeSettings_Key`, but is only used as mutation return value.
+"""
+scalar PurgeSettings_KeyOutput
+"""
 ✨ `ReceiptImportBatch_KeyOutput` returns the primary key fields of table type `ReceiptImportBatch`.
 
 It has the same format as `ReceiptImportBatch_Key`, but is only used as mutation return value.
@@ -250,6 +268,12 @@ scalar RegistrationApplication_KeyOutput
 It has the same format as `ResortSpend_Key`, but is only used as mutation return value.
 """
 scalar ResortSpend_KeyOutput
+"""
+✨ `RoleAccessVersion_KeyOutput` returns the primary key fields of table type `RoleAccessVersion`.
+
+It has the same format as `RoleAccessVersion_Key`, but is only used as mutation return value.
+"""
+scalar RoleAccessVersion_KeyOutput
 """
 ✨ `RoleAssignment_KeyOutput` returns the primary key fields of table type `RoleAssignment`.
 
@@ -292,6 +316,12 @@ scalar StayPointsLedgerEntry_KeyOutput
 It has the same format as `StayPointsWaiver_Key`, but is only used as mutation return value.
 """
 scalar StayPointsWaiver_KeyOutput
+"""
+✨ `SystemRoleAccess_KeyOutput` returns the primary key fields of table type `SystemRoleAccess`.
+
+It has the same format as `SystemRoleAccess_Key`, but is only used as mutation return value.
+"""
+scalar SystemRoleAccess_KeyOutput
 """
 ✨ `TierLevel_KeyOutput` returns the primary key fields of table type `TierLevel`.
 
@@ -770,6 +800,18 @@ input Accreditation_Data {
   """
   originalAccreditationDate_update: [Date_Update!] @fdc_forbiddenInVariables
   """
+  ✨ Generated from Field `Accreditation`.`rowVersion` of type `Int!`
+  """
+  rowVersion: Int
+  """
+  ✨ `_expr` server value variant of `rowVersion` (✨ Generated from Field `Accreditation`.`rowVersion` of type `Int!`)
+  """
+  rowVersion_expr: Int_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `rowVersion` (✨ Generated from Field `Accreditation`.`rowVersion` of type `Int!`)
+  """
+  rowVersion_update: [Int_Update!] @fdc_forbiddenInVariables
+  """
   ✨ Generated from Field `Accreditation`.`suspensionEffectiveDate` of type `Date`
   """
   suspensionEffectiveDate: Date
@@ -854,6 +896,10 @@ input Accreditation_Filter {
   ✨ Generated from Field `Accreditation`.`originalAccreditationDate` of type `Date`
   """
   originalAccreditationDate: Date_Filter
+  """
+  ✨ Generated from Field `Accreditation`.`rowVersion` of type `Int!`
+  """
+  rowVersion: Int_Filter
   """
   ✨ Generated from Field `Accreditation`.`suspensionEffectiveDate` of type `Date`
   """
@@ -945,9 +991,21 @@ input Accreditation_Having {
   """
   originalAccreditationDate_count: Int_Filter
   """
+  ✨ Generated from Field `Accreditation`.`rowVersion_count` of type `Int!`
+  """
+  rowVersion_count: Int_Filter
+  """
   ✨ Generated from Field `Accreditation`.`suspensionEffectiveDate_count` of type `Int!`
   """
   suspensionEffectiveDate_count: Int_Filter
+  """
+  ✨ Generated from Field `Accreditation`.`rowVersion_sum` of type `Int`
+  """
+  rowVersion_sum: Int_Filter
+  """
+  ✨ Generated from Field `Accreditation`.`rowVersion_avg` of type `Float`
+  """
+  rowVersion_avg: Float_Filter
   """
   ✨ Generated from Field `Accreditation`.`createdAt_min` of type `Timestamp`
   """
@@ -972,6 +1030,10 @@ input Accreditation_Having {
   ✨ Generated from Field `Accreditation`.`originalAccreditationDate_min` of type `Date`
   """
   originalAccreditationDate_min: Date_Filter
+  """
+  ✨ Generated from Field `Accreditation`.`rowVersion_min` of type `Int`
+  """
+  rowVersion_min: Int_Filter
   """
   ✨ Generated from Field `Accreditation`.`suspensionEffectiveDate_min` of type `Date`
   """
@@ -1000,6 +1062,10 @@ input Accreditation_Having {
   ✨ Generated from Field `Accreditation`.`originalAccreditationDate_max` of type `Date`
   """
   originalAccreditationDate_max: Date_Filter
+  """
+  ✨ Generated from Field `Accreditation`.`rowVersion_max` of type `Int`
+  """
+  rowVersion_max: Int_Filter
   """
   ✨ Generated from Field `Accreditation`.`suspensionEffectiveDate_max` of type `Date`
   """
@@ -1084,6 +1150,10 @@ input Accreditation_Order {
   """
   originalAccreditationDate: OrderDirection
   """
+  ✨ Generated from Field `Accreditation`.`rowVersion` of type `Int!`
+  """
+  rowVersion: OrderDirection
+  """
   ✨ Generated from Field `Accreditation`.`suspensionEffectiveDate` of type `Date`
   """
   suspensionEffectiveDate: OrderDirection
@@ -1136,9 +1206,21 @@ input Accreditation_Order {
   """
   originalAccreditationDate_count: OrderDirection
   """
+  ✨ Generated from Field `Accreditation`.`rowVersion_count` of type `Int!`
+  """
+  rowVersion_count: OrderDirection
+  """
   ✨ Generated from Field `Accreditation`.`suspensionEffectiveDate_count` of type `Int!`
   """
   suspensionEffectiveDate_count: OrderDirection
+  """
+  ✨ Generated from Field `Accreditation`.`rowVersion_sum` of type `Int`
+  """
+  rowVersion_sum: OrderDirection
+  """
+  ✨ Generated from Field `Accreditation`.`rowVersion_avg` of type `Float`
+  """
+  rowVersion_avg: OrderDirection
   """
   ✨ Generated from Field `Accreditation`.`createdAt_min` of type `Timestamp`
   """
@@ -1163,6 +1245,10 @@ input Accreditation_Order {
   ✨ Generated from Field `Accreditation`.`originalAccreditationDate_min` of type `Date`
   """
   originalAccreditationDate_min: OrderDirection
+  """
+  ✨ Generated from Field `Accreditation`.`rowVersion_min` of type `Int`
+  """
+  rowVersion_min: OrderDirection
   """
   ✨ Generated from Field `Accreditation`.`suspensionEffectiveDate_min` of type `Date`
   """
@@ -1191,6 +1277,10 @@ input Accreditation_Order {
   ✨ Generated from Field `Accreditation`.`originalAccreditationDate_max` of type `Date`
   """
   originalAccreditationDate_max: OrderDirection
+  """
+  ✨ Generated from Field `Accreditation`.`rowVersion_max` of type `Int`
+  """
+  rowVersion_max: OrderDirection
   """
   ✨ Generated from Field `Accreditation`.`suspensionEffectiveDate_max` of type `Date`
   """
@@ -17990,6 +18080,1307 @@ input PublicSecuritySettings_Order {
   verifyResetHours_max: OrderDirection
 }
 """
+✨ Generated data input type for table 'PurgeJob'. It includes all necessary fields for creating or upserting rows into table.
+"""
+input PurgeJob_Data {
+  """
+  ✨ Generated from Field `PurgeJob`.`id` of type `UUID!`
+  """
+  id: UUID
+  """
+  ✨ `_expr` server value variant of `id` (✨ Generated from Field `PurgeJob`.`id` of type `UUID!`)
+  """
+  id_expr: UUID_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PurgeJob`.`actorId` of type `String!`
+  """
+  actorId: String
+  """
+  ✨ `_expr` server value variant of `actorId` (✨ Generated from Field `PurgeJob`.`actorId` of type `String!`)
+  """
+  actorId_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PurgeJob`.`attempts` of type `Int!`
+  """
+  attempts: Int
+  """
+  ✨ `_expr` server value variant of `attempts` (✨ Generated from Field `PurgeJob`.`attempts` of type `Int!`)
+  """
+  attempts_expr: Int_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `attempts` (✨ Generated from Field `PurgeJob`.`attempts` of type `Int!`)
+  """
+  attempts_update: [Int_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PurgeJob`.`createdAt` of type `Timestamp!`
+  """
+  createdAt: Timestamp
+  """
+  ✨ `_expr` server value variant of `createdAt` (✨ Generated from Field `PurgeJob`.`createdAt` of type `Timestamp!`)
+  """
+  createdAt_expr: Timestamp_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_time` server value variant of `createdAt` (✨ Generated from Field `PurgeJob`.`createdAt` of type `Timestamp!`)
+  """
+  createdAt_time: Timestamp_Relative @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `createdAt` (✨ Generated from Field `PurgeJob`.`createdAt` of type `Timestamp!`)
+  """
+  createdAt_update: [Timestamp_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PurgeJob`.`failures` of type `Any`
+  """
+  failures: Any
+  """
+  ✨ `_expr` server value variant of `failures` (✨ Generated from Field `PurgeJob`.`failures` of type `Any`)
+  """
+  failures_expr: Any_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PurgeJob`.`key` of type `String!`
+  """
+  key: String
+  """
+  ✨ `_expr` server value variant of `key` (✨ Generated from Field `PurgeJob`.`key` of type `String!`)
+  """
+  key_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PurgeJob`.`occurredAt` of type `Timestamp!`
+  """
+  occurredAt: Timestamp
+  """
+  ✨ `_expr` server value variant of `occurredAt` (✨ Generated from Field `PurgeJob`.`occurredAt` of type `Timestamp!`)
+  """
+  occurredAt_expr: Timestamp_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_time` server value variant of `occurredAt` (✨ Generated from Field `PurgeJob`.`occurredAt` of type `Timestamp!`)
+  """
+  occurredAt_time: Timestamp_Relative @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `occurredAt` (✨ Generated from Field `PurgeJob`.`occurredAt` of type `Timestamp!`)
+  """
+  occurredAt_update: [Timestamp_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PurgeJob`.`payload` of type `Any`
+  """
+  payload: Any
+  """
+  ✨ `_expr` server value variant of `payload` (✨ Generated from Field `PurgeJob`.`payload` of type `Any`)
+  """
+  payload_expr: Any_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PurgeJob`.`reason` of type `String`
+  """
+  reason: String
+  """
+  ✨ `_expr` server value variant of `reason` (✨ Generated from Field `PurgeJob`.`reason` of type `String`)
+  """
+  reason_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PurgeJob`.`recordIds` of type `Any`
+  """
+  recordIds: Any
+  """
+  ✨ `_expr` server value variant of `recordIds` (✨ Generated from Field `PurgeJob`.`recordIds` of type `Any`)
+  """
+  recordIds_expr: Any_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PurgeJob`.`recordType` of type `String!`
+  """
+  recordType: String
+  """
+  ✨ `_expr` server value variant of `recordType` (✨ Generated from Field `PurgeJob`.`recordType` of type `String!`)
+  """
+  recordType_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PurgeJob`.`rowsRemoved` of type `Any`
+  """
+  rowsRemoved: Any
+  """
+  ✨ `_expr` server value variant of `rowsRemoved` (✨ Generated from Field `PurgeJob`.`rowsRemoved` of type `Any`)
+  """
+  rowsRemoved_expr: Any_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PurgeJob`.`updatedAt` of type `Timestamp`
+  """
+  updatedAt: Timestamp
+  """
+  ✨ `_expr` server value variant of `updatedAt` (✨ Generated from Field `PurgeJob`.`updatedAt` of type `Timestamp`)
+  """
+  updatedAt_expr: Timestamp_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_time` server value variant of `updatedAt` (✨ Generated from Field `PurgeJob`.`updatedAt` of type `Timestamp`)
+  """
+  updatedAt_time: Timestamp_Relative @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `updatedAt` (✨ Generated from Field `PurgeJob`.`updatedAt` of type `Timestamp`)
+  """
+  updatedAt_update: [Timestamp_Update!] @fdc_forbiddenInVariables
+}
+"""
+✨ Generated filter input type for table 'PurgeJob'. This input allows filtering objects using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
+"""
+input PurgeJob_Filter {
+  """
+  Apply multiple filter conditions using `AND` logic.
+  """
+  _and: [PurgeJob_Filter!]
+  """
+  Negate the result of the provided filter condition.
+  """
+  _not: PurgeJob_Filter
+  """
+  Apply multiple filter conditions using `OR` logic.
+  """
+  _or: [PurgeJob_Filter!]
+  """
+  ✨ Generated from Field `PurgeJob`.`id` of type `UUID!`
+  """
+  id: UUID_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`actorId` of type `String!`
+  """
+  actorId: String_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`attempts` of type `Int!`
+  """
+  attempts: Int_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`createdAt` of type `Timestamp!`
+  """
+  createdAt: Timestamp_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`failures` of type `Any`
+  """
+  failures: Any_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`key` of type `String!`
+  """
+  key: String_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`occurredAt` of type `Timestamp!`
+  """
+  occurredAt: Timestamp_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`payload` of type `Any`
+  """
+  payload: Any_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`reason` of type `String`
+  """
+  reason: String_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`recordIds` of type `Any`
+  """
+  recordIds: Any_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`recordType` of type `String!`
+  """
+  recordType: String_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`rowsRemoved` of type `Any`
+  """
+  rowsRemoved: Any_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`updatedAt` of type `Timestamp`
+  """
+  updatedAt: Timestamp_Filter
+}
+"""
+✨ Generated first-row input type for table 'PurgeJob'. This input selects the first row matching the filter criteria, ordered according to the specified conditions.
+"""
+input PurgeJob_FirstRow {
+  """
+  Order the result by the specified fields.
+  """
+  orderBy: [PurgeJob_Order!]
+  """
+  Filters rows based on the specified conditions.
+  """
+  where: PurgeJob_Filter
+}
+"""
+✨ Generated having input type for table 'PurgeJob'. This input allows you to filter groups during aggregate queries using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
+"""
+input PurgeJob_Having {
+  """
+  Apply multiple Having conditions using `AND` logic.
+  """
+  _and: [PurgeJob_Having!]
+  """
+  Whether to apply DISTINCT to the aggregate function.
+  """
+  _distinct: Boolean
+  """
+  Negate the result of the provided Having condition.
+  """
+  _not: PurgeJob_Having
+  """
+  Apply multiple Having conditions using `OR` logic.
+  """
+  _or: [PurgeJob_Having!]
+  """
+  ✨ Generated from Field `PurgeJob`.`_count` of type `Int!`
+  """
+  _count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`actorId_count` of type `Int!`
+  """
+  actorId_count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`attempts_count` of type `Int!`
+  """
+  attempts_count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`createdAt_count` of type `Int!`
+  """
+  createdAt_count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`failures_count` of type `Int!`
+  """
+  failures_count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`id_count` of type `Int!`
+  """
+  id_count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`key_count` of type `Int!`
+  """
+  key_count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`occurredAt_count` of type `Int!`
+  """
+  occurredAt_count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`payload_count` of type `Int!`
+  """
+  payload_count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`reason_count` of type `Int!`
+  """
+  reason_count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`recordIds_count` of type `Int!`
+  """
+  recordIds_count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`recordType_count` of type `Int!`
+  """
+  recordType_count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`rowsRemoved_count` of type `Int!`
+  """
+  rowsRemoved_count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`updatedAt_count` of type `Int!`
+  """
+  updatedAt_count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`attempts_sum` of type `Int`
+  """
+  attempts_sum: Int_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`attempts_avg` of type `Float`
+  """
+  attempts_avg: Float_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`attempts_min` of type `Int`
+  """
+  attempts_min: Int_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`createdAt_min` of type `Timestamp`
+  """
+  createdAt_min: Timestamp_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`failures_min` of type `Any`
+  """
+  failures_min: Any_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`occurredAt_min` of type `Timestamp`
+  """
+  occurredAt_min: Timestamp_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`payload_min` of type `Any`
+  """
+  payload_min: Any_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`recordIds_min` of type `Any`
+  """
+  recordIds_min: Any_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`rowsRemoved_min` of type `Any`
+  """
+  rowsRemoved_min: Any_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`updatedAt_min` of type `Timestamp`
+  """
+  updatedAt_min: Timestamp_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`attempts_max` of type `Int`
+  """
+  attempts_max: Int_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`createdAt_max` of type `Timestamp`
+  """
+  createdAt_max: Timestamp_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`failures_max` of type `Any`
+  """
+  failures_max: Any_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`occurredAt_max` of type `Timestamp`
+  """
+  occurredAt_max: Timestamp_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`payload_max` of type `Any`
+  """
+  payload_max: Any_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`recordIds_max` of type `Any`
+  """
+  recordIds_max: Any_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`rowsRemoved_max` of type `Any`
+  """
+  rowsRemoved_max: Any_Filter
+  """
+  ✨ Generated from Field `PurgeJob`.`updatedAt_max` of type `Timestamp`
+  """
+  updatedAt_max: Timestamp_Filter
+}
+"""
+✨ Generated key input type for table 'PurgeJob'. It represents the primary key fields used to uniquely identify a row in the table.
+"""
+input PurgeJob_Key {
+  """
+  ✨ Generated from Field `PurgeJob`.`id` of type `UUID!`
+  """
+  id: UUID
+  """
+  ✨ `_expr` server value variant of `id` (✨ Generated from Field `PurgeJob`.`id` of type `UUID!`)
+  """
+  id_expr: UUID_Expr @fdc_forbiddenInVariables
+}
+"""
+✨ Generated list filter input type for table 'PurgeJob'. This input applies filtering logic based on the count or existence of related objects that matches certain criteria.
+"""
+input PurgeJob_ListFilter {
+  """
+  The desired number of objects that match the condition (defaults to at least one).
+  """
+  count: Int_Filter = {gt:0}
+  """
+  Condition of the related objects to filter for.
+  """
+  exist: PurgeJob_Filter
+}
+"""
+✨ Generated order input type for table 'PurgeJob'. This input defines the sorting order of rows in query results based on one or more fields.
+"""
+input PurgeJob_Order {
+  """
+  ✨ Generated from Field `PurgeJob`.`id` of type `UUID!`
+  """
+  id: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`actorId` of type `String!`
+  """
+  actorId: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`attempts` of type `Int!`
+  """
+  attempts: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`createdAt` of type `Timestamp!`
+  """
+  createdAt: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`failures` of type `Any`
+  """
+  failures: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`key` of type `String!`
+  """
+  key: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`occurredAt` of type `Timestamp!`
+  """
+  occurredAt: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`payload` of type `Any`
+  """
+  payload: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`reason` of type `String`
+  """
+  reason: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`recordIds` of type `Any`
+  """
+  recordIds: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`recordType` of type `String!`
+  """
+  recordType: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`rowsRemoved` of type `Any`
+  """
+  rowsRemoved: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`updatedAt` of type `Timestamp`
+  """
+  updatedAt: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`_count` of type `Int!`
+  """
+  _count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`actorId_count` of type `Int!`
+  """
+  actorId_count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`attempts_count` of type `Int!`
+  """
+  attempts_count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`createdAt_count` of type `Int!`
+  """
+  createdAt_count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`failures_count` of type `Int!`
+  """
+  failures_count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`id_count` of type `Int!`
+  """
+  id_count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`key_count` of type `Int!`
+  """
+  key_count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`occurredAt_count` of type `Int!`
+  """
+  occurredAt_count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`payload_count` of type `Int!`
+  """
+  payload_count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`reason_count` of type `Int!`
+  """
+  reason_count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`recordIds_count` of type `Int!`
+  """
+  recordIds_count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`recordType_count` of type `Int!`
+  """
+  recordType_count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`rowsRemoved_count` of type `Int!`
+  """
+  rowsRemoved_count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`updatedAt_count` of type `Int!`
+  """
+  updatedAt_count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`attempts_sum` of type `Int`
+  """
+  attempts_sum: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`attempts_avg` of type `Float`
+  """
+  attempts_avg: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`attempts_min` of type `Int`
+  """
+  attempts_min: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`createdAt_min` of type `Timestamp`
+  """
+  createdAt_min: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`failures_min` of type `Any`
+  """
+  failures_min: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`occurredAt_min` of type `Timestamp`
+  """
+  occurredAt_min: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`payload_min` of type `Any`
+  """
+  payload_min: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`recordIds_min` of type `Any`
+  """
+  recordIds_min: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`rowsRemoved_min` of type `Any`
+  """
+  rowsRemoved_min: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`updatedAt_min` of type `Timestamp`
+  """
+  updatedAt_min: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`attempts_max` of type `Int`
+  """
+  attempts_max: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`createdAt_max` of type `Timestamp`
+  """
+  createdAt_max: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`failures_max` of type `Any`
+  """
+  failures_max: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`occurredAt_max` of type `Timestamp`
+  """
+  occurredAt_max: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`payload_max` of type `Any`
+  """
+  payload_max: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`recordIds_max` of type `Any`
+  """
+  recordIds_max: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`rowsRemoved_max` of type `Any`
+  """
+  rowsRemoved_max: OrderDirection
+  """
+  ✨ Generated from Field `PurgeJob`.`updatedAt_max` of type `Timestamp`
+  """
+  updatedAt_max: OrderDirection
+}
+"""
+✨ Generated data input type for table 'PurgeRecord'. It includes all necessary fields for creating or upserting rows into table.
+"""
+input PurgeRecord_Data {
+  """
+  ✨ Generated from Field `PurgeRecord`.`id` of type `UUID!`
+  """
+  id: UUID
+  """
+  ✨ `_expr` server value variant of `id` (✨ Generated from Field `PurgeRecord`.`id` of type `UUID!`)
+  """
+  id_expr: UUID_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PurgeRecord`.`actorId` of type `UUID`
+  """
+  actorId: UUID
+  """
+  ✨ `_expr` server value variant of `actorId` (✨ Generated from Field `PurgeRecord`.`actorId` of type `UUID`)
+  """
+  actorId_expr: UUID_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PurgeRecord`.`actor` of type `UserAccount`
+  """
+  actor: UserAccount_Key @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PurgeRecord`.`failures` of type `Any`
+  """
+  failures: Any
+  """
+  ✨ `_expr` server value variant of `failures` (✨ Generated from Field `PurgeRecord`.`failures` of type `Any`)
+  """
+  failures_expr: Any_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PurgeRecord`.`filesRemoved` of type `Int`
+  """
+  filesRemoved: Int
+  """
+  ✨ `_expr` server value variant of `filesRemoved` (✨ Generated from Field `PurgeRecord`.`filesRemoved` of type `Int`)
+  """
+  filesRemoved_expr: Int_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `filesRemoved` (✨ Generated from Field `PurgeRecord`.`filesRemoved` of type `Int`)
+  """
+  filesRemoved_update: [Int_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PurgeRecord`.`filter` of type `Any`
+  """
+  filter: Any
+  """
+  ✨ `_expr` server value variant of `filter` (✨ Generated from Field `PurgeRecord`.`filter` of type `Any`)
+  """
+  filter_expr: Any_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PurgeRecord`.`occurredAt` of type `Timestamp!`
+  """
+  occurredAt: Timestamp
+  """
+  ✨ `_expr` server value variant of `occurredAt` (✨ Generated from Field `PurgeRecord`.`occurredAt` of type `Timestamp!`)
+  """
+  occurredAt_expr: Timestamp_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_time` server value variant of `occurredAt` (✨ Generated from Field `PurgeRecord`.`occurredAt` of type `Timestamp!`)
+  """
+  occurredAt_time: Timestamp_Relative @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `occurredAt` (✨ Generated from Field `PurgeRecord`.`occurredAt` of type `Timestamp!`)
+  """
+  occurredAt_update: [Timestamp_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PurgeRecord`.`reason` of type `String`
+  """
+  reason: String
+  """
+  ✨ `_expr` server value variant of `reason` (✨ Generated from Field `PurgeRecord`.`reason` of type `String`)
+  """
+  reason_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PurgeRecord`.`recordIds` of type `Any`
+  """
+  recordIds: Any
+  """
+  ✨ `_expr` server value variant of `recordIds` (✨ Generated from Field `PurgeRecord`.`recordIds` of type `Any`)
+  """
+  recordIds_expr: Any_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PurgeRecord`.`recordType` of type `String!`
+  """
+  recordType: String
+  """
+  ✨ `_expr` server value variant of `recordType` (✨ Generated from Field `PurgeRecord`.`recordType` of type `String!`)
+  """
+  recordType_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PurgeRecord`.`rowsRemoved` of type `Any`
+  """
+  rowsRemoved: Any
+  """
+  ✨ `_expr` server value variant of `rowsRemoved` (✨ Generated from Field `PurgeRecord`.`rowsRemoved` of type `Any`)
+  """
+  rowsRemoved_expr: Any_Expr @fdc_forbiddenInVariables
+}
+"""
+✨ Generated filter input type for table 'PurgeRecord'. This input allows filtering objects using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
+"""
+input PurgeRecord_Filter {
+  """
+  Apply multiple filter conditions using `AND` logic.
+  """
+  _and: [PurgeRecord_Filter!]
+  """
+  Negate the result of the provided filter condition.
+  """
+  _not: PurgeRecord_Filter
+  """
+  Apply multiple filter conditions using `OR` logic.
+  """
+  _or: [PurgeRecord_Filter!]
+  """
+  ✨ Generated from Field `PurgeRecord`.`id` of type `UUID!`
+  """
+  id: UUID_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`actorId` of type `UUID`
+  """
+  actorId: UUID_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`actor` of type `UserAccount`
+  """
+  actor: UserAccount_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`failures` of type `Any`
+  """
+  failures: Any_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`filesRemoved` of type `Int`
+  """
+  filesRemoved: Int_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`filter` of type `Any`
+  """
+  filter: Any_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`occurredAt` of type `Timestamp!`
+  """
+  occurredAt: Timestamp_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`reason` of type `String`
+  """
+  reason: String_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`recordIds` of type `Any`
+  """
+  recordIds: Any_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`recordType` of type `String!`
+  """
+  recordType: String_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`rowsRemoved` of type `Any`
+  """
+  rowsRemoved: Any_Filter
+}
+"""
+✨ Generated first-row input type for table 'PurgeRecord'. This input selects the first row matching the filter criteria, ordered according to the specified conditions.
+"""
+input PurgeRecord_FirstRow {
+  """
+  Order the result by the specified fields.
+  """
+  orderBy: [PurgeRecord_Order!]
+  """
+  Filters rows based on the specified conditions.
+  """
+  where: PurgeRecord_Filter
+}
+"""
+✨ Generated having input type for table 'PurgeRecord'. This input allows you to filter groups during aggregate queries using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
+"""
+input PurgeRecord_Having {
+  """
+  Apply multiple Having conditions using `AND` logic.
+  """
+  _and: [PurgeRecord_Having!]
+  """
+  Whether to apply DISTINCT to the aggregate function.
+  """
+  _distinct: Boolean
+  """
+  Negate the result of the provided Having condition.
+  """
+  _not: PurgeRecord_Having
+  """
+  Apply multiple Having conditions using `OR` logic.
+  """
+  _or: [PurgeRecord_Having!]
+  """
+  ✨ Generated from Field `PurgeRecord`.`_count` of type `Int!`
+  """
+  _count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`actorId_count` of type `Int!`
+  """
+  actorId_count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`failures_count` of type `Int!`
+  """
+  failures_count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`filesRemoved_count` of type `Int!`
+  """
+  filesRemoved_count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`filter_count` of type `Int!`
+  """
+  filter_count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`id_count` of type `Int!`
+  """
+  id_count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`occurredAt_count` of type `Int!`
+  """
+  occurredAt_count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`reason_count` of type `Int!`
+  """
+  reason_count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`recordIds_count` of type `Int!`
+  """
+  recordIds_count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`recordType_count` of type `Int!`
+  """
+  recordType_count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`rowsRemoved_count` of type `Int!`
+  """
+  rowsRemoved_count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`filesRemoved_sum` of type `Int`
+  """
+  filesRemoved_sum: Int_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`filesRemoved_avg` of type `Float`
+  """
+  filesRemoved_avg: Float_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`failures_min` of type `Any`
+  """
+  failures_min: Any_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`filesRemoved_min` of type `Int`
+  """
+  filesRemoved_min: Int_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`filter_min` of type `Any`
+  """
+  filter_min: Any_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`occurredAt_min` of type `Timestamp`
+  """
+  occurredAt_min: Timestamp_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`recordIds_min` of type `Any`
+  """
+  recordIds_min: Any_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`rowsRemoved_min` of type `Any`
+  """
+  rowsRemoved_min: Any_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`failures_max` of type `Any`
+  """
+  failures_max: Any_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`filesRemoved_max` of type `Int`
+  """
+  filesRemoved_max: Int_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`filter_max` of type `Any`
+  """
+  filter_max: Any_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`occurredAt_max` of type `Timestamp`
+  """
+  occurredAt_max: Timestamp_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`recordIds_max` of type `Any`
+  """
+  recordIds_max: Any_Filter
+  """
+  ✨ Generated from Field `PurgeRecord`.`rowsRemoved_max` of type `Any`
+  """
+  rowsRemoved_max: Any_Filter
+}
+"""
+✨ Generated key input type for table 'PurgeRecord'. It represents the primary key fields used to uniquely identify a row in the table.
+"""
+input PurgeRecord_Key {
+  """
+  ✨ Generated from Field `PurgeRecord`.`id` of type `UUID!`
+  """
+  id: UUID
+  """
+  ✨ `_expr` server value variant of `id` (✨ Generated from Field `PurgeRecord`.`id` of type `UUID!`)
+  """
+  id_expr: UUID_Expr @fdc_forbiddenInVariables
+}
+"""
+✨ Generated list filter input type for table 'PurgeRecord'. This input applies filtering logic based on the count or existence of related objects that matches certain criteria.
+"""
+input PurgeRecord_ListFilter {
+  """
+  The desired number of objects that match the condition (defaults to at least one).
+  """
+  count: Int_Filter = {gt:0}
+  """
+  Condition of the related objects to filter for.
+  """
+  exist: PurgeRecord_Filter
+}
+"""
+✨ Generated order input type for table 'PurgeRecord'. This input defines the sorting order of rows in query results based on one or more fields.
+"""
+input PurgeRecord_Order {
+  """
+  ✨ Generated from Field `PurgeRecord`.`id` of type `UUID!`
+  """
+  id: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`actorId` of type `UUID`
+  """
+  actorId: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`actor` of type `UserAccount`
+  """
+  actor: UserAccount_Order
+  """
+  ✨ Generated from Field `PurgeRecord`.`failures` of type `Any`
+  """
+  failures: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`filesRemoved` of type `Int`
+  """
+  filesRemoved: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`filter` of type `Any`
+  """
+  filter: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`occurredAt` of type `Timestamp!`
+  """
+  occurredAt: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`reason` of type `String`
+  """
+  reason: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`recordIds` of type `Any`
+  """
+  recordIds: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`recordType` of type `String!`
+  """
+  recordType: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`rowsRemoved` of type `Any`
+  """
+  rowsRemoved: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`_count` of type `Int!`
+  """
+  _count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`actorId_count` of type `Int!`
+  """
+  actorId_count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`failures_count` of type `Int!`
+  """
+  failures_count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`filesRemoved_count` of type `Int!`
+  """
+  filesRemoved_count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`filter_count` of type `Int!`
+  """
+  filter_count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`id_count` of type `Int!`
+  """
+  id_count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`occurredAt_count` of type `Int!`
+  """
+  occurredAt_count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`reason_count` of type `Int!`
+  """
+  reason_count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`recordIds_count` of type `Int!`
+  """
+  recordIds_count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`recordType_count` of type `Int!`
+  """
+  recordType_count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`rowsRemoved_count` of type `Int!`
+  """
+  rowsRemoved_count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`filesRemoved_sum` of type `Int`
+  """
+  filesRemoved_sum: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`filesRemoved_avg` of type `Float`
+  """
+  filesRemoved_avg: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`failures_min` of type `Any`
+  """
+  failures_min: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`filesRemoved_min` of type `Int`
+  """
+  filesRemoved_min: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`filter_min` of type `Any`
+  """
+  filter_min: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`occurredAt_min` of type `Timestamp`
+  """
+  occurredAt_min: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`recordIds_min` of type `Any`
+  """
+  recordIds_min: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`rowsRemoved_min` of type `Any`
+  """
+  rowsRemoved_min: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`failures_max` of type `Any`
+  """
+  failures_max: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`filesRemoved_max` of type `Int`
+  """
+  filesRemoved_max: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`filter_max` of type `Any`
+  """
+  filter_max: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`occurredAt_max` of type `Timestamp`
+  """
+  occurredAt_max: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`recordIds_max` of type `Any`
+  """
+  recordIds_max: OrderDirection
+  """
+  ✨ Generated from Field `PurgeRecord`.`rowsRemoved_max` of type `Any`
+  """
+  rowsRemoved_max: OrderDirection
+}
+"""
+✨ Generated data input type for table 'PurgeSettings'. It includes all necessary fields for creating or upserting rows into table.
+"""
+input PurgeSettings_Data {
+  """
+  ✨ Generated from Field `PurgeSettings`.`id` of type `UUID!`
+  """
+  id: UUID
+  """
+  ✨ `_expr` server value variant of `id` (✨ Generated from Field `PurgeSettings`.`id` of type `UUID!`)
+  """
+  id_expr: UUID_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PurgeSettings`.`updatedById` of type `UUID`
+  """
+  updatedById: UUID
+  """
+  ✨ `_expr` server value variant of `updatedById` (✨ Generated from Field `PurgeSettings`.`updatedById` of type `UUID`)
+  """
+  updatedById_expr: UUID_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PurgeSettings`.`updatedBy` of type `UserAccount`
+  """
+  updatedBy: UserAccount_Key @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PurgeSettings`.`key` of type `String!`
+  """
+  key: String
+  """
+  ✨ `_expr` server value variant of `key` (✨ Generated from Field `PurgeSettings`.`key` of type `String!`)
+  """
+  key_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PurgeSettings`.`testingMode` of type `Boolean!`
+  """
+  testingMode: Boolean
+  """
+  ✨ `_expr` server value variant of `testingMode` (✨ Generated from Field `PurgeSettings`.`testingMode` of type `Boolean!`)
+  """
+  testingMode_expr: Boolean_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PurgeSettings`.`updatedAt` of type `Timestamp`
+  """
+  updatedAt: Timestamp
+  """
+  ✨ `_expr` server value variant of `updatedAt` (✨ Generated from Field `PurgeSettings`.`updatedAt` of type `Timestamp`)
+  """
+  updatedAt_expr: Timestamp_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_time` server value variant of `updatedAt` (✨ Generated from Field `PurgeSettings`.`updatedAt` of type `Timestamp`)
+  """
+  updatedAt_time: Timestamp_Relative @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `updatedAt` (✨ Generated from Field `PurgeSettings`.`updatedAt` of type `Timestamp`)
+  """
+  updatedAt_update: [Timestamp_Update!] @fdc_forbiddenInVariables
+}
+"""
+✨ Generated filter input type for table 'PurgeSettings'. This input allows filtering objects using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
+"""
+input PurgeSettings_Filter {
+  """
+  Apply multiple filter conditions using `AND` logic.
+  """
+  _and: [PurgeSettings_Filter!]
+  """
+  Negate the result of the provided filter condition.
+  """
+  _not: PurgeSettings_Filter
+  """
+  Apply multiple filter conditions using `OR` logic.
+  """
+  _or: [PurgeSettings_Filter!]
+  """
+  ✨ Generated from Field `PurgeSettings`.`id` of type `UUID!`
+  """
+  id: UUID_Filter
+  """
+  ✨ Generated from Field `PurgeSettings`.`updatedById` of type `UUID`
+  """
+  updatedById: UUID_Filter
+  """
+  ✨ Generated from Field `PurgeSettings`.`updatedBy` of type `UserAccount`
+  """
+  updatedBy: UserAccount_Filter
+  """
+  ✨ Generated from Field `PurgeSettings`.`key` of type `String!`
+  """
+  key: String_Filter
+  """
+  ✨ Generated from Field `PurgeSettings`.`testingMode` of type `Boolean!`
+  """
+  testingMode: Boolean_Filter
+  """
+  ✨ Generated from Field `PurgeSettings`.`updatedAt` of type `Timestamp`
+  """
+  updatedAt: Timestamp_Filter
+}
+"""
+✨ Generated first-row input type for table 'PurgeSettings'. This input selects the first row matching the filter criteria, ordered according to the specified conditions.
+"""
+input PurgeSettings_FirstRow {
+  """
+  Order the result by the specified fields.
+  """
+  orderBy: [PurgeSettings_Order!]
+  """
+  Filters rows based on the specified conditions.
+  """
+  where: PurgeSettings_Filter
+}
+"""
+✨ Generated having input type for table 'PurgeSettings'. This input allows you to filter groups during aggregate queries using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
+"""
+input PurgeSettings_Having {
+  """
+  Apply multiple Having conditions using `AND` logic.
+  """
+  _and: [PurgeSettings_Having!]
+  """
+  Whether to apply DISTINCT to the aggregate function.
+  """
+  _distinct: Boolean
+  """
+  Negate the result of the provided Having condition.
+  """
+  _not: PurgeSettings_Having
+  """
+  Apply multiple Having conditions using `OR` logic.
+  """
+  _or: [PurgeSettings_Having!]
+  """
+  ✨ Generated from Field `PurgeSettings`.`_count` of type `Int!`
+  """
+  _count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeSettings`.`id_count` of type `Int!`
+  """
+  id_count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeSettings`.`key_count` of type `Int!`
+  """
+  key_count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeSettings`.`testingMode_count` of type `Int!`
+  """
+  testingMode_count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeSettings`.`updatedAt_count` of type `Int!`
+  """
+  updatedAt_count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeSettings`.`updatedById_count` of type `Int!`
+  """
+  updatedById_count: Int_Filter
+  """
+  ✨ Generated from Field `PurgeSettings`.`updatedAt_min` of type `Timestamp`
+  """
+  updatedAt_min: Timestamp_Filter
+  """
+  ✨ Generated from Field `PurgeSettings`.`updatedAt_max` of type `Timestamp`
+  """
+  updatedAt_max: Timestamp_Filter
+}
+"""
+✨ Generated key input type for table 'PurgeSettings'. It represents the primary key fields used to uniquely identify a row in the table.
+"""
+input PurgeSettings_Key {
+  """
+  ✨ Generated from Field `PurgeSettings`.`id` of type `UUID!`
+  """
+  id: UUID
+  """
+  ✨ `_expr` server value variant of `id` (✨ Generated from Field `PurgeSettings`.`id` of type `UUID!`)
+  """
+  id_expr: UUID_Expr @fdc_forbiddenInVariables
+}
+"""
+✨ Generated list filter input type for table 'PurgeSettings'. This input applies filtering logic based on the count or existence of related objects that matches certain criteria.
+"""
+input PurgeSettings_ListFilter {
+  """
+  The desired number of objects that match the condition (defaults to at least one).
+  """
+  count: Int_Filter = {gt:0}
+  """
+  Condition of the related objects to filter for.
+  """
+  exist: PurgeSettings_Filter
+}
+"""
+✨ Generated order input type for table 'PurgeSettings'. This input defines the sorting order of rows in query results based on one or more fields.
+"""
+input PurgeSettings_Order {
+  """
+  ✨ Generated from Field `PurgeSettings`.`id` of type `UUID!`
+  """
+  id: OrderDirection
+  """
+  ✨ Generated from Field `PurgeSettings`.`updatedById` of type `UUID`
+  """
+  updatedById: OrderDirection
+  """
+  ✨ Generated from Field `PurgeSettings`.`updatedBy` of type `UserAccount`
+  """
+  updatedBy: UserAccount_Order
+  """
+  ✨ Generated from Field `PurgeSettings`.`key` of type `String!`
+  """
+  key: OrderDirection
+  """
+  ✨ Generated from Field `PurgeSettings`.`testingMode` of type `Boolean!`
+  """
+  testingMode: OrderDirection
+  """
+  ✨ Generated from Field `PurgeSettings`.`updatedAt` of type `Timestamp`
+  """
+  updatedAt: OrderDirection
+  """
+  ✨ Generated from Field `PurgeSettings`.`_count` of type `Int!`
+  """
+  _count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeSettings`.`id_count` of type `Int!`
+  """
+  id_count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeSettings`.`key_count` of type `Int!`
+  """
+  key_count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeSettings`.`testingMode_count` of type `Int!`
+  """
+  testingMode_count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeSettings`.`updatedAt_count` of type `Int!`
+  """
+  updatedAt_count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeSettings`.`updatedById_count` of type `Int!`
+  """
+  updatedById_count: OrderDirection
+  """
+  ✨ Generated from Field `PurgeSettings`.`updatedAt_min` of type `Timestamp`
+  """
+  updatedAt_min: OrderDirection
+  """
+  ✨ Generated from Field `PurgeSettings`.`updatedAt_max` of type `Timestamp`
+  """
+  updatedAt_max: OrderDirection
+}
+"""
 ✨ Generated data input type for table 'ReceiptImportBatch'. It includes all necessary fields for creating or upserting rows into table.
 """
 input ReceiptImportBatch_Data {
@@ -20945,6 +22336,257 @@ input ResortSpend_Order {
   refunds_max: OrderDirection
   """
   ✨ Generated from Field `ResortSpend`.`version_max` of type `Int`
+  """
+  version_max: OrderDirection
+}
+"""
+✨ Generated data input type for table 'RoleAccessVersion'. It includes all necessary fields for creating or upserting rows into table.
+"""
+input RoleAccessVersion_Data {
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`id` of type `UUID!`
+  """
+  id: UUID
+  """
+  ✨ `_expr` server value variant of `id` (✨ Generated from Field `RoleAccessVersion`.`id` of type `UUID!`)
+  """
+  id_expr: UUID_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`key` of type `String!`
+  """
+  key: String
+  """
+  ✨ `_expr` server value variant of `key` (✨ Generated from Field `RoleAccessVersion`.`key` of type `String!`)
+  """
+  key_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`updatedAt` of type `Timestamp`
+  """
+  updatedAt: Timestamp
+  """
+  ✨ `_expr` server value variant of `updatedAt` (✨ Generated from Field `RoleAccessVersion`.`updatedAt` of type `Timestamp`)
+  """
+  updatedAt_expr: Timestamp_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_time` server value variant of `updatedAt` (✨ Generated from Field `RoleAccessVersion`.`updatedAt` of type `Timestamp`)
+  """
+  updatedAt_time: Timestamp_Relative @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `updatedAt` (✨ Generated from Field `RoleAccessVersion`.`updatedAt` of type `Timestamp`)
+  """
+  updatedAt_update: [Timestamp_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`version` of type `Int!`
+  """
+  version: Int
+  """
+  ✨ `_expr` server value variant of `version` (✨ Generated from Field `RoleAccessVersion`.`version` of type `Int!`)
+  """
+  version_expr: Int_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `version` (✨ Generated from Field `RoleAccessVersion`.`version` of type `Int!`)
+  """
+  version_update: [Int_Update!] @fdc_forbiddenInVariables
+}
+"""
+✨ Generated filter input type for table 'RoleAccessVersion'. This input allows filtering objects using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
+"""
+input RoleAccessVersion_Filter {
+  """
+  Apply multiple filter conditions using `AND` logic.
+  """
+  _and: [RoleAccessVersion_Filter!]
+  """
+  Negate the result of the provided filter condition.
+  """
+  _not: RoleAccessVersion_Filter
+  """
+  Apply multiple filter conditions using `OR` logic.
+  """
+  _or: [RoleAccessVersion_Filter!]
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`id` of type `UUID!`
+  """
+  id: UUID_Filter
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`key` of type `String!`
+  """
+  key: String_Filter
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`updatedAt` of type `Timestamp`
+  """
+  updatedAt: Timestamp_Filter
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`version` of type `Int!`
+  """
+  version: Int_Filter
+}
+"""
+✨ Generated first-row input type for table 'RoleAccessVersion'. This input selects the first row matching the filter criteria, ordered according to the specified conditions.
+"""
+input RoleAccessVersion_FirstRow {
+  """
+  Order the result by the specified fields.
+  """
+  orderBy: [RoleAccessVersion_Order!]
+  """
+  Filters rows based on the specified conditions.
+  """
+  where: RoleAccessVersion_Filter
+}
+"""
+✨ Generated having input type for table 'RoleAccessVersion'. This input allows you to filter groups during aggregate queries using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
+"""
+input RoleAccessVersion_Having {
+  """
+  Apply multiple Having conditions using `AND` logic.
+  """
+  _and: [RoleAccessVersion_Having!]
+  """
+  Whether to apply DISTINCT to the aggregate function.
+  """
+  _distinct: Boolean
+  """
+  Negate the result of the provided Having condition.
+  """
+  _not: RoleAccessVersion_Having
+  """
+  Apply multiple Having conditions using `OR` logic.
+  """
+  _or: [RoleAccessVersion_Having!]
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`_count` of type `Int!`
+  """
+  _count: Int_Filter
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`id_count` of type `Int!`
+  """
+  id_count: Int_Filter
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`key_count` of type `Int!`
+  """
+  key_count: Int_Filter
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`updatedAt_count` of type `Int!`
+  """
+  updatedAt_count: Int_Filter
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`version_count` of type `Int!`
+  """
+  version_count: Int_Filter
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`version_sum` of type `Int`
+  """
+  version_sum: Int_Filter
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`version_avg` of type `Float`
+  """
+  version_avg: Float_Filter
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`updatedAt_min` of type `Timestamp`
+  """
+  updatedAt_min: Timestamp_Filter
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`version_min` of type `Int`
+  """
+  version_min: Int_Filter
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`updatedAt_max` of type `Timestamp`
+  """
+  updatedAt_max: Timestamp_Filter
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`version_max` of type `Int`
+  """
+  version_max: Int_Filter
+}
+"""
+✨ Generated key input type for table 'RoleAccessVersion'. It represents the primary key fields used to uniquely identify a row in the table.
+"""
+input RoleAccessVersion_Key {
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`id` of type `UUID!`
+  """
+  id: UUID
+  """
+  ✨ `_expr` server value variant of `id` (✨ Generated from Field `RoleAccessVersion`.`id` of type `UUID!`)
+  """
+  id_expr: UUID_Expr @fdc_forbiddenInVariables
+}
+"""
+✨ Generated list filter input type for table 'RoleAccessVersion'. This input applies filtering logic based on the count or existence of related objects that matches certain criteria.
+"""
+input RoleAccessVersion_ListFilter {
+  """
+  The desired number of objects that match the condition (defaults to at least one).
+  """
+  count: Int_Filter = {gt:0}
+  """
+  Condition of the related objects to filter for.
+  """
+  exist: RoleAccessVersion_Filter
+}
+"""
+✨ Generated order input type for table 'RoleAccessVersion'. This input defines the sorting order of rows in query results based on one or more fields.
+"""
+input RoleAccessVersion_Order {
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`id` of type `UUID!`
+  """
+  id: OrderDirection
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`key` of type `String!`
+  """
+  key: OrderDirection
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`updatedAt` of type `Timestamp`
+  """
+  updatedAt: OrderDirection
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`version` of type `Int!`
+  """
+  version: OrderDirection
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`_count` of type `Int!`
+  """
+  _count: OrderDirection
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`id_count` of type `Int!`
+  """
+  id_count: OrderDirection
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`key_count` of type `Int!`
+  """
+  key_count: OrderDirection
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`updatedAt_count` of type `Int!`
+  """
+  updatedAt_count: OrderDirection
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`version_count` of type `Int!`
+  """
+  version_count: OrderDirection
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`version_sum` of type `Int`
+  """
+  version_sum: OrderDirection
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`version_avg` of type `Float`
+  """
+  version_avg: OrderDirection
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`updatedAt_min` of type `Timestamp`
+  """
+  updatedAt_min: OrderDirection
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`version_min` of type `Int`
+  """
+  version_min: OrderDirection
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`updatedAt_max` of type `Timestamp`
+  """
+  updatedAt_max: OrderDirection
+  """
+  ✨ Generated from Field `RoleAccessVersion`.`version_max` of type `Int`
   """
   version_max: OrderDirection
 }
@@ -23934,6 +25576,321 @@ input StayPointsWaiver_Order {
   tranche_max: OrderDirection
 }
 """
+✨ Generated data input type for table 'SystemRoleAccess'. It includes all necessary fields for creating or upserting rows into table.
+"""
+input SystemRoleAccess_Data {
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`id` of type `UUID!`
+  """
+  id: UUID
+  """
+  ✨ `_expr` server value variant of `id` (✨ Generated from Field `SystemRoleAccess`.`id` of type `UUID!`)
+  """
+  id_expr: UUID_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`grants` of type `Any`
+  """
+  grants: Any
+  """
+  ✨ `_expr` server value variant of `grants` (✨ Generated from Field `SystemRoleAccess`.`grants` of type `Any`)
+  """
+  grants_expr: Any_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`role` of type `String!`
+  """
+  role: String
+  """
+  ✨ `_expr` server value variant of `role` (✨ Generated from Field `SystemRoleAccess`.`role` of type `String!`)
+  """
+  role_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`updatedAt` of type `Timestamp!`
+  """
+  updatedAt: Timestamp
+  """
+  ✨ `_expr` server value variant of `updatedAt` (✨ Generated from Field `SystemRoleAccess`.`updatedAt` of type `Timestamp!`)
+  """
+  updatedAt_expr: Timestamp_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_time` server value variant of `updatedAt` (✨ Generated from Field `SystemRoleAccess`.`updatedAt` of type `Timestamp!`)
+  """
+  updatedAt_time: Timestamp_Relative @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `updatedAt` (✨ Generated from Field `SystemRoleAccess`.`updatedAt` of type `Timestamp!`)
+  """
+  updatedAt_update: [Timestamp_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`updatedById` of type `String`
+  """
+  updatedById: String
+  """
+  ✨ `_expr` server value variant of `updatedById` (✨ Generated from Field `SystemRoleAccess`.`updatedById` of type `String`)
+  """
+  updatedById_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`version` of type `Int!`
+  """
+  version: Int
+  """
+  ✨ `_expr` server value variant of `version` (✨ Generated from Field `SystemRoleAccess`.`version` of type `Int!`)
+  """
+  version_expr: Int_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `version` (✨ Generated from Field `SystemRoleAccess`.`version` of type `Int!`)
+  """
+  version_update: [Int_Update!] @fdc_forbiddenInVariables
+}
+"""
+✨ Generated filter input type for table 'SystemRoleAccess'. This input allows filtering objects using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
+"""
+input SystemRoleAccess_Filter {
+  """
+  Apply multiple filter conditions using `AND` logic.
+  """
+  _and: [SystemRoleAccess_Filter!]
+  """
+  Negate the result of the provided filter condition.
+  """
+  _not: SystemRoleAccess_Filter
+  """
+  Apply multiple filter conditions using `OR` logic.
+  """
+  _or: [SystemRoleAccess_Filter!]
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`id` of type `UUID!`
+  """
+  id: UUID_Filter
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`grants` of type `Any`
+  """
+  grants: Any_Filter
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`role` of type `String!`
+  """
+  role: String_Filter
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`updatedAt` of type `Timestamp!`
+  """
+  updatedAt: Timestamp_Filter
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`updatedById` of type `String`
+  """
+  updatedById: String_Filter
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`version` of type `Int!`
+  """
+  version: Int_Filter
+}
+"""
+✨ Generated first-row input type for table 'SystemRoleAccess'. This input selects the first row matching the filter criteria, ordered according to the specified conditions.
+"""
+input SystemRoleAccess_FirstRow {
+  """
+  Order the result by the specified fields.
+  """
+  orderBy: [SystemRoleAccess_Order!]
+  """
+  Filters rows based on the specified conditions.
+  """
+  where: SystemRoleAccess_Filter
+}
+"""
+✨ Generated having input type for table 'SystemRoleAccess'. This input allows you to filter groups during aggregate queries using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
+"""
+input SystemRoleAccess_Having {
+  """
+  Apply multiple Having conditions using `AND` logic.
+  """
+  _and: [SystemRoleAccess_Having!]
+  """
+  Whether to apply DISTINCT to the aggregate function.
+  """
+  _distinct: Boolean
+  """
+  Negate the result of the provided Having condition.
+  """
+  _not: SystemRoleAccess_Having
+  """
+  Apply multiple Having conditions using `OR` logic.
+  """
+  _or: [SystemRoleAccess_Having!]
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`_count` of type `Int!`
+  """
+  _count: Int_Filter
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`grants_count` of type `Int!`
+  """
+  grants_count: Int_Filter
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`id_count` of type `Int!`
+  """
+  id_count: Int_Filter
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`role_count` of type `Int!`
+  """
+  role_count: Int_Filter
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`updatedAt_count` of type `Int!`
+  """
+  updatedAt_count: Int_Filter
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`updatedById_count` of type `Int!`
+  """
+  updatedById_count: Int_Filter
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`version_count` of type `Int!`
+  """
+  version_count: Int_Filter
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`version_sum` of type `Int`
+  """
+  version_sum: Int_Filter
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`version_avg` of type `Float`
+  """
+  version_avg: Float_Filter
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`grants_min` of type `Any`
+  """
+  grants_min: Any_Filter
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`updatedAt_min` of type `Timestamp`
+  """
+  updatedAt_min: Timestamp_Filter
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`version_min` of type `Int`
+  """
+  version_min: Int_Filter
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`grants_max` of type `Any`
+  """
+  grants_max: Any_Filter
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`updatedAt_max` of type `Timestamp`
+  """
+  updatedAt_max: Timestamp_Filter
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`version_max` of type `Int`
+  """
+  version_max: Int_Filter
+}
+"""
+✨ Generated key input type for table 'SystemRoleAccess'. It represents the primary key fields used to uniquely identify a row in the table.
+"""
+input SystemRoleAccess_Key {
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`id` of type `UUID!`
+  """
+  id: UUID
+  """
+  ✨ `_expr` server value variant of `id` (✨ Generated from Field `SystemRoleAccess`.`id` of type `UUID!`)
+  """
+  id_expr: UUID_Expr @fdc_forbiddenInVariables
+}
+"""
+✨ Generated list filter input type for table 'SystemRoleAccess'. This input applies filtering logic based on the count or existence of related objects that matches certain criteria.
+"""
+input SystemRoleAccess_ListFilter {
+  """
+  The desired number of objects that match the condition (defaults to at least one).
+  """
+  count: Int_Filter = {gt:0}
+  """
+  Condition of the related objects to filter for.
+  """
+  exist: SystemRoleAccess_Filter
+}
+"""
+✨ Generated order input type for table 'SystemRoleAccess'. This input defines the sorting order of rows in query results based on one or more fields.
+"""
+input SystemRoleAccess_Order {
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`id` of type `UUID!`
+  """
+  id: OrderDirection
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`grants` of type `Any`
+  """
+  grants: OrderDirection
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`role` of type `String!`
+  """
+  role: OrderDirection
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`updatedAt` of type `Timestamp!`
+  """
+  updatedAt: OrderDirection
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`updatedById` of type `String`
+  """
+  updatedById: OrderDirection
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`version` of type `Int!`
+  """
+  version: OrderDirection
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`_count` of type `Int!`
+  """
+  _count: OrderDirection
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`grants_count` of type `Int!`
+  """
+  grants_count: OrderDirection
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`id_count` of type `Int!`
+  """
+  id_count: OrderDirection
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`role_count` of type `Int!`
+  """
+  role_count: OrderDirection
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`updatedAt_count` of type `Int!`
+  """
+  updatedAt_count: OrderDirection
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`updatedById_count` of type `Int!`
+  """
+  updatedById_count: OrderDirection
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`version_count` of type `Int!`
+  """
+  version_count: OrderDirection
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`version_sum` of type `Int`
+  """
+  version_sum: OrderDirection
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`version_avg` of type `Float`
+  """
+  version_avg: OrderDirection
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`grants_min` of type `Any`
+  """
+  grants_min: OrderDirection
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`updatedAt_min` of type `Timestamp`
+  """
+  updatedAt_min: OrderDirection
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`version_min` of type `Int`
+  """
+  version_min: OrderDirection
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`grants_max` of type `Any`
+  """
+  grants_max: OrderDirection
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`updatedAt_max` of type `Timestamp`
+  """
+  updatedAt_max: OrderDirection
+  """
+  ✨ Generated from Field `SystemRoleAccess`.`version_max` of type `Int`
+  """
+  version_max: OrderDirection
+}
+"""
 ✨ Generated data input type for table 'TierLevel'. It includes all necessary fields for creating or upserting rows into table.
 """
 input TierLevel_Data {
@@ -25156,6 +27113,14 @@ input UserAccount_Data {
   """
   paymentAdjustments_on_actor: [PaymentAdjustment_Data!]
   """
+  ✨ Generated from Field `UserAccount`.`purgeRecords_on_actor` of type `[PurgeRecord!]!`
+  """
+  purgeRecords_on_actor: [PurgeRecord_Data!]
+  """
+  ✨ Generated from Field `UserAccount`.`purgeSettingss_on_updatedBy` of type `[PurgeSettings!]!`
+  """
+  purgeSettingss_on_updatedBy: [PurgeSettings_Data!]
+  """
   ✨ Generated from Field `UserAccount`.`receiptImportBatches_on_createdBy` of type `[ReceiptImportBatch!]!`
   """
   receiptImportBatches_on_createdBy: [ReceiptImportBatch_Data!]
@@ -25360,6 +27325,14 @@ input UserAccount_Filter {
   ✨ Generated from Field `UserAccount`.`paymentAdjustments_on_actor` of type `[PaymentAdjustment!]!`
   """
   paymentAdjustments_on_actor: PaymentAdjustment_ListFilter
+  """
+  ✨ Generated from Field `UserAccount`.`purgeRecords_on_actor` of type `[PurgeRecord!]!`
+  """
+  purgeRecords_on_actor: PurgeRecord_ListFilter
+  """
+  ✨ Generated from Field `UserAccount`.`purgeSettingss_on_updatedBy` of type `[PurgeSettings!]!`
+  """
+  purgeSettingss_on_updatedBy: PurgeSettings_ListFilter
   """
   ✨ Generated from Field `UserAccount`.`receiptImportBatches_on_createdBy` of type `[ReceiptImportBatch!]!`
   """

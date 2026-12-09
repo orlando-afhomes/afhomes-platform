@@ -19,6 +19,8 @@ export type ClosedMonth = {
   allowanceReviewCentavos: { baCentavos: number; paCentavos: number; pbCentavos: number } | null;
   allowanceReviewCount: number;
   calculationPolicy: "approved-receipt-date-v1";
+  /** True once a Testing-mode delete touched this closed month; the frozen totals no longer match the data. */
+  changedAfterClose?: boolean;
 };
 
 /** Month totals frozen when a month closes (doc 08 §11.5, doc 13). The same figures the live reports use. */

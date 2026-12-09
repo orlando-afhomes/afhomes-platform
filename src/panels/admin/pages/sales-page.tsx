@@ -27,6 +27,7 @@ import { Button } from "@/shared/ui/button";
 import { formatDate } from "@/shared/lib/format-date";
 import { AdminStatCard, AdminStatGrid } from "@/shared/components/admin";
 import { saleExpiryReminderText } from "@/modules/sales/accreditation-standing";
+import { PurgeBulkButton, PurgeRecordButton } from "../components/purge-record-button";
 
 function VipCommissionCorrectionDialog({ sale, canApprove, onClose }: { sale: SaleView; canApprove: boolean; onClose: () => void }) {
   const members = useMembers();
@@ -73,6 +74,8 @@ const STATUS_OPTIONS = [
   { value: "cancelled", label: "Cancelled" },
   { value: "rejected", label: "Rejected" },
   { value: "defaulted", label: "Stopped Paying" },
+  { value: "upgraded", label: "Upgraded" },
+  { value: "downgraded", label: "Downgraded" },
 ];
 
 /** Pending sales show "Awaiting approval" until an approver approves them. */
@@ -107,6 +110,7 @@ export function SalesTab() {
   const [from, setFrom] = useState(monthStart);
   const [to, setTo] = useState(manilaToday());
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [page, setPage] = useState(1);
   const term = useDeferredValue(search.trim());
   // Without a member record the person sees everything the server lets them see; otherwise one scope at a time.
@@ -148,11 +152,15 @@ export function SalesTab() {
         <StandardDateField label="Period from" value={from} onChange={setFrom} className="tw:md:min-w-0 tw:md:flex-1" />
         <StandardDateField label="Period to" value={to} onChange={setTo} className="tw:md:min-w-0 tw:md:flex-1" />
       </FilterBar>
+      <div className="tw:flex tw:justify-end">
+        <PurgeBulkButton type="sale" ids={[...selected]} onDone={() => setSelected(new Set())} />
+      </div>
       <QueryState isLoading={sales.isLoading} error={sales.error}>
         <DataTable
           data={rows}
           columns={columns}
           getRowId={(row) => row.id}
+          selection={{ selected, onChange: setSelected }}
           emptyText="No sales match."
           caption="Sales"
           loading={sales.isPlaceholderData}
@@ -187,7 +195,12 @@ export function SalesTab() {
           },
           ...((detail.expiryReminders ?? []).length > 0 ? [{ title: "Reminders", rows: (detail.expiryReminders ?? []).map((reminder) => ({ label: reminder.role === "seller" ? "Seller" : "Referrer", value: saleExpiryReminderText(reminder) })) }] : []),
         ] : []}
-        footer={detail && !referredView ? <Button className="tw:min-h-11 tw:sm:min-h-8" variant="indigo" onClick={() => router.push(contractHref(detail.contractId))}>Open Contract</Button> : undefined}
+        footer={detail ? (
+          <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2">
+            {!referredView ? <Button className="tw:min-h-11 tw:sm:min-h-8" variant="indigo" onClick={() => router.push(contractHref(detail.contractId))}>Open Contract</Button> : <span />}
+            <PurgeRecordButton type="sale" recordId={detail.id} onDone={() => setDetailId(null)} />
+          </div>
+        ) : undefined}
       />
     </>
   );

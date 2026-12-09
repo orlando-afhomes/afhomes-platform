@@ -10,7 +10,6 @@ import {
   useAccounts,
   useAssignAccountRole,
   useDepartments,
-  useEffectiveModuleIds,
   useRevokeAccountRole,
   useRequestPasswordReset,
   useDeleteStaff,
@@ -22,6 +21,7 @@ import {
   useUpdateAccountStatus,
   useUpdateLinkedAccountStatus,
 } from "@/data/queries";
+import { useAccessSnapshot } from "@/data/access-snapshot";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { RoleBadge } from "@/shared/components/business/role-badge";
 import { DataTable, type ColumnDef, type DataTableColumnMeta } from "@/shared/components/modern/data-table";
@@ -48,6 +48,7 @@ import {
   type AccessSort,
 } from "./staff-access-rows";
 import { LINKED_ACCOUNT_ACTION_LABELS, confirmLinkedAccountStatus, linkedAccountActions } from "./staff-account-actions";
+import { PurgeBulkButton } from "../components/purge-record-button";
 
 const StaffDialogs = dynamic(() => import("./staff-dialogs").then((mod) => mod.StaffDialogs), {
   loading: () => null,
@@ -82,8 +83,12 @@ export function StaffPage({
   onAddingChange,
 }: { embedded?: boolean; adding?: boolean; onAddingChange?: (adding: boolean) => void } = {}) {
   const { identity } = useDevIdentity();
-  const granted = useEffectiveModuleIds();
-  const canManageAccounts = granted.has("accounts");
+  const access = useAccessSnapshot();
+  const canManageAccounts = access.can("accounts", "view");
+  const canEditStaff = access.can("staff", "edit");
+  const canDeleteStaff = access.can("staff", "delete");
+  const canEditAccount = access.can("accounts", "edit");
+  const canDeleteAccount = access.can("accounts", "delete");
   const departmentsQuery = useDepartments();
   // Role names for display and filtering; Staff holders see them without Roles management.
   const rolesQuery = useRoleOptions();
@@ -131,6 +136,7 @@ export function StaffPage({
   // A stale employee from an earlier edit must not leak into the add form.
   if (adding && editStaffId !== null) setEditStaffId(null);
   const [profileStaffId, setProfileStaffId] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [accountMode, setAccountMode] = useState<AccountDialogMode>(null);
   const [accountId, setAccountId] = useState<string | null>(null);
 
@@ -239,13 +245,13 @@ export function StaffPage({
         menu = (
           <RowActionsMenu
             itemName={member.displayName}
-            onEdit={() => {
+            onEdit={canEditStaff ? () => {
               setEditStaffId(member.id);
               setEditDialog(true);
-            }}
+            } : undefined}
             extraItems={items}
-            onDelete={staffPolicy?.canDelete ? () => deleteStaff.mutateAsync(member.id) : undefined}
-            deleteDisabledReason={staffPolicy?.canDelete ? null : staffPolicy?.deleteRestriction}
+            onDelete={canDeleteStaff && staffPolicy?.canDelete ? () => deleteStaff.mutateAsync(member.id) : undefined}
+            deleteDisabledReason={canDeleteStaff && staffPolicy?.canDelete ? null : staffPolicy?.deleteRestriction}
             deleteDescription="This removes the employee and their account from the system. Past records keep their name."
           />
         );
@@ -253,10 +259,10 @@ export function StaffPage({
         menu = (
           <RowActionsMenu
             itemName={row.account.displayName}
-            onEdit={policy.canEdit ? () => openAccount("edit", row.account.id) : undefined}
+            onEdit={canEditAccount && policy.canEdit ? () => openAccount("edit", row.account.id) : undefined}
             extraItems={[...activateItems, ...accountItems(row.account)]}
-            onDelete={policy.canDelete ? () => deleteAccount.mutateAsync(row.account.id) : undefined}
-            deleteDisabledReason={policy.canDelete ? null : policy.deleteRestriction}
+            onDelete={canDeleteAccount && policy.canDelete ? () => deleteAccount.mutateAsync(row.account.id) : undefined}
+            deleteDisabledReason={canDeleteAccount && policy.canDelete ? null : policy.deleteRestriction}
             deleteDescription="This removes the account from the system. Past records keep its name."
           />
         );
@@ -339,7 +345,7 @@ export function StaffPage({
     );
     return cols;
     // openAccount and the state setters are stable enough: they only call setState.
-  }, [accountPolicies, roles, departments, staffPolicies, identity.staffId, confirmRun, setAccountStatus, requestPasswordReset, setLinkedStatus, deleteStaff, deleteAccount]);
+  }, [accountPolicies, roles, departments, staffPolicies, identity.staffId, confirmRun, setAccountStatus, requestPasswordReset, setLinkedStatus, deleteStaff, deleteAccount, canEditStaff, canDeleteStaff, canEditAccount, canDeleteAccount]);
 
   const filtered = useMemo(
     () =>
@@ -451,12 +457,16 @@ export function StaffPage({
             {sortLabel}
           </Button>
         </FilterBar>
+      <div className="tw:flex tw:justify-end">
+        <PurgeBulkButton type="staff" ids={[...selected]} onDone={() => setSelected(new Set())} />
+      </div>
       <QueryState isLoading={loading} error={listError} onRetry={retryLists}>
       <DataTable<AccessRow>
         caption="Staff and Access"
         data={filtered}
         columns={columns}
         getRowId={(row) => row.id}
+        selection={{ selected, onChange: setSelected, selectable: (row) => row.kind === "employee" }}
         emptyText={chip === "pending" && canManageAccounts ? "No pending accounts." : "No staff or accounts found."}
         onRowOpen={(row) => (row.kind === "employee" ? setProfileStaffId(row.staff.id) : openAccount("view", row.account.id))}
         getRowLabel={(row) => `Open ${row.kind === "employee" ? row.staff.displayName : row.account.displayName}`}

@@ -157,9 +157,11 @@ function uplineLeaders(
   return leaders;
 }
 
-/** Net verified collections on one sale's payments counted inside the month (existing periodCollections builder). */
+/** Net verified collections on one sale's payments counted inside the month (existing periodCollections builder).
+ *  The carried credit of a replacement sale is not new money collected in the month, so it never counts again
+ *  for leader allowances; it still counts toward the replacement sale's own Closed Deal thresholds. */
 function monthCollections(payments: readonly Payment[], from: string, to: string): number {
-  return periodCollections(payments, from, to).net;
+  return periodCollections(payments.filter((payment) => payment.purpose !== "credit_transfer"), from, to).net;
 }
 
 export function assembleAllowanceInputs(data: AllowanceAssemblyData, month: string): AllowanceAssembly {

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { CircleCheck, CircleOff, Pencil, Plus, ShieldCheck } from "lucide-react";
 import { useApproveProduct, useDeleteProduct, useOperation, useProductDeleteBlockers, useUpdateProduct, useVipProducts } from "@/data/business-queries";
+import { useAccessSnapshot } from "@/data/access-snapshot";
 import type { VipProduct } from "@/modules/vip/types";
 import { AreaPage } from "@/shared/components/admin";
 import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table";
@@ -35,14 +36,15 @@ const HistoryImportPanel = dynamic(() => import("./history-import-page").then((m
 const ExperiencesPanel = dynamic(() => import("./experiences-page").then((module) => module.ExperiencesPanel), { loading: SettingsPanelLoading });
 const VerifyLimitPanel = dynamic(() => import("./verify-limit-panel").then((module) => module.VerifyLimitPanel), { loading: SettingsPanelLoading });
 const IgpProjectsTab = dynamic(() => import("./igp-projects-page").then((module) => module.IgpProjectsTab), { loading: SettingsPanelLoading });
+const DataCleanupPanel = dynamic(() => import("./data-cleanup-panel").then((module) => module.DataCleanupPanel), { loading: SettingsPanelLoading });
 
-/** Header button per tab: the label and the operation that allows it. */
-const ADD_BUTTONS: Partial<Record<string, { label: string; operation: "vip-products.manage" | "igp.manage" | "experiences.manage" }>> = {
-  products: { label: "New product", operation: "vip-products.manage" },
-  schemes: { label: "New payment plan", operation: "vip-products.manage" },
-  "tier-codes": { label: "Add card level", operation: "vip-products.manage" },
-  "igp-projects": { label: "Add project", operation: "igp.manage" },
-  experiences: { label: "New experience", operation: "experiences.manage" },
+/** Header button per tab; visibility comes from the module's Create box. */
+const ADD_BUTTONS: Partial<Record<string, string>> = {
+  products: "New product",
+  schemes: "New payment plan",
+  "tier-codes": "Add card level",
+  "igp-projects": "Add project",
+  experiences: "New experience",
 };
 
 /**
@@ -52,12 +54,16 @@ const ADD_BUTTONS: Partial<Record<string, { label: string; operation: "vip-produ
  */
 export function VipProductsAreaPage() {
   const access = useAdminAreaTabAccess("vip-products");
-  const operations = {
-    "vip-products.manage": useOperation("vip-products.manage"),
-    "igp.manage": useOperation("igp.manage"),
-    "experiences.manage": useOperation("experiences.manage"),
+  const snapshot = useAccessSnapshot();
+  const igpManage = useOperation("igp.manage");
+  const canCreate: Record<string, boolean> = {
+    products: snapshot.can("vip-products", "create"),
+    schemes: snapshot.can("vip-products", "create"),
+    "tier-codes": snapshot.can("vip-products", "create"),
+    "igp-projects": snapshot.can("sales", "create") && igpManage,
+    experiences: snapshot.can("experiences", "create"),
   };
-  const canManageLists = useOperation("settings.lists.manage");
+  const canManageLists = useOperation("settings.lists.manage") && snapshot.can("departments", "create");
   const [creating, setCreating] = useState<string | null>(null);
   const [list, setList] = useState<ListTabId>("program-category");
   const [addingListItem, setAddingListItem] = useState(false);
@@ -73,11 +79,11 @@ export function VipProductsAreaPage() {
         if (tab === "lists" && canManageLists) {
           return <Button type="button" className="tw:min-h-11 tw:sm:min-h-8" onClick={() => setAddingListItem(true)}><Plus aria-hidden="true" /> Add {singular}</Button>;
         }
-        const button = ADD_BUTTONS[tab];
-        if (!button || !operations[button.operation]) return null;
+        const label = ADD_BUTTONS[tab];
+        if (!label || !canCreate[tab]) return null;
         return (
           <Button type="button" className="tw:min-h-11 tw:sm:min-h-8" onClick={() => setCreating(tab)}>
-            <Plus aria-hidden="true" /> {button.label}
+            <Plus aria-hidden="true" /> {label}
           </Button>
         );
       }}
@@ -87,14 +93,15 @@ export function VipProductsAreaPage() {
         allowed: access[value],
         render: () => {
           switch (value) {
-            case "products": return <VipProductsTab creating={operations["vip-products.manage"] && open(value)} onCloseCreate={close} />;
-            case "schemes": return <PaymentSchemesTab creating={operations["vip-products.manage"] && open(value)} onCloseCreate={close} />;
-            case "tier-codes": return <TierLevelsPanel adding={operations["vip-products.manage"] && open(value)} onCloseAdd={close} />;
+            case "products": return <VipProductsTab creating={Boolean(canCreate.products) && open(value)} onCloseCreate={close} />;
+            case "schemes": return <PaymentSchemesTab creating={Boolean(canCreate.schemes) && open(value)} onCloseCreate={close} />;
+            case "tier-codes": return <TierLevelsPanel adding={Boolean(canCreate["tier-codes"]) && open(value)} onCloseAdd={close} />;
             case "lists": return <ListsPage embedded list={list} onListChange={setList} adding={addingListItem} onAddingChange={setAddingListItem} />;
             case "verify-limit": return <VerifyLimitPanel />;
             case "historical-import": return <HistoryImportPanel />;
+            case "data-cleanup": return <DataCleanupPanel />;
             case "igp-projects": return <IgpProjectsTab adding={open(value)} onAddingClose={close} />;
-            case "experiences": return <ExperiencesPanel creating={operations["experiences.manage"] && open(value)} onCloseCreate={close} />;
+            case "experiences": return <ExperiencesPanel creating={Boolean(canCreate.experiences) && open(value)} onCloseCreate={close} />;
           }
         },
       }))}
@@ -108,7 +115,7 @@ export function VipProductsAreaPage() {
  */
 export function VipProductsTab({ creating, onCloseCreate }: { creating: boolean; onCloseCreate: () => void }) {
   const products = useVipProducts();
-  const canManage = useOperation("vip-products.manage");
+  const canManage = useAccessSnapshot().can("vip-products", "edit");
   const canApprove = useOperation("vip-products.approve");
   const blockers = useProductDeleteBlockers();
   const deleteProduct = useDeleteProduct();

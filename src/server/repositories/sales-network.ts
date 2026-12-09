@@ -78,22 +78,39 @@ export async function loadMember(id: string): Promise<MemberRecord | null> {
   return result.member && result.member.status !== "deleted" ? toMember(result.member) : null;
 }
 
-export async function hasMemberLinkedToAccount(accountId: string): Promise<boolean> {
+export async function memberIdLinkedToAccount(accountId: string): Promise<string | null> {
   const { members } = await dbRead<{ members: Array<{ id: string }> }>(
     `query($id: UUID!) {
       members(where: { status: { ne: "deleted" }, userAccounts_on_member: { exist: { id: { eq: $id } } } }, limit: 1) { id }
     }`,
     { id: accountId },
   );
-  return members.length > 0;
+  return members[0]?.id ?? null;
 }
 
-export async function hasSellerProfileEmail(normalizedEmail: string): Promise<boolean> {
+export async function sellerMemberIdByProfileEmail(normalizedEmail: string): Promise<string | null> {
   const { members } = await dbRead<{ members: Array<{ id: string }> }>(
     `query($email: String!) { members(where: { status: { ne: "deleted" }, normalizedEmail: { eq: $email } }, limit: 1) { id } }`,
     { email: normalizedEmail },
   );
-  return members.length > 0;
+  return members[0]?.id ?? null;
+}
+
+export type SellerEmailMatch = { id: string; status: string; accountIds: string[] };
+
+/** Every historical member row that shares a seller email, including earlier return cycles. */
+export async function sellerMembersByProfileEmail(normalizedEmail: string): Promise<SellerEmailMatch[]> {
+  const { members } = await dbRead<{
+    members: Array<{ id: string; status: string; userAccounts_on_member: Array<{ id: string }> }>;
+  }>(
+    `query($email: String!) {
+      members(where: { status: { ne: "deleted" }, normalizedEmail: { eq: $email } }) {
+        id status userAccounts_on_member { id }
+      }
+    }`,
+    { email: normalizedEmail },
+  );
+  return members.map((row) => ({ id: row.id, status: row.status, accountIds: row.userAccounts_on_member.map((account) => account.id) }));
 }
 
 export async function hasMemberReferralCode(code: string): Promise<boolean> {
@@ -111,9 +128,9 @@ export type AccreditationRow = {
   id: string; member: { id: string } | null; classification: string; adminStatus: string;
   originalAccreditationDate: string | null; effectiveDate: string | null; expiryDate: string | null;
   aaNumber: string | null; suspensionEffectiveDate: string | null; endDate: string | null;
-  history: Json[] | null; createdAt: string;
+  history: Json[] | null; rowVersion: number; createdAt: string;
 };
-export const ACCREDITATION_FIELDS = "id member { id } classification adminStatus originalAccreditationDate effectiveDate expiryDate aaNumber suspensionEffectiveDate endDate history createdAt";
+export const ACCREDITATION_FIELDS = "id member { id } classification adminStatus originalAccreditationDate effectiveDate expiryDate aaNumber suspensionEffectiveDate endDate history rowVersion createdAt";
 
 type NumberRow = { aaNumber: string; issuedOn: string; replacedOn: string | null; accreditation: { id: string } | null };
 const NUMBER_FIELDS = "aaNumber issuedOn replacedOn accreditation { id }";
@@ -133,6 +150,23 @@ export async function loadAccreditationNumbers(): Promise<AccreditationNumbers> 
   return map;
 }
 
+export type AccreditationNumberOwner = { memberId: string; accreditationId: string; replacedOn: string | null };
+
+/** The row that owns one AA number, including numbers already replaced. */
+export async function loadAccreditationNumberOwner(aaNumber: string): Promise<AccreditationNumberOwner | null> {
+  const result = await dbRead<{ accreditationNumbers: Array<{ replacedOn: string | null; member: { id: string } | null; accreditation: { id: string } | null }> }>(
+    `query($number: String!) {
+      accreditationNumbers(where: { aaNumber: { eq: $number } }, limit: 1) {
+        replacedOn member { id } accreditation { id }
+      }
+    }`,
+    { number: aaNumber },
+  );
+  const row = result.accreditationNumbers[0];
+  if (!row?.member) return null;
+  return { memberId: row.member.id, accreditationId: row.accreditation?.id ?? "", replacedOn: row.replacedOn };
+}
+
 export function toAccreditation(row: AccreditationRow, numbers?: AccreditationNumbers): AccreditationRecord {
   const history = (row.history ?? []) as AccreditationRecord["history"];
   const replaced = numbers?.get(row.id) ?? [];
@@ -147,6 +181,7 @@ export function toAccreditation(row: AccreditationRow, numbers?: AccreditationNu
     aaNumber: row.aaNumber,
     suspensionEffectiveDate: row.suspensionEffectiveDate,
     endDate: row.endDate,
+    rowVersion: row.rowVersion,
     history,
     ...(replaced.length > 0
       ? {
@@ -194,6 +229,7 @@ export function accreditationColumns(record: AccreditationRecord) {
     aaNumber: record.aaNumber ?? undefined,
     suspensionEffectiveDate: record.suspensionEffectiveDate ?? undefined,
     endDate: record.endDate ?? undefined,
+    rowVersion: record.rowVersion ?? 0,
     history: record.history,
   };
 }

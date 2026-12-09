@@ -40,6 +40,19 @@ describe("seller standing by action (doc 03 section 9)", () => {
     expect(getSellerStanding(record({ adminStatus: "suspended" }), "2026-03-01")).toEqual({ state: "blocked", reason: "SUSPENDED" });
   });
 
+  it("keeps blocking a sale backdated into a lifted suspension (owner amendment, 2026-12-08)", () => {
+    const lifted = record({
+      adminStatus: "active",
+      suspensionEffectiveDate: null,
+      history: [
+        { operation: "suspended", newValue: "2026-08-15", reason: "Policy review", actorId: "dev-admin", changedAt: "2026-08-15T01:00:00.000Z" },
+        { operation: "suspension_lifted", newValue: "2026-10-01", reason: "Cleared", actorId: "dev-admin", changedAt: "2026-10-01T01:00:00.000Z" },
+      ],
+    });
+    expect(getSellerStanding(lifted, "2026-08-15")).toEqual({ state: "blocked", reason: "SUSPENDED" });
+    expect(getSellerStanding(lifted, "2026-10-01")).toEqual({ state: "valid" });
+  });
+
   it("blocks a resignation or termination only after its end date", () => {
     const ended = record({ endDate: "2026-09-30" });
     expect(getSellerStanding(ended, "2026-09-30")).toEqual({ state: "valid" });

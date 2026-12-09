@@ -2,6 +2,7 @@ import "server-only";
 import { randomInt } from "node:crypto";
 import { ApiError } from "@/server/api/errors";
 import type { Actor } from "@/server/auth/actor";
+import { requireModuleAction } from "@/server/auth/authorize";
 import type { RegistrationCorrectionView, RegistrationReceipt, SubmitRegistrationInput } from "@/data/contracts/registration-repository";
 import type { RegistrationApplicant, RegistrationApplication, RegistrationCompletion, RegistrationStatus } from "@/modules/accreditation/types";
 import {
@@ -23,8 +24,9 @@ import type { CreateAccreditedSellerInput } from "@/modules/sales-network/types"
 import { allowedValues } from "@/modules/settings/lists";
 import { normalizePhilippineMobile } from "@/shared/utils/input-sanitizers";
 import { loadReferenceEntries } from "@/server/repositories/content";
-import { loadMembers } from "@/server/repositories/sales-network";
+import { loadAccreditationsByMember, loadMember, loadMembers, sellerMemberIdByProfileEmail } from "@/server/repositories/sales-network";
 import { loadRegistrations, loadRegistration, loadRegistrationByToken, registrationColumns } from "@/server/repositories/sales-network";
+import { getCurrentAccreditationRecord } from "@/modules/accreditation/eligibility";
 import { dbRead, uniqueViolation } from "@/server/db";
 import { conflict, invalid, newId, notFound, nowIso, transact } from "@/server/services/common";
 import { commitAccreditedSeller, resolveReferralSponsor } from "@/server/services/sales-network";
@@ -44,6 +46,7 @@ export async function listRegistrations(actor: Actor): Promise<RegistrationAppli
 
 export async function getRegistration(actor: Actor, id: string): Promise<RegistrationApplication> {
   if (!canReviewRegistrations(actor.identity)) throw new ApiError(403, "forbidden", "This action is not allowed.");
+  requireModuleAction(actor, "accreditation-registrations", "view");
   const application = await loadRegistration(id);
   if (!application) throw notFound("Application");
   return application;
@@ -189,6 +192,7 @@ function record(application: RegistrationApplication, operation: RegistrationApp
 }
 
 export async function completeRegistration(actor: Actor, id: string, completion: RegistrationCompletion): Promise<RegistrationApplication> {
+  requireModuleAction(actor, "accreditation-registrations", "edit");
   const application = await openApplication(actor, id, canReviewRegistrations);
   const saved = application.completion;
   const referenceEntries = await loadReferenceEntries();
@@ -271,8 +275,42 @@ export async function approveRegistration(actor: Actor, id: string, input: { app
     accreditationStatus: "accredited",
     aaMethod: "automatic",
   };
-  // shortcut: the seller commit and the application update are two transactions; a failed update after
-  // a successful commit leaves an approved seller with the application still pending. Reconcile in staging.
+  // The seller commit and the application update are separate transactions. A
+  // failed application update after a successful seller commit is reconciled
+  // here on retry: the same person (email, name, mobile and sponsor) is linked
+  // and the application is marked approved instead of failing forever.
+  const existing = await sellerMemberIdByProfileEmail(applicant.email.trim().toLowerCase());
+  if (existing) {
+    const member = await loadMember(existing);
+    const profile = member?.sellerProfile;
+    const samePerson = Boolean(
+      profile
+      && profile.firstName.trim().toLowerCase() === applicant.firstName.trim().toLowerCase()
+      && profile.lastName.trim().toLowerCase() === applicant.lastName.trim().toLowerCase()
+      && profile.mobileNumber.replace(/\D/g, "") === applicant.mobileNumber.replace(/\D/g, "")
+      && member?.parentId === application.sponsorMemberId
+      && member?.accountId,
+    );
+    if (samePerson && member?.accountId) {
+      const accreditations = await loadAccreditationsByMember(existing, { includeNumberHistory: false });
+      const current = getCurrentAccreditationRecord(accreditations);
+      application.memberId = existing;
+      application.accountId = member.accountId;
+      application.reviewerId = actor.userId;
+      application.decidedAt = nowIso();
+      application.correctionToken = null;
+      const previous = application.status;
+      record(application, "approved", "approved", actor.userId);
+      await saveApplication(
+        actor,
+        application,
+        REGISTRATION_AUDIT_ACTIONS.REGISTRATION_APPROVED,
+        { previousValue: previous, newValue: application.status },
+        [existing, member.accountId, ...(current ? [current.id] : [])],
+      );
+      return application;
+    }
+  }
   const created = await commitAccreditedSeller(actor, seller, completion.programCategory);
   application.memberId = created.memberId;
   application.accountId = created.accountId;

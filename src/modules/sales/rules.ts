@@ -13,7 +13,7 @@ export function confirmedValueInPeriod(sales: readonly Pick<Sale, "adjustments">
 
 export type SalesTotals = { confirmed: number; pending: number; overall: number; confirmedCount: number; pendingCount: number };
 
-/** Confirmed, Pending, and Overall Recorded = Confirmed + Pending. Cancelled and Rejected are excluded (13 section 3). */
+/** Confirmed, Pending, and Overall Recorded = Confirmed + Pending. Cancelled, Rejected and the closed statuses (Rescinded, Downgraded, Upgraded, Defaulted) are excluded (13 section 3). */
 export function totalsFor(sales: readonly Sale[]): SalesTotals {
   const confirmedSales = sales.filter((sale) => sale.status === "confirmed");
   const pendingSales = sales.filter((sale) => sale.status === "pending");

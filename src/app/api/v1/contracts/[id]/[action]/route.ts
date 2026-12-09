@@ -1,6 +1,6 @@
 import { route } from "@/server/api/route";
 import { ApiError } from "@/server/api/errors";
-import { CancellationDecisionBody, CancellationRequestBody, ProposeTermsAmendmentBody, ReasonBody, ReferenceBody, UpdateContractBody } from "@/server/api/schemas";
+import { CancellationDecisionBody, CancellationRequestBody, ProposeTermsAmendmentBody, ReasonBody, ReferenceBody, TierChangeBody, UpdateContractBody } from "@/server/api/schemas";
 import { parse, pathId } from "@/server/api/validate";
 import {
   approveArrangement,
@@ -17,6 +17,7 @@ import {
   returnContractForCorrection,
   updateContract,
 } from "@/server/services/contracts";
+import { approveTierChange, confirmTierChange, requestTierChange } from "@/server/services/tier-change";
 
 /** Contract lifecycle actions (F4). Each action keeps its own audit entry and status change. */
 export const POST = route({ write: true, template: "POST /contracts/{id}/{action}" }, async ({ actor, params, body }) => {
@@ -52,6 +53,12 @@ export const POST = route({ write: true, template: "POST /contracts/{id}/{action
       return { body: { contract: await resolvePaymentCode(actor, id, parse(ReferenceBody, body).reference) } };
     case "signed-agreement":
       return { body: { contract: await recordSignedAgreement(actor, id) } };
+    case "tier-change":
+      return { body: { contract: await requestTierChange(actor, id, parse(TierChangeBody, body)) } };
+    case "tier-change-approve":
+      return { body: { contract: await approveTierChange(actor, id) } };
+    case "tier-change-confirm":
+      return { body: { contract: await confirmTierChange(actor, id) } };
     default:
       throw new ApiError(404, "unknown_action", "Unknown contract action.");
   }

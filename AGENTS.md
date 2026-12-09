@@ -140,7 +140,7 @@ Summary only; canonical documents govern. Never assume module visibility grants 
 - **Membership/Stay Points (09):** approved activation lifecycle; ledger-controlled points under the signed Grant's Annual Welcome Gift (fixed yearly tranches with weekday and weekend parts, released only when the yearly qualifying spend is met); preserve contractual benefits; prevent duplicate or invalid credits.
 - **Redemption (10) and Services:** the staff QR/Stay Points prototype was retired on 2026-11-26 together with the mock layer (owner decision, F9): its repositories, screens, navigation entries and routes are retired with it as honest not-connected stubs — no navigation entry reaches them and every repository call is rejected — and Promo Points, member-QR scanning and restaurant reservations are retired with it. Live Redemption and Services remain disabled and require separate authorization before any build begins.
 - **Reporting (11, 13):** authoritative source records, correct business event dates, historical attribution, no double-counting, role-based access, approved date filters.
-- **Audit (12):** centralized, logically append-only history for sensitive actions; never log credentials or unnecessary sensitive data; preserve corrections; invent no retention durations.
+- **Audit (12):** centralized history for sensitive actions; append-only for every role except the Super Administrator's permanent delete while Testing mode is on, which also keeps an append-only delete note; never log credentials or unnecessary sensitive data; preserve corrections; invent no retention durations.
 
 ### Unresolved decisions
 

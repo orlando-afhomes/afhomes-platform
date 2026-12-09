@@ -8,8 +8,8 @@ import { useVipProducts } from "@/data/business-queries";
 import { useReferenceOptions } from "@/data/settings-queries";
 import { defaultProductCode, tierOptions } from "@/modules/vip/tier-options";
 import type { VipTierCode } from "@/modules/vip/types";
-import { hasOperationPermission } from "@/modules/identity/permissions";
-import { useDevIdentity } from "@/shared/providers/identity-provider";
+import type { OrgMember } from "@/modules/organization/types";
+import { useAccessSnapshot } from "@/data/access-snapshot";
 import { designationLabel, teamDisplayName } from "@/modules/sales-network/display";
 import { manilaToday } from "@/modules/accreditation/dates";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/shared/lib/file-data";
@@ -114,13 +114,16 @@ export function AccreditedSellerDialog({
   open,
   onClose,
   onCreated,
+  returningMember = null,
 }: {
   mode: AccreditedSellerMode;
   open: boolean;
   onClose: () => void;
   onCreated?: (memberKey: string) => void;
+  /** A cancelled or ended seller returning: same login, new member and number, old record and team stay. */
+  returningMember?: OrgMember | null;
 }) {
-  const { identity } = useDevIdentity();
+  const access = useAccessSnapshot();
   const createSeller = useCreateAccreditedSeller();
   const uploadMemberAvatar = useUploadSalesNetworkMemberAvatar();
   const staffQuery = useStaff();
@@ -130,52 +133,59 @@ export function AccreditedSellerDialog({
   const govIdOptions = useReferenceOptions("gov-id-type");
 
   // The Clerk, Administrator and Super Administrator may enter a seller (doc 03 section 9.1).
-  const canCreate = identity.status === "active" && hasOperationPermission(identity, "sales-network.create");
+  const canCreate = access.can("sales-network-members", "create");
 
+  // A returning leaver mounts this dialog fresh; initialize from the old person
+  // record instead of setting state inside an effect.
+  const returningProfile = returningMember?.sellerProfile;
+  const returningDesignation: IstDesignation = returningMember?.designation === "SVD" || returningMember?.designation === "SSM" || returningMember?.designation === "SM"
+    ? returningMember.designation
+    : "SVD";
   const [step, setStep] = useState(0);
-  const [sellerIdentity, setSellerIdentity] = useState<"new" | "existing">("new");
-  const [existingAccountId, setExistingAccountId] = useState<string | undefined>(undefined);
-  const [firstName, setFirstName] = useState("");
-  const [middleName, setMiddleName] = useState("");
-  const [noMiddleName, setNoMiddleName] = useState(false);
-  const [lastName, setLastName] = useState("");
-  const [suffix, setSuffix] = useState("");
-  const [mobileNumber, setMobileNumber] = useState("");
-  const [dateOfBirth, setDateOfBirth] = useState("");
-  const [email, setEmail] = useState("");
+  const returningHasLogin = Boolean(returningMember?.accountId);
+  const [sellerIdentity, setSellerIdentity] = useState<"new" | "existing">(returningMember ? (returningHasLogin ? "existing" : "new") : "new");
+  const [existingAccountId, setExistingAccountId] = useState<string | undefined>(returningMember?.accountId ?? undefined);
+  const [firstName, setFirstName] = useState(returningProfile?.firstName ?? "");
+  const [middleName, setMiddleName] = useState(returningProfile?.middleName ?? "");
+  const [noMiddleName, setNoMiddleName] = useState(Boolean(returningProfile && !returningProfile.middleName));
+  const [lastName, setLastName] = useState(returningProfile?.lastName ?? "");
+  const [suffix, setSuffix] = useState(returningProfile?.suffix ?? "");
+  const [mobileNumber, setMobileNumber] = useState(returningProfile?.mobileNumber ?? "");
+  const [dateOfBirth, setDateOfBirth] = useState(returningProfile?.dateOfBirth ?? "");
+  const [email, setEmail] = useState(returningProfile?.email ?? "");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [profilePhotoName, setProfilePhotoName] = useState<string | null>(null);
+  const [profilePhotoName, setProfilePhotoName] = useState<string | null>(returningProfile?.profilePhotoName ?? null);
   const [profilePhotoFile, setProfilePhotoFile] = useState<File | null>(null);
   const [profilePhotoUrl, setProfilePhotoUrl] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
-  const [street, setStreet] = useState("");
-  const [province, setProvince] = useState("");
-  const [city, setCity] = useState("");
-  const [barangay, setBarangay] = useState("");
-  const [postalCode, setPostalCode] = useState("");
-  const [designation, setDesignation] = useState<IstDesignation>("SVD");
-  const [teamName, setTeamName] = useState("");
-  const [parentId, setParentId] = useState<string | undefined>(undefined);
-  const [cardApplicationDate, setCardApplicationDate] = useState(manilaToday());
-  const [programCategory, setProgramCategory] = useState<string | undefined>(undefined);
-  const [chosenCardLevel, setVipCardLevel] = useState<VipTierCode>("");
+  const [street, setStreet] = useState(returningProfile?.address.street ?? "");
+  const [province, setProvince] = useState(returningProfile?.address.province ?? "");
+  const [city, setCity] = useState(returningProfile?.address.city ?? "");
+  const [barangay, setBarangay] = useState(returningProfile?.address.barangay ?? "");
+  const [postalCode, setPostalCode] = useState(returningProfile?.address.postalCode ?? "");
+  const [designation, setDesignation] = useState<IstDesignation>(returningDesignation);
+  const [teamName, setTeamName] = useState(returningMember?.teamName ?? "");
+  const [parentId, setParentId] = useState<string | undefined>(returningMember?.parentId ?? undefined);
+  const [cardApplicationDate, setCardApplicationDate] = useState(returningProfile?.cardApplicationDate ?? manilaToday());
+  const [programCategory, setProgramCategory] = useState<string | undefined>(returningProfile?.programCategory ?? undefined);
+  const [chosenCardLevel, setVipCardLevel] = useState<VipTierCode>(returningProfile?.vipCardLevel ?? "");
   const products = useVipProducts();
   // Until a card level is picked, it is the first active product.
   const pickedCardLevel = chosenCardLevel || defaultProductCode(products.data);
   const showCardLevel = programHasCardLevel(programCategory ?? "");
   // A Non-VIP Client holds no card, so no level is saved.
   const vipCardLevel = showCardLevel ? pickedCardLevel : "";
-  const [gender, setGender] = useState<string | undefined>(undefined);
-  const [civilStatus, setCivilStatus] = useState<string | undefined>(undefined);
-  const [governmentIdType, setGovernmentIdType] = useState<string | undefined>(undefined);
-  const [governmentIdNumber, setGovernmentIdNumber] = useState("");
-  const [telephone, setTelephone] = useState("");
-  const [facebook, setFacebook] = useState("");
-  const [tin, setTin] = useState("");
-  const [businessEmployer, setBusinessEmployer] = useState("");
-  const [businessAddress, setBusinessAddress] = useState<AddressValue>({ street: "", province: "", city: "", barangay: "", postalCode: "" });
-  const [jobPosition, setJobPosition] = useState("");
+  const [gender, setGender] = useState<string | undefined>(returningProfile?.gender ?? undefined);
+  const [civilStatus, setCivilStatus] = useState<string | undefined>(returningProfile?.civilStatus ?? undefined);
+  const [governmentIdType, setGovernmentIdType] = useState<string | undefined>(returningProfile?.governmentIdType ?? undefined);
+  const [governmentIdNumber, setGovernmentIdNumber] = useState(returningProfile?.governmentIdNumber ?? "");
+  const [telephone, setTelephone] = useState(returningProfile?.telephone ?? "");
+  const [facebook, setFacebook] = useState(returningProfile?.facebook ?? "");
+  const [tin, setTin] = useState(returningProfile?.tin ?? "");
+  const [businessEmployer, setBusinessEmployer] = useState(returningProfile?.businessEmployer ?? "");
+  const [businessAddress, setBusinessAddress] = useState<AddressValue>(returningProfile?.businessAddress ?? { street: "", province: "", city: "", barangay: "", postalCode: "" });
+  const [jobPosition, setJobPosition] = useState(returningProfile?.jobPosition ?? "");
   const [accreditationStatus, setAccreditationStatus] = useState<AccreditationFormStatus | undefined>("pending");
   const [approvedStart, setApprovedStart] = useState(manilaToday());
   const [submitting, setSubmitting] = useState(false);
@@ -244,7 +254,8 @@ export function AccreditedSellerDialog({
   };
 
   // An existing employee's name, suffix and email come from their record and account, so they cannot be edited here.
-  const identityLocked = sellerIdentity === "existing" && Boolean(existingAccountId);
+  const returning = Boolean(returningMember);
+  const identityLocked = returning || (sellerIdentity === "existing" && Boolean(existingAccountId));
 
   const handleSelectEmployee = (accountId: string) => {
     setExistingAccountId(accountId);
@@ -263,6 +274,7 @@ export function AccreditedSellerDialog({
     mode,
     sellerIdentity,
     existingAccountId: sellerIdentity === "existing" ? (existingAccountId ?? null) : null,
+    returningMemberId: returningMember?.id ?? null,
     firstName,
     middleName,
     noMiddleName,
@@ -490,33 +502,43 @@ export function AccreditedSellerDialog({
           {step === 0 ? (
             <div className="tw:flex tw:flex-col tw:gap-5">
               <FormSection title="Seller Identity">
-                <fieldset className="tw:m-0 tw:flex tw:min-w-0 tw:flex-col tw:gap-1.5 tw:border-0 tw:p-0">
-                  <legend className="tw:mb-1.5 tw:p-0 tw:text-sm tw:font-medium">Seller Identity</legend>
-                  <RadioGroup value={sellerIdentity} onValueChange={(value) => setSellerIdentity(value as "new" | "existing")} className="tw:flex tw:flex-wrap tw:gap-4" aria-label="Seller Identity">
-                    <Label className={radioClass}>
-                      <RadioGroupItem value="new" />
-                      New Individual
-                    </Label>
-                    <Label className={radioClass}>
-                      <RadioGroupItem value="existing" />
-                      Existing Employee
-                    </Label>
-                  </RadioGroup>
-                </fieldset>
-                {sellerIdentity === "existing" ? (
-                  <SelectField
-                    id="existing-employee"
-                    label="Existing Employee"
-                    required
-                    value={existingAccountId}
-                    options={employeeOptions}
-                    onChange={handleSelectEmployee}
-                    placeholder="Search employees"
-                    loading={staffQuery.isLoading || accountsQuery.isLoading}
-                    hint="Links account. Preserves employee record."
-                    error={visible("existingAccount")}
-                  />
-                ) : null}
+                {returning ? (
+                  <InfoNote title="Returning Seller">
+                    {returningHasLogin
+                      ? "This person returns with the same login. A new member record and a new accreditation number are created; the old record, its ended accreditation and its team stay in place."
+                      : "This person returns without a login. A new login, member record and accreditation number are created; the old record, its ended accreditation and its team stay in place."}
+                  </InfoNote>
+                ) : (
+                  <>
+                    <fieldset className="tw:m-0 tw:flex tw:min-w-0 tw:flex-col tw:gap-1.5 tw:border-0 tw:p-0">
+                      <legend className="tw:mb-1.5 tw:p-0 tw:text-sm tw:font-medium">Seller Identity</legend>
+                      <RadioGroup value={sellerIdentity} onValueChange={(value) => setSellerIdentity(value as "new" | "existing")} className="tw:flex tw:flex-wrap tw:gap-4" aria-label="Seller Identity">
+                        <Label className={radioClass}>
+                          <RadioGroupItem value="new" />
+                          New Individual
+                        </Label>
+                        <Label className={radioClass}>
+                          <RadioGroupItem value="existing" />
+                          Existing Employee
+                        </Label>
+                      </RadioGroup>
+                    </fieldset>
+                    {sellerIdentity === "existing" ? (
+                      <SelectField
+                        id="existing-employee"
+                        label="Existing Employee"
+                        required
+                        value={existingAccountId}
+                        options={employeeOptions}
+                        onChange={handleSelectEmployee}
+                        placeholder="Search employees"
+                        loading={staffQuery.isLoading || accountsQuery.isLoading}
+                        hint="Links account. Preserves employee record."
+                        error={visible("existingAccount")}
+                      />
+                    ) : null}
+                  </>
+                )}
               </FormSection>
 
               <FormSection title="Profile Photo">
@@ -706,7 +728,7 @@ export function AccreditedSellerDialog({
               <FormSection title="Review and Confirmation">
                 <dl className="tw:m-0 tw:flex tw:flex-col tw:gap-1 tw:text-sm">
                   <ReviewLine term="Name" value={fullName || "—"} />
-                  <ReviewLine term="Identity" value={sellerIdentity === "new" ? "New Individual" : "Existing Employee"} />
+                  <ReviewLine term="Identity" value={returning ? (returningHasLogin ? "Returning seller (same login)" : "Returning seller (new login)") : sellerIdentity === "new" ? "New Individual" : "Existing Employee"} />
                   <ReviewLine term="Position" value={designationLabel(effectiveDesignation)} />
                   <ReviewLine term="Sponsor" value={effectiveDesignation === "SVD" ? "No sponsor needed (top level)" : sponsorName ? `${sponsorName.displayName} (${designationLabel(sponsorName.designation)})` : "—"} />
                   <ReviewLine term="Team" value={effectiveDesignation === "SVD" ? teamName.trim() || "—" : (inheritedTeam ?? "—")} />
@@ -748,7 +770,9 @@ export function AccreditedSellerDialog({
         </div>
         <ConfirmDialog
           open={confirmCreate}
-          title={accreditationStatus === "accredited" ? `Create and Accredit ${designationLabel(mode)}?` : `Create ${designationLabel(mode)} as Pending?`}
+          title={returning
+            ? (accreditationStatus === "accredited" ? "Accredit Returning Seller?" : "Create Returning Seller as Pending?")
+            : (accreditationStatus === "accredited" ? `Create and Accredit ${designationLabel(mode)}?` : `Create ${designationLabel(mode)} as Pending?`)}
           description={
             accreditationStatus === "accredited"
               ? `Confirm automatic accreditation number issuance for ${fullName}.`

@@ -5,6 +5,7 @@ import type { ProductRepository } from "@/data/contracts/product-repository";
 import type { AccountRepository } from "@/data/contracts/account-repository";
 import type { DepartmentRepository } from "@/data/contracts/department-repository";
 import type { DepartmentRoleRepository } from "@/data/contracts/role-repository";
+import type { RoleAccessRepository } from "@/data/contracts/role-access-repository";
 import type { StaffRepository } from "@/data/contracts/staff-repository";
 import type { ContractRepository } from "@/data/contracts/contract-repository";
 import type { SaleRepository } from "@/data/contracts/sale-repository";
@@ -26,6 +27,7 @@ import type { PromoRepository } from "@/data/contracts/promo-repository";
 import type { ExperienceRepository } from "@/data/contracts/experience-repository";
 import type { AuditRepository } from "@/data/contracts/audit-repository";
 import type { AccreditationRepository } from "@/data/contracts/accreditation-repository";
+import type { DataCleanupRepository } from "@/data/contracts/data-cleanup-repository";
 import type { RegistrationRepository } from "@/data/contracts/registration-repository";
 import type { SummaryRepository } from "@/data/contracts/summary-repository";
 
@@ -37,8 +39,10 @@ export type Repositories = {
   accounts: AccountRepository;
   departments: DepartmentRepository;
   roles: DepartmentRoleRepository;
+  roleAccess: RoleAccessRepository;
   staff: StaffRepository;
   accreditations: AccreditationRepository;
+  dataCleanup: DataCleanupRepository;
   registrations: RegistrationRepository;
   audit: AuditRepository;
   contracts: ContractRepository;

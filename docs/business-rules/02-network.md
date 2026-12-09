@@ -418,3 +418,15 @@ Item numbers in the amendments of this document follow the master follow-up list
 ## Owner ruling amendment (2026-12-06, deleting a seller)
 
 An Administrator or Super Administrator may delete a seller (doc 12 amendment of the same date). A seller who still has team members below cannot be deleted until those members are moved with Transfer. Deleting a seller cancels any open accreditation, removes the sign-in account, and keeps the seller's name on past sales, commissions and history.
+
+## Owner decision amendment (2026-12-08, returning leaver and closed team)
+
+A person who resigned or was terminated may return (doc 03 §5.2.2). They keep the same sign-in account. The platform creates a new member record and a new accreditation under a new AA number. The old member record, its accreditation and its team stay in place with an Ended or Cancelled badge. No team member is moved automatically; any move is a separate audited transfer by the Administrator or Super Administrator.
+
+A leader's end date starts a vacant seat on the next day under section 5.1.1. The team stays where it is, nobody is moved, and the seat earns nothing until it is filled by promotion or transfer.
+
+A rights suspension of an accreditation is not an account suspension: the seller may sign in to view but cannot take new sales or sponsor. Only an account suspension or deactivation blocks sign-in (doc 03 §5.4, §9).
+
+## Owner decision amendment (2026-12-09, permanent member delete)
+
+The Super Administrator may permanently delete a Sales Network member only while Testing mode is on (doc 12 amendment, 2026-12-09). Their direct downline moves up to the deleted member's sponsor. Sales they closed or referred stay, with the seller shown as "Deleted member"; an IGP sale uses a single system "Deleted member" placeholder because its seller is required. Their commissions, clawbacks, accreditation, number history and login are deleted. The delete note records the rows removed.

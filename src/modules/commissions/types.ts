@@ -42,7 +42,7 @@ export type ApplyVipPositionRateInput = {
   serviceTermsReference: string;
 };
 
-export type CommissionClawbackTrigger = "cancellation" | "rescission" | "downgrade" | "default" | "returned_cheque";
+export type CommissionClawbackTrigger = "cancellation" | "rescission" | "downgrade" | "upgrade" | "default" | "returned_cheque";
 
 export type CommissionClawback = {
   id: string;

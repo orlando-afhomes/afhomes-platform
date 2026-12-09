@@ -6,6 +6,7 @@ import { DetailActions } from "@/shared/components/modern/detail-actions";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
 import { matchesSearch } from "@/shared/lib/search";
 import { useContractPayments, useOperation } from "@/data/business-queries";
+import { useAccessSnapshot } from "@/data/access-snapshot";
 import type { IgpSaleView } from "@/data/contracts/igp-repository";
 import type { TableOrder } from "@/shared/lib/table-order";
 import { useIgpAction, useIgpRegister } from "@/data/igp-queries";
@@ -72,7 +73,8 @@ const IGP_SALE_ORDER: TableOrder<IgpSaleView> = {
 
 export function IgpActions({ onOpen, onOpenHistory }: { onOpen: (dialog: IgpHeaderDialog) => void; onOpenHistory: () => void }) {
   const modules = useEffectiveModuleIds();
-  const canEnter = useOperation("igp.enter");
+  const access = useAccessSnapshot();
+  const canEnter = access.can("sales", "create");
   const canManage = useOperation("igp.manage");
   const register = useIgpRegister(modules.has("sales") || modules.has("finance")).data;
   if (!register) return null;

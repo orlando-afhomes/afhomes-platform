@@ -345,3 +345,33 @@ This amendment changes items 1 to 2 above for **new** logins only; the reset ema
 ## Owner decision amendment (2026-12-08, special permissions on department roles)
 
 A department role normally confers modules only (section 3.1). The owner added one exception: a Super Administrator or Administrator can tick a **special permission** on a department role. The first one is **Payout Early** (`commission.payout.early`, doc 08 amendment of 2026-12-08). It is stored with the role's grants as `op:commission.payout.early`, takes effect only while the staff member, role and department are active, and can be handed on only by an account that holds it. No other operation can be given to a department role this way.
+
+## Owner decision amendment (2026-12-08, Sales Network Deactivate and seller accounts)
+
+1. **Account status stays separate.** Suspending or deactivating a sign-in account remains an Organization Management action under sections 6 and 7. It needs the Staff Access module and the matching action permission. HR may reactivate office staff accounts only, never seller accounts.
+2. **Sales Network Deactivate, one button by role.** A team leader (SVD, SSM or SM) changes the seller's member status only. The member stops taking new sales and sponsoring; the sign-in stays on for viewing. An Administrator or Super Administrator also turns off the seller sign-in when the account has no other active office role. A login that also carries another active office role keeps that office access.
+3. **Reactivation.** Only an Administrator or Super Administrator may reactivate a seller through Sales Network. Reactivation restores the member and the seller sign-in only when the same member action had deactivated the account. An account deactivated for another reason is not turned on by this action.
+4. **Server gate.** The server enforces the role and account rules; hiding a button is never enough.
+
+## Owner decision amendment (2026-12-09, Super Administrator permanent delete)
+
+1. **Super Administrator only.** The permanent delete is a Super Administrator-only permission and can never be delegated to another role. The Administrator does not get it.
+2. **Testing mode.** The delete works only while the Testing mode switch in Settings is on. Only the Super Administrator flips the switch, and every change is audited.
+3. **Scope.** Customers, audit logs by filter, single receipts or sales, sales network members, and staff with their accounts. The delete note is append-only and is kept forever.
+4. **Safety.** A preview and a typed confirmation are required. The server refuses every delete while Testing mode is off, even for the Super Administrator.
+
+## Owner decision amendment (2026-12-09, role access by action)
+
+This amendment adds a CRUD grid to every role. The approved per-module action map is `docs/implementation/role-action-map.md` (owner approval, 2026-12-09). It supersedes section 3.1's "generic CRUD checkboxes remain out of scope" sentence for the four boxes described here; named approvals stay separate.
+
+1. **Four boxes per module: View, Create, Edit, Delete.** View opens the module's list and detail screens inside the person's record scope. Create adds a record. Edit changes a record and its normal non-approval state changes. Delete is the module's safe removal action only: archive, cancel, void or deactivate, as the map and the business rules allow. Delete never erases a record. No View hides the page and its menu entry. Create, Edit and Delete need View; any one of them implies it.
+2. **Every role gets the grid.** Built-in roles (Super Administrator, Administrator, HR, Finance, Clerk, GSD, SVD, SSM, SM and OST) and department roles are set per module and action. The grid is stored as `crud:<module>:view|create|edit|delete` grants.
+3. **Day one keeps today's access.** Each built-in role starts with its current module and operation grants converted to boxes (`ROLE_MODULE_GRANTS` plus `ROLE_OPERATION_GRANTS`). An operation that performs a Create, Edit or Delete action ticks that box; a special permission stays a separate checkbox. No access is added or removed by the conversion itself.
+4. **Approvals are special permissions, not Edit.** Approve, verify, confirm, pay, payout, clawback, refund, write-off, sign-off, import and export stay named operations and remain on `requireOperation`. Edit never means Approve. On built-in roles these approvals are editable checkboxes too.
+5. **Rule-required approvals need an active holder.** The proposed rule-required set is `contracts.approve`, `finance.verify`, `finance.refund`, `customers.approve`, `membership.activate`, `commission.approve`, `commission.payout` and `commission.clawback.collect`. The server warns when a save would leave one of them with no active holder; the editor may confirm the warning and save. The exact rule-required set and the five operations still marked "owner decision" in the map stay open until the owner decides them.
+6. **Super Administrator is locked and always full.** Its role cannot be edited, its grants are never stored, and every View, Create, Edit and Delete check answers true. `data.purge` and `admin.protected` stay Super Administrator-only and non-delegable.
+7. **Who may edit role access.** The Super Administrator may edit every other role. The Administrator may edit every role except the Super Administrator and the Administrator. Nobody may give a module action or a special permission they do not hold themselves. The server enforces this through `assertCanDelegate`; hiding a checkbox is never enough.
+8. **Storage and effect.** Department roles keep their grants in `DepartmentRole.moduleIds`. Built-in role grids live in the new `SystemRoleAccess` table (role key, grants, version, updated by and at). With no saved row, the code defaults apply. A saved change takes effect on the person's next request; no sign-out is needed.
+9. **Audit.** Saving a built-in role grid writes an audit event with the old and new boxes. Saving a department role keeps its existing role-created, role-updated and role-deleted audit events and now records the action grants with them.
+10. **Server gate.** The server checks the matching action on every create, edit and delete path, and View on every list and detail read. Hiding a button never authorizes anything. Record scope (`sales.viewOwn`, `sales.viewTeam`, `commission.viewOwn`, `commission.viewTeam`, `customers.viewOwn`, `customers.viewDownline`), the active staff, role and department chain, and the existing operation checks are unchanged.
+11. **Open items stay open.** The nine open questions in `docs/implementation/role-action-map.md` section 5 are not decided by this amendment. They stay as listed until the owner answers them.

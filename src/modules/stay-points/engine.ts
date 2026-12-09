@@ -60,6 +60,15 @@ export function isGiftRelease(entry: GiftLedgerEntry): boolean {
   return entry.type === "release" || entry.type === "waiver_release";
 }
 
+/**
+ * Entries whose points are available on the card: released gifts and a carry-in from a replaced
+ * card of the same customer (doc 09 §18). A carry-in is not a new release, so the new card's
+ * Welcome Gift schedule still starts fresh.
+ */
+export function isPointsCredit(entry: GiftLedgerEntry): boolean {
+  return isGiftRelease(entry) || entry.type === "carry_in";
+}
+
 /** Decisions append once. Refunds change qualifying spend while prior release entries remain intact. */
 export function computePointsLedger(
   terms: PointsTerms, spends: readonly ResortSpend[], state: StayPointsState,
@@ -118,7 +127,7 @@ export function computePointsLedger(
   }
 
   const balances = { spendableWeekday: 0, spendableWeekend: 0, released: 0, reserved: 0, redeemed: 0, forfeited: 0 };
-  for (const release of entries.filter(isGiftRelease)) {
+  for (const release of entries.filter(isPointsCredit)) {
     const { bucket, tranche } = release;
     let unused = trancheAvailable(release, entries, movement);
     if (expired && unused > 0) {
@@ -131,7 +140,7 @@ export function computePointsLedger(
     balances.redeemed += movement?.redeemed[tranche]?.[bucket] ?? 0;
     balances.forfeited += movement?.forfeited[tranche]?.[bucket] ?? 0;
   }
-  balances.forfeited += entries.filter((entry) => !isGiftRelease(entry)).reduce((sum, entry) => sum + entry.points, 0);
+  balances.forfeited += entries.filter((entry) => !isPointsCredit(entry)).reduce((sum, entry) => sum + entry.points, 0);
   return { padDate, projected: !padDate && tranches.length > 0, tranches, entries, balances };
 }
 

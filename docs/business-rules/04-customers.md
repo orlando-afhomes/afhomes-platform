@@ -485,6 +485,10 @@ These rulings take precedence over earlier text in this document where they diff
 7. **Seller payment slip (master follow-up item 5).** A seller may upload a payment slip photo for their own customer. It is proof only and counts only after a Clerk enters the receipt and Finance, an Administrator or the Super Administrator approves it (section 5; doc 07).
 23. **Review of a seller-started customer.** The Administrator can approve it, send it back to the Clerk with a reason, or reject it with a reason. Rejecting deletes nothing, but a rejected application may then be permanently deleted by the Administrator or the Super Administrator (owner ruling, 2026-12-04; section 10).
 
+## Owner decision amendment (2026-12-09, permanent customer delete)
+
+The Super Administrator may permanently delete a customer only while Testing mode is on (doc 12 amendment, 2026-12-09). The delete removes the customer and every linked contract, sale, receipt and adjustment, commission and clawback, membership, card, Stay Points row and uploaded file. It is allowed even when verified money, an issued VIP Number or a paid commission exists, after the strong warning and typed confirmation. Past reports and payout totals change. A deleted VIP Number is never reissued. This is separate from the safe archive, cancel or void actions.
+
 ## Owner rulings amendment (2026-11-16, Approve deal)
 
 This ruling refines section 5 and takes precedence over earlier text in this document where it differs.

@@ -414,6 +414,32 @@ extend type PublicSecuritySettings {
   """
   id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "PublicSecuritySettings", purpose: IMPLICIT_KEY_FIELD)
 }
+extend type PurgeJob {
+  """
+  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
+  """
+  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "PurgeJob", purpose: IMPLICIT_KEY_FIELD)
+}
+extend type PurgeRecord {
+  """
+  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
+  """
+  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "PurgeRecord", purpose: IMPLICIT_KEY_FIELD)
+  """
+  ✨ Implicit foreign key field based on `PurgeRecord`.`actor`. It must match the value of `UserAccount`.`id`. See `@ref` for how to customize it.
+  """
+  actorId: UUID @fdc_generated(from: "PurgeRecord.actor", purpose: IMPLICIT_REF_FIELD)
+}
+extend type PurgeSettings {
+  """
+  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
+  """
+  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "PurgeSettings", purpose: IMPLICIT_KEY_FIELD)
+  """
+  ✨ Implicit foreign key field based on `PurgeSettings`.`updatedBy`. It must match the value of `UserAccount`.`id`. See `@ref` for how to customize it.
+  """
+  updatedById: UUID @fdc_generated(from: "PurgeSettings.updatedBy", purpose: IMPLICIT_REF_FIELD)
+}
 extend type ReceiptImportBatch {
   """
   ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
@@ -487,6 +513,12 @@ extend type ResortSpend {
   ✨ Implicit foreign key field based on `ResortSpend`.`venue`. It must match the value of `Outlet`.`id`. See `@ref` for how to customize it.
   """
   venueId: UUID @fdc_generated(from: "ResortSpend.venue", purpose: IMPLICIT_REF_FIELD)
+}
+extend type RoleAccessVersion {
+  """
+  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
+  """
+  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "RoleAccessVersion", purpose: IMPLICIT_KEY_FIELD)
 }
 extend type RoleAssignment {
   """
@@ -589,6 +621,12 @@ extend type StayPointsWaiver {
   ✨ Implicit foreign key field based on `StayPointsWaiver`.`requestedBy`. It must match the value of `UserAccount`.`id`. See `@ref` for how to customize it.
   """
   requestedById: UUID! @fdc_generated(from: "StayPointsWaiver.requestedBy", purpose: IMPLICIT_REF_FIELD)
+}
+extend type SystemRoleAccess {
+  """
+  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
+  """
+  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "SystemRoleAccess", purpose: IMPLICIT_KEY_FIELD)
 }
 extend type TierLevel {
   """

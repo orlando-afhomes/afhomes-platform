@@ -1,25 +1,27 @@
 import "server-only";
 import type { NonStandardTermsInput, PrepareContractInput, ProposeTermsAmendmentInput, UpdateContractInput } from "@/data/contracts/contract-repository";
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
-import { buildNonStandardSchedule, buildSchedule, canPrepareVipContract, finalizationHolds, nonStandardPaymentCode, nonStandardStage, nonStandardTermErrors, snapshotBenefits } from "@/modules/contracts/rules";
+import { buildNonStandardSchedule, buildSchedule, canPrepareVipContract, finalizationHolds, nonStandardPaymentCode, nonStandardStage, nonStandardTermErrors, paymentCodeOf, snapshotBenefits, tierChangeDirection } from "@/modules/contracts/rules";
 import { CANCELLATION_GROUNDS, CANCELLATION_GROUND_LABELS, type Contract, type ContractCancellationGround, type GenealogyEntry } from "@/modules/contracts/types";
 import { totalVerifiedCentavos } from "@/modules/finance/rules";
 import { firstOpenDate } from "@/modules/finance/month-close";
 import { activeRoles } from "@/modules/identity/active-roles";
 import { hasOperationPermission } from "@/modules/identity/permissions";
+import { evaluateSaleParties, salePartyBlockMessage } from "@/modules/sales/accreditation-standing";
+import type { AccreditationRecord } from "@/modules/accreditation/types";
 import { BROAD_ROLES, activeIdentityRoles, canSeeContractRecord } from "@/modules/identity/record-scope";
 import type { OrgMember } from "@/modules/organization/types";
 import type { Sale } from "@/modules/sales/types";
 import { parseManilaDateOnly } from "@/shared/lib/dates";
 import { applicablePriceStatus } from "@/modules/vip/pricing";
 import { isSellableProduct } from "@/modules/vip/tier-options";
-import type { PaymentScheme, VipTierCode } from "@/modules/vip/types";
 import type { Actor } from "@/server/auth/actor";
-import { loadScopeMembers, requireOperation } from "@/server/auth/authorize";
+import { loadScopeMembers, requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import { listAll } from "@/server/db";
 import { centavosToInt64 } from "@/server/money";
 import { contractColumns, loadContract, loadContractsOfCustomer, loadCustomer, loadCommissionRateSettings, loadMembershipForContract, loadSaleForContract, loadPaymentsOfContract } from "@/server/repositories/records";
 import { loadPaymentSchemes, loadProducts } from "@/server/repositories/catalog";
+import { loadAccreditations } from "@/server/repositories/sales-network";
 import { conflict, invalid, newId, notFound, nowIso, today, transact, type AuditSpec } from "@/server/services/common";
 import { ApiError } from "@/server/api/errors";
 import { applyCommissionTriggerFx, commissionEffects, isVipNumberTaken, issueVipNumberFx, loadMonthVipNumbers, loadSaleCommissionState, releaseLateVipCommission, vipIssuance } from "@/server/services/commissions";
@@ -28,10 +30,6 @@ import { isFullySettled } from "@/modules/finance/rules";
 
 const isBroad = (actor: Actor) => activeIdentityRoles(actor.identity).some((role) => BROAD_ROLES.has(role));
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
-
-function paymentCodeOf(scheme: PaymentScheme, tier: VipTierCode): string | null {
-  return scheme.paymentCode ?? (scheme as { paymentCodeByTier?: Partial<Record<VipTierCode, string | null>> }).paymentCodeByTier?.[tier] ?? null;
-}
 
 /** The seller and their upline at recording time (doc 02, 13 section 4.3); later transfers never change it. */
 function genealogyOf(members: OrgMember[], memberId: string | null): GenealogyEntry[] {
@@ -57,6 +55,22 @@ function isPreparer(actor: Actor, contract: Contract): boolean {
   return isBroad(actor) || contract.sellerMemberId === actor.identity.memberId;
 }
 
+/** Doc 03 §9: an inactive, suspended or ended seller/referrer cannot be named on a new VIP sale. */
+function assertSalePartiesEligible(
+  members: readonly OrgMember[],
+  accreditations: readonly AccreditationRecord[],
+  sellerMemberId: string | null,
+  referrerMemberId: string | null,
+  onDate: string,
+): void {
+  const parties = [
+    { role: "seller" as const, memberId: sellerMemberId, memberStatus: members.find((member) => member.id === sellerMemberId)?.status },
+    { role: "referrer" as const, memberId: referrerMemberId, memberStatus: members.find((member) => member.id === referrerMemberId)?.status },
+  ];
+  const { blocked } = evaluateSaleParties(parties, accreditations, onDate);
+  if (blocked.length > 0) throw invalid(salePartyBlockMessage(blocked[0]));
+}
+
 /** Builds the Non-Standard schedule and payment code (doc 05 §10.2, item 32); refuses invalid terms. */
 function nonStandardBuild(terms: NonStandardTermsInput, reservationCentavos: number, reservationDate: string | null) {
   const invalidTerms = nonStandardTermErrors(terms, reservationCentavos);
@@ -75,6 +89,7 @@ function clearNonStandardApprovals(contract: Contract): void {
 
 export async function prepareContract(actor: Actor, input: PrepareContractInput): Promise<Contract> {
   requireOperation(actor, "contracts.prepare");
+  requireModuleAction(actor, "sales", "create");
   const customer = await loadCustomer(input.customerId);
   if (!customer || (!isBroad(actor) && customer.ownerMemberId !== actor.identity.memberId)) throw notFound("Customer");
   if (!canPrepareVipContract(customer.status)) throw conflict("customer_not_ready", "Only a submitted or approved customer or an active member can have a contract prepared.");
@@ -95,13 +110,15 @@ export async function prepareContract(actor: Actor, input: PrepareContractInput)
   const sellerMemberId = input.sellerMemberId ?? customer.ownerMemberId;
   if (input.sellerMemberId !== undefined && !members.some((item) => item.id === sellerMemberId)) throw invalid("Choose a valid closing seller.");
   if (input.referrerMemberId && !members.some((item) => item.id === input.referrerMemberId)) throw invalid("Choose a valid referrer.");
-  const [products, schemes] = await Promise.all([loadProducts(), loadPaymentSchemes()]);
+  const [products, schemes, accreditations] = await Promise.all([loadProducts(), loadPaymentSchemes(), loadAccreditations()]);
   const product = products.find((item) => item.code === productCode && isSellableProduct(item));
   if (!product) throw invalid("The customer has no approved, active VIP plan.");
   const scheme = schemes.find((item) => item.id === input.schemeId);
   if (!scheme || scheme.availability !== "available") throw invalid("The selected payment plan is not available.");
   const reservationDate = input.reservationDate ?? today();
   if (!DATE_ONLY.test(reservationDate) || !parseManilaDateOnly(reservationDate)) throw invalid("The reservation date must be a valid date.");
+  const referrerMemberId = input.referrerMemberId === undefined ? customer.referrerMemberId ?? null : input.referrerMemberId;
+  assertSalePartiesEligible(members, accreditations, sellerMemberId, referrerMemberId, reservationDate);
   const built = buildSchedule(product, scheme, reservationDate);
   if (built.errors.length > 0) throw invalid(built.errors[0]);
   // Doc 05 §10.2: a Non-Standard contract has its own price and monthly payments; the normal terms are kept as a snapshot.
@@ -166,6 +183,7 @@ query @redact { contract(id: $id) @check(expr: "response.upd == 1", message: "ST
 
 export async function submitContract(actor: Actor, id: string): Promise<{ contract: Contract; sale: Sale | null }> {
   requireOperation(actor, "contracts.prepare");
+  requireModuleAction(actor, "sales", "edit");
   const { contract, version } = await visibleContract(actor, id);
   if (!isPreparer(actor, contract)) throw new ApiError(403, "forbidden", "Submitting this contract is not allowed for this identity.");
   if (contract.status !== "draft" && contract.status !== "returned") throw conflict("not_submittable", "Only a Draft or Returned contract can be submitted.");
@@ -182,8 +200,8 @@ export async function submitContract(actor: Actor, id: string): Promise<{ contra
     return { contract, sale: existing.sale };
   }
   // First submission records the sale as Pending; it is approved separately (doc 13).
-  // shortcut: seller and referrer accreditation standing is not checked because accreditation records are not in the pilot schema.
   const referrerMemberId = contract.referrerMemberId === undefined ? customer?.referrerMemberId ?? null : contract.referrerMemberId;
+  assertSalePartiesEligible(members, await loadAccreditations(), contract.sellerMemberId, referrerMemberId, today());
   const branchId = members.find((member) => member.id === contract.sellerMemberId)?.branchId ?? customer?.branchId;
   if (!branchId) throw invalid("The sale has no branch. Choose a closing seller first.");
   const saleId = newId();
@@ -234,6 +252,7 @@ function applyDueDates(contract: Contract, dueDates?: Record<number, string>): v
 
 export async function updateContract(actor: Actor, id: string, input: UpdateContractInput): Promise<Contract> {
   requireOperation(actor, "contracts.prepare");
+  requireModuleAction(actor, "sales", "edit");
   const { contract, version } = await visibleContract(actor, id);
   if (!isPreparer(actor, contract)) throw new ApiError(403, "forbidden", "Editing this contract is not allowed for this identity.");
   if (!updatable(contract)) throw conflict("not_editable", "Only a Draft or Returned contract can be edited.");
@@ -271,6 +290,7 @@ export async function updateContract(actor: Actor, id: string, input: UpdateCont
 
 export async function proposeTermsAmendment(actor: Actor, id: string, input: ProposeTermsAmendmentInput): Promise<Contract> {
   requireOperation(actor, "contracts.prepare");
+  requireModuleAction(actor, "sales", "edit");
   const { contract, version } = await visibleContract(actor, id);
   if (!isPreparer(actor, contract)) throw new ApiError(403, "forbidden", "Editing this contract is not allowed for this identity.");
   if (contract.termsAmendment && contract.termsAmendment.status !== "confirmed") throw conflict("amendment_pending", "Resolve the current terms amendment before proposing another.");
@@ -280,11 +300,22 @@ export async function proposeTermsAmendment(actor: Actor, id: string, input: Pro
   if (contract.signedAgreementRecordedDate && !input.signedReference?.trim()) throw invalid("Enter the signed amendment reference.", { signedReference: "Required for a signed contract." });
   const scheme = (await loadPaymentSchemes()).find((item) => item.id === input.schemeId);
   if (!scheme || scheme.availability !== "available") throw invalid("Choose an available payment plan.");
-  const product = (await loadProducts()).find((item) => item.code === contract.productCode && isSellableProduct(item));
+  const requestedProductCode = input.productCode?.trim() || contract.productCode;
+  if (input.productCode !== undefined && requestedProductCode === contract.productCode) throw invalid("Choose a different card level.");
+  const levelChange = requestedProductCode !== contract.productCode;
+  if (levelChange && contract.vipNumber) throw conflict("vip_number_issued", "The VIP Number is already issued. Use Change Card Level to request a replacement sale.");
+  if (levelChange && contract.status === "cancelled") throw conflict("contract_cancelled", "This contract is cancelled; its card level cannot change.");
+  if (levelChange && contract.classification === "N") throw conflict("nonstandard_level_change", "A Non-Standard contract's card level cannot change in this workflow. Ask the owner for a ruling first.");
+  const currentProduct = (await loadProducts()).find((item) => item.code === contract.productCode);
+  const product = (await loadProducts()).find((item) => item.code === requestedProductCode && isSellableProduct(item));
   if (!product) throw invalid("The card level is no longer available for a payment schedule change.");
+  if (levelChange && (!currentProduct || tierChangeDirection(currentProduct, product) === null)) throw invalid("Choose a higher or lower card level with a different price.");
   const reservationDate = contract.schedule.find((line) => line.purpose === "reservation")?.dueDate ?? today();
   const built = buildSchedule(product, scheme, reservationDate);
   if (built.errors.length) throw invalid(built.errors[0]);
+  if (levelChange && contract.classification === "S" && input.priceCentavos !== built.priceCentavos) {
+    throw invalid(`The ${product.name} price under ${scheme.label} is ${(built.priceCentavos / 100).toLocaleString("en-PH", { minimumFractionDigits: 2 })}.`, { priceCentavos: "Use the new card level's price." });
+  }
   const reservationCentavos = scheme.reservationCentavos ?? 0;
   if (input.priceCentavos <= reservationCentavos) throw invalid("The revised total must be greater than the reservation fee.");
   if (contract.classification !== "N" && input.months !== undefined) throw invalid("Monthly payment count applies only to Non-Standard terms.");
@@ -300,11 +331,13 @@ export async function proposeTermsAmendment(actor: Actor, id: string, input: Pro
   const targetRemaining = input.priceCentavos - reservationAmount;
   const baseRemaining = amountLines.reduce((sum, line) => sum + line.amountCentavos, 0);
   let assigned = 0;
-  amountLines.forEach((line, index) => {
-    const amount = index === amountLines.length - 1 ? targetRemaining - assigned : Math.round(line.amountCentavos * targetRemaining / baseRemaining);
-    line.amountCentavos = amount;
-    assigned += amount;
-  });
+  if (!levelChange) {
+    amountLines.forEach((line, index) => {
+      const amount = index === amountLines.length - 1 ? targetRemaining - assigned : Math.round(line.amountCentavos * targetRemaining / baseRemaining);
+      line.amountCentavos = amount;
+      assigned += amount;
+    });
+  }
   contract.termsAmendment = {
     status: "pending_admin", previousPriceCentavos, priceCentavos: input.priceCentavos,
     schemeId: scheme.id, schemeLabel: scheme.label, paymentCode: revisedTerms?.paymentCode ?? paymentCodeOf(scheme, product.code),
@@ -314,6 +347,13 @@ export async function proposeTermsAmendment(actor: Actor, id: string, input: Pro
     ),
     reason, signedReference: input.signedReference?.trim() || null,
     proposedBy: actor.userId, proposedAt: nowIso(), approvedBy: null, approvedAt: null, confirmedBy: null, confirmedAt: null,
+    ...(levelChange ? {
+      previousProductCode: contract.productCode,
+      productCode: product.code,
+      productConfigVersion: product.configVersion,
+      validityYears: product.validityYears,
+      benefits: snapshotBenefits(product),
+    } : {}),
   };
   contract.history.push({ at: nowIso(), actorId: actor.userId, event: "CONTRACT_TERMS_AMENDMENT_PROPOSED", note: reason });
   await saveContract(actor, contract, version, [{ action: "CONTRACT_TERMS_AMENDMENT_PROPOSED", entityType: "contract", entityId: contract.id, details: { module: "contracts", previousValue: String(previousPriceCentavos), newValue: String(input.priceCentavos), reason } }]);
@@ -344,16 +384,26 @@ export async function confirmTermsAmendment(actor: Actor, id: string): Promise<C
   const verifiedCentavos = totalVerifiedCentavos(payments);
   const overpaidCentavos = Math.max(0, verifiedCentavos - amendment.priceCentavos);
   const difference = amendment.priceCentavos - amendment.previousPriceCentavos;
+  const levelChange = Boolean(amendment.productCode && amendment.productCode !== amendment.previousProductCode);
   const closedMonths = sale?.sale.status === "confirmed" ? await listAll<{ month: string }>("closedMonths", "month") : [];
   const date = sale?.sale.status === "confirmed" && difference !== 0 ? firstOpenDate(closedMonths, today()) : null;
+  const levelNote = levelChange ? `Card level changed from ${amendment.previousProductCode} to ${amendment.productCode}.` : null;
   contract.termsAmendment = {
     ...amendment, status: "confirmed", confirmedBy: actor.userId, confirmedAt: nowIso(),
     financeReviewRequired: difference !== 0 || overpaidCentavos > 0,
-    financeReviewNote: overpaidCentavos > 0 ? `Customer has an excess payment of ${overpaidCentavos} centavos. Review any refund through the existing Finance process.` : difference !== 0 ? "Review the effect of this price change on previously paid commissions." : null,
+    financeReviewNote: overpaidCentavos > 0
+      ? `${levelNote ? `${levelNote} ` : ""}Customer has an excess payment of ${overpaidCentavos} centavos. Review any refund through the existing Finance process.`
+      : difference !== 0 ? `${levelNote ? `${levelNote} ` : ""}Review the effect of this price change on previously paid commissions.` : null,
   };
   if (contract.status !== "cancelled") {
     contract.priceCentavos = amendment.priceCentavos;
     if (contract.classification === "S") contract.priceStatus = "contract_stated";
+    if (levelChange) {
+      contract.productCode = amendment.productCode!;
+      contract.productConfigVersion = amendment.productConfigVersion ?? contract.productConfigVersion;
+      contract.validityYears = amendment.validityYears ?? contract.validityYears;
+      contract.benefits = amendment.benefits ?? contract.benefits;
+    }
     contract.schemeId = amendment.schemeId;
     contract.schemeLabel = amendment.schemeLabel;
     contract.paymentCode = amendment.paymentCode;
@@ -374,9 +424,16 @@ export async function confirmTermsAmendment(actor: Actor, id: string): Promise<C
   }
   contract.history.push({ at: nowIso(), actorId: actor.userId, event: "CONTRACT_TERMS_AMENDMENT_CONFIRMED", note: amendment.reason });
   const extra = sale && sale.sale.status !== "cancelled" && contract.status !== "cancelled"
-    ? { definitions: sale.sale.status === "confirmed" ? "$sid: UUID!, $price: Int64!, $date: Date!, $difference: Int64!, $reason: String!, $actor: UUID!" : "$sid: UUID!, $price: Int64!", fields: `sale: sale_update(id: $sid, data: { valueCentavos: $price })\n${sale.sale.status === "confirmed" ? 'adjustment: saleAdjustment_insert(data: { saleId: $sid, date: $date, amountCentavos: $difference, kind: "amendment", reason: $reason, actorId: $actor })' : ""}`, variables: { sid: sale.sale.id, price: centavosToInt64(amendment.priceCentavos), ...(date ? { date, difference: centavosToInt64(difference), reason: amendment.reason, actor: actor.userId } : {}) } }
+    ? {
+      definitions: [
+        sale.sale.status === "confirmed" ? "$sid: UUID!, $price: Int64!, $date: Date!, $difference: Int64!, $reason: String!, $actor: UUID!" : "$sid: UUID!, $price: Int64!",
+        levelChange ? "$product: String!" : "",
+      ].filter(Boolean).join(", "),
+      fields: `sale: sale_update(id: $sid, data: { valueCentavos: $price${levelChange ? ", productCode: $product" : ""} })\n${sale.sale.status === "confirmed" ? 'adjustment: saleAdjustment_insert(data: { saleId: $sid, date: $date, amountCentavos: $difference, kind: "amendment", reason: $reason, actorId: $actor })' : ""}`,
+      variables: { sid: sale.sale.id, price: centavosToInt64(amendment.priceCentavos), ...(levelChange ? { product: amendment.productCode } : {}), ...(date ? { date, difference: centavosToInt64(difference), reason: amendment.reason, actor: actor.userId } : {}) },
+    }
     : undefined;
-  await saveContract(actor, contract, version, [{ action: "CONTRACT_TERMS_AMENDMENT_CONFIRMED", entityType: "contract", entityId: contract.id, details: { module: "contracts", previousValue: String(amendment.previousPriceCentavos), newValue: String(amendment.priceCentavos), reason: amendment.reason, ...(date ? { businessDate: date } : {}) } }], extra);
+  await saveContract(actor, contract, version, [{ action: "CONTRACT_TERMS_AMENDMENT_CONFIRMED", entityType: "contract", entityId: contract.id, details: { module: "contracts", previousValue: String(amendment.previousPriceCentavos), newValue: String(amendment.priceCentavos), reason: amendment.reason, ...(date ? { businessDate: date } : {}), ...(levelChange ? { displayReference: `${amendment.previousProductCode} → ${amendment.productCode}` } : {}) } }], extra);
   return contract;
 }
 
@@ -470,6 +527,7 @@ export async function cancelContract(actor: Actor, id: string, reason: string): 
   const text = reason.trim();
   if (!text) throw invalid("A reason is required to cancel a contract.", { reason: "A reason is required." });
   const { contract, version } = await visibleContract(actor, id);
+  requireModuleAction(actor, "sales", "delete");
   const admin = hasOperationPermission(actor.identity, "contracts.approve");
   if (!admin) requireOperation(actor, "contracts.prepare");
   if (!admin && !(isPreparer(actor, contract) && contract.status === "draft")) throw new ApiError(403, "forbidden", "Cancelling this contract is not allowed for this identity.");

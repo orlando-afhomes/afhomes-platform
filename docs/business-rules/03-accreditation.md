@@ -67,13 +67,15 @@ A renewal is recorded in the month it actually takes place: the expiry month (th
 
 ### 5.2.2 Leavers
 
-A person who resigned or was terminated is not renewed. If they return, they are accredited again under a new number.
+A person who resigned or was terminated is not renewed. If they return, they are accredited again under a new number. They keep the same sign-in account; the platform creates a new member record and accreditation under the new number, and the old member record, accreditation and team stay in place. Any later team move is a separate audited transfer (owner amendment, 2026-12-08).
 
 ### 5.3 Renewal Authorization
 
 The Administrator (the company's Supervisor) or the Super Administrator (the company's Director) renews an approved seller, as for every other change to an approved seller record (section 9.1; owner authority rule, 2026-11-12). Each renewal is audited.
 
 ### 5.4 Suspended and Deactivated Accounts
+
+A **rights suspension** is an accreditation status under section 9, not an account status. A rights-suspended seller may sign in to view their own records but cannot take new sales or sponsor. Only an account suspension or deactivation blocks sign-in (owner amendment, 2026-12-08).
 
 Accreditation renewal is allowed even when the underlying account is Suspended or Deactivated. Renewal does not automatically change the account's administrative status.
 
@@ -84,6 +86,8 @@ After renewal:
 - Deactivated account: the login stays off until it is turned on.
 
 "Deactivated" is an account status. It does not mean resigned or terminated. A person who resigned or was terminated is never renewed (section 5.2.2). Account reactivation follows the approved Organization Management rules (doc 01; HR may reactivate office staff accounts, never seller accounts).
+
+The Sales Network Deactivate button has one behaviour by role (owner amendment, 2026-12-08). A team leader (SVD, SSM or SM) changes the member status only, which stops new selling; the sign-in stays on for viewing. An Administrator or Super Administrator also turns off the seller sign-in when the account has no other active office role. A login that also carries another active office role keeps that office access. Reactivation is Administrator or Super Administrator only.
 
 ### 5.5 Expiration Reminders (OCT R40)
 
@@ -176,6 +180,8 @@ Example of conflict resolution: the proposed target identifier already belongs t
 
 Preserve all number changes, corrections, and conversions in audit history.
 
+Owner amendment (2026-12-08): a conversion round trip restores the seller's own earlier number when it is still free. A number owned by another member is never reused; a new number from the same shared sequence is allocated. Conversion is refused for a cancelled or ended seller; they are accredited again under a new number. Allocation retries when a simultaneous save takes the number.
+
 ### 7.6 Concurrency and Integrity
 
 The future implementation must guarantee unique allocation under simultaneous requests. Document invariants such as: no duplicate active AA identifiers; no reuse of another member's historical identifier; no independent IST/OST sequences; atomic allocation and identity updates; idempotent handling of repeated requests. Do not implement these mechanisms yet.
@@ -196,18 +202,21 @@ The Accreditation Management workflow may support renewal only, renewal with tea
 
 ## 9. What Each Status Allows (OCT R28, R37; owner ruling R3, 2026-11-12)
 
-| Action | Valid | Expired (incl. grace and CLOSED label) | Rights-suspended, resigned or terminated |
-|---|---|---|---|
-| Log in | Yes | Yes, with a renewal reminder | No |
-| Be the salesperson or referrer on a new sale | Yes | Yes; the reminder is recorded on the sale | No, for sales dated on or after the suspension date or after the end date |
-| Sponsor or be the upline of a new seller | Yes | Yes, with a reminder | No |
-| Public seller check | Shown as valid | Shown as **Expired** | Not shown as valid |
+| Action | Valid | Expired (incl. grace and CLOSED label) | Rights-suspended | Resigned or terminated |
+|---|---|---|---|---|
+| Log in | Yes | Yes, with a renewal reminder | Yes, to view only; no new sales or sponsoring | Yes through the end date; no after it |
+| Be the salesperson or referrer on a new sale | Yes | Yes; the reminder is recorded on the sale | No, for sales dated on or after the suspension date | No, for sales dated after the end date |
+| Sponsor or be the upline of a new seller | Yes | Yes, with a reminder | No, for sponsoring dated on or after the suspension date | No, for sponsoring dated after the end date |
+| Public seller check | Shown as valid | Shown as **Expired** | Not shown as valid | Not shown as valid |
 
 - An expired accreditation never blocks a sale (OCT R37).
 - A suspension blocks only sales dated on or after its effective date. A sale made before it but recorded later is accepted (OCT R28).
 - A resignation or termination takes effect after its end date.
 - Existing sales of a suspended or departed person are untouched. Their commission is affected only by what happens to the sale itself (OCT R27, R33), never by their status.
 - On the public seller check, no record shows a valid-until date, IST or OST; the date stays visible to staff on the internal screens (owner ruling, 2026-11-19).
+- Every suspension keeps its own start and end date. A sale dated inside an earlier suspension is blocked even after that suspension is lifted (owner amendment, 2026-12-08).
+- Renewal is allowed during a rights suspension. The suspension stays until it is lifted; the accreditation does not expire while suspended. A leaver is still never renewed (owner amendment, 2026-12-08).
+- The suspension or end reason is visible only to the Administrator or Super Administrator and the audit log. The seller and leaders see the status and dates (owner amendment, 2026-12-08).
 
 ### 9.1 New Sellers and Changes (OPS §4.1; owner authority rule, 2026-11-12)
 

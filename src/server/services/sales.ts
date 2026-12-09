@@ -7,12 +7,14 @@ import { firstOpenDate } from "@/modules/finance/month-close";
 import { daysPastDue, isFullySettled } from "@/modules/finance/rules";
 import { hasOperationPermission } from "@/modules/identity/permissions";
 import { canSeeContractRecord } from "@/modules/identity/record-scope";
+import { evaluateSaleParties, salePartyBlockMessage } from "@/modules/sales/accreditation-standing";
 import type { Sale } from "@/modules/sales/types";
 import type { Actor } from "@/server/auth/actor";
-import { loadScopeMembers, requireOperation } from "@/server/auth/authorize";
+import { loadScopeMembers, loadScopeMembersByIds, requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import { dbRead, listAll } from "@/server/db";
 import { centavosToInt64 } from "@/server/money";
 import { loadCommissionsOfSale, loadContract, loadCustomer, loadPaymentsOfContract, loadSale } from "@/server/repositories/records";
+import { loadAccreditations } from "@/server/repositories/sales-network";
 import { conflict, invalid, notFound, nowIso, today, transact, type AuditSpec } from "@/server/services/common";
 import { applyCommissionTriggerFx, commissionEffects, loadSaleCommissionState } from "@/server/services/commissions";
 
@@ -29,6 +31,17 @@ export async function approveSale(actor: Actor, id: string): Promise<Sale> {
   if (!sale || !contract || !canSeeContractRecord(actor.identity, contract.contract)) throw notFound("Sale");
   if (sale.status === "cancelled" || sale.status === "rejected") throw conflict("sale_closed", "This sale cannot be approved.");
   if (sale.approval) return sale;
+  const partyIds = [sale.sellerMemberId, sale.referrerMemberId].filter((id): id is string => Boolean(id));
+  const [parties, accreditations] = await Promise.all([loadScopeMembersByIds(partyIds), loadAccreditations()]);
+  const { blocked } = evaluateSaleParties(
+    [
+      { role: "seller", memberId: sale.sellerMemberId, memberStatus: parties.find((member) => member.id === sale.sellerMemberId)?.status },
+      { role: "referrer", memberId: sale.referrerMemberId, memberStatus: parties.find((member) => member.id === sale.referrerMemberId)?.status },
+    ],
+    accreditations,
+    sale.recordedDate,
+  );
+  if (blocked.length > 0) throw conflict("party_ineligible", salePartyBlockMessage(blocked[0]));
   const selfNote = selfApprovalNote(contract.contract.preparedBy, actor.userId, "prepared this contract");
   try {
     await transact(actor, {
@@ -70,6 +83,7 @@ type SaleCommissionCorrection = Omit<VipCommissionCorrection, "referrerMemberId"
 export async function correctSaleCommission(actor: Actor, id: string, input: SaleCommissionCorrection): Promise<Sale> {
   const canApprove = hasOperationPermission(actor.identity, "contracts.approve");
   requireOperation(actor, canApprove ? "contracts.approve" : "contracts.prepare");
+  requireModuleAction(actor, "sales", "edit");
   const sale = await loadSale(id);
   const contract = sale ? await loadContract(sale.contractId) : null;
   if (!sale || !contract || !canSeeContractRecord(actor.identity, contract.contract)) throw notFound("Sale");
@@ -138,6 +152,7 @@ export async function correctSaleCommission(actor: Actor, id: string, input: Sal
 /** Marks a sale on the 90-day no-payment list as Defaulted; a later verified receipt reinstates it (doc 07 section 12). */
 export async function markSaleDefaulted(actor: Actor, id: string, reason: string): Promise<Sale> {
   requireOperation(actor, "contracts.approve");
+  requireModuleAction(actor, "sales", "edit");
   const text = reason.trim();
   if (!text) throw invalid("Enter a reason for marking the sale as Stopped Paying.", { reason: "Enter a reason." });
   const sale = await loadSale(id);
@@ -191,6 +206,7 @@ export async function markSaleDefaulted(actor: Actor, id: string, reason: string
  */
 export async function changeSaleStatus(actor: Actor, id: string, input: { status: "rescinded" | "downgraded"; reason: string }): Promise<Sale> {
   requireOperation(actor, "contracts.approve");
+  requireModuleAction(actor, "sales", "edit");
   const text = input.reason.trim();
   if (!text) throw invalid("Enter a reason for the status change.", { reason: "Enter a reason for the status change." });
   if (input.status !== "rescinded" && input.status !== "downgraded") throw invalid("Choose a valid sale status.");

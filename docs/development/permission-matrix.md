@@ -434,6 +434,34 @@ These rulings take precedence over earlier text in this proposal where they diff
 25. **Finance reports (D5).** Finance views all reports (sales, collections, pay), view only (`01` §3.8).
 26. **CMS (D8).** Website content editing is deferred (CMS deferred by owner, R11).
 
+## Role access by action amendment (2026-12-09)
+
+This section records the owner-approved role action map in `docs/implementation/role-action-map.md` and the CRUD model added on 2026-12-09. It adds boxes to the existing proposal; it does not rescind the operation permissions in section 6.
+
+### CRUD boxes
+
+| Box | Grant id | Meaning |
+|---|---|---|
+| View | `crud:<module>:view` | Open the module's list and detail screens and read records inside the person's record scope. Also the menu rule. |
+| Create | `crud:<module>:create` | Add a record in the module. Needs View. |
+| Edit | `crud:<module>:edit` | Change a record and its normal non-approval state changes. Never Approve. Needs View. |
+| Delete | `crud:<module>:delete` | The module's safe removal action only: archive, cancel, void or deactivate. Needs View. Never a hard delete. |
+
+Any Create, Edit or Delete box implies View. The Super Administrator always passes every check. `audit-logs` has View only; it has no Create, Edit or Delete box.
+
+### Special permissions
+
+`Approve`, `Verify`, `Confirm`, `Pay`, `Payout`, `Clawback`, `Refund`, `Write-off`, `Sign-off`, `Import` and `Export` stay named operation grants (`op:<operation>`), checked by `requireOperation`. They are not boxes, and Edit never implies them. On built-in roles they are editable checkboxes in the role grid.
+
+Rule-required approvals (proposed; owner decision still pending on the five marked "owner decision" in the map): `contracts.approve`, `finance.verify`, `finance.refund`, `customers.approve`, `membership.activate`, `commission.approve`, `commission.payout`, `commission.clawback.collect`. A save that leaves one with no active holder is refused unless the editor confirms the warning.
+
+### Defaults and storage
+
+- Built-in roles: with no `SystemRoleAccess` row, the code defaults are today's `ROLE_MODULE_GRANTS` plus `ROLE_OPERATION_GRANTS`, converted to CRUD boxes by the approved map. A saved row replaces the role's grants and takes effect on the next request.
+- Department roles: `DepartmentRole.moduleIds` carries the same `crud:` ids and `op:` ids. A plain module id is read as its View box for backward compatibility.
+- Record scope flags (`sales.viewOwn`, `sales.viewTeam`, `commission.viewOwn`, `commission.viewTeam`, `customers.viewOwn`, `customers.viewDownline`) remain unchanged and are not grid boxes.
+- The nine open questions in `docs/implementation/role-action-map.md` section 5 stay open and are not decided by this amendment.
+
 ## Consistency update (2026-11-12)
 
 1. Public Customer Lookup is marked removed from scope (owner ruling R11; `11` §21) in sections 1.1, 3, 5 and 12.

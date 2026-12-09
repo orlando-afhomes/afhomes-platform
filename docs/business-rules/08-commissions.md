@@ -292,13 +292,16 @@ DSC and DRI are clawed back on the five triggers of OCT R32:
 
 | Trigger | How it is recorded | What is clawed back |
 |---|---|---|
-| Cancellation | Sale status Cancelled. A refund and repurchase upward is recorded as Upgraded. | Every DSC and DRI released on the sale |
+| Cancellation | Sale status Cancelled. A refund and repurchase upward is recorded as Upgraded (see the Upgrade row). | Every DSC and DRI released on the sale |
 | Rescission after 90 days from booking | Sale status Rescinded | Every DSC and DRI released on the sale |
 | Downgrade (buyer revision to a lower amount) | Sale status Downgraded; the repurchase is a new sale that earns its own commission from zero | Every DSC and DRI released on the old sale |
+| Upgrade (buyer revision to a higher amount) | Sale status Upgraded; the replacement is a new sale that earns its own commission from zero (owner decision 2026-12-08; doc 06 §9.3) | Every DSC and DRI released on the old sale |
 | Payment default over 90 days | Sale status Defaulted, confirmed case by case by an Administrator or the Super Administrator (OCT I7; doc 13) | Every DSC and DRI released on the sale |
 | Returned cheque | Receipt marked returned, in any month (doc 07) | Only the release the returned money un-makes: a stage whose mark the sale no longer reaches, if it was paid in a closed month |
 
 Any status other than Active also removes the Closed Deal (OCT R33; doc 13).
+
+**Card level change (owner decision 2026-12-08).** The old sale closes as `Upgraded` or `Downgraded` and the two triggers apply exactly as above: a released but unpaid DSC or DRI is held under section 13, and a paid one raises a clawback. The replacement sale starts from zero and releases its own DSC and DRI at its own 40% mark. The credited money counts toward the replacement sale's thresholds; it does not re-earn commissions on the old sale.
 
 ### 14.2 What Is Owed
 
@@ -687,3 +690,16 @@ This ruling takes precedence over earlier text in this document where they diffe
 4. **Paybacks first.** The seller's open clawbacks come out of the commission first, oldest first, capped at the commission, using the same signed-addendum rule as the payout list (section 14.4; an OST is collected directly). Each offset is a recovery with the reference `EARLY-PAYOUT-OFFSET:<commission>:<clawback>`. Example: PHP 2,000 commission with PHP 500 owed pays PHP 1,500 and clears the debt.
 5. **Safety.** Every early payout writes audit events (payout recorded and Paid, with the reason). It is protected against duplicates: a second payment of the same commission is refused. The payout date cannot be before the release date or in the future, and is counted in the first open month like any payout. Because the commission is no longer released, a later month-end payout list never includes it.
 6. **Source:** the owner's decision of 2026-12-08.
+
+## Owner decision amendment (2026-12-09, permanent delete of commissions)
+
+The Super Administrator may permanently delete commissions and clawbacks only through the Data Cleanup delete of their customer, sale or member, and only while Testing mode is on (doc 12 amendment, 2026-12-09). The delete note lists the rows removed. Payout-list entries, approved commission ids and offsets are rewritten so no deleted id remains. A paid payout list that is touched is flagged "changed after close" for Finance.
+
+## Owner decision amendment (2026-12-09, card level change commissions)
+
+Approved by the owner on 2026-12-08 and built under doc 06 §9.3.
+
+1. **R32 applies to both directions.** When a card level change closes the old sale as `Upgraded` or `Downgraded`, every released DSC and DRI on the old sale follows section 14.1: released but unpaid commission is held under section 13, and paid commission raises a clawback with trigger `upgrade` or `downgrade`. Nothing already paid is deleted or rewritten.
+2. **The replacement sale earns from zero.** The credited money counts toward the new sale's 25% Closed Deal, 40% Stage 1 and 100% Full Payment marks, but the new sale's DSC and DRI are new releases at the new level's price and frozen rates. The old sale's rates and attribution stay visible.
+3. **Second number, same people by default.** The replacement sale's closing seller and referrer default to the old sale's and are recorded when the change is requested. A change of seller or referrer is part of that request and is audited.
+4. **Allowances and Personal Bonus.** Business Allowance or Performance Allowance already paid on a removed old Closed Deal, and a paid Personal Bonus, are **not covered by any company rule**. They stay manual and are not clawed back by the system (OCT W8; section 14.7). This is an open question for the owner.

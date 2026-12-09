@@ -21,12 +21,13 @@ import { FormDialog, ReasonDialog } from "@/shared/components/modern/form-dialog
 import { RowActionsMenu, type RowActionTone } from "@/shared/components/modern/row-actions-menu";
 import { DetailActions } from "@/shared/components/modern/detail-actions";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-details-sheet";
+import { PurgeRecordButton } from "./purge-record-button";
 import { BizBadge } from "@/shared/components/business/biz-badge";
 import { formatDate } from "@/shared/lib/format-date";
 import { humanize } from "@/shared/lib/humanize";
 import { EMPTY } from "@/shared/lib/empty-value";
 
-const PURPOSE_LABELS: Record<PaymentPurpose, string> = { reservation: "Reservation", down_payment: "Down payment", installment: "Installment", full: "Full payment" };
+const PURPOSE_LABELS: Record<PaymentPurpose, string> = { reservation: "Reservation", down_payment: "Down payment", installment: "Installment", full: "Full payment", credit_transfer: "Credit transfer" };
 
 /** The next unpaid schedule line of a contract (purpose and remaining amount), or null when it cannot be derived. */
 function useNextUnpaidLine(contractId: string): { purpose: PaymentPurpose; amountCentavos: number } | null {
@@ -425,7 +426,12 @@ export function usePaymentActions(): { rowActions: (payment: PaymentView) => Rea
     <RowActionsMenu itemName={`payment for ${payment.customerName}`} extraItems={itemsFor(payment)} />
   );
 
-  const detailFooter = detail ? <DetailActions actions={itemsFor(detail).map((item) => ({ ...item, next: item.key === "verify" || item.key === "resend", variant: TONE_VARIANT[item.tone ?? "default"] }))} /> : undefined;
+  const detailFooter = detail ? (
+    <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2">
+      <DetailActions actions={itemsFor(detail).map((item) => ({ ...item, next: item.key === "verify" || item.key === "resend", variant: TONE_VARIANT[item.tone ?? "default"] }))} />
+      <PurgeRecordButton type="receipt" recordId={detail.id} onDone={() => setDetailId(null)} />
+    </div>
+  ) : undefined;
 
   const dialogs = (
     <>

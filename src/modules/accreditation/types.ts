@@ -20,6 +20,7 @@ export type AccreditationHistoryEntry = {
     | "date_corrected"
     | "renewed"
     | "suspended"
+    | "suspension_lifted"
     | "reactivated"
     | "revoked"
     | "cancelled"
@@ -28,6 +29,16 @@ export type AccreditationHistoryEntry = {
   previousValue?: string | null;
   newValue?: string | null;
   reason?: string | null;
+  actorId: string;
+  changedAt: string;
+};
+
+/** One rights-suspension period, derived from the append-only history (doc 03 section 9). */
+export type AccreditationSuspensionPeriod = {
+  startDate: string;
+  /** Null while the suspension is open. A sale dated on or after this date is outside the period. */
+  endDate: string | null;
+  reason: string | null;
   actorId: string;
   changedAt: string;
 };
@@ -57,6 +68,8 @@ export type AccreditationRecord = {
   suspensionEffectiveDate?: string | null;
   /** Date-only. Last day of a resigned or terminated seller; sales after it are blocked (doc 03 section 9). */
   endDate?: string | null;
+  /** Optimistic version bumped by every accreditation write. */
+  rowVersion?: number;
   history: AccreditationHistoryEntry[];
 };
 

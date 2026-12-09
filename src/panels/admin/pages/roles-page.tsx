@@ -5,7 +5,8 @@ import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { ArrowDownAZ, ArrowUpAZ } from "lucide-react";
 import type { DepartmentRole } from "@/modules/organization/types";
-import { useDeleteDepartmentRole, useDepartments, useDepartmentRoles, useRoleOptions, useStaff } from "@/data/queries";
+import type { BuiltInRoleAccess } from "@/data/contracts/role-access-repository";
+import { useBuiltInRoleAccess, useDeleteDepartmentRole, useDepartments, useDepartmentRoles, useRoleOptions, useStaff } from "@/data/queries";
 import { DataTable, type ColumnDef, type DataTableColumnMeta } from "@/shared/components/modern/data-table";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
@@ -29,6 +30,9 @@ const HIDE_BELOW_LG: DataTableColumnMeta = { className: "tw:hidden tw:lg:table-c
 const RoleDialogs = dynamic(() => import("./role-dialogs").then((mod) => mod.RoleDialogs), {
   loading: () => null,
 });
+const BuiltInRoleAccessDialog = dynamic(() => import("./role-dialogs").then((mod) => mod.BuiltInRoleAccessDialog), {
+  loading: () => null,
+});
 
 /** The area page owns "Create role" in the page header and passes `creating` down. */
 export function RolesPage({
@@ -41,8 +45,10 @@ export function RolesPage({
   const departmentsQuery = useDepartments();
   const staffQuery = useStaff();
   const deleteRole = useDeleteDepartmentRole();
+  const builtInQuery = useBuiltInRoleAccess();
 
   const [search, setSearch] = useState("");
+  const [accessRole, setAccessRole] = useState<BuiltInRoleAccess | null>(null);
   const [departmentFilter, setDepartmentFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [sortAsc, setSortAsc] = useState(true);
@@ -169,6 +175,31 @@ export function RolesPage({
           {sortLabel}
         </Button>
       </FilterBar>
+      {builtInQuery.isError ? (
+        <p className="tw:text-sm tw:text-muted-foreground">Built-in role access could not be loaded.</p>
+      ) : builtInQuery.data ? (
+        <section aria-label="Built-in roles" className="tw:flex tw:flex-col tw:gap-2">
+          <div className="tw:flex tw:flex-col tw:gap-0.5">
+            <h2 className="tw:text-sm tw:font-semibold">Built-in roles</h2>
+            <p className="tw:text-xs tw:text-muted-foreground">View, Create, Edit and Delete per module. The Super Administrator is locked.</p>
+          </div>
+          <div className="tw:grid tw:grid-cols-1 tw:gap-2 tw:sm:grid-cols-2 tw:xl:grid-cols-3">
+            {builtInQuery.data.roles.map((role) => (
+              <div key={role.role} className="tw:flex tw:items-center tw:justify-between tw:gap-2 tw:rounded-xl tw:border tw:border-border tw:bg-card tw:p-3">
+                <div className="tw:flex tw:flex-col">
+                  <span className="tw:text-sm tw:font-medium">{role.label}</span>
+                  <span className="tw:text-xs tw:text-muted-foreground">
+                    {role.locked ? "Full access, locked" : role.saved ? "Saved access" : "Day-one defaults"}
+                  </span>
+                </div>
+                <Button type="button" variant="outline" size="sm" className="tw:min-h-11 tw:sm:min-h-8" onClick={() => setAccessRole(role)}>
+                  {role.locked || !role.editable ? "View access" : "Edit access"}
+                </Button>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
       <QueryState
         isLoading={rolesQuery.isLoading || departmentsQuery.isLoading || staffQuery.isLoading}
         error={listError}
@@ -194,6 +225,7 @@ export function RolesPage({
         }}
         onCloseView={() => setViewRole(null)}
       />
+      <BuiltInRoleAccessDialog role={accessRole} onClose={() => setAccessRole(null)} />
     </AdminPage>
   );
 }

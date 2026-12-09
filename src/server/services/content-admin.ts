@@ -1,6 +1,6 @@
 import "server-only";
 import type { Actor } from "@/server/auth/actor";
-import { requireOperation } from "@/server/auth/authorize";
+import { requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import type { Experience } from "@/modules/experiences/types";
 import { EXPERIENCE_STATUS_TONES } from "@/modules/experiences/types";
@@ -64,6 +64,7 @@ export async function listOutletViews(): Promise<OutletView[]> {
 
 export async function createReferenceEntry(actor: Actor, input: { list: string; label: string }): Promise<ReferenceEntryView> {
   requireOperation(actor, "settings.lists.manage");
+  requireModuleAction(actor, "departments", "create");
   if (!isReferenceList(input.list)) throw invalid("Choose a reference list.");
   const label = cleanLabel(input.label);
   if (!label) throw invalid("Enter the entry name.", { label: "Enter the entry name." });
@@ -87,6 +88,7 @@ export async function createReferenceEntry(actor: Actor, input: { list: string; 
 
 export async function updateReferenceEntry(actor: Actor, id: string, input: { label?: string; status?: ListEntryStatus }): Promise<ReferenceEntryView> {
   requireOperation(actor, "settings.lists.manage");
+  requireModuleAction(actor, "departments", input.status === "inactive" ? "delete" : "edit");
   const entries = await loadReferenceEntries();
   const entry = entries.find((item) => item.id === id);
   if (!entry) throw notFound("Reference entry");
@@ -110,22 +112,16 @@ export async function deactivateReferenceEntry(actor: Actor, id: string): Promis
   return updateReferenceEntry(actor, id, { status: "inactive" });
 }
 
+/** Phase 4 Delete box: deactivate, never erase (doc 01 section 8). */
 export async function deleteReferenceEntry(actor: Actor, id: string): Promise<void> {
   requireOperation(actor, "settings.lists.manage");
-  const entries = await loadReferenceEntries();
-  const entry = entries.find((item) => item.id === id);
-  if (!entry) throw notFound("Reference entry");
-  if (await referenceUsage(entry)) throw conflict("reference_in_use", "A saved record uses this entry. Deactivate it instead of deleting it.");
-  await transact(actor, {
-    variableDefinitions: "$key: String!",
-    fields: "entry: referenceEntry_deleteMany(where: { key: { eq: $key } })",
-    variables: { key: id },
-    audit: [{ action: BUSINESS_AUDIT_ACTIONS.REFERENCE_ENTRY_DELETED, entityType: "reference-entry", entityId: id, details: { module: LIST_MODULE, previousValue: entry.label } }],
-  });
+  requireModuleAction(actor, "departments", "delete");
+  await updateReferenceEntry(actor, id, { status: "inactive" });
 }
 
 export async function createOutlet(actor: Actor, input: { name: string; type: string }): Promise<OutletView> {
   requireOperation(actor, "settings.lists.manage");
+  requireModuleAction(actor, "departments", "create");
   const name = cleanLabel(input.name);
   if (!name) throw invalid("Enter the outlet name.", { name: "Enter the outlet name." });
   if (!isOutletType(input.type)) throw invalid("Choose the outlet type.");
@@ -144,6 +140,7 @@ export async function createOutlet(actor: Actor, input: { name: string; type: st
 
 export async function updateOutlet(actor: Actor, id: string, input: { name?: string; type?: string; status?: ListEntryStatus }): Promise<OutletView> {
   requireOperation(actor, "settings.lists.manage");
+  requireModuleAction(actor, "departments", input.status === "inactive" ? "delete" : "edit");
   const outlets = await loadOutlets();
   const outlet = outlets.find((item) => item.id === id);
   if (!outlet) throw notFound("Outlet");
@@ -166,18 +163,11 @@ export async function deactivateOutlet(actor: Actor, id: string): Promise<Outlet
   return updateOutlet(actor, id, { status: "inactive" });
 }
 
+/** Phase 4 Delete box: deactivate, never erase. */
 export async function deleteOutlet(actor: Actor, id: string): Promise<void> {
   requireOperation(actor, "settings.lists.manage");
-  const outlets = await loadOutlets();
-  const outlet = outlets.find((item) => item.id === id);
-  if (!outlet) throw notFound("Outlet");
-  if (await outletUsage(outlet)) throw conflict("outlet_in_use", "A saved record uses this outlet. Deactivate it instead of deleting it.");
-  await transact(actor, {
-    variableDefinitions: "$key: String!",
-    fields: "outlet: outlet_deleteMany(where: { key: { eq: $key } })",
-    variables: { key: id },
-    audit: [{ action: BUSINESS_AUDIT_ACTIONS.OUTLET_DELETED, entityType: "outlet", entityId: id, details: { module: LIST_MODULE, previousValue: outlet.name } }],
-  });
+  requireModuleAction(actor, "departments", "delete");
+  await updateOutlet(actor, id, { status: "inactive" });
 }
 
 function experienceProblem(input: ExperienceInput, existing: Experience[], selfSlug?: string): string | null {
@@ -217,6 +207,7 @@ const experienceRow = (input: ExperienceInput, existing: Experience | null, publ
 
 export async function createExperience(actor: Actor, input: ExperienceInput): Promise<Experience> {
   requireOperation(actor, "experiences.manage");
+  requireModuleAction(actor, "experiences", "create");
   const existing = await loadExperiences();
   const slug = input.slug.trim().toLowerCase();
   if (existing.some((item) => item.slug === slug)) throw conflict("experience_exists", "Another experience already uses this page address.");
@@ -235,6 +226,7 @@ export async function createExperience(actor: Actor, input: ExperienceInput): Pr
 
 export async function updateExperience(actor: Actor, id: string, input: ExperienceInput): Promise<Experience> {
   requireOperation(actor, "experiences.manage");
+  requireModuleAction(actor, "experiences", "edit");
   const existing = await loadExperiences();
   const current = existing.find((item) => item.id === id);
   if (!current) throw notFound("Experience");
@@ -255,6 +247,7 @@ export async function updateExperience(actor: Actor, id: string, input: Experien
 
 export async function setExperiencePublished(actor: Actor, id: string, published: boolean): Promise<Experience> {
   requireOperation(actor, "experiences.manage");
+  requireModuleAction(actor, "experiences", "edit");
   const existing = await loadExperiences();
   const current = existing.find((item) => item.id === id);
   if (!current) throw notFound("Experience");

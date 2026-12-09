@@ -3,7 +3,7 @@ import { diffCalendarDays, manilaDateOf, parseManilaDateOnly } from "@/shared/li
 import type { Payment, PaymentPurpose, ScheduleLineState } from "./types";
 import { humanize } from "@/shared/lib/humanize";
 
-const PURPOSE_RANK: Record<PaymentPurpose, number> = { reservation: 0, down_payment: 1, installment: 2, full: 3 };
+const PURPOSE_RANK: Record<PaymentPurpose, number> = { reservation: 0, down_payment: 1, installment: 2, full: 3, credit_transfer: 4 };
 
 /** Verified amount net of reversals and refunds. Only Verified payments count (07 section 9). */
 export function netVerifiedCentavos(payment: Payment): number {
@@ -130,10 +130,10 @@ export function exceedsContractPrice(contract: Pick<Contract, "priceCentavos">, 
 
 export type LedgerEntry = {
   date: string;
-  kind: "payment" | "reversal" | "refund";
+  kind: "payment" | "reversal" | "refund" | "transfer_out";
   paymentId: string;
   label: string;
-  /** Signed: payments add, reversals and refunds subtract. */
+  /** Signed: payments add, reversals, refunds and transfers out subtract. */
   amountCentavos: number;
   /** Net verified money after this entry. */
   netCentavos: number;
@@ -143,13 +143,16 @@ export type LedgerEntry = {
 
 /** Chronological ledger of verified money and its adjustments with running net and balance. Originals are never rewritten. */
 export function buildCollectionLedger(contract: Pick<Contract, "priceCentavos">, payments: readonly Payment[]): LedgerEntry[] {
-  const KIND_ORDER = { payment: 0, reversal: 1, refund: 1 } as const;
+  const KIND_ORDER = { payment: 0, reversal: 1, refund: 1, transfer_out: 1 } as const;
   const events: Omit<LedgerEntry, "netCentavos" | "balanceCentavos">[] = [];
   for (const payment of payments) {
     if (payment.status !== "verified") continue;
     const label = humanize(payment.purpose);
     events.push({ date: payment.verifiedDate ?? payment.paidDate, kind: "payment", paymentId: payment.id, label, amountCentavos: payment.amountCentavos });
-    for (const adjustment of payment.adjustments) events.push({ date: adjustment.date, kind: adjustment.kind, paymentId: payment.id, label, amountCentavos: -adjustment.amountCentavos });
+    for (const adjustment of payment.adjustments) {
+      const adjustmentLabel = adjustment.kind === "transfer_out" ? "Credit transfer" : label;
+      events.push({ date: adjustment.date, kind: adjustment.kind, paymentId: payment.id, label: adjustmentLabel, amountCentavos: -adjustment.amountCentavos });
+    }
   }
   events.sort((a, b) => a.date.localeCompare(b.date) || KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.paymentId.localeCompare(b.paymentId));
   let net = 0;

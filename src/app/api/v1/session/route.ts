@@ -3,7 +3,7 @@ import { getAuth } from "firebase-admin/auth";
 import { z } from "zod";
 import { errorResponse, ApiError } from "@/server/api/errors";
 import { assertSameOrigin } from "@/server/api/origin";
-import { loadActorByUid, requireActor, resolveActorFromSessionCookie, type Actor } from "@/server/auth/actor";
+import { loadActorByUid, requireActor, resolveActorFromSessionCookie, sellerLoginEnded, type Actor } from "@/server/auth/actor";
 import { mfaRequirementFor } from "@/server/auth/mfa";
 import { MUST_CHANGE_PASSWORD_CLAIM } from "@/server/auth/firebase-login";
 import { getGrantedModuleIds, getGrantedOperations } from "@/modules/identity/permissions";
@@ -101,6 +101,8 @@ export async function POST(request: NextRequest) {
     };
     if (!actor) return await deny("This account has no access. Contact your administrator.", "no_linked_account");
     if (actor.accountStatus !== "active") return await deny(STATUS_MESSAGE[actor.accountStatus] ?? "This account is not active. Contact your administrator.", `status_${actor.accountStatus}`);
+    if (actor.currentAccreditation?.ambiguous) return await deny("This seller's accreditation records need review. Contact the office.", "accreditation_review_required");
+    if (sellerLoginEnded(actor)) return await deny("This seller accreditation has ended. Contact the office.", "accreditation_ended");
     if (portal && portal !== actor.portal) return await deny(PORTAL_MESSAGE[actor.portal] ?? "Use the correct login page.", "wrong_portal");
     // MFA enforcement is deferred (owner decision 2026-11-25); the hook answers "not required" today.
     if (mfaRequirementFor(actor.identity.roles).required) return await deny("Multi-factor authentication is required for this account.", "mfa_required");

@@ -56,6 +56,24 @@ async function deleteReceiptFile(meta: PaymentEvidenceMeta) {
   await bucket().file(meta.storagePath).delete();
 }
 
+/** Removes one payment's private evidence file during a permanent cleanup; one retry, false on failure. */
+export async function deletePaymentEvidenceFile(details: Record<string, unknown> | null): Promise<boolean> {
+  const meta = paymentEvidenceOf(details as never);
+  if (!meta) return true;
+  try {
+    await deleteReceiptFile(meta);
+    return true;
+  } catch (error) {
+    if ((error as { code?: number }).code === 404) return true;
+    try {
+      await deleteReceiptFile(meta);
+      return true;
+    } catch (retryError) {
+      return (retryError as { code?: number }).code === 404;
+    }
+  }
+}
+
 /**
  * Stores one receipt file in the private bucket and records its metadata on the payment in the same
  * transaction as the audit entry. The caller has already checked that the actor may see the payment.
@@ -192,10 +210,34 @@ export async function downloadCustomerIdentityImage(customerId: string, profile:
 
 /** Best effort cleanup when a draft that never had a file is discarded; an unreferenced object is harmless. */
 export async function deleteCustomerIdentityFile(profile: Record<string, unknown> | null): Promise<void> {
+  await deleteCustomerIdentityFiles(profile);
+}
+
+/** Removes both identity images, retries once, and reports what actually happened. */
+export async function deleteCustomerIdentityFiles(profile: Record<string, unknown> | null): Promise<{ removed: number; failures: string[] }> {
+  let removed = 0;
+  const failures: string[] = [];
   for (const holder of ["primary", "supplementary"] as const) {
     const meta = customerIdentityFileOf(profile, holder);
-    if (meta) await deleteCustomerIdentityObject(meta).catch(() => undefined);
+    if (!meta) continue;
+    try {
+      await deleteCustomerIdentityObject(meta);
+      removed += 1;
+    } catch (error) {
+      if ((error as { code?: number }).code === 404) {
+        removed += 1;
+        continue;
+      }
+      try {
+        await deleteCustomerIdentityObject(meta);
+        removed += 1;
+      } catch (retryError) {
+        if ((retryError as { code?: number }).code === 404) removed += 1;
+        else failures.push(`customer identity file (${holder})`);
+      }
+    }
   }
+  return { removed, failures };
 }
 
 // ---------------------------------------------------------------- staff avatars
@@ -307,11 +349,24 @@ export async function downloadStaffAvatar(staffId: string, profile: Record<strin
   }
 }
 
+/** Removes a deleted staff avatar, retries once, and reports whether it is gone. */
+export async function deleteStaffAvatarFile(profile: Record<string, unknown> | null): Promise<boolean> {
+  const meta = staffAvatarFileOf(profile);
+  if (!meta) return true;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      await deleteAvatarObject(meta);
+      return true;
+    } catch (error) {
+      if ((error as { code?: number }).code === 404) return true;
+    }
+  }
+  return false;
+}
+
 /** Clears a deleted avatar reference; the object itself is best-effort cleanup. */
 export async function deleteStaffAvatar(profile: Record<string, unknown> | null): Promise<void> {
-  const meta = staffAvatarFileOf(profile);
-  if (!meta) return;
-  await deleteAvatarObject(meta).catch(() => undefined);
+  await deleteStaffAvatarFile(profile);
 }
 
 // ---------------------------------------------------------------- seller profile photos
@@ -373,9 +428,22 @@ export async function readSellerAvatar(profile: Record<string, unknown> | null |
   }
 }
 
+/** Removes a deleted seller photo, retries once, and reports whether it is gone. */
+export async function deleteSellerAvatarFile(profile: Record<string, unknown> | null | undefined): Promise<boolean> {
+  const meta = sellerAvatarFileOf(profile);
+  if (!meta) return true;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      await deleteSellerAvatarMeta(meta);
+      return true;
+    } catch (error) {
+      if ((error as { code?: number }).code === 404) return true;
+    }
+  }
+  return false;
+}
+
 /** Best-effort removal of the stored object when the seller reference is cleared. */
 export async function deleteSellerAvatar(profile: Record<string, unknown> | null | undefined): Promise<void> {
-  const meta = sellerAvatarFileOf(profile);
-  if (!meta) return;
-  await deleteSellerAvatarMeta(meta).catch(() => undefined);
+  await deleteSellerAvatarFile(profile);
 }

@@ -2,7 +2,7 @@ import "server-only";
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import type { Contract } from "@/modules/contracts/types";
 import type { Membership } from "@/modules/membership/types";
-import { computePointsLedger, isGiftRelease, trancheAvailable } from "@/modules/stay-points/engine";
+import { computePointsLedger, isPointsCredit, trancheAvailable } from "@/modules/stay-points/engine";
 import type { GiftLedgerEntry, PointsLedger, PointsMovement, PointsTerms, StayPointsState } from "@/modules/stay-points/types";
 import { addYearsToDate } from "@/shared/lib/dates";
 import type { Actor } from "@/server/auth/actor";
@@ -97,7 +97,7 @@ async function persistEntries(actor: Actor, membership: Membership, ledger: Poin
 
 /** The transfer closure entries for unused released points (doc 09 §18, invariant 14). */
 export function transferClosure(ledger: PointsLedger, membership: Membership, date: string, reference: string, actorId: string): GiftLedgerEntry[] {
-  return ledger.entries.filter(isGiftRelease).flatMap((entry) => {
+  return ledger.entries.filter(isPointsCredit).flatMap((entry) => {
     const points = trancheAvailable(entry, ledger.entries, NO_MOVEMENT);
     return points > 0 ? [{ ...entry, type: "transfer" as const, points, date, reference, actorId }] : [];
   }).filter((entry) => entry.membershipId === membership.id);

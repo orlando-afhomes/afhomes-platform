@@ -180,7 +180,8 @@ describe.skipIf(!up)("read endpoints for the screens (emulators)", () => {
     expect(experiences.map((item) => item.slug)).toEqual(expect.arrayContaining(["hotspring-ecofarm-resort", "smart-wellness-hotel"]));
     const references = (await get(routes.referenceLists.GET, "dev-ost-b1", "/api/v1/reference-lists")).body.items as Json[];
     expect(references.some((item) => item.list === "bank" && item.label === "BDO Unibank")).toBe(true);
-    expect((await get(routes.outlets.GET, "dev-ost-b1", "/api/v1/outlets")).body.items as Json[]).toHaveLength(5);
+    const outlets = (await get(routes.outlets.GET, "dev-ost-b1", "/api/v1/outlets")).body.items as Json[];
+    expect(outlets.map((item) => item.id)).toEqual(expect.arrayContaining(["venue-wellness-hotel", "venue-hotspring-resort", "outlet-teppanyaki", "outlet-spa", "outlet-shop"]));
     const templates = (await get(routes.printTemplates.GET, "dev-admin", "/api/v1/print-templates")).body.items as Json[];
     expect(templates.map((item) => item.key)).toEqual(expect.arrayContaining(["application", "reservation-gold", "grant-gold", "vip-card"]));
     expect(templates).toHaveLength(8);

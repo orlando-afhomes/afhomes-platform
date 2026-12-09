@@ -127,7 +127,7 @@ describe.skipIf(!up)("commissions end to end (emulators)", () => {
   async function freshCustomerId(): Promise<string> {
     const [customerRows, usedRows] = await Promise.all([
       db.dbRead<{ customers: Array<{ id: string }> }>(`query { customers(where: { status: { eq: "approved" } }, limit: 100) { id } }`),
-      db.dbRead<{ contracts: Array<{ customer: { id: string } | null }> }>(`query { contracts { customer { id } } }`),
+      db.dbRead<{ contracts: Array<{ customer: { id: string } | null }> }>(`query { contracts(limit: 1000) { customer { id } } }`),
     ]);
     const used = new Set(usedRows.contracts.map((row) => row.customer?.id));
     return customerRows.customers.find((row) => !used.has(row.id))!.id;

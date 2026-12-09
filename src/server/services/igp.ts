@@ -16,7 +16,7 @@ import { formatIgpSeriesNumber, grantTierRulesProblem, igpChecklist, igpGrantTie
 import { MAX_IMPORT_ROWS } from "@/modules/customers/import";
 import { addYearsToDate, parseManilaDateOnly } from "@/shared/lib/dates";
 import type { Actor } from "@/server/auth/actor";
-import { loadScopeMembers, requireOperation } from "@/server/auth/authorize";
+import { loadScopeMembers, requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import { dbRead, listAll, uniqueViolation } from "@/server/db";
 import { centavosToInt64, int64ToCentavos } from "@/server/money";
 import { conflict, invalid, newId, notFound, nowIso, today, transact, type AuditSpec } from "@/server/services/common";
@@ -200,6 +200,7 @@ async function loadSellerOptions(): Promise<IgpRegister["sellers"]> {
 }
 
 export async function igpRegister(actor: Actor): Promise<IgpRegister> {
+  requireModuleAction(actor, "sales", "view");
   const canEnter = hasOperationPermission(actor.identity, "igp.enter");
   const [sales, accreditations, memberships, historyBatches, settings] = await Promise.all([
     loadIgpSales(), loadAccreditations(), loadMemberships(), loadHistoryBatches(), loadSettings(),
@@ -223,6 +224,7 @@ export async function igpRegister(actor: Actor): Promise<IgpRegister> {
 }
 
 export async function listIgpCatalogFor(actor: Actor) {
+  requireModuleAction(actor, "sales", "view");
   const manager = hasOperationPermission(actor.identity, "igp.manage");
   const canEnter = hasOperationPermission(actor.identity, "igp.enter");
   if (!manager && !canEnter) return { projects: [], units: [] };
@@ -477,6 +479,8 @@ async function correctSale(actor: Actor, sale: IgpSaleRecord, input: CorrectIgpS
 
 export async function actIgp(actor: Actor, action: IgpAction): Promise<IgpSale | null> {
   requireOperation(actor, "igp.enter");
+  // Recording a sale is Create; corrections and status/service changes are Edit.
+  requireModuleAction(actor, "sales", action.type === "record" ? "create" : "edit");
   if (action.type === "threshold") {
     requireManage(actor);
     const reason = text(action.reason);
@@ -630,6 +634,7 @@ export async function actIgp(actor: Actor, action: IgpAction): Promise<IgpSale |
 
 export async function importIgpHistory(actor: Actor, input: { fileName: string; records: IgpHistoryRecord[]; declaration: boolean }): Promise<IgpHistoryBatch> {
   requireOperation(actor, "igp.enter");
+  requireModuleAction(actor, "sales", "create");
   requireManage(actor);
   if (!input.declaration) throw invalid("Confirm that the rows come from official company records.");
   if (input.records.length === 0) throw invalid("The file has no rows to import.");

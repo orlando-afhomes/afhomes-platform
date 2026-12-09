@@ -58,7 +58,7 @@ describe.skipIf(!up)("organization services (emulators)", () => {
 
     const role = await org.createDepartmentRole(superAdmin, { name: `F1 Test Role ${suffix}`, departmentId: department.id, moduleIds: ["dashboard", "experiences"] });
     roleId = role.id;
-    expect(role.moduleIds).toEqual(["dashboard", "experiences"]);
+    expect(role.moduleIds).toEqual(["crud:dashboard:view", "crud:experiences:view"]);
 
     const options = await org.listRoleOptions(superAdmin);
     expect(options.find((item) => item.id === role.id)).toMatchObject({ manageable: true, assignable: true });

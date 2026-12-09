@@ -73,6 +73,8 @@ const STYLES = {
   forfeited: { tone: "pink", icon: CircleX, treatment: "outline" },
   non_activated: { tone: "neutral", icon: Minus, treatment: "dashed" },
   defaulted: { tone: "orange", icon: ShieldAlert },
+  upgraded: { tone: "violet", icon: RefreshCw, treatment: "outline" },
+  downgraded: { tone: "orange", icon: RefreshCw, treatment: "outline" },
   upcoming: { tone: "indigo", icon: CalendarDays, treatment: "dashed" },
   ready: { tone: "teal", icon: CircleCheck, treatment: "outline" },
   unmatched: { tone: "orange", icon: Search, treatment: "dashed" },

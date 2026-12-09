@@ -57,6 +57,17 @@ describe("allowance assembly from month data (doc 08 section 15)", () => {
     expect(sm.ownTcpCentavos).toBe(0);
   });
 
+  it("counts the carried credit toward the Closed Deal but not again as a month collection", () => {
+    const credit = { ...payment("p1", "ctr-1", "2026-09-10", 300_000), purpose: "credit_transfer" } as Payment;
+    const result = assembleAllowanceInputs(data({
+      sales: [sale("s1", "ctr-1", "ost", null, 1_000_000)],
+      payments: [credit],
+    }), "2026-09");
+    const sm = result.leaders.find((item) => item.memberId === "sm")!;
+    expect(sm.teamTcpCentavos).toBe(1_000_000);
+    expect(sm.teamCollectionsCentavos).toBe(0);
+  });
+
   it("credits team TCP once per leader above the seller or the referrer and keeps own figures separate", () => {
     const result = assembleAllowanceInputs(data({
       sales: [sale("s1", "ctr-1", "sm", "ost", 2_000_000)],

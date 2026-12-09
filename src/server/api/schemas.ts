@@ -91,6 +91,18 @@ export const ProposeTermsAmendmentBody = z.strictObject({
   signedReference: z.string().max(200).optional(),
   months: z.number().int().min(1).max(12).optional(),
   dueDates: z.record(z.string().regex(/^\d+$/), dateOnly.or(z.literal(""))).optional(),
+  /** Card level change through the amendment workflow, allowed only before a VIP Number exists (doc 05 §13 item 7). */
+  productCode: z.string().min(1).max(20).optional(),
+});
+
+/** Request a card level change after the VIP Number exists (doc 06 §9.3). */
+export const TierChangeBody = z.strictObject({
+  productCode: z.string().min(1).max(20),
+  schemeId: z.string().min(1).max(100),
+  signedReference: z.string().min(1).max(200),
+  reason: z.string().min(1).max(500),
+  sellerMemberId: idField.optional(),
+  referrerMemberId: idField.nullable().optional(),
 });
 
 export const CancellationRequestBody = z.strictObject({
@@ -170,6 +182,39 @@ export const AuditQuerySchema = z.strictObject({
   entityId: z.string().min(1).max(120).optional(),
   from: z.string().min(1).max(40).optional(),
   to: z.string().min(1).max(40).optional(),
+});
+
+export const DataCleanupSettingsBody = z.strictObject({ testingMode: z.boolean() });
+export const DataCleanupFilterSchema = z.strictObject({
+  module: z.enum(AUDIT_MODULES).optional(),
+  entityType: z.enum(AUDIT_ENTITY_TYPES).optional(),
+  action: z.string().min(1).max(120).optional(),
+  actorId: z.string().min(1).max(120).optional(),
+  from: z.string().min(1).max(40).optional(),
+  to: z.string().min(1).max(40).optional(),
+});
+const purgeType = z.enum(["customer", "audit", "receipt", "sale", "member", "staff"]);
+export const DataCleanupPreviewBody = z.strictObject({
+  type: purgeType,
+  customerId: idField.optional(),
+  paymentId: idField.optional(),
+  saleId: idField.optional(),
+  memberId: idField.optional(),
+  staffId: idField.optional(),
+  ids: z.array(idField).max(50).optional(),
+  filter: DataCleanupFilterSchema.optional(),
+});
+export const DataCleanupPurgeBody = z.strictObject({
+  type: purgeType,
+  customerId: idField.optional(),
+  paymentId: idField.optional(),
+  saleId: idField.optional(),
+  memberId: idField.optional(),
+  staffId: idField.optional(),
+  ids: z.array(idField).max(50).optional(),
+  filter: DataCleanupFilterSchema.optional(),
+  confirmation: z.string().min(1).max(200),
+  reason: z.string().min(1).max(500),
 });
 
 /** One reconciliation decision: the company-spreadsheet total against the live total (doc 11 section 26). */
@@ -261,14 +306,22 @@ export const DepartmentPatch = DepartmentBody.partial();
 export const DepartmentRoleBody = z.strictObject({
   name: orgName,
   departmentId: idField,
-  moduleIds: z.array(z.string().max(50)).min(1).max(50),
+  // crud:<module>:<action> and op:<operation> ids; a full grid can exceed the old 50-entry limit.
+  moduleIds: z.array(z.string().max(80)).min(1).max(300),
   status: z.enum(["active", "deactivated"]).optional(),
 });
 export const DepartmentRolePatch = z.strictObject({
   name: orgName.optional(),
   departmentId: idField.optional(),
-  moduleIds: z.array(z.string().max(50)).min(1).max(50).optional(),
+  moduleIds: z.array(z.string().max(80)).min(1).max(300).optional(),
   status: z.enum(["active", "deactivated"]).optional(),
+});
+
+/** One built-in role grid: the full box and special-permission list, with the version it was read at. */
+export const SystemRoleAccessBody = z.strictObject({
+  grants: z.array(z.string().max(80)).max(400),
+  version: z.number().int().min(0),
+  confirmNoHolder: z.boolean().optional(),
 });
 
 /** Starting password an administrator sets for a new login; the person must change it at first sign-in. */
@@ -402,6 +455,22 @@ export const AccreditationStatusBody = z.strictObject({
   reason: z.string().max(500).optional(),
 });
 export const AccreditationRenewBody = z.strictObject({ renewalDate: dateOnly.optional(), expectedAaNumber: z.string().max(20).optional() });
+export const AccreditationSuspendBody = z.strictObject({
+  startDate: dateOnly,
+  reason: z.string().min(1).max(500),
+  expectedPrevious: z.enum(["pending", "active", "suspended", "revoked", "cancelled"]).optional(),
+});
+export const AccreditationLiftSuspensionBody = z.strictObject({
+  liftDate: dateOnly,
+  reason: z.string().min(1).max(500),
+  expectedPrevious: z.enum(["pending", "active", "suspended", "revoked", "cancelled"]).optional(),
+});
+export const AccreditationEndBody = z.strictObject({
+  kind: z.enum(["resigned", "terminated"]),
+  endDate: dateOnly,
+  reason: z.string().min(1).max(500),
+  expectedPrevious: z.enum(["pending", "active", "suspended", "revoked", "cancelled"]).optional(),
+});
 export const AccreditationDateCorrectionBody = z.strictObject({
   correctedDate: dateOnly,
   expectedOriginalDate: dateOnly.optional(),
@@ -602,6 +671,7 @@ export const AccreditedSellerBody = z.strictObject({
   mode: z.enum(["IST", "OST"]),
   sellerIdentity: z.enum(["new", "existing"]),
   existingAccountId: idField.nullable().optional(),
+  returningMemberId: idField.nullable().optional(),
   firstName: z.string().max(120), middleName: z.string().max(120), noMiddleName: z.boolean(), lastName: z.string().max(120), suffix: z.string().max(20).nullable().optional(),
   mobileNumber: z.string().max(30), dateOfBirth: dateOnly, email: orgEmail,
   profilePhotoName: z.string().max(200).nullable().optional(), profilePhotoUrl: z.string().max(500).nullable().optional(),

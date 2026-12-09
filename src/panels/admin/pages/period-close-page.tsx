@@ -10,6 +10,7 @@ import { useConfirmRun } from "@/shared/components/modern/use-confirm-run";
 import { formatDate } from "@/shared/lib/format-date";
 import { addMonthsToDate, manilaToday } from "@/shared/lib/dates";
 import { Button } from "@/shared/ui/button";
+import { Badge } from "@/shared/ui/badge";
 import type { ClosedMonth } from "@/modules/finance/month-close";
 import { formatPeso } from "@/shared/lib/money";
 import { EMPTY } from "@/shared/lib/empty-value";
@@ -21,7 +22,7 @@ const columns: ColumnDef<ClosedMonth>[] = [
   { id: "sales", header: "Sales", cell: ({ row }) => <Money value={row.original.recognizedSalesCentavos} /> },
   { id: "collections", header: "Net Collections", cell: ({ row }) => <Money value={row.original.grossCollectionsCentavos - row.original.adjustedCollectionsCentavos} /> },
   { id: "commissions", header: "Commission", meta: { className: "tw:hidden tw:sm:table-cell" }, cell: ({ row }) => <Money value={row.original.releasedCommissionCentavos} /> },
-  { id: "closedAt", header: "Closed on", meta: { className: "tw:hidden tw:md:table-cell" }, cell: ({ row }) => formatDate(row.original.closedAt) },
+  { id: "changed", header: "Changed", cell: ({ row }) => (row.original.changedAfterClose ? <Badge variant="destructive">Changed after close</Badge> : "—") },
 ];
 
 const allowanceTotal = (month: ClosedMonth) => {
@@ -88,6 +89,7 @@ export function PeriodClosePanel() {
                     { label: "Commission ready to pay", value: <Money value={detail.releasedCommissionCentavos} /> },
                     { label: "Reviewed allowances", value: allowanceTotal(detail) },
                     { label: "Closed on", value: formatDate(detail.closedAt) },
+                    { label: "Data changed after close", value: detail.changedAfterClose ? "Yes — a permanent delete touched this month. The frozen totals no longer match the live data." : "No" },
                   ],
                 },
               ]

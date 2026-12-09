@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { ArrowDownAZ, ArrowUpAZ } from "lucide-react";
 import { useDepartments, useDeleteDepartment, useDepartmentRoles, useStaff } from "@/data/queries";
+import { useAccessSnapshot } from "@/data/access-snapshot";
 import { DataTable, type ColumnDef, type DataTableColumnMeta } from "@/shared/components/modern/data-table";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
@@ -37,6 +38,9 @@ export function DepartmentsPage({
   const rolesQuery = useDepartmentRoles();
   const staffQuery = useStaff();
   const deleteDepartment = useDeleteDepartment();
+  const access = useAccessSnapshot();
+  const canEdit = access.can("departments", "edit");
+  const canDelete = access.can("departments", "delete");
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -86,18 +90,18 @@ export function DepartmentsPage({
       cell: ({ row }) => (
         <RowActionsMenu
           itemName={row.original.name}
-          onEdit={() => {
+          onEdit={canEdit ? () => {
             setEditDept(row.original);
             setEditDialog(true);
-          }}
-          onDelete={() => removeDepartment(row.original.id)}
-          deleteTitle={`Delete ${row.original.name}?`}
-          deleteDescription="This will remove the department from the directory. Departments with assigned roles or staff cannot be deleted."
+          } : undefined}
+          onDelete={canDelete ? () => removeDepartment(row.original.id) : undefined}
+          deleteTitle={`Archive ${row.original.name}?`}
+          deleteDescription="This deactivates the department and stops its roles granting access. Its history and staff records stay."
         />
       ),
     },
     ],
-    [roleCountByDept, staffCountByDept, removeDepartment],
+    [roleCountByDept, staffCountByDept, removeDepartment, canEdit, canDelete],
   );
 
   const sortLabel = sortAsc ? "Sort A-Z" : "Sort Z-A";

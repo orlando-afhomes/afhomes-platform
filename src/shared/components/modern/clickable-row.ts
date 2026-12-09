@@ -7,5 +7,5 @@ import type { MouseEvent } from "react";
  */
 export function isRowControlClick(event: MouseEvent): boolean {
   const target = event.target as HTMLElement | null;
-  return Boolean(target?.closest?.("button, a, input, select, textarea, [role='menuitem'], [role='menu'], [role='combobox']"));
+  return Boolean(target?.closest?.("button, a, input, select, textarea, [role='menuitem'], [role='menu'], [role='combobox'], [role='checkbox'], [role='switch'], [role='radio']"));
 }

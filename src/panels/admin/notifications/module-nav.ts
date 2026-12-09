@@ -57,11 +57,13 @@ const ACTION_TABS: Partial<Record<AuditModule, Readonly<Record<string, string>>>
     PAYMENT_SCHEME_CREATED: "schemes", PAYMENT_SCHEME_UPDATED: "schemes",
     TIER_LEVEL_CREATED: "tier-codes", TIER_LEVEL_UPDATED: "tier-codes", TIER_LEVEL_DEACTIVATED: "tier-codes",
     TIER_LEVEL_REACTIVATED: "tier-codes", TIER_LEVEL_DELETED: "tier-codes",
+    DATA_CLEANUP_PURGED: "data-cleanup", DATA_CLEANUP_TESTING_MODE_CHANGED: "data-cleanup",
   },
   finance: {
     RECEIPT_IMPORT_CREATED: "historical-import", RECEIPT_IMPORT_SIGNED_OFF: "historical-import", RECEIPT_IMPORT_REJECTED: "historical-import",
     MONTH_CLOSED: "month-end-close", RECONCILIATION_SIGNED_OFF: "reconciliation", RECONCILIATION_VARIANCE_EXPLAINED: "reconciliation",
     FINANCIAL_HOLD_APPLIED: "collections", FINANCIAL_HOLD_RELEASED: "collections",
+    CLOSED_MONTH_CHANGED_AFTER_CLOSE: "month-end-close",
   },
   sales: { IGP_SERIES_ISSUED: "igp", IGP_PROJECT_CREATED: "igp-projects", IGP_UNIT_CREATED: "igp-projects" },
   commissions: {

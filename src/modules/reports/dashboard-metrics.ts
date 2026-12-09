@@ -367,21 +367,21 @@ export function buildActivityFeed(
     if (customer.submittedAt) push("customer", customer.displayName, "CUSTOMER_SUBMITTED", customer.submittedAt);
   }
   for (const contract of sources.contracts ?? []) {
-    for (const event of contract.history) push("contract", contract.customerName, event.event, event.at, contract.productCode);
+    for (const event of contract.history ?? []) push("contract", contract.customerName, event.event, event.at, contract.productCode);
   }
   for (const sale of sources.sales ?? []) {
-    for (const adjustment of sale.adjustments) {
+    for (const adjustment of sale.adjustments ?? []) {
       push("sale", sale.customerName, `SALE_${adjustment.kind.toUpperCase()}`, adjustment.date, sale.productCode);
     }
   }
   for (const payment of sources.payments ?? []) {
-    for (const event of payment.history) push("payment", payment.customerName, event.event, event.at);
+    for (const event of payment.history ?? []) push("payment", payment.customerName, event.event, event.at);
   }
   for (const membership of sources.memberships ?? []) {
-    for (const event of membership.history) push("membership", membership.customerName, event.event, event.at);
+    for (const event of membership.history ?? []) push("membership", membership.customerName, event.event, event.at);
   }
   for (const commission of sources.commissions ?? []) {
-    for (const event of commission.history) push("commission", commission.customerName, event.event, event.at);
+    for (const event of commission.history ?? []) push("commission", commission.customerName, event.event, event.at);
   }
 
   return items.sort((a, b) => activityTime(b.timestamp) - activityTime(a.timestamp)).slice(0, Math.max(0, limit));

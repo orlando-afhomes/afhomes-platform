@@ -2,7 +2,7 @@
 
 import type { LucideIcon } from "lucide-react";
 import { BarChart3, Building2, Check, Gift, Minus, Network, UsersRound, Wallet } from "lucide-react";
-import { MODULE_CATALOG, MODULE_GROUPS, type ModuleGroup } from "@/modules/identity/permissions";
+import { MODULE_CATALOG, MODULE_GROUPS, parseCrudGrant, type AdminModuleId, type ModuleGroup } from "@/modules/identity/permissions";
 import { humanize } from "@/shared/lib/humanize";
 import { cn } from "@/shared/lib/utils";
 import { ToneBadge, type BadgeTone } from "./status-badge";
@@ -30,7 +30,13 @@ export function ModuleAccessList({
   emptyText?: string;
   className?: string;
 }) {
-  const granted = new Set(moduleIds);
+  // A plain module id is a legacy View grant; crud:<module>:<action> ids open the module too.
+  const granted = new Set<AdminModuleId>();
+  for (const id of moduleIds) {
+    const crud = parseCrudGrant(id);
+    if (crud) granted.add(crud.moduleId);
+    else if (MODULE_CATALOG.some((entry) => entry.id === id)) granted.add(id as AdminModuleId);
+  }
   const groups = MODULE_GROUPS.map((group) => {
     const modules = MODULE_CATALOG.filter((entry) => entry.group === group);
     return {
@@ -41,7 +47,7 @@ export function ModuleAccessList({
     };
   }).filter((group) => showAll || group.modules.length > 0);
   // "op:" ids are special permissions, shown by the role screens themselves.
-  const unknown = moduleIds.filter((id) => !id.startsWith("op:") && !MODULE_CATALOG.some((entry) => entry.id === id));
+  const unknown = moduleIds.filter((id) => !id.startsWith("op:") && !parseCrudGrant(id) && !MODULE_CATALOG.some((entry) => entry.id === id));
 
   if (groups.length === 0 && unknown.length === 0) {
     return <p className="tw:text-sm tw:text-muted-foreground">{emptyText}</p>;

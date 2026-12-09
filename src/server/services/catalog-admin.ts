@@ -7,7 +7,7 @@ import type { ProductChange, PaymentScheme, TierColorKey, TierLevel, VipProduct 
 import { benefitsLostError, productCodeError, PRODUCT_ECONOMIC_KEYS, productTermErrors, schemeTermErrors, schemeTermsComplete } from "@/modules/vip/rules";
 import { isHexColor, isPresetColor, productsInLevel, tierLevelNameError } from "@/modules/vip/tier-levels";
 import type { Actor } from "@/server/auth/actor";
-import { requireOperation } from "@/server/auth/authorize";
+import { requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import { listAll, dbRead } from "@/server/db";
 import { centavosToInt64, int64ToCentavos } from "@/server/money";
 import { conflict, invalid, newId, notFound, today, transact } from "@/server/services/common";
@@ -77,6 +77,7 @@ export async function listTierLevelViews(): Promise<TierLevelView[]> {
 
 export async function createTierLevel(actor: Actor, input: TierLevelInput): Promise<TierLevelView> {
   requireOperation(actor, "vip-products.manage");
+  requireModuleAction(actor, "vip-products", "create");
   const name = (input.name ?? "").trim().replace(/\s+/g, " ");
   const levels = await loadTierLevels();
   const problem = tierLevelNameError(input.name ?? "", levels);
@@ -106,6 +107,7 @@ export async function createTierLevel(actor: Actor, input: TierLevelInput): Prom
 
 export async function updateTierLevel(actor: Actor, id: string, input: Partial<TierLevelInput> & { status?: TierLevel["status"] }): Promise<TierLevelView> {
   requireOperation(actor, "vip-products.manage");
+  requireModuleAction(actor, "vip-products", "edit");
   const row = await loadTierLevelRow(id);
   if (!row) throw notFound("Card level");
   const levels = (await loadTierLevels()).filter((item) => item.id !== id);
@@ -142,19 +144,11 @@ export async function deactivateTierLevel(actor: Actor, id: string): Promise<Tie
   return updateTierLevel(actor, id, { status: "inactive" });
 }
 
+/** Phase 4 Delete box: deactivate, never erase. Card levels stay on record for contracts that used them. */
 export async function deleteTierLevel(actor: Actor, id: string): Promise<void> {
   requireOperation(actor, "vip-products.manage");
-  const row = await loadTierLevelRow(id);
-  if (!row) throw notFound("Card level");
-  const products = await loadProducts();
-  const count = productsInLevel(products, id);
-  if (count > 0) throw conflict("tier_level_in_use", `"${row.name}" is used by ${count} product${count === 1 ? "" : "s"}. Deactivate it instead.`);
-  await transact(actor, {
-    variableDefinitions: "$id: UUID!",
-    fields: "level: tierLevel_delete(id: $id)",
-    variables: { id: row.id },
-    audit: [{ action: BUSINESS_AUDIT_ACTIONS.TIER_LEVEL_DELETED, entityType: "tier-level", entityId: id, details: { module: "vip-products", previousValue: row.name } }],
-  });
+  requireModuleAction(actor, "vip-products", "delete");
+  await updateTierLevel(actor, id, { status: "inactive" });
 }
 
 const nextVersion = (row: { configVersion: number }) => row.configVersion + 1;
@@ -193,6 +187,7 @@ async function productByCode(code: string): Promise<VipProduct> {
 
 export async function createProduct(actor: Actor, input: ProductCreateInput, reason: string): Promise<VipProduct> {
   requireOperation(actor, "vip-products.manage");
+  requireModuleAction(actor, "vip-products", "create");
   const text = reason.trim();
   if (!text) throw invalid("A reason or approval reference is required for a configuration change.", { reason: "A reason or approval reference is required." });
   const code = (input.code ?? "").trim().toUpperCase();
@@ -228,6 +223,8 @@ export async function createProduct(actor: Actor, input: ProductCreateInput, rea
 
 export async function updateProduct(actor: Actor, code: string, input: ProductUpdateInput, reason: string): Promise<VipProduct> {
   requireOperation(actor, "vip-products.manage");
+  // Retiring is the safe Delete action; every other product change is Edit.
+  requireModuleAction(actor, "vip-products", input.status === "retired" ? "delete" : "edit");
   const text = reason.trim();
   if (!text) throw invalid("A reason or approval reference is required for a configuration change.", { reason: "A reason or approval reference is required." });
   const row = await loadProductRow(code);
@@ -321,20 +318,13 @@ async function countByProductCode(table: "contracts" | "sales"): Promise<Record<
   return rows.reduce<Record<string, number>>((counts, row) => ({ ...counts, [row.productCode]: (counts[row.productCode] ?? 0) + 1 }), {});
 }
 
+/** Phase 4 Delete box: retire, never erase (doc 05 section 3.2). */
 export async function deleteProduct(actor: Actor, code: string, reason: string): Promise<void> {
   requireOperation(actor, "vip-products.manage");
+  requireModuleAction(actor, "vip-products", "delete");
   const text = reason.trim();
-  if (!text) throw invalid("A reason or approval reference is required to delete a product.", { reason: "A reason or approval reference is required." });
-  const row = await loadProductRow(code);
-  if (!row) throw notFound("Product");
-  const blocked = (await productDeleteBlockers(actor))[code];
-  if (blocked) throw conflict("product_in_use", blocked);
-  await transact(actor, {
-    variableDefinitions: "$id: UUID!",
-    fields: "product: product_delete(id: $id)",
-    variables: { id: row.id },
-    audit: [{ action: BUSINESS_AUDIT_ACTIONS.PRODUCT_DELETED, entityType: "product", entityId: code, details: { module: "vip-products", previousValue: `v${row.configVersion} ${row.name}`, reason: text } }],
-  });
+  if (!text) throw invalid("A reason or approval reference is required to retire a product.", { reason: "A reason or approval reference is required." });
+  await updateProduct(actor, code, { status: "retired" }, text);
 }
 
 const schemeFromRow = (row: SchemeRow): PaymentScheme => ({
@@ -370,6 +360,7 @@ async function schemeByKey(key: string): Promise<PaymentScheme> {
 
 export async function createScheme(actor: Actor, input: PaymentSchemeInput & { label: string }): Promise<PaymentScheme> {
   requireOperation(actor, "vip-products.manage");
+  requireModuleAction(actor, "vip-products", "create");
   const label = (input.label ?? "").trim();
   if (!label) throw invalid("A payment plan name is required.", { label: "A payment plan name is required." });
   const schemes = await loadPaymentSchemes();
@@ -405,6 +396,7 @@ export async function createScheme(actor: Actor, input: PaymentSchemeInput & { l
 
 export async function updateScheme(actor: Actor, id: string, input: PaymentSchemeInput, reason: string): Promise<PaymentScheme> {
   requireOperation(actor, "vip-products.manage");
+  requireModuleAction(actor, "vip-products", "edit");
   const text = reason.trim();
   if (!text) throw invalid("A reason or approval reference is required for a configuration change.", { reason: "A reason or approval reference is required." });
   const row = await loadSchemeRow(id);

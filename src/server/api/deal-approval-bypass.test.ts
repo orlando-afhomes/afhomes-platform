@@ -47,7 +47,7 @@ describe.skipIf(!up)("deal approval rate gate (emulators)", () => {
 
     const [customerRows, contractRows] = await Promise.all([
       db.dbRead<{ customers: Array<{ id: string }> }>(`query { customers(where: { status: { eq: "approved" } }, limit: 100) { id } }`),
-      db.dbRead<{ contracts: Array<{ customer: { id: string } | null }> }>(`query { contracts { customer { id } } }`),
+      db.dbRead<{ contracts: Array<{ customer: { id: string } | null }> }>(`query { contracts(limit: 1000) { customer { id } } }`),
     ]);
     const used = new Set(contractRows.contracts.map((row) => row.customer?.id));
     const customerId = customerRows.customers.find((row) => !used.has(row.id))?.id;

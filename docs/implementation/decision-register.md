@@ -426,3 +426,48 @@ U01 to U13 descriptions are in the atlas `COVERAGE.md` section "Incomplete and u
 - **Owner decision:** the company president has confirmed (approved) the IST Commission and Clawback Addendum. No approval date was given.
 - **Effect:** Legal confirmation is no longer awaited before real payouts. Offsets still apply only to an IST whose signing date the Administrator or Super Administrator has recorded, for clawbacks raised on or after that date; everyone else is collected directly. No platform behavior changes.
 - **Recorded in:** doc 08 (owner amendment, 2026-12-08) and the deployment record section 3 item 3.
+
+### IST/OST status and returning leaver (2026-12-08)
+
+- **Suspend:** the Administrator or Super Administrator records a rights suspension with a start date and a reason. New sales and sponsoring dated on or after it are blocked; existing sales stay. Every suspension keeps its own start and end date, so a sale dated inside a past suspension is still blocked after it is lifted.
+- **Lift:** the seller returns to Accredited with the same AA number and dates. The lift date is today or earlier. A reason is required and audited.
+- **During suspension:** the seller may sign in to view sales and commissions; only new sales and sponsoring are blocked.
+- **Resign or terminate:** the Administrator or Super Administrator records the kind, end date and reason. Sales dated after the end date are blocked. Seller access is off after it, but a login that also carries another active role keeps that office access. A leaver is never renewed.
+- **Returning leaver:** the same login is reused for a new member record and accreditation under a new AA number. The old record stays ended with its team; any later team move is a separate audited transfer.
+- **Deactivate:** one button by role. Team leaders change the member status only and stop selling; the login stays on. Administrators also turn off the seller login when the account has no other active office role. Reactivate is Administrator only.
+- **Conversion:** an IST→OST→IST round trip restores the seller's own earlier number when it is free. A number owned by another member is never reused. Cancelled and ended sellers are not converted; they are accredited again.
+- **Renewal:** allowed during a rights suspension; the suspension stays. Ended sellers are still never renewed.
+- **Reason visibility:** only the Administrator or Super Administrator and the audit log see the suspension or end reason. Sellers and leaders see the status and dates.
+- **Recorded in:** doc 03 §5.2.2, §5.4, §7.5 and §9; doc 01; doc 02; doc 12 (all owner amendments, 2026-12-08). Phase 1 of `docs/tasks/todo.md` builds it.
+
+### Super Administrator permanent delete (2026-12-09)
+
+- **Owner decision:** while Testing mode is on, the Super Administrator may permanently delete any record, real or test. The permission can never be given to another role. When Testing mode is off, every delete is refused and every button is hidden.
+- **Scope:** customers with their full linked history, audit logs by filter, single receipts or sales, sales network members, and staff with their accounts. Delete by date and full reset are not offered.
+- **Safety:** a preview lists every linked row, file and money effect; the Super Administrator types the record name (or `DELETE` for audit filters). Bulk deletes are capped.
+- **Delete note:** a new append-only `PurgeRecord` keeps who deleted, when, record type, record ids, rows removed per table, filter, reason and file/login failures. It holds no personal data and is never deleted.
+- **Numbers:** a deleted VIP Number stays used forever and is never reissued. `IssuedNumberReservation` rows are never deleted.
+- **Audit:** audit entries about a deleted record are deleted with it. The rest of the audit log stays append-only. The Database trigger now blocks updates but allows deletes; the application service is the only delete path.
+- **Closed months and payout lists:** a delete touching a closed month or a paid payout list goes through and the month is flagged "changed after close" for Finance.
+- **Owner authorization:** the `AGENTS.md` section 5 Audit line change was explicitly authorized on 2026-12-09. Legal and the Data Protection Officer should review the override and the Privacy Policy wording.
+- **Recorded in:** doc 01, doc 02, doc 04, doc 06, doc 07, doc 08 and doc 12 (all owner amendments, 2026-12-09), plus `AGENTS.md` section 5.
+
+### Card level change (2026-12-09)
+
+- **Owner decisions:** (1) all verified money paid on the old level, the ₱10,000 fee included, is credited to the new level; (2) on a downgrade, money above the new price goes to Finance refund review; (3) before a VIP Number exists, the level changes on the same contract and sale; after it exists, a replacement contract and sale are created; (4) old DSC/DRI follow OCT R32; (5) new numbers use B1/S1/G1 and B2/S2 stay inactive; (6) Seller or Clerk requests, Administrator approves, a different Finance user confirms; only the Super Administrator may do both; (7) the new card's validity starts on its own Card Claim Date; (8) unused Stay Points carry over to the new card and the new Welcome Gift starts fresh.
+- **Carry-over exception:** this differs from a card transfer, where unused points are forfeited.
+- **Implementation interpretation:** credited money is treated as satisfying the replacement level's initial payment, so the new number is issued at confirmation when the rates and payment code are ready. Owner confirmation is recommended.
+- **Open, no company rule:** BA/PA already paid on the removed old Closed Deal, a paid Personal Bonus, Non-Standard level changes, a same-level price reduction as clawback, and any fee or time limit.
+- **Recorded in:** doc 05 §13 item 7, doc 06 §9.3, doc 07 §7.5/§14 and the 2026-12-09 amendment, doc 08 §14.1 and the 2026-12-09 amendment, doc 09 §18 and the 2026-12-09 amendment. Phase 3 of `docs/tasks/todo.md` builds it.
+
+### Role access by action (2026-12-09)
+
+- **Owner decision:** every role carries four boxes per module: View, Create, Edit and Delete. View opens the module and its menu entry; Create, Edit and Delete need View. The approved per-module action map is `docs/implementation/role-action-map.md`.
+- **Delete is safe:** the Delete box allows only the module's archive, cancel, void or deactivate action, as the map and the business rules define it. It never erases a record. Audit has no Delete box. The Phase 2 permanent delete is separate and stays Super Administrator-only.
+- **Approvals stay separate:** Approve, Verify, Confirm, Pay, Payout, Clawback, Refund, Write-off, Sign-off, Import and Export remain named special permissions and stay on `requireOperation`. Edit never means Approve. They are editable checkboxes on built-in roles too.
+- **Rule-required warning:** the server refuses a save that leaves a rule-required approval with no active holder unless the editor confirms the warning. The proposed rule-required set is `contracts.approve`, `finance.verify`, `finance.refund`, `customers.approve`, `membership.activate`, `commission.approve`, `commission.payout` and `commission.clawback.collect`. The five operations the map still marks "owner decision" are not settled here.
+- **Day-one defaults:** each built-in role starts with today's `ROLE_MODULE_GRANTS` and `ROLE_OPERATION_GRANTS` converted to boxes, so the access model changes no one's effective access until the owner edits a role. A built-in grid is stored in the new `SystemRoleAccess` table; with no row, the code default applies, and a save takes effect on the next request.
+- **Editing and delegation:** the Super Administrator is locked and always full. The Super Administrator may edit every other role; the Administrator may edit every role except the Super Administrator and the Administrator. Nobody can give a box or special permission they do not hold. `data.purge` and `admin.protected` stay Super Administrator-only and non-delegable.
+- **Audit:** saving a built-in role grid writes an audit event with the old and new boxes; department-role saves keep their existing create, update and delete audit events and now carry the action grants.
+- **Recorded in:** doc 01 (owner amendment, 2026-12-09) and `docs/development/permission-matrix.md` (role access by action amendment, 2026-12-09). Implementation is Phase 4 of `docs/tasks/todo.md`.
+- **Open:** the nine questions in `docs/implementation/role-action-map.md` section 5 remain open and waiting for the owner. This decision does not answer them.

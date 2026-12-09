@@ -8,6 +8,7 @@ import Link from "next/link";
 import { FileCheck, FileText, Plus, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useApproveCustomer, useDeleteRejectedCustomer, useDiscardCustomerDraft, useOperation, useRejectCustomer, useSendBackCustomer } from "@/data/business-queries";
+import { useAccessSnapshot } from "@/data/access-snapshot";
 import { RowActionsMenu } from "@/shared/components/modern/row-actions-menu";
 import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
 import { ReasonDialog } from "@/shared/components/modern/form-dialog";
@@ -25,6 +26,7 @@ import { QueryState } from "@/shared/components/modern/query-state";
 import { BizBadge } from "@/shared/components/business/biz-badge";
 import { DataTable, TABLE_PAGE_SIZE } from "@/shared/components/modern/data-table";
 import { useTierDisplayName } from "../components/use-tier-display-name";
+import { PurgeBulkButton } from "../components/purge-record-button";
 
 const STATUS_OPTIONS = [
   { value: "all", label: "All statuses" },
@@ -38,7 +40,7 @@ const STATUS_OPTIONS = [
 ];
 
 export function CustomersActions() {
-  const canDraft = useOperation("customers.draft");
+  const canDraft = useAccessSnapshot().can("customers", "create");
   return canDraft ? (
     <Link href="/admin/customers/new" className={buttonVariants({ className: "tw:min-h-11 tw:sm:min-h-8" })}>
       <Plus aria-hidden="true" /> New Customer
@@ -62,14 +64,16 @@ export function CustomersTab() {
   const approve = useApproveCustomer();
   const sendBack = useSendBackCustomer();
   const reject = useRejectCustomer();
-  const canManage = useOperation("customers.manage");
+  const access = useAccessSnapshot();
+  const canManage = access.can("customers", "edit");
   // Sellers start and edit only their own draft (doc 04 section 5).
-  const canDraft = useOperation("customers.draft");
+  const canDraft = access.can("customers", "edit");
   const canApprove = useOperation("customers.approve");
   const canPrepare = useOperation("contracts.prepare");
   const contractLinks = customers.data?.contractLinks;
   const [reviewTarget, setReviewTarget] = useState<{ customer: Customer; action: "approve" | "send_back" | "reject" } | null>(null);
   const [preparingCustomer, setPreparingCustomer] = useState<Customer | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const memberName = useMemo(() => new Map((members.data ?? []).map((member) => [member.id, member.displayName])), [members.data]);
   const rows = useMemo(() => customers.data?.items ?? [], [customers.data]);
@@ -113,11 +117,15 @@ export function CustomersTab() {
         <AdminStatCard label="Draft Records" value={draftCount.toLocaleString()} icon={FileText} tone="accent" loading={customers.isLoading} error={customers.error} />
       </AdminStatGrid>
       <AdminFilterBar search={search} onSearch={(value) => { setSearch(value); setPage(1); }} searchLabel="Search customers" filters={[{ label: "Customer status filter", value: status, onChange: (value) => { setStatus(value); setPage(1); }, options: STATUS_OPTIONS }]} />
+      <div className="tw:flex tw:justify-end">
+        <PurgeBulkButton type="customer" ids={[...selected]} onDone={() => setSelected(new Set())} />
+      </div>
       <QueryState isLoading={customers.isLoading} error={customers.error} onRetry={() => void customers.refetch()}>
         <DataTable
           data={rows}
           columns={columns}
           getRowId={(row) => row.id}
+          selection={{ selected, onChange: setSelected }}
           emptyText={isFiltered ? "No customers match the current search or filter." : "No customers yet."}
           caption="Customers"
           loading={customers.isPlaceholderData}

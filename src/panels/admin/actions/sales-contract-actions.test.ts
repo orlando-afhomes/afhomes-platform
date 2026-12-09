@@ -47,6 +47,9 @@ const allContractCallbacks = (): Required<ContractMenuCallbacks> => ({
   onCancel: vi.fn(),
   onRequestCancellation: vi.fn(),
   onMarkDefaulted: vi.fn(),
+  onChangeCardLevel: vi.fn(),
+  onApproveTierChange: vi.fn(),
+  onConfirmTierChange: vi.fn(),
 });
 
 const keysOf = (props: { extraItems: Array<{ key: string }> }): string[] => props.extraItems.map((item) => item.key);
@@ -152,7 +155,7 @@ describe("buildContractMenuProps", () => {
       hasCard: false,
     };
     const menu = buildContractMenuProps(contractFixture({ status: "draft", paymentCode: "G1T04S" }), perms, allContractCallbacks());
-    expect(keysOf(menu)).toEqual(["submit-payment", "submit-contract", "cancel-contract"]);
+    expect(keysOf(menu)).toEqual(["submit-payment", "submit-contract", "cancel-contract", "change-card-level"]);
     expect(menu.onEdit).toBeDefined();
   });
 

@@ -2,9 +2,8 @@
 
 import { useState, type ReactNode } from "react";
 import { Handshake, UserPlus } from "lucide-react";
-import { hasOperationPermission } from "@/modules/identity/permissions";
+import { useAccessSnapshot } from "@/data/access-snapshot";
 import { AreaPage } from "@/shared/components/admin";
-import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { Button } from "@/shared/ui/button";
 import { ADMIN_AREA_TABS, type AdminAreaTabValue } from "../navigation";
 import { useAdminAreaTabAccess } from "../use-role-aware-navigation";
@@ -14,9 +13,9 @@ import { RegistrationApplicationsPage } from "./registration-applications-page";
 
 export function SalesNetworkAreaPage() {
   const access = useAdminAreaTabAccess("sales-network");
-  const { identity } = useDevIdentity();
-  // Seller entry is its own operation: a Clerk may enter a seller, while later changes stay with Admin.
-  const canCreate = hasOperationPermission(identity, "sales-network.create");
+  const snapshot = useAccessSnapshot();
+  // Seller entry is its own box: a Clerk may enter a seller, while later changes stay with Admin.
+  const canCreate = snapshot.can("sales-network-members", "create");
   const [accreditedMode, setAccreditedMode] = useState<"IST" | "OST" | null>(null);
   const panels: Record<AdminAreaTabValue<"sales-network">, () => ReactNode> = {
     members: () => <SalesNetworkMembersPage embedded accreditedMode={accreditedMode} onAccreditedModeChange={setAccreditedMode} />,

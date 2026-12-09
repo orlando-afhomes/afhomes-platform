@@ -1,6 +1,7 @@
 import { downPaymentCentavos, paymentSchemeTierTerms } from "@/modules/vip/rules";
 import type { CustomerStatus } from "@/modules/customers/types";
-import type { PaymentScheme, VipProduct } from "@/modules/vip/types";
+import type { SaleStatus } from "@/modules/sales/types";
+import type { PaymentScheme, VipProduct, VipTierCode } from "@/modules/vip/types";
 import { addDaysToDate, addMonthsToDate } from "@/shared/lib/dates";
 import type { BenefitsSnapshot, Contract, ScheduleItem } from "./types";
 
@@ -9,11 +10,51 @@ export function canPrepareVipContract(status: CustomerStatus): boolean {
 }
 
 /**
- * Status kept beside an issued VIP Number (doc 06 section 7.1): a cancelled contract keeps its number, marked CANCELLED, and the
- * number is never reused. shortcut: derived from the contract status, with no saved field; UPGRADED joins when upgrades exist.
+ * Status kept beside an issued VIP Number (doc 06 section 7.1, §9.3): a cancelled contract keeps its number,
+ * marked CANCELLED; an old number replaced by a card level change is UPGRADED or DOWNGRADED, and is never reused.
  */
-export function vipNumberStatus(contract: Pick<Contract, "status">): "ACTIVE" | "CANCELLED" {
+export function vipNumberStatus(
+  contract: Pick<Contract, "status">,
+  saleStatus?: SaleStatus | null,
+): "ACTIVE" | "UPGRADED" | "DOWNGRADED" | "CANCELLED" {
+  if (saleStatus === "upgraded") return "UPGRADED";
+  if (saleStatus === "downgraded") return "DOWNGRADED";
   return contract.status === "cancelled" ? "CANCELLED" : "ACTIVE";
+}
+
+export type TierChangeDirection = "upgrade" | "downgrade";
+
+/**
+ * Direction of a card level change by package price (doc 06 §9.3). A same level, or two
+ * different levels at the same price, has no direction and is refused by the caller.
+ */
+export function tierChangeDirection(
+  from: Pick<VipProduct, "code" | "priceCentavos">,
+  to: Pick<VipProduct, "code" | "priceCentavos">,
+): TierChangeDirection | null {
+  if (from.code === to.code) return null;
+  if (to.priceCentavos > from.priceCentavos) return "upgrade";
+  if (to.priceCentavos < from.priceCentavos) return "downgrade";
+  return null;
+}
+
+/**
+ * How verified money moves to the replacement contract (owner decision 2026-12-08): all of it is
+ * credited up to the new price; anything above the new price is a Finance refund item.
+ */
+export function creditTransferSplit(
+  paidCentavos: number,
+  newPriceCentavos: number,
+): { creditCentavos: number; excessCentavos: number } {
+  if (!Number.isSafeInteger(paidCentavos) || paidCentavos < 0) throw new Error("The paid amount must be a whole, non-negative amount of centavos.");
+  if (!Number.isSafeInteger(newPriceCentavos) || newPriceCentavos < 0) throw new Error("The new price must be a whole, non-negative amount of centavos.");
+  const creditCentavos = Math.min(paidCentavos, newPriceCentavos);
+  return { creditCentavos, excessCentavos: paidCentavos - creditCentavos };
+}
+
+/** The payment code for a plan and card level, using a per-level code when the plan has one (doc 06 §6.3). */
+export function paymentCodeOf(scheme: PaymentScheme, tier: VipTierCode): string | null {
+  return scheme.paymentCode ?? (scheme as { paymentCodeByTier?: Partial<Record<VipTierCode, string | null>> }).paymentCodeByTier?.[tier] ?? null;
 }
 
 export function isEditableContractStatus(status: Contract["status"]): boolean {

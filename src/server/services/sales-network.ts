@@ -7,7 +7,7 @@ import { getGrantedModuleIds, getGrantedOperations } from "@/modules/identity/pe
 import { getDescendantIds, getUplineSummaries, getVisibleMemberIds } from "@/modules/identity/record-scope";
 import type { Actor } from "@/server/auth/actor";
 import type { AccreditationRecord } from "@/modules/accreditation/types";
-import { getCurrentAccreditationRecord, hasAmbiguousAccreditation, resolveEffectiveAccreditationEligibility, resolveAaNumber } from "@/modules/accreditation/eligibility";
+import { getCurrentAccreditationRecord, canReaccreditSeller, hasAmbiguousAccreditation, resolveEffectiveAccreditationEligibility, resolveAaNumber } from "@/modules/accreditation/eligibility";
 import { manilaToday, parseManilaDateOnly } from "@/modules/accreditation/dates";
 import { calculateApprovedExpiry, programHasCardLevel, validateAccreditedSellerFields, validateCardLevelForProgram } from "@/modules/sales-network/accredited-seller";
 import { allocateSharedAaNumber, toAaYearMonth } from "@/modules/accreditation/issuance";
@@ -29,6 +29,7 @@ import { normalizeBusinessAddress, sameBusinessAddress } from "@/modules/sales-n
 import { getDirectChildren, isValidParentEdge, validateSalesParent } from "@/modules/sales-network/genealogy";
 import { designationLabel } from "@/modules/sales-network/display";
 import { salesRoleForDesignation } from "@/modules/sales-network/sales-role";
+import { hasOfficeAccess } from "@/modules/sales-network/mixed-account";
 import { defaultVipRateSettings } from "@/modules/commissions/rules";
 import { AUDIT_ACTIONS, BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import { allowedValues } from "@/modules/settings/lists";
@@ -36,11 +37,13 @@ import { normalizeTin } from "@/shared/utils/input-sanitizers";
 import { validateBusinessAddressParts } from "@/shared/forms/validation/address";
 import { validateGovIdNumber } from "@/shared/forms/validation/identification";
 import { getAdminApp } from "@/server/firebase-admin";
-import { requireAnyModule } from "@/server/auth/authorize";
+import { requireAnyModule, requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import {
-  hasMemberLinkedToAccount,
   hasMemberReferralCode,
-  hasSellerProfileEmail,
+  memberIdLinkedToAccount,
+  sellerMemberIdByProfileEmail,
+  sellerMembersByProfileEmail,
+  loadAccreditationNumberOwner,
   loadAccreditations,
   loadAccreditationsByMember,
   loadMember,
@@ -55,7 +58,7 @@ import {
   sellerAvatarFileOf,
   writeSellerAvatarObject,
 } from "@/server/storage";
-import { loadAccount } from "@/server/repositories/organization";
+import { loadAccount, loadDepartment, loadDepartmentRole, loadStaffForAccount } from "@/server/repositories/organization";
 import { loadVipPositionRates } from "@/server/repositories/records";
 import { assertCanChangeSalesAccountRole, planLinkedAccountRemoval } from "@/server/services/organization";
 import { loadReferenceEntries } from "@/server/repositories/content";
@@ -116,6 +119,7 @@ export async function listMembers(actor: Actor): Promise<OrgMember[]> {
 }
 
 export async function getMember(actor: Actor, id: string): Promise<OrgMember> {
+  requireAnyModule(actor, ["sales-network", "customers"]);
   return visibleMember(actor, await loadMembers(), id);
 }
 
@@ -192,6 +196,7 @@ function createHistoryEntry(actor: Actor, parentId: string | null, branchId: str
 
 export async function createMember(actor: Actor, input: CreateSalesNetworkMemberInput): Promise<OrgMember> {
   requireManager(actor);
+  requireModuleAction(actor, "sales-network-members", "create");
   const [members, accreditations] = await Promise.all([loadMembers(), loadAccreditations()]);
   const displayName = input.displayName.trim();
   if (!displayName) throw invalid("Member name is required.");
@@ -250,6 +255,7 @@ export async function createMember(actor: Actor, input: CreateSalesNetworkMember
 
 export async function updateMember(actor: Actor, id: string, input: UpdateSalesNetworkMemberInput): Promise<OrgMember> {
   requireManager(actor);
+  requireModuleAction(actor, "sales-network-members", "edit");
   const members = await loadMembers();
   const member = visibleMember(actor, members, id);
   if (isProfileInput(input) && !member.sellerProfile) throw invalid("This member has no seller profile, so profile fields cannot be edited.");
@@ -390,6 +396,7 @@ export async function updateMember(actor: Actor, id: string, input: UpdateSalesN
 /** Uploads one seller profile photo to private storage and points the seller profile at it. */
 export async function uploadSellerProfilePhoto(actor: Actor, id: string, bytes: Buffer, originalName: string | null): Promise<{ avatarUrl: string }> {
   requireManager(actor);
+  requireModuleAction(actor, "sales-network-members", "edit");
   const visible = visibleMember(actor, await loadMembers(), id);
   if (!visible.sellerProfile) throw invalid("This member has no seller profile.");
   const { meta, photoUrl } = await writeSellerAvatarObject(actor.userId, id, bytes, originalName);
@@ -421,6 +428,7 @@ export async function uploadSellerProfilePhoto(actor: Actor, id: string, bytes: 
 /** Removes the seller profile photo reference, then best-effort deletes the stored object. */
 export async function deleteSellerProfilePhoto(actor: Actor, id: string): Promise<void> {
   requireManager(actor);
+  requireModuleAction(actor, "sales-network-members", "edit");
   const visible = visibleMember(actor, await loadMembers(), id);
   if (!visible.sellerProfile) throw invalid("This member has no seller profile.");
   const latest = (await loadMember(id)) ?? visible;
@@ -451,9 +459,16 @@ export async function downloadSellerProfilePhoto(actor: Actor, id: string, fileI
 
 export async function transferMember(actor: Actor, id: string, newParentId: string | null, options?: TransferSalesNetworkMemberTarget): Promise<OrgMember> {
   requireManager(actor);
+  requireModuleAction(actor, "sales-network-members", "edit");
   const [members, accreditations] = await Promise.all([loadMembers(), loadAccreditations()]);
   const member = visibleMember(actor, members, id);
   const newDesignation = options?.designation ?? member.designation;
+  // Authorize the linked account change before any business-rule refusal, so a
+  // manager without Accounts authority gets 403 rather than learning the state.
+  const roleChange = newDesignation !== member.designation && member.accountId
+    ? { accountId: member.accountId, oldRole: salesRoleForDesignation(member.designation), newRole: salesRoleForDesignation(newDesignation) }
+    : null;
+  if (roleChange) await assertCanChangeSalesAccountRole(actor, roleChange.accountId, [roleChange.oldRole, roleChange.newRole]);
   const memberAccreditations = accreditations.filter((item) => item.memberId === id);
   if (hasAmbiguousAccreditation(memberAccreditations)) {
     throw conflict("accreditation_ambiguous", "The current accreditation is ambiguous. Resolve it before changing the seller's class.");
@@ -461,6 +476,9 @@ export async function transferMember(actor: Actor, id: string, newParentId: stri
   const currentAccreditation = getCurrentAccreditationRecord(memberAccreditations);
   const targetClassification = newDesignation === "OST" ? "OST" : "IST";
   const conversion = currentAccreditation && currentAccreditation.classification !== targetClassification ? currentAccreditation : null;
+  if (conversion && (conversion.adminStatus === "cancelled" || conversion.adminStatus === "revoked" || conversion.endDate)) {
+    throw conflict("accreditation_closed", "A cancelled or ended seller cannot be converted; accredit them again under a new number.");
+  }
   const conversionParts = conversion ? validateExistingAaIdentifier(conversion.aaNumber) : null;
   if (conversion && !conversionParts?.ok) {
     throw conflict("accreditation_number_invalid", "The current accreditation number cannot be converted. Review the accreditation record first.");
@@ -499,15 +517,22 @@ export async function transferMember(actor: Actor, id: string, newParentId: stri
       parentHistory: [...(item.parentHistory ?? []), entry],
     };
   });
-  let convertedAa: { aaNumber: string; sequence: number; reusesReservation: boolean } | null = null;
+  let convertedAa: { aaNumber: string; sequence: number; reusesReservation: boolean; restore: boolean; reservedAhead: boolean } | null = null;
   if (conversion && conversionParts?.ok) {
     const targetPrefix: "AAI" | "AAO" = targetClassification === "IST" ? "AAI" : "AAO";
     const { yymm, sequence } = conversionParts.parts;
     const preferred = `${targetPrefix}${yymm}${sequence}`;
-    const reserved = await loadReservedNumbers(yymm);
-    convertedAa = reserved.has(preferred)
-      ? { ...allocateSharedAaNumber(targetPrefix, yymm, reserved), reusesReservation: false }
-      : { aaNumber: preferred, sequence: Number(sequence), reusesReservation: true };
+    const [reserved, preferredOwner] = await Promise.all([loadReservedNumbers(yymm), loadAccreditationNumberOwner(preferred)]);
+    if (preferredOwner?.memberId === member.id) {
+      // A round trip restores the seller's own earlier number (doc 03 §7.5).
+      convertedAa = { aaNumber: preferred, sequence: Number(sequence), reusesReservation: true, restore: true, reservedAhead: false };
+    } else if (preferredOwner || reserved.has(preferred)) {
+      // Another member owns it: allocate a new unique number and reserve it before the main save.
+      const allocated = await reserveNewAaNumber(actor, targetPrefix, yymm);
+      convertedAa = { ...allocated, reusesReservation: false, restore: false, reservedAhead: true };
+    } else {
+      convertedAa = { aaNumber: preferred, sequence: Number(sequence), reusesReservation: true, restore: false, reservedAhead: false };
+    }
     moved[0].aaNumber = convertedAa.aaNumber;
   }
   const referralCode = eligibleForReferralCode(newDesignation) && !member.referralCode
@@ -529,10 +554,6 @@ export async function transferMember(actor: Actor, id: string, newParentId: stri
     variables[`id${index}`] = item.id;
     variables[`m${index}`] = { ...columns, details, rowVersion: item.rowVersion + 1 };
   });
-  const roleChange = newDesignation !== member.designation && member.accountId
-    ? { accountId: member.accountId, oldRole: salesRoleForDesignation(member.designation), newRole: salesRoleForDesignation(newDesignation) }
-    : null;
-  if (roleChange) await assertCanChangeSalesAccountRole(actor, roleChange.accountId, [roleChange.oldRole, roleChange.newRole]);
   if (roleChange) {
     definitions.push("$oldRole: RoleAssignment_Data!", "$newRole: RoleAssignment_Data!");
     fields.push("oldRole: roleAssignment_upsert(data: $oldRole)", "newRole: roleAssignment_upsert(data: $newRole)");
@@ -543,41 +564,48 @@ export async function transferMember(actor: Actor, id: string, newParentId: stri
     const today = manilaToday();
     const { yymm } = conversionParts.parts;
     definitions.push(
-      "$accId: UUID!", "$acc: Accreditation_Data!", "$convertedNumber: AccreditationNumber_Data!",
+      "$accId: UUID!", "$acc: Accreditation_Data!", "$accVersion: Int!",
       "$oldAa: String!", "$replacedOn: Date!", "$convertedNumberValue: String!",
     );
+    if (!convertedAa.restore) definitions.push("$convertedNumber: AccreditationNumber_Data!");
     fields.push(
-      "accreditation: accreditation_update(id: $accId, data: $acc)",
-      "convertedNumber: accreditationNumber_insert(data: $convertedNumber)",
+      "accreditation: accreditation_updateMany(where: { id: { eq: $accId }, rowVersion: { eq: $accVersion } }, data: $acc) @check(expr: \"this == 1\", message: \"STALE_ACCREDITATION\")",
+      convertedAa.restore
+        ? "restoredNumber: accreditationNumber_updateMany(where: { aaNumber: { eq: $convertedNumberValue } }, data: { replacedOn: null })"
+        : "convertedNumber: accreditationNumber_insert(data: $convertedNumber)",
       "oldNumber: accreditationNumber_updateMany(where: { aaNumber: { eq: $oldAa } }, data: { replacedOn: $replacedOn })",
     );
     // The AA sequence is shared across AAI and AAO, so a prefix swap keeps the same
     // reservation row (unique by month and sequence) and moves it to the new number.
     if (convertedAa.reusesReservation) {
       fields.push("conversionReservation: issuedNumberReservation_updateMany(where: { number: { eq: $oldAa } }, data: { number: $convertedNumberValue })");
-    } else {
+    } else if (!convertedAa.reservedAhead) {
       definitions.push("$conversionReservation: IssuedNumberReservation_Data!");
       fields.push("conversionReservation: issuedNumberReservation_insert(data: $conversionReservation)");
       variables.conversionReservation = { numberType: "AA", number: convertedAa.aaNumber, month: yymm, sequence: convertedAa.sequence };
     }
     variables.convertedNumberValue = convertedAa.aaNumber;
     variables.accId = conversion.id;
+    variables.accVersion = conversion.rowVersion ?? 0;
     variables.acc = {
       classification: targetClassification,
       aaNumber: convertedAa.aaNumber,
+      rowVersion: (conversion.rowVersion ?? 0) + 1,
       history: [
         ...(conversion.history ?? []),
         {
           operation: "identifier_changed",
           previousValue: conversion.aaNumber,
           newValue: convertedAa.aaNumber,
-          reason: `Converted to ${targetClassification}`,
+          reason: convertedAa.restore ? `Restored previous number after converting to ${targetClassification}` : `Converted to ${targetClassification}`,
           actorId: actor.userId,
           changedAt: nowIso(),
         },
       ],
     };
-    variables.convertedNumber = { aaNumber: convertedAa.aaNumber, memberId: id, accreditationId: conversion.id, month: yymm, sequence: convertedAa.sequence, issuedOn: today };
+    if (!convertedAa.restore) {
+      variables.convertedNumber = { aaNumber: convertedAa.aaNumber, memberId: id, accreditationId: conversion.id, month: yymm, sequence: convertedAa.sequence, issuedOn: today };
+    }
     variables.oldAa = conversion.aaNumber;
     variables.replacedOn = today;
   }
@@ -605,23 +633,116 @@ export async function transferMember(actor: Actor, id: string, newParentId: stri
     fields: fields.join("\n"),
     variables,
     audit: audits,
-    markers: { STALE_MEMBER: conflict("member_changed", "The network changed while you were working. Reload and try again.") },
+    markers: {
+      STALE_MEMBER: conflict("member_changed", "The network changed while you were working. Reload and try again."),
+      STALE_ACCREDITATION: conflict("stale_accreditation", "Accreditation changed while you were working. Reload and try again."),
+    },
   });
   return moved[0];
 }
 
+const MEMBER_ACCOUNT_CAUSE = "sales-network-member-status";
+
+type AccountStatusEventRow = { reason: string | null; newStatus: string };
+
+async function latestAccountStatusEvent(accountId: string): Promise<AccountStatusEventRow | null> {
+  const result = await dbRead<{ userAccount: { accountStatusEvents_on_account: AccountStatusEventRow[] } | null }>(
+    `query($id: UUID!) {
+      userAccount(id: $id) {
+        accountStatusEvents_on_account(orderBy: [{ occurredAt: DESC }], limit: 1) { reason newStatus }
+      }
+    }`,
+    { id: accountId },
+  );
+  return result.userAccount?.accountStatusEvents_on_account[0] ?? null;
+}
+
 export async function changeMemberStatus(actor: Actor, id: string, status: OrgMember["status"]): Promise<OrgMember> {
   requireManager(actor);
+  requireOperation(actor, "sales-network.status");
+  // Delete is the safe deactivate action; reactivation is the normal Edit action.
+  requireModuleAction(actor, "sales-network-members", status === "active" ? "edit" : "delete");
   const members = await loadMembers();
   const member = visibleMember(actor, members, id);
-  if (status === "active" && (member.status === "inactive" || member.status === "suspended") && !isAdmin(actor)) {
+  const admin = isAdmin(actor);
+  if (status === "active" && (member.status === "inactive" || member.status === "suspended") && !admin) {
     throw new ApiError(403, "forbidden", "Reactivation requires administrator authorization.");
   }
+
+  // A team leader changes only the member record. An Administrator also turns
+  // the seller login off when the account has no other active office role; a
+  // mixed account keeps its office access (owner decision, 2026-12-08).
+  let accountUpdate: {
+    accountId: string;
+    status: "active" | "deactivated";
+    event: { accountId: string; actorId: string; previousStatus: string; newStatus: string; reason: string };
+  } | null = null;
+  if (admin && member.accountId && (status === "inactive" || status === "active")) {
+    const account = await assertCanChangeSalesAccountRole(actor, member.accountId, []);
+    if (status === "inactive") {
+      const staff = await loadStaffForAccount(account.id);
+      const departmentRole = staff?.departmentRoleId ? await loadDepartmentRole(staff.departmentRoleId) : null;
+      const department = staff?.departmentId ? await loadDepartment(staff.departmentId) : null;
+      const hasOfficeRole = hasOfficeAccess({
+        roleIds: account.roleIds,
+        staffStatus: staff?.status,
+        departmentRoleStatus: departmentRole?.status,
+        departmentStatus: department?.status,
+        departmentModuleIds: departmentRole?.moduleIds,
+      });
+      if (account.status === "active" && !hasOfficeRole) {
+        accountUpdate = {
+          accountId: account.id,
+          status: "deactivated",
+          event: { accountId: account.id, actorId: actor.userId, previousStatus: account.status, newStatus: "deactivated", reason: `${MEMBER_ACCOUNT_CAUSE}:${member.id}` },
+        };
+      }
+    } else if (account.status === "deactivated") {
+      const latest = await latestAccountStatusEvent(account.id);
+      if (latest?.newStatus === "deactivated" && latest.reason === `${MEMBER_ACCOUNT_CAUSE}:${member.id}`) {
+        accountUpdate = {
+          accountId: account.id,
+          status: "active",
+          event: { accountId: account.id, actorId: actor.userId, previousStatus: account.status, newStatus: "active", reason: `Reactivated with Sales Network member:${member.id}` },
+        };
+      }
+    }
+  }
+
+  const definitions = [
+    "$id: UUID!", "$status: String!", "$version: Int!", "$nextVersion: Int!",
+    ...(accountUpdate ? ["$accountId: UUID!", "$accountStatus: String!", "$accountEvent: AccountStatusEvent_Data!"] : []),
+  ].join(", ");
+  const fields = [
+    "memberUpdate: member_updateMany(where: { id: { eq: $id }, rowVersion: { eq: $version } }, data: { status: $status, rowVersion: $nextVersion })",
+    ...(accountUpdate
+      ? ["account: userAccount_update(id: $accountId, data: { status: $accountStatus })", "accountEvent: accountStatusEvent_insert(data: $accountEvent)"]
+      : []),
+    `query @redact { member(id: $id) @check(expr: "response.memberUpdate == 1", message: "STALE_MEMBER") { id } }`,
+  ].join("\n");
+  const audits: AuditSpec[] = [
+    audit("MEMBER_STATUS_CHANGED", "member", id, { previousValue: member.status, newValue: status, ...(accountUpdate ? { accountId: accountUpdate.accountId } : {}) }),
+    ...(accountUpdate
+      ? [{
+          action: AUDIT_ACTIONS.ACCOUNT_STATUS_CHANGED,
+          entityType: "account",
+          entityId: accountUpdate.accountId,
+          details: { module: "organization", previousValue: accountUpdate.event.previousStatus, newValue: accountUpdate.status, reason: accountUpdate.event.reason },
+        }]
+      : []),
+  ];
   await transact(actor, {
-    variableDefinitions: "$id: UUID!, $status: String!, $version: Int!",
-    fields: "member: member_update(id: $id, data: { status: $status, rowVersion: $version })",
-    variables: { id, status, version: member.rowVersion + 1 },
-    audit: [audit("MEMBER_STATUS_CHANGED", "member", id, { previousValue: member.status, newValue: status })],
+    variableDefinitions: definitions,
+    fields,
+    variables: {
+      id,
+      status,
+      version: member.rowVersion,
+      nextVersion: member.rowVersion + 1,
+      ...(accountUpdate ? { accountId: accountUpdate.accountId, accountStatus: accountUpdate.status, accountEvent: accountUpdate.event } : {}),
+    },
+    audit: audits,
+    markers: { STALE_MEMBER: conflict("member_changed", "The network changed while you were working. Reload and try again.") },
   });
   return { ...member, status };
 }
@@ -651,7 +772,7 @@ export async function deleteMember(actor: Actor, id: string): Promise<void> {
     variableDefinitions: ["$id: UUID!", "$version: Int!", "$today: Date!", ...(account?.definitions ?? [])].join(", "),
     fields: [
       'member: member_update(id: $id, data: { status: "deleted", rowVersion: $version })',
-      'accreditations: accreditation_updateMany(where: { member: { id: { eq: $id } }, adminStatus: { in: ["pending", "active", "suspended"] } }, data: { adminStatus: "cancelled", endDate: $today })',
+      'accreditations: accreditation_updateMany(where: { member: { id: { eq: $id } }, adminStatus: { in: ["pending", "active", "suspended"] } }, data: { adminStatus: "cancelled", endDate: $today, rowVersion_update: { inc: 1 } })',
       ...(account?.fields ?? []),
     ].join("\n"),
     variables: { id, version: member.rowVersion + 1, today: manilaToday(), ...(account?.variables ?? {}) },
@@ -662,12 +783,14 @@ export async function deleteMember(actor: Actor, id: string): Promise<void> {
 
 // ---------------------------------------------------------------- seat vacancies
 export async function listSeatVacancies(actor: Actor): Promise<SeatVacancy[]> {
+  requireModuleAction(actor, "sales-network-members", "view");
   const members = await loadMembers();
   const visible = visibleIds(actor, members);
   return (await loadSeatVacancies()).filter((vacancy) => visible.has(vacancy.seatMemberId));
 }
 
 export async function recordSeatVacancy(actor: Actor, seatMemberId: string, holderEndDate: string): Promise<SeatVacancy> {
+  requireModuleAction(actor, "sales-network-members", "edit");
   if (!isAdmin(actor)) throw new ApiError(403, "forbidden", "Recording a vacant seat requires Administrator or Super Administrator authorization.");
   const [members, vacancies, accreditations] = await Promise.all([loadMembers(), loadSeatVacancies(), loadAccreditations()]);
   const seat = visibleMember(actor, members, seatMemberId);
@@ -677,17 +800,25 @@ export async function recordSeatVacancy(actor: Actor, seatMemberId: string, hold
   const current = getCurrentAccreditationRecord(accreditations.filter((record) => record.memberId === seatMemberId));
   if (current?.endDate && current.endDate !== holderEndDate) throw conflict("end_date_exists", "The holder already has a different end date recorded.");
   const vacancy: SeatVacancy = { id: newId(), seatMemberId, holderEndDate, startDate: vacancyStartDate(holderEndDate), filledOn: null, filledMethod: null, filledByMemberId: null, recordedBy: actor.userId, recordedAt: nowIso() };
-  const definitions = ["$vacancy: SeatVacancy_Data!", ...(current ? ["$recordId: UUID!", "$endDate: Date!"] : [])].join(", ");
+  const definitions = ["$vacancy: SeatVacancy_Data!", ...(current ? ["$recordId: UUID!", "$endDate: Date!", "$version: Int!", "$nextVersion: Int!"] : [])].join(", ");
   await transact(actor, {
     variableDefinitions: definitions,
-    fields: ["vacancy: seatVacancy_insert(data: $vacancy)", ...(current ? ["accreditation: accreditation_update(id: $recordId, data: { endDate: $endDate })"] : [])].join("\n"),
-    variables: { vacancy: { id: vacancy.id, seatMemberId, holderEndDate, startDate: vacancy.startDate, recordedById: actor.userId }, ...(current ? { recordId: current.id, endDate: holderEndDate } : {}) },
+    fields: [
+      "vacancy: seatVacancy_insert(data: $vacancy)",
+      ...(current ? ["accreditation: accreditation_updateMany(where: { id: { eq: $recordId }, rowVersion: { eq: $version } }, data: { endDate: $endDate, rowVersion: $nextVersion }) @check(expr: \"this == 1\", message: \"STALE_ACCREDITATION\")"] : []),
+    ].join("\n"),
+    variables: {
+      vacancy: { id: vacancy.id, seatMemberId, holderEndDate, startDate: vacancy.startDate, recordedById: actor.userId },
+      ...(current ? { recordId: current.id, endDate: holderEndDate, version: current.rowVersion ?? 0, nextVersion: (current.rowVersion ?? 0) + 1 } : {}),
+    },
     audit: [audit("SEAT_VACANCY_RECORDED", "member", seatMemberId, { newValue: vacancy.startDate })],
+    markers: { STALE_ACCREDITATION: conflict("stale_accreditation", "Accreditation changed while you were working. Reload and try again.") },
   });
   return vacancy;
 }
 
 export async function fillSeatVacancy(actor: Actor, vacancyId: string, input: FillSeatVacancyInput): Promise<SeatVacancy> {
+  requireModuleAction(actor, "sales-network-members", "edit");
   if (!isAdmin(actor)) throw new ApiError(403, "forbidden", "Filling a vacant seat requires Administrator or Super Administrator authorization.");
   const [members, vacancies] = await Promise.all([loadMembers(), loadSeatVacancies()]);
   const vacancy = vacancies.find((item) => item.id === vacancyId);
@@ -724,6 +855,23 @@ async function loadReservedNumbers(month: string): Promise<Set<string>> {
   return reserved;
 }
 
+/** Reserves one new AA number for a conversion, retrying when a simultaneous save takes it first. */
+async function reserveNewAaNumber(actor: Actor, prefix: "AAI" | "AAO", yymm: string): Promise<{ aaNumber: string; sequence: number }> {
+  let allocated: { aaNumber: string; sequence: number } | null = null;
+  await withAaAllocation(prefix, yymm, async (aaNumber, sequence) => {
+    allocated = { aaNumber, sequence };
+    await transact(actor, {
+      variableDefinitions: "$reservation: IssuedNumberReservation_Data!",
+      fields: "reservation: issuedNumberReservation_insert(data: $reservation)",
+      variables: { reservation: { numberType: "AA", number: aaNumber, month: yymm, sequence } },
+      audit: [],
+    });
+    return undefined;
+  });
+  if (!allocated) throw conflict("aa_exhausted", "The accreditation number sequence is busy. Try again.");
+  return allocated;
+}
+
 /** Allocates the next shared AA number and runs `commit`, retrying when another request took it first. */
 export async function withAaAllocation<T>(prefix: "AAI" | "AAO", yymm: string, commit: (aaNumber: string, sequence: number) => Promise<T>): Promise<T> {
   for (let attempt = 0; attempt < ALLOCATION_ATTEMPTS; attempt += 1) {
@@ -750,6 +898,7 @@ export async function createAccreditedSeller(actor: Actor, input: CreateAccredit
   if (!getGrantedOperations(actor.identity).has("sales-network.create")) {
     throw new ApiError(403, "forbidden", "Seller entry is not allowed for this account.");
   }
+  requireModuleAction(actor, "sales-network-members", "create");
   return commitAccreditedSeller(actor, input);
 }
 
@@ -793,28 +942,55 @@ async function saveAccreditedSeller(
   const needsScope = Boolean(parentId) && !isAdmin(actor);
   const normalizedEmail = email.toLowerCase();
   const existingAccountId = input.sellerIdentity === "existing" ? input.existingAccountId : undefined;
-  const [members, sponsor, accreditations, positionRates, account, linkedMember, accounts, sellerByEmail] = await Promise.all([
+  const [members, sponsor, accreditations, positionRates, account, linkedMemberId, accounts, sellerByEmailId, returningMember, returningAccreditations, emailMatches] = await Promise.all([
     needsScope ? loadMembers() : [],
     parentId && !needsScope ? loadMember(parentId) : null,
     parentId ? loadAccreditationsByMember(parentId, { includeNumberHistory: false }) : [],
     loadVipPositionRates(),
     existingAccountId ? loadAccount(existingAccountId) : null,
-    existingAccountId ? hasMemberLinkedToAccount(existingAccountId) : false,
+    existingAccountId ? memberIdLinkedToAccount(existingAccountId) : null,
     input.sellerIdentity === "existing" ? null
       : dbRead<{ userAccounts: Array<{ id: string }> }>(`query($email: String!) { userAccounts(where: { email: { eq: $email } }, limit: 1) { id } }`, { email: normalizedEmail }),
-    input.sellerIdentity === "existing" ? false : hasSellerProfileEmail(normalizedEmail),
+    sellerMemberIdByProfileEmail(normalizedEmail),
+    input.returningMemberId ? loadMember(input.returningMemberId) : null,
+    input.returningMemberId ? loadAccreditationsByMember(input.returningMemberId, { includeNumberHistory: false }) : [],
+    input.returningMemberId ? sellerMembersByProfileEmail(normalizedEmail) : Promise.resolve([]),
   ]);
 
   let linkAccountId: string | null = null;
   const createNewAccount = input.sellerIdentity !== "existing";
+  if (input.returningMemberId) {
+    if (!returningMember) throw invalid("Returning seller not found.");
+    const current = getCurrentAccreditationRecord(returningAccreditations);
+    if (!canReaccreditSeller(current, manilaToday())) {
+      throw conflict("not_returning", "Only a cancelled or ended seller can be accredited again after the end date.");
+    }
+    if (returningMember.accountId) {
+      if (input.sellerIdentity !== "existing" || !existingAccountId) throw invalid("A returning seller with a login must use their existing login.");
+      if (returningMember.accountId !== existingAccountId) throw invalid("Use the returning seller's own login.");
+      if (linkedMemberId && linkedMemberId !== input.returningMemberId) throw conflict("account_linked", "This login belongs to another seller.");
+    } else if (input.sellerIdentity !== "new") {
+      throw invalid("This returning seller has no login; create a new login.");
+    }
+    for (const match of emailMatches) {
+      if (match.id === input.returningMemberId) continue;
+      if (match.accountIds.length > 0) throw conflict("seller_email_exists", "Email belongs to another seller.");
+      const historicalRecords = await loadAccreditationsByMember(match.id, { includeNumberHistory: false });
+      const historical = getCurrentAccreditationRecord(historicalRecords);
+      if (!historical || !(historical.adminStatus === "cancelled" || historical.adminStatus === "revoked" || historical.endDate)) {
+        throw conflict("seller_email_exists", "Email belongs to another seller.");
+      }
+    }
+  }
   if (!createNewAccount) {
     if (!account) throw invalid("Selected employee account missing.");
     if (account.email.toLowerCase() !== normalizedEmail) throw invalid("Email must match account.");
-    if (linkedMember) throw conflict("account_linked", "Employee already has affiliation.");
+    if (linkedMemberId && linkedMemberId !== input.returningMemberId) throw conflict("account_linked", "Employee already has affiliation.");
     linkAccountId = account.id;
   } else {
     if (accounts?.userAccounts.length) throw conflict("account_email_exists", "Email already has account.");
-    if (sellerByEmail) throw conflict("seller_email_exists", "Email already has seller.");
+    // A returning seller's own historical member rows are not another person.
+    if (!input.returningMemberId && sellerByEmailId) throw conflict("seller_email_exists", "Email already has seller.");
   }
 
   const parent = needsScope ? members.find((member) => member.id === parentId) ?? null : sponsor;
@@ -896,10 +1072,25 @@ async function saveAccreditedSeller(
       variables.account = { id: accountId, email, displayName, status: "active", portal: "sales", memberId, firebaseUid };
     } else {
       definitionParts.unshift("$accountId: UUID!", "$memberId: UUID!");
-      fieldParts.push("account: userAccount_update(id: $accountId, data: { memberId: $memberId })");
-      Object.assign(variables, { accountId, memberId });
+      if (input.returningMemberId) definitionParts.unshift("$previousMemberId: UUID!");
+      fieldParts.push(
+        `account: userAccount_updateMany(where: { id: { eq: $accountId }, ${input.returningMemberId ? "memberId: { eq: $previousMemberId }" : "memberId: { isNull: true }"} }, data: { memberId: $memberId }) @check(expr: "this == 1", message: "STALE_RETURN")`,
+      );
+      Object.assign(variables, {
+        accountId,
+        memberId,
+        ...(input.returningMemberId ? { previousMemberId: input.returningMemberId } : {}),
+      });
     }
     const salesRole = salesRoleForDesignation(input.designation);
+    const previousSalesRole = returningMember && returningMember.designation !== input.designation
+      ? salesRoleForDesignation(returningMember.designation)
+      : null;
+    if (previousSalesRole) {
+      definitionParts.push("$previousRole: RoleAssignment_Data!");
+      fieldParts.push("previousRole: roleAssignment_upsert(data: $previousRole)");
+      variables.previousRole = { userId: accountId, role: previousSalesRole, status: "inactive" };
+    }
     fieldParts.push("role: roleAssignment_upsert(data: $role)", "accreditation: accreditation_insert(data: $accreditation)", "number: accreditationNumber_insert(data: $number)", "reservation: issuedNumberReservation_insert(data: $reservation)");
     variables.role = { userId: accountId, role: salesRole, status: "active" };
     // A new seller starts on the approved VIP position standard (doc 08 section 6). No figure is
@@ -919,11 +1110,29 @@ async function saveAccreditedSeller(
     if (referralCode) {
       audits.push({ action: BUSINESS_AUDIT_ACTIONS.REFERRAL_CODE_ISSUED, entityType: "member", entityId: memberId, details: { module: MODULE, newValue: "issued" } });
     }
+    if (returningMember) {
+      audits.push({
+        action: "MEMBER_REACCREDITED",
+        entityType: "member",
+        entityId: memberId,
+        details: {
+          module: MODULE,
+          previousValue: returningMember.id,
+          newValue: memberId,
+          oldAaNumber: getCurrentAccreditationRecord(returningAccreditations)?.aaNumber ?? null,
+          newAaNumber: aaNumber,
+        },
+      });
+      if (previousSalesRole) {
+        audits.push({ action: AUDIT_ACTIONS.ACCOUNT_ROLE_REVOKED, entityType: "account", entityId: accountId, details: { module: "organization", previousValue: previousSalesRole } });
+      }
+    }
     await transact(actor, {
       variableDefinitions: definitionParts.join(", "),
       fields: fieldParts.join("\n"),
       variables,
       audit: audits,
+      markers: { STALE_RETURN: conflict("already_reaccredited", "This seller was already re-accredited. Reload and check the new record.") },
     });
     return { memberId, accountId, accreditationId, aaNumber, expiryDate };
   });

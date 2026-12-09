@@ -17,7 +17,7 @@ import type { Sale } from "@/modules/sales/types";
 import type { SeatVacancy } from "@/modules/sales-network/vacancy";
 import { parseManilaDateOnly } from "@/shared/lib/dates";
 import type { Actor } from "@/server/auth/actor";
-import { requireModule, requireOperation, visibleMemberIdsFor } from "@/server/auth/authorize";
+import { requireModule, requireModuleAction, requireOperation, visibleMemberIdsFor } from "@/server/auth/authorize";
 import { hasOperationPermission } from "@/modules/identity/permissions";
 import { activeRoles } from "@/modules/identity/active-roles";
 import { dbRead, dbWrite, listAll, uniqueViolation } from "@/server/db";
@@ -362,6 +362,7 @@ export async function rateDirectory(actor: Actor) {
 
 export async function setRate(actor: Actor, input: CommissionRateSetting & { reason?: string }): Promise<void> {
   requireOperation(actor, "commission.rates.manage");
+  requireModuleAction(actor, "commissions", "edit");
   const reason = input.reason?.trim() || undefined;
   if (!["VIP", "IGP"].includes(input.product) || (input.role !== "DSC" && input.role !== "DRI")) throw invalid("Choose a product and commission type.");
   const rateProblem = commissionRateProblem(input.rateBp) ?? (input.standardRateBp != null ? commissionRateProblem(input.standardRateBp) : null);
@@ -380,6 +381,7 @@ export async function setRate(actor: Actor, input: CommissionRateSetting & { rea
 
 export async function setPositionRate(actor: Actor, input: VipPositionRate): Promise<void> {
   requireOperation(actor, "commission.rates.manage");
+  requireModuleAction(actor, "commissions", "edit");
   const approvalReference = input.approvalReference.trim();
   if (!approvalReference) throw invalid("Enter the approval reference for this standard.", { approvalReference: "Enter the approval reference for this standard." });
   const rateProblem = commissionRateProblem(input.rateBp);
@@ -397,6 +399,7 @@ export async function setPositionRate(actor: Actor, input: VipPositionRate): Pro
 
 export async function applyPositionRate(actor: Actor, input: ApplyVipPositionRateInput): Promise<void> {
   requireOperation(actor, "commission.rates.manage");
+  requireModuleAction(actor, "commissions", "edit");
   const member = (await loadMembersFull()).find((item) => item.id === input.memberId);
   if (!member) throw notFound("Seller");
   if (member.designation !== input.standard.designation) throw conflict("position_mismatch", "The approved rate must be for the seller's current position.");
@@ -421,6 +424,7 @@ export async function applyPositionRate(actor: Actor, input: ApplyVipPositionRat
 
 export async function setClawbackAddendum(actor: Actor, memberId: string, signedDate: string | null): Promise<void> {
   requireOperation(actor, "commission.rates.manage");
+  requireModuleAction(actor, "commissions", "edit");
   const member = (await loadMembersFull()).find((item) => item.id === memberId);
   if (!member) throw notFound("Seller");
   if (member.designation === "OST") throw conflict("ost_addendum", "The addendum covers Internal Sellers (IST) only.");
@@ -439,6 +443,7 @@ export async function setClawbackAddendum(actor: Actor, memberId: string, signed
 /** Records the day an Internal Seller's service contract starts, or clears it with null. It sets where the Qualifying Period ends (doc 08 section 15.3). */
 export async function setContractStartDate(actor: Actor, memberId: string, startDate: string | null): Promise<void> {
   requireOperation(actor, "commission.rates.manage");
+  requireModuleAction(actor, "commissions", "edit");
   const member = (await loadMembersFull()).find((item) => item.id === memberId);
   if (!member) throw notFound("Seller");
   if (member.designation === "OST") throw conflict("ost_contract_start", "A service contract start date covers Internal Sellers (IST) only.");
@@ -583,6 +588,7 @@ export function payoutListOf(month: string, commissions: readonly Commission[], 
 }
 
 export async function payoutLists(actor: Actor): Promise<CommissionPayoutList[]> {
+  // Clerk's cross-module payout preparation stays operation-gated until open question 1 is decided.
   requireOperation(actor, "commission.payout.prepare");
   const [lists, commissions, names, igp] = await Promise.all([
     loadCommissionPayoutLists(), loadCommissions(),
@@ -674,6 +680,7 @@ export async function approvePayoutList(actor: Actor, id: string): Promise<Commi
 
 // ---------------------------------------------------------------- clawbacks
 export async function clawbacks(actor: Actor): Promise<CommissionClawback[]> {
+  requireModuleAction(actor, "commissions", "view");
   if (hasOperationPermission(actor.identity, "commission.approve")) return loadCommissionClawbacks();
   const memberId = actor.identity.memberId;
   if (!memberId || actor.identity.status !== "active") return [];
@@ -1217,6 +1224,7 @@ export async function confirmBulkPayout(actor: Actor, listId: string): Promise<{
 
 export async function voidPayout(actor: Actor, id: string, reason: string): Promise<CommissionView> {
   requireOperation(actor, "commission.payout");
+  requireModuleAction(actor, "commissions", "delete");
   const text = reason.trim();
   if (!text) throw invalid("Enter a reason for voiding the payout.", { reason: "Enter a reason for voiding the payout." });
   const commission = await loadCommissionForDecision(actor, id);

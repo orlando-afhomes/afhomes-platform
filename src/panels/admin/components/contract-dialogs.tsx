@@ -2,10 +2,14 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { useApproveDeal, useContractAction, useUpdateContract } from "@/data/business-queries";
+import { useApproveDeal, useContractAction, useUpdateContract, useVipProducts } from "@/data/business-queries";
 import { usePaymentSchemes } from "@/data/business-queries";
 import type { ContractView } from "@/data/contracts/contract-repository";
+import type { PaymentView } from "@/data/contracts/payment-repository";
 import { CANCELLATION_GROUNDS, CANCELLATION_GROUND_LABELS, type ContractCancellationGround } from "@/modules/contracts/types";
+import { creditTransferSplit } from "@/modules/contracts/rules";
+import { totalVerifiedCentavos } from "@/modules/finance/rules";
+import { schemePriceCentavos } from "@/modules/vip/rules";
 import { CheckboxField, SelectField, StandardDateField, TextAreaField, TextField } from "@/shared/forms/modern";
 import { FormDialog, ReasonDialog } from "@/shared/components/modern/form-dialog";
 import { reportHeldDeal } from "../actions/sales-contract-actions";
@@ -71,8 +75,74 @@ export function ProposeTermsAmendmentDialog({ contract, onClose }: DialogProps) 
   </FormDialog>;
 }
 
-export function RequestCancellationDialog({ contract, onClose }: DialogProps) {
+/**
+ * Card level change dialog (doc 05 §13 item 7, doc 06 §9.3). Before a VIP Number exists it proposes a
+ * Terms Amendment carrying the new product code; after the number exists it requests a replacement sale.
+ */
+export function TierChangeDialog({ contract, payments, onClose }: DialogProps & { payments: PaymentView[] }) {
   const action = useContractAction();
+  const products = (useVipProducts().data ?? []).filter((product) => product.status === "active" && product.approvalStatus === "approved" && product.code !== contract.productCode);
+  const schemes = usePaymentSchemes().data ?? [];
+  const [productCode, setProductCode] = useState(products[0]?.code ?? "");
+  const target = products.find((product) => product.code === productCode);
+  const availableSchemes = schemes.filter((scheme) => scheme.availability === "available" && scheme.applicableTiers.includes(productCode));
+  const [schemeId, setSchemeId] = useState(availableSchemes[0]?.id ?? contract.schemeId);
+  const scheme = availableSchemes.find((item) => item.id === schemeId) ?? availableSchemes[0];
+  const priceCentavos = target && scheme ? schemePriceCentavos(target, scheme) : 0;
+  const paidCentavos = totalVerifiedCentavos(payments);
+  const split = priceCentavos > 0 ? creditTransferSplit(paidCentavos, priceCentavos) : { creditCentavos: 0, excessCentavos: 0 };
+  const beforeNumber = !contract.vipNumber;
+  const [signedReference, setSignedReference] = useState("");
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | undefined>();
+
+  const chooseProduct = (value: string) => {
+    setProductCode(value);
+    const first = schemes.find((item) => item.availability === "available" && item.applicableTiers.includes(value));
+    if (first) setSchemeId(first.id);
+  };
+
+  const send = async () => {
+    if (!target || !scheme) return setError("Choose a card level and payment plan.");
+    if (beforeNumber ? contract.signedAgreementRecordedDate && !signedReference.trim() : !signedReference.trim()) return setError("Enter the signed Reservation Agreement or Grant reference.");
+    if (!reason.trim()) return setError("Enter the reason for the card level change.");
+    if (priceCentavos <= 0) return setError("Choose a card level and plan with a price.");
+    try {
+      if (beforeNumber) {
+        await action.mutateAsync({ id: contract.id, action: "proposeTermsAmendment", productCode: target.code, priceCentavos, schemeId: scheme.id, reason: reason.trim(), ...(signedReference.trim() ? { signedReference: signedReference.trim() } : {}) });
+        toast.success("Level change submitted for approval.");
+      } else {
+        await action.mutateAsync({ id: contract.id, action: "requestTierChange", productCode: target.code, schemeId: scheme.id, signedReference: signedReference.trim(), reason: reason.trim() });
+        toast.success("Card level change requested. The Administrator approves it, then a different Finance user confirms it.");
+      }
+      onClose();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not submit the card level change.");
+    }
+  };
+
+  const money = (value: number) => `₱${(value / 100).toLocaleString("en-PH", { minimumFractionDigits: 2 })}`;
+  return (
+    <FormDialog open title="Change Card Level" description={beforeNumber ? "No VIP Number is issued yet, so the level changes on this same contract and sale. Approved payments stay on the contract." : "A new VIP Number and a replacement sale are created. All verified money is credited to the new level; any excess goes to Finance refund review."} submitText={beforeNumber ? "Submit Level Change" : "Request Level Change"} pending={action.isPending} error={error} onClose={onClose} onSubmit={() => void send()}>
+      <SelectField label="New card level" required value={productCode} options={products.map((product) => ({ value: product.code, label: product.name || product.tier }))} onChange={chooseProduct} />
+      <SelectField label="Payment plan" required value={scheme?.id ?? ""} options={availableSchemes.map((item) => ({ value: item.id, label: item.label }))} onChange={setSchemeId} />
+      {target && scheme ? (
+        <div className="tw:rounded-md tw:border tw:border-border tw:p-3 tw:text-sm">
+          <div className="tw:grid tw:grid-cols-2 tw:gap-2">
+            <span className="tw:text-muted-foreground">New price</span><span className="tw:text-right tw:font-medium">{money(priceCentavos)}</span>
+            <span className="tw:text-muted-foreground">Verified money credited</span><span className="tw:text-right">{money(split.creditCentavos)}</span>
+            <span className="tw:text-muted-foreground">{split.excessCentavos > 0 ? "Excess for refund review" : "Balance after credit"}</span><span className="tw:text-right">{money(split.excessCentavos > 0 ? split.excessCentavos : Math.max(0, priceCentavos - split.creditCentavos))}</span>
+          </div>
+          <p className="tw:mt-2 tw:text-muted-foreground">{beforeNumber ? "The Terms Amendment rebuilds the schedule, benefits, validity and payment code. Any excess is flagged for Finance refund review." : "The old sale closes as Upgraded or Downgraded under OCT R32: released unpaid commissions are held and paid commissions are clawed back. The new sale earns at its own level from zero."}</p>
+        </div>
+      ) : null}
+      <TextField label={beforeNumber ? "Signed amendment reference" : "Signed Reservation Agreement or Grant reference"} required={beforeNumber ? Boolean(contract.signedAgreementRecordedDate) : true} value={signedReference} onChange={setSignedReference} />
+      <TextAreaField label="Reason" required value={reason} onChange={setReason} />
+    </FormDialog>
+  );
+}
+
+export function RequestCancellationDialog({ contract, onClose }: DialogProps) {  const action = useContractAction();
   const [ground, setGround] = useState<ContractCancellationGround>("voluntary_withdrawal");
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | undefined>();

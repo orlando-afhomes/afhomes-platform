@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PaymentScheme, VipProduct } from "@/modules/vip/types";
-import { buildNonStandardSchedule, buildSchedule, finalizationHolds, nonStandardPaymentCode, nonStandardTermErrors, preferOpenContract, vipNumberStatus } from "./rules";
+import { buildNonStandardSchedule, buildSchedule, creditTransferSplit, finalizationHolds, nonStandardPaymentCode, nonStandardTermErrors, preferOpenContract, tierChangeDirection, vipNumberStatus } from "./rules";
 import type { Contract } from "./types";
 import { paymentSchemeTierTerms } from "@/modules/vip/rules";
 
@@ -153,5 +153,47 @@ describe("vipNumberStatus (doc 06 section 7.1)", () => {
   it("marks the number of a cancelled contract CANCELLED and every other contract ACTIVE", () => {
     expect(vipNumberStatus({ status: "cancelled" })).toBe("CANCELLED");
     for (const status of ["draft", "submitted", "under_review", "returned", "finalized"] as const) expect(vipNumberStatus({ status })).toBe("ACTIVE");
+  });
+
+  it("marks the old number UPGRADED or DOWNGRADED when its sale was replaced", () => {
+    expect(vipNumberStatus({ status: "finalized" }, "upgraded")).toBe("UPGRADED");
+    expect(vipNumberStatus({ status: "finalized" }, "downgraded")).toBe("DOWNGRADED");
+    expect(vipNumberStatus({ status: "finalized" }, "confirmed")).toBe("ACTIVE");
+    expect(vipNumberStatus({ status: "cancelled" }, null)).toBe("CANCELLED");
+  });
+});
+
+describe("tierChangeDirection (doc 06 §9.3)", () => {
+  const bronze = product("B1", 7_200_000);
+  const silver = product("S1", 24_000_000);
+  const gold = product("G1", 39_000_000);
+
+  it("reads an upgrade and a downgrade from the package price", () => {
+    expect(tierChangeDirection(bronze, gold)).toBe("upgrade");
+    expect(tierChangeDirection(gold, silver)).toBe("downgrade");
+  });
+
+  it("refuses the same level and two levels at the same price", () => {
+    expect(tierChangeDirection(bronze, bronze)).toBeNull();
+    expect(tierChangeDirection(bronze, product("S1", bronze.priceCentavos))).toBeNull();
+  });
+});
+
+describe("creditTransferSplit (owner decision 2026-12-08)", () => {
+  it("credits everything paid on an upgrade below the new price", () => {
+    expect(creditTransferSplit(4_100_000, 39_000_000)).toEqual({ creditCentavos: 4_100_000, excessCentavos: 0 });
+  });
+
+  it("credits the new price exactly when the money fits", () => {
+    expect(creditTransferSplit(24_000_000, 24_000_000)).toEqual({ creditCentavos: 24_000_000, excessCentavos: 0 });
+  });
+
+  it("sends only the amount above the new price to refund review", () => {
+    expect(creditTransferSplit(39_000_000, 24_000_000)).toEqual({ creditCentavos: 24_000_000, excessCentavos: 15_000_000 });
+  });
+
+  it("refuses fractional or negative amounts", () => {
+    expect(() => creditTransferSplit(-1, 24_000_000)).toThrow();
+    expect(() => creditTransferSplit(1.5, 24_000_000)).toThrow();
   });
 });

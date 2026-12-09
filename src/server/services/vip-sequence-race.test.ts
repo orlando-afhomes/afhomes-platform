@@ -71,10 +71,15 @@ describe.skipIf(!up)("VIP Number sequence reservation (emulators)", () => {
   async function freshCustomerId(): Promise<string> {
     const [customerRows, usedRows] = await Promise.all([
       db.dbRead<{ customers: Array<{ id: string }> }>(`query { customers(where: { status: { eq: "approved" } }, limit: 100) { id } }`),
-      db.dbRead<{ contracts: Array<{ customer: { id: string } | null }> }>(`query { contracts { customer { id } } }`),
+      db.dbRead<{ contracts: Array<{ customer: { id: string } | null }> }>(`query { contracts(limit: 1000) { customer { id } } }`),
     ]);
     const used = new Set(usedRows.contracts.map((row) => row.customer?.id));
-    return customerRows.customers.find((row) => !used.has(row.id))!.id;
+    const free = customerRows.customers.find((row) => !used.has(row.id));
+    if (free) return free.id;
+    // The shared test database may have used every seeded customer; make one so the suite never depends on seed leftovers.
+    const id = crypto.randomUUID();
+    await db.dbWrite(`mutation($d: Customer_Data!) { customer_insert(data: $d) }`, { d: { id, displayName: `VIP Race Customer ${id}`, status: "approved" } });
+    return id;
   }
 
   /** An approved sale with a signed agreement, waiting only for its first scheduled payment. */

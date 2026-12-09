@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
-import { useOperation } from "@/data/business-queries";
+import { useAccessSnapshot } from "@/data/access-snapshot";
 import { buttonVariants } from "@/shared/ui/button";
 import { ContractsTable } from "../components/contracts-table";
 
@@ -15,7 +15,7 @@ export function ContractsTab() {
 
 /** Contracts tab header action: New contract, for `contracts.prepare` only. */
 export function ContractsActions() {
-  const canPrepare = useOperation("contracts.prepare");
+  const canPrepare = useAccessSnapshot().can("sales", "create");
   return canPrepare ? (
     <Link href="/admin/customers?tab=customers" className={buttonVariants({ className: "tw:min-h-11 tw:sm:min-h-8" })}>
       <Plus aria-hidden="true" /> New Contract

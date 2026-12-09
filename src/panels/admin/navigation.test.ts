@@ -94,7 +94,9 @@ describe("admin navigation", () => {
   });
 
   it("keeps the former per-page rules for the Administrator", () => {
-    expect(tabAccess("dev-admin", "finance")).toEqual(["verification", "month-end-close", "reconciliation"]);
+    // Day-one CRUD defaults (approved role action map): the Administrator's receipt and refund
+    // operations tick Finance View, so the Finance tabs are visible to the Administrator too.
+    expect(tabAccess("dev-admin", "finance")).toEqual(["verification", "collections", "cancellations", "month-end-close", "reconciliation"]);
     expect(tabAccess("dev-admin", "organization")).toEqual(["staff", "departments", "roles"]);
     // Owner decision 2026-11-26: the collections report is read by the Administrator and Finance.
     expect(tabAccess("dev-admin", "reports")).toContain("collections");
@@ -111,7 +113,7 @@ describe("admin navigation", () => {
     const SETTINGS_TABS = ["products", "tier-codes", "schemes", "lists", "historical-import", "igp-projects", "experiences"];
     expect(tabAccess("dev-admin", "vip-products")).toEqual(SETTINGS_TABS);
     // Public Verify (the search limit) is Super Administrator only.
-    expect(tabAccess("dev-super-admin", "vip-products")).toEqual(["products", "tier-codes", "schemes", "lists", "verify-limit", "historical-import", "igp-projects", "experiences"]);
+    expect(tabAccess("dev-super-admin", "vip-products")).toEqual(["products", "tier-codes", "schemes", "lists", "verify-limit", "historical-import", "data-cleanup", "igp-projects", "experiences"]);
     for (const identityId of ["dev-svd-a", "dev-ost-a1", "dev-clerk", "dev-finance", "dev-hr"]) {
       expect(visibleIds(identityId), identityId).not.toContain("vip-products");
     }

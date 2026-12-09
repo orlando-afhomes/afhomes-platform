@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 import type { AdminModuleId, AdminOperation } from "@/modules/identity/permissions";
-import { getGrantedModuleIds, getGrantedOperations } from "@/modules/identity/permissions";
+import { getGrantedOperations, hasModuleAction, MODULE_CATALOG } from "@/modules/identity/permissions";
 
 /** Sidebar keys: one per area page, plus the hidden /admin/accounts compatibility entry. */
 export type AdminNavKey =
@@ -140,6 +140,7 @@ export const ADMIN_AREA_TABS = {
     // Public Verify search limit: Super Administrator only (owner decision 2026-12-02).
     { value: "verify-limit", label: "Public Verify", formerHref: "/admin/vip-products", rule: { grants: ["departments"], operation: "settings.security.manage" } },
     { value: "historical-import", label: "Receipt History", formerHref: "/admin/reports/historical-import", rule: { grants: ["reports"], operation: "history-import.manage" } },
+    { value: "data-cleanup", label: "Data Cleanup", formerHref: "/admin/vip-products", rule: { grants: ["vip-products"], operation: "data.purge" } },
     { value: "igp-projects", label: "Projects", formerHref: "/admin/vip-products", rule: { grants: ["sales", "finance"], operation: "igp.manage" } },
     // Website content moved here from its own menu entry; the page keeps its own permission.
     { value: "experiences", label: "Experiences", formerHref: "/admin/experiences", rule: { grants: ["experiences"] } },
@@ -286,16 +287,25 @@ export function getAdminBreadcrumbs(pathname: string): BreadcrumbItem[] {
   return items;
 }
 
+/** Modules the person may View, read through the same box model the server enforces. */
+export function getViewModuleIds(identity: import("@/modules/identity/types").DevIdentity): Set<AdminModuleId> {
+  const granted = new Set<AdminModuleId>();
+  for (const entry of MODULE_CATALOG) {
+    if (hasModuleAction(identity, entry.id, "view")) granted.add(entry.id);
+  }
+  return granted;
+}
+
 export function getRoleAwareAdminNavigation(
   identity: import("@/modules/identity/types").DevIdentity,
   extraModuleIds: Iterable<AdminModuleId> = [],
 ) {
-  const granted = new Set<AdminModuleId>([...getGrantedModuleIds(identity), ...extraModuleIds]);
+  const granted = new Set<AdminModuleId>([...getViewModuleIds(identity), ...extraModuleIds]);
   return filterNavForAccess(getAvailableAdminNavigation(), granted, getGrantedOperations(identity));
 }
 
 export function getRoleAwareAdminBreadcrumbs(identity: import("@/modules/identity/types").DevIdentity, pathname: string) {
-  const granted = getGrantedModuleIds(identity);
+  const granted = getViewModuleIds(identity);
   return getAdminBreadcrumbs(pathname).filter((item) => {
     if (item.href === "/admin") return granted.has("dashboard");
     return true;

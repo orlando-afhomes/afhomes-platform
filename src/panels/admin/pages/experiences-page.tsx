@@ -16,7 +16,7 @@ import { RowActionsMenu } from "@/shared/components/modern/row-actions-menu";
 import { StatusBadge } from "@/shared/components/modern/status-badge";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm-run";
 import { SelectField, TextAreaField, TextField } from "@/shared/forms/modern";
-import { useOperation } from "@/data/business-queries";
+import { useAccessSnapshot } from "@/data/access-snapshot";
 import { experienceDialogDescription, experiencePublicationAction, experienceSaveMessage, experienceStateLabel } from "./experience-publication";
 import { formatDate } from "@/shared/lib/format-date";
 import { matchesSearch } from "@/shared/lib/search";
@@ -33,7 +33,7 @@ const toneLabel = (tone: ExperienceStatusTone) => TONE_OPTIONS.find((item) => it
 /** Public website Experiences editor. A new record is a draft; Publish puts it live and Archive hides it without deleting. */
 export function ExperiencesPanel({ creating, onCloseCreate }: { creating: boolean; onCloseCreate: () => void }) {
   const experiences = useExperiences();
-  const canManage = useOperation("experiences.manage");
+  const canManage = useAccessSnapshot().can("experiences", "edit");
   const setPublished = useSetExperiencePublished();
   const { confirmRun, dialog } = useConfirmRun();
   const [editing, setEditing] = useState<Experience | null>(null);

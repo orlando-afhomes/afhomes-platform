@@ -18,6 +18,7 @@ import { EMPTY } from "@/shared/lib/empty-value";
 import { formatDate } from "@/shared/lib/format-date";
 import { BizBadge } from "@/shared/components/business/biz-badge";
 import type { BreadcrumbItem } from "@/shared/components/modern/breadcrumbs";
+import { PurgeBulkButton } from "./purge-record-button";
 import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table";
 import { DetailList, DetailRow, InfoNote, LABEL_COLON } from "@/shared/components/modern/detail-list";
 import { ErrorState } from "@/shared/components/modern/error-state";
@@ -30,6 +31,7 @@ import { AdminPage, AdminSection, AdminSectionHeading, AdminStatCard, AdminStatG
 import { humanize } from "@/shared/lib/humanize";
 import { recordLabel } from "@/shared/lib/record-label";
 import { useAdminAreaTabAccess } from "../use-role-aware-navigation";
+import { useContractHref } from "./use-contract-href";
 import { useTierDisplayName } from "./use-tier-display-name";
 
 /** Contract with its payments, membership, schedule, ledger and milestones, derived once for every detail page. */
@@ -217,6 +219,7 @@ export function ContractTiles({ contract, payments }: { contract: ContractView; 
 
 export function ContractTermsSection({ record }: { record: ContractRecord }) {
   const { contract, membership } = record;
+  const contractHref = useContractHref();
   const rows: Array<{ icon: LucideIcon; term: string; value: ReactNode }> = [
     { icon: User, term: "Customer", value: contract.customerName },
     { icon: UserCheck, term: "Seller", value: contract.sellerName ?? "Company" },
@@ -236,8 +239,13 @@ export function ContractTermsSection({ record }: { record: ContractRecord }) {
       : []),
     { icon: Diamond, term: "Contract type", value: contract.classification === "S" ? "Standard (S)" : "Non-Standard (N)" },
     { icon: Star, term: "Benefits", value: `${contract.benefits.vipDiscountPercent}% VIP discount · ${contract.benefits.lifetimePoints.toLocaleString("en-PH")} lifetime points · ${contract.benefits.pointsPerCycle.toLocaleString("en-PH")} per cycle` },
-    { icon: IdCard, term: "VIP Number", value: contract.vipNumber ? (vipNumberStatus(contract) === "CANCELLED" ? `${contract.vipNumber} · Cancelled` : contract.vipNumber) : (contract.signedAgreementRecordedDate && contract.status !== "cancelled" ? "Pending issuance" : EMPTY) },
+    { icon: IdCard, term: "VIP Number", value: contract.vipNumber ? (() => {
+      const numberStatus = vipNumberStatus(contract, contract.sale?.status);
+      return numberStatus === "ACTIVE" ? contract.vipNumber : `${contract.vipNumber} · ${numberStatus === "CANCELLED" ? "Cancelled" : numberStatus === "UPGRADED" ? "Upgraded" : "Downgraded"}`;
+    })() : (contract.signedAgreementRecordedDate && contract.status !== "cancelled" ? "Pending issuance" : EMPTY) },
     ...(contract.raNumber && contract.raNumber !== contract.vipNumber ? [{ icon: IdCard, term: "Historical Reservation Agreement number", value: contract.raNumber }] : []),
+    ...(contract.replacesContractId ? [{ icon: Layers, term: "Replaces", value: <Link href={contractHref(contract.replacesContractId)} className="tw:underline">{contract.replacesContractId}</Link> }] : []),
+    ...(contract.replacedByContractId ? [{ icon: Layers, term: "Replaced by", value: <Link href={contractHref(contract.replacedByContractId)} className="tw:underline">{contract.replacedByContractId}</Link> }] : []),
     { icon: Check, term: "Customer accepted", value: contract.customerAccepted ? "Yes" : "No" },
     { icon: CalendarCheck, term: "Finalized", value: formatDate(contract.finalizedAt) },
     { icon: Receipt, term: "Sale", value: contract.sale ? <BizBadge status={contract.sale.status} /> : EMPTY },
@@ -457,6 +465,7 @@ export function ContractLedgerSection({ record }: { record: ContractRecord }) {
 
 /** Payments list. Pass `actions` (from usePaymentActions) to make rows actionable; omitted, the list is read-only. */
 export function ContractPaymentsSection({ record, actions }: { record: ContractRecord; actions?: { rowActions: (payment: PaymentView) => ReactNode; open?: (payment: PaymentView) => void } }) {
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const columns = useMemo<ColumnDef<PaymentView, unknown>[]>(
     () => [
       { id: "date", header: "Receipt Date", cell: ({ row }) => formatDate(row.original.paidDate) },
@@ -470,7 +479,20 @@ export function ContractPaymentsSection({ record, actions }: { record: ContractR
   return (
     <section className="tw:flex tw:flex-col tw:gap-4">
       <AdminSectionHeading title="Payments" icon={CreditCard} />
-      <DataTable data={record.payments} columns={columns} getRowId={(row) => row.id} emptyText="No payments submitted yet." caption="Payments" rowActions={actions?.rowActions} onRowOpen={actions?.open} getRowLabel={(row) => `Open payment of ${formatDate(row.paidDate)}`} />
+      <div className="tw:flex tw:justify-end">
+        <PurgeBulkButton type="receipt" ids={[...selected]} onDone={() => setSelected(new Set())} />
+      </div>
+      <DataTable
+        data={record.payments}
+        columns={columns}
+        getRowId={(row) => row.id}
+        selection={{ selected, onChange: setSelected }}
+        emptyText="No payments submitted yet."
+        caption="Payments"
+        rowActions={actions?.rowActions}
+        onRowOpen={actions?.open}
+        getRowLabel={(row) => `Open payment of ${formatDate(row.paidDate)}`}
+      />
     </section>
   );
 }

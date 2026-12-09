@@ -95,7 +95,7 @@ describe.skipIf(!up)("catalog and contract completion (emulators)", () => {
     const [products, schemes, customerRows, contractRows] = await Promise.all([
       catalog.loadProducts(), catalog.loadPaymentSchemes(),
       db.dbRead<{ customers: Array<{ id: string; ownerMember: { id: string } | null }> }>(`query { customers(where: { status: { eq: "approved" } }, limit: 100) { id ownerMember { id } } }`),
-      db.dbRead<{ contracts: Array<{ customer: { id: string } | null }> }>(`query { contracts { customer { id } } }`),
+      db.dbRead<{ contracts: Array<{ customer: { id: string } | null }> }>(`query { contracts(limit: 1000) { customer { id } } }`),
     ]);
     const used = new Set(contractRows.contracts.map((row) => row.customer?.id));
     const customer = customerRows.customers.find((row) => !used.has(row.id))!;
@@ -153,12 +153,18 @@ describe.skipIf(!up)("catalog and contract completion (emulators)", () => {
     const [products, schemes, customerRows, contractRows, members] = await Promise.all([
       catalog.loadProducts(), catalog.loadPaymentSchemes(),
       db.dbRead<{ customers: Array<{ id: string; ownerMember: { id: string } | null }> }>(`query { customers(where: { status: { eq: "approved" } }, limit: 100) { id ownerMember { id } } }`),
-      db.dbRead<{ contracts: Array<{ customer: { id: string } | null }> }>(`query { contracts { customer { id } } }`),
+      db.dbRead<{ contracts: Array<{ customer: { id: string } | null }> }>(`query { contracts(limit: 1000) { customer { id } } }`),
       import("@/server/auth/authorize").then((module) => module.loadScopeMembers()),
     ]);
     const used = new Set(contractRows.contracts.map((row) => row.customer?.id));
-    const customer = customerRows.customers.find((row) => !used.has(row.id))!;
-    expect(customer?.id).toBeTruthy();
+    let customer = customerRows.customers.find((row) => !used.has(row.id));
+    if (!customer) {
+      // The shared test database may have used every seeded customer; make one so the suite never depends on seed leftovers.
+      const id = crypto.randomUUID();
+      await db.dbWrite(`mutation($d: Customer_Data!) { customer_insert(data: $d) }`, { d: { id, displayName: `Contract Race Customer ${id}`, status: "approved" } });
+      customer = { id, ownerMember: null };
+    }
+    expect(customer.id).toBeTruthy();
     const product = products.find((item) => item.code === "B1") ?? products[0];
     const scheme = schemes.find((item) => item.availability === "available" && item.applicableTiers.includes(product.code))!;
     const draft = await contracts.prepareContract(clerk, { customerId: customer.id, schemeId: scheme.id, productCode: product.code, customerAccepted: true, sellerMemberId: customer.ownerMember?.id });

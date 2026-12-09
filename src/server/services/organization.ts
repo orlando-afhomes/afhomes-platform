@@ -4,14 +4,14 @@ import { ApiError } from "@/server/api/errors";
 import { AUDIT_ACTIONS } from "@/modules/audit/types";
 import { selfApprovalNote } from "@/modules/audit/self-approval";
 import { ACCOUNT_STATUS_TRANSITIONS, type Account, type AccountActionPolicy, type AccountPolicies, type AccountStatus, type LinkedAccountSummary } from "@/modules/accounts/types";
-import { getGrantedModuleIds, SYSTEM_ROLES } from "@/modules/identity/permissions";
+import { getGrantedModuleIds, normalizeAccessGrants, SYSTEM_ROLES } from "@/modules/identity/permissions";
 import type { DevRole } from "@/modules/identity/types";
 import { type Department, type DepartmentRole, type DepartmentRoleOption, type StaffActionPolicy, type StaffMember } from "@/modules/organization/types";
 import type { StaffProfileInput, StaffSelfProfile } from "@/data/contracts/staff-repository";
 import { validateGovIdNumber } from "@/shared/forms/validation/identification";
 import type { Actor } from "@/server/auth/actor";
 import { createFirebaseLogin } from "@/server/auth/firebase-login";
-import { requireOperation, requireModule } from "@/server/auth/authorize";
+import { requireModuleAction, requireOperation, requireModule } from "@/server/auth/authorize";
 import { getAdminApp } from "@/server/firebase-admin";
 import {
   ADMIN_ACTIVATION_ERROR,
@@ -24,6 +24,7 @@ import {
   SELF_MODIFICATION_ERROR,
   assertCanAssignSystemRole,
   assertCanDelegate,
+  assertCanDelegateAccess,
   assertCanManageRoleGrants,
   canAssignSystemRole,
   canManageRoleGrants,
@@ -247,6 +248,7 @@ export async function getStaff(actor: Actor, id: string): Promise<StaffMember> {
 /** Uploads one staff avatar to private storage; the caller has checked Staff authority. */
 export async function uploadStaffAvatar(actor: Actor, id: string, bytes: Buffer, originalName: string | null): Promise<{ avatarUrl: string }> {
   requireOperation(actor, "organization.staff.manage");
+  requireModuleAction(actor, "staff", "edit");
   const staff = await loadStaffMember(id);
   if (!staff) throw notFound("Staff member");
   return attachStaffAvatar(actor, id, await loadStaffProfile(id), bytes, originalName);
@@ -355,7 +357,8 @@ export async function getAccountPolicies(actor: Actor): Promise<AccountPolicies>
 
 // ---------------------------------------------------------------- departments
 export async function createDepartment(actor: Actor, input: { name: string; code?: string; description?: string; headStaffId?: string | null; status?: "active" | "deactivated" }): Promise<Department> {
-  requireOperation(actor, "organization.departments.manage");
+  // Departments is a CRUD module: its Create/Edit/Delete boxes are the only gate.
+  requireModuleAction(actor, "departments", "create");
   if (input.headStaffId) throw invalid("Department Head assignment is not supported yet.");
   const name = text(input.name);
   if (!name) throw invalid("Department name is required.", { name: "Department name is required." });
@@ -381,7 +384,8 @@ export async function createDepartment(actor: Actor, input: { name: string; code
 }
 
 export async function updateDepartment(actor: Actor, id: string, input: { name?: string; code?: string; description?: string; headStaffId?: string | null; status?: "active" | "deactivated" }): Promise<Department> {
-  requireOperation(actor, "organization.departments.manage");
+  // Deactivation is the safe Delete action; every other change is Edit.
+  requireModuleAction(actor, "departments", input.status === "deactivated" ? "delete" : "edit");
   const department = await loadDepartment(id);
   if (!department) throw notFound("Department");
   if (input.headStaffId !== undefined) throw invalid("Department Head assignment is not supported yet.");
@@ -432,24 +436,16 @@ export async function updateDepartment(actor: Actor, id: string, input: { name?:
   return { ...department, ...next };
 }
 
+/** Phase 4 Delete box: archive/deactivate, never erase (doc 01 section 8). */
 export async function deleteDepartment(actor: Actor, id: string): Promise<void> {
-  requireOperation(actor, "organization.departments.manage");
-  const department = await loadDepartment(id);
-  if (!department) throw notFound("Department");
-  const [roles, staff] = await Promise.all([loadDepartmentRoles(), loadStaff()]);
-  if (roles.some((role) => role.departmentId === id)) throw conflict("department_has_roles", "This department has assigned roles and cannot be deleted.");
-  if (staff.some((member) => member.departmentId === id)) throw conflict("department_has_staff", "This department has assigned employees and cannot be deleted.");
-  await transact(actor, {
-    variableDefinitions: "$id: UUID!",
-    fields: "department: department_delete(id: $id)",
-    variables: { id },
-    audit: [{ action: AUDIT_ACTIONS.DEPARTMENT_DELETED, entityType: "department", entityId: id, details: { module: "organization", previousValue: department.name } }],
-  });
+  requireModuleAction(actor, "departments", "delete");
+  await updateDepartment(actor, id, { status: "deactivated" });
 }
 
 // ---------------------------------------------------------------- department roles
 export async function createDepartmentRole(actor: Actor, input: { name: string; departmentId: string; moduleIds: string[]; status?: "active" | "deactivated" }): Promise<DepartmentRole> {
   requireOperation(actor, "organization.roles.manage");
+  requireModuleAction(actor, "roles", "create");
   const name = text(input.name);
   if (!name) throw invalid("Role name is required.", { name: "Role name is required." });
   const department = await loadDepartment(input.departmentId);
@@ -458,8 +454,8 @@ export async function createDepartmentRole(actor: Actor, input: { name: string; 
   if (!Array.isArray(input.moduleIds) || !input.moduleIds.some((id) => !id.startsWith("op:"))) throw invalid("At least one authorized module is required.", { moduleIds: "Choose at least one module." });
   const roles = await loadDepartmentRoles();
   if (roles.some((role) => role.departmentId === input.departmentId && role.name.toLowerCase() === name.toLowerCase())) throw conflict("role_exists", "A role with this name already exists in the department.");
-  const moduleIds = [...new Set(input.moduleIds)];
-  assertCanDelegate(actor, moduleIds);
+  assertCanDelegateAccess(actor, input.moduleIds);
+  const moduleIds = normalizeAccessGrants(input.moduleIds);
   const role: DepartmentRole = {
     id: newId(),
     name,
@@ -480,6 +476,8 @@ export async function createDepartmentRole(actor: Actor, input: { name: string; 
 
 export async function updateDepartmentRole(actor: Actor, id: string, input: { name?: string; departmentId?: string; moduleIds?: string[]; status?: "active" | "deactivated" }): Promise<DepartmentRole> {
   requireOperation(actor, "organization.roles.manage");
+  // Deactivation is the safe Delete action; every other change is Edit.
+  requireModuleAction(actor, "roles", input.status === "deactivated" ? "delete" : "edit");
   const role = await loadDepartmentRole(id);
   if (!role) throw notFound("Role");
   // Any modification requires authority over everything the role confers.
@@ -503,9 +501,9 @@ export async function updateDepartmentRole(actor: Actor, id: string, input: { na
   }
   if (input.moduleIds !== undefined) {
     if (!Array.isArray(input.moduleIds) || !input.moduleIds.some((id) => !id.startsWith("op:"))) throw invalid("At least one authorized module is required.");
-    const current = new Set(role.moduleIds);
-    assertCanDelegate(actor, [...new Set(input.moduleIds)].filter((moduleId) => !current.has(moduleId)));
-    next.moduleIds = [...new Set(input.moduleIds)];
+    assertCanDelegateAccess(actor, input.moduleIds);
+    const normalized = normalizeAccessGrants(input.moduleIds);
+    next.moduleIds = normalized;
   }
   if (input.status !== undefined) next.status = normalizeStatus(input.status);
   const changes: Array<[string, string, string]> = [];
@@ -526,20 +524,11 @@ export async function updateDepartmentRole(actor: Actor, id: string, input: { na
   return { ...role, ...next };
 }
 
+/** Phase 4 Delete box: archive/deactivate; the role stops granting at once and its history stays (doc 01 section 8). */
 export async function deleteDepartmentRole(actor: Actor, id: string): Promise<void> {
   requireOperation(actor, "organization.roles.manage");
-  const role = await loadDepartmentRole(id);
-  if (!role) throw notFound("Role");
-  assertCanManageRoleGrants(actor, role);
-  const staff = await loadStaff();
-  const assigned = staff.filter((member) => member.departmentRoleId === id);
-  if (assigned.length > 0) throw conflict("role_assigned", `This role is assigned to ${assigned.length} staff member(s) and cannot be deleted.`);
-  await transact(actor, {
-    variableDefinitions: "$id: UUID!",
-    fields: "role: departmentRole_delete(id: $id)",
-    variables: { id },
-    audit: [{ action: AUDIT_ACTIONS.ROLE_DELETED, entityType: "department-role", entityId: id, details: { module: "organization", previousValue: `${role.name} [${role.moduleIds.join(",")}]` } }],
-  });
+  requireModuleAction(actor, "roles", "delete");
+  await updateDepartmentRole(actor, id, { status: "deactivated" });
 }
 
 // ---------------------------------------------------------------- staff
@@ -567,6 +556,7 @@ export async function createStaff(
   } & StaffProfileInput,
 ): Promise<StaffMember> {
   requireOperation(actor, "organization.staff.manage");
+  requireModuleAction(actor, "staff", "create");
   const displayName = text(input.displayName);
   if (!displayName) throw invalid("Display name is required.", { displayName: "Display name is required." });
   const email = text(input.email);
@@ -654,6 +644,7 @@ export async function updateStaff(
   } & StaffProfileInput,
 ): Promise<StaffMember> {
   requireOperation(actor, "organization.staff.manage");
+  requireModuleAction(actor, "staff", "edit");
   const staff = await loadStaffMember(id);
   if (!staff) throw notFound("Staff member");
   if (input.status !== undefined) throw invalid("Employment status changes are not supported.");
@@ -754,6 +745,7 @@ export async function updateStaff(
 
 export async function updateLinkedAccountStatus(actor: Actor, staffId: string, status: AccountStatus): Promise<LinkedAccountSummary> {
   requireOperation(actor, "organization.staff.manage");
+  requireModuleAction(actor, "staff", "edit");
   const staff = await loadStaffMember(staffId);
   if (!staff) throw notFound("Staff member");
   if (!staff.accountId) throw conflict("no_linked_account", "This staff record has no linked account.");
@@ -786,6 +778,7 @@ function staffDeleteBlock(actor: Actor, staff: StaffMember, account: Account | n
 /** Removes an employee (and the linked account) from the system. Past records keep the name; the login ends. */
 export async function deleteStaff(actor: Actor, id: string): Promise<void> {
   requireOperation(actor, "organization.staff.manage");
+  requireModuleAction(actor, "staff", "delete");
   const staff = await loadStaffMember(id);
   if (!staff) throw notFound("Staff member");
   const accounts = await loadAccounts();
@@ -830,6 +823,7 @@ export async function planLinkedAccountRemoval(actor: Actor, accountId: string):
 /** Removes an account that belongs to no employee. */
 export async function deleteAccount(actor: Actor, id: string): Promise<void> {
   requireModule(actor, "accounts");
+  requireModuleAction(actor, "accounts", "delete");
   const account = await loadAccount(id);
   if (!account) throw notFound("Account");
   const [accounts, staff] = await Promise.all([loadAccounts(), loadStaff()]);
@@ -848,6 +842,7 @@ export async function deleteAccount(actor: Actor, id: string): Promise<void> {
 // ---------------------------------------------------------------- accounts
 export async function createAccount(actor: Actor, input: { displayName: string; email: string; roleIds: string[]; departmentId?: string | null; initialPassword?: string }): Promise<Account> {
   requireModule(actor, "accounts");
+  requireModuleAction(actor, "accounts", "create");
   if (input.departmentId) throw invalid("Assign a department through Staff & Access when the account is linked to an employee.");
   const displayName = text(input.displayName);
   const email = text(input.email);
@@ -880,6 +875,7 @@ export async function createAccount(actor: Actor, input: { displayName: string; 
 
 export async function updateAccount(actor: Actor, id: string, input: { displayName?: string; email?: string; departmentId?: string | null }): Promise<Account> {
   requireModule(actor, "accounts");
+  requireModuleAction(actor, "accounts", "edit");
   const account = await loadAccount(id);
   if (!account) throw notFound("Account");
   assertAccountEditable(actor, account);
@@ -920,6 +916,7 @@ type AssignmentRow = { role: string; status: string };
  */
 export async function assertCanChangeSalesAccountRole(actor: Actor, accountId: string, roles: readonly DevRole[]): Promise<Account> {
   requireModule(actor, "accounts");
+  requireModuleAction(actor, "accounts", "edit");
   const account = await loadAccount(accountId);
   if (!account) throw invalid("The linked account does not exist.");
   assertAccountEditable(actor, account);
@@ -935,6 +932,7 @@ async function loadAssignments(accountId: string): Promise<AssignmentRow[]> {
 
 export async function assignAccountRole(actor: Actor, id: string, role: DevRole): Promise<Account> {
   requireModule(actor, "accounts");
+  requireModuleAction(actor, "accounts", "edit");
   const account = await loadAccount(id);
   if (!account) throw notFound("Account");
   assertAccountEditable(actor, account);
@@ -956,6 +954,7 @@ export async function assignAccountRole(actor: Actor, id: string, role: DevRole)
 
 export async function revokeAccountRole(actor: Actor, id: string, role: DevRole): Promise<Account> {
   requireModule(actor, "accounts");
+  requireModuleAction(actor, "accounts", "edit");
   const account = await loadAccount(id);
   if (!account) throw notFound("Account");
   assertAccountEditable(actor, account);
@@ -975,6 +974,7 @@ export async function revokeAccountRole(actor: Actor, id: string, role: DevRole)
 
 export async function updateAccountStatus(actor: Actor, id: string, status: AccountStatus): Promise<Account> {
   requireModule(actor, "accounts");
+  requireModuleAction(actor, "accounts", "edit");
   const account = await loadAccount(id);
   if (!account) throw notFound("Account");
   assertAccountEditable(actor, account);

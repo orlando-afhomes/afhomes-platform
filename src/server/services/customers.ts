@@ -15,7 +15,7 @@ import { hasOperationPermission } from "@/modules/identity/permissions";
 import { BROAD_ROLES, activeIdentityRoles, canSeeContractRecord, getVisibleCustomerIds, getVisibleMemberIds } from "@/modules/identity/record-scope";
 import { isSellableProduct } from "@/modules/vip/tier-options";
 import type { Actor } from "@/server/auth/actor";
-import { loadScopeMembers, loadScopeMembersByIds, requireModule, requireOperation } from "@/server/auth/authorize";
+import { loadScopeMembers, loadScopeMembersByIds, requireModule, requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import { listAll, uniqueViolation } from "@/server/db";
 import {
   customerColumns,
@@ -217,6 +217,7 @@ async function membersForDraft(actor: Actor, input: CustomerDraftInput, ...alsoN
 
 export async function createCustomerDraft(actor: Actor, input: CustomerDraftInput): Promise<Customer> {
   requireOperation(actor, "customers.draft");
+  requireModuleAction(actor, "customers", "create");
   const members = await membersForDraft(actor, input);
   const [products, schemes] = await Promise.all([loadProducts(), loadPaymentSchemes()]);
   await assertAttribution(actor, members, input);
@@ -252,6 +253,7 @@ query @redact { customer(id: $id) @check(expr: "response.upd == 1", message: "ST
 
 export async function updateCustomerDraft(actor: Actor, id: string, input: CustomerDraftInput): Promise<Customer> {
   if (!hasOperationPermission(actor.identity, "customers.draft") && !canManage(actor)) throw new ApiError(403, "forbidden", "Customer draft update is not allowed for this account.");
+  requireModuleAction(actor, "customers", "edit");
   const customer = await ownRecord(actor, id);
   const editable = customer.status === "draft" || (customer.status === "sent_back" && canManage(actor));
   if (!editable) throw conflict("not_editable", "Only draft customers can be updated.");
@@ -267,6 +269,7 @@ export async function updateCustomerDraft(actor: Actor, id: string, input: Custo
 
 export async function discardCustomerDraft(actor: Actor, id: string): Promise<void> {
   requireOperation(actor, "customers.draft");
+  requireModuleAction(actor, "customers", "delete");
   const customer = await ownRecord(actor, id);
   if (customer.status !== "draft") throw conflict("not_draft", "Only draft customers can be discarded.");
   await transact(actor, {
@@ -320,6 +323,7 @@ export async function deleteRejectedCustomer(actor: Actor, id: string): Promise<
 
 export async function submitCustomer(actor: Actor, id: string, input: CustomerDraftInput): Promise<Customer> {
   requireOperation(actor, "customers.manage");
+  requireModuleAction(actor, "customers", "edit");
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const customer = await ownRecord(actor, id);
     if (!isEditableRegistration(customer.status)) throw conflict("not_submittable", "Only draft or sent-back customers can be submitted.");
@@ -366,7 +370,10 @@ export async function approveCustomer(actor: Actor, id: string): Promise<Custome
   requireOperation(actor, "customers.approve");
   const customer = await ownRecord(actor, id);
   if (!canReviewRegistration(customer.status)) throw conflict("not_reviewable", "Only a submitted registration can be reviewed.");
-  const errors = approvalErrors(customer, [], today());
+  const [accreditations, members] = customer.ownerMemberId
+    ? await Promise.all([loadAccreditationsByMember(customer.ownerMemberId), loadScopeMembersByIds([customer.ownerMemberId])])
+    : [[], []];
+  const errors = approvalErrors(customer, accreditations, today(), members);
   if (Object.keys(errors).length > 0) failValidation(errors as Record<string, string>);
   customer.status = "approved";
   customer.approvedAt = today();
@@ -396,6 +403,7 @@ export const rejectCustomer = (actor: Actor, id: string, reason: string) => revi
 
 export async function correctCustomer(actor: Actor, id: string, input: CustomerDraftInput, reason: string): Promise<Customer> {
   requireOperation(actor, "customers.manage");
+  requireModuleAction(actor, "customers", "edit");
   if (!reason.trim()) throw invalid("A reason is required for a data correction.");
   const customer = await ownRecord(actor, id);
   if (isEditableRegistration(customer.status)) throw conflict("edit_directly", "Draft customers are edited directly.");
@@ -545,6 +553,7 @@ async function assertCanSeeCustomer(actor: Actor, id: string): Promise<Customer>
 
 export async function uploadCustomerIdImage(actor: Actor, id: string, bytes: Buffer, originalName: string | null, holder: IdentityHolder = "primary") {
   const customer = await assertCanSeeCustomer(actor, id);
+  requireModuleAction(actor, "customers", "edit");
   if (!hasOperationPermission(actor.identity, "customers.draft") && !canManage(actor)) throw new ApiError(403, "forbidden", "This account cannot change the customer image.");
   return attachCustomerIdentityImage(actor, id, customer as unknown as Record<string, unknown>, bytes, originalName, holder);
 }

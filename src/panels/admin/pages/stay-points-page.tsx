@@ -4,6 +4,7 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from "re
 import { Ban, Check, Clock, Coins, Gift, ReceiptText, Search, TriangleAlert, Undo2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { useMemberships, useOperation, useStayPoints, useStayPointsAction, useStayPointsVenues, useVipProducts } from "@/data/business-queries";
+import { useAccessSnapshot } from "@/data/access-snapshot";
 import { useTierDisplayName } from "../components/use-tier-display-name";
 import type { MembershipPoints, StayPointsAction } from "@/data/contracts/stay-points-repository";
 import { manilaToday } from "@/modules/accreditation/dates";
@@ -38,7 +39,7 @@ import { Card } from "@/shared/ui/card";
 import { useAdminAreaTabAccess } from "../use-role-aware-navigation";
 
 export const GIFT_ACTIONS: Record<GiftLedgerEntry["type"], string> = {
-  release: "Given", waiver_release: "Given by exception", expiry: "Expired", transfer: "Lost on transfer",
+  release: "Given", waiver_release: "Given by exception", expiry: "Expired", transfer: "Lost on transfer", carry_in: "Carried from old card",
 };
 
 const dayType = (entry: GiftLedgerEntry) => (entry.bucket === "weekday" ? "Weekday" : "Weekend");
@@ -277,9 +278,10 @@ export function WelcomeGiftPanel() {
 export function ResortBillsPanel() {
   const { current, supplementary } = useSelectedMembership();
   const action = useStayPointsAction();
-  const canEnter = useOperation("stay-points.enter");
+  const access = useAccessSnapshot();
+  const canEnter = access.can("stay-points", "create");
   const canApprove = useOperation("stay-points.approve");
-  const canRefund = useOperation("stay-points.refund");
+  const canRefund = access.can("stay-points", "delete");
   const venues = useStayPointsVenues(canEnter);
   const { confirmRun, dialog: confirmation } = useConfirmRun();
   const [dialog, setDialog] = useState<Dialog | null>(null);

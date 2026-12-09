@@ -78,7 +78,7 @@ export function computeSourceTotals(data: SourceData, period: string): SourceTot
     }
     for (const adjustment of payment.adjustments) {
       if (inRange(manilaDateOf(adjustment.date), from, to)) {
-        verifiedRecords.push({ id: `${payment.id}/${adjustment.id}`, label: `Receipt ${payment.referenceNo ?? payment.id}`, date: manilaDateOf(adjustment.date), amountCentavos: -adjustment.amountCentavos, note: adjustment.kind === "reversal" ? "Undone" : "Refund" });
+        verifiedRecords.push({ id: `${payment.id}/${adjustment.id}`, label: `Receipt ${payment.referenceNo ?? payment.id}`, date: manilaDateOf(adjustment.date), amountCentavos: -adjustment.amountCentavos, note: adjustment.kind === "reversal" ? "Undone" : adjustment.kind === "transfer_out" ? "Credit transferred" : "Refund" });
       }
     }
   }

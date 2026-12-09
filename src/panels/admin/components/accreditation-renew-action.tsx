@@ -26,8 +26,9 @@ export function AccreditationRenewAction({ record, memberName, canRenew }: { rec
   const renew = useRenewAccreditation();
   const [open, setOpen] = useState(false);
 
-  // Leavers and unapproved records are never renewed (doc 03 section 5.2.2).
-  if (!canRenew || !record || record.adminStatus !== "active" || record.endDate || !record.aaNumber || !record.expiryDate) return null;
+  // Leavers and unapproved records are never renewed. A rights suspension does
+  // not block renewal; the suspension stays until it is lifted (2026-12-08).
+  if (!canRenew || !record || (record.adminStatus !== "active" && record.adminStatus !== "suspended") || record.endDate || !record.aaNumber || !record.expiryDate) return null;
 
   const today = manilaToday();
   const allowed = isRenewalAllowed(record.expiryDate, today);

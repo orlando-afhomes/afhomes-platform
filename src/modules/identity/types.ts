@@ -30,6 +30,11 @@ export type DevIdentity = {
   /** Delegable module grants from the linked department role, only while staff, role and department are active. */
   departmentRoleModuleIds?: readonly string[] | null;
   roleAssignments?: Array<{ role: DevRole; status: "active" | "inactive" | "archived" }>;
+  /**
+   * Saved built-in role grids (`crud:` boxes and `op:` permissions), read with the
+   * account. A missing role key means the code day-one defaults apply.
+   */
+  roleAccess?: Partial<Record<DevRole, readonly string[]>> | null;
 };
 
 export type Scope = "own" | "team" | "all";

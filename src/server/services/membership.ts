@@ -8,10 +8,10 @@ import { checkActivationEligibility, computeValidityEnd } from "@/modules/member
 import type { CardServiceInput, Membership } from "@/modules/membership/types";
 import { addYearsToDate } from "@/shared/lib/dates";
 import type { Actor } from "@/server/auth/actor";
-import { requireOperation } from "@/server/auth/authorize";
+import { requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import type { CommissionEffects } from "@/server/services/commissions";
 import { ledgerOf, transferClosure } from "@/server/services/stay-points-ledger";
-import { loadContract, loadCustomers, loadMembership, loadMemberships, loadPaymentsOfContract } from "@/server/repositories/records";
+import { loadContract, loadCustomers, loadMembership, loadMembershipForContract, loadMemberships, loadPaymentsOfContract } from "@/server/repositories/records";
 import { loadProducts } from "@/server/repositories/catalog";
 import { conflict, invalid, newId, notFound, nowIso, today, transact, versionedUpdate, type AuditSpec } from "@/server/services/common";
 
@@ -28,6 +28,7 @@ const visibleContract = async (actor: Actor, contractId: string): Promise<Contra
 
 /** Membership rows the person may see, with the activation readiness the screens show (doc 09 §5.1). */
 export async function list(actor: Actor): Promise<MembershipView[]> {
+  requireModuleAction(actor, "membership", "view");
   const [memberships, customers, products] = await Promise.all([loadMemberships(), loadCustomers(), loadProducts()]);
   const views: MembershipView[] = [];
   for (const membership of memberships) {
@@ -83,6 +84,7 @@ export async function lookupActiveVip(actor: Actor, term: string): Promise<Custo
 /** Official activation: finalized contract, verified full settlement and a valid RA; the Card ID is never regenerated. */
 export async function activate(actor: Actor, id: string): Promise<MembershipView> {
   requireOperation(actor, "membership.activate");
+  requireModuleAction(actor, "membership", "edit");
   const membership = await loadMembership(id);
   if (!membership) throw notFound("Membership");
   const contract = await visibleContract(actor, membership.contractId);
@@ -95,14 +97,67 @@ export async function activate(actor: Actor, id: string): Promise<MembershipView
   if (!contract.vipNumber || !settlement) throw conflict("settlement_missing", "A VIP Number and dated full settlement are required.");
   const activationDate = today();
   const history = historyEvent(membership, actor.userId, BUSINESS_AUDIT_ACTIONS.MEMBERSHIP_ACTIVATED);
+  // A replacement card inherits the unused points of the card it replaces (doc 09 §18); the new Welcome Gift still starts fresh.
+  const carryIn = await carryInPoints(actor, contract, activationDate);
+  const definitions = ["$id: UUID!", "$d: Date!", "$settlement: Date!", "$card: String!", "$ra: String!", "$at: Date!", "$h: Any!", "$customer: UUID!"] as string[];
+  const variables: Record<string, unknown> = { id, d: activationDate, settlement: settlement.countedDate ?? settlement.date, card: contract.vipNumber, ra: contract.raNumber ?? contract.vipNumber, at: activationDate, h: history, customer: contract.customerId };
+  const fields = ['row: membership_updateMany(where: { id: { eq: $id }, status: { eq: "pending" }, cardId: { isNull: true } }, data: { status: "active", activationDate: $d, fullSettlementDate: $settlement, cardId: $card, raNumber: $ra, history: $h, restoredFromHoldOn: null })\ncustomer: customer_updateMany(where: { id: { eq: $customer } }, data: { status: "active_member", listRank: 0 })\nquery @redact { m: membership(id: $id) @check(expr: "response.row == 1", message: "NOT_PENDING") { id } }'];
+  const audits: AuditSpec[] = [{ action: BUSINESS_AUDIT_ACTIONS.MEMBERSHIP_ACTIVATED, entityType: "membership", entityId: id, details: { module: "membership", previousValue: "pending", newValue: "active", relatedRecordIds: [contract.id] } }];
+  if (carryIn) {
+    carryIn.closures.forEach((entry, index) => {
+      const alias = `pct${index}`;
+      definitions.push(`$${alias}: StayPointsLedgerEntry_Data!`);
+      variables[alias] = { membershipId: carryIn.oldMembership.id, tranche: entry.tranche, bucket: entry.bucket, type: "transfer", points: entry.points, date: activationDate, reference: `Card level change to ${contract.vipNumber}`, actorId: actor.userId };
+      fields.push(`${alias}i: stayPointsLedgerEntry_insert(data: $${alias})`);
+      audits.push({ action: BUSINESS_AUDIT_ACTIONS.STAY_POINTS_TRANSFERRED, entityType: "membership", entityId: carryIn.oldMembership.id, details: { module: "stay-points", displayReference: carryIn.oldMembership.cardId, newValue: JSON.stringify({ tranche: entry.tranche, bucket: entry.bucket, points: entry.points }), reason: `Card level change to ${contract.vipNumber}` } });
+    });
+    carryIn.carryEntries.forEach((entry, index) => {
+      const alias = `nct${index}`;
+      definitions.push(`$${alias}: StayPointsLedgerEntry_Data!`);
+      variables[alias] = { membershipId: id, tranche: entry.tranche, bucket: entry.bucket, type: "carry_in", points: entry.points, date: activationDate, reference: `Carried from ${carryIn.oldMembership.cardId}`, actorId: actor.userId };
+      fields.push(`${alias}i: stayPointsLedgerEntry_insert(data: $${alias})`);
+      audits.push({ action: BUSINESS_AUDIT_ACTIONS.STAY_POINTS_CARRIED_OVER, entityType: "membership", entityId: id, details: { module: "stay-points", displayReference: contract.vipNumber, newValue: JSON.stringify({ tranche: entry.tranche, bucket: entry.bucket, points: entry.points }), reason: `Carried from ${carryIn.oldMembership.cardId}` } });
+    });
+    if (carryIn.oldMembership.status !== "cancelled") {
+      definitions.push("$priorMembership: UUID!", "$priorHistory: Any!");
+      variables["priorMembership"] = carryIn.oldMembership.id;
+      variables["priorHistory"] = historyEvent(carryIn.oldMembership, actor.userId, BUSINESS_AUDIT_ACTIONS.MEMBERSHIP_CANCELLED, `Replaced by ${contract.vipNumber}`);
+      fields.push('prior: membership_updateMany(where: { id: { eq: $priorMembership }, status: { ne: "cancelled" } }, data: { status: "cancelled", history: $priorHistory, version_update: { inc: 1 } })');
+      audits.push({ action: BUSINESS_AUDIT_ACTIONS.MEMBERSHIP_CANCELLED, entityType: "membership", entityId: carryIn.oldMembership.id, details: { module: "membership", previousValue: carryIn.oldMembership.status, newValue: "cancelled", reason: `Replaced by ${contract.vipNumber}`, relatedRecordIds: [contract.id] } });
+    }
+  }
   await transact(actor, {
-    variableDefinitions: "$id: UUID!, $d: Date!, $settlement: Date!, $card: String!, $ra: String!, $at: Date!, $h: Any!, $customer: UUID!",
-    fields: 'row: membership_updateMany(where: { id: { eq: $id }, status: { eq: "pending" }, cardId: { isNull: true } }, data: { status: "active", activationDate: $d, fullSettlementDate: $settlement, cardId: $card, raNumber: $ra, history: $h, restoredFromHoldOn: null })\ncustomer: customer_updateMany(where: { id: { eq: $customer } }, data: { status: "active_member", listRank: 0 })\nquery @redact { m: membership(id: $id) @check(expr: "response.row == 1", message: "NOT_PENDING") { id } }',
-    variables: { id, d: activationDate, settlement: settlement.countedDate ?? settlement.date, card: contract.vipNumber, ra: contract.raNumber ?? contract.vipNumber, at: activationDate, h: history, customer: contract.customerId },
-    audit: [{ action: BUSINESS_AUDIT_ACTIONS.MEMBERSHIP_ACTIVATED, entityType: "membership", entityId: id, details: { module: "membership", previousValue: "pending", newValue: "active", relatedRecordIds: [contract.id] } }],
+    variableDefinitions: definitions.join(", "),
+    fields: fields.join("\n"),
+    variables,
+    audit: audits,
     markers: { NOT_PENDING: conflict("not_pending", "This membership was activated by someone else.") },
   });
   return viewOf((await loadMembership(id))!, await customerName(membership.customerId));
+}
+
+type CarryIn = { oldMembership: Membership; closures: ReturnType<typeof transferClosure>; carryEntries: Array<{ tranche: number; bucket: "weekday" | "weekend"; points: number }> };
+
+/**
+ * The unused released points of the membership being replaced, grouped by tranche and bucket.
+ * The old card's points are closed as a transfer and the same points become a carry-in on the
+ * new card. A card transfer to another person is different: those points are forfeited (doc 09 §18).
+ */
+async function carryInPoints(actor: Actor, contract: Contract, date: string): Promise<CarryIn | null> {
+  if (!contract.replacesContractId) return null;
+  const prior = await loadContract(contract.replacesContractId);
+  const oldMembership = await loadMembershipForContract(contract.replacesContractId);
+  if (!prior?.contract || !oldMembership?.cardId) return null;
+  const ledger = await ledgerOf(actor, oldMembership, prior.contract, date);
+  if (!ledger) return null;
+  const closures = transferClosure(ledger, oldMembership, date, `Card level change to ${contract.vipNumber ?? "the replacement card"}`, actor.userId);
+  const grouped = new Map<string, CarryIn["carryEntries"][number]>();
+  for (const entry of closures) {
+    const key = `${entry.tranche}:${entry.bucket}`;
+    const current = grouped.get(key);
+    grouped.set(key, { tranche: entry.tranche, bucket: entry.bucket, points: (current?.points ?? 0) + entry.points });
+  }
+  return { oldMembership, closures, carryEntries: [...grouped.values()] };
 }
 
 async function customerName(customerId: string): Promise<string> {
@@ -121,6 +176,7 @@ async function viewOf(membership: Membership, name: string): Promise<MembershipV
 /** Records the Card Claim Date (actual, or deemed at the first settlement anniversary) and starts validity (doc 06 §4.3). */
 export async function recordCardClaim(actor: Actor, id: string): Promise<MembershipView> {
   requireOperation(actor, "membership.activate");
+  requireModuleAction(actor, "membership", "edit");
   const membership = await loadMembership(id);
   if (!membership) throw notFound("Membership");
   const contract = await visibleContract(actor, membership.contractId);
@@ -149,6 +205,7 @@ export async function recordCardClaim(actor: Actor, id: string): Promise<Members
 /** Card replacement, transfer or inheritance with written request and management approval (doc 09 §18). */
 export async function serviceCard(actor: Actor, id: string, input: CardServiceInput): Promise<MembershipView> {
   requireOperation(actor, "contracts.approve");
+  requireModuleAction(actor, "membership", "edit");
   const membership = await loadMembership(id);
   if (!membership) throw notFound("Membership");
   const contract = await visibleContract(actor, membership.contractId);

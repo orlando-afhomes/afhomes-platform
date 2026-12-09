@@ -1,4 +1,4 @@
-import { Ban, Check, CreditCard, FileCheck, FileSignature, Handshake, Hash, RotateCcw, ShieldAlert, Wrench, X } from "lucide-react";
+import { Ban, Check, CreditCard, FileCheck, FileSignature, Handshake, Hash, RotateCcw, ShieldAlert, Wrench, X, ArrowUpDown } from "lucide-react";
 import type { RowActionItem, RowActionTone } from "@/shared/components/modern/row-actions-menu";
 import type { ContractView } from "@/data/contracts/contract-repository";
 import type { SaleView } from "@/data/contracts/sale-repository";
@@ -122,6 +122,8 @@ export type ContractMenuPerms = {
   hasCard: boolean;
   /** `canConfirmNonStandard` for this viewer and contract (doc 05 §10.2 Finance step). */
   canConfirmNonStandard?: boolean;
+  /** This Finance viewer may confirm the pending card level change (doc 06 §9.3). */
+  canConfirmTierChange?: boolean;
 };
 
 export type ContractMenuCallbacks = {
@@ -137,6 +139,9 @@ export type ContractMenuCallbacks = {
   onCancel?: () => void;
   onRequestCancellation?: () => void;
   onMarkDefaulted?: () => void;
+  onChangeCardLevel?: () => void;
+  onApproveTierChange?: () => void;
+  onConfirmTierChange?: () => void;
 };
 
 export type ContractMenuContract = Pick<
@@ -145,6 +150,9 @@ export type ContractMenuContract = Pick<
 > & {
   /** Full sale record when the caller can see it; drives the sale-level dispositions on detail pages. */
   saleView?: Pick<SaleView, "status" | "approval" | "defaultEligible"> | null;
+  tierChange?: ContractView["tierChange"];
+  replacesContractId?: string;
+  replacedByContractId?: string;
 };
 
 function add(items: RowActionItem[], item: RowActionItem): void {
@@ -159,8 +167,7 @@ function add(items: RowActionItem[], item: RowActionItem): void {
  * caller cannot handle are omitted, which only
  * narrows the set; it never re-gates an included item.
  */
-export function buildContractMenuProps(contract: ContractMenuContract, perms: ContractMenuPerms, cb: ContractMenuCallbacks): SalesMenuProps {
-  const extraItems: RowActionItem[] = [];
+export function buildContractMenuProps(contract: ContractMenuContract, perms: ContractMenuPerms, cb: ContractMenuCallbacks): SalesMenuProps {  const extraItems: RowActionItem[] = [];
   const editable = contract.status === "draft" || contract.status === "returned";
   const inReview = contract.status === "submitted" || contract.status === "under_review";
   const cancellable = contract.status !== "cancelled" && !perms.hasActiveMembership;
@@ -212,9 +219,48 @@ export function buildContractMenuProps(contract: ContractMenuContract, perms: Co
     add(extraItems, { key: "mark-defaulted", label: "Stopped Paying", tone: "danger", icon: ShieldAlert, onClick: cb.onMarkDefaulted });
   }
 
+  const tierChange = contract.tierChange;
+  const tierChangeOpen = !tierChange || tierChange.status === "confirmed";
+  const canChangeLevel = perms.canPrepare && contract.classification !== "N" && contract.status !== "cancelled" && !contract.replacedByContractId && tierChangeOpen && !pendingCancel;
+  if (canChangeLevel && cb.onChangeCardLevel) {
+    add(extraItems, { key: "change-card-level", label: "Change Card Level", tone: "info", icon: ArrowUpDown, onClick: cb.onChangeCardLevel });
+  }
+  if (perms.canApprove && tierChange?.status === "pending_admin" && cb.onApproveTierChange) {
+    add(extraItems, { key: "approve-tier-change", label: "Approve Level Change", tone: "success", icon: Check, onClick: cb.onApproveTierChange });
+  }
+  if (perms.canConfirmTierChange && tierChange?.status === "pending_finance" && cb.onConfirmTierChange) {
+    add(extraItems, { key: "confirm-tier-change", label: "Confirm Level Change", tone: "success", icon: Check, onClick: cb.onConfirmTierChange });
+  }
+
   return {
     itemName: recordLabel("contract", contract.customerName, contract.productCode),
     onEdit: cb.onEdit,
     extraItems,
+  };
+}
+
+/** Administrator approval of a card level change (doc 06 §9.3). */
+export function approveTierChangeConfirm(approve: () => Promise<unknown>): ConfirmRunInput {
+  return {
+    title: "Approve This Card Level Change?",
+    description: "This approves the replacement card level, plan and signed reference. Finance must confirm it with a different user before any contract, number or money moves.",
+    confirmText: "Approve Level Change",
+    tone: "success",
+    action: approve,
+    successTitle: "Card level change approved.",
+    errorTitle: "Could not approve the card level change",
+  };
+}
+
+/** Finance confirmation of a card level change; it creates the replacement contract and sale. */
+export function confirmTierChangeConfirm(confirm: () => Promise<unknown>): ConfirmRunInput {
+  return {
+    title: "Confirm This Card Level Change?",
+    description: "This creates the replacement contract and sale, moves the credited money, closes the old sale and issues the new VIP Number when ready. It cannot be undone from this screen.",
+    confirmText: "Confirm Level Change",
+    tone: "success",
+    action: confirm,
+    successTitle: "Card level change confirmed.",
+    errorTitle: "Could not confirm the card level change",
   };
 }

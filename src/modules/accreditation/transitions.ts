@@ -33,3 +33,29 @@ export function canTransitionAccreditationStatus(
 export function transitionRequiresReason(current: AccreditationAdminStatus, requested: AccreditationStatusRequest): boolean {
   return !(current === "pending" && requested === "active");
 }
+
+/**
+ * Rights lifecycle actions (owner decisions, 2026-12-08). These are separate
+ * from the Pending/Accredited/Cancelled status request above: suspension and
+ * ending are changes to an approved seller record, never a re-approval.
+ */
+export type AccreditationLifecycleAction = "suspend" | "lift_suspension" | "end";
+
+export function canRunAccreditationLifecycle(
+  current: AccreditationAdminStatus,
+  action: AccreditationLifecycleAction,
+): AccreditationTransitionCheck {
+  if (action === "suspend") {
+    return current === "active"
+      ? { ok: true }
+      : { ok: false, message: `Accreditation with status ${current} cannot be suspended.` };
+  }
+  if (action === "lift_suspension") {
+    return current === "suspended"
+      ? { ok: true }
+      : { ok: false, message: `Accreditation with status ${current} has no open suspension to lift.` };
+  }
+  return current === "active" || current === "suspended"
+    ? { ok: true }
+    : { ok: false, message: `Accreditation with status ${current} cannot be ended.` };
+}

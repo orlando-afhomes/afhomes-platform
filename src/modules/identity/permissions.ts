@@ -100,6 +100,8 @@ export type AdminOperation =
   /** Maintain the points-per-night table, holiday calendar, venues and cut-offs (Administrator, Super Administrator; doc 10 section 16). */
   | "redemption.configure"
   | "audit.read"
+  /** Super Administrator only: permanent delete while Testing mode is on (owner decisions, 2026-12-09). */
+  | "data.purge"
   | "sales.viewOwn"
   | "sales.viewTeam"
   | "customers.viewOwn"
@@ -108,6 +110,185 @@ export type AdminOperation =
   | "sales-network.manage"
   | "sales-network.transfer"
   | "sales-network.status";
+
+/** The four boxes of the approved role access model (owner decision, 2026-12-09). */
+export type ModuleAction = "view" | "create" | "edit" | "delete";
+export const MODULE_ACTIONS: readonly ModuleAction[] = ["view", "create", "edit", "delete"];
+
+/** A stored box grant, for example `crud:customers:edit`. */
+export type ModuleActionGrant = `crud:${AdminModuleId}:${ModuleAction}`;
+export const CRUD_GRANT_PREFIX = "crud:";
+
+export function crudGrant(moduleId: AdminModuleId, action: ModuleAction): ModuleActionGrant {
+  return `${CRUD_GRANT_PREFIX}${moduleId}:${action}` as ModuleActionGrant;
+}
+
+/** Reads a `crud:<module>:<action>` id, or null when it is not a valid box grant. */
+export function parseCrudGrant(grantId: string): { moduleId: AdminModuleId; action: ModuleAction } | null {
+  if (!grantId.startsWith(CRUD_GRANT_PREFIX)) return null;
+  const [moduleId, action, extra] = grantId.slice(CRUD_GRANT_PREFIX.length).split(":");
+  if (extra !== undefined || !ALL_MODULE_IDS.has(moduleId as AdminModuleId)) return null;
+  if (!MODULE_ACTIONS.includes(action as ModuleAction)) return null;
+  return { moduleId: moduleId as AdminModuleId, action: action as ModuleAction };
+}
+
+/**
+ * Modules whose Create, Edit and Delete boxes are never offered: audit history stays
+ * read-only for ordinary roles (doc 12 section 6). The Super Administrator's permanent
+ * delete is a separate operation (`data.purge`), not a box.
+ */
+export const READ_ONLY_MODULES: ReadonlySet<AdminModuleId> = new Set(["audit-logs"]);
+
+/** Record-scope flags stay as they are; they are not grid boxes (Phase 4 "Kept as they are"). */
+export const RECORD_SCOPE_OPERATIONS: ReadonlySet<AdminOperation> = new Set([
+  "sales.viewOwn",
+  "sales.viewTeam",
+  "commission.viewOwn",
+  "commission.viewTeam",
+  "customers.viewOwn",
+  "customers.viewDownline",
+]);
+
+/**
+ * The Create, Edit and Delete boxes each operation implies on day one. View is added
+ * by the caller. An operation not listed here is a named approval or a record-scope flag.
+ */
+const OPERATION_ACTION_GRANTS: Partial<Record<AdminOperation, readonly { module: AdminModuleId; actions: readonly Exclude<ModuleAction, "view">[] }[]>> = {
+  "organization.departments.manage": [{ module: "departments", actions: ["create", "edit", "delete"] }],
+  "organization.staff.manage": [{ module: "staff", actions: ["create", "edit", "delete"] }],
+  "organization.roles.manage": [{ module: "roles", actions: ["create", "edit", "delete"] }],
+  "vip-products.manage": [{ module: "vip-products", actions: ["create", "edit", "delete"] }],
+  "experiences.manage": [{ module: "experiences", actions: ["create", "edit", "delete"] }],
+  "commission.payout.prepare": [{ module: "commissions", actions: ["create"] }],
+  "commission.rates.manage": [{ module: "commissions", actions: ["edit"] }],
+  "commission.payout": [{ module: "commissions", actions: ["delete"] }],
+  "membership.activate": [{ module: "membership", actions: ["edit"] }],
+  "customers.manage": [{ module: "customers", actions: ["create", "edit"] }],
+  "customers.draft": [{ module: "customers", actions: ["create", "edit", "delete"] }],
+  "contracts.prepare": [{ module: "sales", actions: ["create", "edit", "delete"] }],
+  "payments.submit": [{ module: "finance", actions: ["create", "edit"] }],
+  "finance.refund": [{ module: "finance", actions: ["delete"] }],
+  "igp.enter": [{ module: "sales", actions: ["create", "edit"] }],
+  "stay-points.enter": [{ module: "stay-points", actions: ["create"] }],
+  "stay-points.refund": [{ module: "stay-points", actions: ["delete"] }],
+  "sales-network.create": [{ module: "sales-network", actions: ["create"] }, { module: "sales-network-members", actions: ["create"] }],
+  "sales-network.manage": [{ module: "sales-network", actions: ["edit"] }, { module: "sales-network-members", actions: ["edit"] }],
+  "sales-network.transfer": [{ module: "sales-network", actions: ["edit"] }, { module: "sales-network-members", actions: ["edit"] }],
+  "sales-network.status": [{ module: "sales-network", actions: ["delete"] }, { module: "sales-network-members", actions: ["delete"] }],
+};
+
+/**
+ * Ordinary CRUD operations whose endpoint already checks the matching module
+ * action. The grid's box is the real gate; the legacy operation stays in day-one
+ * defaults but must not be a second grant the role editor cannot tick. Approvals,
+ * the draft-vs-submit split, the Clerk's cross-module receipt/payout entry and the
+ * payout gate stay operation-only.
+ */
+const BOX_SATISFIED_OPERATIONS: ReadonlySet<AdminOperation> = new Set([
+  "organization.departments.manage",
+  "organization.staff.manage",
+  "organization.roles.manage",
+  "vip-products.manage",
+  "experiences.manage",
+  "commission.rates.manage",
+  "contracts.prepare",
+  "igp.enter",
+  "stay-points.enter",
+  "sales-network.create",
+  "sales-network.manage",
+  "sales-network.transfer",
+  "sales-network.status",
+]);
+
+/**
+ * Modules whose current server gate is the module itself, so today's access implies
+ * boxes beyond View. The map records the same defaults (section 4). Every other
+ * Create/Edit/Delete box comes from the operation mapping above.
+ */
+const MODULE_DEFAULT_ACTIONS: Partial<Record<AdminModuleId, readonly Exclude<ModuleAction, "view">[]>> = {
+  accounts: ["create", "edit", "delete"],
+  "accreditation-registrations": ["edit"],
+};
+
+/**
+ * Roles whose cross-module operations still have no page (role-action-map section 4.8,
+ * open question 1). Their day-one boxes come only from modules they already hold; the
+ * operation itself still authorizes the action, as before, until the owner decides.
+ */
+const NO_CROSS_MODULE_BOXES: ReadonlySet<DevRole> = new Set(["clerk", "gsd"]);
+
+/**
+ * The proposed rule-required approvals (role-action-map section 1.3). A save that would
+ * leave one with no active holder is refused unless the editor confirms the warning.
+ */
+export const RULE_REQUIRED_OPERATIONS: readonly AdminOperation[] = [
+  "contracts.approve",
+  "finance.verify",
+  "finance.refund",
+  "customers.approve",
+  "membership.activate",
+  "commission.approve",
+  "commission.payout",
+  "commission.clawback.collect",
+];
+
+/** Super Administrator-only permissions that no other role may be given. */
+export const SUPER_ADMIN_ONLY_OPERATIONS: ReadonlySet<AdminOperation> = new Set(["admin.protected", "data.purge"]);
+
+export type SpecialPermissionEntry = { operation: AdminOperation; label: string; description: string };
+export type SpecialPermissionGroup = { label: string; operations: ReadonlyArray<SpecialPermissionEntry> };
+
+export const SPECIAL_PERMISSION_GROUPS: ReadonlyArray<SpecialPermissionGroup> = [
+  {
+    label: "Contracts and sales",
+    operations: [
+      { operation: "contracts.approve", label: "Contract approvals", description: "Finalize contracts, approve sales, Non-Standard terms, corrections and month close." },
+      { operation: "finance.verify", label: "Verify receipts", description: "Verify, reject or return receipts and resolve unmatched receipts." },
+      { operation: "finance.refund", label: "Refunds and reversals", description: "Reverse or refund verified money and decide contract cancellations." },
+      { operation: "customers.approve", label: "Customer approvals", description: "Approve, send back, reject or correct customer registrations." },
+      { operation: "customers.import", label: "Customer import and export", description: "Bulk import and export of customer personal data." },
+      { operation: "customers.lookup", label: "Customer search", description: "Staff search of active VIP cards." },
+      { operation: "igp.manage", label: "IGP management", description: "Approve or cancel IGP sales, thresholds, grant rules and JAD accreditation." },
+      { operation: "vip-products.approve", label: "Product approval", description: "Approve and activate a Draft product, or change approved economic terms. Super Administrator only." },
+    ],
+  },
+  {
+    label: "Finance and commissions",
+    operations: [
+      { operation: "finance.reconcile", label: "Finance reconciliation shortcut", description: "Show the reconciliation shortcut on the Finance dashboard." },
+      { operation: "finance.reports.view", label: "Collections report", description: "View the Finance-only Payments Received report." },
+      { operation: "reconciliation.manage", label: "Monthly Check", description: "Compare source totals, sign off or explain differences and switch the month." },
+      { operation: "commission.approve", label: "Commission approval", description: "Approve, cancel, adjust or hold commissions, and save allowance reviews." },
+      { operation: "commission.payout", label: "Commission payouts", description: "Record, confirm, bulk and void commission payouts." },
+      { operation: "commission.payout.early", label: "Payout Early", description: "Pay an already-released commission outside the month-end list." },
+      { operation: "commission.clawback.collect", label: "Collect clawbacks", description: "Record recovery against a clawback." },
+      { operation: "commission.clawback.writeOff", label: "Write off clawbacks", description: "Close an unrecoverable clawback balance." },
+      { operation: "history-import.manage", label: "Receipt history import", description: "Create or reject historical receipt import batches." },
+      { operation: "history-import.signoff", label: "Receipt history sign-off", description: "Sign off an import batch once so its receipts count." },
+    ],
+  },
+  {
+    label: "Membership and stay points",
+    operations: [
+      { operation: "membership.activate", label: "Membership activation", description: "Activate memberships and record the Card Claim Date." },
+      { operation: "stay-points.approve", label: "Resort bill approval", description: "Approve a resort bill and release a due tranche." },
+      { operation: "stay-points.refund", label: "Resort bill refund", description: "Refund or void a resort bill; the original entry stays." },
+      { operation: "stay-points.waiver", label: "Compassionate waiver", description: "Waive a rule for a special case." },
+    ],
+  },
+  {
+    label: "Settings and audit",
+    operations: [
+      { operation: "settings.lists.manage", label: "Reference lists", description: "Maintain program categories, ID types, banks, outlets and other lists." },
+      { operation: "settings.security.manage", label: "Public Verify limit", description: "Change the public verification search limit. Super Administrator only." },
+      { operation: "audit.read", label: "Read audit history", description: "View the privacy-projected audit log." },
+      { operation: "redemption.book", label: "Redemption bookings", description: "Record, cancel or complete points bookings. Retired prototype; live use is not authorized." },
+      { operation: "redemption.configure", label: "Redemption setup", description: "Maintain the points table, holidays and venues. Retired prototype; live use is not authorized." },
+      { operation: "promos.manage", label: "Promo setup", description: "Create, edit and end Promo Points promos. Retired with the mock layer." },
+      { operation: "promo-points.use", label: "Promo Points use", description: "Record and void Promo Points use. Retired with the mock layer." },
+    ],
+  },
+];
 
 const BASE_MODULES: readonly AdminModuleId[] = ["dashboard"];
 
@@ -138,7 +319,7 @@ const ROLE_MODULE_GRANTS: Record<DevRole, readonly AdminModuleId[]> = {
 };
 
 /** Every assignable system role, in display order. The prototype GSD counter role is dev-only. */
-export const SYSTEM_ROLES = (Object.keys(ROLE_MODULE_GRANTS) as DevRole[]).filter((role) => role !== "gsd");
+export const SYSTEM_ROLES: readonly DevRole[] = (Object.keys(ROLE_MODULE_GRANTS) as DevRole[]).filter((role) => role !== "gsd");
 
 /** Module grants of a system role (static mock baseline). */
 export function getRoleModuleGrants(role: DevRole): readonly AdminModuleId[] {
@@ -201,6 +382,31 @@ export const DELEGABLE_OPERATIONS = [
 
 export function getDelegableOperations(grantIds: readonly string[]): AdminOperation[] {
   return DELEGABLE_OPERATIONS.filter((entry) => grantIds.includes(entry.id)).map((entry) => entry.operation);
+}
+
+/**
+ * Normalized department-role grants: a plain delegable module id means its View box,
+ * `crud:<module>:<action>` needs a delegable module, and `op:` entries pass through
+ * the same operation list the role-edit guard checks.
+ */
+export function getDelegableAccessGrants(grantIds: readonly string[]): string[] {
+  const grants = new Set<string>();
+  for (const grantId of grantIds) {
+    if (grantId.startsWith("op:")) {
+      const operation = grantId.slice(3) as AdminOperation;
+      if (DELEGABLE_OPERATIONS.some((entry) => entry.operation === operation)) grants.add(grantId);
+      continue;
+    }
+    const crud = parseCrudGrant(grantId);
+    if (crud) {
+      if (!DELEGABLE_MODULES.includes(crud.moduleId)) continue;
+      if (READ_ONLY_MODULES.has(crud.moduleId) && crud.action !== "view") continue;
+      grants.add(grantId);
+      continue;
+    }
+    if (DELEGABLE_MODULES.includes(grantId as AdminModuleId)) grants.add(crudGrant(grantId as AdminModuleId, "view"));
+  }
+  return [...grants];
 }
 
 /**
@@ -324,6 +530,7 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
     "redemption.book",
     "redemption.configure",
     "audit.read",
+    "data.purge",
   ],
   admin: [
     "organization.departments.manage",
@@ -403,6 +610,11 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
   ost: ["sales.viewOwn", "customers.viewOwn", "customers.draft", "commission.viewOwn"],
 };
 
+/** Every operation in the system. The locked Super Administrator holds all of them. */
+export const ALL_OPERATIONS: ReadonlySet<AdminOperation> = new Set(
+  Object.values(ROLE_OPERATION_GRANTS).flat(),
+);
+
 export function getEffectiveRoles(identity: DevIdentity) {
   return activeRoles(identity);
 }
@@ -410,45 +622,155 @@ export function getEffectiveRoles(identity: DevIdentity) {
 /**
  * Owner rule (2026-11-10): a Super Administrator has full control with no
  * blockers. Whenever super_admin is among the identity's active roles, the
- * identity holds the union of every role's grants, so it can do everything
- * any other role can do (including all Finance work). Separation-of-duties
- * rules enforced inside the repositories (own-submission verification ban,
- * requester-cannot-decide, self-modification and last-Super-Admin
- * protections) are unaffected: they restrict actions, not access.
+ * identity holds every real module and operation. Separation-of-duties rules
+ * enforced inside the repositories (own-submission verification ban,
+ * requester-cannot-decide, self-modification and last-Super-Admin protections)
+ * are unaffected: they restrict actions, not access.
  */
-function grantsSourceRoles(roles: readonly DevRole[]): readonly DevRole[] {
-  return roles.includes("super_admin") ? SYSTEM_ROLES : roles;
+function isSuperAdminIdentity(identity: DevIdentity): boolean {
+  return identity.status === "active" && getEffectiveRoles(identity).includes("super_admin");
+}
+
+/** Built-in roles that contribute to a non-super identity. */
+function sourceRoles(identity: DevIdentity): readonly DevRole[] {
+  return getEffectiveRoles(identity);
+}
+
+function actionMappings(operation: AdminOperation): readonly { module: AdminModuleId; actions: readonly ModuleAction[] }[] {
+  const mapped = OPERATION_ACTION_GRANTS[operation];
+  return mapped ? mapped.map((entry) => ({ module: entry.module, actions: ["view", ...entry.actions] })) : [];
+}
+
+/**
+ * Day-one boxes for a built-in role: today's module grants become View, and every
+ * operation grant becomes an `op:` entry plus the Create, Edit or Delete boxes it
+ * performs. View is implied by every action box.
+ */
+export function getDefaultRoleGrantIds(role: DevRole): readonly string[] {
+  const grants = new Set<string>();
+  for (const moduleId of ROLE_MODULE_GRANTS[role] ?? []) {
+    grants.add(crudGrant(moduleId, "view"));
+    for (const action of MODULE_DEFAULT_ACTIONS[moduleId] ?? []) grants.add(crudGrant(moduleId, action));
+  }
+  for (const operation of ROLE_OPERATION_GRANTS[role] ?? []) {
+    grants.add(`op:${operation}`);
+    for (const mapping of actionMappings(operation)) {
+      if (NO_CROSS_MODULE_BOXES.has(role) && !(ROLE_MODULE_GRANTS[role] ?? []).includes(mapping.module)) continue;
+      for (const action of mapping.actions) grants.add(crudGrant(mapping.module, action));
+    }
+  }
+  return [...grants];
+}
+
+/** Record-scope operations always come from code; editing a role never drops them. */
+function addRecordScopeGrants(role: DevRole, grants: Set<string>): void {
+  for (const operation of ROLE_OPERATION_GRANTS[role] ?? []) {
+    if (RECORD_SCOPE_OPERATIONS.has(operation)) grants.add(`op:${operation}`);
+  }
+}
+
+/** Reads only valid stored grants; an old plain module id is read as its View box. */
+export function normalizeAccessGrants(grantIds: readonly string[]): string[] {
+  const grants = new Set<string>();
+  for (const grantId of grantIds) {
+    if (grantId.startsWith("op:")) {
+      const operation = grantId.slice(3) as AdminOperation;
+      if (ALL_OPERATIONS.has(operation)) grants.add(grantId);
+      continue;
+    }
+    const crud = parseCrudGrant(grantId);
+    if (crud) {
+      if (READ_ONLY_MODULES.has(crud.moduleId) && crud.action !== "view") continue;
+      grants.add(grantId);
+      continue;
+    }
+    if (ALL_MODULE_IDS.has(grantId as AdminModuleId)) grants.add(crudGrant(grantId as AdminModuleId, "view"));
+  }
+  return [...grants];
+}
+
+/** The effective grants of one built-in role: its saved grid, or the day-one default. */
+export function getRoleGrantIds(identity: DevIdentity, role: DevRole): readonly string[] {
+  const saved = identity.roleAccess?.[role];
+  const grants = new Set<string>(normalizeAccessGrants(saved ?? getDefaultRoleGrantIds(role)));
+  addRecordScopeGrants(role, grants);
+  // The locked Super Administrator permissions are never conferred by another role,
+  // even if a stored row were edited outside the app.
+  if (role !== "super_admin") {
+    for (const grantId of [...grants]) {
+      if (grantId.startsWith("op:") && SUPER_ADMIN_ONLY_OPERATIONS.has(grantId.slice(3) as AdminOperation)) grants.delete(grantId);
+    }
+  }
+  return [...grants];
+}
+
+/** Every effective grant id of the identity (boxes and operations), after record scope is restored. */
+export function getGrantedGrantIds(identity: DevIdentity): Set<string> {
+  if (identity.status !== "active") return new Set();
+  if (isSuperAdminIdentity(identity)) {
+    const grants = new Set<string>();
+    for (const moduleId of DELEGABLE_MODULES) {
+      for (const action of MODULE_ACTIONS) grants.add(crudGrant(moduleId, action));
+    }
+    for (const operation of ALL_OPERATIONS) grants.add(`op:${operation}`);
+    return grants;
+  }
+  const grants = new Set<string>();
+  for (const role of sourceRoles(identity)) {
+    for (const grantId of getRoleGrantIds(identity, role)) grants.add(grantId);
+  }
+  // Department roles carry the same crud: and op: grants, while staff, role and department are active.
+  for (const grantId of getDelegableAccessGrants(identity.departmentRoleModuleIds ?? [])) grants.add(grantId);
+  return grants;
 }
 
 export function getGrantedModuleIds(identity: DevIdentity): Set<AdminModuleId> {
   if (identity.status !== "active") return new Set();
-
+  if (isSuperAdminIdentity(identity)) return new Set(DELEGABLE_MODULES);
   const granted = new Set<AdminModuleId>();
-  for (const role of grantsSourceRoles(getEffectiveRoles(identity))) {
-    for (const moduleId of ROLE_MODULE_GRANTS[role] ?? []) {
-      granted.add(moduleId);
-    }
+  for (const grantId of getGrantedGrantIds(identity)) {
+    const crud = parseCrudGrant(grantId);
+    if (crud) granted.add(crud.moduleId);
   }
-  // A department role opens its page; sensitive operations still need a system-role grant.
-  for (const moduleId of getDelegableGrants(identity.departmentRoleModuleIds ?? [])) granted.add(moduleId);
   return granted;
 }
 
+/** View box. Kept as the module check so existing callers read the new model. */
 export function isModuleGranted(identity: DevIdentity, moduleId: AdminModuleId) {
-  return getGrantedModuleIds(identity).has(moduleId);
+  return hasModuleAction(identity, moduleId, "view");
+}
+
+/** Any Create, Edit or Delete box implies View; the Super Administrator passes every check. */
+export function hasModuleAction(identity: DevIdentity, moduleId: AdminModuleId, action: ModuleAction): boolean {
+  if (identity.status !== "active") return false;
+  if (READ_ONLY_MODULES.has(moduleId) && action !== "view") return false;
+  if (isSuperAdminIdentity(identity)) return DELEGABLE_MODULES.includes(moduleId);
+  const grants = getGrantedGrantIds(identity);
+  if (grants.has(crudGrant(moduleId, action))) return true;
+  if (action === "view") {
+    return MODULE_ACTIONS.some((candidate) => candidate !== "view" && grants.has(crudGrant(moduleId, candidate)));
+  }
+  return false;
 }
 
 export function getGrantedOperations(identity: DevIdentity): Set<AdminOperation> {
   if (identity.status !== "active") return new Set();
-
+  if (isSuperAdminIdentity(identity)) return new Set(ALL_OPERATIONS);
+  const grants = getGrantedGrantIds(identity);
   const granted = new Set<AdminOperation>();
-  for (const role of grantsSourceRoles(getEffectiveRoles(identity))) {
-    for (const operation of ROLE_OPERATION_GRANTS[role] ?? []) {
+  for (const grantId of grants) {
+    if (grantId.startsWith("op:")) granted.add(grantId.slice(3) as AdminOperation);
+  }
+  // An ordinary CRUD operation is satisfied by its module action box. The endpoint's
+  // own requireModuleAction still decides the exact action; approvals and the
+  // intentionally operation-only paths above are not derived.
+  for (const operation of BOX_SATISFIED_OPERATIONS) {
+    if (granted.has(operation)) continue;
+    const mappings = OPERATION_ACTION_GRANTS[operation] ?? [];
+    if (mappings.some((mapping) => mapping.actions.some((action) => grants.has(crudGrant(mapping.module, action))))) {
       granted.add(operation);
     }
   }
-  // Operations a Super Administrator handed to the employee's department role, one by one.
-  for (const operation of getDelegableOperations(identity.departmentRoleModuleIds ?? [])) granted.add(operation);
   return granted;
 }
 

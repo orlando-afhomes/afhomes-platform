@@ -578,3 +578,28 @@ Archive and retention rules for people and their records are internal company ru
 1. **Who may delete.** An Administrator or Super Administrator may delete a staff member, an account or a seller at any time. Delete is a confirmed action.
 2. **What deletion does.** The person is removed from every list and picker, their sign-in is ended and their email can be used again. Past sales, contracts, commissions, points, approvals and audit events keep the person's name and are never erased. The audit events of the deletion itself are recorded (`STAFF_DELETED`, `ACCOUNT_DELETED`, `MEMBER_DELETED`).
 3. **Guards.** Nobody deletes their own account or record, only a Super Administrator deletes a Super Administrator, and the last active Super Administrator cannot be deleted. Audit events themselves stay append-only (section 71).
+
+## Owner decision amendment (2026-12-08, accreditation rights suspension and ending)
+
+Record these accreditation events with the actor, date, previous and new status, effective date, reason, and the affected seller:
+
+1. Rights suspension recorded (`ACCREDITATION_SUSPENDED`): start date and reason.
+2. Rights suspension lifted (`ACCREDITATION_SUSPENSION_LIFTED`): lift date and reason.
+3. Resignation or termination recorded (`ACCREDITATION_ENDED`): kind, end date and reason.
+4. Returning leaver re-accredited (`MEMBER_REACCREDITED`): old and new member ids, old and new AA numbers.
+5. Sales Network member status change (`MEMBER_STATUS_CHANGED`) keeps its existing event; when it also changes the linked sign-in account, record the account event (`ACCOUNT_STATUS_CHANGED`) with the cause.
+
+The suspension or end reason is visible only to the Administrator or Super Administrator in the member history; the audit event keeps it for authorized audit readers.
+
+## Owner decision amendment (2026-12-09, Super Administrator permanent delete)
+
+This amendment supersedes the append-only rule in section 6 and the database trigger for the Super Administrator's permanent delete only, while Testing mode is on.
+
+1. **Who and when.** Only the Super Administrator may permanently delete records, and only while the Testing mode switch in Settings is on. The permission can never be given to another role. Testing mode is off by default and is switched by the Super Administrator only; every switch is audited.
+2. **What may be deleted.** A customer with its full linked history (contracts, sales, receipts and adjustments, commissions and clawbacks, membership, card, Stay Points, uploaded files), audit entries by filter, a single receipt or sale, a sales network member, and staff with their accounts.
+3. **Delete note.** Every permanent delete writes one new append-only `PurgeRecord`: who deleted, when, record type, record ids, rows removed per table, filter used, reason, and any file or login failures. It holds no personal data and is never updated or deleted.
+4. **Audit entries about a deleted record are deleted with it.** The rest of the audit log stays append-only for every other role and action.
+5. **VIP and AA numbers stay used forever.** `IssuedNumberReservation` rows are never deleted. A deleted VIP Number is never reissued.
+6. **Closed months.** A delete touching a closed month or a paid payout list is allowed and the month is flagged "changed after close" for Finance.
+7. **Safety.** A preview lists every linked row and file before the delete; the Super Administrator types the record name (or `DELETE` for audit filters) to confirm.
+8. **Retention.** Tax and privacy retention duties stay with the company. Legal and the Data Protection Officer should review this override and the Privacy Policy wording.

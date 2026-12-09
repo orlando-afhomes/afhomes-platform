@@ -21,15 +21,25 @@ export function approvalErrors(
   customer: Pick<Customer, "ownerMemberId" | "referrerMemberId" | "recommenderMemberId" | "referralReference">,
   accreditations: readonly AccreditationRecord[],
   onDate: string,
-): Partial<Record<"ownerMemberId" | "referralReference", string>> {
-  const errors: Partial<Record<"ownerMemberId" | "referralReference", string>> = {};
+  members: readonly { id: string; status: string }[] = [],
+): Partial<Record<"ownerMemberId" | "referrerMemberId" | "referralReference", string>> {
+  const errors: Partial<Record<"ownerMemberId" | "referrerMemberId" | "referralReference", string>> = {};
   if (!customer.ownerMemberId) {
     errors.ownerMemberId = "Choose the closing seller before approval.";
     return errors;
   }
-  const { blocked } = evaluateSaleParties([{ role: "seller", memberId: customer.ownerMemberId }], accreditations, onDate);
-  if (blocked.length > 0) errors.ownerMemberId = salePartyBlockMessage(blocked[0]);
   const referrer = customer.referrerMemberId || customer.recommenderMemberId;
+  const parties = [
+    { role: "seller" as const, memberId: customer.ownerMemberId, memberStatus: members.find((member) => member.id === customer.ownerMemberId)?.status },
+    ...(referrer && referrer !== customer.ownerMemberId
+      ? [{ role: "referrer" as const, memberId: referrer, memberStatus: members.find((member) => member.id === referrer)?.status }]
+      : []),
+  ];
+  const { blocked } = evaluateSaleParties(parties, accreditations, onDate);
+  const sellerBlock = blocked.find((block) => block.role === "seller");
+  if (sellerBlock) errors.ownerMemberId = salePartyBlockMessage(sellerBlock);
+  const referrerBlock = blocked.find((block) => block.role === "referrer");
+  if (referrerBlock) errors.referrerMemberId = salePartyBlockMessage(referrerBlock);
   if (referrer && referrer === customer.ownerMemberId && !customer.referralReference?.trim()) {
     errors.referralReference = "Record the existing dated referral when the closing seller is also the referrer.";
   }

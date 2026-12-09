@@ -51,6 +51,20 @@ describe("role-aware permissions", () => {
     expect(hasOperationPermission(identity, "organization.roles.manage")).toBe(false);
   });
 
+  it("lets an ordinary action box satisfy its legacy operation without opening special paths", () => {
+    const clerk = getDevIdentity("dev-clerk");
+    const staffCreate = { ...clerk, roleAccess: { clerk: ["crud:dashboard:view", "crud:staff:view", "crud:staff:create"] } };
+    expect(hasOperationPermission(staffCreate, "organization.staff.manage")).toBe(true);
+    const experiencesCreate = { ...clerk, roleAccess: { clerk: ["crud:dashboard:view", "crud:experiences:view", "crud:experiences:create"] } };
+    expect(hasOperationPermission(experiencesCreate, "experiences.manage")).toBe(true);
+    const seller = getDevIdentity("dev-ost-a1");
+    expect(hasOperationPermission(seller, "customers.manage")).toBe(false);
+    const payoutDelete = { ...clerk, roleAccess: { clerk: ["crud:dashboard:view", "crud:commissions:view", "crud:commissions:delete"] } };
+    expect(hasOperationPermission(payoutDelete, "commission.payout")).toBe(false);
+    const ratesEdit = { ...clerk, roleAccess: { clerk: ["crud:dashboard:view", "crud:commissions:view", "crud:commissions:edit"] } };
+    expect(hasOperationPermission(ratesEdit, "commission.rates.manage")).toBe(true);
+  });
+
   it("limits finance to finance module and operations", () => {
     const identity = getDevIdentity("dev-finance");
     const granted = getGrantedModuleIds(identity);
@@ -95,7 +109,9 @@ describe("role-aware permissions", () => {
     expect(isModuleGranted(identity, "roles")).toBe(true);
     expect(isModuleGranted(identity, "accounts")).toBe(true);
     expect(isModuleGranted(identity, "vip-products")).toBe(true);
-    expect(isModuleGranted(identity, "finance")).toBe(false);
+    // Day-one CRUD defaults follow the approved role action map: the Administrator's
+    // receipt and refund operations tick Finance boxes, so Finance View is implied.
+    expect(isModuleGranted(identity, "finance")).toBe(true);
     expect(isModuleGranted(identity, "organization")).toBe(false);
     expect(hasOperationPermission(identity, "vip-products.manage")).toBe(true);
     expect(hasOperationPermission(identity, "finance.verify")).toBe(true);

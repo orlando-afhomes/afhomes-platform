@@ -3,15 +3,17 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CustomerPageQuery } from "@/data/contracts/customer-repository";
 import type { AdminModuleId } from "@/modules/identity/permissions";
+import type { DevRole } from "@/modules/identity/types";
 import type { CustomerDraftInput } from "@/modules/customers/types";
+import type { PurgeFilter, PurgeType } from "@/modules/data-cleanup/types";
 import type { DepartmentRole, Designation, StaffMember } from "@/modules/organization/types";
 import type { CreateAccreditedSellerInput, CreateSalesNetworkMemberInput, UpdateSalesNetworkMemberInput } from "@/modules/sales-network/types";
 import { sellerEntryMayChangeOwnAccess } from "@/modules/sales-network/accredited-seller";
-import type { AccreditationStatusRequest } from "@/data/contracts/accreditation-repository";
+import type { AccreditationStatusRequest, EndAccreditationInput, LiftSuspensionInput, SuspendAccreditationInput } from "@/data/contracts/accreditation-repository";
 import type { AccreditationAdminStatus, RegistrationApplicant, RegistrationCompletion } from "@/modules/accreditation/types";
 import type { SubmitRegistrationRequest } from "@/data/contracts/registration-repository";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
-import { useAccessSnapshot } from "@/data/access-snapshot";
+import { ACCESS_QUERY_KEY, useAccessSnapshot } from "@/data/access-snapshot";
 import { createHttpRepositories } from "@/data/http/repositories";
 import { queryKeys } from "@/data/query-keys";
 import type { AuditQuery } from "@/modules/audit/types";
@@ -25,6 +27,63 @@ const repositories = createHttpRepositories();
 
 export function useRepositories() {
   return repositories;
+}
+
+export function usePurgeSettings(enabled = true) {
+  const repositories = useRepositories();
+  const { identity } = useDevIdentity();
+  return useQuery({
+    queryKey: ["data-cleanup-settings", identity.id],
+    queryFn: () => repositories.dataCleanup.getSettings(),
+    enabled,
+  });
+}
+
+export function usePurgeRecords() {
+  const repositories = useRepositories();
+  const { identity } = useDevIdentity();
+  return useQuery({
+    queryKey: ["data-cleanup-records", identity.id],
+    queryFn: () => repositories.dataCleanup.listRecords(),
+  });
+}
+
+export function useSetTestingMode() {
+  const repositories = useRepositories();
+  const queryClient = useQueryClient();
+  const { identity } = useDevIdentity();
+  return useMutation({
+    meta: { affectsAccess: true },
+    mutationFn: (testingMode: boolean) => repositories.dataCleanup.setTestingMode(testingMode),
+    onSuccess: () => {
+      invalidateAudit(queryClient);
+      queryClient.invalidateQueries({ queryKey: ["data-cleanup-settings", identity.id] });
+    },
+  });
+}
+
+export function usePurgePreview() {
+  const repositories = useRepositories();
+  return useMutation({
+    mutationFn: (input: { type: PurgeType; customerId?: string; paymentId?: string; saleId?: string; memberId?: string; staffId?: string; ids?: string[]; filter?: PurgeFilter }) =>
+      repositories.dataCleanup.preview(input),
+  });
+}
+
+export function useRunPurge() {
+  const repositories = useRepositories();
+  const queryClient = useQueryClient();
+  const { identity } = useDevIdentity();
+  return useMutation({
+    meta: { affectsAccess: true },
+    mutationFn: (input: { type: PurgeType; customerId?: string; paymentId?: string; saleId?: string; memberId?: string; staffId?: string; ids?: string[]; filter?: PurgeFilter; confirmation: string; reason: string }) =>
+      repositories.dataCleanup.purge(input),
+    onSuccess: () => {
+      invalidateAudit(queryClient);
+      queryClient.invalidateQueries({ queryKey: ["data-cleanup-records", identity.id] });
+      queryClient.invalidateQueries();
+    },
+  });
 }
 
 export function useMembers() {
@@ -277,7 +336,7 @@ export function useCreateDepartmentRole() {
     mutationFn: (input: {
       name: string;
       departmentId: string;
-      moduleIds: AdminModuleId[];
+      moduleIds: string[];
       status?: DepartmentRole["status"];
     }) => repositories.roles.create(input),
     onSuccess: () => invalidateOrganization(queryClient, identity.id),
@@ -294,7 +353,7 @@ export function useUpdateDepartmentRole() {
       id: string;
       name?: string;
       departmentId?: string;
-      moduleIds?: AdminModuleId[];
+      moduleIds?: string[];
       status?: DepartmentRole["status"];
     }) => repositories.roles.update(id, body),
     onSuccess: () => invalidateOrganization(queryClient, identity.id),
@@ -309,6 +368,29 @@ export function useDeleteDepartmentRole() {
     meta: { affectsAccess: true },
     mutationFn: (id: string) => repositories.roles.delete(id),
     onSuccess: () => invalidateOrganization(queryClient, identity.id),
+  });
+}
+
+export function useBuiltInRoleAccess() {
+  const repositories = useRepositories();
+  const { identity } = useDevIdentity();
+  return useQuery({
+    queryKey: ["built-in-role-access", identity.id],
+    queryFn: ({ signal }) => repositories.roleAccess.list({ signal }),
+  });
+}
+
+export function useSaveBuiltInRoleAccess() {
+  const repositories = useRepositories();
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { affectsAccess: true },
+    mutationFn: ({ role, ...input }: { role: DevRole; grants: string[]; version: number; confirmNoHolder?: boolean }) =>
+      repositories.roleAccess.save(role, input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["built-in-role-access"] });
+      void queryClient.invalidateQueries({ queryKey: ACCESS_QUERY_KEY });
+    },
   });
 }
 
@@ -713,6 +795,39 @@ export function useUpdateAccreditationStatus() {
       queryClient.invalidateQueries({ queryKey: ["sales-network-eligible-parents"] });
     },
   });
+}
+
+function useAccreditationLifecycleMutation<TInput>(
+  mutationFn: (recordId: string, input: TInput) => Promise<unknown>,
+) {
+  const queryClient = useQueryClient();
+  const { identity } = useDevIdentity();
+  return useMutation({
+    meta: { affectsAccess: true },
+    mutationFn: (input: { recordId: string; data: TInput }) => mutationFn(input.recordId, input.data),
+    onSuccess: () => {
+      invalidateAudit(queryClient);
+      queryClient.invalidateQueries({ queryKey: ["accreditations", identity.id] });
+      queryClient.invalidateQueries({ queryKey: ["member-accreditations"] });
+      queryClient.invalidateQueries({ queryKey: ["accreditation-record"] });
+      queryClient.invalidateQueries({ queryKey: ["sales-network-eligible-parents"] });
+    },
+  });
+}
+
+export function useSuspendAccreditation() {
+  const repositories = useRepositories();
+  return useAccreditationLifecycleMutation<SuspendAccreditationInput>((recordId, input) => repositories.accreditations.suspend(recordId, input));
+}
+
+export function useLiftSuspension() {
+  const repositories = useRepositories();
+  return useAccreditationLifecycleMutation<LiftSuspensionInput>((recordId, input) => repositories.accreditations.liftSuspension(recordId, input));
+}
+
+export function useEndAccreditation() {
+  const repositories = useRepositories();
+  return useAccreditationLifecycleMutation<EndAccreditationInput>((recordId, input) => repositories.accreditations.end(recordId, input));
 }
 
 export function useIssuePendingAccreditation() {

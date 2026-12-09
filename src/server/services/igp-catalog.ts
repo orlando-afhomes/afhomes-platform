@@ -3,7 +3,7 @@ import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import type { IgpCatalogStatus } from "@/modules/igp/types";
 import { cleanCatalogText, IGP_LOCATION_MAX, IGP_OWNER_MAX, IGP_PROJECT_NAME_MAX, IGP_UNIT_MAX } from "@/modules/igp/rules";
 import type { Actor } from "@/server/auth/actor";
-import { requireOperation } from "@/server/auth/authorize";
+import { requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import { listAll } from "@/server/db";
 import { conflict, invalid, newId, notFound, transact } from "@/server/services/common";
 
@@ -47,6 +47,7 @@ function assertStatus(status: IgpCatalogStatus): void {
 
 export async function createIgpProject(actor: Actor, input: { name: string; location?: string }) {
   requireOperation(actor, "igp.manage");
+  requireModuleAction(actor, "sales", "create");
   const projects = await projectRows();
   const name = clean(input.name, "project name", IGP_PROJECT_NAME_MAX);
   if (projects.some((project) => project.name.toLowerCase() === name.toLowerCase())) throw conflict("project_exists", "A project with this name already exists.");
@@ -63,6 +64,7 @@ export async function createIgpProject(actor: Actor, input: { name: string; loca
 
 export async function updateIgpProject(actor: Actor, id: string, input: { name?: string; location?: string; status?: IgpCatalogStatus }) {
   requireOperation(actor, "igp.manage");
+  requireModuleAction(actor, "sales", input.status === "inactive" ? "delete" : "edit");
   const project = (await projectRows()).find((item) => item.id === id);
   if (!project) throw notFound("Project");
   if (input.status !== undefined) assertStatus(input.status);
@@ -87,23 +89,20 @@ export async function updateIgpProject(actor: Actor, id: string, input: { name?:
   return { id, name, location, status: status as IgpCatalogStatus, inUse: used.has(id), unitCount: units.filter((unit) => unit.project?.id === id).length };
 }
 
+/** Phase 4 Delete box: deactivate the project and its units, never erase a catalog row used by past sales. */
 export async function deleteIgpProject(actor: Actor, id: string): Promise<void> {
   requireOperation(actor, "igp.manage");
+  requireModuleAction(actor, "sales", "delete");
   const project = (await projectRows()).find((item) => item.id === id);
   if (!project) throw notFound("Project");
-  if ((await usedProjectIds()).has(id)) throw conflict("project_in_use", `"${project.name}" is used by existing sales. Deactivate it instead.`);
   const units = (await unitRows()).filter((unit) => unit.project?.id === id);
-  const unitAudits = units.map((unit) => ({ action: BUSINESS_AUDIT_ACTIONS.IGP_UNIT_DELETED, entityType: "igp-unit", entityId: unit.id, details: { module: "sales", previousValue: unit.unitOrLot, displayReference: unit.unitOrLot } }));
-  await transact(actor, {
-    variableDefinitions: ["$id: UUID!", ...units.map((_, index) => `$u${index}: UUID!`)].join(", "),
-    fields: [...units.map((_, index) => `unit${index}: igpUnit_delete(id: $u${index})`), "project: igpProject_delete(id: $id)"].join("\n"),
-    variables: { id, ...Object.fromEntries(units.map((unit, index) => [`u${index}`, unit.id])) },
-    audit: [...unitAudits, { action: BUSINESS_AUDIT_ACTIONS.IGP_PROJECT_DELETED, entityType: "igp-project", entityId: id, details: { module: "sales", previousValue: project.name, displayReference: project.name, relatedRecordIds: units.map((unit) => unit.id) } }],
-  });
+  await updateIgpProject(actor, id, { status: "inactive" });
+  for (const unit of units) await updateIgpUnit(actor, unit.id, { status: "inactive" });
 }
 
 export async function createIgpUnit(actor: Actor, input: { projectId: string; unitOrLot: string; propertyOwner: string }) {
   requireOperation(actor, "igp.manage");
+  requireModuleAction(actor, "sales", "create");
   const project = (await projectRows()).find((item) => item.id === input.projectId);
   if (!project) throw invalid("Choose a project.");
   const unitOrLot = clean(input.unitOrLot, "unit or lot", IGP_UNIT_MAX);
@@ -122,6 +121,7 @@ export async function createIgpUnit(actor: Actor, input: { projectId: string; un
 
 export async function updateIgpUnit(actor: Actor, id: string, input: { unitOrLot?: string; propertyOwner?: string; status?: IgpCatalogStatus }) {
   requireOperation(actor, "igp.manage");
+  requireModuleAction(actor, "sales", input.status === "inactive" ? "delete" : "edit");
   const unit = (await unitRows()).find((item) => item.id === id);
   if (!unit) throw notFound("Unit or lot");
   if (input.status !== undefined) assertStatus(input.status);
@@ -145,15 +145,9 @@ export async function updateIgpUnit(actor: Actor, id: string, input: { unitOrLot
   return { id, projectId: unit.project?.id ?? "", unitOrLot, propertyOwner, status: status as IgpCatalogStatus, inUse: (await usedUnitIds()).has(id) };
 }
 
+/** Phase 4 Delete box: deactivate, never erase. */
 export async function deleteIgpUnit(actor: Actor, id: string): Promise<void> {
   requireOperation(actor, "igp.manage");
-  const unit = (await unitRows()).find((item) => item.id === id);
-  if (!unit) throw notFound("Unit or lot");
-  if ((await usedUnitIds()).has(id)) throw conflict("unit_in_use", `"${unit.unitOrLot}" is used by existing sales. Deactivate it instead.`);
-  await transact(actor, {
-    variableDefinitions: "$id: UUID!",
-    fields: "unit: igpUnit_delete(id: $id)",
-    variables: { id },
-    audit: [{ action: BUSINESS_AUDIT_ACTIONS.IGP_UNIT_DELETED, entityType: "igp-unit", entityId: id, details: { module: "sales", previousValue: unit.unitOrLot, displayReference: unit.unitOrLot } }],
-  });
+  requireModuleAction(actor, "sales", "delete");
+  await updateIgpUnit(actor, id, { status: "inactive" });
 }

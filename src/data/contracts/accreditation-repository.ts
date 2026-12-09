@@ -53,6 +53,32 @@ export type CorrectAccreditationDateInput = {
   reason: string;
 };
 
+export type SuspendAccreditationInput = {
+  /** Date-only first day the rights suspension blocks new sales and sponsoring. */
+  startDate: string;
+  /** Required reason. */
+  reason: string;
+  /** The status shown when the view loaded; a mismatch means a stale form. */
+  expectedPrevious?: AccreditationAdminStatus;
+};
+
+export type LiftSuspensionInput = {
+  /** Date-only first day the seller can sell again; today or earlier. */
+  liftDate: string;
+  /** Required reason. */
+  reason: string;
+  expectedPrevious?: AccreditationAdminStatus;
+};
+
+export type EndAccreditationInput = {
+  kind: "resigned" | "terminated";
+  /** Date-only last day of the seller; sales after it are blocked. */
+  endDate: string;
+  /** Required reason. */
+  reason: string;
+  expectedPrevious?: AccreditationAdminStatus;
+};
+
 export interface AccreditationRepository {
   /**
    * Public verification by exact official AA number only (current or superseded). Returns null with
@@ -91,6 +117,12 @@ export interface AccreditationRepository {
    * recomputed; after a renewal only the original date and its history change.
    */
   correctDate(recordId: string, input: CorrectAccreditationDateInput, options?: MockAsyncOptions): Promise<AccreditationRecord>;
+  /** Record a rights suspension with its start date and reason (Administrator or Super Administrator). */
+  suspend(recordId: string, input: SuspendAccreditationInput, options?: MockAsyncOptions): Promise<AccreditationRecord>;
+  /** Lift the open rights suspension; the lift date is today or earlier. */
+  liftSuspension(recordId: string, input: LiftSuspensionInput, options?: MockAsyncOptions): Promise<AccreditationRecord>;
+  /** Record a resignation or termination with its end date and reason. */
+  end(recordId: string, input: EndAccreditationInput, options?: MockAsyncOptions): Promise<AccreditationRecord>;
   /** Resolve a quoted AA number (current or superseded) to the visible seller it belongs to. */
   resolveAaNumber(aaNumber: string, options?: MockAsyncOptions): Promise<AaNumberResolution | null>;
 }

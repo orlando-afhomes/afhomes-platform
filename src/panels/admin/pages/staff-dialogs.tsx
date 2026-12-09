@@ -84,6 +84,7 @@ import {
   useUploadStaffAvatar,
 } from "@/data/queries";
 import { useReferenceOptions } from "@/data/settings-queries";
+import { PurgeRecordButton } from "../components/purge-record-button";
 
 function initials(name: string) {
   return name
@@ -978,6 +979,7 @@ function StaffProfileDialog({
                 <Button type="button" className={`${BUTTON_CLASS} tw:min-w-0 tw:flex-1 tw:px-2 tw:sm:flex-none tw:sm:px-4`} onClick={() => onEdit(profileStaff)}>
                   Edit
                 </Button>
+                <PurgeRecordButton type="staff" recordId={profileStaff.id} onDone={onClose} />
               </div>
             </DialogFooter>
           </div>

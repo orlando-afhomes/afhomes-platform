@@ -1,7 +1,7 @@
 import "server-only";
 import { ApiError } from "@/server/api/errors";
 import type { Actor } from "@/server/auth/actor";
-import { requireOperation } from "@/server/auth/authorize";
+import { requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import { dbRead, listAll } from "@/server/db";
 import {
   AUDIT_DEFAULT_PAGE_SIZE,
@@ -57,11 +57,13 @@ function relatedIdsOf(row: AuditRow): string[] {
 function viewOf(row: AuditRow, rolesByActor: Map<string, string[]>): AuditEventView {
   const name = entityNameOf(row);
   const actorId = row.actor?.id ?? SYSTEM_ACTOR_ID;
+  const actorName = row.actor?.displayName
+    ?? (row.entityType === "registration_application" ? "Applicant" : "Deleted user");
   return {
     id: row.id,
     timestamp: row.occurredAt,
     actorId,
-    actorName: row.actor?.displayName ?? "System",
+    actorName,
     // Roles are read as they stand now; the event itself keeps the actor's identity.
     actorRoles: rolesByActor.get(actorId) ?? [],
     module: moduleOf(row),
@@ -139,6 +141,13 @@ function filterOf(query: ValidatedQuery): { where: string; variableDefinitions: 
   };
 }
 
+/** Ids matching an audit filter, for the Super Administrator's permanent audit delete. */
+export async function listAuditIdsMatching(query: AuditQuery): Promise<string[]> {
+  const validated = validateQuery(query);
+  const filter = filterOf(validated);
+  return (await listAll<{ id: string }>("auditEvents", "id", filter)).map((row) => row.id);
+}
+
 async function rolesByActor(actorIds: readonly string[]): Promise<Map<string, string[]>> {
   if (actorIds.length === 0) return new Map();
   const wanted = new Set(actorIds);
@@ -158,6 +167,7 @@ async function rolesByActor(actorIds: readonly string[]): Promise<Map<string, st
  */
 export async function listAuditEvents(actor: Actor, query: AuditQuery = {}): Promise<AuditPage> {
   requireOperation(actor, "audit.read");
+  requireModuleAction(actor, "audit-logs", "view");
   const validated = validateQuery(query);
   const filter = filterOf(validated);
   // The total is a second read over the same filter; audit volume is small and the page reads are capped.
@@ -180,6 +190,7 @@ export async function listAuditEvents(actor: Actor, query: AuditQuery = {}): Pro
 /** Everyone who appears as an actor in the history, sorted by name, for the actor filter. */
 export async function listAuditActors(actor: Actor): Promise<AuditActorOption[]> {
   requireOperation(actor, "audit.read");
+  requireModuleAction(actor, "audit-logs", "view");
   const rows = await listAll<{ actor: { id: string; displayName: string } | null }>("auditEvents", "actor { id displayName }");
   const seen = new Map<string, string>();
   for (const row of rows) {

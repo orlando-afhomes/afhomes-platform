@@ -8,12 +8,11 @@ import { ArrowLeft, ArrowRightLeft, Trash2, BadgeCheck, Briefcase, CalendarDays,
 import type { OrgMember } from "@/modules/organization/types";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { useMembers, useSalesNetworkMemberByKey, useMemberAccreditations, useSeatVacancies, useChangeSalesNetworkMemberStatus, useDeleteSalesNetworkMember, useIssuePendingAccreditation } from "@/data/queries";
-import { hasOperationPermission } from "@/modules/identity/permissions";
 import { useAccessSnapshot } from "@/data/access-snapshot";
 import { getDescendantIds } from "@/modules/identity/record-scope";
 import { useProducts, useAccounts } from "@/data/queries";
 import { buildAuthorizedGenealogyTree } from "@/modules/sales-network/genealogy";
-import { resolveEffectiveAccreditationEligibility, getCurrentAccreditationRecord, hasAmbiguousAccreditation } from "@/modules/accreditation/eligibility";
+import { resolveEffectiveAccreditationEligibility, getCurrentAccreditationRecord, canReaccreditSeller, hasAmbiguousAccreditation } from "@/modules/accreditation/eligibility";
 import { ACCREDITATION_REMINDER_LABELS, getAccreditationReminder, manilaToday } from "@/modules/accreditation/dates";
 import { findOpenVacancy, openVacancyStartByMember } from "@/modules/sales-network/vacancy";
 import { aaDisplay, designationLabel, resolveAccreditationDisplay, teamDisplayName } from "@/modules/sales-network/display";
@@ -38,6 +37,7 @@ import { RecordDetailsSheet } from "@/shared/components/modern/record-details-sh
 import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
 import type { RowActionItem } from "@/shared/components/modern/row-actions-menu";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm-run";
+import { PurgeRecordButton } from "../components/purge-record-button";
 import { buildMemberMenuProps, resolveRenewTarget } from "../actions/sales-network-actions";
 import { SalesNetworkMemberDialogs } from "./sales-network-member-dialogs";
 import { toast } from "sonner";
@@ -46,6 +46,8 @@ import { AccreditationEligibilityTag } from "../components/accreditation-status"
 import { AccreditationChangeHost, type AccreditationChangeTarget } from "../components/accreditation-status-action";
 import { AccreditationRenewAction } from "../components/accreditation-renew-action";
 import { AccreditationDateCorrectionAction } from "../components/accreditation-date-correction-action";
+import { AccreditationLifecycleActions } from "../components/accreditation-lifecycle-action";
+import { AccreditedSellerDialog } from "./sales-network-accredited-seller-dialog";
 import { DesignationBadge } from "@/shared/components/business/designation-badge";
 import { GenealogyTree } from "./sales-network-genealogy-page";
 import { humanize } from "@/shared/lib/humanize";
@@ -67,7 +69,6 @@ export function SalesNetworkMemberDetailPage() {
   const id = params?.id ?? "";
   const { identity } = useDevIdentity();
   const access = useAccessSnapshot();
-  const granted = access.modules;
   const [tab, setTab] = useState<string>("overview");
   // The product names (VIP card level, Profile tab) and the account names (History tab) are read only when that tab is opened.
   const productsQuery = useProducts({ enabled: tab === "profile" });
@@ -88,11 +89,18 @@ export function SalesNetworkMemberDetailPage() {
   const vacantSince = useMemo(() => openVacancyStartByMember(vacanciesQuery.data ?? []), [vacanciesQuery.data]);
   const openVacancy = member ? findOpenVacancy(vacanciesQuery.data ?? [], member.id) : null;
   const canRenew = identity.status === "active" && identity.roles.some((role) => role === "super_admin" || role === "admin");
-  const canManage = hasOperationPermission(identity, "sales-network.manage");
-  const canTransfer = hasOperationPermission(identity, "sales-network.transfer");
-  const canChangeStatus = hasOperationPermission(identity, "sales-network.status");
-  const canEditAccreditation = identity.status === "active" && identity.roles.includes("super_admin");
+  const canManage = access.can("sales-network-members", "edit");
+  const canTransfer = access.can("sales-network-members", "edit");
+  const canChangeStatus = access.can("sales-network-members", "delete");
+  const canEditAccreditation = identity.status === "active" && identity.roles.some((role) => role === "super_admin" || role === "admin");
   const isAdmin = identity.roles.some((role) => role === "super_admin" || role === "admin");
+  const canReaccredit = Boolean(
+    member
+    && identity.status === "active"
+    && isAdmin
+    && access.can("sales-network-members", "create")
+    && canReaccreditSeller(currentAccreditation, manilaToday()),
+  );
   const { confirmRun, dialog: confirmDialog } = useConfirmRun();
   const { mutateAsync: changeStatus } = useChangeSalesNetworkMemberStatus();
   const { mutateAsync: deleteMember } = useDeleteSalesNetworkMember();
@@ -101,6 +109,7 @@ export function SalesNetworkMemberDetailPage() {
   const [editOpen, setEditOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
   const [accreditOpen, setAccreditOpen] = useState(false);
+  const [reaccreditOpen, setReaccreditOpen] = useState(false);
   const [accreditationChange, setAccreditationChange] = useState<AccreditationChangeTarget | null>(null);
   const directDownline = member ? members.filter((item) => item.parentId === member.id) : [];
   const parent = member?.parentId ? members.find((item) => item.id === member.parentId) : undefined;
@@ -132,7 +141,7 @@ export function SalesNetworkMemberDetailPage() {
     [memberNameById],
   );
 
-  if (!granted.has("sales-network")) {
+  if (!access.can("sales-network", "view")) {
     return (
       <PageContainer>
         <PageHeader title="Access Restricted" description="This account does not have access to Sales Network." />
@@ -215,7 +224,11 @@ export function SalesNetworkMemberDetailPage() {
     const reactivate = member.status !== "active";
     confirmRun({
       title: reactivate ? `Reactivate ${member.displayName}?` : `Deactivate ${member.displayName}?`,
-      description: reactivate ? "The member will regain active access." : "The member will lose active access and move to Inactive.",
+      description: reactivate
+        ? "The member and the seller sign-in will be restored. An account deactivated for another reason is not turned on by this action."
+        : isAdmin
+          ? "The member will stop selling, and the seller sign-in will be turned off unless the login also has another active role. Office access stays."
+          : "The member will stop selling. Their sign-in stays on so they can view their records.",
       confirmText: reactivate ? "Reactivate" : "Deactivate",
       danger: !reactivate, tone: reactivate ? "success" : "destructive",
       action: () => changeStatus({ id: member.id, status: reactivate ? "active" : "inactive" }),
@@ -346,6 +359,7 @@ export function SalesNetworkMemberDetailPage() {
               </Button>
             );
           })}
+          <PurgeRecordButton type="member" recordId={member.id} onDone={() => router.push("/admin/sales-network/members")} />
         </div>
       }
       back={
@@ -418,6 +432,12 @@ export function SalesNetworkMemberDetailPage() {
               <div className="tw:mt-4 tw:flex tw:flex-wrap tw:items-center tw:gap-3">
                 <AccreditationRenewAction record={currentAccreditation} memberName={member.displayName} canRenew={canRenew} />
                 <AccreditationDateCorrectionAction record={currentAccreditation} canCorrect={canRenew} />
+                {canReaccredit ? (
+                  <Button type="button" variant="outline" className="tw:min-h-11 tw:sm:min-h-8" onClick={() => setReaccreditOpen(true)}>
+                    Accredit again
+                  </Button>
+                ) : null}
+                <AccreditationLifecycleActions record={currentAccreditation} memberName={member.displayName} canManage={canEditAccreditation} />
               </div>
               {ambiguousAccreditation ? (
                 <p role="note" className="tw:mt-4 tw:text-sm tw:text-muted-foreground">
@@ -572,8 +592,20 @@ export function SalesNetworkMemberDetailPage() {
         transferMember={transferOpen ? member : null}
         onCloseEdit={() => setEditOpen(false)}
         onCloseTransfer={() => setTransferOpen(false)}
-        canChangeDesignation={granted.has("accounts")}
+        canChangeDesignation={access.can("accounts", "edit")}
       />
+      {reaccreditOpen ? (
+        <AccreditedSellerDialog
+          mode={member.designation === "OST" ? "OST" : "IST"}
+          open
+          returningMember={member}
+          onClose={() => setReaccreditOpen(false)}
+          onCreated={(memberKey) => {
+            setReaccreditOpen(false);
+            router.push(`/admin/sales-network/members/${memberKey}`);
+          }}
+        />
+      ) : null}
       <ConfirmDialog
         open={accreditOpen}
         title="Create Pending Accreditation"

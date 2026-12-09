@@ -47,6 +47,45 @@ export type ContractTermsAmendment = {
   confirmedAt: string | null;
   financeReviewRequired?: boolean;
   financeReviewNote?: string | null;
+  /** Card level change through the amendment workflow, allowed only while no VIP Number exists (doc 05 §13 item 7). */
+  previousProductCode?: VipTierCode;
+  productCode?: VipTierCode;
+  productConfigVersion?: number;
+  validityYears?: number;
+  benefits?: BenefitsSnapshot;
+};
+
+/**
+ * A card level change after a VIP Number exists (doc 06 §9.3). The replacement
+ * contract and sale are created at Finance confirmation; the old sale closes as
+ * Upgraded or Downgraded. Stored in the contract's details JSON.
+ */
+export type TierChangeRequest = {
+  status: "pending_admin" | "pending_finance" | "confirmed";
+  previousProductCode: VipTierCode;
+  productCode: VipTierCode;
+  productConfigVersion: number;
+  priceCentavos: number;
+  schemeId: string;
+  schemeLabel: string;
+  paymentCode: string | null;
+  schedule: ScheduleItem[];
+  requiredInitialCentavos: number | null;
+  benefits: BenefitsSnapshot;
+  validityYears: number;
+  signedReference: string;
+  reason: string;
+  sellerMemberId: string | null;
+  referrerMemberId: string | null;
+  proposedBy: string;
+  proposedAt: string;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  confirmedBy: string | null;
+  confirmedAt: string | null;
+  replacementContractId?: string | null;
+  financeReviewRequired?: boolean;
+  financeReviewNote?: string | null;
 };
 
 /**
@@ -103,6 +142,12 @@ export type Contract = {
   /** Non-Standard terms and their two approvals (doc 05 §10.2); absent or null for Standard contracts. */
   nonStandard?: NonStandardTerms | null;
   termsAmendment?: ContractTermsAmendment | null;
+  /** Card level change after the VIP Number exists (doc 06 §9.3); absent until requested. */
+  tierChange?: TierChangeRequest | null;
+  /** The earlier contract this one replaces after a card level change; lives in details JSON. */
+  replacesContractId?: string;
+  /** The later contract that replaced this one after a card level change; lives in details JSON. */
+  replacedByContractId?: string;
   history: ContractEvent[];
 };
 

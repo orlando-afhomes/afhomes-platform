@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { queryKeys } from "@/data/query-keys";
 import { apiFetch } from "@/data/http/client";
-import type { AdminModuleId, AdminOperation } from "@/modules/identity/permissions";
+import { hasModuleAction, type AdminModuleId, type AdminOperation, type ModuleAction } from "@/modules/identity/permissions";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 
 export const ACCESS_QUERY_KEY = queryKeys.access.all;
@@ -34,5 +34,10 @@ export function useAccessSnapshot() {
     genealogyIds: ready && query.data ? new Set(query.data.genealogyIds) : EMPTY_IDS,
     helpReview: ready && query.data ? query.data.helpReview : false,
   }), [ready, query.data]);
-  return { ...query, ready, ...access };
+  // The same pure model the server enforces, so a hidden button and a refused request agree.
+  const can = useMemo(
+    () => (moduleId: AdminModuleId, action: ModuleAction) => ready && hasModuleAction(identity, moduleId, action),
+    [ready, identity],
+  );
+  return { ...query, ready, ...access, can };
 }

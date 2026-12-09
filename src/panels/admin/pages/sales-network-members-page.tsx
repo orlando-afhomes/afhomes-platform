@@ -15,7 +15,6 @@ import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
 import { formatDate } from "@/shared/lib/format-date";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
-import { hasOperationPermission } from "@/modules/identity/permissions";
 import { useAccessSnapshot } from "@/data/access-snapshot";
 import { PageContainer } from "@/shared/components/modern/page-container";
 import { PageHeader } from "@/shared/components/modern/page-header";
@@ -30,6 +29,7 @@ import { RowActionsMenu } from "@/shared/components/modern/row-actions-menu";
 import { AccreditationBadge, AccreditationChangeHost, type AccreditationChangeTarget } from "../components/accreditation-status-action";
 import { DesignationBadge } from "@/shared/components/business/designation-badge";
 import { AccreditedSellerDialog } from "./sales-network-accredited-seller-dialog";
+import { PurgeBulkButton } from "../components/purge-record-button";
 
 const SalesNetworkMemberDialogs = dynamic(() => import("./sales-network-member-dialogs").then((mod) => mod.SalesNetworkMemberDialogs), {
   loading: () => null,
@@ -52,6 +52,9 @@ const ACCREDITATION_ITEMS = withAll("All accreditation", [
   { value: "pending", label: "Pending" },
   { value: "accredited", label: "Accredited" },
   { value: "expired", label: "Expired" },
+  { value: "suspended", label: "Suspended" },
+  { value: "ended", label: "Ended" },
+  { value: "cancelled", label: "Cancelled" },
   { value: "none", label: "No record" },
 ]);
 
@@ -74,7 +77,6 @@ export function SalesNetworkMembersPage({
   const router = useRouter();
   const { identity } = useDevIdentity();
   const access = useAccessSnapshot();
-  const granted = access.modules;
   const membersQuery = useMembers();
   const accreditationsQuery = useAccreditations();
   const { confirmRun, dialog: confirmDialog } = useConfirmRun();
@@ -85,6 +87,7 @@ export function SalesNetworkMembersPage({
   const [teamFilter, setTeamFilter] = useState("all");
   const [accreditationFilter, setAccreditationFilter] = useState("all");
   const [sort, setSort] = useState<"newest" | "asc" | "desc">("newest");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const [editMember, setEditMember] = useState<OrgMember | null>(null);
   const [transferMember, setTransferMember] = useState<OrgMember | null>(null);
@@ -98,10 +101,10 @@ export function SalesNetworkMembersPage({
 
   const members = useMemo(() => membersQuery.data ?? [], [membersQuery.data]);
 
-  const canManage = hasOperationPermission(identity, "sales-network.manage");
-  const canTransfer = hasOperationPermission(identity, "sales-network.transfer");
-  const canChangeStatus = hasOperationPermission(identity, "sales-network.status");
-  const canEditAccreditation = identity.status === "active" && identity.roles.includes("super_admin");
+  const canManage = access.can("sales-network-members", "edit");
+  const canTransfer = access.can("sales-network-members", "edit");
+  const canChangeStatus = access.can("sales-network-members", "delete");
+  const canEditAccreditation = identity.status === "active" && identity.roles.some((role) => role === "super_admin" || role === "admin");
   const canRenew = identity.status === "active" && identity.roles.some((role) => role === "super_admin" || role === "admin");
   const isAdmin = identity.roles.some((role) => role === "super_admin" || role === "admin");
 
@@ -130,6 +133,9 @@ export function SalesNetworkMembersPage({
           if (accreditationFilter === "pending" && !(state.kind === "action" && state.value === "pending")) return false;
           if (accreditationFilter === "accredited" && !(state.kind === "action" && state.value === "active")) return false;
           if (accreditationFilter === "expired" && !(state.kind === "static" && state.label === "Expired")) return false;
+          if (accreditationFilter === "suspended" && !(state.kind === "static" && state.label === "Suspended")) return false;
+          if (accreditationFilter === "ended" && !(state.kind === "static" && (state.label === "Ended" || state.label.startsWith("Ending on ")))) return false;
+          if (accreditationFilter === "cancelled" && !(state.kind === "static" && state.label === "Cancelled")) return false;
         }
         // An old AA number from the AA Number History finds the member under the current number (doc 03 section 5.2.1).
         const oldNumberMatches = (accreditationRecordsByMember.get(member.id) ?? []).some((record) => record.aaNumberHistory?.some((entry) => entry.aaNumber.toLowerCase().includes(term)));
@@ -150,7 +156,11 @@ export function SalesNetworkMembersPage({
       const reactivate = record.status !== "active";
       confirmRun({
         title: reactivate ? `Reactivate ${record.displayName}?` : `Deactivate ${record.displayName}?`,
-        description: reactivate ? "The member will regain active access." : "The member will lose active access and move to Inactive.",
+        description: reactivate
+          ? "The member and the seller sign-in will be restored. An account deactivated for another reason is not turned on by this action."
+          : isAdmin
+            ? "The member will stop selling, and the seller sign-in will be turned off unless the login also has another active role. Office access stays."
+            : "The member will stop selling. Their sign-in stays on so they can view their records.",
         confirmText: reactivate ? "Reactivate" : "Deactivate",
         danger: !reactivate, tone: reactivate ? "success" : "destructive",
         action: () => changeStatus({ id: record.id, status: reactivate ? "active" : "inactive" }),
@@ -225,7 +235,7 @@ export function SalesNetworkMembersPage({
     ];
   }, [members, accreditationRecordsByMember, canEditAccreditation, canRenew, canManage, canTransfer, canChangeStatus, isAdmin, identity.memberId, changeStatus, deleteMember, confirmRun, setEditMember, setTransferMember, setAccreditMember, setRenewTarget, setAccreditationChange]);
 
-  if (!granted.has("sales-network-members")) {
+  if (!access.can("sales-network-members", "view")) {
     return (
       <PageContainer>
         <PageHeader title="Access Restricted" description="This account does not have access to Sales Network." />
@@ -258,6 +268,9 @@ export function SalesNetworkMembersPage({
           {sortLabel}
         </Button>
       </FilterBar>
+      <div className="tw:flex tw:justify-end">
+        <PurgeBulkButton type="member" ids={[...selected]} onDone={() => setSelected(new Set())} />
+      </div>
       <QueryState
         isLoading={membersQuery.isLoading || accreditationsQuery.isLoading}
         error={membersQuery.error ?? accreditationsQuery.error}
@@ -269,6 +282,7 @@ export function SalesNetworkMembersPage({
           data={filtered}
           columns={columns}
           getRowId={(member) => member.id}
+          selection={{ selected, onChange: setSelected }}
           emptyText="No members found."
           onRowOpen={(record) => router.push(`/admin/sales-network/members/${record.aaNumber ?? record.id}`)}
         />
@@ -278,7 +292,7 @@ export function SalesNetworkMembersPage({
         transferMember={transferMember}
         onCloseEdit={() => setEditMember(null)}
         onCloseTransfer={() => setTransferMember(null)}
-        canChangeDesignation={granted.has("accounts")}
+        canChangeDesignation={access.can("accounts", "edit")}
       />
       {accreditedMode ? (
         <AccreditedSellerDialog

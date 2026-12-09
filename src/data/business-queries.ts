@@ -162,7 +162,9 @@ export function useUpdateContract() {
 }
 export type ContractAction =
   | { id: string; action: "submit" | "confirmNonStandard" | "approveTermsAmendment" | "confirmTermsAmendment" }
-  | { id: string; action: "proposeTermsAmendment"; priceCentavos: number; schemeId: string; reason: string; signedReference?: string; months?: number; dueDates?: Record<number, string> }
+  | { id: string; action: "proposeTermsAmendment"; priceCentavos: number; schemeId: string; reason: string; signedReference?: string; months?: number; dueDates?: Record<number, string>; productCode?: string }
+  | { id: string; action: "requestTierChange"; productCode: string; schemeId: string; signedReference: string; reason: string; sellerMemberId?: string; referrerMemberId?: string | null }
+  | { id: string; action: "approveTierChange" | "confirmTierChange" }
   | { id: string; action: "return" | "cancel"; reason: string }
   | { id: string; action: "requestCancel"; ground: ContractCancellationGround; reason: string }
   | { id: string; action: "decideCancel"; decision: "confirm" | "decline"; reason: string }
@@ -176,6 +178,9 @@ export function useContractAction() {
       case "approveTermsAmendment": return r.contracts.approveTermsAmendment(v.id);
       case "confirmTermsAmendment": return r.contracts.confirmTermsAmendment(v.id);
       case "proposeTermsAmendment": return r.contracts.proposeTermsAmendment(v.id, v);
+      case "requestTierChange": return r.contracts.requestTierChange(v.id, v);
+      case "approveTierChange": return r.contracts.approveTierChange(v.id);
+      case "confirmTierChange": return r.contracts.confirmTierChange(v.id);
       case "return": return r.contracts.returnForCorrection(v.id, v.reason);
       case "cancel": return r.contracts.cancel(v.id, v.reason);
       case "requestCancel": return r.contracts.requestCancellation(v.id, v.ground, v.reason);

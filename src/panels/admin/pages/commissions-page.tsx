@@ -3,6 +3,7 @@
 import { EMPTY } from "@/shared/lib/empty-value";
 import { useMemo, useState } from "react";
 import { useCommissionAction, useCommissionClawbackAction, useCommissionClawbacks, useCommissions, useOperation } from "@/data/business-queries";
+import { useAccessSnapshot } from "@/data/access-snapshot";
 import type { CommissionView } from "@/data/contracts/commission-repository";
 import type { TableOrder } from "@/shared/lib/table-order";
 import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table";
@@ -167,7 +168,7 @@ export function useCommissionRecoveryVisible(): boolean {
 export function CommissionRecoveryPanel() {
   const canCollect = useOperation("commission.clawback.collect");
   const canWriteOff = useOperation("commission.clawback.writeOff");
-  const canManageRates = useOperation("commission.rates.manage");
+  const canManageRates = useAccessSnapshot().can("commissions", "edit");
   const [addendumOpen, setAddendumOpen] = useState(false);
   const commissionsQuery = useCommissions();
   const commissions = useMemo(() => commissionsQuery.data ?? [], [commissionsQuery.data]);

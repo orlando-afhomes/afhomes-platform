@@ -42,6 +42,12 @@ describe("MODULE_PRIMARY_NAV", () => {
 });
 
 describe("notificationDestination", () => {
+  it("opens Data Cleanup and closed-month events on their own tabs", () => {
+    expect(notificationDestination({ module: "vip-products", action: "DATA_CLEANUP_PURGED" })).toEqual({ area: "vip-products", tab: "data-cleanup" });
+    expect(notificationDestination({ module: "vip-products", action: "DATA_CLEANUP_TESTING_MODE_CHANGED" })).toEqual({ area: "vip-products", tab: "data-cleanup" });
+    expect(notificationDestination({ module: "finance", action: "CLOSED_MONTH_CHANGED_AFTER_CLOSE" })).toEqual({ area: "finance", tab: "month-end-close" });
+  });
+
   it("points every badge-producing event to an existing tab", () => {
     for (const auditModule of AUDIT_MODULES) {
       for (const action of CREATION_ACTIONS[auditModule]) {

@@ -1,0 +1,362 @@
+"use client";
+
+import { useState } from "react";
+import { Trash2 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { notify } from "@/shared/components/modern/app-toaster";
+import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
+import { InfoNote } from "@/shared/components/modern/detail-list";
+import { Money } from "@/shared/components/modern/money";
+import { useOperation } from "@/data/business-queries";
+import { ApiRequestError } from "@/data/http/client";
+import { usePurgePreview, usePurgeSettings, useRunPurge } from "@/data/queries";
+import type { PurgePreview, PurgeType } from "@/modules/data-cleanup/types";
+import { Button } from "@/shared/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Textarea } from "@/shared/ui/textarea";
+
+type RecordType = Exclude<PurgeType, "audit">;
+
+/** The server's reliable retry list for a partial bulk delete. */
+export function bulkRetryIds(error: unknown): string[] {
+  if (!(error instanceof ApiRequestError) || error.code !== "bulk_partial") return [];
+  return error.fields?.remainingRecordIds?.split(",").filter(Boolean) ?? [];
+}
+
+const ID_KEY: Record<RecordType, "customerId" | "paymentId" | "saleId" | "memberId" | "staffId"> = {
+  customer: "customerId",
+  receipt: "paymentId",
+  sale: "saleId",
+  member: "memberId",
+  staff: "staffId",
+};
+
+const LABEL: Record<RecordType, string> = {
+  customer: "customer name",
+  receipt: "receipt reference",
+  sale: "sale reference",
+  member: "member name",
+  staff: "staff name",
+};
+
+const TITLE: Record<RecordType, string> = {
+  customer: "customer",
+  receipt: "receipt",
+  sale: "sale",
+  member: "sales network member",
+  staff: "staff member",
+};
+
+function PurgeDialog({ type, recordId, open, onClose, onDone }: { type: RecordType; recordId: string; open: boolean; onClose: () => void; onDone: () => void }) {
+  const preview = usePurgePreview();
+  const run = useRunPurge();
+  const queryClient = useQueryClient();
+  const [plan, setPlan] = useState<PurgePreview | null>(null);
+  const [confirmation, setConfirmation] = useState("");
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const loadPreview = () => {
+    setError(null);
+    void preview.mutateAsync({ type, [ID_KEY[type]]: recordId }).then(setPlan, (err: unknown) => notify.actionError(err, "Preview failed."));
+  };
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!plan) return;
+    if (confirmation.trim() !== plan.recordLabel) {
+      setError(`Type the ${LABEL[type]} exactly: ${plan.recordLabel}`);
+      return;
+    }
+    if (!reason.trim()) {
+      setError("Provide a reason for this delete.");
+      return;
+    }
+    setError(null);
+    setConfirmOpen(true);
+  };
+
+  const purge = () => {
+    if (!plan) return;
+    void run.mutateAsync({ type, [ID_KEY[type]]: recordId, confirmation: confirmation.trim(), reason: reason.trim() }).then(
+      () => {
+        setConfirmOpen(false);
+        toast.success(`${TITLE[type][0].toUpperCase()}${TITLE[type].slice(1)} permanently deleted.`, { description: "The linked records are gone. The delete note is kept." });
+        void queryClient.invalidateQueries();
+        onDone();
+      },
+      (err: unknown) => {
+        setConfirmOpen(false);
+        notify.actionError(err, "Permanent delete failed.");
+      },
+    );
+  };
+
+  const close = () => {
+    if (preview.isPending || run.isPending) return;
+    setPlan(null);
+    setConfirmation("");
+    setReason("");
+    setError(null);
+    onClose();
+  };
+
+  return (
+    <>
+      <Dialog open={open} onOpenChange={(next) => (!next ? close() : undefined)}>
+        <DialogContent className="tw:sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Permanently delete this {TITLE[type]}?</DialogTitle>
+            <DialogDescription>
+              This is the Testing-mode delete. It removes the record and every linked row and file. It cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          {!plan ? (
+            <div className="tw:flex tw:flex-col tw:gap-4">
+              <InfoNote title="Preview first">
+                The preview lists every linked row, money, VIP Numbers, closed months and files before anything is deleted.
+              </InfoNote>
+              <DialogFooter>
+                <Button type="button" variant="outline" className="tw:min-h-11 tw:sm:min-h-8" onClick={close}>Cancel</Button>
+                <Button type="button" variant="destructive" loading={preview.isPending} className="tw:min-h-11 tw:sm:min-h-8" onClick={loadPreview}>Preview delete</Button>
+              </DialogFooter>
+            </div>
+          ) : (
+            <form onSubmit={submit} noValidate className="tw:flex tw:flex-col tw:gap-4">
+              <div className="tw:max-h-60 tw:overflow-auto tw:rounded-lg tw:border tw:border-border">
+                <table className="tw:w-full tw:text-sm">
+                  <caption className="tw:sr-only">Records that will be deleted</caption>
+                  <tbody>
+                    {Object.entries(plan.counts).filter(([, count]) => count > 0).map(([table, count]) => (
+                      <tr key={table} className="tw:border-b tw:border-border last:tw:border-0">
+                        <th scope="row" className="tw:px-3 tw:py-2 tw:text-left tw:font-medium">{table}</th>
+                        <td className="tw:px-3 tw:py-2 tw:text-right">{count}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="tw:flex tw:flex-wrap tw:gap-4 tw:text-sm">
+                <span>Files: {plan.files}</span>
+                <span>Money: <Money value={plan.moneyCentavos} /></span>
+                <span>VIP Numbers: {plan.vipNumbers.length ? plan.vipNumbers.join(", ") : "None"}</span>
+              </div>
+              {plan.warnings.map((warning) => <InfoNote key={warning} title="Warning">{warning}</InfoNote>)}
+              <div className="tw:flex tw:flex-col tw:gap-1.5">
+                <Label htmlFor={`purge-${type}-confirmation`}>Type the {LABEL[type]} to confirm <span aria-hidden="true">*</span></Label>
+                <Input
+                  id={`purge-${type}-confirmation`}
+                  value={confirmation}
+                  onChange={(event) => { setConfirmation(event.target.value); setError(null); }}
+                  aria-required="true"
+                  aria-invalid={error ? true : undefined}
+                />
+              </div>
+              <div className="tw:flex tw:flex-col tw:gap-1.5">
+                <Label htmlFor={`purge-${type}-reason`}>Reason <span aria-hidden="true">*</span></Label>
+                <Textarea id={`purge-${type}-reason`} rows={3} value={reason} onChange={(event) => { setReason(event.target.value); setError(null); }} aria-required="true" />
+              </div>
+              {error ? <p role="alert" className="tw:text-sm tw:text-destructive">{error}</p> : null}
+              <DialogFooter>
+                <Button type="button" variant="outline" disabled={run.isPending} className="tw:min-h-11 tw:sm:min-h-8" onClick={close}>Cancel</Button>
+                <Button type="submit" variant="destructive" className="tw:min-h-11 tw:sm:min-h-8">Delete permanently</Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+      <ConfirmDialog
+        open={confirmOpen}
+        title={`Permanently delete this ${TITLE[type]}?`}
+        description={`Delete ${plan?.recordLabel ?? "this record"} and every linked row and file? This cannot be undone. The delete note is kept.`}
+        confirmText="Delete permanently"
+        danger
+        tone="destructive"
+        pending={run.isPending}
+        onConfirm={purge}
+        onClose={() => (!run.isPending ? setConfirmOpen(false) : undefined)}
+      />
+    </>
+  );
+}
+
+/** Testing-mode bulk delete for ticked rows; one request, capped on the server at 50 records. */
+export function PurgeBulkButton({ type, ids, onDone }: { type: RecordType; ids: readonly string[]; onDone?: () => void }) {
+  const canPurge = useOperation("data.purge");
+  const settings = usePurgeSettings(canPurge);
+  const preview = usePurgePreview();
+  const run = useRunPurge();
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [plan, setPlan] = useState<PurgePreview | null>(null);
+  const [confirmation, setConfirmation] = useState("");
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [retryIds, setRetryIds] = useState<string[] | null>(null);
+  const activeIds = retryIds ?? [...ids];
+  const close = () => {
+    setOpen(false);
+    setRetryIds(null);
+  };
+  if (!canPurge || !settings.data?.testingMode || activeIds.length === 0) return null;
+
+  const loadPreview = () => {
+    setError(null);
+    if (activeIds.length === 0) {
+      setError("No records remain to delete.");
+      return;
+    }
+    void preview.mutateAsync({ type, ids: activeIds }).then(setPlan, (err: unknown) => notify.actionError(err, "Preview failed."));
+  };
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!plan) return;
+    if (confirmation.trim() !== "DELETE") {
+      setError("Type DELETE to confirm a bulk delete.");
+      return;
+    }
+    if (!reason.trim()) {
+      setError("Provide a reason for this delete.");
+      return;
+    }
+    setError(null);
+    setConfirmOpen(true);
+  };
+
+  const purge = () => {
+    void run.mutateAsync({ type, ids: activeIds, confirmation: "DELETE", reason: reason.trim() }).then(
+      () => {
+        setConfirmOpen(false);
+        close();
+        setPlan(null);
+        setConfirmation("");
+        setReason("");
+        toast.success(`${activeIds.length} ${BULK_LABEL[type]} permanently deleted.`, { description: "Each record kept its own delete note." });
+        void queryClient.invalidateQueries();
+        onDone?.();
+      },
+      (err: unknown) => {
+        setConfirmOpen(false);
+        void queryClient.invalidateQueries();
+        const fields = err instanceof ApiRequestError ? err.fields : undefined;
+        const remaining = bulkRetryIds(err);
+        if (err instanceof ApiRequestError && err.code === "bulk_partial" && remaining.length > 0) {
+          setRetryIds(remaining);
+          setPlan(null);
+          setConfirmation("");
+          setError(`Deleted ${fields?.completedRecordIds?.split(",").filter(Boolean).length ?? "some"} records. ${remaining.length} remain selected; preview them again to retry.`);
+          onDone?.();
+          return;
+        }
+        notify.actionError(err, "Bulk delete failed.");
+      },
+    );
+  };
+
+  return (
+    <>
+      <Button type="button" variant="outline" className="tw:min-h-11 tw:sm:min-h-8 tw:text-destructive" onClick={() => setOpen(true)}>
+        <Trash2 aria-hidden="true" className="tw:size-4" />
+        Delete selected ({activeIds.length})
+      </Button>
+      <Dialog open={open} onOpenChange={(next) => (!next && !run.isPending ? close() : undefined)}>
+        <DialogContent className="tw:sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Permanently delete {activeIds.length} selected {BULK_LABEL[type]}?</DialogTitle>
+            <DialogDescription>This is the Testing-mode delete. Each record and its linked rows and files are removed. It cannot be undone.</DialogDescription>
+          </DialogHeader>
+          {!plan ? (
+            <div className="tw:flex tw:flex-col tw:gap-4">
+              <InfoNote title="Preview first">The preview lists every linked row, money, VIP Numbers, closed months and files before anything is deleted.</InfoNote>
+              {error ? <p role="alert" className="tw:text-sm tw:text-destructive">{error}</p> : null}
+              <DialogFooter>
+                <Button type="button" variant="outline" className="tw:min-h-11 tw:sm:min-h-8" onClick={close}>Cancel</Button>
+                <Button type="button" variant="destructive" loading={preview.isPending} className="tw:min-h-11 tw:sm:min-h-8" onClick={loadPreview}>Preview delete</Button>
+              </DialogFooter>
+            </div>
+          ) : (
+            <form onSubmit={submit} noValidate className="tw:flex tw:flex-col tw:gap-4">
+              <div className="tw:max-h-60 tw:overflow-auto tw:rounded-lg tw:border tw:border-border">
+                <table className="tw:w-full tw:text-sm">
+                  <caption className="tw:sr-only">Records that will be deleted</caption>
+                  <tbody>
+                    {Object.entries(plan.counts).filter(([, count]) => count > 0).map(([table, count]) => (
+                      <tr key={table} className="tw:border-b tw:border-border last:tw:border-0">
+                        <th scope="row" className="tw:px-3 tw:py-2 tw:text-left tw:font-medium">{table}</th>
+                        <td className="tw:px-3 tw:py-2 tw:text-right">{count}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="tw:flex tw:flex-wrap tw:gap-4 tw:text-sm">
+                <span>Files: {plan.files}</span>
+                <span>Money: <Money value={plan.moneyCentavos} /></span>
+                <span>VIP Numbers: {plan.vipNumbers.length ? plan.vipNumbers.join(", ") : "None"}</span>
+              </div>
+              {plan.warnings.map((warning) => <InfoNote key={warning} title="Warning">{warning}</InfoNote>)}
+              <div className="tw:flex tw:flex-col tw:gap-1.5">
+                <Label htmlFor="purge-bulk-confirmation">Type DELETE to confirm <span aria-hidden="true">*</span></Label>
+                <Input id="purge-bulk-confirmation" value={confirmation} onChange={(event) => { setConfirmation(event.target.value); setError(null); }} aria-required="true" aria-invalid={error ? true : undefined} />
+              </div>
+              <div className="tw:flex tw:flex-col tw:gap-1.5">
+                <Label htmlFor="purge-bulk-reason">Reason <span aria-hidden="true">*</span></Label>
+                <Textarea id="purge-bulk-reason" rows={3} value={reason} onChange={(event) => { setReason(event.target.value); setError(null); }} aria-required="true" />
+              </div>
+              {error ? <p role="alert" className="tw:text-sm tw:text-destructive">{error}</p> : null}
+              <DialogFooter>
+                <Button type="button" variant="outline" disabled={run.isPending} className="tw:min-h-11 tw:sm:min-h-8" onClick={close}>Cancel</Button>
+                <Button type="submit" variant="destructive" className="tw:min-h-11 tw:sm:min-h-8">Delete permanently</Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+      <ConfirmDialog
+        open={confirmOpen}
+        title={`Permanently delete ${activeIds.length} ${BULK_LABEL[type]}?`}
+        description="Every linked row and file goes. This cannot be undone. A delete note is kept for each record."
+        confirmText="Delete permanently"
+        danger
+        tone="destructive"
+        pending={run.isPending}
+        onConfirm={purge}
+        onClose={() => (!run.isPending ? setConfirmOpen(false) : undefined)}
+      />
+    </>
+  );
+}
+
+const BULK_LABEL: Record<RecordType, string> = {
+  customer: "customers",
+  receipt: "receipts",
+  sale: "sales",
+  member: "members",
+  staff: "staff",
+};
+
+/**
+ * Testing-mode delete button for one record. It renders nothing unless the account holds
+ * `data.purge` (Super Administrator only) and Testing mode is on.
+ */
+export function PurgeRecordButton({ type, recordId, onDone, label = "Delete permanently" }: { type: RecordType; recordId: string; onDone?: () => void; label?: string }) {
+  const canPurge = useOperation("data.purge");
+  const settings = usePurgeSettings(canPurge);
+  const [open, setOpen] = useState(false);
+  if (!canPurge || !settings.data?.testingMode) return null;
+  return (
+    <>
+      <Button type="button" variant="outline" className="tw:min-h-11 tw:sm:min-h-8 tw:text-destructive" onClick={() => setOpen(true)}>
+        <Trash2 aria-hidden="true" className="tw:size-4" />
+        {label}
+      </Button>
+      {open ? <PurgeDialog type={type} recordId={recordId} open onClose={() => setOpen(false)} onDone={() => { setOpen(false); onDone?.(); }} /> : null}
+    </>
+  );
+}

@@ -11,7 +11,7 @@ import { canCorrectPayment, canSeeContractRecord } from "@/modules/identity/reco
 import type { Sale } from "@/modules/sales/types";
 import { parseManilaDateOnly } from "@/shared/lib/dates";
 import type { Actor } from "@/server/auth/actor";
-import { requireOperation } from "@/server/auth/authorize";
+import { requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import { dbRead, listAll, uniqueViolation } from "@/server/db";
 import { centavosToInt64, int64ToCentavos } from "@/server/money";
 import {
@@ -57,9 +57,11 @@ const detailsOf = (payment: Payment) => ({ history: payment.history, evidenceFil
 
 /** Submits a receipt for Finance review. The system issues the payment reference, and a Cash receipt gets an Official Receipt number. */
 export async function submitPayment(actor: Actor, input: SubmitPaymentInput): Promise<Payment> {
+  // Clerk's cross-module receipt entry stays operation-gated until open question 1 is decided.
   requireOperation(actor, "payments.submit");
   const { contract } = await visibleContract(actor, input.contractId);
   if (contract.status === "cancelled") throw conflict("contract_closed", "Payments cannot be submitted for this contract.");
+  if (contract.replacedByContractId) throw conflict("contract_replaced", "This contract was replaced by a card level change. Record the payment on the replacement contract.");
   const sale = (await loadSaleForContract(contract.id))?.sale ?? null;
   const existing = await loadPaymentsOfContract(contract.id, sale?.id ?? null);
   if (!(PAYMENT_PURPOSES as readonly string[]).includes(input.purpose)) throw invalid("Select a valid payment purpose.", { purpose: "Select a valid payment purpose." });
@@ -131,6 +133,7 @@ export async function verifyPayment(actor: Actor, id: string, options: { excepti
     const corrected = payment.history.some((entry) => entry.event === BUSINESS_AUDIT_ACTIONS.PAYMENT_RESUBMITTED && entry.actorId === actor.userId);
     const selfNote = payment.submittedBy === actor.userId || corrected ? "Self-approved: the approver also submitted or corrected this receipt." : undefined;
     if (contract.status === "cancelled") throw conflict("contract_closed", "This sale is closed. Its payment cannot be verified.");
+    if (contract.replacedByContractId) throw conflict("contract_replaced", "This contract was replaced by a card level change. Its receipt cannot be verified; Finance must review it against the replacement contract.");
     if (!sale?.approval) throw conflict("sale_not_approved", "The sale must be approved before its receipts can be verified.");
     if (findReferenceConflict(all, payment.referenceNo, payment.id)) throw conflict("duplicate_number", "This receipt or reference number is already used by another payment. A duplicate is never verified.");
     if (payment.documentNo?.trim() && (await paperNumberTaken(payment.documentNo, { paymentId: payment.id }))) throw conflict("duplicate_number", "This receipt or reference number is already used by another payment. A duplicate is never verified.");
@@ -312,6 +315,7 @@ export async function resubmitPayment(actor: Actor, id: string, input: Partial<O
   if (payment.status !== "returned") throw conflict("not_returned", "Only a payment returned for correction can be resubmitted.");
   const { contract } = await visibleContract(actor, payment.contractId);
   if (contract.status === "cancelled") throw conflict("contract_closed", "Payments cannot be resubmitted for this contract.");
+  if (contract.replacedByContractId) throw conflict("contract_replaced", "This contract was replaced by a card level change. Resubmit the receipt against the replacement contract.");
   const purpose = input.purpose ?? payment.purpose;
   const amountCentavos = input.amountCentavos ?? payment.amountCentavos;
   const method = input.method ?? payment.method;
@@ -349,6 +353,7 @@ export async function resubmitPayment(actor: Actor, id: string, input: Partial<O
 /** Reversal or refund of a verified receipt; the original receipt is never deleted (doc 07 section 14). */
 export async function adjustPayment(actor: Actor, id: string, input: { kind: "reversal" | "refund"; amountCentavos: number; reason: string }): Promise<Payment> {
   requireOperation(actor, "finance.refund");
+  requireModuleAction(actor, "finance", "delete");
   const reason = input.reason.trim();
   if (!reason) throw invalid("A reason is required.", { reason: "A reason is required." });
   for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -473,8 +478,15 @@ export async function adjustPayment(actor: Actor, id: string, input: { kind: "re
 
 export async function listClosedMonths(actor: Actor): Promise<ClosedMonth[]> {
   requireOperation(actor, "finance.verify");
-  const rows = await listAll<{ month: string; snapshot: ClosedMonth | null }>("closedMonths", "month snapshot");
-  return rows.map((row) => row.snapshot).filter((snapshot): snapshot is ClosedMonth => Boolean(snapshot));
+  const [rows, changed] = await Promise.all([
+    listAll<{ month: string; snapshot: ClosedMonth | null }>("closedMonths", "month snapshot"),
+    listAll<{ entityId: string }>("auditEvents", "entityId", { where: '{ action: { eq: "CLOSED_MONTH_CHANGED_AFTER_CLOSE" } }' }),
+  ]);
+  const changedMonths = new Set(changed.map((row) => row.entityId));
+  return rows
+    .map((row) => row.snapshot)
+    .filter((snapshot): snapshot is ClosedMonth => Boolean(snapshot))
+    .map((snapshot) => ({ ...snapshot, changedAfterClose: changedMonths.has(snapshot.month) }));
 }
 
 /** Closes a past month and freezes its totals; later receipts dated in it count in the first open month. */
@@ -604,12 +616,14 @@ export async function listUnmatchedReceipts(actor: Actor): Promise<UnmatchedRece
 }
 
 export async function matchUnmatchedReceipt(actor: Actor, id: string, input: { contractId: string; purpose: Payment["purpose"]; note?: string | null }): Promise<Payment> {
+  // Matching is a named Finance decision (finance.verify), not an Edit box.
   requireOperation(actor, "finance.verify");
   const record = await loadUnmatched(id);
   if (!record) throw notFound("Unmatched receipt");
   if (record.status !== "unmatched") throw conflict("already_resolved", "This receipt was already resolved and cannot be matched again.");
   const { contract } = await visibleContract(actor, input.contractId);
   if (contract.status === "cancelled") throw conflict("contract_closed", "Payments cannot be submitted for this contract.");
+  if (contract.replacedByContractId) throw conflict("contract_replaced", "This contract was replaced by a card level change. Match the receipt to the replacement contract.");
   if (!(PAYMENT_PURPOSES as readonly string[]).includes(input.purpose)) throw invalid("Select a valid payment purpose.");
   if (await paperNumberTaken(record.orNumber, { unmatchedId: record.id })) throw conflict("duplicate_number", "This OR or reference number is already used by another payment. A duplicate is not accepted.");
   const sale = (await loadSaleForContract(contract.id))?.sale ?? null;

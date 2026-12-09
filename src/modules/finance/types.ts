@@ -1,6 +1,9 @@
-export type PaymentPurpose = "reservation" | "down_payment" | "installment" | "full";
+export type PaymentPurpose = "reservation" | "down_payment" | "installment" | "full" | "credit_transfer";
 
+/** Purposes a person may choose on a receipt; a credit transfer is created only by the card level change service. */
 export const PAYMENT_PURPOSES: readonly PaymentPurpose[] = ["reservation", "down_payment", "installment", "full"];
+/** Method recorded on the internal payment that carries money from a replaced contract (never chosen on the receipt form). */
+export const CREDIT_TRANSFER_METHOD = "Credit Transfer";
 export const PAYMENT_METHODS = ["Cash", "Bank Transfer", "GCash", "Maya", "Card", "Cheque"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
@@ -9,7 +12,8 @@ export type PaymentStatus = "submitted" | "under_review" | "verified" | "rejecte
 
 export type PaymentAdjustment = {
   id: string;
-  kind: "reversal" | "refund";
+  /** `transfer_out` moves paid money to the replacement contract of a card level change. */
+  kind: "reversal" | "refund" | "transfer_out";
   amountCentavos: number;
   date: string;
   reason: string;

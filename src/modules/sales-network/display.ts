@@ -3,6 +3,7 @@ import type { OrgMember } from "@/modules/organization/types";
 import { isAccreditationEligibleOnDate, manilaToday } from "@/modules/accreditation/dates";
 import { getCurrentAccreditationRecord, hasAmbiguousAccreditation } from "@/modules/accreditation/eligibility";
 import { resolveTeamName } from "@/modules/sales-network/genealogy";
+import { formatDate } from "@/shared/lib/format-date";
 
 export const UNASSIGNED_TEAM = "Unassigned team";
 
@@ -67,8 +68,25 @@ export function resolveAccreditationDisplay(
   const record = getCurrentAccreditationRecord(records);
   if (!record) return { kind: "none" };
   if (record.adminStatus === "suspended") return { kind: "static", label: "Suspended", color: "red" };
-  if (record.adminStatus === "revoked") return { kind: "static", label: "Revoked", color: "red" };
+  if (record.adminStatus === "revoked") {
+    if (record.endDate) {
+      return {
+        kind: "static",
+        label: record.endDate >= manilaToday() ? `Ending on ${formatDate(record.endDate)}` : "Ended",
+        color: "red",
+      };
+    }
+    return { kind: "static", label: "Ended", color: "red" };
+  }
   if (record.adminStatus === "cancelled") return { kind: "static", label: "Cancelled", color: "red" };
+  // A seat vacancy or a future end date can leave the record active with an end date.
+  if (record.endDate) {
+    return {
+      kind: "static",
+      label: record.endDate >= manilaToday() ? `Ending on ${formatDate(record.endDate)}` : "Ended",
+      color: "red",
+    };
+  }
   if (record.adminStatus === "active") {
     if (record.expiryDate && !isAccreditationEligibleOnDate(record.expiryDate, manilaToday())) {
       return { kind: "static", label: "Expired" };

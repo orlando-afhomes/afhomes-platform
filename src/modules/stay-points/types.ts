@@ -66,7 +66,7 @@ export type GiftLedgerEntry = {
   vipNumber: string;
   tranche: number;
   bucket: PointsBucket;
-  type: "release" | "waiver_release" | "expiry" | "transfer";
+  type: "release" | "waiver_release" | "expiry" | "transfer" | "carry_in";
   points: number;
   date: string;
   reference: string | null;

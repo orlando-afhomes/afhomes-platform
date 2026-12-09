@@ -1,6 +1,7 @@
 import type { OrgMember } from "@/modules/organization/types";
 import type { AccreditationRecord, AccreditationEligibilityResult } from "@/modules/accreditation/types";
 import { getAccreditationExpiryState, getAccreditationReminder, manilaToday, type AccreditationReminder } from "@/modules/accreditation/dates";
+import { getSuspensionPeriods, isDateInSuspension } from "@/modules/accreditation/periods";
 
 // Canonical current-record selection: latest effective date wins. Ties and
 // missing dates are left unresolved here; use hasAmbiguousAccreditation to
@@ -24,6 +25,22 @@ export function hasAmbiguousAccreditation(records: readonly AccreditationRecord[
 }
 
 /**
+ * A cancelled or ended seller can be accredited again only after the recorded
+ * end date has passed (doc 03 section 5.2.2). A future end date means the seller
+ * is still serving, so the replacement must wait. Legacy revoked records with no
+ * end date stay eligible, matching the member screen.
+ */
+export function canReaccreditSeller(
+  record: Pick<AccreditationRecord, "adminStatus" | "endDate"> | null,
+  onDate: string,
+): boolean {
+  if (!record) return false;
+  if (record.adminStatus === "cancelled") return true;
+  if (record.endDate) return record.endDate < onDate;
+  return record.adminStatus === "revoked";
+}
+
+/**
  * What a seller's accreditation allows on a given date (doc 03 section 9, owner
  * ruling R3). Expired is NOT blocked: an expired seller may log in, sell, refer
  * and sponsor, with a reminder. Only a rights suspension, resignation or
@@ -38,8 +55,13 @@ export function getSellerStanding(record: AccreditationRecord, onDate: string): 
   // A resignation or termination takes effect after its end date.
   if (record.endDate && onDate > record.endDate) return { state: "blocked", reason: "ENDED" };
   if (record.adminStatus === "revoked" && !record.endDate) return { state: "blocked", reason: "ENDED" };
-  // A suspension blocks only sales dated on or after its effective date (OCT R28).
-  if (record.adminStatus === "suspended" && (!record.suspensionEffectiveDate || onDate >= record.suspensionEffectiveDate)) {
+  // A suspension blocks only sales dated inside its period (OCT R28). The
+  // history keeps every past period, so a backdated sale into a lifted
+  // suspension is still blocked (owner amendment, 2026-12-08).
+  const suspensionPeriods = getSuspensionPeriods(record);
+  if (isDateInSuspension(suspensionPeriods, onDate)) return { state: "blocked", reason: "SUSPENDED" };
+  // A suspended record with no open period is inconsistent; fail closed.
+  if (record.adminStatus === "suspended" && !suspensionPeriods.some((period) => period.endDate === null)) {
     return { state: "blocked", reason: "SUSPENDED" };
   }
   if (record.adminStatus === "pending" || record.adminStatus === "cancelled") return { state: "blocked", reason: "NOT_ACTIVE" };

@@ -12,6 +12,7 @@ import { restrictCustomer } from "@/modules/customers/rules";
 import type { OrgMember } from "@/modules/organization/types";
 import { tierDisplayName } from "@/modules/vip/tier-options";
 import type { Actor } from "@/server/auth/actor";
+import { requireAnyModule, requireModuleAction } from "@/server/auth/authorize";
 import { listAll, dbRead } from "@/server/db";
 import { CONTRACT_FIELDS, PAYMENT_FIELDS, SALE_FIELDS, loadCommissionRateSettings, loadCustomer, loadMembersFull, loadMembershipForContract, loadPaymentAdjustments, loadPaymentsOfContract, paymentEvidenceOf, toContract, toPayment, toSale, type ContractRow, type PaymentRow, type SaleRow } from "@/server/repositories/records";
 import type { CommissionRateSetting } from "@/modules/commissions/types";
@@ -86,6 +87,7 @@ export async function visibleContractViews(actor: Actor): Promise<ContractView[]
 }
 
 export async function listContractViews(actor: Actor, query: ListQuery) {
+  requireAnyModule(actor, ["sales", "vip-products", "finance"]);
   const views = await visibleContractViews(actor);
   const result = listPage(views, { ...query, memberId: actor.identity.memberId, userId: actor.userId }, CONTRACT_LIST);
   if (query.page === undefined) return result;
@@ -98,6 +100,7 @@ export async function listContractViews(actor: Actor, query: ListQuery) {
 }
 
 export async function getContractView(actor: Actor, id: string): Promise<ContractView> {
+  requireAnyModule(actor, ["sales", "vip-products", "finance"]);
   const [result, sales, rateSettings, members] = await Promise.all([
     dbRead<{ contract: ContractViewJoin | null }>(`query($id: UUID!) { contract(id: $id) { ${CONTRACT_VIEW_FIELDS} } }`, { id }),
     salesByContract(),
@@ -187,12 +190,14 @@ export async function visiblePaymentViews(actor: Actor): Promise<PaymentRowView[
 export { withoutScope as paymentWithoutScope };
 
 export async function listPaymentViews(actor: Actor, query: ListQuery) {
+  requireAnyModule(actor, ["finance", "sales"]);
   const visible = await visiblePaymentViews(actor);
   const page = listPage(visible, { ...query, memberId: actor.identity.memberId, userId: actor.userId }, paymentList(visible));
   return { ...page, items: page.items.map(withoutScope) };
 }
 
 export async function getPaymentView(actor: Actor, id: string): Promise<PaymentView> {
+  requireAnyModule(actor, ["finance", "sales"]);
   const result = await dbRead<{ payment: PaymentViewJoin | null }>(`query($id: UUID!) { payment(id: $id) { ${PAYMENT_VIEW_FIELDS} } }`, { id });
   const [sales, products, adjustments] = await Promise.all([salesByContract(), loadProducts(), loadPaymentAdjustments([id])]);
   const view = result.payment ? paymentViewOf(result.payment, sales, products, adjustments) : null;
@@ -277,11 +282,13 @@ export async function visibleSaleViews(actor: Actor): Promise<SaleView[]> {
 }
 
 export async function listSaleViews(actor: Actor, query: ListQuery) {
+  requireAnyModule(actor, ["sales", "reports"]);
   const views = await visibleSaleViews(actor);
   return listPage(views, { ...query, memberId: actor.identity.memberId, userId: actor.userId }, SALE_LIST);
 }
 
 export async function getSaleView(actor: Actor, id: string): Promise<SaleView> {
+  requireAnyModule(actor, ["sales", "reports"]);
   const result = await dbRead<{ sale: SaleViewJoin | null }>(`query($id: UUID!) { sale(id: $id) { ${SALE_VIEW_FIELDS} } }`, { id });
   if (!result.sale) throw notFound("Sale");
   const view = saleViewOf(result.sale, await adjustmentsBySale(result.sale.id));
@@ -291,6 +298,7 @@ export async function getSaleView(actor: Actor, id: string): Promise<SaleView> {
 
 // ---------------------------------------------------------------- customers and members
 export async function getCustomerView(actor: Actor, id: string): Promise<Customer> {
+  requireModuleAction(actor, "customers", "view");
   const customer = await loadCustomer(id);
   const broad = activeIdentityRoles(actor.identity).some((role) => BROAD_ROLES.has(role));
   if (!customer) throw notFound("Customer");
@@ -304,6 +312,7 @@ export async function getCustomerView(actor: Actor, id: string): Promise<Custome
 
 /** Members the person may see: everyone for office roles, the downline for IST, themselves for OST. */
 export async function listMemberViews(actor: Actor): Promise<OrgMember[]> {
+  requireModuleAction(actor, "sales-network-members", "view");
   const members = await loadMembersFull();
   const visible = getVisibleMemberIds(actor.identity, { members });
   return members.filter((member) => visible.has(member.id));

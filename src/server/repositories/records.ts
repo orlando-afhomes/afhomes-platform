@@ -238,7 +238,7 @@ export function toPayment(row: PaymentRow, saleId: string | null, adjustments: P
 type PaymentAdjustmentRow = { id: string; payment: Ref; kind: string; amountCentavos: string; date: string; reason: string; actor: Ref };
 const PAYMENT_ADJUSTMENT_FIELDS = "id payment { id } kind amountCentavos date reason actor { id }";
 const toPaymentAdjustment = (row: PaymentAdjustmentRow): PaymentAdjustment => ({
-  id: row.id, kind: row.kind === "refund" ? "refund" : "reversal", amountCentavos: int64ToCentavos(row.amountCentavos), date: row.date, reason: row.reason, actorId: row.actor?.id ?? "",
+  id: row.id, kind: row.kind === "refund" || row.kind === "transfer_out" ? row.kind : "reversal", amountCentavos: int64ToCentavos(row.amountCentavos), date: row.date, reason: row.reason, actorId: row.actor?.id ?? "",
 });
 
 /** Reversals and refunds grouped by payment; one query for a list, one for a single payment. */

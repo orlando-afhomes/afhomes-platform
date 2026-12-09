@@ -15,6 +15,7 @@ import { sortForTable, type TableOrder } from "@/shared/lib/table-order";
 import { Pagination } from "./pagination";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
+import { Checkbox } from "@/shared/ui/checkbox";
 import { isRowControlClick } from "./clickable-row";
 import { cn } from "@/shared/lib/utils";
 
@@ -74,6 +75,7 @@ export function DataTable<T>({
   getRowLabel,
   showAllRows = false,
   orderBy,
+  selection,
 }: {
   data: T[];
   columns: ColumnDef<T, unknown>[];
@@ -99,6 +101,8 @@ export function DataTable<T>({
   showAllRows?: boolean;
   /** Newest record first, with attention rows ahead on the same date. Keep the object module-level so memoization holds. */
   orderBy?: TableOrder<T>;
+  /** Adds a leading tick column. Callers own the selected ids and act on them in a bulk bar. */
+  selection?: { selected: ReadonlySet<string>; onChange: (next: Set<string>) => void; selectable?: (row: T) => boolean };
 }) {
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: TABLE_PAGE_SIZE });
   const orderedRows = useMemo(() => sortForTable(data, orderBy), [data, orderBy]);
@@ -122,7 +126,25 @@ export function DataTable<T>({
     }
   }
   const rows = table.getRowModel().rows;
-  const columnCount = columns.length + (rowActions ? 1 : 0);
+  const columnCount = columns.length + (rowActions ? 1 : 0) + (selection ? 1 : 0);
+  const selectableRows = selection?.selectable ? rows.filter((row) => selection.selectable!(row.original)) : rows;
+  const allOnPageSelected = selectableRows.length > 0 && selectableRows.every((row) => selection?.selected.has(row.id));
+  const togglePage = (checked: boolean) => {
+    if (!selection) return;
+    const next = new Set(selection.selected);
+    for (const row of selectableRows) {
+      if (checked) next.add(row.id);
+      else next.delete(row.id);
+    }
+    selection.onChange(next);
+  };
+  const toggleRow = (id: string, checked: boolean) => {
+    if (!selection) return;
+    const next = new Set(selection.selected);
+    if (checked) next.add(id);
+    else next.delete(id);
+    selection.onChange(next);
+  };
   const footer = serverPagination ?? {
     page: pagination.pageIndex + 1,
     pageSize: pagination.pageSize,
@@ -137,6 +159,16 @@ export function DataTable<T>({
           <TableHeader>
             {table.getHeaderGroups().map((group) => (
               <TableRow key={group.id} className="tw:bg-(--color-bg-surface) tw:hover:bg-(--color-bg-surface)">
+                {selection ? (
+                  <TableHead className="tw:h-11 tw:w-12 tw:px-3">
+                    <Checkbox
+                      checked={allOnPageSelected}
+                      disabled={selectableRows.length === 0}
+                      onCheckedChange={(checked) => togglePage(checked === true)}
+                      aria-label={allOnPageSelected ? "Clear selected rows on this page" : "Select every selectable row on this page"}
+                    />
+                  </TableHead>
+                ) : null}
                 {group.headers.map((header) => (
                   <TableHead
                     key={header.id}
@@ -157,6 +189,7 @@ export function DataTable<T>({
             {loading ? (
               Array.from({ length: 5 }, (_, index) => (
                 <TableRow key={`loading-${index}`}>
+                  {selection ? <TableCell className="tw:px-3 tw:py-3.5"><Skeleton className="tw:size-4" /></TableCell> : null}
                   {columns.map((column, columnIndex) => (
                     <TableCell key={`${index}-${columnIndex}`} className={cn("tw:px-3 tw:py-3.5", columnClass(column.meta))}>
                       <Skeleton className={cn("tw:h-4", columnIndex === 0 ? "tw:w-3/5" : index % 2 ? "tw:w-2/3" : "tw:w-1/2")} />
@@ -176,7 +209,7 @@ export function DataTable<T>({
                 </TableCell>
               </TableRow>
             ) : (
-              rows.map((row) => (
+              rows.map((row, index) => (
                 <TableRow
                   key={row.id}
                   data-row-key={row.id}
@@ -206,6 +239,17 @@ export function DataTable<T>({
                       : undefined
                   }
                 >
+                  {selection ? (
+                    <TableCell className="tw:px-3 tw:py-2">
+                      {!selection.selectable || selection.selectable(row.original) ? (
+                        <Checkbox
+                          checked={selection.selected.has(row.id)}
+                          onCheckedChange={(checked) => toggleRow(row.id, checked === true)}
+                          aria-label={`Select ${getRowLabel?.(row.original) ?? `row ${index + 1}`}`}
+                        />
+                      ) : null}
+                    </TableCell>
+                  ) : null}
                   {row.getVisibleCells().map((cell) => (
                     <TableCell key={cell.id} className={cn("tw:px-3 tw:py-2", columnClass(cell.column.columnDef.meta))}>
                       <CellContent cell={cell} />

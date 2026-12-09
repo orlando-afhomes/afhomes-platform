@@ -217,7 +217,7 @@ Per tranche: number, due date, measurement period, Qualifying Spend, status (Unr
 
 ### 15.2 Ledger
 
-Every points movement is a ledger entry referencing the membership, VIP Number, tranche, bucket, amount, cause (release, waiver release, reservation, redemption, cancellation return, no-show or late-cancellation forfeit, transfer closure, expiry forfeit, import), source document, actor and date. Entries are never overwritten; corrections are separate, reasoned entries. One tranche is released at most once.
+Every points movement is a ledger entry referencing the membership, VIP Number, tranche, bucket, amount, cause (release, waiver release, reservation, redemption, cancellation return, no-show or late-cancellation forfeit, transfer closure, carry-in from a replaced card, expiry forfeit, import), source document, actor and date. Entries are never overwritten; corrections are separate, reasoned entries. One tranche is released at most once. A carry-in entry is not a new release: it moves unused points from the same customer's replaced card and leaves the new card's Welcome Gift schedule fresh.
 
 ---
 
@@ -248,6 +248,8 @@ During Financial Hold: new benefit usage, including redemption, is restricted; t
 A transfer needs a written request from the Primary Cardholder and written management approval. On an approved transfer, points not yet redeemed stay personal to the original holder and do not pass to the new holder: they are closed on the card as "not transferred" and are forfeited: neither the former holder nor the new holder may use them (owner follow-up ruling, 2026-11-12). The new holder gets only future tranches. Future tranches continue for the new holder under the original Grant terms and the original PAD. The transfer workflow is in doc 10.
 
 On the death of the Primary Cardholder, the Grant permits transfer to one direct legal heir, subject to management approval, inheritance documents and a Successor Customer Acknowledgement Annex. Stay Points already perfected through redemption before death pass to the heir (Grant §V). The heirs request a written transfer, which management approves, and the same transfer rules apply: released but unredeemed points are forfeited and the heir gets only future tranches (owner follow-up ruling, 2026-11-12).
+
+**Card level change is not a card transfer (owner decision 2026-12-08; doc 06 §9.3).** When the same customer changes card level and receives a replacement number, the old card is recalled and voided, and its unused released points carry over to the new card. The change records a `transfer` closure on the old membership and a matching `carry_in` entry on the new membership for each tranche and bucket. The new card's Annual Welcome Gift schedule starts fresh from its own activation and Card Claim Date; the carried points keep their original tranche and bucket and expire with the new card. Nothing is forfeited merely because the level changed. This differs from a transfer to another person, where the former holder's unused points are forfeited and the new holder gets only future tranches.
 
 ---
 
@@ -489,3 +491,12 @@ This ruling takes precedence over earlier text in this document where it differs
 1. **A late bill still releases the tranche (sections 3, 12 item 5 and 19 item 2).** A tranche not released at its due date is not finally closed. If a bill dated inside that tranche's measurement period is approved after the due date and completes the tier minimum, the tranche is released on the approval date. It stays released.
 2. **Status and reporting (sections 15 and 23; doc 11).** Until the late bill is approved, the tranche is reported as Non-Activated as of its due date. The release, when it happens, is dated on the bill's approval business date and appears as a normal release. Nothing is backdated, and one tranche is released at most once.
 3. **No other change.** Measurement periods, tier minimums, waiver rules and forfeiture at expiry are unchanged.
+
+## Owner decision amendment (2026-12-09, points on a card level change)
+
+Approved by the owner on 2026-12-08 and built under doc 06 §9.3.
+
+1. **Same customer, same points.** When a card level change replaces the card, unused released points on the old card carry over to the new card. The old card is cancelled and its card is voided; the new card belongs to the same customer. This is not the card-transfer rule in section 18, and it is not a forfeiture.
+2. **How it is recorded.** At the new card's activation, the system computes the old card's unused points, writes a `transfer` closure on the old membership, and writes a `carry_in` entry on the new membership for each tranche and bucket. The old and new memberships keep their own history. Points that were already reserved, redeemed or forfeited are not carried.
+3. **Fresh Welcome Gift.** The replacement contract's own benefits and Card Claim Date drive the new card's Annual Welcome Gift. A carry-in entry is not a tranche release, so it never marks a new tranche as given. Carried points expire with the new card's validity.
+4. **No double counting.** A point appears on exactly one active card: it is closed on the old card before it is carried to the new one. A later card transfer to another person still forfeits whatever is unused at that time.

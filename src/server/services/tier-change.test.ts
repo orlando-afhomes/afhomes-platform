@@ -1,0 +1,353 @@
+// @vitest-environment node
+// Phase 3: Change Card Level (upgrade and downgrade) against the disposable test emulators.
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { configureEmulatorEnv, emulatorsUp, sessionCookieFor } from "@/server/testing/emulator";
+import { addDaysToDate, manilaToday } from "@/shared/lib/dates";
+
+configureEmulatorEnv();
+const up = await emulatorsUp();
+const { SEED_ACCOUNTS } = await import("@/data/seed/dev-credentials");
+const account = (identityId: string) => SEED_ACCOUNTS.find((row) => row.identityId === identityId)!;
+
+describe.skipIf(!up)("card level change (emulators)", () => {
+  let contracts: typeof import("@/server/services/contracts");
+  let sales: typeof import("@/server/services/sales");
+  let payments: typeof import("@/server/services/payments");
+  let memberships: typeof import("@/server/services/membership");
+  let stayPoints: typeof import("@/server/services/stay-points");
+  let tierChange: typeof import("@/server/services/tier-change");
+  let records: typeof import("@/server/repositories/records");
+  let db: typeof import("@/server/db");
+  let admin: Awaited<ReturnType<typeof import("@/server/auth/actor").requireActor>>;
+  let clerk: typeof admin;
+  let finance: typeof admin;
+
+  const suffix = Date.now();
+  const contractIds: string[] = [];
+  const saleIds: string[] = [];
+  const memberIds: string[] = [];
+  const customerIds: string[] = [];
+  let sellerMemberId = "";
+  let referrerMemberId = "";
+  let tag = 0;
+  let customerTag = 0;
+  let closedForTest: string | null = null;
+  let pastMonth = "";
+
+  const deleteRows = async (table: string, ids: readonly string[]) => {
+    for (const id of ids) await db.dbWrite(`mutation($id: UUID!) { ${table}_delete(id: $id) }`, { id }).catch(() => undefined);
+  };
+
+  beforeAll(async () => {
+    contracts = await import("@/server/services/contracts");
+    sales = await import("@/server/services/sales");
+    payments = await import("@/server/services/payments");
+    memberships = await import("@/server/services/membership");
+    stayPoints = await import("@/server/services/stay-points");
+    tierChange = await import("@/server/services/tier-change");
+    records = await import("@/server/repositories/records");
+    db = await import("@/server/db");
+    const auth = await import("@/server/auth/actor");
+    const session = await import("@/app/api/v1/session/route");
+    const cookie = async (identityId: string) => (await auth.resolveActorFromSessionCookie(await sessionCookieFor(session.POST, account(identityId).email, account(identityId).password)))!;
+    admin = await cookie("dev-admin");
+    clerk = await cookie("dev-clerk");
+    finance = await cookie("dev-finance");
+
+    await db.dbWrite(`mutation($d: Member_Data!) { member_insert(data: $d) }`, { d: { displayName: `Tier Seller ${suffix}`, designation: "OST", branchId: "branch-a", status: "active" } });
+    await db.dbWrite(`mutation($d: Member_Data!) { member_insert(data: $d) }`, { d: { displayName: `Tier Referrer ${suffix}`, designation: "SM", branchId: "branch-a", status: "active" } });
+    const members = await records.loadMembersFull();
+    sellerMemberId = members.find((member) => member.displayName === `Tier Seller ${suffix}`)!.id;
+    referrerMemberId = members.find((member) => member.displayName === `Tier Referrer ${suffix}`)!.id;
+    memberIds.push(sellerMemberId, referrerMemberId);
+    for (const [memberId, role, rateBp] of [[sellerMemberId, "DSC", 500], [referrerMemberId, "DRI", 200]] as const) {
+      await db.dbWrite(`mutation($d: CommissionRateSetting_Data!) { commissionRateSetting_insert(data: $d) }`, {
+        d: { memberId, product: "VIP", role, rateBp, standardRateBp: rateBp },
+      });
+    }
+    // A past month with no receipts and no closed-month row: the settlement and bill dates in the points test.
+    const closed = new Set((await payments.listClosedMonths(finance)).map((row) => row.month));
+    for (const year of [2023, 2024]) {
+      for (let month = 1; month <= 12; month += 1) {
+        const candidate = `${year}-${String(month).padStart(2, "0")}`;
+        if (!closed.has(candidate)) { pastMonth = candidate; break; }
+      }
+      if (pastMonth) break;
+    }
+  }, 120_000);
+
+  afterAll(async () => {
+    const membershipsOfContracts = await db.dbRead<{ memberships: Array<{ id: string }> }>(
+      `query($ids: [UUID!]) { memberships(where: { contract: { id: { in: $ids } } }) { id } }`, { ids: contractIds }).catch(() => ({ memberships: [] }));
+    const membershipIds = membershipsOfContracts.memberships.map((row) => row.id);
+    for (const membershipId of membershipIds) {
+      await db.dbWrite(`mutation($m: UUID!) { stayPointsLedgerEntry_deleteMany(where: { membership: { id: { eq: $m } } }) }`, { m: membershipId }).catch(() => undefined);
+      await db.dbWrite(`mutation($m: UUID!) { resortSpend_deleteMany(where: { membership: { id: { eq: $m } } }) }`, { m: membershipId }).catch(() => undefined);
+      await db.dbWrite(`mutation($m: UUID!) { stayPointsWaiver_deleteMany(where: { membership: { id: { eq: $m } } }) }`, { m: membershipId }).catch(() => undefined);
+      await db.dbWrite(`mutation($id: UUID!) { membership_delete(id: $id) }`, { id: membershipId }).catch(() => undefined);
+    }
+    for (const saleId of saleIds) {
+      await db.dbWrite(`mutation($s: UUID!) { commissionClawback_deleteMany(where: { sale: { id: { eq: $s } } }) }`, { s: saleId }).catch(() => undefined);
+      await db.dbWrite(`mutation($s: UUID!) { commission_deleteMany(where: { sale: { id: { eq: $s } } }) }`, { s: saleId }).catch(() => undefined);
+      await db.dbWrite(`mutation($s: UUID!) { saleAdjustment_deleteMany(where: { sale: { id: { eq: $s } } }) }`, { s: saleId }).catch(() => undefined);
+    }
+    for (const contractId of contractIds) {
+      const paymentRows = await db.dbRead<{ payments: Array<{ id: string }> }>(`query($c: UUID!) { payments(where: { contract: { id: { eq: $c } } }) { id } }`, { c: contractId }).catch(() => ({ payments: [] }));
+      const paymentIds = paymentRows.payments.map((row) => row.id);
+      if (paymentIds.length) await db.dbWrite(`mutation($ids: [UUID!]) { paymentAdjustment_deleteMany(where: { payment: { id: { in: $ids } } }) }`, { ids: paymentIds }).catch(() => undefined);
+      await deleteRows("payment", paymentIds);
+    }
+    for (const saleId of saleIds) await db.dbWrite(`mutation($id: UUID!) { sale_delete(id: $id) }`, { id: saleId }).catch(() => undefined);
+    for (const contractId of contractIds) await db.dbWrite(`mutation($id: UUID!) { contract_delete(id: $id) }`, { id: contractId }).catch(() => undefined);
+    for (const memberId of memberIds) {
+      await db.dbWrite(`mutation($m: UUID!) { commissionRateSetting_deleteMany(where: { member: { id: { eq: $m } } }) }`, { m: memberId }).catch(() => undefined);
+      await db.dbWrite(`mutation($id: UUID!) { member_delete(id: $id) }`, { id: memberId }).catch(() => undefined);
+    }
+    for (const customerId of customerIds) await db.dbWrite(`mutation($id: UUID!) { customer_delete(id: $id) }`, { id: customerId }).catch(() => undefined);
+    if (closedForTest) {
+      const month = closedForTest;
+      await db.dbWrite(`mutation($m: String!) { closedMonth_deleteMany(where: { month: { eq: $m } }) }`, { m: month }).catch(() => undefined);
+      await db.dbWrite(`mutation($m: String!) { monthLock_updateMany(where: { month: { eq: $m } }, data: { closedAt: null }) }`, { m: month }).catch(() => undefined);
+    }
+  }, 120_000);
+
+  async function freshCustomerId(): Promise<string> {
+    const [customerRows, usedRows] = await Promise.all([
+      db.dbRead<{ customers: Array<{ id: string }> }>(`query { customers(where: { status: { eq: "approved" } }, limit: 100) { id } }`),
+      db.dbRead<{ contracts: Array<{ customer: { id: string } | null }> }>(`query { contracts(limit: 1000) { customer { id } } }`),
+    ]);
+    const used = new Set(usedRows.contracts.map((row) => row.customer?.id));
+    const free = customerRows.customers.find((row) => !used.has(row.id));
+    if (free) return free.id;
+    customerTag += 1;
+    const displayName = `Tier Customer ${suffix}-${customerTag}`;
+    await db.dbWrite(`mutation($d: Customer_Data!) { customer_insert(data: $d) }`, {
+      d: { displayName, branchId: "branch-a", ownerMemberId: sellerMemberId, status: "approved", createdOn: manilaToday(), listRank: 2 },
+    });
+    const created = await db.dbRead<{ customers: Array<{ id: string }> }>(`query($n: String!) { customers(where: { displayName: { eq: $n } }) { id } }`, { n: displayName });
+    const id = created.customers[0].id;
+    customerIds.push(id);
+    return id;
+  }
+
+  async function openContract(productCode: string, schemeId: string) {
+    const contract = await contracts.prepareContract(clerk, {
+      customerId: await freshCustomerId(), schemeId, productCode, classification: "S", customerAccepted: true,
+      sellerMemberId, referrerMemberId,
+    });
+    contractIds.push(contract.id);
+    const submitted = await contracts.submitContract(clerk, contract.id);
+    if (!submitted.sale) throw new Error("The sale was not recorded.");
+    saleIds.push(submitted.sale.id);
+    await sales.approveSale(admin, submitted.sale.id);
+    return { contractId: contract.id, saleId: submitted.sale.id };
+  }
+
+  async function pay(contractId: string, purpose: string, amountCentavos: number, paidDate: string) {
+    tag += 1;
+    const submitted = await payments.submitPayment(clerk, {
+      contractId, purpose: purpose as never, amountCentavos, method: "Cash", paidDate,
+      referenceNo: `TC-${suffix}-${tag}`,
+    });
+    await payments.verifyPayment(finance, submitted.id);
+    return submitted.id;
+  }
+
+  /** Pays the reservation and the first installment, then one more installment, so the number issues and the old commission releases. */
+  async function payToRelease(contractId: string, requiredInitialCentavos: number, installmentCentavos: number, month: string) {
+    await contracts.recordSignedAgreement(admin, contractId);
+    const reservation = 1_000_000;
+    await pay(contractId, "reservation", reservation, `${month}-01`);
+    const rest = Math.max(0, requiredInitialCentavos - reservation);
+    if (rest > 0) await pay(contractId, "installment", rest, `${month}-05`);
+    await pay(contractId, "installment", installmentCentavos, `${month}-10`);
+  }
+
+  it("changes the level on the same contract and sale before a VIP Number exists (Path A)", async () => {
+    const { contractId, saleId } = await openContract("B1", "scheme-installment-4m");
+    const before = (await records.loadContract(contractId))!.contract;
+    expect(before.vipNumber).toBeUndefined();
+
+    // B1 72,000; G1 390,000 on the same 4-month plan.
+    await contracts.proposeTermsAmendment(clerk, contractId, {
+      productCode: "G1", priceCentavos: 39_000_000, schemeId: "scheme-installment-4m", reason: "Customer moved up to Gold before the number was issued.",
+    });
+    await contracts.approveTermsAmendment(admin, contractId);
+    const confirmed = await contracts.confirmTermsAmendment(finance, contractId);
+
+    expect(confirmed.productCode).toBe("G1");
+    expect(confirmed.priceCentavos).toBe(39_000_000);
+    expect(confirmed.validityYears).toBe(22);
+    expect(confirmed.productConfigVersion).toBe(1);
+    expect(confirmed.benefits.lifetimePoints).toBe(500_000);
+    expect(confirmed.paymentCode).toBe("T04");
+    expect(confirmed.replacedByContractId).toBeUndefined();
+    const sale = (await records.loadSale(saleId))!;
+    expect(sale.productCode).toBe("G1");
+    expect(sale.valueCentavos).toBe(39_000_000);
+    expect((await records.loadContract(contractId))!.contract.vipNumber).toBeUndefined();
+  }, 120_000);
+
+  it("upgrades mid-installment: old sale Upgraded, new number, old commissions held, new sale earns from zero", async () => {
+    const { contractId, saleId } = await openContract("B1", "scheme-installment-4m");
+    await payToRelease(contractId, 2_550_000, 1_550_000, pastMonth);
+    const oldContract = (await records.loadContract(contractId))!.contract;
+    expect(oldContract.vipNumber).toHaveLength(17);
+    const oldCommissions = await records.loadCommissionsOfSale(saleId);
+    expect(oldCommissions).toHaveLength(2);
+    expect(oldCommissions.every((item) => item.status === "released")).toBe(true);
+    await tierChange.requestTierChange(clerk, contractId, {
+      productCode: "G1", schemeId: "scheme-installment-4m", signedReference: "TC-RA-G1-001", reason: "Customer upgraded from Bronze to Gold.",
+    });
+    await tierChange.approveTierChange(admin, contractId);
+    const oldAfter = await tierChange.confirmTierChange(finance, contractId);
+    const oldSale = (await records.loadSale(saleId))!;
+    expect(oldSale.status).toBe("upgraded");
+    expect(oldAfter.replacedByContractId).toBeTruthy();
+    expect(oldAfter.tierChange?.status).toBe("confirmed");
+
+    const replacement = (await records.loadContract(oldAfter.replacedByContractId!))!.contract;
+    expect(replacement.replacesContractId).toBe(contractId);
+    expect(replacement.productCode).toBe("G1");
+    expect(replacement.vipNumber).toHaveLength(17);
+    expect(replacement.vipNumber!.endsWith("G1T04S")).toBe(true);
+    const replacedAudit = (await db.dbRead<{ auditEvents: Array<{ details: { newValue: string } | null }> }>(
+      `query($id: String!) { auditEvents(where: { entityType: { eq: "contract" }, entityId: { eq: $id }, action: { eq: "VIP_NUMBER_REPLACED" } }) { details } }`,
+      { id: contractId },
+    )).auditEvents.at(-1);
+    expect(replacedAudit?.details?.newValue).toBe(replacement.vipNumber);
+    const newSale = (await records.loadSaleForContract(replacement.id))!.sale;
+    expect(newSale.status).toBe("pending");
+    expect(newSale.valueCentavos).toBe(39_000_000);
+    for (const commission of await records.loadCommissionsOfSale(saleId)) expect(commission.status).toBe("on_hold");
+
+    // The credited 41,000 is below 25% of Gold; later payments confirm the new sale and release its own commission at 40%.
+    await pay(replacement.id, "installment", 6_000_000, manilaToday());
+    expect((await records.loadSaleForContract(replacement.id))!.sale.status).toBe("confirmed");
+    await pay(replacement.id, "installment", 6_000_000, manilaToday());
+    const newCommissions = await records.loadCommissionsOfSale(newSale.id);
+    expect(newCommissions).toHaveLength(2);
+    expect(newCommissions.every((item) => item.status === "released")).toBe(true);
+    expect(newCommissions.every((item) => item.basisCentavos === 39_000_000)).toBe(true);
+  }, 300_000);
+
+  it("carries unused Stay Points to the replacement card and starts a fresh Welcome Gift (fully paid Bronze to Silver)", async () => {
+    const { contractId, saleId } = await openContract("B1", "scheme-spot-cash");
+    await contracts.recordSignedAgreement(admin, contractId);
+    await contracts.finalizeContract(admin, contractId);
+    await pay(contractId, "full", 5_400_000, `${pastMonth}-05`);
+    const oldMembership = await records.loadMembershipForContract(contractId);
+    expect(oldMembership).toBeTruthy();
+    await memberships.activate(admin, oldMembership!.id);
+    await memberships.recordCardClaim(admin, oldMembership!.id);
+    // Give the old card a released tranche without waiting two years: a recorded deemed PAD and a qualifying bill.
+    const yesterday = addDaysToDate(manilaToday(), -1)!;
+    await db.dbWrite(`mutation($id: UUID!, $d: Date!) { membership_update(id: $id, data: { deemedPadDate: $d }) }`, { id: oldMembership!.id, d: yesterday });
+    const venues = await stayPoints.venues(admin);
+    const entered = await stayPoints.act(admin, {
+      action: "enter", membershipId: oldMembership!.id, date: `${pastMonth}-10`, venueId: venues[0].id,
+      grossCentavos: 200_000, excludedCentavos: 0, holder: "primary", description: "Tier change test bill", reference: `TC-BILL-${suffix}`,
+    });
+    const spend = entered.spends.find((item) => item.verificationRef === `TC-BILL-${suffix}`)!;
+    const approvedBill = await stayPoints.act(admin, { action: "approve", spendId: spend.id });
+    expect(approvedBill.ledger!.balances.spendableWeekday).toBeGreaterThanOrEqual(7_000);
+    expect(approvedBill.ledger!.balances.spendableWeekend).toBeGreaterThanOrEqual(3_000);
+
+    await tierChange.requestTierChange(clerk, contractId, {
+      productCode: "S1", schemeId: "scheme-spot-cash", signedReference: "TC-RA-S1-002", reason: "Customer moved from Bronze to Silver.",
+    });
+    await tierChange.approveTierChange(admin, contractId);
+    const changed = await tierChange.confirmTierChange(finance, contractId);
+    expect((await records.loadMembership(oldMembership!.id))!.status).toBe("cancelled");
+    const replacementId = changed.replacedByContractId!;
+    expect(await records.loadMembershipForContract(replacementId)).toBeNull();
+
+    // The credited 54,000 is 28% of Silver: the new sale is confirmed, but the membership waits for full settlement.
+    await pay(replacementId, "full", 13_800_000, manilaToday());
+    const newMembership = await records.loadMembershipForContract(replacementId);
+    expect(newMembership?.status).toBe("pending");
+    await memberships.activate(admin, newMembership!.id);
+    await memberships.recordCardClaim(admin, newMembership!.id);
+    const newPoints = (await stayPoints.list(admin)).find((row) => row.membershipId === newMembership!.id)!;
+    expect(newPoints.ledger!.balances.spendableWeekday).toBeGreaterThanOrEqual(7_000);
+    expect(newPoints.ledger!.balances.spendableWeekend).toBeGreaterThanOrEqual(3_000);
+    expect(newPoints.ledger!.entries.some((entry) => entry.type === "carry_in")).toBe(true);
+    expect(await records.loadSaleForContract(replacementId)).toBeTruthy();
+    expect((await records.loadSale(saleId))!.status).toBe("upgraded");
+  }, 300_000);
+
+  it("downgrades a fully paid Gold card to Silver: excess goes to refund review and the refund is allowed", async () => {
+    const { contractId, saleId } = await openContract("G1", "scheme-spot-cash");
+    await contracts.recordSignedAgreement(admin, contractId);
+    await contracts.finalizeContract(admin, contractId);
+    const goldPaymentId = await pay(contractId, "full", 31_200_000, manilaToday());
+    expect((await records.loadContract(contractId))!.contract.vipNumber).toHaveLength(17);
+    const oldMembership = await records.loadMembershipForContract(contractId);
+    expect(oldMembership?.status).toBe("pending");
+
+    await tierChange.requestTierChange(clerk, contractId, {
+      productCode: "S1", schemeId: "scheme-spot-cash", signedReference: "TC-RA-S1-003", reason: "Customer moved down from Gold to Silver.",
+    });
+    await tierChange.approveTierChange(admin, contractId);
+    const changed = await tierChange.confirmTierChange(finance, contractId);
+    const replacementId = changed.replacedByContractId!;
+    const oldPayments = await records.loadPaymentsOfContract(contractId, saleId);
+    expect(oldPayments.reduce((sum, item) => sum + Math.max(0, item.amountCentavos - item.adjustments.reduce((total, adjustment) => total + adjustment.amountCentavos, 0)), 0)).toBe(12_000_000);
+    expect(oldPayments.flatMap((item) => item.adjustments).some((item) => item.kind === "transfer_out")).toBe(true);
+    const newPayments = await records.loadPaymentsOfContract(replacementId, (await records.loadSaleForContract(replacementId))!.sale.id);
+    expect(newPayments).toHaveLength(1);
+    expect(newPayments[0]).toMatchObject({ purpose: "credit_transfer", amountCentavos: 19_200_000 });
+    expect(newPayments[0].countedDate).toBe(manilaToday());
+    expect((await records.loadSaleForContract(replacementId))!.sale.status).toBe("confirmed");
+    expect(await records.loadMembershipForContract(replacementId)).toBeTruthy();
+    expect((await records.loadContract(contractId))!.contract.tierChange?.financeReviewRequired).toBe(true);
+
+    await payments.adjustPayment(finance, goldPaymentId, { kind: "refund", amountCentavos: 12_000_000, reason: "Card level downgrade excess refund." });
+    const refunded = await records.loadPaymentsOfContract(contractId, saleId);
+    expect(refunded.flatMap((item) => item.adjustments).some((item) => item.kind === "refund" && item.amountCentavos === 12_000_000)).toBe(true);
+
+    // Reports and Closed Deal counts: the old sale is excluded, the replacement is counted once, and the money is not lost.
+    const { snapshotCounts, confirmedValueInPeriod } = await import("@/modules/sales/rules");
+    const { periodCollections } = await import("@/modules/finance/rules");
+    const allSales = [await records.loadSale(saleId), (await records.loadSaleForContract(replacementId))!.sale].filter((item): item is NonNullable<typeof item> => Boolean(item));
+    expect(snapshotCounts(allSales)).toMatchObject({ confirmed: 1, pending: 0 });
+    expect(confirmedValueInPeriod(allSales, "2020-01-01", "2099-12-31")).toBe(19_200_000);
+    const oldAll = await records.loadPaymentsOfContract(contractId, saleId);
+    const newAll = await records.loadPaymentsOfContract(replacementId, (await records.loadSaleForContract(replacementId))!.sale.id);
+    expect(periodCollections([...oldAll, ...newAll], "2020-01-01", "2099-12-31").net).toBe(31_200_000 - 12_000_000);
+  }, 300_000);
+
+  it("blocks the same approver from confirming and refuses a duplicate confirm", async () => {
+    const { contractId } = await openContract("B1", "scheme-installment-4m");
+    await payToRelease(contractId, 2_550_000, 1_550_000, pastMonth);
+    await tierChange.requestTierChange(clerk, contractId, { productCode: "G1", schemeId: "scheme-installment-4m", signedReference: "TC-RA-G1-004", reason: "Second-approver test." });
+    await tierChange.approveTierChange(admin, contractId);
+    await expect(tierChange.confirmTierChange(admin, contractId)).rejects.toMatchObject({ status: 409, code: "second_approver_required" });
+    await tierChange.confirmTierChange(finance, contractId);
+    await expect(tierChange.confirmTierChange(finance, contractId)).rejects.toMatchObject({ status: 409, code: "tier_change_confirmed" });
+  }, 300_000);
+
+  it("posts the credit transfer and the old reversal in the first open month when the current month is closed", async () => {
+    const { contractId, saleId } = await openContract("B1", "scheme-installment-4m");
+    await payToRelease(contractId, 2_550_000, 1_550_000, pastMonth);
+    await tierChange.requestTierChange(clerk, contractId, { productCode: "G1", schemeId: "scheme-installment-4m", signedReference: "TC-RA-G1-005", reason: "Month lock test." });
+    await tierChange.approveTierChange(admin, contractId);
+    const currentMonth = manilaToday().slice(0, 7);
+    closedForTest = currentMonth;
+    await db.dbWrite(`mutation($d: MonthLock_Data!, $c: ClosedMonth_Data!) { monthLock_upsert(data: $d) closedMonth_insert(data: $c) }`, {
+      d: { month: currentMonth, closedAt: new Date().toISOString() },
+      c: { month: currentMonth, closedAt: new Date().toISOString(), snapshot: {} },
+    });
+    const changed = await tierChange.confirmTierChange(finance, contractId);
+    const replacementId = changed.replacedByContractId!;
+    const newSale = (await records.loadSaleForContract(replacementId))!.sale;
+    const credit = (await records.loadPaymentsOfContract(replacementId, newSale.id))[0];
+    const [nextYear, nextMonth] = (() => {
+      const [year, month] = currentMonth.split("-").map(Number);
+      return month === 12 ? [year + 1, 1] : [year, month + 1];
+    })();
+    expect(credit.countedDate).toBe(`${nextYear}-${String(nextMonth).padStart(2, "0")}-01`);
+    const oldAdjustments = (await records.loadSale(saleId))!.adjustments;
+    expect(oldAdjustments.some((item) => item.kind === "reversal" && item.date.startsWith(`${nextYear}-${String(nextMonth).padStart(2, "0")}`))).toBe(true);
+  }, 300_000);
+});

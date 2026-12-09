@@ -54,7 +54,17 @@ export type UpdateContractInput = {
   nonStandardTerms?: NonStandardTermsInput;
 };
 
-export type ProposeTermsAmendmentInput = { priceCentavos: number; schemeId: string; reason: string; signedReference?: string; months?: number; dueDates?: Record<number, string> };
+export type ProposeTermsAmendmentInput = { priceCentavos: number; schemeId: string; reason: string; signedReference?: string; months?: number; dueDates?: Record<number, string>; productCode?: string };
+
+/** Request a card level change after the VIP Number exists (doc 06 §9.3). */
+export type TierChangeInput = {
+  productCode: string;
+  schemeId: string;
+  signedReference: string;
+  reason: string;
+  sellerMemberId?: string;
+  referrerMemberId?: string | null;
+};
 
 export interface ContractRepository {
   list(options?: MockAsyncOptions): Promise<ContractView[]>;
@@ -66,6 +76,10 @@ export interface ContractRepository {
   proposeTermsAmendment(id: string, input: ProposeTermsAmendmentInput, options?: MockAsyncOptions): Promise<ContractView>;
   approveTermsAmendment(id: string, options?: MockAsyncOptions): Promise<ContractView>;
   confirmTermsAmendment(id: string, options?: MockAsyncOptions): Promise<ContractView>;
+  /** Request a card level change after the VIP Number exists; the Administrator approves and Finance confirms. */
+  requestTierChange(id: string, input: TierChangeInput, options?: MockAsyncOptions): Promise<ContractView>;
+  approveTierChange(id: string, options?: MockAsyncOptions): Promise<ContractView>;
+  confirmTierChange(id: string, options?: MockAsyncOptions): Promise<ContractView>;
   submit(id: string, options?: MockAsyncOptions): Promise<ContractView>;
   returnForCorrection(id: string, reason: string, options?: MockAsyncOptions): Promise<ContractView>;
   finalize(id: string, options?: MockAsyncOptions): Promise<ContractView>;

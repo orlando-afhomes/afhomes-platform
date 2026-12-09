@@ -333,6 +333,33 @@ extend type Mutation {
     data: PublicSecuritySettings_Data!
   ): PublicSecuritySettings_KeyOutput! @fdc_generated(from: "PublicSecuritySettings", purpose: INSERT_SINGLE)
   """
+  ✨ Insert a single `PurgeJob` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  purgeJob_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: PurgeJob_Data!
+  ): PurgeJob_KeyOutput! @fdc_generated(from: "PurgeJob", purpose: INSERT_SINGLE)
+  """
+  ✨ Insert a single `PurgeRecord` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  purgeRecord_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: PurgeRecord_Data!
+  ): PurgeRecord_KeyOutput! @fdc_generated(from: "PurgeRecord", purpose: INSERT_SINGLE)
+  """
+  ✨ Insert a single `PurgeSettings` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  purgeSettings_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: PurgeSettings_Data!
+  ): PurgeSettings_KeyOutput! @fdc_generated(from: "PurgeSettings", purpose: INSERT_SINGLE)
+  """
   ✨ Insert a single `ReceiptImportBatch` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
   receiptImportBatch_insert(
@@ -377,6 +404,15 @@ extend type Mutation {
     """
     data: ResortSpend_Data!
   ): ResortSpend_KeyOutput! @fdc_generated(from: "ResortSpend", purpose: INSERT_SINGLE)
+  """
+  ✨ Insert a single `RoleAccessVersion` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  roleAccessVersion_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: RoleAccessVersion_Data!
+  ): RoleAccessVersion_KeyOutput! @fdc_generated(from: "RoleAccessVersion", purpose: INSERT_SINGLE)
   """
   ✨ Insert a single `RoleAssignment` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
@@ -440,6 +476,15 @@ extend type Mutation {
     """
     data: StayPointsWaiver_Data!
   ): StayPointsWaiver_KeyOutput! @fdc_generated(from: "StayPointsWaiver", purpose: INSERT_SINGLE)
+  """
+  ✨ Insert a single `SystemRoleAccess` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  systemRoleAccess_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: SystemRoleAccess_Data!
+  ): SystemRoleAccess_KeyOutput! @fdc_generated(from: "SystemRoleAccess", purpose: INSERT_SINGLE)
   """
   ✨ Insert a single `TierLevel` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
@@ -819,6 +864,33 @@ extend type Mutation {
     data: [PublicSecuritySettings_Data!]!
   ): [PublicSecuritySettings_KeyOutput!]! @fdc_generated(from: "PublicSecuritySettings", purpose: INSERT_MULTIPLE)
   """
+  ✨ Insert `PurgeJob` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  purgeJob_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [PurgeJob_Data!]!
+  ): [PurgeJob_KeyOutput!]! @fdc_generated(from: "PurgeJob", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `PurgeRecord` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  purgeRecord_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [PurgeRecord_Data!]!
+  ): [PurgeRecord_KeyOutput!]! @fdc_generated(from: "PurgeRecord", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `PurgeSettings` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  purgeSettings_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [PurgeSettings_Data!]!
+  ): [PurgeSettings_KeyOutput!]! @fdc_generated(from: "PurgeSettings", purpose: INSERT_MULTIPLE)
+  """
   ✨ Insert `ReceiptImportBatch` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
   receiptImportBatch_insertMany(
@@ -863,6 +935,15 @@ extend type Mutation {
     """
     data: [ResortSpend_Data!]!
   ): [ResortSpend_KeyOutput!]! @fdc_generated(from: "ResortSpend", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `RoleAccessVersion` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  roleAccessVersion_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [RoleAccessVersion_Data!]!
+  ): [RoleAccessVersion_KeyOutput!]! @fdc_generated(from: "RoleAccessVersion", purpose: INSERT_MULTIPLE)
   """
   ✨ Insert `RoleAssignment` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
@@ -926,6 +1007,15 @@ extend type Mutation {
     """
     data: [StayPointsWaiver_Data!]!
   ): [StayPointsWaiver_KeyOutput!]! @fdc_generated(from: "StayPointsWaiver", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `SystemRoleAccess` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  systemRoleAccess_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [SystemRoleAccess_Data!]!
+  ): [SystemRoleAccess_KeyOutput!]! @fdc_generated(from: "SystemRoleAccess", purpose: INSERT_MULTIPLE)
   """
   ✨ Insert `TierLevel` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
@@ -1305,6 +1395,33 @@ extend type Mutation {
     data: PublicSecuritySettings_Data!
   ): PublicSecuritySettings_KeyOutput! @fdc_generated(from: "PublicSecuritySettings", purpose: UPSERT_SINGLE)
   """
+  ✨ Insert or update a single `PurgeJob` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PurgeJob`.
+  """
+  purgeJob_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: PurgeJob_Data!
+  ): PurgeJob_KeyOutput! @fdc_generated(from: "PurgeJob", purpose: UPSERT_SINGLE)
+  """
+  ✨ Insert or update a single `PurgeRecord` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PurgeRecord`.
+  """
+  purgeRecord_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: PurgeRecord_Data!
+  ): PurgeRecord_KeyOutput! @fdc_generated(from: "PurgeRecord", purpose: UPSERT_SINGLE)
+  """
+  ✨ Insert or update a single `PurgeSettings` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PurgeSettings`.
+  """
+  purgeSettings_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: PurgeSettings_Data!
+  ): PurgeSettings_KeyOutput! @fdc_generated(from: "PurgeSettings", purpose: UPSERT_SINGLE)
+  """
   ✨ Insert or update a single `ReceiptImportBatch` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `ReceiptImportBatch`.
   """
   receiptImportBatch_upsert(
@@ -1349,6 +1466,15 @@ extend type Mutation {
     """
     data: ResortSpend_Data!
   ): ResortSpend_KeyOutput! @fdc_generated(from: "ResortSpend", purpose: UPSERT_SINGLE)
+  """
+  ✨ Insert or update a single `RoleAccessVersion` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `RoleAccessVersion`.
+  """
+  roleAccessVersion_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: RoleAccessVersion_Data!
+  ): RoleAccessVersion_KeyOutput! @fdc_generated(from: "RoleAccessVersion", purpose: UPSERT_SINGLE)
   """
   ✨ Insert or update a single `RoleAssignment` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `RoleAssignment`.
   """
@@ -1412,6 +1538,15 @@ extend type Mutation {
     """
     data: StayPointsWaiver_Data!
   ): StayPointsWaiver_KeyOutput! @fdc_generated(from: "StayPointsWaiver", purpose: UPSERT_SINGLE)
+  """
+  ✨ Insert or update a single `SystemRoleAccess` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `SystemRoleAccess`.
+  """
+  systemRoleAccess_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: SystemRoleAccess_Data!
+  ): SystemRoleAccess_KeyOutput! @fdc_generated(from: "SystemRoleAccess", purpose: UPSERT_SINGLE)
   """
   ✨ Insert or update a single `TierLevel` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `TierLevel`.
   """
@@ -1791,6 +1926,33 @@ extend type Mutation {
     data: [PublicSecuritySettings_Data!]!
   ): [PublicSecuritySettings_KeyOutput!]! @fdc_generated(from: "PublicSecuritySettings", purpose: UPSERT_MULTIPLE)
   """
+  ✨ Insert or update `PurgeJob` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PurgeJob`.
+  """
+  purgeJob_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [PurgeJob_Data!]!
+  ): [PurgeJob_KeyOutput!]! @fdc_generated(from: "PurgeJob", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `PurgeRecord` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PurgeRecord`.
+  """
+  purgeRecord_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [PurgeRecord_Data!]!
+  ): [PurgeRecord_KeyOutput!]! @fdc_generated(from: "PurgeRecord", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `PurgeSettings` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PurgeSettings`.
+  """
+  purgeSettings_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [PurgeSettings_Data!]!
+  ): [PurgeSettings_KeyOutput!]! @fdc_generated(from: "PurgeSettings", purpose: UPSERT_MULTIPLE)
+  """
   ✨ Insert or update `ReceiptImportBatch` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `ReceiptImportBatch`.
   """
   receiptImportBatch_upsertMany(
@@ -1835,6 +1997,15 @@ extend type Mutation {
     """
     data: [ResortSpend_Data!]!
   ): [ResortSpend_KeyOutput!]! @fdc_generated(from: "ResortSpend", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `RoleAccessVersion` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `RoleAccessVersion`.
+  """
+  roleAccessVersion_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [RoleAccessVersion_Data!]!
+  ): [RoleAccessVersion_KeyOutput!]! @fdc_generated(from: "RoleAccessVersion", purpose: UPSERT_MULTIPLE)
   """
   ✨ Insert or update `RoleAssignment` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `RoleAssignment`.
   """
@@ -1898,6 +2069,15 @@ extend type Mutation {
     """
     data: [StayPointsWaiver_Data!]!
   ): [StayPointsWaiver_KeyOutput!]! @fdc_generated(from: "StayPointsWaiver", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `SystemRoleAccess` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `SystemRoleAccess`.
+  """
+  systemRoleAccess_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [SystemRoleAccess_Data!]!
+  ): [SystemRoleAccess_KeyOutput!]! @fdc_generated(from: "SystemRoleAccess", purpose: UPSERT_MULTIPLE)
   """
   ✨ Insert or update `TierLevel` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `TierLevel`.
   """
@@ -2817,6 +2997,78 @@ extend type Mutation {
     data: PublicSecuritySettings_Data!
   ): PublicSecuritySettings_KeyOutput @fdc_generated(from: "PublicSecuritySettings", purpose: UPDATE_SINGLE)
   """
+  ✨ Update a single `PurgeJob` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `PurgeJob` or `null` if not found.
+  """
+  purgeJob_update(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: PurgeJob_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PurgeJob_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: PurgeJob_Data!
+  ): PurgeJob_KeyOutput @fdc_generated(from: "PurgeJob", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `PurgeRecord` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `PurgeRecord` or `null` if not found.
+  """
+  purgeRecord_update(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: PurgeRecord_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PurgeRecord_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: PurgeRecord_Data!
+  ): PurgeRecord_KeyOutput @fdc_generated(from: "PurgeRecord", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `PurgeSettings` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `PurgeSettings` or `null` if not found.
+  """
+  purgeSettings_update(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: PurgeSettings_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PurgeSettings_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: PurgeSettings_Data!
+  ): PurgeSettings_KeyOutput @fdc_generated(from: "PurgeSettings", purpose: UPDATE_SINGLE)
+  """
   ✨ Update a single `ReceiptImportBatch` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `ReceiptImportBatch` or `null` if not found.
   """
   receiptImportBatch_update(
@@ -2936,6 +3188,30 @@ extend type Mutation {
     """
     data: ResortSpend_Data!
   ): ResortSpend_KeyOutput @fdc_generated(from: "ResortSpend", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `RoleAccessVersion` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `RoleAccessVersion` or `null` if not found.
+  """
+  roleAccessVersion_update(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: RoleAccessVersion_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: RoleAccessVersion_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: RoleAccessVersion_Data!
+  ): RoleAccessVersion_KeyOutput @fdc_generated(from: "RoleAccessVersion", purpose: UPDATE_SINGLE)
   """
   ✨ Update a single `RoleAssignment` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `RoleAssignment` or `null` if not found.
   """
@@ -3094,6 +3370,30 @@ extend type Mutation {
     """
     data: StayPointsWaiver_Data!
   ): StayPointsWaiver_KeyOutput @fdc_generated(from: "StayPointsWaiver", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `SystemRoleAccess` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `SystemRoleAccess` or `null` if not found.
+  """
+  systemRoleAccess_update(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: SystemRoleAccess_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: SystemRoleAccess_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: SystemRoleAccess_Data!
+  ): SystemRoleAccess_KeyOutput @fdc_generated(from: "SystemRoleAccess", purpose: UPDATE_SINGLE)
   """
   ✨ Update a single `TierLevel` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `TierLevel` or `null` if not found.
   """
@@ -3913,6 +4213,63 @@ extend type Mutation {
     data: PublicSecuritySettings_Data!
   ): Int! @fdc_generated(from: "PublicSecuritySettings", purpose: UPDATE_MULTIPLE)
   """
+  ✨ Update `PurgeJob` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  purgeJob_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: PurgeJob_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: PurgeJob_Data!
+  ): Int! @fdc_generated(from: "PurgeJob", purpose: UPDATE_MULTIPLE)
+  """
+  ✨ Update `PurgeRecord` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  purgeRecord_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: PurgeRecord_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: PurgeRecord_Data!
+  ): Int! @fdc_generated(from: "PurgeRecord", purpose: UPDATE_MULTIPLE)
+  """
+  ✨ Update `PurgeSettings` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  purgeSettings_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: PurgeSettings_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: PurgeSettings_Data!
+  ): Int! @fdc_generated(from: "PurgeSettings", purpose: UPDATE_MULTIPLE)
+  """
   ✨ Update `ReceiptImportBatch` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
   """
   receiptImportBatch_updateMany(
@@ -4007,6 +4364,25 @@ extend type Mutation {
     """
     data: ResortSpend_Data!
   ): Int! @fdc_generated(from: "ResortSpend", purpose: UPDATE_MULTIPLE)
+  """
+  ✨ Update `RoleAccessVersion` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  roleAccessVersion_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: RoleAccessVersion_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: RoleAccessVersion_Data!
+  ): Int! @fdc_generated(from: "RoleAccessVersion", purpose: UPDATE_MULTIPLE)
   """
   ✨ Update `RoleAssignment` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
   """
@@ -4140,6 +4516,25 @@ extend type Mutation {
     """
     data: StayPointsWaiver_Data!
   ): Int! @fdc_generated(from: "StayPointsWaiver", purpose: UPDATE_MULTIPLE)
+  """
+  ✨ Update `SystemRoleAccess` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  systemRoleAccess_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: SystemRoleAccess_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: SystemRoleAccess_Data!
+  ): Int! @fdc_generated(from: "SystemRoleAccess", purpose: UPDATE_MULTIPLE)
   """
   ✨ Update `TierLevel` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
   """
@@ -4924,6 +5319,63 @@ extend type Mutation {
     first: PublicSecuritySettings_FirstRow
   ): PublicSecuritySettings_KeyOutput @fdc_generated(from: "PublicSecuritySettings", purpose: DELETE_SINGLE)
   """
+  ✨ Delete a single `PurgeJob` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  purgeJob_delete(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: PurgeJob_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PurgeJob_FirstRow
+  ): PurgeJob_KeyOutput @fdc_generated(from: "PurgeJob", purpose: DELETE_SINGLE)
+  """
+  ✨ Delete a single `PurgeRecord` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  purgeRecord_delete(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: PurgeRecord_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PurgeRecord_FirstRow
+  ): PurgeRecord_KeyOutput @fdc_generated(from: "PurgeRecord", purpose: DELETE_SINGLE)
+  """
+  ✨ Delete a single `PurgeSettings` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  purgeSettings_delete(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: PurgeSettings_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PurgeSettings_FirstRow
+  ): PurgeSettings_KeyOutput @fdc_generated(from: "PurgeSettings", purpose: DELETE_SINGLE)
+  """
   ✨ Delete a single `ReceiptImportBatch` based on `id`, `key` or `first` and return its key (or `null` if not found).
   """
   receiptImportBatch_delete(
@@ -5018,6 +5470,25 @@ extend type Mutation {
     """
     first: ResortSpend_FirstRow
   ): ResortSpend_KeyOutput @fdc_generated(from: "ResortSpend", purpose: DELETE_SINGLE)
+  """
+  ✨ Delete a single `RoleAccessVersion` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  roleAccessVersion_delete(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: RoleAccessVersion_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: RoleAccessVersion_FirstRow
+  ): RoleAccessVersion_KeyOutput @fdc_generated(from: "RoleAccessVersion", purpose: DELETE_SINGLE)
   """
   ✨ Delete a single `RoleAssignment` based on `id`, `key` or `first` and return its key (or `null` if not found).
   """
@@ -5141,6 +5612,25 @@ extend type Mutation {
     """
     first: StayPointsWaiver_FirstRow
   ): StayPointsWaiver_KeyOutput @fdc_generated(from: "StayPointsWaiver", purpose: DELETE_SINGLE)
+  """
+  ✨ Delete a single `SystemRoleAccess` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  systemRoleAccess_delete(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: SystemRoleAccess_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: SystemRoleAccess_FirstRow
+  ): SystemRoleAccess_KeyOutput @fdc_generated(from: "SystemRoleAccess", purpose: DELETE_SINGLE)
   """
   ✨ Delete a single `TierLevel` based on `id`, `key` or `first` and return its key (or `null` if not found).
   """
@@ -5750,6 +6240,48 @@ extend type Mutation {
     all: Boolean = false
   ): Int! @fdc_generated(from: "PublicSecuritySettings", purpose: DELETE_MULTIPLE)
   """
+  ✨ Delete `PurgeJob` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  purgeJob_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: PurgeJob_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeJob", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `PurgeRecord` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  purgeRecord_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: PurgeRecord_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeRecord", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `PurgeSettings` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  purgeSettings_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: PurgeSettings_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeSettings", purpose: DELETE_MULTIPLE)
+  """
   ✨ Delete `ReceiptImportBatch` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
   """
   receiptImportBatch_deleteMany(
@@ -5819,6 +6351,20 @@ extend type Mutation {
     """
     all: Boolean = false
   ): Int! @fdc_generated(from: "ResortSpend", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `RoleAccessVersion` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  roleAccessVersion_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: RoleAccessVersion_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "RoleAccessVersion", purpose: DELETE_MULTIPLE)
   """
   ✨ Delete `RoleAssignment` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
   """
@@ -5917,6 +6463,20 @@ extend type Mutation {
     """
     all: Boolean = false
   ): Int! @fdc_generated(from: "StayPointsWaiver", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `SystemRoleAccess` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  systemRoleAccess_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: SystemRoleAccess_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "SystemRoleAccess", purpose: DELETE_MULTIPLE)
   """
   ✨ Delete `TierLevel` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
   """

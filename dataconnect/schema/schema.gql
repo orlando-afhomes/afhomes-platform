@@ -57,6 +57,29 @@ type DepartmentRole @table {
   createdAt: Timestamp! @default(expr: "request.time")
 }
 
+# Saved CRUD grid and special-permission checkboxes for one built-in role (owner decision, 2026-12-09).
+# No row means the code day-one defaults apply. The Super Administrator role is locked and never stored.
+type SystemRoleAccess @table {
+  # Built-in role key: super_admin | admin | finance | hr | clerk | gsd | svd | ssm | sm | ost
+  role: String! @unique
+  # crud:<module>:view|create|edit|delete and op:<operation> grants, saved whole per role.
+  grants: Any
+  # Optimistic version, bumped on every save.
+  version: Int! @default(value: 1)
+  # Internal account id only; no foreign key, so permanent delete is not blocked by a role note.
+  updatedById: String
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+# One shared version row for every built-in role save. Each save reads it with the
+# role grids and bumps it in the same transaction, so a concurrent save to a
+# different role cannot slip past the rule-required-holder check.
+type RoleAccessVersion @table {
+  key: String! @unique
+  version: Int! @default(value: 1)
+  updatedAt: Timestamp
+}
+
 type StaffMember @table {
   displayName: String!
   position: String!
@@ -479,8 +502,8 @@ type Payment @table {
   details: Any
 }
 
-# Append-only. The connector exposes insert operations only, never update or delete.
-# The SQL trigger in dataconnect/security/audit-append-only.sql enforces the same rule in the database.
+# Append-only for every role except the Super Administrator's permanent delete while Testing mode is on
+# (owner decision, 2026-12-09). The SQL trigger blocks updates and allows deletes only through the cleanup service.
 type AuditEvent @table {
   actor: UserAccount
   action: String!
@@ -686,6 +709,8 @@ type Accreditation @table {
   endDate: Date
   # Append-only history entries (operation, values, actor, time).
   history: Any
+  # Bumped by every history or status write; a guarded update commits only against the row version it read.
+  rowVersion: Int! @default(value: 0)
   createdAt: Timestamp! @default(expr: "request.time")
 }
 
@@ -856,4 +881,46 @@ type IgpHistoryBatch @table {
   rows: Any
   skipped: Any
   createdAt: Timestamp! @default(expr: "request.time")
+}
+
+# ---------------------------------------------------------------- permanent delete (Data Cleanup)
+# Singleton settings row (key "data-cleanup"): Testing mode turns the Super Administrator's
+# permanent delete on or off. Off by default. Every change is audited.
+type PurgeSettings @table {
+  key: String! @unique
+  testingMode: Boolean!
+  updatedBy: UserAccount
+  updatedAt: Timestamp
+}
+
+# One append-only note per permanent delete. Holds internal ids and counts, never personal data.
+type PurgeRecord @table {
+  actor: UserAccount
+  occurredAt: Timestamp! @default(expr: "request.time")
+  recordType: String!
+  recordIds: Any
+  filter: Any
+  reason: String
+  rowsRemoved: Any
+  filesRemoved: Int
+  failures: Any
+}
+
+# Temporary recovery row for a permanent delete whose files or Firebase logins are
+# still being removed. The final append-only PurgeRecord is written only after this
+# job finishes, so an interrupted delete can resume without a second note.
+type PurgeJob @table {
+  # The final PurgeRecord id, so a retry can detect an already-written note.
+  key: String! @unique
+  actorId: String!
+  occurredAt: Timestamp!
+  recordType: String!
+  recordIds: Any
+  reason: String
+  rowsRemoved: Any
+  payload: Any
+  attempts: Int! @default(value: 0)
+  failures: Any
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp
 }

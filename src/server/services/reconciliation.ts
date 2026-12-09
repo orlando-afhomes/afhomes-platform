@@ -1,6 +1,6 @@
 import "server-only";
 import { ApiError } from "@/server/api/errors";
-import { requireOperation } from "@/server/auth/authorize";
+import { requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import type { Actor } from "@/server/auth/actor";
 import { dbRead, listAll } from "@/server/db";
 import { centavosToInt64 } from "@/server/money";
@@ -60,6 +60,7 @@ function toEntry(row: EntryRow): ReconciliationEntry {
 /** Live source totals and their underlying records for a month (doc 11 section 26; F11.3). */
 export async function sourceTotals(actor: Actor, period: string): Promise<SourceTotal[]> {
   requireOperation(actor, "reconciliation.manage");
+  requireModuleAction(actor, "reports", "view");
   const month = period.trim();
   if (!periodRange(month)) throw invalid("Choose a valid month.", { period: "Choose a valid month." });
   return computeSourceTotals(await loadSourceData(), month);
@@ -68,6 +69,7 @@ export async function sourceTotals(actor: Actor, period: string): Promise<Source
 /** Every decision on record, oldest first. Earlier decisions for the same month and measure are kept. */
 export async function listEntries(actor: Actor): Promise<ReconciliationEntry[]> {
   requireOperation(actor, "reconciliation.manage");
+  requireModuleAction(actor, "reports", "view");
   const rows = await listAll<EntryRow>("reconciliationEntries", ENTRY_FIELDS, { orderBy: "[{ recordedAt: ASC }, { id: ASC }]" });
   return rows.map(toEntry);
 }
@@ -146,6 +148,7 @@ async function switchStatusOf(month: string): Promise<MonthSwitchStatus> {
 /** Differences blocking the parallel-run switch for a month, with the closed state and any sign-off. */
 export async function monthSwitchStatus(actor: Actor, month: string): Promise<MonthSwitchStatus> {
   requireOperation(actor, "reconciliation.manage");
+  requireModuleAction(actor, "reports", "view");
   return switchStatusOf(month.trim());
 }
 

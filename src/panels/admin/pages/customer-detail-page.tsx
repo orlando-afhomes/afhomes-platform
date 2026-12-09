@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, FilePlus2, FileText, Pencil, RotateCcw, Trash2, X } from "lucide-react";
 import { useApproveCustomer, useContractsPage, useDeleteRejectedCustomer, useDiscardCustomerDraft, useMemberships, useOperation, usePaymentSchemes, useRejectCustomer, useSaleOfContract, useSendBackCustomer, useVipProducts } from "@/data/business-queries";
+import { useAccessSnapshot } from "@/data/access-snapshot";
 import { canPrepareVipContract, isEditableContractStatus, preferOpenContract } from "@/modules/contracts/rules";
 import { printCustomerData, supportedPrintTier } from "@/modules/contracts/print-data";
 import { displayPriceFor } from "@/modules/vip/pricing";
@@ -20,8 +21,10 @@ import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
 import { ReasonDialog } from "@/shared/components/modern/form-dialog";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
-import { useCustomer, useMembers } from "@/data/queries";
+import { useCustomer, useMembers, usePurgeSettings } from "@/data/queries";
 import { useAuditEvents } from "@/data/queries";
+import { useDevIdentity } from "@/shared/providers/identity-provider";
+import { PurgeCustomerDialog } from "../components/purge-customer-dialog";
 import { SelectField } from "@/shared/forms/modern";
 import { InfoNote } from "@/shared/components/modern/detail-list";
 import { ErrorState } from "@/shared/components/modern/error-state";
@@ -48,6 +51,10 @@ import {
 
 export function CustomerDetailPage({ customerId }: { customerId: string }) {
   const router = useRouter();
+  const { identity } = useDevIdentity();
+  const isSuperAdmin = identity.roles.includes("super_admin");
+  const purgeSettings = usePurgeSettings(isSuperAdmin);
+  const [purging, setPurging] = useState(false);
   const customers = useCustomer(customerId);
   const tierName = useTierDisplayName();
   const members = useMembers();
@@ -55,8 +62,9 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
   const memberships = useMemberships();
   const schemes = usePaymentSchemes();
   const products = useVipProducts();
-  const canManage = useOperation("customers.manage");
-  const canDraft = useOperation("customers.draft");
+  const access = useAccessSnapshot();
+  const canManage = access.can("customers", "edit");
+  const canDraft = access.can("customers", "edit");
   const canApprove = useOperation("customers.approve");
   const approve = useApproveCustomer();
   const discard = useDiscardCustomerDraft();
@@ -230,6 +238,11 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
               <Trash2 aria-hidden="true" /> {customer.status === "rejected" ? "Delete Permanently" : "Discard Draft"}
             </Button>
           ) : null}
+          {isSuperAdmin && purgeSettings.data?.testingMode ? (
+            <Button variant="destructive" className="tw:min-h-11 tw:sm:min-h-8" onClick={() => setPurging(true)}>
+              <Trash2 aria-hidden="true" /> Permanent delete (Testing)
+            </Button>
+          ) : null}
         </>
       }
     >
@@ -386,6 +399,18 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
         onClose={() => setReview(null)}
         onSubmit={(reason) => reject.mutateAsync({ id: customer.id, reason })}
       />
+      {purging ? (
+        <PurgeCustomerDialog
+          customerId={customer.id}
+          customerName={customerRecordName(customer)}
+          open
+          onClose={() => setPurging(false)}
+          onDone={() => {
+            setPurging(false);
+            router.push("/admin/customers");
+          }}
+        />
+      ) : null}
     </AdminPage>
   );
 }

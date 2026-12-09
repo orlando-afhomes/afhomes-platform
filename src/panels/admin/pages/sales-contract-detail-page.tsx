@@ -3,6 +3,7 @@
 import { Pencil } from "lucide-react";
 import { useState } from "react";
 import { useApproveDeal, useContractAction, useMarkSaleDefaulted, useOperation, useSaleOfContract } from "@/data/business-queries";
+import { useAccessSnapshot } from "@/data/access-snapshot";
 import { canCorrectPayment } from "@/modules/identity/record-scope";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { InfoNote } from "@/shared/components/modern/detail-list";
@@ -13,9 +14,9 @@ import { outstandingBalanceCentavos, totalVerifiedCentavos } from "@/modules/fin
 import { BizBadge } from "@/shared/components/business/biz-badge";
 import { EMPTY } from "@/shared/lib/empty-value";
 import { formatDate } from "@/shared/lib/format-date";
-import { ApproveArrangementDialog, ApproveNonStandardDealDialog, CancelContractDialog, EditContractDialog, ProposeTermsAmendmentDialog, RequestCancellationDialog, ResolvePaymentCodeDialog, ReturnContractDialog, SendBackNonStandardDialog } from "../components/contract-dialogs";
+import { ApproveArrangementDialog, ApproveNonStandardDealDialog, CancelContractDialog, EditContractDialog, ProposeTermsAmendmentDialog, RequestCancellationDialog, ResolvePaymentCodeDialog, ReturnContractDialog, SendBackNonStandardDialog, TierChangeDialog } from "../components/contract-dialogs";
 import { ContractDetailTabs, type ContractDetailTab } from "../components/contract-detail-tabs";
-import { actionButtonVariant, approveDealConfirm, buildContractMenuProps, canConfirmNonStandard, confirmNonStandardConfirm, needsNonStandardApproval, orderActionItems } from "../actions/sales-contract-actions";
+import { actionButtonVariant, approveDealConfirm, approveTierChangeConfirm, buildContractMenuProps, canConfirmNonStandard, confirmNonStandardConfirm, confirmTierChangeConfirm, needsNonStandardApproval, orderActionItems } from "../actions/sales-contract-actions";
 import { ContractStatusCard, ContractSummaryCard } from "../components/contract-status-cards";
 import { ContractCommissionRateNotice, ContractHistorySection, ContractLedgerSection, ContractMilestonesSection, ContractNonStandardSection, ContractPageFrame, ContractPaymentsSection, ContractScheduleSection, ContractTermsSection, ContractTiles } from "../components/contract-sections";
 import { PaymentSubmitDialog, usePaymentActions, useUnmatchedReceiptActions } from "../components/payment-actions";
@@ -32,8 +33,9 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
   const unmatchedReceipts = useUnmatchedReceiptActions();
   const { identity } = useDevIdentity();
   const { confirmRun, dialog } = useConfirmRun();
-  const canPrepare = useOperation("contracts.prepare");
-  const canSubmitPayment = useOperation("payments.submit");
+  const access = useAccessSnapshot();
+  const canPrepare = access.can("sales", "edit");
+  const canSubmitPayment = access.can("finance", "create");
   const canApprove = useOperation("contracts.approve");
   const canApproveCustomer = useOperation("customers.approve");
   const canVerify = useOperation("finance.verify");
@@ -41,7 +43,7 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
   const approveDeal = useApproveDeal();
   const markDefaulted = useMarkSaleDefaulted();
   const isSuperAdmin = identity.status === "active" && identity.roles.includes("super_admin");
-  const [dialogKind, setDialogKind] = useState<"payment" | "edit" | "amend" | "cancel" | "return" | "requestCancel" | "approveArrangement" | "resolvePaymentCode" | "approveNonStandard" | "sendBack" | null>(null);
+  const [dialogKind, setDialogKind] = useState<"payment" | "edit" | "amend" | "cancel" | "return" | "requestCancel" | "approveArrangement" | "resolvePaymentCode" | "approveNonStandard" | "sendBack" | "tierChange" | null>(null);
   const [saleDefaultOpen, setSaleDefaultOpen] = useState(false);
   const [tab, setTab] = useState<ContractDetailTab>("overview");
   const close = () => setDialogKind(null);
@@ -65,6 +67,7 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
           hasActiveMembership: membership?.status === "active",
           hasCard: membership?.cardId != null,
           canConfirmNonStandard: canConfirmNonStandard(contract, { id: identity.id, canVerify, isSuperAdmin }),
+          canConfirmTierChange: canVerify && contract.tierChange?.status === "pending_finance" && (contract.tierChange.approvedBy !== identity.id || isSuperAdmin),
         }, {
           onSubmitPayment: () => setDialogKind("payment"),
           onSubmitContract: () => confirmRun({ title: "Submit This Contract?", description: "It will be sent to Admin review and a Pending sale will be recorded.", confirmText: "Submit This Contract", action: () => action.mutateAsync({ id: contract.id, action: "submit" }), successTitle: "Contract submitted.", errorTitle: "Action failed" }),
@@ -77,6 +80,9 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
           onCancel: () => setDialogKind("cancel"),
           onRequestCancellation: () => setDialogKind("requestCancel"),
           onMarkDefaulted: sale ? () => setSaleDefaultOpen(true) : undefined,
+          onChangeCardLevel: () => setDialogKind("tierChange"),
+          onApproveTierChange: () => confirmRun(approveTierChangeConfirm(() => action.mutateAsync({ id: contract.id, action: "approveTierChange" }))),
+          onConfirmTierChange: () => confirmRun(confirmTierChangeConfirm(() => action.mutateAsync({ id: contract.id, action: "confirmTierChange" }))),
         });
         const items = orderActionItems([
           ...menu.extraItems,
@@ -104,12 +110,23 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
           {record.contract.status === "returned" && record.contract.returnReason ? <InfoNote tone="warning" title="Returned for Correction">{record.contract.returnReason}</InfoNote> : null}
           {contract.termsAmendment ? <InfoNote title={contract.termsAmendment.status === "pending_admin" ? "Terms Amendment Awaiting Administrator" : contract.termsAmendment.status === "pending_finance" ? "Terms Amendment Awaiting Finance" : "Terms Amendment Confirmed"}>
             <div className="tw:flex tw:flex-col tw:gap-2">
+              {contract.termsAmendment.productCode ? <span>Card level: {contract.termsAmendment.previousProductCode} → {contract.termsAmendment.productCode}</span> : null}
               <span>{contract.termsAmendment.reason} · ₱{(contract.termsAmendment.priceCentavos / 100).toLocaleString("en-PH", { minimumFractionDigits: 2 })}</span>
               {contract.termsAmendment.financeReviewRequired && contract.termsAmendment.financeReviewNote ? <span>{contract.termsAmendment.financeReviewNote}</span> : null}
               {canApprove && contract.termsAmendment.status === "pending_admin" ? <Button type="button" className={BUTTON} onClick={() => void action.mutateAsync({ id: contract.id, action: "approveTermsAmendment" })}>Approve Amendment</Button> : null}
               {canVerify && contract.termsAmendment.status === "pending_finance" ? <Button type="button" className={BUTTON} onClick={() => void action.mutateAsync({ id: contract.id, action: "confirmTermsAmendment" })}>Confirm Amendment</Button> : null}
             </div>
           </InfoNote> : null}
+          {contract.tierChange && contract.tierChange.status !== "confirmed" ? <InfoNote tone="warning" title={contract.tierChange.status === "pending_admin" ? "Card Level Change Awaiting Administrator" : "Card Level Change Awaiting Finance"}>
+            <div className="tw:flex tw:flex-col tw:gap-2">
+              <span>{contract.tierChange.previousProductCode} → {contract.tierChange.productCode} · {contract.tierChange.schemeLabel} · ₱{(contract.tierChange.priceCentavos / 100).toLocaleString("en-PH", { minimumFractionDigits: 2 })}</span>
+              <span>{contract.tierChange.reason}</span>
+              <span className="tw:text-muted-foreground">The old sale closes as Upgraded or Downgraded and its commissions follow OCT R32. A different Finance user confirms this request.</span>
+              {canApprove && contract.tierChange.status === "pending_admin" ? <Button type="button" className={BUTTON} onClick={() => confirmRun(approveTierChangeConfirm(() => action.mutateAsync({ id: contract.id, action: "approveTierChange" })))}>Approve Level Change</Button> : null}
+              {canVerify && contract.tierChange.status === "pending_finance" ? <Button type="button" className={BUTTON} onClick={() => confirmRun(confirmTierChangeConfirm(() => action.mutateAsync({ id: contract.id, action: "confirmTierChange" })))}>Confirm Level Change</Button> : null}
+            </div>
+          </InfoNote> : null}
+          {contract.replacedByContractId ? <InfoNote title="Replaced by a Card Level Change">This contract&apos;s number is marked {contract.sale?.status === "upgraded" ? "Upgraded" : "Downgraded"}. Open the replacement contract from the Replaced by row in Contract Terms. Verified money above the new price stays here for Finance refund review.</InfoNote> : null}
           {canApprove && inReview && contract.holds.length > 0 ? (
             <InfoNote tone="warning" title="Finalization Is on Hold">
               <ul className="tw:list-disc tw:pl-5">{contract.holds.map((hold) => <li key={hold}>{hold}</li>)}</ul>
@@ -192,7 +209,8 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
           <ResolvePaymentCodeDialog contract={contract} open={dialogKind === "resolvePaymentCode"} onClose={close} />
           <SendBackNonStandardDialog contract={contract} open={dialogKind === "sendBack"} onClose={close} />
           {dialogKind === "approveNonStandard" ? <ApproveNonStandardDealDialog contract={contract} onClose={close} /> : null}
-            {dialogKind === "amend" ? <ProposeTermsAmendmentDialog contract={contract} onClose={close} /> : null}
+          {dialogKind === "amend" ? <ProposeTermsAmendmentDialog contract={contract} onClose={close} /> : null}
+          {dialogKind === "tierChange" ? <TierChangeDialog contract={contract} payments={record.payments} onClose={close} /> : null}
           </>
         );
       }}

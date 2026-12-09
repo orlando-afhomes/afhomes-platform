@@ -154,6 +154,8 @@ A cancelled transaction keeps its number with status CANCELLED. The number is ne
 
 Issuance must not run twice for the same transaction. A repeated request returns the existing number. Activation and card claim never create another number.
 
+Owner decision amendment (2026-12-09, permanent delete): a deleted VIP Number stays used forever and is never reissued. `IssuedNumberReservation` rows are never deleted and survive the deletion of the contract. This applies even when the Super Administrator permanently deletes the customer or sale while Testing mode is on (doc 12 amendment, 2026-12-09).
+
 ### 8.2 Important Distinction
 
 A number may exist without a finalized contract, without full payment, and without activation. A Confirmed Sale may exist without an Active Membership.
@@ -172,13 +174,25 @@ Numbers already issued by the company workbook under NUM keep their exact value 
 
 Old and new numbers coexist without renumbering. Each record keeps the rule it was issued under.
 
-### 9.3 Upgrades (NUM §5; adopted 2026-11-12, flow to be built later)
+### 9.3 Upgrades and downgrades (NUM §2, §5, §6; OCT R32, R33 and R38; flow built 2026-12-09)
 
-- An upgrade (for example S1 to S2) is a new transaction. It gets a new number with the next monthly sequence, the new tier code and the upgrade's own payment snapshot.
-- The old number becomes UPGRADED. The new record carries "Replaces: old number".
-- The old card is recalled and voided, and a new card with the new number is issued.
-- The upgrade has its own payment collection, commission and documents, credited to the salesperson who closed the upgrade.
-- The upgrade flow is not yet built. It is a later feature card.
+A card level change follows one of two paths. The direction is read from the package price: a higher price is an upgrade, a lower price is a downgrade, and the same price or same level is refused.
+
+**Before a VIP Number is issued (Terms Amendment).** The level changes on the same contract and the same sale. The Terms Amendment carries the new product code, plan, price and signed reference. Finance confirmation rebuilds the payment schedule and re-snapshots the benefits, validity, product configuration version and payment code, and updates the sale's product and value (doc 05 §13 item 7). Payments stay on the contract. Any verified money above the new price is presented for Finance refund review through the existing refund process. No new sale, number or commission event is created.
+
+**After a VIP Number exists (replacement sale).** The change is a new transaction and a new sale:
+
+- The replacement contract is finalized with `Replaces: old contract` in its history; the old contract keeps `Replaced by: new contract`.
+- The new number uses the next monthly sequence, the new tier code and the change's own payment snapshot. The old number becomes `UPGRADED` or `DOWNGRADED`; it is never reused or renumbered.
+- The old card is recalled and voided, and a new card with the new number is issued when ready.
+- All verified money on the old level, the ₱10,000 reservation fee included, is credited to the new sale up to the new price (owner decision 2026-12-08). A `credit_transfer` payment is recorded on the new contract and a `transfer_out` adjustment on the old receipts. On a downgrade, the amount above the new price stays on the old contract as a Finance refund item.
+- The old sale closes as `Upgraded` or `Downgraded`; a confirmed old sale gets a dated reversal. DSC and DRI follow OCT R32: released unpaid commission is held and paid commission is clawed back. The new sale earns at its own level from zero and releases its own DSC and DRI at its own 40% mark.
+- The new card's validity starts on its own Card Claim Date.
+- Unused Stay Points carry over to the new card through a carry-in ledger entry; the new level's Annual Welcome Gift starts fresh (doc 09 §18).
+
+Approvals: a seller or Clerk requests the change, the Administrator approves it, and a different Finance user confirms it. Only the Super Administrator may perform both approval and confirmation. The old customer and seller attribution stay available for audit; the replacement sale records its own seller and referrer (defaulting to the old sale's).
+
+Business Allowance or Performance Allowance already paid on the removed old Closed Deal, a paid Personal Bonus, Non-Standard level changes, whether a same-level price reduction is a lower-purchase clawback, and any fee or time limit are **not covered by any company rule** and remain open questions.
 
 ---
 
@@ -220,7 +234,7 @@ See `05-products.md` Section 7 and `04-customers.md`. Customer Creation includes
 
 ## 16. Audit Requirements
 
-Record for card issuance and activation: authorized actor, time of change, previous value, new value, relevant configuration version, effective date where applicable, reason or supporting approval where required. Historical finalized contract terms remain traceable. The audit must capture number issuance (date, sequence, segments), every status change (ACTIVE, UPGRADED, CANCELLED), any approved number correction, activation, and the Card Claim Date (actual or deemed).
+Record for card issuance and activation: authorized actor, time of change, previous value, new value, relevant configuration version, effective date where applicable, reason or supporting approval where required. Historical finalized contract terms remain traceable. The audit must capture number issuance (date, sequence, segments), every status change (ACTIVE, UPGRADED, DOWNGRADED, CANCELLED), any approved number correction, activation, and the Card Claim Date (actual or deemed).
 
 ---
 

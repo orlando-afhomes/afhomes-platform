@@ -226,6 +226,15 @@ extend type Accreditation {
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "Accreditation.originalAccreditationDate", purpose: QUERY_COUNT)
   """
+  ✨ Count the number of rows in the `Accreditation` table where the `rowVersion` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  rowVersion_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "Accreditation.rowVersion", purpose: QUERY_COUNT)
+  """
   ✨ Count the number of rows in the `Accreditation` table where the `suspensionEffectiveDate` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
   """
   suspensionEffectiveDate_count(
@@ -234,6 +243,24 @@ extend type Accreditation {
     """
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "Accreditation.suspensionEffectiveDate", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `rowVersion` field in the `Accreditation` table.
+  """
+  rowVersion_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "Accreditation.rowVersion", purpose: QUERY_SUM)
+  """
+  ✨ Average the `rowVersion` field in the `Accreditation` table.
+  """
+  rowVersion_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "Accreditation.rowVersion", purpose: QUERY_AVG)
   """
   ✨ Minimum of the `createdAt` field in the `Accreditation` table.
   """
@@ -258,6 +285,10 @@ extend type Accreditation {
   ✨ Minimum of the `originalAccreditationDate` field in the `Accreditation` table.
   """
   originalAccreditationDate_min: Date @fdc_generated(from: "Accreditation.originalAccreditationDate", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `rowVersion` field in the `Accreditation` table.
+  """
+  rowVersion_min: Int @fdc_generated(from: "Accreditation.rowVersion", purpose: QUERY_MIN)
   """
   ✨ Minimum of the `suspensionEffectiveDate` field in the `Accreditation` table.
   """
@@ -286,6 +317,10 @@ extend type Accreditation {
   ✨ Maximum of the `originalAccreditationDate` field in the `Accreditation` table.
   """
   originalAccreditationDate_max: Date @fdc_generated(from: "Accreditation.originalAccreditationDate", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `rowVersion` field in the `Accreditation` table.
+  """
+  rowVersion_max: Int @fdc_generated(from: "Accreditation.rowVersion", purpose: QUERY_MAX)
   """
   ✨ Maximum of the `suspensionEffectiveDate` field in the `Accreditation` table.
   """
@@ -7645,6 +7680,456 @@ extend type PublicSecuritySettings {
   """
   _id: ID! @fdc_generated(from: "PublicSecuritySettings.id", purpose: ENTITY_ID)
 }
+extend type PurgeJob {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "PurgeJob", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `PurgeJob` table.
+  """
+  _count: Int! @fdc_generated(from: "PurgeJob.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PurgeJob` table where the `actorId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  actorId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeJob.actorId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PurgeJob` table where the `attempts` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  attempts_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeJob.attempts", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PurgeJob` table where the `createdAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  createdAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeJob.createdAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PurgeJob` table where the `failures` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  failures_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeJob.failures", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PurgeJob` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  id_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeJob.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PurgeJob` table where the `key` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  key_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeJob.key", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PurgeJob` table where the `occurredAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  occurredAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeJob.occurredAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PurgeJob` table where the `payload` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  payload_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeJob.payload", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PurgeJob` table where the `reason` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  reason_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeJob.reason", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PurgeJob` table where the `recordIds` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  recordIds_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeJob.recordIds", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PurgeJob` table where the `recordType` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  recordType_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeJob.recordType", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PurgeJob` table where the `rowsRemoved` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  rowsRemoved_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeJob.rowsRemoved", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PurgeJob` table where the `updatedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  updatedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeJob.updatedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `attempts` field in the `PurgeJob` table.
+  """
+  attempts_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "PurgeJob.attempts", purpose: QUERY_SUM)
+  """
+  ✨ Average the `attempts` field in the `PurgeJob` table.
+  """
+  attempts_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "PurgeJob.attempts", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `attempts` field in the `PurgeJob` table.
+  """
+  attempts_min: Int @fdc_generated(from: "PurgeJob.attempts", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `createdAt` field in the `PurgeJob` table.
+  """
+  createdAt_min: Timestamp @fdc_generated(from: "PurgeJob.createdAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `failures` field in the `PurgeJob` table.
+  """
+  failures_min: Any @fdc_generated(from: "PurgeJob.failures", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `occurredAt` field in the `PurgeJob` table.
+  """
+  occurredAt_min: Timestamp @fdc_generated(from: "PurgeJob.occurredAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `payload` field in the `PurgeJob` table.
+  """
+  payload_min: Any @fdc_generated(from: "PurgeJob.payload", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `recordIds` field in the `PurgeJob` table.
+  """
+  recordIds_min: Any @fdc_generated(from: "PurgeJob.recordIds", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `rowsRemoved` field in the `PurgeJob` table.
+  """
+  rowsRemoved_min: Any @fdc_generated(from: "PurgeJob.rowsRemoved", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `updatedAt` field in the `PurgeJob` table.
+  """
+  updatedAt_min: Timestamp @fdc_generated(from: "PurgeJob.updatedAt", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `attempts` field in the `PurgeJob` table.
+  """
+  attempts_max: Int @fdc_generated(from: "PurgeJob.attempts", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `createdAt` field in the `PurgeJob` table.
+  """
+  createdAt_max: Timestamp @fdc_generated(from: "PurgeJob.createdAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `failures` field in the `PurgeJob` table.
+  """
+  failures_max: Any @fdc_generated(from: "PurgeJob.failures", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `occurredAt` field in the `PurgeJob` table.
+  """
+  occurredAt_max: Timestamp @fdc_generated(from: "PurgeJob.occurredAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `payload` field in the `PurgeJob` table.
+  """
+  payload_max: Any @fdc_generated(from: "PurgeJob.payload", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `recordIds` field in the `PurgeJob` table.
+  """
+  recordIds_max: Any @fdc_generated(from: "PurgeJob.recordIds", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `rowsRemoved` field in the `PurgeJob` table.
+  """
+  rowsRemoved_max: Any @fdc_generated(from: "PurgeJob.rowsRemoved", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `updatedAt` field in the `PurgeJob` table.
+  """
+  updatedAt_max: Timestamp @fdc_generated(from: "PurgeJob.updatedAt", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "PurgeJob.id", purpose: ENTITY_ID)
+}
+extend type PurgeRecord {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "PurgeRecord", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `PurgeRecord` table.
+  """
+  _count: Int! @fdc_generated(from: "PurgeRecord.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PurgeRecord` table where the `actorId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  actorId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeRecord.actorId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PurgeRecord` table where the `failures` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  failures_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeRecord.failures", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PurgeRecord` table where the `filesRemoved` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  filesRemoved_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeRecord.filesRemoved", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PurgeRecord` table where the `filter` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  filter_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeRecord.filter", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PurgeRecord` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  id_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeRecord.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PurgeRecord` table where the `occurredAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  occurredAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeRecord.occurredAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PurgeRecord` table where the `reason` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  reason_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeRecord.reason", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PurgeRecord` table where the `recordIds` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  recordIds_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeRecord.recordIds", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PurgeRecord` table where the `recordType` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  recordType_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeRecord.recordType", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PurgeRecord` table where the `rowsRemoved` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  rowsRemoved_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeRecord.rowsRemoved", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `filesRemoved` field in the `PurgeRecord` table.
+  """
+  filesRemoved_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "PurgeRecord.filesRemoved", purpose: QUERY_SUM)
+  """
+  ✨ Average the `filesRemoved` field in the `PurgeRecord` table.
+  """
+  filesRemoved_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "PurgeRecord.filesRemoved", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `failures` field in the `PurgeRecord` table.
+  """
+  failures_min: Any @fdc_generated(from: "PurgeRecord.failures", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `filesRemoved` field in the `PurgeRecord` table.
+  """
+  filesRemoved_min: Int @fdc_generated(from: "PurgeRecord.filesRemoved", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `filter` field in the `PurgeRecord` table.
+  """
+  filter_min: Any @fdc_generated(from: "PurgeRecord.filter", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `occurredAt` field in the `PurgeRecord` table.
+  """
+  occurredAt_min: Timestamp @fdc_generated(from: "PurgeRecord.occurredAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `recordIds` field in the `PurgeRecord` table.
+  """
+  recordIds_min: Any @fdc_generated(from: "PurgeRecord.recordIds", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `rowsRemoved` field in the `PurgeRecord` table.
+  """
+  rowsRemoved_min: Any @fdc_generated(from: "PurgeRecord.rowsRemoved", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `failures` field in the `PurgeRecord` table.
+  """
+  failures_max: Any @fdc_generated(from: "PurgeRecord.failures", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `filesRemoved` field in the `PurgeRecord` table.
+  """
+  filesRemoved_max: Int @fdc_generated(from: "PurgeRecord.filesRemoved", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `filter` field in the `PurgeRecord` table.
+  """
+  filter_max: Any @fdc_generated(from: "PurgeRecord.filter", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `occurredAt` field in the `PurgeRecord` table.
+  """
+  occurredAt_max: Timestamp @fdc_generated(from: "PurgeRecord.occurredAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `recordIds` field in the `PurgeRecord` table.
+  """
+  recordIds_max: Any @fdc_generated(from: "PurgeRecord.recordIds", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `rowsRemoved` field in the `PurgeRecord` table.
+  """
+  rowsRemoved_max: Any @fdc_generated(from: "PurgeRecord.rowsRemoved", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "PurgeRecord.id", purpose: ENTITY_ID)
+}
+extend type PurgeSettings {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "PurgeSettings", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `PurgeSettings` table.
+  """
+  _count: Int! @fdc_generated(from: "PurgeSettings.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PurgeSettings` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  id_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeSettings.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PurgeSettings` table where the `key` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  key_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeSettings.key", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PurgeSettings` table where the `testingMode` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  testingMode_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeSettings.testingMode", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PurgeSettings` table where the `updatedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  updatedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeSettings.updatedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PurgeSettings` table where the `updatedById` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  updatedById_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PurgeSettings.updatedById", purpose: QUERY_COUNT)
+  """
+  ✨ Minimum of the `updatedAt` field in the `PurgeSettings` table.
+  """
+  updatedAt_min: Timestamp @fdc_generated(from: "PurgeSettings.updatedAt", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `updatedAt` field in the `PurgeSettings` table.
+  """
+  updatedAt_max: Timestamp @fdc_generated(from: "PurgeSettings.updatedAt", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "PurgeSettings.id", purpose: ENTITY_ID)
+}
 extend type ReceiptImportBatch {
   """
   Implicit metadata field that cannot be written. It provides extra information about query results.
@@ -8730,6 +9215,90 @@ extend type ResortSpend {
   """
   _id: ID! @fdc_generated(from: "ResortSpend.id", purpose: ENTITY_ID)
 }
+extend type RoleAccessVersion {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "RoleAccessVersion", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `RoleAccessVersion` table.
+  """
+  _count: Int! @fdc_generated(from: "RoleAccessVersion.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `RoleAccessVersion` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  id_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "RoleAccessVersion.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `RoleAccessVersion` table where the `key` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  key_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "RoleAccessVersion.key", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `RoleAccessVersion` table where the `updatedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  updatedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "RoleAccessVersion.updatedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `RoleAccessVersion` table where the `version` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  version_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "RoleAccessVersion.version", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `version` field in the `RoleAccessVersion` table.
+  """
+  version_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "RoleAccessVersion.version", purpose: QUERY_SUM)
+  """
+  ✨ Average the `version` field in the `RoleAccessVersion` table.
+  """
+  version_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "RoleAccessVersion.version", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `updatedAt` field in the `RoleAccessVersion` table.
+  """
+  updatedAt_min: Timestamp @fdc_generated(from: "RoleAccessVersion.updatedAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `version` field in the `RoleAccessVersion` table.
+  """
+  version_min: Int @fdc_generated(from: "RoleAccessVersion.version", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `updatedAt` field in the `RoleAccessVersion` table.
+  """
+  updatedAt_max: Timestamp @fdc_generated(from: "RoleAccessVersion.updatedAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `version` field in the `RoleAccessVersion` table.
+  """
+  version_max: Int @fdc_generated(from: "RoleAccessVersion.version", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "RoleAccessVersion.id", purpose: ENTITY_ID)
+}
 extend type RoleAssignment {
   """
   Implicit metadata field that cannot be written. It provides extra information about query results.
@@ -9788,6 +10357,116 @@ extend type StayPointsWaiver {
   """
   _id: ID! @fdc_generated(from: "StayPointsWaiver.id", purpose: ENTITY_ID)
 }
+extend type SystemRoleAccess {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "SystemRoleAccess", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `SystemRoleAccess` table.
+  """
+  _count: Int! @fdc_generated(from: "SystemRoleAccess.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `SystemRoleAccess` table where the `grants` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  grants_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "SystemRoleAccess.grants", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `SystemRoleAccess` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  id_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "SystemRoleAccess.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `SystemRoleAccess` table where the `role` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  role_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "SystemRoleAccess.role", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `SystemRoleAccess` table where the `updatedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  updatedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "SystemRoleAccess.updatedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `SystemRoleAccess` table where the `updatedById` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  updatedById_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "SystemRoleAccess.updatedById", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `SystemRoleAccess` table where the `version` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  version_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "SystemRoleAccess.version", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `version` field in the `SystemRoleAccess` table.
+  """
+  version_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "SystemRoleAccess.version", purpose: QUERY_SUM)
+  """
+  ✨ Average the `version` field in the `SystemRoleAccess` table.
+  """
+  version_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "SystemRoleAccess.version", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `grants` field in the `SystemRoleAccess` table.
+  """
+  grants_min: Any @fdc_generated(from: "SystemRoleAccess.grants", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `updatedAt` field in the `SystemRoleAccess` table.
+  """
+  updatedAt_min: Timestamp @fdc_generated(from: "SystemRoleAccess.updatedAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `version` field in the `SystemRoleAccess` table.
+  """
+  version_min: Int @fdc_generated(from: "SystemRoleAccess.version", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `grants` field in the `SystemRoleAccess` table.
+  """
+  grants_max: Any @fdc_generated(from: "SystemRoleAccess.grants", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `updatedAt` field in the `SystemRoleAccess` table.
+  """
+  updatedAt_max: Timestamp @fdc_generated(from: "SystemRoleAccess.updatedAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `version` field in the `SystemRoleAccess` table.
+  """
+  version_max: Int @fdc_generated(from: "SystemRoleAccess.version", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "SystemRoleAccess.id", purpose: ENTITY_ID)
+}
 extend type TierLevel {
   """
   ✨ List `Product` objects in a one-to-many relationship (where `Product`.`tierLevel` is this object).
@@ -10805,6 +11484,74 @@ extend type UserAccount {
     """
     having: PaymentAdjustment_Having
   ): [PaymentAdjustment!]! @fdc_generated(from: "PaymentAdjustment.actor", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
+  """
+  ✨ List `PurgeRecord` objects in a one-to-many relationship (where `PurgeRecord`.`actor` is this object).
+  """
+  purgeRecords_on_actor(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: PurgeRecord_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [PurgeRecord_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: PurgeRecord_Having
+  ): [PurgeRecord!]! @fdc_generated(from: "PurgeRecord.actor", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
+  """
+  ✨ List `PurgeSettings` objects in a one-to-many relationship (where `PurgeSettings`.`updatedBy` is this object).
+  """
+  purgeSettingss_on_updatedBy(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: PurgeSettings_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [PurgeSettings_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: PurgeSettings_Having
+  ): [PurgeSettings!]! @fdc_generated(from: "PurgeSettings.updatedBy", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
   """
   ✨ List `ReceiptImportBatch` objects in a one-to-many relationship (where `ReceiptImportBatch`.`createdBy` is this object).
   """

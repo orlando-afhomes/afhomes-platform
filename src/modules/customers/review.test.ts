@@ -28,6 +28,20 @@ describe("registration review rules (doc 04 sections 5 and 10)", () => {
     expect(approvalErrors({ ownerMemberId: "mem-1" }, [expired], "2026-11-13")).toEqual({});
   });
 
+  it("refuses an inactive closing seller", () => {
+    expect(approvalErrors({ ownerMemberId: "mem-1" }, [baseRecord({})], "2026-11-13", [{ id: "mem-1", status: "inactive" }])).toHaveProperty("ownerMemberId");
+  });
+
+  it("refuses an inactive referrer", () => {
+    const errors = approvalErrors(
+      { ownerMemberId: "mem-1", referrerMemberId: "mem-2" },
+      [baseRecord({}), baseRecord({ memberId: "mem-2" })],
+      "2026-11-13",
+      [{ id: "mem-1", status: "active" }, { id: "mem-2", status: "inactive" }],
+    );
+    expect(errors).toHaveProperty("referrerMemberId");
+  });
+
   it("needs a dated referral reference when the closing seller is also the referrer", () => {
     const same = { ownerMemberId: "mem-1", referrerMemberId: "mem-1" };
     expect(approvalErrors(same, [], "2026-11-13")).toHaveProperty("referralReference");

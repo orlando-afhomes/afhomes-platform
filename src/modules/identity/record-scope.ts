@@ -18,7 +18,7 @@ export const BROAD_BUSINESS_ROLES = new Set(["super_admin", "admin", "finance", 
 export function canSeeContractRecord(identity: DevIdentity, contract: { genealogy: ReadonlyArray<{ memberId: string }> }): boolean {
   if (!isActiveIdentity(identity)) return false;
   if (activeRoles(identity).some((role) => BROAD_BUSINESS_ROLES.has(role))) return true;
-  return Boolean(identity.memberId) && contract.genealogy.some((entry) => entry.memberId === identity.memberId);
+  return Boolean(identity.memberId) && (contract.genealogy ?? []).some((entry) => entry.memberId === identity.memberId);
 }
 
 export function isActiveIdentity(identity: DevIdentity) {

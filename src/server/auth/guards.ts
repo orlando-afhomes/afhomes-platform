@@ -2,13 +2,18 @@ import "server-only";
 import { ApiError } from "@/server/api/errors";
 import { activeRoles } from "@/modules/identity/active-roles";
 import {
+  ALL_OPERATIONS,
   DELEGABLE_MODULES,
   DELEGABLE_OPERATIONS,
-  getDelegableGrants,
   getGrantedModuleIds,
   getRoleModuleGrants,
+  hasModuleAction,
   hasOperationPermission,
+  parseCrudGrant,
+  READ_ONLY_MODULES,
+  SUPER_ADMIN_ONLY_OPERATIONS,
   type AdminModuleId,
+  type AdminOperation,
 } from "@/modules/identity/permissions";
 import type { DevRole } from "@/modules/identity/types";
 import type { Actor } from "@/server/auth/actor";
@@ -50,8 +55,11 @@ export function canManageRoleGrants(actor: Actor, role: { moduleIds: readonly st
 /** Assigning, changing, reactivating or deleting a role needs authority over everything it confers. */
 export function assertCanManageRoleGrants(actor: Actor, role: { moduleIds: readonly string[]; isProtected?: boolean }): void {
   if (role.isProtected && !isSuperAdmin(actor)) throw new ApiError(403, "forbidden", PROTECTED_ROLE_ERROR);
-  // Handing out or managing a role also needs the operations the role carries.
-  assertCanDelegate(actor, [...getDelegableGrants(role.moduleIds), ...role.moduleIds.filter((id) => DELEGABLE_OPERATIONS.some((entry) => entry.id === id))]);
+  // Handing out or managing a role also needs every box and operation the role carries.
+  assertCanDelegateAccess(
+    actor,
+    role.moduleIds.filter((id) => id.startsWith("crud:") || id.startsWith("op:") || DELEGABLE.has(id as AdminModuleId)),
+  );
 }
 
 /** The actor may delegate only delegable modules it holds itself, and only listed operations (never others) it holds itself. */
@@ -70,6 +78,48 @@ export function assertCanDelegate(actor: Actor, moduleIds: readonly string[]): v
     }
     if (!granted.has(moduleId as AdminModuleId)) {
       throw new ApiError(403, "outside_scope", `Module "${moduleId}" is outside the acting account's authorized scope.`);
+    }
+  }
+}
+
+/**
+ * The same bounded-delegation rule for the full grid: `crud:` boxes, `op:` special
+ * permissions and legacy plain module ids. The locked Super Administrator is the
+ * only holder of the Super Administrator-only operations; no one may pass them on.
+ */
+export function assertCanDelegateAccess(actor: Actor, grantIds: readonly string[]): void {
+  for (const grantId of grantIds) {
+    if (grantId.startsWith("op:")) {
+      const operation = grantId.slice(3) as AdminOperation;
+      if (!ALL_OPERATIONS.has(operation)) {
+        throw new ApiError(422, "invalid_grant", `Operation "${operation}" does not exist.`);
+      }
+      if (SUPER_ADMIN_ONLY_OPERATIONS.has(operation) && !isSuperAdmin(actor)) {
+        throw new ApiError(403, "forbidden", `"${operation}" is reserved for the Super Administrator.`);
+      }
+      if (!hasOperationPermission(actor.identity, operation)) {
+        throw new ApiError(403, "outside_scope", `"${operation}" is outside the acting account's authorized scope.`);
+      }
+      continue;
+    }
+    const crud = parseCrudGrant(grantId);
+    if (crud) {
+      if (!DELEGABLE.has(crud.moduleId)) {
+        throw new ApiError(422, "module_not_delegable", `Module "${crud.moduleId}" cannot be delegated.`);
+      }
+      if (READ_ONLY_MODULES.has(crud.moduleId) && crud.action !== "view") {
+        throw new ApiError(422, "invalid_grant", `Module "${crud.moduleId}" is read-only.`);
+      }
+      if (!hasModuleAction(actor.identity, crud.moduleId, crud.action)) {
+        throw new ApiError(403, "outside_scope", `"${grantId}" is outside the acting account's authorized scope.`);
+      }
+      continue;
+    }
+    if (!DELEGABLE.has(grantId as AdminModuleId)) {
+      throw new ApiError(422, "module_not_delegable", `Module "${grantId}" cannot be delegated.`);
+    }
+    if (!hasModuleAction(actor.identity, grantId as AdminModuleId, "view")) {
+      throw new ApiError(403, "outside_scope", `Module "${grantId}" is outside the acting account's authorized scope.`);
     }
   }
 }

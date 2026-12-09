@@ -7,7 +7,7 @@ import type { Membership } from "@/modules/membership/types";
 import { WAIVER_GROUNDS } from "@/modules/stay-points/types";
 import { addDaysToDate, parseManilaDateOnly } from "@/shared/lib/dates";
 import type { Actor } from "@/server/auth/actor";
-import { requireOperation } from "@/server/auth/authorize";
+import { requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import { dbRead, listAll } from "@/server/db";
 import { centavosToInt64, int64ToCentavos } from "@/server/money";
 import {
@@ -31,6 +31,7 @@ async function build(actor: Actor, membership: Membership): Promise<MembershipPo
 }
 
 export async function list(actor: Actor): Promise<MembershipPoints[]> {
+  requireModuleAction(actor, "stay-points", "view");
   const memberships = (await loadMemberships()).filter((item) => item.cardId);
   const rows: MembershipPoints[] = [];
   for (const membership of memberships) {
@@ -43,6 +44,7 @@ export async function list(actor: Actor): Promise<MembershipPoints[]> {
 
 export async function venues(actor: Actor) {
   requireOperation(actor, "stay-points.enter");
+  requireModuleAction(actor, "stay-points", "create");
   const outlets = await listAll<{ id: string; name: string; type: string; status: string }>("outlets", "id name type status");
   return outlets.filter((outlet) => outlet.status === "active").map(({ id, name, type }) => ({ id, name, type: type as never }));
 }
@@ -71,6 +73,7 @@ export async function act(actor: Actor, input: StayPointsAction): Promise<Member
   switch (input.action) {
     case "enter": {
       requireOperation(actor, "stay-points.enter");
+      requireModuleAction(actor, "stay-points", "create");
       const membership = await loadVisibleMembershipFor(actor, input.membershipId);
       const contract = (await loadContract(membership.contractId))!.contract;
       if (!membership.cardId) throw conflict("no_card", "The membership has no VIP Number.");
@@ -127,6 +130,7 @@ export async function act(actor: Actor, input: StayPointsAction): Promise<Member
     }
     case "refund": {
       requireOperation(actor, "stay-points.refund");
+      requireModuleAction(actor, "stay-points", "delete");
       const spend = await loadSpendRow(input.spendId);
       const membership = await loadVisibleMembershipFor(actor, spend.membershipId);
       if (spend.status !== "verified") throw conflict("not_verified", "Only approved resort bills can be refunded.");

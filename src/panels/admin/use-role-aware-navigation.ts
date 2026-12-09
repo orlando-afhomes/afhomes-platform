@@ -12,12 +12,19 @@ import {
   type AdminAreaTabValue,
   type AdminNavItem,
 } from "@/panels/admin/navigation";
+import { MODULE_CATALOG, type AdminModuleId } from "@/modules/identity/permissions";
 
 export function useRoleAwareAdminNavigation(): AdminNavItem[] {
-  const { modules, operations } = useAccessSnapshot();
+  const { can, operations } = useAccessSnapshot();
+  // Every menu entry reads the same View box the server enforces.
+  const viewModules = useMemo(() => {
+    const granted = new Set<AdminModuleId>();
+    for (const entry of MODULE_CATALOG) if (can(entry.id, "view")) granted.add(entry.id);
+    return granted;
+  }, [can]);
   return useMemo(
-    () => filterNavForAccess(getAvailableAdminNavigation(), modules, operations),
-    [modules, operations],
+    () => filterNavForAccess(getAvailableAdminNavigation(), viewModules, operations),
+    [viewModules, operations],
   );
 }
 

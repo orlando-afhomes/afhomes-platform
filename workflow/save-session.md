@@ -108,82 +108,83 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 ## Part B â€” Latest Session Snapshot
 
 <!-- SESSION_SNAPSHOT_START -->
-
 # Latest Session Snapshot
 
 ## 1. Session Metadata
-
-- Saved on 2026-12-08 at 11:35 (Asia/Manila) using OpenCode with DeepSeek V4.1 Flash. Saving is documentation only.
-- Repository `C:/Users/SSD-ORLANDO/Documents/Project/afhomes-platform`, branch `develop`, HEAD `8885a733bab26922bf08f34f9ea67a04317cfd73` (`Record verified Firebase production cutover`). Verified with read-only Git commands.
-- Context limitation: this save had no earlier conversation turns, decisions or commands available, only the `/save` request. The handoff was reconstructed from the working tree, committed documents and Git history, so change ownership is marked unknown where it cannot be attributed.
-- Session objective: capture the state after the Firebase production cutover and the in-progress split of the deployment record into a runbook and generated evidence. Phase: post-cutover documentation and operations cleanup.
+- Saved at: 2026-12-09, after the Phase 1–4 implementation and full-suite verification (Asia/Manila).
+- Repository: `afhomes-platform` (`C:\Users\SSD-ORLANDO\Documents\Project\afhomes-platform`), remote `orlando-afhomes/afhomes-platform`.
+- Branch: `develop`.
+- HEAD: `59c1750`.
+- Session objective: implement Phases 1–4 in `docs/tasks/todo.md` and resolve every implementation-review finding; verify locally.
+- Development phase: Phases 1–4 are built and verified locally. Production migration and release are not started.
+- Context note: this session began from a compacted checkpoint. Phase 1 and most of Phase 2 were already uncommitted at the start; Phase 3, Phase 4 and the verification fixes were added during this session.
 
 ## 2. Current Project State
-
-- Production is recorded as live on Firebase App Hosting at `https://afhomes-platform--afhomes-platform.asia-southeast1.hosted.app`, backend `afhomes-platform`, region `asia-southeast1`, Node 24. Source is GitHub `orlando-afhomes/afhomes-platform`, protected branch `release/v1.0`.
-- The runbook records the verified GitHub release flow: PR #2 merged at `103908c`, Firebase automatically deployed it, and smoke checks returned 200 on `/` and `/login`, 307 to login on signed-out `/admin`, and 401 on `/api/v1/customers`.
-- The evidence log records the owner-directed retirement of the original source-upload backend `afhomes` on 2026-12-08 11:14; its URL returns 404. The runbook no longer offers it as a fallback.
-- Runtime: Firebase Auth with Cloudflare Turnstile, SQL Connect service `afhomes` on Cloud SQL `afhomes-prod` (database `afhomes`), private bucket `afhomes-platform-private`. Restricted mode is off and public pages are open.
-- The working tree is mid-refactor: `docs/deployment/deployment-record.md` is now the concise runbook, while the new `docs/deployment/deployment-evidence.md` holds the generated configuration snapshot and activity log.
-- No application source code, business-rule document or database schema was changed in the visible uncommitted work.
+- Verified: Phases 1–4 exist in the working tree. The full emulator suite passes 240 of 240 with none skipped on a freshly reseeded test database.
+- Phase 1: accreditation suspension/lift/end, end-date login blocking, Deactivate by role, conversion restore, returning leaver, seat vacancy and related fixes.
+- Phase 2: permanent Data Cleanup for customers, receipts, sales, sales network members, staff and audit logs; bulk delete capped at 50; Testing mode; closed-month flag; append-only delete notes.
+- Phase 3: Change Card Level before and after a VIP Number, including credit transfer, R32 commission effects, new number, membership replacement and Stay Points carry-over.
+- Phase 4: approved View/Create/Edit/Delete role model, `SystemRoleAccess` storage, server action checks, built-in role grid, special-permission warnings and safe Delete actions.
+- Current focus: release preparation and owner decisions. No production action has been taken.
 
 ## 3. Important Decisions
-
-- The owner-directed retirement of backend `afhomes` is recorded in the evidence log. This save did not independently check Firebase or the live URL.
-- Splitting the deployment runbook from generated evidence is reflected in `CLAUDE.md`, the generator (`scripts/update-deployment-record.mjs` now targets `docs/deployment/deployment-evidence.md`) and the new evidence file. Whether the split is approved as final was not confirmed in conversation.
-- `AGENTS.md` still governs: Git writes and each deployment or cloud action require a direct owner command; routine tests use local emulators; production uses one app deployment and one database.
-- No business-rule decisions were changed. The business-rule documents and the company source pack remain authoritative.
-- Uncommitted edits other than this snapshot could not be attributed to a session; their ownership is unknown.
+- Phase 1 (owner-approved): suspension blocks new sales and sponsoring from its start date; lifting restores the same number; resignation/termination blocks sales after the end date and turns off the login; Deactivate also turns off the linked login; IST→OST→IST restores the earlier number; cancelled/resigned/terminated sellers cannot be converted.
+- Phase 2 (owner-approved): Super Administrator-only permanent delete, Testing mode only, never delegable; cascades to linked records, files and audit rows; a VIP Number is never reused; a small append-only delete note is kept; bulk capped at 50; a closed month or paid payout list gets a visible “Changed after close” flag.
+- Phase 2 `AGENTS.md` section 5 Audit line was changed with the owner’s separate authorization (2026-12-09). The corrected audit trigger allows only the FK actor clear (`actor_id` to null) so past rows show “Deleted user”; every other audit update is refused.
+- Phase 3 (owner-approved plan): all verified money on the old level, including the ₱10,000 fee, is credited; a downgrade’s excess goes to Finance refund review; before a number the same contract changes, after a number a replacement sale is created; old DSC/DRI follow OCT R32; B1/S1/G1 only; Seller/Clerk requests, Administrator approves, a different Finance user confirms; new validity starts on its own Card Claim Date; unused points carry over and the Welcome Gift starts fresh.
+- Phase 3 interpretation needing owner confirmation: credited old-level money is treated as satisfying the replacement level’s initial payment, so the new number issues at confirmation. A fully paid Bronze→Silver replacement is not fully settled after the credit, so its membership is created when the balance is paid.
+- Phase 4 (owner-approved 2026-12-09, map at `docs/implementation/role-action-map.md`): four boxes per module; View is implied by any other box; Delete is always a safe archive/cancel/void/deactivate, never an erase; approvals stay special permissions; day-one defaults equal today’s access; Super Administrator is locked and full; Administrator may edit every role except Super Administrator and Administrator; nobody may grant what they do not hold; `data.purge` and `admin.protected` stay locked.
+- Phase 4 nine open questions remain untouched: Clerk cross-module Create, month-end close permission, accreditation module shape, team transfer, HR and Accounts, unused/retired operations, Delete boxes with no archive action, the rule-required set, and Administrator exceptions.
+- Restrictions: no Git commit/push/merge/deploy, production migration, deletion or cloud change without a separate owner command. Production schema/SQL migration has not been run.
 
 ## 4. Completed Work
-
-- Commits after the previous snapshot (`91d21af`): `d4234b1`, `ba88dc7`, `7d9af95`, `94011d8`, `a2f9a48`, `cec2684`, `8885a73`. They cover the protected Firebase release flow, restricted replacement configuration, recovery drill, authenticated checks and upload blocker, private-bucket fallback, GitHub release backend, and the verified cutover record.
-- Uncommitted edits: rewrote `docs/deployment/deployment-record.md` as a runbook (procedure, troubleshooting, remaining tasks); added `docs/deployment/deployment-evidence.md`; retargeted the generator and its test; removed the App Hosting block from `firebase.production.json`; updated the deployment-record convention in `CLAUDE.md`.
-- `workflow/save-session.md` held the previous snapshot (HEAD `91d21af`) before this save.
-- Actual verification: not performed in this save. Prior records report the local rehearsal and production smoke checks, but they were not re-run or independently confirmed here.
+- Phase 1: `src/server/services/accreditation.ts`, `sales-network.ts`, `src/server/auth/actor.ts`, `src/modules/accreditation/*`, `src/modules/sales-network/*`, lifecycle UI and tests.
+- Phase 2: `src/server/services/data-cleanup.ts` and its 12-test suite; `src/modules/data-cleanup/*`; data-cleanup routes/repository; `src/panels/admin/components/purge-*.tsx`; `data-cleanup-panel.tsx`; `dataconnect/security/audit-append-only.sql`; schema additions; bulk selection in `src/shared/components/modern/data-table.tsx`; closed-month flag.
+- Phase 3: `src/server/services/tier-change.ts` and its 6-test suite; contract/sales/finance/stay-points rules and types; contract routes, dialogs and screens; docs 05–09 amendments.
+- Phase 4: `src/modules/identity/permissions.ts` and `access-model.test.ts`; `src/server/services/role-access.ts` and its suite; role-access routes/repository; `src/server/auth/*`; `role-dialogs.tsx` and `roles-page.tsx`; navigation/access-snapshot and CRUD button gates.
+- Verification fixes this session: `src/modules/reports/dashboard-metrics.ts` now tolerates missing history; `src/modules/identity/record-scope.ts` tolerates missing genealogy; race/contract test helpers create a customer when the seed has none free and read up to 1,000 contracts; data-cleanup tests clean up their synthetic customers; the outlet view test checks the seed outlets by id.
+- Docs: `docs/business-rules/01-roles.md`, 02–09 and 12, `docs/development/permission-matrix.md`, `docs/implementation/decision-register.md`, `docs/implementation/role-action-map.md`, `docs/tasks/todo.md`, `docs/review/implementation-review.md`.
+- Review report: 0 open findings, 11 resolved; latest run id `21688417-95a2-4beb-b1b7-f3e3ced6572a`. The old report is preserved at `docs/review/implementation-review.legacy-2026-12-06.md`.
+- Actual verification results are in section 7.
 
 ## 5. Git Working Tree
-
-- Staged: none.
-- Unstaged: `CLAUDE.md` (deployment-record convention), `docs/deployment/deployment-record.md` (rewritten from a 230-line record to a 42-line runbook), `firebase.production.json` (App Hosting block removed, 22 lines), `scripts/update-deployment-record.mjs` (target path and snapshot row), `scripts/update-deployment-record.test.mjs` (fixture no longer writes `firebase.production.json`), `workflow/save-session.md` (this snapshot).
-- Untracked: `docs/deployment/deployment-evidence.md`.
-- Deleted or renamed: none.
-- Ownership: the `workflow/save-session.md` change is this save; the other edits predate this call and are marked unknown.
-- HEAD unchanged at `8885a73`; no Git writes or deployment actions were performed.
+- Staged changes: none (`git diff --cached --stat` empty).
+- Unstaged changes: 139 files, 5,847 insertions and 1,953 deletions (`git diff --stat`). Includes `AGENTS.md`, the schema and generated Data Connect files, docs, server services, modules, panels and tests. Most Phase 1–2 changes were pre-existing at the start of this chat; Phase 3–4 and the verification fixes were added this session. `workflow/save-session.md` is modified by this save.
+- Untracked files: 30 entries (36 files), including `docs/implementation/role-action-map.md`, `docs/review/implementation-review.legacy-2026-12-06.md`, data-cleanup and role-access routes/repositories/tests, `src/server/services/data-cleanup.ts`, `tier-change.ts`, `role-access.ts`, the purge dialogs, `data-cleanup-panel.tsx` and the Phase 1 accreditation tests/components.
+- Deleted or renamed files: none.
+- Relevant unfinished work: production migration and the full browser walkthrough.
 
 ## 6. Pending Tasks
-
-- Decide whether to keep the runbook/evidence split and, if yes, verify it: run `npm run test:deployment`, check references, then request the owner's commit command.
-- Sync stale documentation: `docs/development/deployment.md` still calls `deployment-record.md` the "production deployment record"; `docs/implementation/02-full-stack/03-production/launch-checklist.md` has no 2026-12-08 rebuild or cutover rows and its run log still describes the retired `afhomes` backend. The full-stack index and older rehearsal gap lists may also be stale.
-- Custom domain `platform.afhomes.com.ph`: add the DNS records generated for the live backend, verify, wait for the certificate, add the Firebase Auth authorized domain, then test sign-in and Turnstile on it.
-- Approved imports (sources, scope, mapping, totals); hosted SQL Connect concurrency and wrong-project token checks; remaining browser workflow and report-total checks; Legal confirmation of the clawback addendum before real payouts.
-- Operations ownership and alerts; the Cloud SQL maintenance notice for 2026-12-11; file recovery checked separately from database recovery.
-- Retire legacy resources only on separate owner commands: old Storage bucket, isolated restore instance, Vercel and Supabase pilot.
-- Live state and commit `103908c` are unverified locally: the local `origin/release/v1.0` ref is stale at `d4234b1`, and `git fetch` was not run because it is not automatic under `AGENTS.md`.
+- Owner: command the production migration for `PurgeSettings`/`PurgeRecord`, `SystemRoleAccess` and the corrected audit trigger. Confirm Cloud SQL backups are on before the first production purge.
+- Owner: Legal and the Data Protection Officer must review the audit-delete override and the ₱10,000 credit rule.
+- Owner: run the full browser walkthrough as a View-only role, a no-Delete role, a full role, and as Clerk/Administrator/Finance for card-level changes.
+- Owner: confirm the Phase 3 initial-payment interpretation and decide the nine Phase 4 action-map questions and the Phase 3 open items (BA/PA already paid, Personal Bonus, Non-Standard level change, same-level price reduction, fee/time limit).
+- No code blocker is known. No production smoke test or release has been run.
 
 ## 7. Verification State
-
-- Performed this save: read-only `git status`, `git branch`, `git rev-parse`, `git diff`, `git log`, `git show`, `git branch -a` and `git cat-file`; read the runbook, evidence file and save-session instructions; read back the snapshot.
-- Tests, lint, typecheck, build, browser QA and live production checks: not performed in this save.
-- `npm run test:deployment` for the changed generator and test: not performed.
-- Recorded prior evidence: local rehearsal passed typecheck, lint, build, 1,340 client and module tests, 215 emulator tests; production smoke and private-file checks passed. Not re-verified here.
-- Known gap: the cutover commit `103908c` is absent from the local clone, so the recorded production state relies on the runbook and evidence log.
+- Tests: `npm run test:emulators` passed 240 of 240, none skipped, on a freshly reseeded test database.
+- UI/unit subset (`src/modules src/panels src/shared src/data`): 1,412 passed; 3 My Account tests timed out under parallel load and passed alone.
+- Targeted: data-cleanup 12 passed; tier-change 6 passed; Phase 4 access/role/navigation 71 passed; payments-f5, membership-f7, sales-network, accreditation-status and IGP suites passed.
+- Lint: `npx eslint src scripts` passed.
+- Typecheck: `npx tsc --noEmit` passed.
+- Architecture: `node scripts/check-architecture.mjs` passed (923 files).
+- Build: `npm run build` passed.
+- Browser QA: Testing mode on/off, a sale delete preview, a bulk customer preview, the Administrator built-in role grid and the Change Card Level dialog were checked. The full role walkthrough was not run.
+- Known failures: none confirmed. The 3 My Account timeouts are load-sensitive.
+- Checks not performed: production smoke checks, production migration, full browser walkthrough.
 
 ## 8. Next Session Instructions
-
-- Run `/load`, confirm branch `develop` and HEAD, and inspect the working tree before touching files. Preserve all uncommitted work.
-- Read `AGENTS.md`, `docs/deployment/deployment-record.md` and `docs/deployment/deployment-evidence.md`. Ask the owner whether the runbook/evidence split is approved before committing or extending it.
-- If approved, run `npm run test:deployment`, fix stale references, then stop and request the owner's commit command.
-- Do not repeat production or DNS checks without the applicable owner command. Verify live state through approved read-only access and record the exact revision.
-- Keep credentials, customer data and access details out of handoffs. Do not fetch, push or deploy without a direct owner command.
+- First action: run `/load`, then read `docs/tasks/todo.md` and `docs/review/implementation-review.md`.
+- Inspect `src/server/services/data-cleanup.ts`, `tier-change.ts`, `role-access.ts`, `src/modules/identity/permissions.ts`, `src/server/auth/authorize.ts`, `src/server/auth/actor.ts`, `src/panels/admin/pages/role-dialogs.tsx` and `docs/implementation/role-action-map.md`.
+- Required approvals: every commit, push, release, production migration, deletion or cloud change needs the owner’s direct command. Do not run the production migration or reseed the normal emulators without a command.
+- Important warnings: the normal and test emulators are running; Testing mode is off; `AGENTS.md`’s audit line is authorized; the review report is 0 open / 11 resolved; do not drop the pre-existing stash `stash@{0}`.
 
 ## 9. Execution Recommendation
-
-- Phase: post-cutover documentation and operations cleanup.
-- Recommended next mode: read-only review of the uncommitted runbook/evidence split, then a small targeted verification and documentation sync.
-- Recommended model and effort: a standard coding model at medium effort; use higher effort for production, DNS or recovery work.
-- Ultracode: off. Read only the deployment documents and the generator.
-- Token optimization: start from the runbook, evidence file and the six changed files; avoid re-reading the full documentation tree.
-- Reason: application code is unchanged; the open work is a documentation refactor that needs owner approval and one generator test.
-
+- Phase: release preparation and owner decisions, not a new feature phase.
+- Recommended next mode: review the pending production migration and the open business questions with the owner; then run the release checks.
+- Recommended model: DeepSeek V4.1 Flash (current model); use a stronger model only if the owner reopens design decisions.
+- Effort: high for the migration review; medium for the browser walkthrough.
+- Ultracode: not configured.
+- Token optimization: read only the key files above; reuse the existing test emulators and targeted suites.
+- Reason: the code is verified locally; the remaining risk is production migration, legal review and the owner’s open business decisions.
 <!-- SESSION_SNAPSHOT_END -->

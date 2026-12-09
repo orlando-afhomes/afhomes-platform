@@ -688,6 +688,63 @@ extend type Query {
     first: PublicSecuritySettings_FirstRow
   ): PublicSecuritySettings @fdc_generated(from: "PublicSecuritySettings", purpose: QUERY_SINGLE)
   """
+  ✨ Look up a single `PurgeJob` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  purgeJob(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: PurgeJob_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PurgeJob_FirstRow
+  ): PurgeJob @fdc_generated(from: "PurgeJob", purpose: QUERY_SINGLE)
+  """
+  ✨ Look up a single `PurgeRecord` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  purgeRecord(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: PurgeRecord_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PurgeRecord_FirstRow
+  ): PurgeRecord @fdc_generated(from: "PurgeRecord", purpose: QUERY_SINGLE)
+  """
+  ✨ Look up a single `PurgeSettings` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  purgeSettings(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: PurgeSettings_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PurgeSettings_FirstRow
+  ): PurgeSettings @fdc_generated(from: "PurgeSettings", purpose: QUERY_SINGLE)
+  """
   ✨ Look up a single `ReceiptImportBatch` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
   """
   receiptImportBatch(
@@ -782,6 +839,25 @@ extend type Query {
     """
     first: ResortSpend_FirstRow
   ): ResortSpend @fdc_generated(from: "ResortSpend", purpose: QUERY_SINGLE)
+  """
+  ✨ Look up a single `RoleAccessVersion` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  roleAccessVersion(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: RoleAccessVersion_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: RoleAccessVersion_FirstRow
+  ): RoleAccessVersion @fdc_generated(from: "RoleAccessVersion", purpose: QUERY_SINGLE)
   """
   ✨ Look up a single `RoleAssignment` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
   """
@@ -905,6 +981,25 @@ extend type Query {
     """
     first: StayPointsWaiver_FirstRow
   ): StayPointsWaiver @fdc_generated(from: "StayPointsWaiver", purpose: QUERY_SINGLE)
+  """
+  ✨ Look up a single `SystemRoleAccess` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  systemRoleAccess(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: SystemRoleAccess_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: SystemRoleAccess_FirstRow
+  ): SystemRoleAccess @fdc_generated(from: "SystemRoleAccess", purpose: QUERY_SINGLE)
   """
   ✨ Look up a single `TierLevel` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
   """
@@ -2254,6 +2349,108 @@ extend type Query {
     having: PublicSecuritySettings_Having
   ): [PublicSecuritySettings!]! @fdc_generated(from: "PublicSecuritySettings", purpose: QUERY_MULTIPLE)
   """
+  ✨ List `PurgeJob` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  purgeJobs(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: PurgeJob_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [PurgeJob_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: PurgeJob_Having
+  ): [PurgeJob!]! @fdc_generated(from: "PurgeJob", purpose: QUERY_MULTIPLE)
+  """
+  ✨ List `PurgeRecord` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  purgeRecords(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: PurgeRecord_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [PurgeRecord_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: PurgeRecord_Having
+  ): [PurgeRecord!]! @fdc_generated(from: "PurgeRecord", purpose: QUERY_MULTIPLE)
+  """
+  ✨ List `PurgeSettings` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  purgeSettingss(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: PurgeSettings_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [PurgeSettings_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: PurgeSettings_Having
+  ): [PurgeSettings!]! @fdc_generated(from: "PurgeSettings", purpose: QUERY_MULTIPLE)
+  """
   ✨ List `ReceiptImportBatch` objects in the table and return selected fields, optionally filtered by `where` conditions
   """
   receiptImportBatches(
@@ -2423,6 +2620,40 @@ extend type Query {
     """
     having: ResortSpend_Having
   ): [ResortSpend!]! @fdc_generated(from: "ResortSpend", purpose: QUERY_MULTIPLE)
+  """
+  ✨ List `RoleAccessVersion` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  roleAccessVersions(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: RoleAccessVersion_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [RoleAccessVersion_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: RoleAccessVersion_Having
+  ): [RoleAccessVersion!]! @fdc_generated(from: "RoleAccessVersion", purpose: QUERY_MULTIPLE)
   """
   ✨ List `RoleAssignment` objects in the table and return selected fields, optionally filtered by `where` conditions
   """
@@ -2661,6 +2892,40 @@ extend type Query {
     """
     having: StayPointsWaiver_Having
   ): [StayPointsWaiver!]! @fdc_generated(from: "StayPointsWaiver", purpose: QUERY_MULTIPLE)
+  """
+  ✨ List `SystemRoleAccess` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  systemRoleAccesses(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: SystemRoleAccess_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [SystemRoleAccess_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: SystemRoleAccess_Having
+  ): [SystemRoleAccess!]! @fdc_generated(from: "SystemRoleAccess", purpose: QUERY_MULTIPLE)
   """
   ✨ List `TierLevel` objects in the table and return selected fields, optionally filtered by `where` conditions
   """

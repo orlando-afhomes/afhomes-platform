@@ -5,6 +5,7 @@ import type { SaleView } from "@/data/contracts/sale-repository";
 import { nonStandardStage } from "@/modules/contracts/rules";
 import { collectionStateFor, periodCollections, type CollectionState } from "@/modules/finance/rules";
 import { hasOperationPermission } from "@/modules/identity/permissions";
+import { requireAnyModule, requireModuleAction } from "@/server/auth/authorize";
 import { previousPeriod } from "@/modules/reports/kpi-comparison";
 import {
   buildActivityFeed,
@@ -35,12 +36,14 @@ import { manilaToday } from "@/shared/lib/dates";
 
 /** Sales page cards: Confirmed, Pending, Overall and the confirmed value in the chosen period, for the chosen scope. */
 export async function salesSummary(actor: Actor, query: { scope?: ListQuery["scope"]; from: string; to: string }): Promise<{ totals: SalesTotals; inPeriod: number; periodCount: number }> {
+  requireAnyModule(actor, ["sales", "reports"]);
   const scoped = salesInScope(await visibleSaleViews(actor), query.scope, actor.identity.memberId);
   return { totals: totalsFor(scoped), inPeriod: confirmedValueInPeriod(scoped, query.from, query.to), periodCount: confirmedCountInPeriod(scoped, query.from, query.to) };
 }
 
 /** Receipts page cards: the waiting queue and the verified, adjusted and net amounts of the chosen period. */
 export async function receiptsSummary(actor: Actor, query: { from: string; to: string }): Promise<{ awaiting: number; verified: number; adjusted: number }> {
+  requireModuleAction(actor, "finance", "view");
   const payments = (await visiblePaymentViews(actor)).map(paymentWithoutScope);
   const { gross, adjusted } = periodCollections(payments, query.from, query.to);
   return { awaiting: payments.filter((payment) => payment.status === "submitted" || payment.status === "under_review").length, verified: gross, adjusted };
@@ -54,6 +57,7 @@ export type CollectionPage = ListResult<CollectionRow> & { receivablesCentavos: 
  * Finance. `on-hold` rows are those whose membership is on a financial hold. Receivables always cover every finalized contract.
  */
 export async function collectionsPage(actor: Actor, query: ListQuery): Promise<CollectionPage> {
+  requireModuleAction(actor, "finance", "view");
   const [contracts, payments, memberships] = await Promise.all([visibleContractViews(actor), visiblePaymentViews(actor), loadMemberships()]);
   const today = manilaToday();
   const byContract = new Map<string, ReturnType<typeof paymentWithoutScope>[]>();
@@ -63,7 +67,7 @@ export async function collectionsPage(actor: Actor, query: ListQuery): Promise<C
     byContract.set(payment.contractId, list);
   }
   const rowOf = (contract: ContractView): CollectionRow => ({ contract, ...collectionStateFor(contract, byContract.get(contract.id) ?? [], today) });
-  const finalized = contracts.filter((contract) => contract.status === "finalized").map(rowOf);
+  const finalized = contracts.filter((contract) => contract.status === "finalized" && !contract.replacedByContractId).map(rowOf);
   const nonStandard = contracts.filter((contract) => (contract.status === "submitted" || contract.status === "under_review") && nonStandardStage(contract) === "finance").map(rowOf);
   const held = new Set(memberships.filter((item) => item.financialHold).map((item) => item.contractId));
   const config: ListConfig<CollectionRow> = {
@@ -95,6 +99,7 @@ function salesFigures(sales: readonly SaleView[], dates: readonly string[], from
  * lists that stay small on their side (IGP sales, memberships, commissions) and render. The functions are the ones the pages used on whole lists.
  */
 export async function dashboardOverview(actor: Actor, range: { from: string; to: string }): Promise<DashboardOverview> {
+  requireModuleAction(actor, "dashboard", "view");
   const { from, to } = range;
   const memberId = actor.identity.memberId;
   const today = manilaToday();

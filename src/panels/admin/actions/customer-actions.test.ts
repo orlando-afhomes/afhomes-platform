@@ -15,7 +15,7 @@ function customer(status: Status, restricted = false): Customer {
   };
 }
 
-const FULL_PERMS: CustomerMenuPerms = { canManage: true, canDraft: true, canApprove: true, canPrepare: true, ownRecord: true };
+const FULL_PERMS: CustomerMenuPerms = { canManage: true, canDraft: true, canDelete: true, canApprove: true, canPrepare: true, ownRecord: true };
 
 function rowCb(): CustomerMenuCallbacks {
   return {
@@ -64,17 +64,23 @@ describe("buildCustomerMenuProps", () => {
     expect(restricted.onEdit).toBeUndefined();
     expect(restricted.onDelete).toBeUndefined();
     // No rights at all: no edit, no discard, even on an owned draft.
-    const none = buildCustomerMenuProps(customer("draft"), { canManage: false, canDraft: false, canApprove: false, canPrepare: false, ownRecord: true }, rowCb());
+    const none = buildCustomerMenuProps(customer("draft"), { canManage: false, canDraft: false, canDelete: false, canApprove: false, canPrepare: false, ownRecord: true }, rowCb());
     expect(none.onEdit).toBeUndefined();
     expect(none.onDelete).toBeUndefined();
-    // Draft right alone still edits and discards an owned draft.
+    // Draft/edit right alone edits an owned draft but cannot discard it: the Delete box is the discard.
     const clerk = buildCustomerMenuProps(
       customer("draft"),
-      { canManage: false, canDraft: true, canApprove: false, canPrepare: false, ownRecord: true },
+      { canManage: false, canDraft: true, canDelete: false, canApprove: false, canPrepare: false, ownRecord: true },
       rowCb(),
     );
     expect(clerk.onEdit).toBeDefined();
-    expect(clerk.onDelete).toBeDefined();
+    expect(clerk.onDelete).toBeUndefined();
+    const withDelete = buildCustomerMenuProps(
+      customer("draft"),
+      { canManage: false, canDraft: true, canDelete: true, canApprove: false, canPrepare: false, ownRecord: true },
+      rowCb(),
+    );
+    expect(withDelete.onDelete).toBeDefined();
   });
 
   it("never offers edit on a rejected record, and offers permanent delete only with the approve right", () => {
@@ -114,7 +120,7 @@ describe("buildCustomerMenuProps", () => {
   it("offers approve (success), send back (warning) and reject (danger) on submitted with the approve right", () => {
     const menu = buildCustomerMenuProps(
       customer("submitted"),
-      { canManage: false, canDraft: false, canApprove: true, canPrepare: false, ownRecord: true },
+      { canManage: false, canDraft: false, canDelete: false, canApprove: true, canPrepare: false, ownRecord: true },
       rowCb(),
     );
     expect(keysOf(menu)).toEqual(["approve", "send-back", "reject"]);
@@ -163,13 +169,13 @@ describe("buildCustomerMenuProps", () => {
   it("exposes an identical action set to row and detail usages across statuses, restrictions and permission combos", () => {
     const statuses: Status[] = ["draft", "submitted", "approved", "sent_back", "rejected"];
     const permSets: CustomerMenuPerms[] = [
-      { canManage: true, canDraft: false, canApprove: false, canPrepare: false, ownRecord: true },
-      { canManage: false, canDraft: true, canApprove: false, canPrepare: false, ownRecord: true },
-      { canManage: false, canDraft: false, canApprove: true, canPrepare: false, ownRecord: true },
-      { canManage: false, canDraft: false, canApprove: false, canPrepare: true, ownRecord: true },
+      { canManage: true, canDraft: false, canDelete: true, canApprove: false, canPrepare: false, ownRecord: true },
+      { canManage: false, canDraft: true, canDelete: false, canApprove: false, canPrepare: false, ownRecord: true },
+      { canManage: false, canDraft: false, canDelete: false, canApprove: true, canPrepare: false, ownRecord: true },
+      { canManage: false, canDraft: false, canDelete: false, canApprove: false, canPrepare: true, ownRecord: true },
       { ...FULL_PERMS },
       { ...FULL_PERMS, ownRecord: false },
-      { canManage: false, canDraft: false, canApprove: false, canPrepare: false, ownRecord: true },
+      { canManage: false, canDraft: false, canDelete: false, canApprove: false, canPrepare: false, ownRecord: true },
     ];
     for (const status of statuses) {
       for (const restricted of [false, true]) {

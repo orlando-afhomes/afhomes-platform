@@ -456,8 +456,8 @@ U01 to U13 descriptions are in the atlas `COVERAGE.md` section "Incomplete and u
 
 - **Owner decisions:** (1) all verified money paid on the old level, the ₱10,000 fee included, is credited to the new level; (2) on a downgrade, money above the new price goes to Finance refund review; (3) before a VIP Number exists, the level changes on the same contract and sale; after it exists, a replacement contract and sale are created; (4) old DSC/DRI follow OCT R32; (5) new numbers use B1/S1/G1 and B2/S2 stay inactive; (6) Seller or Clerk requests, Administrator approves, a different Finance user confirms; only the Super Administrator may do both; (7) the new card's validity starts on its own Card Claim Date; (8) unused Stay Points carry over to the new card and the new Welcome Gift starts fresh.
 - **Carry-over exception:** this differs from a card transfer, where unused points are forfeited.
-- **Implementation interpretation:** credited money is treated as satisfying the replacement level's initial payment, so the new number is issued at confirmation when the rates and payment code are ready. Owner confirmation is recommended.
-- **Open, no company rule:** BA/PA already paid on the removed old Closed Deal, a paid Personal Bonus, Non-Standard level changes, a same-level price reduction as clawback, and any fee or time limit.
+- **Implementation interpretation:** credited money is treated as satisfying the replacement level's initial payment, so the new number is issued at confirmation when the rates and payment code are ready. Owner confirmed 2026-12-09. A fully paid Bronze→Silver replacement is not fully settled by the credit, so its membership waits for full payment; the owner confirmed this too.
+- **Decided 2026-12-09:** BA/PA already paid on a removed old Closed Deal are offset from the leader's future allowances; a paid Personal Bonus stays manual (OCT W8); Non-Standard level changes are allowed through a special approval; a same-level price reduction counts as a "lower purchasing amount" and triggers the clawback; there is no fee or time limit on a change.
 - **Recorded in:** doc 05 §13 item 7, doc 06 §9.3, doc 07 §7.5/§14 and the 2026-12-09 amendment, doc 08 §14.1 and the 2026-12-09 amendment, doc 09 §18 and the 2026-12-09 amendment. Phase 3 of `docs/tasks/todo.md` builds it.
 
 ### Role access by action (2026-12-09)
@@ -471,3 +471,15 @@ U01 to U13 descriptions are in the atlas `COVERAGE.md` section "Incomplete and u
 - **Audit:** saving a built-in role grid writes an audit event with the old and new boxes; department-role saves keep their existing create, update and delete audit events and now carry the action grants.
 - **Recorded in:** doc 01 (owner amendment, 2026-12-09) and `docs/development/permission-matrix.md` (role access by action amendment, 2026-12-09). Implementation is Phase 4 of `docs/tasks/todo.md`.
 - **Open:** the nine questions in `docs/implementation/role-action-map.md` section 5 remain open and waiting for the owner. This decision does not answer them.
+
+### Card level and role access follow-up decisions (2026-12-09)
+
+- **Initial payment:** the owner confirmed that credited old-level money counts as the replacement's initial payment, so the replacement VIP Number is issued at confirmation when the rates and payment code are ready.
+- **Membership timing:** the owner confirmed that a fully paid Bronze→Silver replacement is not fully settled by the credit, so the new membership starts only when the balance is fully paid.
+- **Already-paid BA/PA:** Business or Performance Allowance already paid on a removed Closed Deal is offset from the leader's future allowances, not collected in cash.
+- **Personal Bonus:** stays manual under OCT W8.
+- **Non-Standard level changes:** allowed through a special approval: the Super Administrator approves, then a different Finance user confirms; only the Super Administrator may do both steps. The current block must be replaced and the approval audited.
+- **Same-level price reduction:** counts as a "lower purchasing amount" and triggers the existing commission clawback.
+- **Fee or time limit:** none; a customer may change level at any time.
+- **HR:** HR does not get the Roles screen and stays unable to edit role access.
+- **Recorded in:** this register, and the dated amendments to docs 01, 05, 06, 08, 09 and 13 tracked in `docs/tasks/todo.md` Phase 2.

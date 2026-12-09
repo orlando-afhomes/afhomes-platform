@@ -51,7 +51,7 @@ This document is the authoritative technical architecture for the AFHomes Platfo
 - **Historical snapshot (HEAD 0512a31, 2026-11-12):** frontend prototype on typed in-memory mock data (Next.js, mock repositories, mock sign-in, Vitest tests); no API, database or deployment. This snapshot is superseded by the local full-stack build (F9).
 - **Current local build:** Next.js with `/api/v1`, server services, Firebase Auth/Data Connect/Storage emulators and PostgreSQL through SQL Connect.
 - **Approved target architecture:** as above.
-- **Hosted status:** Vercel staging has been tested. Restricted Firebase launch checks and opening production each require explicit authorization.
+- **Hosted status:** Production is live on Firebase App Hosting since 2026-12-08. The Vercel staging pilot was retired; opening further production changes requires explicit authorization.
 
 Do not present unimplemented components as deployed.
 
@@ -262,7 +262,7 @@ The staff Redemption prototype was retired on 2026-11-26 (doc 10 amendment); liv
 
 ## 24. Files and Media
 
-Use Cloud Storage for Firebase in production for documents and files. Store metadata and authorized parent-record links in PostgreSQL. Validate file type, size, access, private downloads, recovery, retention, and audit. Use the Storage Emulator locally and follow the [staging guide](../implementation/02-full-stack/02-staging/03-backend.md) for the staging sequence and its private file verification.
+Use Cloud Storage for Firebase in production for documents and files. Store metadata and authorized parent-record links in PostgreSQL. Validate file type, size, access, private downloads, recovery, retention, and audit. Use the Storage Emulator locally and follow the [production hosting guide](../implementation/02-full-stack/03-production/03-backend.md) for private file verification.
 
 ---
 
@@ -358,7 +358,7 @@ Align with `docs/development/implementation.md` Phases 0–8. Phases are plannin
 - Customer/Public website scope → distinguish target capability from current phase; do not permanently exclude approved public website/CMS.
 - Firebase Auth compatibility → verify sessions and app permission checks on the chosen runtime.
 - VD vs SVD terminology → use SVD per authoritative Sales Network docs.
-- Current implementation status → the local full-stack build and Vercel staging pilot are in place. See the [full-stack roadmap](../implementation/02-full-stack/README.md) for local release testing and restricted Firebase launch checks.
+- Current implementation status → the local full-stack build and the Firebase production deployment are in place. See the [full-stack roadmap](../implementation/02-full-stack/README.md) for release testing and production operations.
 
 ---
 

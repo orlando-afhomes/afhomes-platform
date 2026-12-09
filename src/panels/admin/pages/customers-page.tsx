@@ -68,6 +68,7 @@ export function CustomersTab() {
   const canManage = access.can("customers", "edit");
   // Sellers start and edit only their own draft (doc 04 section 5).
   const canDraft = access.can("customers", "edit");
+  const canDelete = access.can("customers", "delete");
   const canApprove = useOperation("customers.approve");
   const canPrepare = useOperation("contracts.prepare");
   const contractLinks = customers.data?.contractLinks;
@@ -136,7 +137,7 @@ export function CustomersTab() {
             const existingContractId = contractLinks?.[row.id]?.openContractId;
             const menu = buildCustomerMenuProps(
               row,
-              { canManage, canDraft, canApprove, canPrepare, ownRecord: !row.restricted, hasContract: contractLinks?.[row.id]?.hasContract ?? false },
+              { canManage, canDraft, canDelete, canApprove, canPrepare, ownRecord: !row.restricted, hasContract: contractLinks?.[row.id]?.hasContract ?? false },
               {
                 onEdit: () => router.push(`/admin/customers/${row.id}/edit`),
                 onDiscard: () => discard.mutateAsync(row.id),

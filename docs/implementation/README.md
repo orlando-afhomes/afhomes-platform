@@ -6,8 +6,7 @@ Index of the implementation records, organized by phase. It does not authorize a
 
 | Phase | Folder | Status | What it holds |
 |---|---|---|---|
-| 1 | [`02-full-stack/`](02-full-stack/README.md) | Local full-stack built; staging QA closeout deployed | Authenticated API, Firebase Auth, SQL Connect, Storage, and connected frontend. |
-| 1 | [`02-full-stack/`](02-full-stack/README.md) | Local build complete. Staging QA closeout deployed. Firebase hosting rehearsal and production launch are pending. | See the [QA findings](02-full-stack/02-staging/qa-records/errors.md) and the [full-stack roadmap](02-full-stack/README.md). |
+| 1 | [`02-full-stack/`](02-full-stack/README.md) | Local build complete; production live on Firebase App Hosting since 2026-12-08. | Authenticated API, Firebase Auth, SQL Connect, Storage, and connected frontend. See the [full-stack roadmap](02-full-stack/README.md). |
 
 Shared record: [`decision-register.md`](decision-register.md), the decision register for all phases.
 

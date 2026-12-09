@@ -1,6 +1,6 @@
 # AFHomes Full-Stack Implementation Roadmap
 
-The local full-stack build is complete (F0–F9). All 20 recorded findings passed on Vercel staging, with the final retest at `d165d6b`. Production is live on Firebase App Hosting (`afhomes-platform`) since 2026-12-08. Each build, database, billing, import, and deployment milestone needs separate owner authorization. [Staging QA results](02-staging/qa-records/errors.md) · [Agent operating rules](../../../AGENTS.md)
+The local full-stack build is complete (F0–F9). Production is live on Firebase App Hosting (`afhomes-platform`) since 2026-12-08. Each build, database, billing, import, and deployment milestone needs separate owner authorization. [Agent operating rules](../../../AGENTS.md)
 
 ## Read in order
 
@@ -10,11 +10,9 @@ The local full-stack build is complete (F0–F9). All 20 recorded findings passe
 | 02 | [Release rehearsal](02-staging/05-rehearsal.md) | Local emulator results, the selected Git revision, and a checklist for the restricted hosted checks |
 | 03 | [Production](03-production/README.md) | Provision the database and access, verify the restricted deployment, reconcile approved imports, open access, and retire the pilot (completed 2026-12-08) |
 
-[Staging v1.0](02-staging/v1.0/README.md) records the Vercel and Supabase Storage pilot. The pilot was retired on 2026-12-08; the [retirement checklist](03-production/06-operations.md#retire-the-vercel-and-supabase-pilot) records what remains. [The previous hosted staging proposal](02-staging/v2.0/README.md) is superseded.
+The Vercel and Supabase Storage pilot was retired on 2026-12-08; the [retirement checklist](03-production/06-operations.md#retire-the-vercel-and-supabase-pilot) records what remains.
 
 Develop on `develop` in one repository. Test the app and database changes on localhost with Firebase emulators. The existing `afhomes-platform` Blaze project gets one production app deployment and one production database. Verify the same approved revision on restricted production before launch. A temporary hosted test environment is an exception requiring approval when local tests cannot cover a release risk.
-
-The [delivery plan](delivery-plan.md) and [full-stack phase plan](phase-plan.md) record the build sequence and current full-stack status.
 
 ## Tools by environment
 

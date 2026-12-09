@@ -14,7 +14,7 @@ This document defines the complete implementation roadmap for the AFHomes Platfo
 
 ## 2. Current Project Status
 
-The local full-stack build uses authenticated sessions and HTTP repositories following F9. All 20 recorded findings passed on Vercel staging. Restricted Firebase launch checks and production launch are pending. See the [full-stack roadmap](../implementation/02-full-stack/README.md) for current status and the [feature index](../implementation/README.md) for earlier feature records.
+The local full-stack build uses authenticated sessions and HTTP repositories following F9. Production is live on Firebase App Hosting since 2026-12-08; the Vercel staging pilot was retired. See the [full-stack roadmap](../implementation/02-full-stack/README.md) for current status and the [feature index](../implementation/README.md) for earlier feature records.
 
 ---
 
@@ -149,7 +149,7 @@ All approved modules operate against the local SQL Connect-backed API with verif
 
 ### Objective
 
-The local build completed the move to the authenticated API in F9. The Vercel staging pilot has also been tested. The current plan tests releases locally and verifies the Firebase host under restricted production access.
+The local build completed the move to the authenticated API in F9. Production is live on Firebase App Hosting since 2026-12-08; the Vercel staging pilot was retired. Releases are tested locally, then verified on the Firebase host under restricted production access.
 
 ### Dependencies
 

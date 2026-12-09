@@ -51,7 +51,7 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
   return (
     <ContractPageFrame
       contractId={contractId}
-      anyOf={["sales", "vip-products"]}
+      anyOf={["sales", "vip-products", "finance"]}
       parentCrumbs={CRUMBS}
       actions={({ contract, payments, membership }) => {
         const editable = contract.status === "draft" || contract.status === "returned";

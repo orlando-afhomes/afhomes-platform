@@ -2,7 +2,7 @@
 
 > Authoritative development documentation index and governance guide for the AFHomes Platform.
 > Read `docs/project.md` for project context and `docs/development/architecture.md` for system architecture.
-> The full-stack app uses local Firebase emulators through `/api/v1`. Browser-memory mocks were removed in F9. Use the [separate test emulators](testing.md#91-local-emulators) for automated integration tests. All 20 recorded findings passed on Vercel staging. See the [full-stack roadmap](../implementation/02-full-stack/README.md) for local release testing, restricted Firebase checks and production launch.
+> The full-stack app uses local Firebase emulators through `/api/v1`. Browser-memory mocks were removed in F9. Use the [separate test emulators](testing.md#91-local-emulators) for automated integration tests. Production is live on Firebase App Hosting since 2026-12-08. See the [full-stack roadmap](../implementation/02-full-stack/README.md) for release testing and production operations.
 
 ---
 

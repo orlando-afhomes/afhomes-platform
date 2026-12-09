@@ -57,6 +57,10 @@ describe("notificationDestination", () => {
     }
   });
 
+  it("falls back to Organization for an unknown stored module instead of crashing", () => {
+    expect(notificationDestination({ module: "roles" as never, action: "ROLE_UPDATED" })).toEqual({ area: "organization", tab: "staff" });
+  });
+
   it("sends moved setup events to Settings and financial holds to Collections", () => {
     expect(notificationDestination({ module: "organization", action: "OUTLET_CREATED" })).toEqual({ area: "vip-products", tab: "lists" });
     expect(notificationDestination({ module: "finance", action: "RECEIPT_IMPORT_CREATED" })).toEqual({ area: "vip-products", tab: "historical-import" });

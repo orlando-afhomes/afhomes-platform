@@ -85,10 +85,13 @@ describe.skipIf(!up)("role access by action (emulators)", () => {
       displayName: "Blocked HR Employee", position: "Tester", email: `blocked-hr-${Date.now()}@afhomes.local`,
     })).rejects.toMatchObject({ status: 403 });
 
-    const audits = await db.dbRead<{ auditEvents: Array<{ details: Record<string, string> | null }> }>(
-      `query { auditEvents(where: { entityType: { eq: "system-role" }, entityId: { eq: "hr" } }) { details } }`,
+    const audits = await db.dbRead<{ auditEvents: Array<{ module: string; details: Record<string, string> | null }> }>(
+      `query { auditEvents(where: { entityType: { eq: "system-role" }, entityId: { eq: "hr" } }) { module details } }`,
     );
     const latest = audits.auditEvents.at(-1)!;
+    // The audit module must be a real AuditModule; "roles" (the module id) is not one
+    // and crashed the notification shell when the page refetched the event.
+    expect(latest.module).toBe("organization");
     expect(latest.details?.previousValue).toContain("crud:staff:create");
     expect(latest.details?.newValue).toBe("crud:dashboard:view,crud:staff:view");
   });

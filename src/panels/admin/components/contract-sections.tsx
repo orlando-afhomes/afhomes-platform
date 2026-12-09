@@ -4,7 +4,7 @@ import { useId, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Award, Calendar, CalendarCheck, CalendarDays, Check, Clock, CreditCard, Diamond, FileText, Hourglass, IdCard, Layers, Receipt, Scale, Star, Tag, User, UserCheck, type LucideIcon } from "lucide-react";
 import { useContract, useContractPayments, useMemberships } from "@/data/business-queries";
-import { NotConnectedError } from "@/data/http/client";
+import { ApiRequestError, NotConnectedError } from "@/data/http/client";
 import { useAccounts } from "@/data/queries";
 import { nonStandardStage, vipNumberStatus } from "@/modules/contracts/rules";
 import type { ContractView } from "@/data/contracts/contract-repository";
@@ -45,9 +45,12 @@ export function useContractRecord(contractId: string, includePaymentReference = 
   // and is allowed to stay on screen.
   // The membership module is outside the pilot, so its "not connected" error hides membership
   // details with a notice instead of blocking the contract and receipts that are connected.
-  const membershipUnavailable = memberships.isError && memberships.error instanceof NotConnectedError;
+  // A role without the Membership module (403) must still be able to use the contract page,
+  // for example a Clerk requesting a card-level change.
+  const membershipDenied = memberships.isError && memberships.error instanceof ApiRequestError && memberships.error.status === 403;
+  const membershipUnavailable = memberships.isError && (memberships.error instanceof NotConnectedError || membershipDenied);
   const dataError = (payments.isError && payments.data === undefined) || (memberships.isError && !membershipUnavailable && memberships.data === undefined);
-  const error = contracts.error ?? payments.error ?? memberships.error;
+  const error = contracts.error ?? payments.error ?? (membershipUnavailable ? null : memberships.error);
   const refetch = () => Promise.all([contracts.refetch(), payments.refetch(), memberships.refetch()]);
   const contract = contracts.data ?? undefined;
   const planName = tierName(contract?.productCode);
@@ -65,6 +68,7 @@ export function useContractRecord(contractId: string, includePaymentReference = 
     contractError: contracts.isError,
     dataError,
     membershipUnavailable,
+    membershipDenied,
     error,
     refetch,
     contract,
@@ -163,8 +167,10 @@ export function ContractPageFrame({
     <AdminPage anyOf={anyOf} title={title} crumbs={[...parentCrumbs, { label: title }]} actions={actions?.(full)}>
       {record.membershipUnavailable ? (
         <div className="tw:mb-4">
-          <InfoNote title="Membership data is not connected">
-            Membership and card details are omitted until the membership module is connected. Contract and receipt balances are unaffected.
+          <InfoNote title={record.membershipDenied ? "Membership data is hidden" : "Membership data is not connected"}>
+            {record.membershipDenied
+              ? "This account cannot view membership and card details. Contract and receipt balances are unaffected."
+              : "Membership and card details are omitted until the membership module is connected. Contract and receipt balances are unaffected."}
           </InfoNote>
         </div>
       ) : null}

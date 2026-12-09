@@ -22,6 +22,8 @@ export type CustomerMenuProps = {
 export type CustomerMenuPerms = {
   canManage: boolean;
   canDraft: boolean;
+  /** The module's Delete box; discarding a draft is the Customers safe delete. */
+  canDelete: boolean;
   canApprove: boolean;
   canPrepare: boolean;
   ownRecord: boolean;
@@ -52,7 +54,7 @@ const DELETE_REJECTED_DESCRIPTION = "This permanently deletes the application, t
  * page: edit needs ownership plus manage (or draft plus draft right) and never
  * applies to rejected records; review needs the approve right on a submitted
  * registration; the contract action needs the prepare right and opens the existing
- * purchase if present; discard needs ownership of a draft.
+ * purchase if present; discard needs ownership of a draft and the Delete box.
  */
 export function buildCustomerMenuProps(
   customer: Pick<Customer, "displayName" | "status">,
@@ -62,7 +64,7 @@ export function buildCustomerMenuProps(
   const itemName = customerRecordName(customer);
   const isDraft = customer.status === "draft";
   const canEdit = perms.ownRecord && (perms.canManage || (perms.canDraft && isDraft)) && customer.status !== "rejected";
-  const canDiscard = perms.ownRecord && isDraft && (perms.canManage || perms.canDraft);
+  const canDiscard = perms.ownRecord && isDraft && perms.canDelete;
   const rejectedDeletable = perms.ownRecord && perms.canApprove && customer.status === "rejected";
   // A rejected application with a contract attached cannot be deleted; Delete stays visible and explains why.
   const canDeleteRejected = rejectedDeletable && !perms.hasContract;

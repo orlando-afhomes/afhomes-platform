@@ -223,8 +223,11 @@ const contracts = (): Partial<ContractRepository> => ({
     await apiFetch(`/contracts/${id}/terms-amendment-confirm`, { method: "POST" });
     return contractView(id);
   },
-  requestTierChange: async (id, input) => {
-    await apiFetch(`/contracts/${id}/tier-change`, { method: "POST", body: input });
+  requestTierChange: async (id, { productCode, schemeId, signedReference, reason, sellerMemberId, referrerMemberId }) => {
+    await apiFetch(`/contracts/${id}/tier-change`, {
+      method: "POST",
+      body: { productCode, schemeId, signedReference, reason, sellerMemberId, referrerMemberId },
+    });
     return contractView(id);
   },
   approveTierChange: async (id) => {

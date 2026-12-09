@@ -87,8 +87,10 @@ const ACTION_DESTINATIONS: Partial<Record<AuditModule, Readonly<Record<string, N
 export function notificationDestination({ module, action }: Pick<AuditEventView, "module" | "action">): NotificationDestination {
   const destination = ACTION_DESTINATIONS[module]?.[action];
   if (destination) return destination;
-  const area = MODULE_PRIMARY_NAV[module];
-  const tab = ACTION_TABS[module]?.[action] ?? MODULE_PRIMARY_TAB[module];
+  // Stored audit rows are data, not a type guarantee. An unknown module from an older
+  // row must not crash the shell, so fall back to the Organization area.
+  const area = (MODULE_PRIMARY_NAV as Readonly<Record<string, AdminAreaKey>>)[module] ?? "organization";
+  const tab = ACTION_TABS[module]?.[action] ?? (MODULE_PRIMARY_TAB as Readonly<Record<string, string>>)[module] ?? "staff";
   // Setup tabs (points table, holidays, lists, receipt history export, IGP projects) live in Settings.
   const inArea = (key: AdminAreaKey) => (ADMIN_AREA_TABS[key] as readonly { value: string }[]).some(({ value }) => value === tab);
   return !inArea(area) && inArea("vip-products") ? { area: "vip-products", tab } : { area, tab };

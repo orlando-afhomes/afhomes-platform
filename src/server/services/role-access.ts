@@ -268,7 +268,7 @@ export async function saveBuiltInRoleAccess(
         entityType: "system-role",
         entityId: role,
         details: {
-          module: "roles",
+          module: "organization",
           previousValue: previous,
           newValue: grants.join(","),
           ...(missing.length > 0 ? { warningConfirmed: missing.join(",") } : {}),

@@ -2,7 +2,7 @@
 
 [Roadmap](../README.md) · Next: [Release rehearsal](../02-staging/05-rehearsal.md)
 
-Build and test on your computer with Firebase emulators and synthetic records. Keep the current browser-memory prototype available for the early demo while the real API is being built.
+Build and test on your computer with Firebase emulators and synthetic records.
 
 ## Work in order
 
@@ -15,6 +15,4 @@ Build and test on your computer with Firebase emulators and synthetic records. K
 | 05 | [Approved business modules](05-modules.md) | Every approved module has an implemented and tested local workflow. |
 | 06 | [Local verification](06-verification.md) | The local checks are recorded for production preparation. |
 
-The [pilot implementation plan](pilot-plan.md) breaks Steps 01 to 04 into four build milestones for the first workflow and records the verified status of Steps A to C. The [delivery plan](../delivery-plan.md) details Step D, the eight module groups, staging and production.
-
-Obtain owner authorization for the local backend/database foundation and for each module before implementation. The earlier Vercel pilot is recorded in the [pilot history](../02-staging/README.md). For new releases, complete local workflow and schema checks, then follow the [release rehearsal](../02-staging/05-rehearsal.md) for any required hosted checks.
+Obtain owner authorization for the local backend/database foundation and for each module before implementation. The earlier Vercel pilot was retired on 2026-12-08. For new releases, complete local workflow and schema checks, then follow the [release rehearsal](../02-staging/05-rehearsal.md) for any required hosted checks.

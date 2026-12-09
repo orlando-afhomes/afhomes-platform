@@ -1,12 +1,12 @@
 # AFHomes Platform
 
-Next.js web application for AFHomes: sales network, customers, VIP contracts, payments, commissions, membership and Stay Points. The app calls `/api/v1` and uses Firebase emulators locally. All 20 recorded findings passed on Vercel staging. The Firebase hosting rehearsal and production launch are pending. [Staging QA results](docs/implementation/02-full-stack/02-staging/qa-records/errors.md)
+Next.js web application for AFHomes: sales network, customers, VIP contracts, payments, commissions, membership and Stay Points. The app calls `/api/v1` and uses Firebase emulators locally. Production is live on Firebase App Hosting since 2026-12-08.
 
 ## Stack
 
 Next.js (App Router), React, TypeScript, shadcn/ui on Base UI, Tailwind CSS 4, TanStack Query and Table, Lucide, Vitest and Testing Library. Check `package.json` for exact versions.
 
-Local development uses emulated Firebase Auth, SQL Connect with PostgreSQL, and Storage. The Vercel staging pilot uses hosted Firebase Auth and SQL Connect with private Supabase Storage. Firebase App Hosting is the first production choice after a separate staging rehearsal, with Cloud Run as the fallback. See the [Localhost → Staging → Production roadmap](docs/implementation/02-full-stack/README.md) for the order and required approvals.
+Local development uses emulated Firebase Auth, SQL Connect with PostgreSQL, and Storage. Production uses Firebase App Hosting with the approved Firebase Auth, SQL Connect and private Cloud Storage. See the [Localhost → Production roadmap](docs/implementation/02-full-stack/README.md) for the order and required approvals.
 
 ## Run locally with saved data
 
@@ -21,7 +21,7 @@ Use the import command when the local export exists. Stop the emulators normally
 npm run dev                # http://localhost:3000
 ```
 
-For a fresh setup with no saved data, use `npm run emulators` and see the [local baseline](docs/implementation/02-full-stack/02-staging/qa-records/baseline-cleanup/closeout.md#regular-localhost). **Every seed command clears records on its target.** Keep seed commands out of your normal startup. Use `npm run db:seed` only when you mean to initialize a fresh database or replace its current data.
+For a fresh setup with no saved data, use `npm run emulators`, then seed with `npm run db:seed`. **Every seed command clears records on its target.** Keep seed commands out of your normal startup. Use `npm run db:seed` only when you mean to initialize a fresh database or replace its current data.
 
 ## Run tests in a separate database
 

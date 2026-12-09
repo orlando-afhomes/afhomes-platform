@@ -4,7 +4,7 @@
 
 ## Start when
 
-The pilot works locally. Use the [hosted pilot results](../02-staging/qa-records/errors.md) as historical evidence and verify any changed financial workflows using the [current release rehearsal](../02-staging/05-rehearsal.md). Obtain owner authorization for each module group.
+The pilot works locally. Verify any changed financial workflows using the [current release rehearsal](../02-staging/05-rehearsal.md). Obtain owner authorization for each module group.
 
 ## Implement in dependency order
 

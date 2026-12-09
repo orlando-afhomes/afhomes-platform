@@ -19,7 +19,7 @@
 | Development Methodology | Incremental, phase-based Agile development |
 | Development Strategy | Incremental full-stack delivery: local emulators, then staging, then production |
 | Development Execution | AI-Assisted Development |
-| Current Phase | Local full-stack build complete (F9). All 20 recorded findings passed on Vercel staging. Restricted Firebase launch checks and production launch are pending. See the [implementation roadmap](implementation/README.md). |
+| Current Phase | Local full-stack build complete (F9). Production is live on Firebase App Hosting since 2026-12-08; the Vercel staging pilot was retired. See the [implementation roadmap](implementation/README.md). |
 | Primary Deliverable | Functional Web-Based Platform |
 | Initial Development Environment | Local Development |
 | Target local database | Firebase SQL Connect Emulator |

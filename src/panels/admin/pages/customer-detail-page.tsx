@@ -65,6 +65,7 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
   const access = useAccessSnapshot();
   const canManage = access.can("customers", "edit");
   const canDraft = access.can("customers", "edit");
+  const canDelete = access.can("customers", "delete");
   const canApprove = useOperation("customers.approve");
   const approve = useApproveCustomer();
   const discard = useDiscardCustomerDraft();
@@ -180,7 +181,7 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
   // Same gates as the table row menu; the header shows each action once, so only the discard slot is read from it.
   const actionSet = buildCustomerMenuProps(
     customer,
-    { canManage, canDraft, canApprove, canPrepare, ownRecord, hasContract: hasPurchaseHistory },
+    { canManage, canDraft, canDelete, canApprove, canPrepare, ownRecord, hasContract: hasPurchaseHistory },
     {
       onEdit: () => router.push(`/admin/customers/${customer.id}/edit`),
       onDiscard: () => discard.mutateAsync(customer.id),

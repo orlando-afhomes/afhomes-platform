@@ -56,4 +56,10 @@ for each row execute function afhomes_block_purge_record_mutation();
 -- deletes on audit_event stay reserved to the controlled cleanup path. Replace <app_role>
 -- with the role Data Connect connects as in that environment.
 --
+-- The permanent-delete cleanup service removes audit rows for the records it purges, so the
+-- runtime role must be able to DELETE audit rows. Verified in production on 2026-12-09 for
+-- firebasewriter_afhomes_public. The trigger above still refuses every UPDATE.
+--
+-- grant delete on audit_event to <app_role>;
+--
 -- revoke update, delete on purge_record from <app_role>;

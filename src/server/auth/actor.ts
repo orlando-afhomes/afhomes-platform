@@ -90,6 +90,23 @@ function savedRoleAccess(rows: SystemRoleAccessRow[]): Partial<Record<DevRole, r
   return access;
 }
 
+/**
+ * Saved role grids are a preference, not a reason to block sign-in. Read them separately
+ * so a missing table, a stale connector or a transient database error falls back to the
+ * code defaults while the person can still enter the app.
+ */
+async function savedRoleAccessRows(): Promise<SystemRoleAccessRow[]> {
+  try {
+    const result = await dbRead<{ systemRoleAccesses: SystemRoleAccessRow[] }>(
+      `query { systemRoleAccesses { role grants } }`,
+    );
+    return result.systemRoleAccesses ?? [];
+  } catch (error) {
+    console.warn("[auth] saved role access could not be read; using code defaults:", error instanceof Error ? error.message : "unknown error");
+    return [];
+  }
+}
+
 function toIdentity(user: UserRow, roleRows: RoleRow[], roleAccessRows: SystemRoleAccessRow[]): DevIdentity {
   const assignments = roleRows
     .filter((row) => KNOWN_ROLES.has(row.role))
@@ -111,7 +128,7 @@ function toIdentity(user: UserRow, roleRows: RoleRow[], roleAccessRows: SystemRo
 
 /** Loads the account linked to a verified Firebase user, with its current status and roles. Null when none is linked. */
 export async function loadActorByUid(uid: string): Promise<Actor | null> {
-  const users = await dbRead<{ userAccounts: UserRow[]; systemRoleAccesses: SystemRoleAccessRow[] }>(
+  const users = await dbRead<{ userAccounts: UserRow[] }>(
     `query($uid: String!, $roles: [String!]!) {
       userAccounts(where: { firebaseUid: { eq: $uid } }, limit: 1) {
         id email displayName status portal
@@ -119,14 +136,14 @@ export async function loadActorByUid(uid: string): Promise<Actor | null> {
         staff { id status departmentRole { id status moduleIds department { id status } } }
         roleAssignments_on_user(where: { role: { in: $roles } }, orderBy: [{ role: ASC }]) { role status }
       }
-      systemRoleAccesses { role grants }
     }`,
     { uid, roles: [...KNOWN_ROLES] },
   );
   const user = users.userAccounts[0];
   if (!user) return null;
+  const roleAccessRows = await savedRoleAccessRows();
   return {
-    identity: toIdentity(user, user.roleAssignments_on_user, users.systemRoleAccesses ?? []),
+    identity: toIdentity(user, user.roleAssignments_on_user, roleAccessRows),
     userId: user.id,
     portal: user.portal,
     accountStatus: user.status,

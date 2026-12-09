@@ -38,6 +38,10 @@ export function errorResponse(error: unknown): NextResponse {
   if (error instanceof ApiError) {
     return NextResponse.json({ error: { code: error.code, message: error.message, fields: error.fields, correlationId } }, { status: error.status });
   }
-  console.error(`[api ${correlationId}]`, error instanceof Error ? error.name : "unknown error");
+  console.error(
+    `[api ${correlationId}]`,
+    error instanceof Error ? error.name : "unknown error",
+    error instanceof Error ? error.message : "",
+  );
   return NextResponse.json({ error: { code: "internal_error", message: "Something went wrong. Try again.", correlationId } }, { status: 500 });
 }

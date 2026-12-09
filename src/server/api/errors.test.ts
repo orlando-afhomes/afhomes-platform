@@ -43,6 +43,6 @@ describe("errorResponse", () => {
     expect(body.error.code).toBe("internal_error");
     expect(body.error.message).toBe("Something went wrong. Try again.");
     expect(JSON.stringify(body)).not.toContain("credentials");
-    expect(log).toHaveBeenCalledWith(expect.stringContaining("[api "), "Error");
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("[api "), "Error", "database host and credentials detail");
   });
 });

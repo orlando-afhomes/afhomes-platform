@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { VERIFY_PRIVACY_ACKNOWLEDGEMENT, VERIFY_PRIVACY_NOTICE_PARAGRAPHS } from "@/modules/public-site/privacy-notice";
 import { TurnstileWidget } from "@/shared/components/turnstile-widget";
-import { EmailField, PhilippineMobileField, TextField } from "@/shared/forms/modern";
+import { EmailField, PersonNameField, PhilippineMobileField } from "@/shared/forms/modern";
 import { validateEmailAddress, validateMobileNumber } from "@/shared/forms/validation/contact";
 import { validatePersonName } from "@/shared/forms/validation/person-name";
 import { Button } from "@/shared/ui/button";
@@ -117,7 +117,7 @@ export function VerifyContactDialog({
         <form onSubmit={submit} className="tw:flex tw:flex-col tw:gap-3" noValidate>
           {reuseContact ? null : (
             <>
-              <TextField label="Name" required value={contact.name} onChange={(name) => setContact((v) => ({ ...v, name }))} autoComplete="name" maxLength={120} />
+              <PersonNameField label="Name" required value={contact.name} onChange={(name) => setContact((v) => ({ ...v, name }))} autoComplete="name" />
               <EmailField
                 label="Email"
                 required

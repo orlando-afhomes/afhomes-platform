@@ -21,6 +21,24 @@ async function passRobotCheck(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("VerifyContactDialog contact fields", () => {
+  it("cleans and title-cases the name as it is typed", async () => {
+    const user = userEvent.setup();
+    renderDialog();
+
+    const name = await screen.findByLabelText(/^name/i);
+    await user.type(name, "juan 123dela-cruz");
+    expect(name).toHaveValue("Juan Dela-Cruz");
+  });
+
+  it("caps the name at a reasonable length", async () => {
+    const user = userEvent.setup();
+    renderDialog();
+
+    const name = await screen.findByLabelText(/^name/i);
+    await user.type(name, "a".repeat(90));
+    expect((name as HTMLInputElement).value).toHaveLength(80);
+  });
+
   it("uses the customer mobile field with a fixed 09 prefix", async () => {
     const user = userEvent.setup();
     renderDialog();

@@ -147,4 +147,30 @@ describe("bulk purge retry selection", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Preview delete" })).toBeNull());
     expect(screen.getByRole("button", { name: /delete selected \(1\)/i })).toBeInTheDocument();
   });
+
+  it("deletes ticked audit events through the same preview", async () => {
+    mocks.preview.mockResolvedValueOnce({
+      type: "audit",
+      recordIds: ["e1"],
+      recordLabel: "1 audit events",
+      counts: { auditEvents: 1 },
+      files: 0,
+      moneyCentavos: 0,
+      vipNumbers: [],
+      closedMonths: [],
+      warnings: [],
+    });
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <PurgeBulkButton type="audit" ids={["e1"]} />
+      </QueryClientProvider>,
+    );
+
+    await user.click(await screen.findByRole("button", { name: /delete selected \(1\)/i }));
+    await user.click(await screen.findByRole("button", { name: "Preview delete" }));
+    await waitFor(() => expect(mocks.preview).toHaveBeenCalledWith({ type: "audit", ids: ["e1"] }));
+    expect(await screen.findByRole("button", { name: "Delete permanently" })).toBeInTheDocument();
+  });
 });

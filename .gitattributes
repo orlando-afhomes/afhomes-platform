@@ -1,0 +1,2 @@
+# The implementation-review writer parses this file byte-for-byte and requires LF.
+docs/review/implementation-review.md text eol=lf

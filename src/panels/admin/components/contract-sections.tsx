@@ -18,7 +18,7 @@ import { EMPTY } from "@/shared/lib/empty-value";
 import { formatDate } from "@/shared/lib/format-date";
 import { BizBadge } from "@/shared/components/business/biz-badge";
 import type { BreadcrumbItem } from "@/shared/components/modern/breadcrumbs";
-import { PurgeBulkButton } from "./purge-button";
+import { PurgeBulkButton, usePurgeSelection } from "./purge-button";
 import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table";
 import { DetailList, DetailRow, InfoNote, LABEL_COLON } from "@/shared/components/modern/detail-list";
 import { ErrorState } from "@/shared/components/modern/error-state";
@@ -472,6 +472,7 @@ export function ContractLedgerSection({ record }: { record: ContractRecord }) {
 /** Payments list. Pass `actions` (from usePaymentActions) to make rows actionable; omitted, the list is read-only. */
 export function ContractPaymentsSection({ record, actions }: { record: ContractRecord; actions?: { rowActions: (payment: PaymentView) => ReactNode; open?: (payment: PaymentView) => void } }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const canSelectRows = usePurgeSelection();
   const columns = useMemo<ColumnDef<PaymentView, unknown>[]>(
     () => [
       { id: "date", header: "Receipt Date", cell: ({ row }) => formatDate(row.original.paidDate) },
@@ -492,7 +493,7 @@ export function ContractPaymentsSection({ record, actions }: { record: ContractR
         data={record.payments}
         columns={columns}
         getRowId={(row) => row.id}
-        selection={{ selected, onChange: setSelected }}
+        selection={canSelectRows ? { selected, onChange: setSelected } : undefined}
         emptyText="No payments submitted yet."
         caption="Payments"
         rowActions={actions?.rowActions}

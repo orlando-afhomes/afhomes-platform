@@ -118,7 +118,7 @@ export function CustomersTab() {
         />
         <AdminStatCard label="Draft Records" value={draftCount.toLocaleString()} icon={FileText} tone="accent" loading={customers.isLoading} error={customers.error} />
       </AdminStatGrid>
-      <AdminFilterBar search={search} onSearch={(value) => { setSearch(value); setPage(1); }} searchLabel="Search customers" filters={[{ label: "Customer status filter", value: status, onChange: (value) => { setStatus(value); setPage(1); }, options: STATUS_OPTIONS }]} />
+      <AdminFilterBar search={search} onSearch={(value) => { setSearch(value); setPage(1); setSelected(new Set()); }} searchLabel="Search customers" filters={[{ label: "Customer status filter", value: status, onChange: (value) => { setStatus(value); setPage(1); setSelected(new Set()); }, options: STATUS_OPTIONS }]} />
       <div className="tw:flex tw:justify-end">
         <PurgeBulkButton type="customer" ids={[...selected]} onDone={() => setSelected(new Set())} />
       </div>

@@ -106,6 +106,8 @@ export function StaffPage({
   const deleteAccount = useDeleteAccount();
   const [resetNotice, setResetNotice] = useState<{ name: string; message: string } | null>(null);
   const { confirmRun, dialog: confirmDialog } = useConfirmRun();
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const canSelectRows = usePurgeSelection();
 
   // The directory view is addressable: ?view=account opens the Account-only view
   // (used by the /admin/accounts compatibility route). Unknown values mean "all".
@@ -117,9 +119,11 @@ export function StaffPage({
   if (seenView !== view) {
     setSeenView(view);
     setChip(parseAccessChip(view));
+    setSelected(new Set());
   }
   const selectChip = (value: AccessChip) => {
     setChip(value);
+    setSelected(new Set());
     // Keep refresh and history consistent with the visible view without adding history entries.
     const url = new URL(window.location.href);
     if (value === "all") url.searchParams.delete("view");
@@ -136,8 +140,6 @@ export function StaffPage({
   // A stale employee from an earlier edit must not leak into the add form.
   if (adding && editStaffId !== null) setEditStaffId(null);
   const [profileStaffId, setProfileStaffId] = useState<string | null>(null);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const canSelectRows = usePurgeSelection();
   const [accountMode, setAccountMode] = useState<AccountDialogMode>(null);
   const [accountId, setAccountId] = useState<string | null>(null);
 
@@ -437,7 +439,7 @@ export function StaffPage({
             ) : undefined
           }
           search={search}
-          onSearch={setSearch}
+          onSearch={(value) => { setSearch(value); setSelected(new Set()); }}
           searchLabel={canManageAccounts ? "Search staff and accounts" : "Search staff"}
           filters={[
             {
@@ -446,11 +448,12 @@ export function StaffPage({
               onChange: (next) => {
                 setDeptFilter(next);
                 setRoleFilter("all");
+                setSelected(new Set());
               },
               options: departmentItems,
             },
-            { label: "Staff role filter", value: roleFilter, onChange: setRoleFilter, options: roleItems },
-            { label: "Staff status filter", value: statusFilter, onChange: setStatusFilter, options: STATUS_FILTER_ITEMS },
+            { label: "Staff role filter", value: roleFilter, onChange: (value) => { setRoleFilter(value); setSelected(new Set()); }, options: roleItems },
+            { label: "Staff status filter", value: statusFilter, onChange: (value) => { setStatusFilter(value); setSelected(new Set()); }, options: STATUS_FILTER_ITEMS },
           ]}
         >
           <Button variant="outline" className="tw:h-11 tw:md:flex-none" onClick={() => setSort(sort === "newest" ? "asc" : sort === "asc" ? "desc" : "newest")} aria-label={sortLabel}>

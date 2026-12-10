@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { useState } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { DataTable, MAX_DATA_COLUMNS, type ColumnDef } from "./data-table";
 
@@ -36,8 +37,33 @@ describe("DataTable empty values and rows", () => {
   });
 });
 
-describe("DataTable column limit", () => {
-  it("renders up to 5 data columns plus the row menu", () => {
+function SelectionHarness() {
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const rows = Array.from({ length: 11 }, (_, index) => ({ id: `r${index + 1}` }));
+  return (
+    <>
+      <output aria-label="selected count">{selected.size}</output>
+      <DataTable caption="Paged selection" data={rows} columns={columnsOf(1)} getRowId={(row) => row.id} emptyText="None" selection={{ selected, onChange: setSelected }} />
+    </>
+  );
+}
+
+describe("DataTable selection", () => {
+  it("keeps the ticked rows when the table moves to the next page", () => {
+    render(<SelectionHarness />);
+    fireEvent.click(screen.getByRole("checkbox", { name: /select every selectable row on this page/i }));
+    expect(screen.getByLabelText("selected count")).toHaveTextContent("10");
+
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    expect(screen.getByLabelText("selected count")).toHaveTextContent("10");
+
+    fireEvent.click(screen.getAllByRole("checkbox")[1]);
+    expect(screen.getByLabelText("selected count")).toHaveTextContent("11");
+    expect(screen.getAllByRole("checkbox")[0]).toBeChecked();
+  });
+});
+
+describe("DataTable column limit", () => {  it("renders up to 5 data columns plus the row menu", () => {
     render(<DataTable caption="Fine" data={data} columns={columnsOf(MAX_DATA_COLUMNS)} getRowId={(row) => row.id} emptyText="None" rowActions={() => "menu"} />);
     expect(screen.getAllByRole("columnheader")).toHaveLength(MAX_DATA_COLUMNS + 1);
     expect(screen.getByRole("columnheader", { name: "Actions" })).toHaveTextContent("Actions");

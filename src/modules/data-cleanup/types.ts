@@ -31,8 +31,3 @@ export type PurgeRecordView = {
 };
 
 export type PurgeCustomerInput = { customerId: string; confirmation: string; reason: string };
-
-/** One deletable record for the Data Cleanup list. */
-export type CleanupCandidateType = Exclude<PurgeType, "audit">;
-export type CleanupCandidate = { type: CleanupCandidateType; id: string; record: string; detail: string };
-export type CleanupCandidatePage = { items: CleanupCandidate[]; hasMore: boolean; pageSize: number };

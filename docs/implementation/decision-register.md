@@ -443,14 +443,15 @@ U01 to U13 descriptions are in the atlas `COVERAGE.md` section "Incomplete and u
 ### Super Administrator permanent delete (2026-12-09)
 
 - **Owner decision:** while Testing mode is on, the Super Administrator may permanently delete any record, real or test. The permission can never be given to another role. When Testing mode is off, every delete is refused and every button is hidden.
-- **Scope:** customers with their full linked history, audit logs by filter, single receipts or sales, sales network members, and staff with their accounts. Delete by date and full reset are not offered.
-- **Safety:** a preview lists every linked row, file and money effect; the Super Administrator types the record name (or `DELETE` for audit filters). Bulk deletes are capped.
-- **Delete note:** a new append-only `PurgeRecord` keeps who deleted, when, record type, record ids, rows removed per table, filter, reason and file/login failures. It holds no personal data and is never deleted.
+- **Scope:** customers with their full linked history, specifically ticked audit entries, single receipts or sales, sales network members, and staff with their accounts. Delete by date and full reset are not offered.
+- **Where:** the records are ticked and deleted from their own list screens (Customers, Sales, Sales Network, Staff, Finance receipts, or Audit Logs). Settings → Data Cleanup holds only the Testing-mode switch and the delete notes (owner decision, 2026-12-11).
+- **Safety:** a preview lists every linked row, file and money effect; the Super Administrator types the record name (or `DELETE` for a selection). Bulk deletes are capped. A selection may span pages of the same list; changing its search or filters clears it.
+- **Delete note:** a new append-only `PurgeRecord` keeps who deleted, when, record type, record ids, rows removed per table, filter, reason and file/login failures. It holds no personal data. The Super Administrator may remove one note or clear all notes from Data Cleanup while Testing mode is on; removing a note writes no audit entry and leaves no replacement note (owner instruction, 2026-12-10).
 - **Numbers:** a deleted VIP Number stays used forever and is never reissued. `IssuedNumberReservation` rows are never deleted.
-- **Audit:** audit entries about a deleted record are deleted with it. The rest of the audit log stays append-only. The Database trigger now blocks updates but allows deletes; the application service is the only delete path.
+- **Audit:** specific ticked audit entries may be deleted while Testing mode is on, and audit entries about a deleted record are deleted with it. The rest of the audit log stays append-only. The Database trigger now blocks updates but allows deletes; the application service is the only delete path.
 - **Closed months and payout lists:** a delete touching a closed month or a paid payout list goes through and the month is flagged "changed after close" for Finance.
 - **Owner authorization:** the `AGENTS.md` section 5 Audit line change was explicitly authorized on 2026-12-09. Legal and the Data Protection Officer should review the override and the Privacy Policy wording.
-- **Recorded in:** doc 01, doc 02, doc 04, doc 06, doc 07, doc 08 and doc 12 (all owner amendments, 2026-12-09), plus `AGENTS.md` section 5.
+- **Recorded in:** doc 01, doc 02, doc 04, doc 06, doc 07, doc 08 and doc 12 (owner amendments 2026-12-09; note removal 2026-12-10; list-screen deletion 2026-12-11), plus `AGENTS.md` section 5.
 
 ### Card level change (2026-12-09)
 

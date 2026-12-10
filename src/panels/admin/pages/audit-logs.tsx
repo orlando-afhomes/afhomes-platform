@@ -12,6 +12,7 @@ import { DateRangeFields } from "@/shared/components/modern/date-fields";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
 import { QueryState } from "@/shared/components/modern/query-state";
+import { PurgeBulkButton, usePurgeSelection } from "../components/purge-button";
 
 const ALL = "all";
 const MODULE_OPTIONS = [{ value: ALL, label: "All modules" }, ...AUDIT_MODULES.map((value) => ({ value, label: humanize(value) }))];
@@ -31,6 +32,8 @@ export function AuditLogsPage() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const canSelectRows = usePurgeSelection();
 
   const query = useMemo<AuditQuery>(() => {
     const next: AuditQuery = { page, pageSize: TABLE_PAGE_SIZE };
@@ -64,6 +67,7 @@ export function AuditLogsPage() {
   const reset = <T,>(setter: (value: T) => void) => (value: T) => {
     setter(value);
     setPage(1);
+    setSelected(new Set());
   };
 
   return (
@@ -76,13 +80,17 @@ export function AuditLogsPage() {
         <AdminStatCard label="Matching Events" value={total} icon={ScrollText} tone="info" loading={result.isLoading} error={result.error} />
       </AdminStatGrid>
       <FilterBar search={action} onSearch={reset(setAction)} searchLabel="Search by action" filters={[{ label: "Module filter", value: moduleFilter, onChange: reset(setModuleFilter), options: MODULE_OPTIONS }, { label: "Record type filter", value: entityFilter, onChange: reset(setEntityFilter), options: ENTITY_OPTIONS }, { label: "Actor filter", value: actor, onChange: reset(setActor), options: actorOptions }]}>
-        <DateRangeFields from={from} to={to} onChange={(range) => { setFrom(range.from); setTo(range.to); setPage(1); }} />
+        <DateRangeFields from={from} to={to} onChange={(range) => { setFrom(range.from); setTo(range.to); setPage(1); setSelected(new Set()); }} />
       </FilterBar>
+      <div className="tw:flex tw:justify-end">
+        <PurgeBulkButton type="audit" ids={[...selected]} onDone={() => setSelected(new Set())} />
+      </div>
       <QueryState isLoading={result.isLoading} error={result.error}>
         <DataTable
           data={result.data?.items ?? []}
           columns={columns}
           getRowId={(row) => row.id}
+          selection={canSelectRows ? { selected, onChange: setSelected } : undefined}
           emptyText="No audit events match."
           caption="Audit Events"
           serverPagination={{

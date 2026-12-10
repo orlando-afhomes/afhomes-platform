@@ -255,13 +255,13 @@ export function SalesNetworkMembersPage({
     >
       <FilterBar
         search={search}
-        onSearch={setSearch}
+        onSearch={(value) => { setSearch(value); setSelected(new Set()); }}
         searchLabel="Search members"
         filters={[
-          { label: "Position filter", value: designationFilter, onChange: setDesignationFilter, options: DESIGNATION_ITEMS },
-          { label: "Status filter", value: statusFilter, onChange: setStatusFilter, options: STATUS_ITEMS },
-          { label: "Team filter", value: teamFilter, onChange: setTeamFilter, options: teamItems },
-          { label: "Accreditation status filter", value: accreditationFilter, onChange: setAccreditationFilter, options: ACCREDITATION_ITEMS },
+          { label: "Position filter", value: designationFilter, onChange: (value) => { setDesignationFilter(value); setSelected(new Set()); }, options: DESIGNATION_ITEMS },
+          { label: "Status filter", value: statusFilter, onChange: (value) => { setStatusFilter(value); setSelected(new Set()); }, options: STATUS_ITEMS },
+          { label: "Team filter", value: teamFilter, onChange: (value) => { setTeamFilter(value); setSelected(new Set()); }, options: teamItems },
+          { label: "Accreditation status filter", value: accreditationFilter, onChange: (value) => { setAccreditationFilter(value); setSelected(new Set()); }, options: ACCREDITATION_ITEMS },
         ]}
       >
         <Button variant="outline" className="tw:h-11 tw:md:flex-none" onClick={() => setSort(sort === "newest" ? "asc" : sort === "asc" ? "desc" : "newest")} aria-label={sortLabel}>

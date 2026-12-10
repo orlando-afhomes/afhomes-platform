@@ -500,32 +500,6 @@ describe.skipIf(!up)("permanent data cleanup (emulators)", () => {
     expect(left.customers).toHaveLength(0);
   }, 120_000);
 
-  it("pages cleanup candidates by one record type and searches it", async () => {
-    await expect(cleanup.cleanupCandidates(admin, { type: "customer" })).rejects.toMatchObject({ status: 403 });
-    const customers = await cleanup.cleanupCandidates(superAdmin, { type: "customer" });
-    expect(customers.items.every((item) => item.type === "customer")).toBe(true);
-    expect(customers.pageSize).toBeGreaterThan(0);
-    const receipts = await cleanup.cleanupCandidates(superAdmin, { type: "receipt" });
-    expect(receipts.items.every((item) => item.type === "receipt")).toBe(true);
-    const seededSale = (await db.dbRead<{ sales: Array<{ id: string; customer: { displayName: string } | null }> }>(
-      `query { sales(limit: 1) { id customer { displayName } } }`,
-    )).sales[0];
-    expect(seededSale?.customer?.displayName).toBeTruthy();
-    const seededName = seededSale!.customer!.displayName;
-    const byCustomer = await cleanup.cleanupCandidates(superAdmin, { type: "sale", search: seededName });
-    expect(byCustomer.items.some((item) => item.id === seededSale!.id)).toBe(true);
-    const customerId = newId();
-    const customerNumber = `CLEAN-${suffix}`;
-    await db.dbWrite(`mutation($d: Customer_Data!) { customer_insert(data: $d) }`, {
-      d: { id: customerId, displayName: `Searchable ${suffix}`, customerNumber, status: "draft" },
-    });
-    const byNumber = await cleanup.cleanupCandidates(superAdmin, { type: "customer", search: customerNumber });
-    expect(byNumber.items.some((item) => item.id === customerId)).toBe(true);
-    await cleanup.purgeCustomer(superAdmin, { customerId, confirmation: `Searchable ${suffix}`, reason: "Candidate search test" });
-    const none = await cleanup.cleanupCandidates(superAdmin, { type: "customer", search: "no-such-cleanup-record" });
-    expect(none.items).toHaveLength(0);
-  }, 30_000);
-
   it("previews and deletes only the records that still exist", async () => {
     const existing = newId();
     const gone = newId();
@@ -547,6 +521,40 @@ describe.skipIf(!up)("permanent data cleanup (emulators)", () => {
     const ids = Array.from({ length: 51 }, () => newId());
     await expect(cleanup.previewBulk(superAdmin, { type: "customer", ids })).rejects.toMatchObject({ status: 409, code: "bulk_cap" });
     await expect(cleanup.purgeBulk(superAdmin, { type: "customer", ids, confirmation: "DELETE", reason: "Cap test" })).rejects.toMatchObject({ status: 409, code: "bulk_cap" });
+  }, 30_000);
+
+  it("previews and deletes only the ticked audit events and keeps one note", async () => {
+    const keepId = newId();
+    const firstId = newId();
+    const secondId = newId();
+    const goneId = newId();
+    const insert = (id: string) => db.dbWrite(`mutation($d: AuditEvent_Data!) { auditEvent_insert(data: $d) }`, {
+      d: { id, action: "TEST_AUDIT_SELECTION", entityType: "test", entityId: `audit-${suffix}`, module: "audit" },
+    });
+    for (const id of [keepId, firstId, secondId]) await insert(id);
+    await expect(cleanup.previewAuditBulk(admin, [firstId])).rejects.toMatchObject({ status: 403 });
+
+    const preview = await cleanup.previewPurge(superAdmin, { type: "audit", ids: [firstId, secondId, goneId] });
+    expect(preview.counts.auditEvents).toBe(2);
+    expect(preview.recordIds).toEqual([firstId, secondId]);
+    expect(preview.missingRecordIds).toEqual([goneId]);
+
+    const note = await cleanup.purge(superAdmin, { type: "audit", ids: [firstId, secondId, goneId], confirmation: "DELETE", reason: "Audit selection test" });
+    expect(note.recordType).toBe("audit");
+    expect(note.rowsRemoved.auditEvents).toBe(2);
+    expect(note.failures.some((failure) => failure.includes("already deleted"))).toBe(true);
+
+    const left = await db.dbRead<{ auditEvents: Array<{ id: string }> }>(`query($ids: [UUID!]!) { auditEvents(where: { id: { in: $ids } }) { id } }`, { ids: [keepId, firstId, secondId] });
+    expect(left.auditEvents.map((row) => row.id)).toEqual([keepId]);
+    const written = await db.dbRead<{ purgeRecords: Array<{ recordType: string }> }>(`query($id: UUID!) { purgeRecords(where: { id: { eq: $id } }) { recordType } }`, { id: note.id });
+    expect(written.purgeRecords[0]?.recordType).toBe("audit");
+    await db.dbWrite(`mutation($id: UUID!) { auditEvent_delete(id: $id) }`, { id: keepId }).catch(() => undefined);
+  }, 60_000);
+
+  it("refuses an audit bulk over the 50-record cap before doing any work", async () => {
+    const ids = Array.from({ length: 51 }, () => newId());
+    await expect(cleanup.previewAuditBulk(superAdmin, ids)).rejects.toMatchObject({ status: 409, code: "bulk_cap" });
+    await expect(cleanup.purgeAuditBulk(superAdmin, { ids, confirmation: "DELETE", reason: "Cap test" })).rejects.toMatchObject({ status: 409, code: "bulk_cap" });
   }, 30_000);
 
   it("removes delete notes themselves without writing any audit entry", async () => {

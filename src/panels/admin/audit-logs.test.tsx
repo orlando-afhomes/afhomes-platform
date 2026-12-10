@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { AuditLogsPage } from "./pages/audit-logs";
 import { json, renderWithApi } from "@/test/api-harness";
 
@@ -34,5 +35,18 @@ describe("audit logs page", () => {
   it("shows the restricted state for an identity without audit.read", async () => {
     renderWithApi(<AuditLogsPage />, "dev-ost-a1");
     expect(await screen.findByText(/does not have access/i)).toBeInTheDocument();
+  }, 30_000);
+
+  it("offers ticked audit deletion to the Super Administrator while Testing mode is on", async () => {
+    renderWithApi(<AuditLogsPage />, "dev-super-admin", async (url) => {
+      if (url.pathname === "/api/v1/audit/actors") return json({ items: [{ value: "user-1", label: "Eduardo Ocampo" }] });
+      if (url.pathname === "/api/v1/audit") return auditRoutes();
+      if (url.pathname === "/api/v1/data-cleanup/settings") return json({ testingMode: true, updatedAt: null });
+      return undefined;
+    });
+    expect(await screen.findByText("Payment verified")).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("checkbox", { name: /select every selectable row/i }));
+    expect(await screen.findByRole("button", { name: /delete selected \(1\)/i })).toBeInTheDocument();
   }, 30_000);
 });

@@ -185,15 +185,11 @@ export const AuditQuerySchema = z.strictObject({
 });
 
 export const DataCleanupSettingsBody = z.strictObject({ testingMode: z.boolean() });
-const purgeType = z.enum(["customer", "receipt", "sale", "member", "staff"]);
+/** Preview and purge also accept ticked Audit Log rows. */
+const deletableType = z.enum(["customer", "receipt", "sale", "member", "staff", "audit"]);
 export const DataCleanupRecordsDeleteBody = z.strictObject({ ids: z.array(idField).max(500).optional(), all: z.boolean().optional() });
-export const DataCleanupCandidatesQuery = z.strictObject({
-  type: purgeType,
-  search: z.string().max(120).optional(),
-  page: z.coerce.number().int().min(1).max(10_000).default(1),
-});
 export const DataCleanupPreviewBody = z.strictObject({
-  type: purgeType,
+  type: deletableType,
   customerId: idField.optional(),
   paymentId: idField.optional(),
   saleId: idField.optional(),
@@ -202,7 +198,7 @@ export const DataCleanupPreviewBody = z.strictObject({
   ids: z.array(idField).max(50).optional(),
 });
 export const DataCleanupPurgeBody = z.strictObject({
-  type: purgeType,
+  type: deletableType,
   customerId: idField.optional(),
   paymentId: idField.optional(),
   saleId: idField.optional(),

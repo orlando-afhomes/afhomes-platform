@@ -8,6 +8,7 @@ import { notify } from "@/shared/components/modern/app-toaster";
 import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
 import { InfoNote } from "@/shared/components/modern/detail-list";
 import { Money } from "@/shared/components/modern/money";
+import { humanize } from "@/shared/lib/humanize";
 import { useOperation } from "@/data/business-queries";
 import { ApiRequestError } from "@/data/http/client";
 import { usePurgePreview, usePurgeSettings, useRunPurge } from "@/data/queries";
@@ -19,6 +20,8 @@ import { Label } from "@/shared/ui/label";
 import { Textarea } from "@/shared/ui/textarea";
 
 type RecordType = Exclude<PurgeType, "audit">;
+/** Bulk delete also accepts Audit Log rows. */
+type BulkType = PurgeType;
 
 /** The server's reliable retry list for a partial bulk delete. */
 export function bulkRetryIds(error: unknown): string[] {
@@ -143,7 +146,7 @@ export function PurgeDialog({ type, recordId, open, onClose, onDone }: { type: R
                   <tbody>
                     {Object.entries(plan.counts).filter(([, count]) => count > 0).map(([table, count]) => (
                       <tr key={table} className="tw:border-b tw:border-border last:tw:border-0">
-                        <th scope="row" className="tw:px-3 tw:py-2 tw:text-left tw:font-medium">{table}</th>
+                        <th scope="row" className="tw:px-3 tw:py-2 tw:text-left tw:font-medium">{humanize(table)}</th>
                         <td className="tw:px-3 tw:py-2 tw:text-right">{count}</td>
                       </tr>
                     ))}
@@ -195,7 +198,7 @@ export function PurgeDialog({ type, recordId, open, onClose, onDone }: { type: R
 }
 
 /** Testing-mode bulk delete for ticked rows; one request, capped on the server at 50 records. */
-export function PurgeBulkButton({ type, ids, onDone }: { type: RecordType; ids: readonly string[]; onDone?: () => void }) {
+export function PurgeBulkButton({ type, ids, onDone }: { type: BulkType; ids: readonly string[]; onDone?: () => void }) {
   const canSelect = usePurgeSelection();
   const preview = usePurgePreview();
   const run = useRunPurge();
@@ -282,7 +285,7 @@ export function PurgeBulkButton({ type, ids, onDone }: { type: RecordType; ids: 
         setConfirmation("");
         setReason("");
         const deleted = note.recordIds.length;
-        toast.success(`${deleted} ${BULK_LABEL[type]} permanently deleted.`, { description: "Each record kept its own delete note." });
+        toast.success(`${deleted} ${deleted === 1 ? BULK_NOUN[type] : BULK_LABEL[type]} permanently deleted.`, { description: type === "audit" ? "One delete note records the removed audit rows." : "Each record kept its own delete note." });
         void queryClient.invalidateQueries();
         onDone?.();
       },
@@ -313,12 +316,12 @@ export function PurgeBulkButton({ type, ids, onDone }: { type: RecordType; ids: 
       <Dialog open={open} onOpenChange={(next) => (!next && !run.isPending ? close() : undefined)}>
         <DialogContent className="tw:sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Permanently delete {activeIds.length} selected {BULK_LABEL[type]}?</DialogTitle>
-            <DialogDescription>This is the Testing-mode delete. Each record and its linked rows and files are removed. It cannot be undone.</DialogDescription>
+            <DialogTitle>Permanently delete {activeIds.length} selected {activeIds.length === 1 ? BULK_NOUN[type] : BULK_LABEL[type]}?</DialogTitle>
+            <DialogDescription>{type === "audit" ? "This is the Testing-mode delete. The ticked audit events are removed. It cannot be undone." : "This is the Testing-mode delete. Each record and its linked rows and files are removed. It cannot be undone."}</DialogDescription>
           </DialogHeader>
           {!plan ? (
             <div className="tw:flex tw:flex-col tw:gap-4">
-              <InfoNote title="Preview first">The preview lists every linked row, money, VIP Numbers, closed months and files before anything is deleted.</InfoNote>
+              <InfoNote title="Preview first">{type === "audit" ? "The preview counts the audit events that still exist before anything is deleted." : "The preview lists every linked row, money, VIP Numbers, closed months and files before anything is deleted."}</InfoNote>
               {error ? <p role="alert" className="tw:text-sm tw:text-destructive">{error}</p> : null}
               <DialogFooter>
                 <Button type="button" variant="outline" className="tw:min-h-11 tw:sm:min-h-8" onClick={close}>Cancel</Button>
@@ -333,18 +336,20 @@ export function PurgeBulkButton({ type, ids, onDone }: { type: RecordType; ids: 
                   <tbody>
                     {Object.entries(plan.counts).filter(([, count]) => count > 0).map(([table, count]) => (
                       <tr key={table} className="tw:border-b tw:border-border last:tw:border-0">
-                        <th scope="row" className="tw:px-3 tw:py-2 tw:text-left tw:font-medium">{table}</th>
+                        <th scope="row" className="tw:px-3 tw:py-2 tw:text-left tw:font-medium">{humanize(table)}</th>
                         <td className="tw:px-3 tw:py-2 tw:text-right">{count}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-              <div className="tw:flex tw:flex-wrap tw:gap-4 tw:text-sm">
-                <span>Files: {plan.files}</span>
-                <span>Money: <Money value={plan.moneyCentavos} /></span>
-                <span>VIP Numbers: {plan.vipNumbers.length ? plan.vipNumbers.join(", ") : "None"}</span>
-              </div>
+              {type === "audit" ? null : (
+                <div className="tw:flex tw:flex-wrap tw:gap-4 tw:text-sm">
+                  <span>Files: {plan.files}</span>
+                  <span>Money: <Money value={plan.moneyCentavos} /></span>
+                  <span>VIP Numbers: {plan.vipNumbers.length ? plan.vipNumbers.join(", ") : "None"}</span>
+                </div>
+              )}
               {plan.warnings.map((warning) => <InfoNote key={warning} title="Warning">{warning}</InfoNote>)}
               <div className="tw:flex tw:flex-col tw:gap-1.5">
                 <Label htmlFor="purge-bulk-confirmation">Type DELETE to confirm <span aria-hidden="true">*</span></Label>
@@ -365,8 +370,8 @@ export function PurgeBulkButton({ type, ids, onDone }: { type: RecordType; ids: 
       </Dialog>
       <ConfirmDialog
         open={confirmOpen}
-        title={`Permanently delete ${activeIds.length} ${BULK_LABEL[type]}?`}
-        description="Every linked row and file goes. This cannot be undone. A delete note is kept for each record."
+        title={`Permanently delete ${activeIds.length} ${activeIds.length === 1 ? BULK_NOUN[type] : BULK_LABEL[type]}?`}
+        description={type === "audit" ? "The ticked audit events are removed. This cannot be undone. One delete note is kept." : "Every linked row and file goes. This cannot be undone. A delete note is kept for each record."}
         confirmText="Delete permanently"
         danger
         tone="destructive"
@@ -378,12 +383,22 @@ export function PurgeBulkButton({ type, ids, onDone }: { type: RecordType; ids: 
   );
 }
 
-const BULK_LABEL: Record<RecordType, string> = {
+const BULK_LABEL: Record<BulkType, string> = {
   customer: "customers",
   receipt: "receipts",
   sale: "sales",
   member: "members",
   staff: "staff",
+  audit: "audit events",
+};
+
+const BULK_NOUN: Record<BulkType, string> = {
+  customer: "customer",
+  receipt: "receipt",
+  sale: "sale",
+  member: "member",
+  staff: "staff member",
+  audit: "audit event",
 };
 
 /**

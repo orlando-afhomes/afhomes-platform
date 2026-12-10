@@ -7,8 +7,6 @@ import { dbRead, dbWrite, listAll, uniqueViolation } from "@/server/db";
 import { getAdminApp } from "@/server/firebase-admin";
 import { customerIdentityFileOf, deleteCustomerIdentityFiles, deletePaymentEvidenceFile, deleteSellerAvatarFile, deleteStaffAvatarFile, staffAvatarFileOf } from "@/server/storage";
 import { newId, nowIso, transact } from "@/server/services/common";
-import { int64ToCentavos } from "@/server/money";
-import { formatPeso } from "@/shared/lib/money";
 import { adjustPayment } from "@/server/services/payments";
 import type { PurgePreview, PurgeRecordView, PurgeSettings, PurgeType } from "@/modules/data-cleanup/types";
 
@@ -1336,7 +1334,91 @@ export async function purgeBulk(actor: Actor, input: { type: Exclude<PurgeType, 
   };
 }
 
-export async function previewPurge(actor: Actor, input: { type: Exclude<PurgeType, "audit">; customerId?: string; paymentId?: string; saleId?: string; memberId?: string; staffId?: string; ids?: string[] }): Promise<PurgePreview> {
+/**
+ * Audit log rows are deleted only one ticked selection at a time. They have no
+ * linked files or child rows, so the plan is just the events that still exist.
+ */
+async function existingAuditIds(ids: readonly string[]): Promise<{ existing: string[]; missing: string[] }> {
+  if (ids.length === 0) return { existing: [], missing: [] };
+  const rows = await dbRead<{ auditEvents: Array<{ id: string }> }>(
+    `query($ids: [UUID!]!) { auditEvents(where: { id: { in: $ids } }) { id } }`,
+    { ids: [...ids] },
+  );
+  const found = new Set(rows.auditEvents.map((row) => row.id));
+  return { existing: ids.filter((id) => found.has(id)), missing: ids.filter((id) => !found.has(id)) };
+}
+
+export async function previewAuditBulk(actor: Actor, idsInput: readonly string[]): Promise<PurgePreview> {
+  await requireTestingMode(actor);
+  const ids = [...new Set(idsInput)];
+  if (ids.length === 0) throw new ApiError(422, "validation_failed", "Select at least one audit event.");
+  if (ids.length > BULK_CAP) throw new ApiError(409, "bulk_cap", `Select ${BULK_CAP} records or fewer in one delete.`);
+  const { existing, missing } = await existingAuditIds(ids);
+  return {
+    type: "audit",
+    recordIds: existing,
+    recordLabel: `${existing.length} audit event${existing.length === 1 ? "" : "s"}`,
+    counts: { auditEvents: existing.length },
+    files: 0,
+    moneyCentavos: 0,
+    vipNumbers: [],
+    closedMonths: [],
+    warnings: [],
+    missingRecordIds: missing,
+  };
+}
+
+export async function purgeAuditBulk(actor: Actor, input: { ids: readonly string[]; confirmation: string; reason: string }): Promise<PurgeRecordView> {
+  await requireTestingMode(actor);
+  const reason = input.reason.trim();
+  if (!reason) throw new ApiError(422, "validation_failed", "A reason is required.");
+  if (input.confirmation.trim() !== "DELETE") throw new ApiError(422, "confirmation_mismatch", "Type DELETE to confirm a bulk delete.");
+  const ids = [...new Set(input.ids)];
+  if (ids.length === 0) throw new ApiError(422, "validation_failed", "Select at least one audit event.");
+  if (ids.length > BULK_CAP) throw new ApiError(409, "bulk_cap", `Select ${BULK_CAP} records or fewer in one delete.`);
+  const { existing, missing } = await existingAuditIds(ids);
+  if (existing.length === 0) throw new ApiError(409, "already_deleted", "None of the selected audit events still exist. Refresh the list and choose again.");
+  const noteId = newId();
+  const occurredAt = nowIso();
+  const failures = missing.length ? [`${missing.length} selected audit event(s) were already deleted and were skipped.`] : [];
+  await transact(actor, {
+    variableDefinitions: "$ids: [UUID!]!, $note: PurgeRecord_Data!",
+    fields: "audits: auditEvent_deleteMany(where: { id: { in: $ids } })\nnote: purgeRecord_insert(data: $note)",
+    variables: {
+      ids: existing,
+      note: {
+        id: noteId,
+        actorId: actor.userId,
+        occurredAt,
+        recordType: "audit",
+        recordIds: existing,
+        reason,
+        rowsRemoved: { auditEvents: existing.length },
+        filesRemoved: 0,
+        failures,
+      },
+    },
+    audit: [],
+  });
+  return {
+    id: noteId,
+    occurredAt,
+    recordType: "audit",
+    recordIds: existing,
+    filter: null,
+    reason,
+    rowsRemoved: { auditEvents: existing.length },
+    filesRemoved: 0,
+    failures,
+    actorName: null,
+  };
+}
+
+export async function previewPurge(actor: Actor, input: { type: PurgeType; customerId?: string; paymentId?: string; saleId?: string; memberId?: string; staffId?: string; ids?: string[] }): Promise<PurgePreview> {
+  if (input.type === "audit") {
+    if (input.ids?.length) return previewAuditBulk(actor, input.ids);
+    throw new ApiError(422, "validation_failed", "Select the audit events to delete.");
+  }
   if (input.type === "customer" && input.customerId) return previewCustomer(actor, input.customerId);
   if (input.type === "receipt" && input.paymentId) return previewReceipt(actor, input.paymentId);
   if (input.type === "sale" && input.saleId) return previewSale(actor, input.saleId);
@@ -1348,8 +1430,12 @@ export async function previewPurge(actor: Actor, input: { type: Exclude<PurgeTyp
 
 export async function purge(
   actor: Actor,
-  input: { type: Exclude<PurgeType, "audit">; customerId?: string; paymentId?: string; saleId?: string; memberId?: string; staffId?: string; ids?: string[]; confirmation: string; reason: string },
+  input: { type: PurgeType; customerId?: string; paymentId?: string; saleId?: string; memberId?: string; staffId?: string; ids?: string[]; confirmation: string; reason: string },
 ): Promise<PurgeRecordView> {
+  if (input.type === "audit") {
+    if (input.ids?.length) return purgeAuditBulk(actor, { ids: input.ids, confirmation: input.confirmation, reason: input.reason });
+    throw new ApiError(422, "validation_failed", "Select the audit events to delete.");
+  }
   if (input.type === "customer" && input.customerId) return purgeCustomer(actor, { customerId: input.customerId, confirmation: input.confirmation, reason: input.reason });
   if (input.type === "receipt" && input.paymentId) return purgeReceipt(actor, { paymentId: input.paymentId, confirmation: input.confirmation, reason: input.reason });
   if (input.type === "sale" && input.saleId) return purgeSale(actor, { saleId: input.saleId, confirmation: input.confirmation, reason: input.reason });
@@ -1390,67 +1476,4 @@ export async function deletePurgeRecords(actor: Actor, input: { ids?: string[]; 
     }
     throw error;
   }
-}
-
-export type CleanupCandidate = { type: Exclude<PurgeType, "audit">; id: string; record: string; detail: string };
-
-const CANDIDATE_PAGE_SIZE = 50;
-
-type CandidateQuery = { where?: string; definitions?: string; variables?: Record<string, unknown>; orderBy: string };
-async function candidatePage<T>(table: string, fields: string, query: CandidateQuery, page: number): Promise<{ rows: T[]; hasMore: boolean }> {
-  const definitions = ["$limit: Int!", "$offset: Int!", query.definitions].filter(Boolean).join(", ");
-  const where = query.where ? `where: ${query.where}, ` : "";
-  const result = await dbRead<Record<string, T[]>>(
-    `query(${definitions}) { ${table}(${where}orderBy: [${query.orderBy}], limit: $limit, offset: $offset) { ${fields} } }`,
-    { ...query.variables, limit: CANDIDATE_PAGE_SIZE + 1, offset: (page - 1) * CANDIDATE_PAGE_SIZE },
-  );
-  const rows = result[table] ?? [];
-  return { rows: rows.slice(0, CANDIDATE_PAGE_SIZE), hasMore: rows.length > CANDIDATE_PAGE_SIZE };
-}
-
-/**
- * One page of deletable records for the Data Cleanup list (review 2026-12-10): one record type at a
- * time, so a large database is never shipped to the browser. Super Administrator only.
- */
-export async function cleanupCandidates(actor: Actor, input: { type: Exclude<PurgeType, "audit">; search?: string; page?: number }): Promise<{ items: CleanupCandidate[]; hasMore: boolean; pageSize: number }> {
-  requireSuperAdmin(actor);
-  const page = Math.max(1, Math.floor(input.page ?? 1));
-  const search = input.search?.trim() ?? "";
-  const like = search ? { q: `%${search}%` } : {};
-  const definitions = search ? "$q: String!" : "";
-  const pageResult = async <T>(table: string, fields: string, query: CandidateQuery) => candidatePage<T>(table, fields, query, page);
-
-  if (input.type === "customer") {
-    const result = await pageResult<{ id: string; displayName: string; customerNumber: string | null; status: string }>("customers", "id displayName customerNumber status", {
-      where: search ? "{ _or: [ { displayName: { pattern: { like: $q, ignoreCase: true } } }, { customerNumber: { pattern: { like: $q, ignoreCase: true } } } ] }" : undefined,
-      definitions, variables: like, orderBy: "{ displayName: ASC }, { id: ASC }",
-    });
-    return { items: result.rows.map((row) => ({ type: "customer", id: row.id, record: row.displayName, detail: row.customerNumber ?? row.status })), hasMore: result.hasMore, pageSize: CANDIDATE_PAGE_SIZE };
-  }
-  if (input.type === "receipt") {
-    const result = await pageResult<{ id: string; referenceNo: string | null; documentNo: string | null; amountCentavos: string; method: string; status: string }>("payments", "id referenceNo documentNo amountCentavos method status", {
-      where: search ? "{ _or: [ { referenceNo: { pattern: { like: $q, ignoreCase: true } } }, { documentNo: { pattern: { like: $q, ignoreCase: true } } } ] }" : undefined,
-      definitions, variables: like, orderBy: "{ paidDate: DESC }, { id: ASC }",
-    });
-    return { items: result.rows.map((row) => ({ type: "receipt", id: row.id, record: row.referenceNo ?? row.documentNo ?? row.id, detail: `${formatPeso(int64ToCentavos(row.amountCentavos))} · ${row.method} · ${row.status}` })), hasMore: result.hasMore, pageSize: CANDIDATE_PAGE_SIZE };
-  }
-  if (input.type === "sale") {
-    const result = await pageResult<{ id: string; productCode: string; status: string; customer: { displayName: string } | null }>("sales", "id productCode status customer { displayName }", {
-      where: search ? "{ _or: [ { productCode: { pattern: { like: $q, ignoreCase: true } } }, { customer: { displayName: { pattern: { like: $q, ignoreCase: true } } } } ] }" : undefined,
-      definitions, variables: like, orderBy: "{ recordedDate: DESC }, { id: ASC }",
-    });
-    return { items: result.rows.map((row) => ({ type: "sale", id: row.id, record: row.customer?.displayName ?? row.id, detail: `${row.productCode} · ${row.status}` })), hasMore: result.hasMore, pageSize: CANDIDATE_PAGE_SIZE };
-  }
-  if (input.type === "member") {
-    const result = await pageResult<{ id: string; displayName: string; designation: string; status: string }>("members", "id displayName designation status", {
-      where: search ? '{ status: { ne: "deleted" }, displayName: { pattern: { like: $q, ignoreCase: true } } }' : '{ status: { ne: "deleted" } }',
-      definitions, variables: like, orderBy: "{ displayName: ASC }, { id: ASC }",
-    });
-    return { items: result.rows.map((row) => ({ type: "member", id: row.id, record: row.displayName, detail: `${row.designation} · ${row.status}` })), hasMore: result.hasMore, pageSize: CANDIDATE_PAGE_SIZE };
-  }
-  const result = await pageResult<{ id: string; displayName: string; position: string; status: string }>("staffMembers", "id displayName position status", {
-    where: search ? '{ status: { ne: "deleted" }, displayName: { pattern: { like: $q, ignoreCase: true } } }' : '{ status: { ne: "deleted" } }',
-    definitions, variables: like, orderBy: "{ displayName: ASC }, { id: ASC }",
-  });
-  return { items: result.rows.map((row) => ({ type: "staff", id: row.id, record: row.displayName, detail: `${row.position} · ${row.status}` })), hasMore: result.hasMore, pageSize: CANDIDATE_PAGE_SIZE };
 }

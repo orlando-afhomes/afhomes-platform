@@ -1,20 +1,21 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import { ChevronDown, Search, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Check, ChevronDown, IdCard, Search, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useRepositories } from "@/data/queries";
 import type { PublicAccreditationResult } from "@/data/contracts/accreditation-repository";
 import { ApiRequestError } from "@/data/http/client";
 import { validateExistingAaIdentifier } from "@/modules/accreditation/identifiers";
 import { VERIFY_PRIVACY_NOTICE_PARAGRAPHS } from "@/modules/public-site/privacy-notice";
-import { resetLabel, type VerifyLimit } from "@/modules/verify-limit/rules";
-import { TextField } from "@/shared/forms/modern";
+import type { VerifyLimit } from "@/modules/verify-limit/rules";
 import { EmptyState } from "@/shared/components/modern/empty-state";
 import { ErrorState } from "@/shared/components/modern/error-state";
 import { TextLinesSkeleton } from "@/shared/components/modern/skeletons";
 import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 import { VerifyContactDialog, VerifyPrivacyDialog } from "../components/verify-dialogs";
 import { VerifyResultCard } from "../components/verify-card";
+import { SectionHeading } from "../site/blocks";
 import { verifySession } from "../verify-session";
 
 const GENERIC_FAILURE = "No active accreditation was found for that number. Check the number and try again.";
@@ -91,44 +92,57 @@ export function AccreditationVerificationPage({ limit }: { limit: VerifyLimit })
 
   return (
     <div className="verify-page">
-      <header className="verify-page__hero">
-        <span className="verify-page__eyebrow"><ShieldCheck aria-hidden="true" className="tw:size-4" />Sales accreditation</span>
-        <h1 className="verify-page__title">Verify a sales team member</h1>
-        <p className="verify-page__lede">Enter an AA number to confirm a seller&apos;s current accreditation.</p>
-      </header>
+      <div className="site-home verify-page__hero">
+        <SectionHeading
+          as="h1"
+          eyebrow="Sales Accreditation"
+          title="Verify a sales team member"
+          text="Enter an AA number to confirm a seller's current accreditation."
+        />
+      </div>
 
-      <section className="verify-page__panel" aria-labelledby="verify-search-heading">
-        <div className="verify-page__panel-head">
-          <span className="verify-page__panel-icon" aria-hidden="true"><Search /></span>
-          <div className="verify-page__panel-copy">
-            <h2 id="verify-search-heading" className="verify-page__panel-title">Search by AA number</h2>
-            <p className="verify-page__hint">
-              Enter the full AA number. Each device can search {limit.maxSearches} {limit.maxSearches === 1 ? "time" : "times"} every {resetLabel(limit.resetHours)}, and every search counts. Searching by name is not available.
-            </p>
-          </div>
-        </div>
+      <section className="verify-page__panel" aria-label="Search by AA number">
+        <span aria-hidden="true" className="verify-page__corner" />
+        <span aria-hidden="true" className="verify-page__badge">
+          <IdCard />
+          <span className="verify-page__badge-check"><Check /></span>
+        </span>
+
         <form onSubmit={start} className="verify-page__form" noValidate>
-          <TextField
-            label="AA number"
-            required
-            placeholder="Enter AAI or AAO number"
-            value={value}
-            onChange={(next) => {
-              setValue(next.toUpperCase().trim());
-              setInvalid(false);
-              reset();
-            }}
-            error={invalid ? INVALID_NUMBER : undefined}
-            maxLength={16}
-            autoComplete="off"
-          />
-          <Button type="submit" loading={busy} disabled={value === ""} className="verify-page__submit">
+          <div className="verify-page__field">
+            <label htmlFor="verify-aa-number" className="verify-page__label">
+              AA Number <span aria-hidden="true" className="verify-page__required">*</span>
+            </label>
+            <div className="verify-page__input-shell">
+              <IdCard aria-hidden="true" className="verify-page__input-icon" />
+              <Input
+                id="verify-aa-number"
+                placeholder="Enter AA or AAA number"
+                value={value}
+                onChange={(event) => {
+                  setValue(event.target.value.toUpperCase().trim());
+                  setInvalid(false);
+                  reset();
+                }}
+                aria-invalid={invalid || undefined}
+                aria-describedby={invalid ? "verify-aa-error" : undefined}
+                aria-required="true"
+                maxLength={16}
+                autoComplete="off"
+                className="verify-page__input"
+              />
+            </div>
+            {invalid ? <p id="verify-aa-error" role="alert" className="verify-page__error">{INVALID_NUMBER}</p> : null}
+          </div>
+          <Button type="submit" loading={busy} disabled={value === ""} className="verify-page__submit tw:disabled:opacity-100">
+            <Search aria-hidden="true" className="tw:size-5" />
             Search
           </Button>
         </form>
         <details ref={privacyRef} className="verify-page__privacy">
           <summary>
-            <span>Privacy notice: <strong>Data Privacy Act of 2012</strong></span>
+            <ShieldCheck aria-hidden="true" className="verify-page__privacy-icon" />
+            <span><strong>Privacy notice:</strong> Data Privacy Act of 2012</span>
             <span className="verify-page__privacy-chevron" aria-hidden="true">
               <ChevronDown />
             </span>

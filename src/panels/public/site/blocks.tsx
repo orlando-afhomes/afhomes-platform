@@ -26,11 +26,11 @@ export function Section({ id, tone = "plain", children, className }: { id?: stri
   );
 }
 
-export function SectionHeading({ eyebrow, title, text, align = "left" }: { eyebrow?: string; title: string; text?: string; align?: "left" | "center" }) {
+export function SectionHeading({ eyebrow, title, text, align = "left", as: Heading = "h2" }: { eyebrow?: string; title: string; text?: string; align?: "left" | "center"; as?: "h1" | "h2" }) {
   return (
     <header className={cn("site-heading", align === "center" && "site-heading--center")}>
       {eyebrow ? <p className="site-eyebrow">{eyebrow}</p> : null}
-      <h2 className="site-heading__title">{title}</h2>
+      <Heading className="site-heading__title">{title}</Heading>
       {text ? <p className="site-heading__text">{text}</p> : null}
     </header>
   );

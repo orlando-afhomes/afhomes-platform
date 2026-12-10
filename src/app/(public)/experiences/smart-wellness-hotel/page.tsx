@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { HOTEL_OPENING_STATUS } from "@/modules/public-site/content/experiences";
-import { StandardExperiencePage } from "@/panels/public/pages/standard-experience-page";
+import { StandardExperiencePage } from "@/panels/public/pages/standard-experience";
 import { getPublishedExperience } from "@/server/services/content-admin";
 
 export const metadata: Metadata = { title: "Smart Wellness Hotel | AFhomes", description: `An upscale sanctuary bridging luxury lodging and wellness science. ${HOTEL_OPENING_STATUS}.` };

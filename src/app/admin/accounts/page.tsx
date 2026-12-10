@@ -1,4 +1,4 @@
-import { AccountsCompatibilityPage } from "@/panels/admin/pages/accounts-compat-page";
+import { AccountsCompatibilityPage } from "@/panels/admin/pages/accounts-compat";
 
 // The admin shell authenticates client-side, so segments are not validated at instant-navigation time.
 export const instant = false;

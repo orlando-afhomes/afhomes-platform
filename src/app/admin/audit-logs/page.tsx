@@ -1,4 +1,4 @@
-import { AuditLogsPage } from "@/panels/admin/pages/audit-logs-page";
+import { AuditLogsPage } from "@/panels/admin/pages/audit-logs";
 
 // The admin shell authenticates client-side, so segments are not validated at instant-navigation time.
 export const instant = false;

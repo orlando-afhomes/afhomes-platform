@@ -1,4 +1,4 @@
-import type { CardHolder } from "@/data/contracts/member-qr-repository";
+import type { CardHolder } from "@/data/contracts/member-qr";
 import type { PromoBalance } from "@/modules/promos/types";
 
 /** Contact Information only (doc 04 section 7.5); identity and card data stay read-only. */

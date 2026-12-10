@@ -1,4 +1,4 @@
-import { buildIssuedNumberReservations } from "@/modules/identity/issued-number-reservations";
+import { buildIssuedNumberReservations } from "@/modules/identity/issued-reservations";
 import { dbWrite, listAll } from "@/server/db";
 
 const LOCAL_PROJECT = "demo-afhomes";

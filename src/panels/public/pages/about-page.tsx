@@ -9,11 +9,11 @@ import { AboutMission } from "../about/about-mission";
 import { AboutBrand } from "../about/about-brand";
 import { AboutVisit } from "../about/about-visit";
 import { AboutClosing } from "../about/about-closing";
-import "../about/about-hero-story.css";
+import "../about/hero-story.css";
 import "../about/about-experiences.css";
 import "../about/about-trust.css";
 import "../about/about-lifestyle.css";
-import "../about/about-brand-visit.css";
+import "../about/brand-visit.css";
 
 /**
  * About page, laid out from the owner's About reference design.

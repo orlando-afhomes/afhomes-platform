@@ -11,10 +11,10 @@ import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { RadioGroup } from "@/shared/ui/radio-group";
-import { safeReturnPath } from "@/shared/lib/safe-return-path";
-import { signInThroughApi } from "@/shared/lib/api-sign-in";
+import { safeReturnPath } from "@/shared/lib/safe-path";
+import { signInThroughApi } from "@/shared/lib/api-login";
 import { TurnstileWidget } from "@/shared/components/turnstile-widget";
-import { ForgotPasswordPanel } from "./forgot-password-panel";
+import { ForgotPasswordPanel } from "./forgot-password";
 import { validateEmail } from "./login-validation";
 
 export type LoginPortal = "admin" | "staff" | "sales";

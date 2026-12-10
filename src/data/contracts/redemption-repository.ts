@@ -57,7 +57,7 @@ export interface RedemptionRepository {
   /** `cancelledAt` is the recorded date and time of the request; defaults to now. */
   cancelBooking(bookingId: string, reason: string, cancelledAt?: string, options?: BookingScope): Promise<BookingView>;
   recordNoShow(bookingId: string, reason: string, options?: BookingScope): Promise<BookingView>;
-  checkInBooking(bookingId: string, verification: import("./member-qr-repository").HolderVerification, options?: MockAsyncOptions): Promise<BookingView>;
+  checkInBooking(bookingId: string, verification: import("./member-qr").HolderVerification, options?: MockAsyncOptions): Promise<BookingView>;
   completeBooking(bookingId: string, options?: BookingScope): Promise<BookingView>;
   /** Owner ruling A7a: a card transfer cancels the former holder's future points bookings; their points are forfeited. Called by card servicing. */
   cancelFutureBookingsForTransfer(membershipId: string, effectiveDate: string, options?: MockAsyncOptions): Promise<BookingView[]>;

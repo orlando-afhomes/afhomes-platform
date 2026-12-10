@@ -8,18 +8,18 @@ import { notify } from "@/shared/components/modern/app-toaster";
 import { useRecordReportExport } from "@/data/business-queries";
 import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table";
 import { QueryState } from "@/shared/components/modern/query-state";
-import { RecordDetailsSheet } from "@/shared/components/modern/record-details-sheet";
+import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
 import { downloadCsv, downloadXlsx } from "@/shared/lib/spreadsheet";
 import { formatDate } from "@/shared/lib/format-date";
 import { Button, actionMenuClass } from "@/shared/ui/button";
 import { cn } from "@/shared/lib/utils";
 import { manilaDateOf, manilaToday } from "@/shared/lib/dates";
 import { displayValue } from "@/shared/lib/empty-value";
-import { DateRangeFields } from "@/shared/components/modern/date-range-fields";
+import { DateRangeFields } from "@/shared/components/modern/date-fields";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
 import type { BreadcrumbItem } from "@/shared/components/modern/breadcrumbs";
 import { AdminPage } from "@/shared/components/admin";
-import { createReportPdf, downloadReportPdf, ReportPdfPreview } from "../documents/report-pdf-output";
+import { createReportPdf, downloadReportPdf, ReportPdfPreview } from "../documents/report-output";
 
 function addDays(dateOnly: string, days: number): string {
   const [year, month, day] = dateOnly.split("-").map(Number);

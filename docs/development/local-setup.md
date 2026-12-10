@@ -109,6 +109,8 @@ Run these before you open a Pull Request:
 
 ```powershell
 npm run lint
+npm run check:names
+npm run test:names
 npm run test:hooks
 npx tsc --noEmit
 npm test -- --exclude "src/server/**" --exclude "src/app/api/**"

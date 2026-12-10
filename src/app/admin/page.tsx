@@ -1,4 +1,4 @@
-import { AdminDashboardPage } from "@/panels/admin/pages/admin-dashboard-page";
+import { AdminDashboardPage } from "@/panels/admin/pages/dashboard";
 
 // The admin shell authenticates client-side, so segments are not validated at instant-navigation time.
 export const instant = false;

@@ -7,26 +7,26 @@ import { useAccessSnapshot } from "@/data/access-snapshot";
 import type { CommissionView } from "@/data/contracts/commission-repository";
 import type { TableOrder } from "@/shared/lib/table-order";
 import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table";
-import { useConfirmRun } from "@/shared/components/modern/use-confirm-run";
+import { useConfirmRun } from "@/shared/components/modern/use-confirm";
 import { FormDialog, ReasonDialog } from "@/shared/components/modern/form-dialog";
 import { Money } from "@/shared/components/modern/money";
-import { RowActionsMenu } from "@/shared/components/modern/row-actions-menu";
+import { RowActionsMenu } from "@/shared/components/modern/row-menu";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { AdminStatGrid, AdminStatCard } from "@/shared/components/admin";
 import { Ban, BadgeCheck, Check, CircleCheck, CircleSlash, Clock, HandCoins, ReceiptText, RotateCcw, SlidersHorizontal, X } from "lucide-react";
 import { AdjustDialog, awaitingConfirmation, COMMISSION_COLUMNS, CommissionDetailsSheet, HoldDialog, menuItemButtons, PayEarlyDialog, PayoutDialog, readyToPay, type CommissionMenuItem } from "../components/commission-shared";
-import { CommissionPayoutBar } from "./commission-payouts-page";
+import { CommissionPayoutBar } from "./commission-payouts";
 import { clawbackBalance } from "@/modules/commissions/rules";
 import type { CommissionClawback } from "@/modules/commissions/types";
 import { MoneyField, TextField } from "@/shared/forms/modern";
 import { formatPeso, parsePesoToCentavos } from "@/shared/lib/money";
 import { formatDate } from "@/shared/lib/format-date";
-import { RecordDetailsSheet } from "@/shared/components/modern/record-details-sheet";
+import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
 import { humanize } from "@/shared/lib/humanize";
 import { matchesSearch, optionsFrom } from "@/shared/lib/search";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
 import { Button } from "@/shared/ui/button";
-import { ClawbackAddendumDialog } from "../components/clawback-addendum-dialog";
+import { ClawbackAddendumDialog } from "../components/clawback-dialog";
 
 /** Newest approved commission first; held and approved-unpaid rows rise ahead on the same date. */
 const COMMISSION_ORDER: TableOrder<CommissionView> = {

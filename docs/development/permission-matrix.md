@@ -325,7 +325,7 @@ Historical note: this section describes the state before the B05/B06 panel work 
 - Role-aware resolver with deny-by-default (`src/modules/identity/permissions.ts`).
 - Inactive account/role handling (`activeRoles`, `getGrantedModuleIds`).
 - Multiple-role union (tested).
-- Component rendering tests (`admin-nav-list.test.tsx`).
+- Component rendering tests (`nav-list.test.tsx`).
 
 **Implemented provisionally:**
 - The R1 reduction was superseded by the current grants in `permissions.ts`; those grants include customers, sales, commissions, membership, stay-points, reports and audit-logs for the roles shown there.
@@ -436,7 +436,7 @@ These rulings take precedence over earlier text in this proposal where they diff
 
 ## Role access by action amendment (2026-12-09)
 
-This section records the owner-approved role action map in `docs/implementation/role-action-map.md` and the CRUD model added on 2026-12-09. It adds boxes to the existing proposal; it does not rescind the operation permissions in section 6.
+This section records the owner-approved role action map in `docs/implementation/role-actions.md` and the CRUD model added on 2026-12-09. It adds boxes to the existing proposal; it does not rescind the operation permissions in section 6.
 
 ### CRUD boxes
 
@@ -460,7 +460,7 @@ Rule-required approvals (proposed; owner decision still pending on the five mark
 - Built-in roles: with no `SystemRoleAccess` row, the code defaults are today's `ROLE_MODULE_GRANTS` plus `ROLE_OPERATION_GRANTS`, converted to CRUD boxes by the approved map. A saved row replaces the role's grants and takes effect on the next request.
 - Department roles: `DepartmentRole.moduleIds` carries the same `crud:` ids and `op:` ids. A plain module id is read as its View box for backward compatibility.
 - Record scope flags (`sales.viewOwn`, `sales.viewTeam`, `commission.viewOwn`, `commission.viewTeam`, `customers.viewOwn`, `customers.viewDownline`) remain unchanged and are not grid boxes.
-- The nine open questions in `docs/implementation/role-action-map.md` section 5 stay open and are not decided by this amendment.
+- The nine open questions in `docs/implementation/role-actions.md` section 5 stay open and are not decided by this amendment.
 
 ## Consistency update (2026-11-12)
 

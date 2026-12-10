@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { PublicLoginSkeleton } from "@/panels/public/components/public-skeletons";
-import { StaffLoginPage } from "@/panels/public/pages/staff-login-page";
+import { StaffLoginPage } from "@/panels/public/pages/staff-login";
 
 // Sign-in state is client-side; Suspense streams it per request under cacheComponents.
 export default function Page() {

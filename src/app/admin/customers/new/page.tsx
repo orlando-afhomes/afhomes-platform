@@ -1,4 +1,4 @@
-import { CustomerFormPage } from "@/panels/admin/pages/customer-form-page";
+import { CustomerFormPage } from "@/panels/admin/pages/customer-form";
 
 // The admin shell authenticates client-side, so segments are not validated at instant-navigation time.
 export const instant = false;

@@ -18,21 +18,21 @@ import { EMPTY } from "@/shared/lib/empty-value";
 import { formatDate } from "@/shared/lib/format-date";
 import { BizBadge } from "@/shared/components/business/biz-badge";
 import type { BreadcrumbItem } from "@/shared/components/modern/breadcrumbs";
-import { PurgeBulkButton } from "./purge-record-button";
+import { PurgeBulkButton } from "./purge-button";
 import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table";
 import { DetailList, DetailRow, InfoNote, LABEL_COLON } from "@/shared/components/modern/detail-list";
 import { ErrorState } from "@/shared/components/modern/error-state";
 import { Money } from "@/shared/components/modern/money";
 import { ImagePreview } from "@/shared/components/modern/image-preview";
-import { RecordDetailsSheet } from "@/shared/components/modern/record-details-sheet";
+import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/shared/ui/sheet";
 import { DetailSkeleton } from "@/shared/components/modern/skeletons";
 import { AdminPage, AdminSection, AdminSectionHeading, AdminStatCard, AdminStatGrid } from "@/shared/components/admin";
 import { humanize } from "@/shared/lib/humanize";
 import { recordLabel } from "@/shared/lib/record-label";
-import { useAdminAreaTabAccess } from "../use-role-aware-navigation";
-import { useContractHref } from "./use-contract-href";
-import { useTierDisplayName } from "./use-tier-display-name";
+import { useAdminAreaTabAccess } from "../use-navigation";
+import { useContractHref } from "./use-href";
+import { useTierDisplayName } from "./use-name";
 
 /** Contract with its payments, membership, schedule, ledger and milestones, derived once for every detail page. */
 export function useContractRecord(contractId: string, includePaymentReference = false) {

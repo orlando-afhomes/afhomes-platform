@@ -7,8 +7,8 @@ import { CONFIG_MARKERS, LOG_MARKERS, RECORD, appendLogRow, buildConfigSnapshot,
 
 test("classifyCommand keeps state-changing Firebase commands and drops file paths", () => {
   assert.equal(
-    classifyCommand("cd x && node_modules/.bin/firebase deploy --only apphosting --config firebase.production.json --project afhomes-platform --non-interactive 2>&1 | tail -6"),
-    "firebase deploy --only apphosting --config firebase.production.json --project afhomes-platform",
+    classifyCommand("cd x && node_modules/.bin/firebase deploy --only apphosting --config firebase-production.json --project afhomes-platform --non-interactive 2>&1 | tail -6"),
+    "firebase deploy --only apphosting --config firebase-production.json --project afhomes-platform",
   );
   assert.equal(
     classifyCommand('firebase apphosting:secrets:set turnstile-secret-key --data-file "C:/tmp/secret.txt" --project afhomes-platform'),

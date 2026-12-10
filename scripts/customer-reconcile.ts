@@ -1,7 +1,7 @@
 // Checks (and with --apply repairs) the createdOn and listRank columns the Customers SQL list sorts on.
 // Dry run by default and exits 1 when any row is wrong, so it works as a release gate. Local demo projects only.
 // Run: npm run db:reconcile:customer-list            (dry run)    npm run db:reconcile:customer-list -- --apply
-import { reconcileCustomerListColumns } from "@/server/services/customer-list-columns";
+import { reconcileCustomerListColumns } from "@/server/services/customer-columns";
 
 const PROJECT = process.env.FIREBASE_PROJECT_ID ?? "demo-afhomes";
 const HOST = process.env.DATA_CONNECT_EMULATOR_HOST ?? "127.0.0.1:9399";

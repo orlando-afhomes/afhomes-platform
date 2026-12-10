@@ -7,10 +7,10 @@ import type { Account, AccountActionPolicy, AccountStatus } from "@/modules/acco
 import { LINKED_ACCOUNT_RESTRICTION } from "@/modules/accounts/types";
 import { getSystemRoleLabel } from "@/panels/admin/role-label";
 import { InfoNote } from "@/shared/components/modern/detail-list";
-import { RecordDetailsDialog } from "@/shared/components/modern/record-details-dialog";
+import { RecordDetailsDialog } from "@/shared/components/modern/record-dialog";
 import { StatusBadge } from "@/shared/components/modern/status-badge";
 import { RadioCardField, TextField } from "@/shared/forms/modern";
-import { useFormDirty } from "@/shared/forms/modern/use-form-dirty";
+import { useFormDirty } from "@/shared/forms/modern/use-dirty";
 import { isValidEmail } from "@/shared/utils/input-sanitizers";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { Check, Coins, Crown, Gem, Info, Star, type LucideIcon } from "lucide-react";
-import { usePublicVipProducts } from "@/data/public-content-queries";
+import { usePublicVipProducts } from "@/data/public-queries";
 import { formatPoints, VIP_CARD_SEED, VIP_PAGE, VIP_POINTS_NOTE, vipCardView, type VipCardView } from "@/modules/public-site/content/vip";
 import { Section, SectionHeading } from "@/panels/public/site/blocks";
 

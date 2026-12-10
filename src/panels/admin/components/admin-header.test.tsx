@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { SessionIdentityProvider } from "@/shared/providers/session-identity-provider";
+import { SessionIdentityProvider } from "@/shared/providers/session-provider";
 import { json, stubApi } from "@/test/api-harness";
 import { AdminHeader } from "./admin-header";
 

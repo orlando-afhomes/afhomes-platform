@@ -3,7 +3,7 @@ import { customerRecordName } from "@/modules/customers/rules";
 import { canPrepareVipContract } from "@/modules/contracts/rules";
 import { canReviewRegistration } from "@/modules/customers/review";
 import type { Customer } from "@/modules/customers/types";
-import type { RowActionItem } from "@/shared/components/modern/row-actions-menu";
+import type { RowActionItem } from "@/shared/components/modern/row-menu";
 
 export type CustomerMenuProps = {
   itemName: string;

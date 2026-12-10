@@ -10,7 +10,7 @@ import { addYearsToDate } from "@/shared/lib/dates";
 import type { Actor } from "@/server/auth/actor";
 import { requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import type { CommissionEffects } from "@/server/services/commissions";
-import { ledgerOf, transferClosure } from "@/server/services/stay-points-ledger";
+import { ledgerOf, transferClosure } from "@/server/services/stay-ledger";
 import { loadContract, loadCustomers, loadMembership, loadMembershipForContract, loadMemberships, loadPaymentsOfContract } from "@/server/repositories/records";
 import { loadProducts } from "@/server/repositories/catalog";
 import { conflict, invalid, newId, notFound, nowIso, today, transact, versionedUpdate, type AuditSpec } from "@/server/services/common";

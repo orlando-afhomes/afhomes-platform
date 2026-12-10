@@ -31,7 +31,7 @@ function useRedemptionMutation<V, R>(run: (repositories: Repositories, variables
 export type BookingAction = (
   | { id: string; action: "cancel"; reason: string; cancelledAt?: string }
   | { id: string; action: "no-show"; reason: string }
-  | { id: string; action: "check-in"; verification: import("./contracts/member-qr-repository").HolderVerification }
+  | { id: string; action: "check-in"; verification: import("./contracts/member-qr").HolderVerification }
   | { id: string; action: "complete" }
   | { id: string; action: "approve-cash"; reference: string }
 ) & { scannedCode?: string };

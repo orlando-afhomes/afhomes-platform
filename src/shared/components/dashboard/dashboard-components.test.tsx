@@ -2,11 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { Users, Wallet } from "lucide-react";
 import { pesos } from "@/shared/lib/money";
-import { formatActivityTime } from "./dashboard-activity-list";
-import { DashboardDistributionChart } from "./dashboard-distribution-chart";
+import { formatActivityTime } from "./activity-list";
+import { DashboardDistributionChart } from "./distribution-chart";
 import { DashboardKpiCard, DashboardKpiGrid } from "./dashboard-kpi";
-import { DashboardPendingActions, DashboardPendingItem } from "./dashboard-pending-actions";
-import { DashboardTrendChart } from "./dashboard-trend-chart";
+import { DashboardPendingActions, DashboardPendingItem } from "./pending-actions";
+import { DashboardTrendChart } from "./trend-chart";
 
 afterEach(cleanup);
 

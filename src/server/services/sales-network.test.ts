@@ -409,7 +409,7 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
     await expect(network.commitAccreditedSeller(superAdmin, seller(other) as never)).rejects.toMatchObject({ status: 409 });
 
     // A legacy member with no column value is found by the reconcile check and repaired, then counts as a duplicate again.
-    const { reconcileMemberEmails } = await import("@/server/services/member-email-column");
+    const { reconcileMemberEmails } = await import("@/server/services/member-column");
     await reconcileMemberEmails({ apply: true }); // older fixture members carry a profile email but no column value yet
     await db.dbWrite("mutation($id: UUID!) { member_update(id: $id, data: { normalizedEmail: null }) }", { id: first.memberId });
     expect(await reconcileMemberEmails({ apply: false })).toMatchObject({ mismatched: 1 });

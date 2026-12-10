@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { redirectToContractsReview, type AreaRedirectPageProps } from "@/panels/admin/area-redirect";
-import { SalesAreaPage } from "@/panels/admin/pages/sales-area-page";
+import { SalesAreaPage } from "@/panels/admin/pages/sales-area";
 
 // The admin shell authenticates client-side, so segments are not validated at instant-navigation time.
 export const instant = false;

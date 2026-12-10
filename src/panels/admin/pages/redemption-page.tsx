@@ -1,12 +1,12 @@
 "use client";
 
-import type { MemberQrHolder } from "@/data/contracts/member-qr-repository";
+import type { MemberQrHolder } from "@/data/contracts/member-qr";
 import { useRepositories } from "@/data/queries";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
 import { useOperation } from "@/data/business-queries";
-import { useTierDisplayName } from "../components/use-tier-display-name";
+import { useTierDisplayName } from "../components/use-name";
 import type { BookingView, MemberPoints } from "@/data/contracts/redemption-repository";
 import type { TableOrder } from "@/shared/lib/table-order";
 import { useRedemption, useRedemptionBookingAction } from "@/data/redemption-queries";
@@ -18,9 +18,9 @@ import { FormDialog } from "@/shared/components/modern/form-dialog";
 import { Money } from "@/shared/components/modern/money";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { DetailActions } from "@/shared/components/modern/detail-actions";
-import { RecordDetailsSheet } from "@/shared/components/modern/record-details-sheet";
-import { RowActionsMenu, type RowActionTone } from "@/shared/components/modern/row-actions-menu";
-import { useConfirmRun } from "@/shared/components/modern/use-confirm-run";
+import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
+import { RowActionsMenu, type RowActionTone } from "@/shared/components/modern/row-menu";
+import { useConfirmRun } from "@/shared/components/modern/use-confirm";
 import { TextAreaField, TextField } from "@/shared/forms/modern";
 import { EMPTY } from "@/shared/lib/empty-value";
 import { humanize } from "@/shared/lib/humanize";
@@ -28,11 +28,11 @@ import { Input } from "@/shared/ui/input";
 import { formatDate } from "@/shared/lib/format-date";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
 import { matchesSearch } from "@/shared/lib/search";
-import { RestaurantReservationsTable } from "../components/restaurant-reservations-table";
+import { RestaurantReservationsTable } from "../components/restaurant-table";
 import { buildRedemptionBookingMenuProps } from "../actions/redemption-actions";
 import { ADMIN_AREA_TABS } from "../navigation";
-import { useAdminAreaTabAccess } from "../use-role-aware-navigation";
-import { pointsTableFrom } from "./redemption-points-table-page";
+import { useAdminAreaTabAccess } from "../use-navigation";
+import { pointsTableFrom } from "./redemption-table";
 
 const fmt = (n: number) => n.toLocaleString("en-PH");
 

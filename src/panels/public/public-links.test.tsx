@@ -15,9 +15,9 @@ import { FOOTER_COLUMNS, MAIN_NAV, EXPERIENCE_LINKS, ACTION_LINKS, LEGAL_LINKS, 
 import { VIP_PAGE, VIP_TIERS } from "@/modules/public-site/content/vip";
 import { PublicFooter } from "./components/public-footer";
 import { PublicHeader } from "./components/public-header";
-import { ExperienceCardList } from "./experience/experience-card-list";
+import { ExperienceCardList } from "./experience/experience-list";
 import { PrivacyPage } from "./pages/privacy-page";
-import { PublicHomePage } from "./pages/public-home-page";
+import { PublicHomePage } from "./pages/public-home";
 
 const navState = vi.hoisted(() => ({ pathname: "/" }));
 vi.mock("next/navigation", () => ({ usePathname: () => navState.pathname }));

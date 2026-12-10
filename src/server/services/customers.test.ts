@@ -291,7 +291,7 @@ describe.skipIf(!up)("customer applications and record access (emulators)", () =
   });
 
   it("serves the default list from SQL with the same rows, order, totals and counts as the in-memory list", async () => {
-    const { reconcileCustomerListColumns } = await import("@/server/services/customer-list-columns");
+    const { reconcileCustomerListColumns } = await import("@/server/services/customer-columns");
     await reconcileCustomerListColumns({ apply: true });
     // Two same-day drafts and one submitted record: same date and status, different ids, plus a rank change through a write.
     const members = await network.listMembers(admin);

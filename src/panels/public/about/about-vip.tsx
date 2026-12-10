@@ -1,6 +1,6 @@
 import { ABOUT } from "@/modules/public-site/content/about";
 import { Section, SectionHeading, SiteButton } from "../site/blocks";
-import { VipTierList } from "../site/vip-tier-list";
+import { VipTierList } from "../site/vip-list";
 
 /** "Exclusive Member Benefits": the shared VIP tier cards and a link to compare them. */
 export function AboutVip() {

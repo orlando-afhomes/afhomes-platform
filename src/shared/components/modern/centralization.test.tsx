@@ -16,7 +16,7 @@ import { QueryState } from "./query-state";
 import { SearchInput } from "./search-input";
 import { AdminKpiCard, AdminKpiGrid, AdminSection } from "@/shared/components/admin";
 import { TabBar } from "./tab-bar";
-import { useActionRunner } from "./use-action-runner";
+import { useActionRunner } from "./use-action";
 import { DataTable, type ColumnDef } from "./data-table";
 import { formatDate } from "@/shared/lib/format-date";
 import { BizBadge } from "@/shared/components/business/biz-badge";

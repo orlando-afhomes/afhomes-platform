@@ -20,9 +20,9 @@ import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table
 import { QueryState } from "@/shared/components/modern/query-state";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
 import { FormDialog } from "@/shared/components/modern/form-dialog";
-import { RowActionsMenu } from "@/shared/components/modern/row-actions-menu";
+import { RowActionsMenu } from "@/shared/components/modern/row-menu";
 import { StatusBadge } from "@/shared/components/modern/status-badge";
-import { useConfirmRun } from "@/shared/components/modern/use-confirm-run";
+import { useConfirmRun } from "@/shared/components/modern/use-confirm";
 import { SelectField, TextField } from "@/shared/forms/modern";
 import { humanize } from "@/shared/lib/humanize";
 

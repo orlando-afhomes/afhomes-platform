@@ -1,5 +1,5 @@
 import { route } from "@/server/api/route";
-import type { StayPointsAction } from "@/data/contracts/stay-points-repository";
+import type { StayPointsAction } from "@/data/contracts/stay-points";
 import { StayPointsActionBody } from "@/server/api/schemas";
 import { parse } from "@/server/api/validate";
 import { act } from "@/server/services/stay-points";

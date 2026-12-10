@@ -3,11 +3,11 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SiteBadge } from "./site-badge";
 import { SiteCallout } from "./site-callout";
-import { SiteFeatureCard } from "./site-feature-card";
+import { SiteFeatureCard } from "./feature-card";
 import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
-import { SiteRoomCard } from "./site-room-card";
-import { SiteTierCard } from "./site-tier-card";
+import { SiteRoomCard } from "./room-card";
+import { SiteTierCard } from "./tier-card";
 
 const navState = vi.hoisted(() => ({ pathname: "/" }));
 vi.mock("next/navigation", () => ({ usePathname: () => navState.pathname }));

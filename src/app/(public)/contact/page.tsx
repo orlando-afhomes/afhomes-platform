@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ContactPage } from "@/panels/public/pages/faq-contact-pages";
+import { ContactPage } from "@/panels/public/pages/faq-pages";
 import "@/panels/public/contact/contact-page.css";
 import "@/panels/public/contact/contact-maps.css";
 

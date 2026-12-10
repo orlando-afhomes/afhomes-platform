@@ -1,4 +1,4 @@
-import { MyAccountPage } from "@/panels/admin/pages/my-account-page";
+import { MyAccountPage } from "@/panels/admin/pages/my-account";
 
 // The admin shell authenticates client-side, so segments are not validated at instant-navigation time.
 export const instant = false;

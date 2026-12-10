@@ -1,12 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { cn } from "@/shared/lib/utils";
-import { SiteHeaderFrame } from "./site-header-frame";
-import { ActiveSiteHeaderLink, SiteHeaderLink } from "./site-header-link";
-import { SiteHeaderScroll } from "./site-header-scroll";
-import { SiteMobileMenu } from "./site-mobile-menu";
-import { ActiveSiteNavDropdown, SiteNavDropdown } from "./site-nav-dropdown";
-import { isNavGroup, type SiteHeaderAction, type SiteNavItem, type SiteNavLink } from "./site-nav-types";
+import { SiteHeaderFrame } from "./header-frame";
+import { ActiveSiteHeaderLink, SiteHeaderLink } from "./header-link";
+import { SiteHeaderScroll } from "./header-scroll";
+import { SiteMobileMenu } from "./mobile-menu";
+import { ActiveSiteNavDropdown, SiteNavDropdown } from "./nav-dropdown";
+import { isNavGroup, type SiteHeaderAction, type SiteNavItem, type SiteNavLink } from "./nav-types";
 
 export type SiteHeaderProps = {
   brand: { name: string; subName?: string; href: string; logoSrc: string };

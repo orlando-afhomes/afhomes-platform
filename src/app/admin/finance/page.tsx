@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { FinanceAreaPage } from "@/panels/admin/pages/finance-area-page";
+import { FinanceAreaPage } from "@/panels/admin/pages/finance-area";
 
 // The admin shell authenticates client-side, so segments are not validated at instant-navigation time.
 export const instant = false;

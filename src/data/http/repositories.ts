@@ -1,7 +1,7 @@
 import type { MockAsyncOptions } from "@/data/contracts/async-options";
 import type { AccountRepository } from "@/data/contracts/account-repository";
 import type { AccreditationRepository, AaNumberResolution, PublicVerifyOutcome } from "@/data/contracts/accreditation-repository";
-import type { DataCleanupRepository } from "@/data/contracts/data-cleanup-repository";
+import type { DataCleanupRepository } from "@/data/contracts/data-cleanup";
 import type { PurgePreview, PurgeRecordView, PurgeSettings } from "@/modules/data-cleanup/types";
 import { CustomerImageUploadError, CustomerValidationError, type CustomerPage, type CustomerRepository } from "@/data/contracts/customer-repository";
 import type { ApproveDealResult, ContractPage, ContractRepository, ContractView } from "@/data/contracts/contract-repository";
@@ -12,12 +12,12 @@ import type { ExperienceInput, ExperienceRepository } from "@/data/contracts/exp
 import type { MemberRepository, UplineSummary } from "@/data/contracts/member-repository";
 import type { OutletRepository, OutletView } from "@/data/contracts/outlet-repository";
 import type { PaymentRepository, PaymentView, SubmitPaymentInput, UnmatchedReceiptView } from "@/data/contracts/payment-repository";
-import type { ReferenceEntryView, ReferenceListRepository } from "@/data/contracts/reference-list-repository";
+import type { ReferenceEntryView, ReferenceListRepository } from "@/data/contracts/reference-list";
 import type { ProductRepository } from "@/data/contracts/product-repository";
-import type { TierLevelRepository, TierLevelView } from "@/data/contracts/tier-level-repository";
-import type { HistoryImportRepository } from "@/data/contracts/history-import-repository";
+import type { TierLevelRepository, TierLevelView } from "@/data/contracts/tier-level";
+import type { HistoryImportRepository } from "@/data/contracts/history-import";
 import type { MembershipRepository, MembershipView, CustomerLookupResult } from "@/data/contracts/membership-repository";
-import type { MembershipPoints, StayPointsOverview, StayPointsRepository } from "@/data/contracts/stay-points-repository";
+import type { MembershipPoints, StayPointsOverview, StayPointsRepository } from "@/data/contracts/stay-points";
 import type { ReceiptImportBatch } from "@/modules/imports/receipt-import";
 import type { RegistrationRepository, RegistrationCorrectionView } from "@/data/contracts/registration-repository";
 import type { ReportRepository } from "@/data/contracts/report-repository";
@@ -28,7 +28,7 @@ import type { ReconciliationEntry, SourceTotal } from "@/modules/reconciliation/
 import type { MonthSwitchSignOff, MonthSwitchStatus } from "@/modules/reconciliation/switch-signoff";
 import type { Repositories } from "@/data/contracts/repositories";
 import type { DepartmentRoleRepository } from "@/data/contracts/role-repository";
-import type { BuiltInRoleAccess, BuiltInRoleAccessList, RoleAccessRepository } from "@/data/contracts/role-access-repository";
+import type { BuiltInRoleAccess, BuiltInRoleAccessList, RoleAccessRepository } from "@/data/contracts/role-access";
 import type { SaleRepository, SaleView } from "@/data/contracts/sale-repository";
 import type { ClosedMonth } from "@/modules/finance/month-close";
 import type { StaffRepository } from "@/data/contracts/staff-repository";
@@ -38,7 +38,7 @@ import type { Account, AccountPolicies, AccountStatus } from "@/modules/accounts
 import type { Customer, CustomerDraftInput } from "@/modules/customers/types";
 import type { CustomerImportJob } from "@/modules/customers/import";
 import type { Experience } from "@/modules/experiences/types";
-import type { IgpCatalogRepository, IgpCatalog, IgpProjectView, IgpUnitView } from "@/data/contracts/igp-catalog-repository";
+import type { IgpCatalogRepository, IgpCatalog, IgpProjectView, IgpUnitView } from "@/data/contracts/igp-catalog";
 import type { IgpRegister, IgpRepository } from "@/data/contracts/igp-repository";
 import type { CommissionRateDirectory, CommissionRepository, CommissionView } from "@/data/contracts/commission-repository";
 import type { CommissionClawback, CommissionPayoutList } from "@/modules/commissions/types";

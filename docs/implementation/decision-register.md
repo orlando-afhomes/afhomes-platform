@@ -462,7 +462,7 @@ U01 to U13 descriptions are in the atlas `COVERAGE.md` section "Incomplete and u
 
 ### Role access by action (2026-12-09)
 
-- **Owner decision:** every role carries four boxes per module: View, Create, Edit and Delete. View opens the module and its menu entry; Create, Edit and Delete need View. The approved per-module action map is `docs/implementation/role-action-map.md`.
+- **Owner decision:** every role carries four boxes per module: View, Create, Edit and Delete. View opens the module and its menu entry; Create, Edit and Delete need View. The approved per-module action map is `docs/implementation/role-actions.md`.
 - **Delete is safe:** the Delete box allows only the module's archive, cancel, void or deactivate action, as the map and the business rules define it. It never erases a record. Audit has no Delete box. The Phase 2 permanent delete is separate and stays Super Administrator-only.
 - **Approvals stay separate:** Approve, Verify, Confirm, Pay, Payout, Clawback, Refund, Write-off, Sign-off, Import and Export remain named special permissions and stay on `requireOperation`. Edit never means Approve. They are editable checkboxes on built-in roles too.
 - **Rule-required warning:** the server refuses a save that leaves a rule-required approval with no active holder unless the editor confirms the warning. The proposed rule-required set is `contracts.approve`, `finance.verify`, `finance.refund`, `customers.approve`, `membership.activate`, `commission.approve`, `commission.payout` and `commission.clawback.collect`. The five operations the map still marks "owner decision" are not settled here.
@@ -470,7 +470,7 @@ U01 to U13 descriptions are in the atlas `COVERAGE.md` section "Incomplete and u
 - **Editing and delegation:** the Super Administrator is locked and always full. The Super Administrator may edit every other role; the Administrator may edit every role except the Super Administrator and the Administrator. Nobody can give a box or special permission they do not hold. `data.purge` and `admin.protected` stay Super Administrator-only and non-delegable.
 - **Audit:** saving a built-in role grid writes an audit event with the old and new boxes; department-role saves keep their existing create, update and delete audit events and now carry the action grants.
 - **Recorded in:** doc 01 (owner amendment, 2026-12-09) and `docs/development/permission-matrix.md` (role access by action amendment, 2026-12-09). Implementation is Phase 4 of `docs/tasks/todo.md`.
-- **Open:** the nine questions in `docs/implementation/role-action-map.md` section 5 remain open and waiting for the owner. This decision does not answer them.
+- **Open:** the nine questions in `docs/implementation/role-actions.md` section 5 remain open and waiting for the owner. This decision does not answer them.
 
 ### Card level and role access follow-up decisions (2026-12-09)
 

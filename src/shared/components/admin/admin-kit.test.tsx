@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { SessionIdentityProvider } from "@/shared/providers/session-identity-provider";
+import { SessionIdentityProvider } from "@/shared/providers/session-provider";
 import { stubApi } from "@/test/api-harness";
 import { AdminPage } from "./admin-page";
 import { AdminStatCard, AdminStatGrid, fitValueSize } from "./admin-stat";

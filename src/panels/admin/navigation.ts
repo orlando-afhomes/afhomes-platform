@@ -65,7 +65,7 @@ export type AdminAreaTabRule = {
  * Tab access per area (owner ruling 2026-11-15: one page per area, with tabs).
  * Each rule is copied unchanged from the sidebar item the tab replaces, so hub
  * pages must gate every tab with its rule (use `useAdminAreaTabAccess` from
- * `use-role-aware-navigation.ts`) to keep today's visibility. The page body may
+ * `use-navigation.ts`) to keep today's visibility. The page body may
  * still apply its own `allowed` checks (for example the Commissions tab shows
  * its payout bar only to payout staff); keep those inside the tab panel.
  *

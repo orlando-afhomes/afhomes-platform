@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { Building2 } from "lucide-react";
-import { useFormDirty } from "@/shared/forms/modern/use-form-dirty";
+import { useFormDirty } from "@/shared/forms/modern/use-dirty";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
 import type { Department } from "@/modules/organization/types";
@@ -17,7 +17,7 @@ import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { SearchSelect } from "@/shared/components/modern/search-select";
 import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
-import { RecordDetailsDialog } from "@/shared/components/modern/record-details-dialog";
+import { RecordDetailsDialog } from "@/shared/components/modern/record-dialog";
 import { StatusBadge } from "@/shared/components/modern/status-badge";
 
 const STATUS_ITEMS = [

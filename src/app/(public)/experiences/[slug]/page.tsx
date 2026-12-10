@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
-import { ExperienceDetailPage } from "@/panels/public/pages/experience-detail-page";
+import { ExperienceDetailPage } from "@/panels/public/pages/experience-detail";
 import { getPublishedExperience } from "@/server/services/content-admin";
 import "@/panels/public/experience/exp-hero.css";
 import "@/panels/public/experience/exp-overview.css";

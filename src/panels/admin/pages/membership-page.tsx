@@ -6,8 +6,8 @@ import { QueryState } from "@/shared/components/modern/query-state";
 import { AdminStatGrid, AdminStatCard, AreaPage } from "@/shared/components/admin";
 import { BadgeCheck, CircleCheck, Clock, Hourglass } from "lucide-react";
 import { MembershipTable } from "../components/membership-table";
-import { useAdminAreaTabAccess } from "../use-role-aware-navigation";
-import { ActivationQueuePanel } from "./membership-activation-page";
+import { useAdminAreaTabAccess } from "../use-navigation";
+import { ActivationQueuePanel } from "./membership-activation";
 
 /** Membership area: Memberships and Activation queue tabs, gated like the sidebar (ADMIN_AREA_TABS.membership). */
 export function MembershipAreaPage() {

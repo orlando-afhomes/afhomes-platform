@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
 import { QueryProvider } from "@/shared/providers/query-provider";
-import { SessionIdentityProvider } from "@/shared/providers/session-identity-provider";
+import { SessionIdentityProvider } from "@/shared/providers/session-provider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",

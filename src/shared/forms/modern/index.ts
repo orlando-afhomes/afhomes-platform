@@ -12,10 +12,10 @@ export {
   TextField,
 } from "./text-field";
 export { PrefixField, SelectField, SuffixField } from "./select-field";
-export { RadioCardField } from "./radio-card-field";
+export { RadioCardField } from "./radio-field";
 export { PhilippineLandlineField, PhilippineMobileField, TIN_DISPLAY_LENGTH, TinField } from "./masked-fields";
 export { GovernmentIdFields, PhilippineAddressFields } from "./structured-fields";
-export { ProfilePhotoUploader } from "./profile-photo-uploader";
-export { CameraCaptureDialog, TakePictureButton } from "./camera-capture-dialog";
+export { ProfilePhotoUploader } from "./profile-uploader";
+export { CameraCaptureDialog, TakePictureButton } from "./camera-dialog";
 export { StandardDateField } from "./date-field";
 export { CheckboxField, MoneyField, PercentField, PointsField, TextAreaField } from "./business-fields";

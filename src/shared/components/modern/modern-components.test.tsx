@@ -7,8 +7,8 @@ import { Breadcrumbs } from "./breadcrumbs";
 import { DataTable, type ColumnDef } from "./data-table";
 import { QueryState } from "./query-state";
 import { PageHeader } from "./page-header";
-import { RowActionsMenu } from "./row-actions-menu";
-import { useConfirmRun } from "./use-confirm-run";
+import { RowActionsMenu } from "./row-menu";
+import { useConfirmRun } from "./use-confirm";
 import { StatusBadge } from "./status-badge";
 
 afterEach(() => {

@@ -5,7 +5,7 @@ import { vi } from "vitest";
 import type { DevIdentity } from "@/modules/identity/types";
 import { DEV_IDENTITIES } from "@/data/seed/dev-identities";
 import { getGrantedModuleIds, getGrantedOperations } from "@/modules/identity/permissions";
-import { SessionIdentityProvider } from "@/shared/providers/session-identity-provider";
+import { SessionIdentityProvider } from "@/shared/providers/session-provider";
 
 /** Answers one API call; return undefined to fall through to the default empty list. */
 export type ApiHandler = (url: URL, init?: RequestInit) => Response | undefined | Promise<Response | undefined>;

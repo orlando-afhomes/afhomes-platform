@@ -3,7 +3,7 @@
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { ArrowRight, Map as MapIcon, MapPin } from "lucide-react";
 import type { SiteImage } from "@/modules/public-site/content/experiences";
-import { SiteMapEmbed } from "@/shared/components/site/site-map-embed";
+import { SiteMapEmbed } from "@/shared/components/site/map-embed";
 import { Photo, Section, SiteButton } from "../site/blocks";
 import { PhotoLightbox } from "./photo-lightbox";
 

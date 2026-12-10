@@ -7,7 +7,7 @@ import { queryKeys } from "@/data/query-keys";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 
 /** Public Experiences list; no identity partition because only published content is returned. */
-export { usePublicExperiences } from "./public-content-queries";
+export { usePublicExperiences } from "./public-queries";
 
 export function useExperiences() {
   const { experiences } = useRepositories();

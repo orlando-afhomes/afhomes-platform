@@ -2,7 +2,7 @@
 // Dry run by default and exits 1 when any row is wrong. Local demo project only.
 // Run: npm run db:reconcile:member-email            (dry run)    npm run db:reconcile:member-email -- --apply
 // shortcut: the target guard repeats customer-reconcile.ts; share it if a third reconcile script appears.
-import { reconcileMemberEmails } from "@/server/services/member-email-column";
+import { reconcileMemberEmails } from "@/server/services/member-column";
 
 const PROJECT = process.env.FIREBASE_PROJECT_ID ?? "demo-afhomes";
 const HOST = process.env.DATA_CONNECT_EMULATOR_HOST ?? "127.0.0.1:9399";

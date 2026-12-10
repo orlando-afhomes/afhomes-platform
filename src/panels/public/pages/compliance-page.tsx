@@ -3,7 +3,7 @@ import { ComplianceMilestones } from "../compliance/compliance-milestones";
 import { ComplianceJourney } from "../compliance/compliance-journey";
 import { ComplianceDocuments } from "../compliance/compliance-documents";
 import { ComplianceClosing } from "../compliance/compliance-closing";
-import "../compliance/compliance-hero-table.css";
+import "../compliance/compliance-table.css";
 import "../compliance/compliance-journey.css";
 import "../compliance/compliance-documents.css";
 

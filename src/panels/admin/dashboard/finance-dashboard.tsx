@@ -6,13 +6,13 @@ import { useEffectiveModuleIds } from "@/data/queries";
 import { useCommissions, useDashboardOverview, useMemberships, useOperation } from "@/data/business-queries";
 import { Money } from "@/shared/components/modern/money";
 import { InfoNote } from "@/shared/components/modern/detail-list";
-import { DashboardActivityList } from "@/shared/components/dashboard/dashboard-activity-list";
-import { DashboardDateFilter, useDashboardRange } from "@/shared/components/dashboard/dashboard-date-filter";
-import { DashboardDistributionChart, type DistributionRow } from "@/shared/components/dashboard/dashboard-distribution-chart";
+import { DashboardActivityList } from "@/shared/components/dashboard/activity-list";
+import { DashboardDateFilter, useDashboardRange } from "@/shared/components/dashboard/date-filter";
+import { DashboardDistributionChart, type DistributionRow } from "@/shared/components/dashboard/distribution-chart";
 import { DashboardKpiCard, DashboardKpiGrid } from "@/shared/components/dashboard/dashboard-kpi";
 import { DashboardHeader, DashboardSplit } from "@/shared/components/dashboard/dashboard-layout";
-import { DashboardPendingActions, DashboardPendingItem } from "@/shared/components/dashboard/dashboard-pending-actions";
-import { DashboardTrendChart } from "@/shared/components/dashboard/dashboard-trend-chart";
+import { DashboardPendingActions, DashboardPendingItem } from "@/shared/components/dashboard/pending-actions";
+import { DashboardTrendChart } from "@/shared/components/dashboard/trend-chart";
 import { formatPeso } from "@/shared/lib/money";
 import { manilaToday } from "@/shared/lib/dates";
 import {

@@ -8,18 +8,18 @@ import { useActivateMembership, useMemberships, useOperation, useRecordCardClaim
 import type { MembershipView } from "@/data/contracts/membership-repository";
 import type { TableOrder } from "@/shared/lib/table-order";
 import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table";
-import { useConfirmRun } from "@/shared/components/modern/use-confirm-run";
+import { useConfirmRun } from "@/shared/components/modern/use-confirm";
 import { EMPTY } from "@/shared/lib/empty-value";
 import { DetailActions } from "@/shared/components/modern/detail-actions";
-import { RecordDetailsSheet } from "@/shared/components/modern/record-details-sheet";
-import { RowActionsMenu, type RowActionItem } from "@/shared/components/modern/row-actions-menu";
+import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
+import { RowActionsMenu, type RowActionItem } from "@/shared/components/modern/row-menu";
 import { BizBadge } from "@/shared/components/business/biz-badge";
 import { formatDate } from "@/shared/lib/format-date";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
 import { humanize } from "@/shared/lib/humanize";
 import { matchesSearch, optionsFrom } from "@/shared/lib/search";
-import { useContractHref } from "./use-contract-href";
-import { CardServiceDialog } from "./card-service-dialog";
+import { useContractHref } from "./use-href";
+import { CardServiceDialog } from "./card-dialog";
 
 /** Newest activation first; payment holds and pending activations rise ahead on the same date. */
 const MEMBERSHIP_ORDER: TableOrder<MembershipView> = {

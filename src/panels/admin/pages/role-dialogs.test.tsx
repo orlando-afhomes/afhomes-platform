@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { BuiltInRoleAccess } from "@/data/contracts/role-access-repository";
+import type { BuiltInRoleAccess } from "@/data/contracts/role-access";
 import { renderWithApi } from "@/test/api-harness";
 import { BuiltInRoleAccessDialog } from "./role-dialogs";
 

@@ -5,7 +5,7 @@ import { ArrowRight, Images, LayoutDashboard } from "lucide-react";
 import type { Room } from "@/modules/public-site/content/experiences";
 import { ROOM_CATEGORY_LABELS } from "@/modules/public-site/content/experiences";
 import { Photo, Section, SectionHeading } from "../site/blocks";
-import { RoomDetailsDialog } from "./room-details-dialog";
+import { RoomDetailsDialog } from "./room-dialog";
 
 /** Accommodation cards; each opens a dialog to browse the room's photos and floor plan. */
 export function ExperienceRooms({ id, eyebrow, title, text, note, rooms }: { id?: string; eyebrow: string; title: string; text: string; note: string; rooms: Room[] }) {

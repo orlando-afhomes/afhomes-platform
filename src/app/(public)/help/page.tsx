@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { HelpCenterPage } from "@/panels/public/pages/help-center-page";
+import { HelpCenterPage } from "@/panels/public/pages/help-center";
 
 export const metadata: Metadata = {
   title: "Help Center | AFhomes",

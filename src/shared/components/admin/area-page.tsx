@@ -20,7 +20,7 @@ const AREA_HREFS: Record<string, string> = {
   Reports: "/admin/reports",
 };
 import { TabBar, tabId, tabPanelId, type TabBarTab } from "@/shared/components/modern/tab-bar";
-import { useTabParam } from "@/shared/components/modern/use-tab-param";
+import { useTabParam } from "@/shared/components/modern/use-tab";
 import { useNotifications } from "@/shared/providers/notifications-provider";
 import { AdminPage } from "./admin-page";
 
@@ -51,7 +51,7 @@ export type AreaPageTab = {
  *   and the address bar is corrected to the tab actually shown.
  * - Gate every tab with `allowed` (required, fail-closed: only `true` renders);
  *   in the admin panel use `useAdminAreaTabAccess(area)`
- *   (`src/panels/admin/use-role-aware-navigation.ts`) so tabs follow the same
+ *   (`src/panels/admin/use-navigation.ts`) so tabs follow the same
  *   rules as the sidebar.
  * - The tab bar follows the declared tabs: an area declaring more than one tab
  *   always shows the bar, even when only one is allowed, so a restricted user can

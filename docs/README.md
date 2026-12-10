@@ -16,3 +16,5 @@
 ## Naming
 
 Use one or two short words for Markdown filenames. Use lowercase and a hyphen between words. Keep README.md for indexes and a numeric prefix where a folder has an established reading order.
+
+The same one-or-two-word rule applies to every project folder and source filename, not only Markdown. The full rule, including markers and exceptions, is in [AGENTS.md section 8](../AGENTS.md) and is enforced by `npm run check:names`.

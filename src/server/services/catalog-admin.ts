@@ -1,6 +1,6 @@
 import "server-only";
 import type { PaymentSchemeInput, ProductCreateInput, ProductUpdateInput } from "@/data/contracts/product-repository";
-import type { TierLevelInput, TierLevelView } from "@/data/contracts/tier-level-repository";
+import type { TierLevelInput, TierLevelView } from "@/data/contracts/tier-level";
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import type { Customer } from "@/modules/customers/types";
 import type { ProductChange, PaymentScheme, TierColorKey, TierLevel, VipProduct } from "@/modules/vip/types";

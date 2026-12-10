@@ -362,7 +362,7 @@ A department role normally confers modules only (section 3.1). The owner added o
 
 ## Owner decision amendment (2026-12-09, role access by action)
 
-This amendment adds a CRUD grid to every role. The approved per-module action map is `docs/implementation/role-action-map.md` (owner approval, 2026-12-09). It supersedes section 3.1's "generic CRUD checkboxes remain out of scope" sentence for the four boxes described here; named approvals stay separate.
+This amendment adds a CRUD grid to every role. The approved per-module action map is `docs/implementation/role-actions.md` (owner approval, 2026-12-09). It supersedes section 3.1's "generic CRUD checkboxes remain out of scope" sentence for the four boxes described here; named approvals stay separate.
 
 1. **Four boxes per module: View, Create, Edit, Delete.** View opens the module's list and detail screens inside the person's record scope. Create adds a record. Edit changes a record and its normal non-approval state changes. Delete is the module's safe removal action only: archive, cancel, void or deactivate, as the map and the business rules allow. Delete never erases a record. No View hides the page and its menu entry. Create, Edit and Delete need View; any one of them implies it.
 2. **Every role gets the grid.** Built-in roles (Super Administrator, Administrator, HR, Finance, Clerk, GSD, SVD, SSM, SM and OST) and department roles are set per module and action. The grid is stored as `crud:<module>:view|create|edit|delete` grants.
@@ -374,4 +374,4 @@ This amendment adds a CRUD grid to every role. The approved per-module action ma
 8. **Storage and effect.** Department roles keep their grants in `DepartmentRole.moduleIds`. Built-in role grids live in the new `SystemRoleAccess` table (role key, grants, version, updated by and at). With no saved row, the code defaults apply. A saved change takes effect on the person's next request; no sign-out is needed.
 9. **Audit.** Saving a built-in role grid writes an audit event with the old and new boxes. Saving a department role keeps its existing role-created, role-updated and role-deleted audit events and now records the action grants with them.
 10. **Server gate.** The server checks the matching action on every create, edit and delete path, and View on every list and detail read. Hiding a button never authorizes anything. Record scope (`sales.viewOwn`, `sales.viewTeam`, `commission.viewOwn`, `commission.viewTeam`, `customers.viewOwn`, `customers.viewDownline`), the active staff, role and department chain, and the existing operation checks are unchanged.
-11. **Open items stay open.** The nine open questions in `docs/implementation/role-action-map.md` section 5 are not decided by this amendment. They stay as listed until the owner answers them.
+11. **Open items stay open.** The nine open questions in `docs/implementation/role-actions.md` section 5 are not decided by this amendment. They stay as listed until the owner answers them.

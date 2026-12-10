@@ -2,11 +2,11 @@
 
 import { cn } from "@/shared/lib/utils";
 import { AdminBrand } from "./admin-brand";
-import { AdminNavList } from "./admin-nav-list";
-import { LogoutButton } from "./admin-logout-button";
-import { useRoleAwareAdminNavigation } from "../use-role-aware-navigation";
+import { AdminNavList } from "./nav-list";
+import { LogoutButton } from "./logout-button";
+import { useRoleAwareAdminNavigation } from "../use-navigation";
 import { useLogout } from "../use-logout";
-import { useAdminUser } from "../use-admin-user";
+import { useAdminUser } from "../use-user";
 
 /** Fixed desktop rail (hidden below 768px, where the header opens the mobile sheet). */
 export function AdminSidebar({ collapsed }: { collapsed: boolean; onCollapse?: (value: boolean) => void }) {

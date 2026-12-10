@@ -9,13 +9,13 @@ import { FileCheck, FileText, Plus, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useApproveCustomer, useDeleteRejectedCustomer, useDiscardCustomerDraft, useOperation, useRejectCustomer, useSendBackCustomer } from "@/data/business-queries";
 import { useAccessSnapshot } from "@/data/access-snapshot";
-import { RowActionsMenu } from "@/shared/components/modern/row-actions-menu";
+import { RowActionsMenu } from "@/shared/components/modern/row-menu";
 import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
 import { ReasonDialog } from "@/shared/components/modern/form-dialog";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
-import { PrepareContractDialog } from "../components/prepare-contract-dialog";
-import { useContractHref } from "../components/use-contract-href";
+import { PrepareContractDialog } from "../components/prepare-dialog";
+import { useContractHref } from "../components/use-href";
 import { buildCustomerMenuProps } from "../actions/customer-actions";
 import { useCustomersPage, useMembers } from "@/data/queries";
 import type { Customer } from "@/modules/customers/types";
@@ -25,8 +25,8 @@ import { AdminFilterBar, AdminStatCard, AdminStatGrid } from "@/shared/component
 import { QueryState } from "@/shared/components/modern/query-state";
 import { BizBadge } from "@/shared/components/business/biz-badge";
 import { DataTable, TABLE_PAGE_SIZE } from "@/shared/components/modern/data-table";
-import { useTierDisplayName } from "../components/use-tier-display-name";
-import { PurgeBulkButton } from "../components/purge-record-button";
+import { useTierDisplayName } from "../components/use-name";
+import { PurgeBulkButton } from "../components/purge-button";
 
 const STATUS_OPTIONS = [
   { value: "all", label: "All statuses" },

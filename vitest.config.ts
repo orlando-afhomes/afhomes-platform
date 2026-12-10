@@ -5,7 +5,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
-    setupFiles: ["./vitest.setup.ts"],
+    setupFiles: ["./vitest-setup.ts"],
     // jsdom interaction tests (shadcn/ui and Base UI components) legitimately take 2-6s under
     // parallel load; the 5s default timed out slow-but-correct tests.
     testTimeout: 15_000,

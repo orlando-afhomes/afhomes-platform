@@ -3,7 +3,7 @@
 import { Building2, Users } from "lucide-react";
 import { useDepartments, useStaff } from "@/data/queries";
 import { DashboardHeader } from "@/shared/components/dashboard/dashboard-layout";
-import { DashboardPendingActions, DashboardPendingItem } from "@/shared/components/dashboard/dashboard-pending-actions";
+import { DashboardPendingActions, DashboardPendingItem } from "@/shared/components/dashboard/pending-actions";
 
 /** HR landing page: head counts only, each linking to the page where HR manages them. No pay or personal details. */
 export function HrDashboard() {

@@ -1,4 +1,4 @@
-import { SalesNetworkMemberDetailPage } from "@/panels/admin/pages/sales-network-member-detail-page";
+import { SalesNetworkMemberDetailPage } from "@/panels/admin/pages/member-detail";
 
 // The admin shell authenticates client-side, so segments are not validated at instant-navigation time.
 export const instant = false;

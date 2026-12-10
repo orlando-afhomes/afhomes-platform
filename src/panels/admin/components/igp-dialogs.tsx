@@ -3,7 +3,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import type { IgpAction, IgpRegister, IgpSaleView } from "@/data/contracts/igp-repository";
-import { useIgpCatalog } from "@/data/igp-catalog-queries";
+import { useIgpCatalog } from "@/data/igp-catalog";
 import { useIgpAction } from "@/data/igp-queries";
 import { PAYMENT_METHODS, type PaymentMethod } from "@/modules/finance/types";
 import { IGP_DOCUMENT_LABELS, JAD_PREFIXES, buildJadNumber, defaultJadPrefix, jadNumberProblem, jadYearMonth, type JadPrefix } from "@/modules/igp/rules";

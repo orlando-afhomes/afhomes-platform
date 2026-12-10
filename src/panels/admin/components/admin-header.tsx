@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { ChevronDown, ClipboardList, ExternalLink, LifeBuoy, LogOut, Menu as MenuIcon, User } from "lucide-react";
 import { AdminBrand } from "./admin-brand";
-import { AdminMobileNav } from "./admin-mobile-nav";
+import { AdminMobileNav } from "./mobile-nav";
 import { NotificationsMenu } from "./notifications-menu";
 import { useLogout } from "../use-logout";
-import { useAdminUser } from "../use-admin-user";
+import { useAdminUser } from "../use-user";
 import { useAccessSnapshot } from "@/data/access-snapshot";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
 import { Button } from "@/shared/ui/button";

@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { AccreditationVerificationPage } from "@/panels/public/pages/accreditation-verification-page";
+import { AccreditationVerificationPage } from "@/panels/public/pages/accreditation-verification";
 import { VERIFY_LIMIT_DEFAULT } from "@/modules/verify-limit/rules";
 import { loadVerifyLimit } from "@/server/services/verify-quota";
 import { FormSkeleton } from "@/shared/components/modern/skeletons";

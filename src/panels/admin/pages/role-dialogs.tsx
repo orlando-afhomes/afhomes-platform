@@ -22,7 +22,7 @@ import {
   type ModuleAction,
   type SpecialPermissionEntry,
 } from "@/modules/identity/permissions";
-import type { BuiltInRoleAccess } from "@/data/contracts/role-access-repository";
+import type { BuiltInRoleAccess } from "@/data/contracts/role-access";
 import { ApiRequestError } from "@/data/http/client";
 import { useOperation } from "@/data/business-queries";
 import { useAccessSnapshot } from "@/data/access-snapshot";
@@ -37,13 +37,13 @@ import {
 } from "@/data/queries";
 import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
 import { ModuleAccessList } from "@/shared/components/modern/module-access";
-import { RecordDetailsDialog } from "@/shared/components/modern/record-details-dialog";
+import { RecordDetailsDialog } from "@/shared/components/modern/record-dialog";
 import { StatusBadge, ToneBadge } from "@/shared/components/modern/status-badge";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { RadioCardField, TextField } from "@/shared/forms/modern";
-import { useFormDirty } from "@/shared/forms/modern/use-form-dirty";
+import { useFormDirty } from "@/shared/forms/modern/use-dirty";
 import { Label } from "@/shared/ui/label";
 import { SearchSelect } from "@/shared/components/modern/search-select";
 

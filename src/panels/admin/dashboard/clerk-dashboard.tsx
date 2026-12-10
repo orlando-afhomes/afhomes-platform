@@ -3,7 +3,7 @@
 import { FileText, ReceiptText, Users } from "lucide-react";
 import { useDashboardOverview } from "@/data/business-queries";
 import { DashboardHeader } from "@/shared/components/dashboard/dashboard-layout";
-import { DashboardPendingActions, DashboardPendingItem } from "@/shared/components/dashboard/dashboard-pending-actions";
+import { DashboardPendingActions, DashboardPendingItem } from "@/shared/components/dashboard/pending-actions";
 
 /** Clerk to-do list: what needs the Clerk's own attention. Each count links to the page where it is handled. */
 export function ClerkDashboard() {

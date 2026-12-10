@@ -64,7 +64,7 @@ export type PromoMembershipBalance = {
   byPromo: Array<{ promoId: string; promoName: string; balance: PromoBalance }>;
 };
 
-type RecordPromoUseBase = import("./member-qr-repository").HolderVerification & { requestId: string; membershipId: string; promoId: string; note: string };
+type RecordPromoUseBase = import("./member-qr").HolderVerification & { requestId: string; membershipId: string; promoId: string; note: string };
 /** Named reward use derives the outlet and cost; the legacy points form stays for existing staff screens. */
 export type RecordPromoUseInput = RecordPromoUseBase & (
   | { rewardId: string; outletId?: never; points?: never }

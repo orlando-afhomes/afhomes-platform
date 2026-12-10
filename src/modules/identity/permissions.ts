@@ -211,14 +211,14 @@ const MODULE_DEFAULT_ACTIONS: Partial<Record<AdminModuleId, readonly Exclude<Mod
 };
 
 /**
- * Roles whose cross-module operations still have no page (role-action-map section 4.8,
+ * Roles whose cross-module operations still have no page (role-actions.md section 4.8,
  * open question 1). Their day-one boxes come only from modules they already hold; the
  * operation itself still authorizes the action, as before, until the owner decides.
  */
 const NO_CROSS_MODULE_BOXES: ReadonlySet<DevRole> = new Set(["clerk", "gsd"]);
 
 /**
- * The proposed rule-required approvals (role-action-map section 1.3). A save that would
+ * The proposed rule-required approvals (role-actions.md section 1.3). A save that would
  * leave one with no active holder is refused unless the editor confirms the warning.
  */
 export const RULE_REQUIRED_OPERATIONS: readonly AdminOperation[] = [

@@ -1,11 +1,11 @@
 export { SiteHeader, type SiteHeaderProps } from "./site-header";
 export { SiteFooter, type SiteFooterProps } from "./site-footer";
-export { SiteMobileMenu } from "./site-mobile-menu";
-export { SiteNavDropdown } from "./site-nav-dropdown";
+export { SiteMobileMenu } from "./mobile-menu";
+export { SiteNavDropdown } from "./nav-dropdown";
 export { SiteBadge, type SiteBadgeTone } from "./site-badge";
-export { SiteFeatureCard, type SiteFeatureCardProps } from "./site-feature-card";
+export { SiteFeatureCard, type SiteFeatureCardProps } from "./feature-card";
 export { SiteCallout, type SiteCalloutProps } from "./site-callout";
-export { SiteMapEmbed, type SiteMapEmbedProps } from "./site-map-embed";
-export { SiteRoomCard, type SiteRoomCardProps } from "./site-room-card";
-export { SiteTierCard, type SiteTier, type SiteTierBenefit, type SiteTierCardProps } from "./site-tier-card";
-export { isNavGroup, type SiteHeaderAction, type SiteNavGroup, type SiteNavItem, type SiteNavLink } from "./site-nav-types";
+export { SiteMapEmbed, type SiteMapEmbedProps } from "./map-embed";
+export { SiteRoomCard, type SiteRoomCardProps } from "./room-card";
+export { SiteTierCard, type SiteTier, type SiteTierBenefit, type SiteTierCardProps } from "./tier-card";
+export { isNavGroup, type SiteHeaderAction, type SiteNavGroup, type SiteNavItem, type SiteNavLink } from "./nav-types";

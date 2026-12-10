@@ -2,8 +2,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { Map as MapIcon, MapPin, ShieldCheck } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
-import { SiteFooterAccess } from "./site-footer-access";
-import type { SiteNavLink } from "./site-nav-types";
+import { SiteFooterAccess } from "./footer-access";
+import type { SiteNavLink } from "./nav-types";
 
 export type SiteFooterProps = {
   brand: { name: string; tagline: string; logoSrc: string };

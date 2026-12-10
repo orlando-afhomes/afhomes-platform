@@ -503,7 +503,7 @@ type Payment @table {
 }
 
 # Append-only. The connector exposes insert operations only, never update or delete.
-# The SQL trigger in dataconnect/security/audit-append-only.sql enforces the same rule in the database.
+# The SQL trigger in dataconnect/security/audit-append.sql enforces the same rule in the database.
 type AuditEvent @table {
   actor: UserAccount
   action: String!

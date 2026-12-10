@@ -1,7 +1,7 @@
 // Backfills missing sales roles on accounts already linked to sales members.
 // Dry run by default; pass --apply to write. Local demo projects only.
 // Run: npm run db:backfill:sales-roles -- --apply
-import { planSalesRoleBackfill } from "@/modules/sales-network/sales-role-backfill";
+import { planSalesRoleBackfill } from "@/modules/sales-network/role-backfill";
 import { AUDIT_ACTIONS } from "@/modules/audit/types";
 import { loadAccounts } from "@/server/repositories/organization";
 import { loadMembers } from "@/server/repositories/sales-network";

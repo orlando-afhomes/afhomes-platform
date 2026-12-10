@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { AdminAuthGate } from "@/panels/admin/components/admin-auth-gate";
+import { AdminAuthGate } from "@/panels/admin/components/auth-gate";
 import { AdminLayout } from "@/panels/admin/layouts/admin-layout";
 import { AdminShellSkeleton } from "@/shared/components/modern/skeletons";
 

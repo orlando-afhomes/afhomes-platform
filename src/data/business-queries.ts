@@ -13,7 +13,7 @@ import type { ReportExportInput } from "@/data/contracts/report-repository";
 import type { MatchUnmatchedReceiptInput, PaymentView, SubmitPaymentInput, UnmatchedReceiptView } from "@/data/contracts/payment-repository";
 import type { SubmitUnmatchedReceiptInput } from "@/modules/finance/types";
 import { CUSTOMER_LOOKUP_MIN_LENGTH } from "@/data/contracts/membership-repository";
-import type { StayPointsAction } from "@/data/contracts/stay-points-repository";
+import type { StayPointsAction } from "@/data/contracts/stay-points";
 import type { Repositories } from "@/data/contracts/repositories";
 import { useRepositories } from "@/data/queries";
 import { queryKeys } from "@/data/query-keys";
@@ -110,7 +110,7 @@ export function useVipProducts() {
   return useBusinessQuery("products", (r, signal) => r.products.list({ signal }));
 }
 /** Public VIP cards: approved, active, explicitly listed products; no identity partition. */
-export { usePublicVipProducts } from "./public-content-queries";
+export { usePublicVipProducts } from "./public-queries";
 export function usePaymentSchemes() {
   return useBusinessQuery("schemes", (r, signal) => r.products.listSchemes({ signal }));
 }

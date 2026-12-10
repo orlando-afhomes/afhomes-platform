@@ -252,6 +252,8 @@ The approved UI foundation is **shadcn/ui on Base UI primitives, Tailwind CSS 4,
 5. Feature CSS lives beside its feature and is imported at the narrowest server route/layout boundary; root CSS keeps tokens, resets, and base only. Global styles persist across navigation: namespace everything, avoid order-dependent overrides.
 6. Verify class names in browser DevTools; compliance is checked in review and browser DOM.
 
+**File and folder naming.** Project-authored folders and files use lowercase kebab-case with at most two words, for example `customer-detail.tsx` and `sales-network/`. A word is a hyphen-separated part. Numeric ordering prefixes are markers and do not count. File-type markers do not count: `.test`, `.spec`, `.d.ts`, `.generated`, `.config`, `.fixture`, `.stories`. The React `use` prefix does count. Test files keep their subject and add `.test` (`record-dialog.test.tsx`). Only the owner creates exceptions; list them in `naming-ignore.json` with a reason. `npm run lint` enforces this through `scripts/check-names.mjs`.
+
 ---
 
 ## 9. Required Agent Reporting Format

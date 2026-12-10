@@ -12,7 +12,7 @@ import { totalVerifiedCentavos } from "@/modules/finance/rules";
 import { schemePriceCentavos } from "@/modules/vip/rules";
 import { CheckboxField, SelectField, StandardDateField, TextAreaField, TextField } from "@/shared/forms/modern";
 import { FormDialog, ReasonDialog } from "@/shared/components/modern/form-dialog";
-import { reportHeldDeal } from "../actions/sales-contract-actions";
+import { reportHeldDeal } from "../actions/sales-contract";
 import { NonStandardTermsList } from "./contract-sections";
 
 type DialogProps = { contract: ContractView; onClose: () => void };

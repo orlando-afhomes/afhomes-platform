@@ -8,7 +8,7 @@ import { useAccessSnapshot } from "@/data/access-snapshot";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { isNotificationBadgeEvent } from "@/modules/notifications/creation-actions";
 import { isAreaNavKey, notificationDestination } from "@/panels/admin/notifications/module-nav";
-import { findSelectedKeys } from "@/panels/admin/components/admin-nav-match";
+import { findSelectedKeys } from "@/panels/admin/components/nav-match";
 import { ADMIN_AREA_TABS, adminAreaHref, adminNavigation, isNavRuleAllowed, normalizePath, type AdminAreaTabRule, type AdminNavKey } from "@/panels/admin/navigation";
 
 import { NotificationsContext, type NotificationsValue } from "@/shared/providers/notifications-provider";

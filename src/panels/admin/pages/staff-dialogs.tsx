@@ -55,7 +55,7 @@ import {
   TextField,
   TinField,
 } from "@/shared/forms/modern";
-import { useFormDirty } from "@/shared/forms/modern/use-form-dirty";
+import { useFormDirty } from "@/shared/forms/modern/use-dirty";
 import type { Account, AccountActionPolicy, AccountStatus } from "@/modules/accounts/types";
 import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
 import { FormGrid, FormSection } from "@/shared/components/modern/form-layout";
@@ -63,14 +63,14 @@ import { DetailList, DetailRow, InfoNote } from "@/shared/components/modern/deta
 import { ModuleAccessList } from "@/shared/components/modern/module-access";
 import { StatusBadge } from "@/shared/components/modern/status-badge";
 import { StepIndicator } from "@/shared/components/modern/step-indicator";
-import { useConfirmRun } from "@/shared/components/modern/use-confirm-run";
-import { CIVIL_CARDS, GENDER_CARDS } from "../components/customer-form-sections";
+import { useConfirmRun } from "@/shared/components/modern/use-confirm";
+import { CIVIL_CARDS, GENDER_CARDS } from "../components/customer-sections";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { Label } from "@/shared/ui/label";
-import { LINKED_ACCOUNT_ACTION_LABELS, confirmLinkedAccountStatus, linkedAccountActions } from "./staff-account-actions";
+import { LINKED_ACCOUNT_ACTION_LABELS, confirmLinkedAccountStatus, linkedAccountActions } from "./staff-actions";
 import {
   useAccountPolicies,
   useCreateStaff,
@@ -84,7 +84,7 @@ import {
   useUploadStaffAvatar,
 } from "@/data/queries";
 import { useReferenceOptions } from "@/data/settings-queries";
-import { PurgeRecordButton } from "../components/purge-record-button";
+import { PurgeRecordButton } from "../components/purge-button";
 
 function initials(name: string) {
   return name

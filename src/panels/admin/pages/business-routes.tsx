@@ -1,11 +1,11 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { CustomerDetailPage } from "./customer-detail-page";
-import { CustomerFormPage } from "./customer-form-page";
-import { FinanceCancellationDetailPage } from "./finance-cancellation-detail-page";
-import { FinanceCollectionDetailPage } from "./finance-collection-detail-page";
-import { SalesContractDetailPage } from "./sales-contract-detail-page";
+import { CustomerDetailPage } from "./customer-detail";
+import { CustomerFormPage } from "./customer-form";
+import { FinanceCancellationDetailPage } from "./cancellation-detail";
+import { FinanceCollectionDetailPage } from "./collection-detail";
+import { SalesContractDetailPage } from "./contract-detail";
 
 /** Route-level adapters: read the dynamic segment on the client, as the member detail page does. */
 export function CustomerDetailRoute() {

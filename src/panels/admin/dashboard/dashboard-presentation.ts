@@ -1,8 +1,8 @@
 import { BadgeCheck, FileSignature, HandCoins, IdCard, ReceiptText, UserPlus, type LucideIcon } from "lucide-react";
 import { compareKpi, previousPeriod } from "@/modules/reports/kpi-comparison";
 import { isHexColor } from "@/modules/vip/tier-levels";
-import type { DashboardActivityEntry } from "@/shared/components/dashboard/dashboard-activity-list";
-import type { DistributionRow } from "@/shared/components/dashboard/dashboard-distribution-chart";
+import type { DashboardActivityEntry } from "@/shared/components/dashboard/activity-list";
+import type { DistributionRow } from "@/shared/components/dashboard/distribution-chart";
 import type { DashboardKpiTrend } from "@/shared/components/dashboard/dashboard-kpi";
 import type { DashboardTone } from "@/shared/components/dashboard/dashboard-layout";
 import { formatDate } from "@/shared/lib/format-date";

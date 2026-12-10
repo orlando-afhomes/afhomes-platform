@@ -1,5 +1,5 @@
 import "server-only";
-import type { MembershipPoints, StayPointsAction } from "@/data/contracts/stay-points-repository";
+import type { MembershipPoints, StayPointsAction } from "@/data/contracts/stay-points";
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import { nextOfficialReceiptNo } from "@/modules/finance/payment-reference";
 import { canSeeContractRecord } from "@/modules/identity/record-scope";
@@ -15,7 +15,7 @@ import {
 } from "@/server/repositories/records";
 import { conflict, invalid, newId, notFound, today, transact, versionedUpdate } from "@/server/services/common";
 import { paperNumberTaken } from "@/server/services/payments";
-import { ledgerOf } from "@/server/services/stay-points-ledger";
+import { ledgerOf } from "@/server/services/stay-ledger";
 
 /** The membership's points view for one visible membership; null when the viewer may not see its contract. */
 async function build(actor: Actor, membership: Membership): Promise<MembershipPoints | null> {

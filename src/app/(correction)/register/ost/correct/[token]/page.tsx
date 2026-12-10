@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { OstCorrectionPage } from "@/panels/public/pages/ost-correction-page";
+import { OstCorrectionPage } from "@/panels/public/pages/ost-correction";
 
 // The private correction link is client state; Suspense streams it per request under cacheComponents.
 export default function Page() {

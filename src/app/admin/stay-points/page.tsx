@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { StayPointsAreaPage } from "@/panels/admin/pages/stay-points-page";
+import { StayPointsAreaPage } from "@/panels/admin/pages/stay-points";
 
 // The admin shell authenticates client-side, so segments are not validated at instant-navigation time.
 export const instant = false;

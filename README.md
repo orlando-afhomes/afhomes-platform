@@ -45,6 +45,8 @@ Run the remaining checks separately:
 ```bash
 npx vitest run src/panels src/modules src/shared src/data src/proxy.test.ts
 npm run lint
+npm run check:names
+npm run test:names
 npm run test:hooks
 npm run build
 npx tsc --noEmit

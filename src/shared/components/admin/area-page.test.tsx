@@ -3,11 +3,11 @@ import { useState, type ReactNode } from "react";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { SessionIdentityProvider } from "@/shared/providers/session-identity-provider";
+import { SessionIdentityProvider } from "@/shared/providers/session-provider";
 import { stubApi } from "@/test/api-harness";
 import { NotificationsContext } from "@/shared/providers/notifications-provider";
 import { TabBar } from "@/shared/components/modern/tab-bar";
-import { useTabParam } from "@/shared/components/modern/use-tab-param";
+import { useTabParam } from "@/shared/components/modern/use-tab";
 import { AreaPage } from "./area-page";
 
 let search = "";

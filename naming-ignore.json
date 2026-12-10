@@ -1,0 +1,16 @@
+{
+  "allow": [
+    {
+      "path": "src/app/(public)/experiences/alm-japanese-restaurant",
+      "reason": "public URL slug"
+    },
+    {
+      "path": "src/app/(public)/experiences/hotspring-ecofarm-resort",
+      "reason": "public URL slug"
+    },
+    {
+      "path": "src/app/(public)/experiences/smart-wellness-hotel",
+      "reason": "public URL slug"
+    }
+  ]
+}

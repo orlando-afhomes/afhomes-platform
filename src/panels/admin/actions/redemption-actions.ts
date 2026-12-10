@@ -1,6 +1,6 @@
 import { Check, CheckCheck, LogIn, UserX, X } from "lucide-react";
 import type { BookingView } from "@/data/contracts/redemption-repository";
-import type { RowActionItem } from "@/shared/components/modern/row-actions-menu";
+import type { RowActionItem } from "@/shared/components/modern/row-menu";
 
 export type RedemptionBookingMenuProps = {
   itemName: string;

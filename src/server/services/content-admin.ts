@@ -7,7 +7,7 @@ import { EXPERIENCE_STATUS_TONES } from "@/modules/experiences/types";
 import { OUTLET_TYPES, REFERENCE_LISTS, slugify, type ListEntryStatus, type Outlet, type OutletType, type ReferenceEntry, type ReferenceListId } from "@/modules/settings/lists";
 import type { ExperienceInput } from "@/data/contracts/experience-repository";
 import type { OutletView } from "@/data/contracts/outlet-repository";
-import type { ReferenceEntryView } from "@/data/contracts/reference-list-repository";
+import type { ReferenceEntryView } from "@/data/contracts/reference-list";
 import { loadExperiences, loadOutlets, loadReferenceEntries } from "@/server/repositories/content";
 import { conflict, invalid, newId, notFound, nowIso, transact } from "@/server/services/common";
 import { listAll } from "@/server/db";

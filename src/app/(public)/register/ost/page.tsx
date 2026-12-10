@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { OstRegistrationPage } from "@/panels/public/pages/ost-registration-page";
+import { OstRegistrationPage } from "@/panels/public/pages/ost-registration";
 
 // The registration form is client state; Suspense streams it per request under cacheComponents.
 export default function Page() {

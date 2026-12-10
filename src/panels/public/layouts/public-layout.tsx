@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { PublicFooter } from "../components/public-footer";
-import { ScrollToTopOnNavigate } from "../components/scroll-to-top-on-navigate";
+import { ScrollToTopOnNavigate } from "../components/scroll-top";
 import { PublicHeader } from "../components/public-header";
 import "../site.css";
 import "@/shared/components/site/site-chrome.css";

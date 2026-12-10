@@ -13,7 +13,7 @@ import {
 } from "./navigation";
 import { getDevIdentity } from "@/data/seed/dev-identities";
 import { getGrantedModuleIds, getGrantedOperations } from "@/modules/identity/permissions";
-import { ADMIN_NAV_ICONS } from "./components/admin-nav-icons";
+import { ADMIN_NAV_ICONS } from "./components/nav-icons";
 
 function visibleIds(identityId: string) {
   return getRoleAwareAdminNavigation(getDevIdentity(identityId)).map((item) => item.id);

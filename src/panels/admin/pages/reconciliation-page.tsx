@@ -12,14 +12,14 @@ import { InfoNote } from "@/shared/components/modern/detail-list";
 import { FormDialog } from "@/shared/components/modern/form-dialog";
 import { Money } from "@/shared/components/modern/money";
 import { QueryState } from "@/shared/components/modern/query-state";
-import { RecordDetailsSheet } from "@/shared/components/modern/record-details-sheet";
+import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
 import { formatDate } from "@/shared/lib/format-date";
 import { MoneyField, SelectField, TextAreaField } from "@/shared/forms/modern";
 import { manilaToday } from "@/shared/lib/dates";
 import { formatPeso, parsePesoToCentavos } from "@/shared/lib/money";
 import { Button } from "@/shared/ui/button";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
-import { useConfirmRun } from "@/shared/components/modern/use-confirm-run";
+import { useConfirmRun } from "@/shared/components/modern/use-confirm";
 
 /** The last 24 months, newest first, as YYYY-MM options. */
 function monthOptions(): Array<{ value: string; label: string }> {

@@ -39,7 +39,7 @@ Not covered by this pass, so still **open**:
 
 Cloud-only gaps for the restricted production checks:
 
-- The append-only audit trigger (`dataconnect/security/audit-append-only.sql`) is not applied by the emulator.
+- The append-only audit trigger (`dataconnect/security/audit-append.sql`) is not applied by the emulator.
 - Hosted SQL Connect transaction and race behavior.
 - Firebase App Hosting build, or the Cloud Run fallback.
 - Private Cloud Storage rules on real Firebase.

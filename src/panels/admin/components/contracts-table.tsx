@@ -5,20 +5,20 @@ import { useRouter } from "next/navigation";
 import { Hourglass } from "lucide-react";
 import { useApproveDeal, useContractsPage, useOperation } from "@/data/business-queries";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
-import { useConfirmRun } from "@/shared/components/modern/use-confirm-run";
+import { useConfirmRun } from "@/shared/components/modern/use-confirm";
 import { BizBadge } from "@/shared/components/business/biz-badge";
 import { StatusPill } from "@/shared/components/admin";
-import { RowActionsMenu } from "@/shared/components/modern/row-actions-menu";
+import { RowActionsMenu } from "@/shared/components/modern/row-menu";
 import type { ContractView } from "@/data/contracts/contract-repository";
 import { DataTable, TABLE_PAGE_SIZE, type ColumnDef } from "@/shared/components/modern/data-table";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
 import { Money } from "@/shared/components/modern/money";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { recordLabel } from "@/shared/lib/record-label";
-import { approveDealConfirm, buildContractMenuProps, needsNonStandardApproval } from "../actions/sales-contract-actions";
+import { approveDealConfirm, buildContractMenuProps, needsNonStandardApproval } from "../actions/sales-contract";
 import { ApproveArrangementDialog, ApproveNonStandardDealDialog, CancelContractDialog, RequestCancellationDialog, ResolvePaymentCodeDialog, ReturnContractDialog } from "./contract-dialogs";
-import { useContractHref } from "./use-contract-href";
-import { useTierDisplayName } from "./use-tier-display-name";
+import { useContractHref } from "./use-href";
+import { useTierDisplayName } from "./use-name";
 
 const STATUS_OPTIONS = [
   { value: "all", label: "All statuses" },

@@ -89,6 +89,10 @@ Example: `src/app/admin/customers/page.tsx` composes `src/panels/admin/pages/cus
 
 (See architecture.md target layout.) Key directories: `src/app/`, `src/panels/`, `src/modules/`, `src/data/`, `src/shared/`, `src/theme/`; `src/server/` and `src/config/` are planned and do not exist yet. This is a target layout, not an instruction to create directories now.
 
+### File and folder naming
+
+Frontend folders and source files use lowercase kebab-case with at most two words: `customer-detail.tsx`, `sales-network/`, `record-dialog.test.tsx`. A word is a hyphen-separated part. Numeric ordering prefixes and file-type markers (`.test`, `.spec`, `.d.ts`, `.generated`, `.config`, `.fixture`, `.stories`) do not count as words; the React `use` prefix does count. A test file keeps its subject and adds `.test`. Only the owner creates exceptions, recorded in `naming-ignore.json` with a reason. `scripts/check-names.mjs` enforces the rule through `npm run check:names`, which `npm run lint` runs.
+
 ---
 
 ## 8. Dependency and Import Rules

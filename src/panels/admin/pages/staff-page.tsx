@@ -28,10 +28,10 @@ import { DataTable, type ColumnDef, type DataTableColumnMeta } from "@/shared/co
 import { QueryState } from "@/shared/components/modern/query-state";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
 import { AdminPage } from "@/shared/components/admin";
-import { RowActionsMenu, type RowActionItem } from "@/shared/components/modern/row-actions-menu";
+import { RowActionsMenu, type RowActionItem } from "@/shared/components/modern/row-menu";
 import { StatusBadge, ToneBadge } from "@/shared/components/modern/status-badge";
 import { AppAlert } from "@/shared/components/modern/app-alert";
-import { useConfirmRun } from "@/shared/components/modern/use-confirm-run";
+import { useConfirmRun } from "@/shared/components/modern/use-confirm";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { EMPTY } from "@/shared/lib/empty-value";
@@ -46,9 +46,9 @@ import {
   type AccessChip,
   type AccessRow,
   type AccessSort,
-} from "./staff-access-rows";
-import { LINKED_ACCOUNT_ACTION_LABELS, confirmLinkedAccountStatus, linkedAccountActions } from "./staff-account-actions";
-import { PurgeBulkButton } from "../components/purge-record-button";
+} from "./staff-rows";
+import { LINKED_ACCOUNT_ACTION_LABELS, confirmLinkedAccountStatus, linkedAccountActions } from "./staff-actions";
+import { PurgeBulkButton } from "../components/purge-button";
 
 const StaffDialogs = dynamic(() => import("./staff-dialogs").then((mod) => mod.StaffDialogs), {
   loading: () => null,

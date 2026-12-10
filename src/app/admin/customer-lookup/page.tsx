@@ -1,5 +1,5 @@
 import "@/panels/admin/pages/customer-lookup.css";
-import { CustomerLookupPage } from "@/panels/admin/pages/customer-lookup-panel";
+import { CustomerLookupPage } from "@/panels/admin/pages/customer-lookup";
 
 // The staff identity is resolved by the client-side prototype auth gate.
 export const instant = false;

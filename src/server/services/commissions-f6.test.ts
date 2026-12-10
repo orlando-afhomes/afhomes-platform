@@ -4,12 +4,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { configureEmulatorEnv, emulatorsUp, sessionCookieFor } from "@/server/testing/emulator";
 import { manilaToday } from "@/shared/lib/dates";
 
+import { testCustomers } from "@/server/testing/sample-customers";
+
 configureEmulatorEnv();
 const up = await emulatorsUp();
-const { SEED_ACCOUNTS } = await import("@/data/seed/dev-credentials");
-const account = (identityId: string) => SEED_ACCOUNTS.find((row) => row.identityId === identityId)!;
+const { account } = await import("@/server/testing/sample-accounts");
 
 describe.skipIf(!up)("commissions end to end (emulators)", () => {
+  const buyers = testCustomers();
   let contracts: typeof import("@/server/services/contracts");
   let sales: typeof import("@/server/services/sales");
   let payments: typeof import("@/server/services/payments");
@@ -53,10 +55,10 @@ describe.skipIf(!up)("commissions end to end (emulators)", () => {
     const auth = await import("@/server/auth/actor");
     const session = await import("@/app/api/v1/session/route");
     const cookie = async (identityId: string) => (await auth.resolveActorFromSessionCookie(await sessionCookieFor(session.POST, account(identityId).email, account(identityId).password)))!;
-    superAdmin = await cookie("dev-super-admin");
-    admin = await cookie("dev-admin");
-    clerk = await cookie("dev-clerk");
-    finance = await cookie("dev-finance");
+    superAdmin = await cookie("sample-super-orlando");
+    admin = await cookie("sample-admin");
+    clerk = await cookie("sample-clerk");
+    finance = await cookie("sample-finance");
   }, 60_000);
 
   afterAll(async () => {
@@ -85,6 +87,7 @@ describe.skipIf(!up)("commissions end to end (emulators)", () => {
     if (createdSchemeKey) await db.dbWrite(`mutation($k: String!) { paymentScheme_deleteMany(where: { key: { eq: $k } }) }`, { k: createdSchemeKey }).catch(() => undefined);
     if (createdProduct) await db.dbWrite(`mutation($c: String!) { product_deleteMany(where: { code: { eq: $c } }) }`, { c: productCode }).catch(() => undefined);
     if (levelId) await db.dbWrite(`mutation($k: String!) { tierLevel_deleteMany(where: { key: { eq: $k } }) }`, { k: levelId }).catch(() => undefined);
+    await buyers.remove();
   }, 60_000);
 
   /** Creates the catalog rows, two test members and their approved VIP rates; returns the scheme and a fresh customer. */
@@ -125,12 +128,7 @@ describe.skipIf(!up)("commissions end to end (emulators)", () => {
   }
 
   async function freshCustomerId(): Promise<string> {
-    const [customerRows, usedRows] = await Promise.all([
-      db.dbRead<{ customers: Array<{ id: string }> }>(`query { customers(where: { status: { eq: "approved" } }, limit: 100) { id } }`),
-      db.dbRead<{ contracts: Array<{ customer: { id: string } | null }> }>(`query { contracts(limit: 1000) { customer { id } } }`),
-    ]);
-    const used = new Set(usedRows.contracts.map((row) => row.customer?.id));
-    return customerRows.customers.find((row) => !used.has(row.id))!.id;
+    return (await buyers.create()).id;
   }
 
   async function openContract(fixtures: { schemeId: string; customerId: string }) {

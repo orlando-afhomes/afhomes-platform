@@ -5,8 +5,7 @@ import { configureEmulatorEnv, emulatorsUp, sessionCookieFor } from "@/server/te
 
 configureEmulatorEnv();
 const up = await emulatorsUp();
-const { SEED_ACCOUNTS } = await import("@/data/seed/dev-credentials");
-const account = (identityId: string) => SEED_ACCOUNTS.find((row) => row.identityId === identityId)!;
+const { account } = await import("@/server/testing/sample-accounts");
 
 describe.skipIf(!up)("role access by action (emulators)", () => {
   let auth: typeof import("@/server/auth/actor");
@@ -41,8 +40,8 @@ describe.skipIf(!up)("role access by action (emulators)", () => {
     catalog = await import("@/server/services/catalog-admin");
     db = await import("@/server/db");
     sessionRoute = await import("@/app/api/v1/session/route");
-    const superCookie = await sessionCookieFor(sessionRoute.POST, account("dev-super-admin").email, account("dev-super-admin").password);
-    const adminCookie = await sessionCookieFor(sessionRoute.POST, account("dev-admin").email, account("dev-admin").password);
+    const superCookie = await sessionCookieFor(sessionRoute.POST, account("sample-super-orlando").email, account("sample-super-orlando").password);
+    const adminCookie = await sessionCookieFor(sessionRoute.POST, account("sample-admin").email, account("sample-admin").password);
     superAdmin = (await auth.resolveActorFromSessionCookie(superCookie))!;
     admin = (await auth.resolveActorFromSessionCookie(adminCookie))!;
   }, 60_000);
@@ -78,7 +77,7 @@ describe.skipIf(!up)("role access by action (emulators)", () => {
     expect(saved.saved).toBe(true);
     expect(saved.version).toBe(1);
 
-    const reloaded = await auth.loadActorByUid(await uidFor(account("dev-hr").email));
+    const reloaded = await auth.loadActorByUid(await uidFor(account("sample-hr").email));
     expect(reloaded).not.toBeNull();
     expect(roleAccess.canEditBuiltInRole(reloaded!, "hr")).toBe(false);
     await expect(org.createStaff(reloaded!, {
@@ -106,7 +105,7 @@ describe.skipIf(!up)("role access by action (emulators)", () => {
     });
     editedRoles.push("clerk");
 
-    const reloaded = (await auth.loadActorByUid(await uidFor(account("dev-clerk").email)))!;
+    const reloaded = (await auth.loadActorByUid(await uidFor(account("sample-clerk").email)))!;
     expect(reloaded.identity.roleAccess?.clerk).toContain("crud:customers:view");
     await expect(customers.createCustomerDraft(reloaded, {} as never)).rejects.toMatchObject({ status: 403 });
     await expect(customers.updateCustomerDraft(reloaded, "00000000000000000000000000000000", {} as never)).rejects.toMatchObject({ status: 403 });
@@ -122,7 +121,7 @@ describe.skipIf(!up)("role access by action (emulators)", () => {
     });
     editedRoles.push("clerk");
 
-    const reloaded = (await auth.loadActorByUid(await uidFor(account("dev-clerk").email)))!;
+    const reloaded = (await auth.loadActorByUid(await uidFor(account("sample-clerk").email)))!;
     const department = await org.createDepartment(reloaded, { name: `Phase 4 Delegated ${Date.now()}` });
     departmentId = department.id;
     expect(department.id).toBeTruthy();
@@ -137,7 +136,7 @@ describe.skipIf(!up)("role access by action (emulators)", () => {
     });
     editedRoles.push("clerk");
 
-    const reloaded = (await auth.loadActorByUid(await uidFor(account("dev-clerk").email)))!;
+    const reloaded = (await auth.loadActorByUid(await uidFor(account("sample-clerk").email)))!;
     const email = `phase4-staff-${Date.now()}@afhomes.local`;
     const staff = await org.createStaff(reloaded, { displayName: "Phase 4 Staff", position: "Tester", email });
     expect(staff.id).toBeTruthy();

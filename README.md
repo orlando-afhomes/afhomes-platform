@@ -23,7 +23,7 @@ Use the import command when the local export exists. Stop the emulators normally
 npm run dev                # http://localhost:3000
 ```
 
-For a fresh setup with no saved data, use `npm run emulators`, then seed with `npm run db:seed`. **Every seed command clears records on its target.** Keep seed commands out of your normal startup. Use `npm run db:seed` only when you mean to initialize a fresh database or replace its current data.
+For a fresh setup with no saved data, use `npm run emulators`, then run `npm run db:seed` for one Super Administrator and reference data, or `npm run db:seed:sample` for the small sample database and local sign-ins. `npm run db:seed:test` loads the same small dataset on the disposable test emulators only. **Every seed command clears records on its target.** Keep seed commands out of your normal startup. Run a seed only when you mean to initialize a fresh database or replace its current data.
 
 ## Run tests in a separate database
 

@@ -8,8 +8,7 @@ import { manilaToday } from "@/modules/accreditation/dates";
 
 configureEmulatorEnv();
 const up = await emulatorsUp();
-const { SEED_ACCOUNTS } = await import("@/data/seed/dev-credentials");
-const account = (identityId: string) => SEED_ACCOUNTS.find((row) => row.identityId === identityId)!;
+const { account } = await import("@/server/testing/sample-accounts");
 
 const shift = (date: string, days: number): string => {
   const value = new Date(`${date}T00:00:00Z`);
@@ -39,9 +38,9 @@ describe.skipIf(!up)("accreditation rights lifecycle (emulators)", () => {
     auth = await import("@/server/auth/actor");
     const session = await import("@/app/api/v1/session/route");
     const cookie = async (identityId: string) => (await auth.resolveActorFromSessionCookie(await sessionCookieFor(session.POST, account(identityId).email, account(identityId).password)))!;
-    superAdmin = await cookie("dev-super-admin");
-    admin = await cookie("dev-admin");
-    svd = await cookie("dev-svd-a");
+    superAdmin = await cookie("sample-super-orlando");
+    admin = await cookie("sample-admin");
+    svd = await cookie("sample-svd");
     const members = await network.listMembers(admin);
     parentId = members.find((member) => member.designation === "SM" && member.status === "active" && members.some((parent) => parent.id === member.parentId && parent.status === "active"))!.id;
   }, 60_000);

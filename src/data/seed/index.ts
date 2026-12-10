@@ -17,8 +17,8 @@ export { createSeedClock, type SeedClock } from "./anchor";
 const CLAWBACK_SALE_ID = "sale-17";
 
 /**
- * Builds every seeded record for one store, dated relative to `today`
- * (Asia/Manila). Deterministic for a given date. Nothing here is persisted.
+ * Builds the in-memory unit test fixture relative to `today` in Asia/Manila.
+ * Deterministic for a given date. Emulator seeds use the separate sample builder.
  */
 export function buildSeed(today?: string) {
   const clock = createSeedClock(today);

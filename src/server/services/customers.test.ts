@@ -5,8 +5,7 @@ import { configureEmulatorEnv, emulatorsUp, sessionCookieFor } from "@/server/te
 
 configureEmulatorEnv();
 const up = await emulatorsUp();
-const { SEED_ACCOUNTS } = await import("@/data/seed/dev-credentials");
-const account = (identityId: string) => SEED_ACCOUNTS.find((row) => row.identityId === identityId)!;
+const { account } = await import("@/server/testing/sample-accounts");
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 
@@ -82,11 +81,11 @@ describe.skipIf(!up)("customer applications and record access (emulators)", () =
     accreditation = await import("@/server/services/accreditation");
     const session = await import("@/app/api/v1/session/route");
     const actor = async (identityId: string) => (await auth.resolveActorFromSessionCookie(await sessionCookieFor(session.POST, account(identityId).email, account(identityId).password)))!;
-    admin = await actor("dev-admin");
-    superAdmin = await actor("dev-super-admin");
-    clerk = await actor("dev-clerk");
-    ost = await actor("dev-ost-a1");
-    svd = await actor("dev-svd-a");
+    admin = await actor("sample-admin");
+    superAdmin = await actor("sample-super-orlando");
+    clerk = await actor("sample-clerk");
+    ost = await actor("sample-ost");
+    svd = await actor("sample-svd");
   }, 60_000);
 
   afterAll(async () => {
@@ -235,7 +234,9 @@ describe.skipIf(!up)("customer applications and record access (emulators)", () =
 
   it("exports visible rows and audits the count only", async () => {
     const rows = await customers.exportCustomers(admin, { format: "csv", count: 5000 });
-    expect(rows.length).toBeGreaterThanOrEqual(40);
+    const visible = await customers.listCustomers(admin, { limit: 5000 });
+    expect(rows).toHaveLength(visible.total);
+    expect(rows.length).toBeGreaterThan(0);
     const audits = await db.dbRead<{ auditEvents: Array<{ details: Record<string, unknown> }> }>(
       `query { auditEvents(where: { action: { eq: "CUSTOMERS_EXPORTED" } }) { details } }`,
     );

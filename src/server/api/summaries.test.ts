@@ -9,8 +9,7 @@ import { manilaToday } from "@/shared/lib/dates";
 
 configureEmulatorEnv();
 const up = await emulatorsUp();
-const { SEED_ACCOUNTS } = await import("@/data/seed/dev-credentials");
-const account = (identityId: string) => SEED_ACCOUNTS.find((row) => row.identityId === identityId)!;
+const { account } = await import("@/server/testing/sample-accounts");
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -31,7 +30,7 @@ describe.skipIf(!up)("server-side totals, lists and filters (emulators)", () => 
       customers: await import("@/app/api/v1/customers/route"),
       numberPreview: await import("@/app/api/v1/customers/number-preview/route"),
     };
-    for (const identity of ["dev-admin", "dev-finance", "dev-svd-a", "dev-ost-a1"]) {
+    for (const identity of ["sample-admin", "sample-finance", "sample-svd", "sample-ost"]) {
       cookies[identity] = await sessionCookieFor(session.POST, account(identity).email, account(identity).password);
     }
   }, 60_000);
@@ -54,43 +53,43 @@ describe.skipIf(!up)("server-side totals, lists and filters (emulators)", () => 
   };
 
   it("adds up the sales cards on the server, for the whole list and for one person's scope", async () => {
-    const sales = await all(routes.sales.GET, "dev-admin", "/api/v1/sales");
-    const result = await summary("sales", "dev-admin", `from=${from}&to=${to}`);
+    const sales = await all(routes.sales.GET, "sample-admin", "/api/v1/sales");
+    const result = await summary("sales", "sample-admin", `from=${from}&to=${to}`);
     expect(result.totals).toEqual(totalsFor(sales as never));
     expect(result.inPeriod).toBe(confirmedValueInPeriod(sales as never, from, to));
     expect(result.periodCount).toBe(confirmedCountInPeriod(sales as never, from, to));
     // A seller's "mine" is a subset of what they may see, and equals the list filtered the same way.
-    const own = await all(routes.sales.GET, "dev-svd-a", "/api/v1/sales");
-    const mine = await summary("sales", "dev-svd-a", `from=${from}&to=${to}&scope=mine`);
+    const own = await all(routes.sales.GET, "sample-svd", "/api/v1/sales");
+    const mine = await summary("sales", "sample-svd", `from=${from}&to=${to}&scope=mine`);
     expect(mine.totals.overall).toBeLessThanOrEqual(totalsFor(own as never).overall);
-    const mineList: Json = (await get(routes.sales.GET, "dev-svd-a", "/api/v1/sales?limit=100&page=1&scope=mine")).body;
+    const mineList: Json = (await get(routes.sales.GET, "sample-svd", "/api/v1/sales?limit=100&page=1&scope=mine")).body;
     expect(mineList.total).toBe(mine.totals.confirmedCount + mine.totals.pendingCount + own.filter((sale) => sale.status !== "confirmed" && sale.status !== "pending" && mineList.items.some((item: Json) => item.id === sale.id)).length);
   }, 60_000);
 
   it("adds up the receipts cards and filters the receipts list the way the page does", async () => {
-    const payments = await all(routes.payments.GET, "dev-finance", "/api/v1/payments");
-    const result = await summary("receipts", "dev-finance", `from=${from}&to=${to}`);
+    const payments = await all(routes.payments.GET, "sample-finance", "/api/v1/payments");
+    const result = await summary("receipts", "sample-finance", `from=${from}&to=${to}`);
     const expected = periodCollections(payments as never, from, to);
     expect(result.verified).toBe(expected.gross);
     expect(result.adjusted).toBe(expected.adjusted);
     expect(result.awaiting).toBe(payments.filter((payment) => payment.status === "submitted" || payment.status === "under_review").length);
-    const waiting: Json = (await get(routes.payments.GET, "dev-finance", "/api/v1/payments?limit=100&page=1&status=waiting")).body;
+    const waiting: Json = (await get(routes.payments.GET, "sample-finance", "/api/v1/payments?limit=100&page=1&status=waiting")).body;
     expect(waiting.total).toBe(result.awaiting);
     const forContract = payments[0]!.contractId as string;
-    const ofContract: Json = (await get(routes.payments.GET, "dev-finance", `/api/v1/payments?limit=100&page=1&contractId=${forContract}`)).body;
+    const ofContract: Json = (await get(routes.payments.GET, "sample-finance", `/api/v1/payments?limit=100&page=1&contractId=${forContract}`)).body;
     expect(ofContract.items.length).toBeGreaterThan(0);
     expect(ofContract.items.every((item: Json) => item.contractId === forContract)).toBe(true);
     expect(ofContract.total).toBe(payments.filter((payment) => payment.contractId === forContract).length);
     // The period filter keeps exactly the payments counted or adjusted in the period.
-    const period: Json[] = await all(routes.payments.GET, "dev-finance", `/api/v1/payments?from=${from}&to=${to}&x=1`);
+    const period: Json[] = await all(routes.payments.GET, "sample-finance", `/api/v1/payments?from=${from}&to=${to}&x=1`);
     expect(period.length).toBeLessThanOrEqual(payments.length);
   }, 60_000);
 
   it("lists the payment status rows with receivables over every finalized contract", async () => {
-    const page: Json = (await get(routes.collections.GET, "dev-finance", "/api/v1/collections?limit=100&page=1")).body;
+    const page: Json = (await get(routes.collections.GET, "sample-finance", "/api/v1/collections?limit=100&page=1")).body;
     expect(page.receivablesCentavos).toBe(page.items.reduce((sum: number, row: Json) => sum + row.balance, 0));
     expect(page.items.every((row: Json) => row.contract.status === "finalized")).toBe(true);
-    const overdue: Json = (await get(routes.collections.GET, "dev-finance", "/api/v1/collections?limit=100&page=1&status=overdue")).body;
+    const overdue: Json = (await get(routes.collections.GET, "sample-finance", "/api/v1/collections?limit=100&page=1&status=overdue")).body;
     expect(overdue.items.every((row: Json) => row.state === "overdue")).toBe(true);
     // The receivables card does not move with the filter.
     expect(overdue.receivablesCentavos).toBe(page.receivablesCentavos);
@@ -98,13 +97,13 @@ describe.skipIf(!up)("server-side totals, lists and filters (emulators)", () => 
 
   it("works out every dashboard figure from the same lists", async () => {
     const [contracts, payments, sales, customers] = await Promise.all([
-      all(routes.contracts.GET, "dev-admin", "/api/v1/contracts"),
-      all(routes.payments.GET, "dev-admin", "/api/v1/payments"),
-      all(routes.sales.GET, "dev-admin", "/api/v1/sales"),
-      all(routes.customers.GET, "dev-admin", "/api/v1/customers"),
+      all(routes.contracts.GET, "sample-admin", "/api/v1/contracts"),
+      all(routes.payments.GET, "sample-admin", "/api/v1/payments"),
+      all(routes.sales.GET, "sample-admin", "/api/v1/sales"),
+      all(routes.customers.GET, "sample-admin", "/api/v1/customers"),
     ]);
     const today = manilaToday();
-    const overview = await summary("overview", "dev-admin", `from=${today}&to=${today}`);
+    const overview = await summary("overview", "sample-admin", `from=${today}&to=${today}`);
     expect(overview.customers.total).toBe(customers.length);
     expect(overview.contracts.total).toBe(contracts.length);
     expect(overview.contracts.pendingReview).toBe(contracts.filter((contract) => contract.status === "submitted" || contract.status === "under_review").length);
@@ -116,32 +115,32 @@ describe.skipIf(!up)("server-side totals, lists and filters (emulators)", () => 
   }, 60_000);
 
   it("filters the contract and customer lists by record, and previews the next Customer ID", async () => {
-    const contracts = await all(routes.contracts.GET, "dev-admin", "/api/v1/contracts");
+    const contracts = await all(routes.contracts.GET, "sample-admin", "/api/v1/contracts");
     const customerId = contracts[0]!.customerId as string;
-    const ofCustomer: Json = (await get(routes.contracts.GET, "dev-admin", `/api/v1/contracts?limit=100&page=1&customerId=${customerId}`)).body;
+    const ofCustomer: Json = (await get(routes.contracts.GET, "sample-admin", `/api/v1/contracts?limit=100&page=1&customerId=${customerId}`)).body;
     expect(ofCustomer.items.every((item: Json) => item.customerId === customerId)).toBe(true);
     expect(ofCustomer.total).toBe(contracts.filter((contract) => contract.customerId === customerId).length);
-    const open: Json = (await get(routes.contracts.GET, "dev-admin", "/api/v1/contracts?limit=100&page=1&status=open")).body;
+    const open: Json = (await get(routes.contracts.GET, "sample-admin", "/api/v1/contracts?limit=100&page=1&status=open")).body;
     expect(open.items.every((item: Json) => item.status === "draft" || item.status === "returned")).toBe(true);
-    const ofContract: Json = (await get(routes.sales.GET, "dev-admin", `/api/v1/sales?limit=5&page=1&contractId=${contracts.find((contract) => contract.sale)!.id}`)).body;
+    const ofContract: Json = (await get(routes.sales.GET, "sample-admin", `/api/v1/sales?limit=5&page=1&contractId=${contracts.find((contract) => contract.sale)!.id}`)).body;
     expect(ofContract.total).toBe(1);
-    const preview = (await get(routes.numberPreview.GET, "dev-admin", "/api/v1/customers/number-preview")).body;
+    const preview = (await get(routes.numberPreview.GET, "sample-admin", "/api/v1/customers/number-preview")).body;
     expect(preview.next).toMatch(/^\d{4}-\d{4}$/);
     expect(preview.taken).toBe(false);
-    const existing = (await all(routes.customers.GET, "dev-admin", "/api/v1/customers")).find((customer) => customer.customerNumber)!;
-    const taken = (await get(routes.numberPreview.GET, "dev-admin", `/api/v1/customers/number-preview?check=${existing.customerNumber}`)).body;
+    const existing = (await all(routes.customers.GET, "sample-admin", "/api/v1/customers")).find((customer) => customer.customerNumber)!;
+    const taken = (await get(routes.numberPreview.GET, "sample-admin", `/api/v1/customers/number-preview?check=${existing.customerNumber}`)).body;
     expect(taken.taken).toBe(true);
-    const own = (await get(routes.numberPreview.GET, "dev-admin", `/api/v1/customers/number-preview?check=${existing.customerNumber}&selfId=${existing.id}`)).body;
+    const own = (await get(routes.numberPreview.GET, "sample-admin", `/api/v1/customers/number-preview?check=${existing.customerNumber}&selfId=${existing.id}`)).body;
     expect(own.taken).toBe(false);
   }, 60_000);
 
   it("keeps a seller's totals inside their own scope", async () => {
-    const admin = await summary("overview", "dev-admin", `from=${manilaToday()}&to=${manilaToday()}`);
-    const seller = await summary("overview", "dev-ost-a1", `from=${manilaToday()}&to=${manilaToday()}`);
+    const admin = await summary("overview", "sample-admin", `from=${manilaToday()}&to=${manilaToday()}`);
+    const seller = await summary("overview", "sample-ost", `from=${manilaToday()}&to=${manilaToday()}`);
     expect(seller.contracts.total).toBeLessThanOrEqual(admin.contracts.total);
     expect(seller.sales.all.snapshot.overall).toBeLessThanOrEqual(admin.sales.all.snapshot.overall);
     expect(seller.sales.isManager).toBe(false);
-    expect((await get(routes.summaries.GET, "dev-admin", "/api/v1/summaries/nope?from=2026-01-01&to=2026-01-02", { kind: "nope" })).status).toBe(404);
-    expect((await get(routes.summaries.GET, "dev-admin", "/api/v1/summaries/sales?from=2026-02-01&to=2026-01-02", { kind: "sales" })).status).toBe(422);
+    expect((await get(routes.summaries.GET, "sample-admin", "/api/v1/summaries/nope?from=2026-01-01&to=2026-01-02", { kind: "nope" })).status).toBe(404);
+    expect((await get(routes.summaries.GET, "sample-admin", "/api/v1/summaries/sales?from=2026-02-01&to=2026-01-02", { kind: "sales" })).status).toBe(422);
   }, 60_000);
 });

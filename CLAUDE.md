@@ -7,6 +7,7 @@ Claude Code entry point. `AGENTS.md` (imported above) is mandatory governance an
 ## Project
 - Repository `https://github.com/orlando-afhomes/afhomes-platform`; `develop` is the integration branch. Working branches: `orlando/develop` (owner) and `claud/develop` (collaborator); both merge into `develop` through Pull Requests. Branch rules: `AGENTS.md` Collaborator Git rules.
 - Use local Firebase emulators for development and routine release testing. The launch target is one Firebase production deployment and database. Use the [full-stack roadmap](docs/implementation/02-full-stack/README.md) for restricted hosted checks and approved pilot retirement.
+- For local sample logins and cleanup, follow the sample data rule in `AGENTS.md` section 4 and the [localhost setup guide](docs/development/local-setup.md).
 - Follow the authorization rules in `AGENTS.md`. The owner permits opening Firebase Console in their Google Chrome session. Perform a commit, push, production rollout, or Firebase setup change only when the owner directly commands that action; the one standing exception is the collaborator's limited Git permission on `claud/develop` in `AGENTS.md`.
 - Progress: run `/load` to restore the latest session snapshot (`workflow/save-session.md`), then check the code. Neither overrides governing documents.
 - Start every reply with my nickname. My nickname is Dos.

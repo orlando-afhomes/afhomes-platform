@@ -3,12 +3,14 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { configureEmulatorEnv, emulatorsUp, sessionCookieFor } from "@/server/testing/emulator";
 
+import { testCustomers } from "@/server/testing/sample-customers";
+
 configureEmulatorEnv();
 const up = await emulatorsUp();
-const { SEED_ACCOUNTS } = await import("@/data/seed/dev-credentials");
-const account = (identityId: string) => SEED_ACCOUNTS.find((row) => row.identityId === identityId)!;
+const { account } = await import("@/server/testing/sample-accounts");
 
 describe.skipIf(!up)("catalog and contract completion (emulators)", () => {
+  const buyers = testCustomers();
   let contracts: typeof import("@/server/services/contracts");
   let sales: typeof import("@/server/services/sales");
   let catalogAdmin: typeof import("@/server/services/catalog-admin");
@@ -41,10 +43,10 @@ describe.skipIf(!up)("catalog and contract completion (emulators)", () => {
     auth = await import("@/server/auth/actor");
     const session = await import("@/app/api/v1/session/route");
     const cookie = async (identityId: string) => (await auth.resolveActorFromSessionCookie(await sessionCookieFor(session.POST, account(identityId).email, account(identityId).password)))!;
-    superAdmin = await cookie("dev-super-admin");
-    admin = await cookie("dev-admin");
-    clerk = await cookie("dev-clerk");
-    finance = await cookie("dev-finance");
+    superAdmin = await cookie("sample-super-orlando");
+    admin = await cookie("sample-admin");
+    clerk = await cookie("sample-clerk");
+    finance = await cookie("sample-finance");
   }, 60_000);
 
   afterAll(async () => {
@@ -53,6 +55,7 @@ describe.skipIf(!up)("catalog and contract completion (emulators)", () => {
     if (createdProduct) await db.dbWrite(`mutation($c: String!) { product_deleteMany(where: { code: { eq: $c } }) }`, { c: productCode }).catch(() => undefined);
     if (createdSchemeKey) await db.dbWrite(`mutation($k: String!) { paymentScheme_deleteMany(where: { key: { eq: $k } }) }`, { k: createdSchemeKey }).catch(() => undefined);
     if (levelId) await db.dbWrite(`mutation($k: String!) { tierLevel_deleteMany(where: { key: { eq: $k } }) }`, { k: levelId }).catch(() => undefined);
+    await buyers.remove();
   });
 
   it("creates and versions an admin-managed card level and product, then approves it", async () => {
@@ -92,14 +95,10 @@ describe.skipIf(!up)("catalog and contract completion (emulators)", () => {
   }, 60_000);
 
   it("runs a Non-Standard contract through both approvals and records the VIP Number blocker", async () => {
-    const [products, schemes, customerRows, contractRows] = await Promise.all([
+    const [products, schemes] = await Promise.all([
       catalog.loadProducts(), catalog.loadPaymentSchemes(),
-      db.dbRead<{ customers: Array<{ id: string; ownerMember: { id: string } | null }> }>(`query { customers(where: { status: { eq: "approved" } }, limit: 100) { id ownerMember { id } } }`),
-      db.dbRead<{ contracts: Array<{ customer: { id: string } | null }> }>(`query { contracts(limit: 1000) { customer { id } } }`),
     ]);
-    const used = new Set(contractRows.contracts.map((row) => row.customer?.id));
-    const customer = customerRows.customers.find((row) => !used.has(row.id))!;
-    expect(customer?.ownerMember?.id).toBeTruthy();
+    const customer = await buyers.create();
     const product = products.find((item) => item.code === productCode) ?? products.find((item) => item.code === "S1") ?? products[0];
     const scheme = schemes.find((item) => item.availability === "available" && item.applicableTiers.includes(product.code));
     expect(scheme).toBeTruthy();
@@ -150,21 +149,11 @@ describe.skipIf(!up)("catalog and contract completion (emulators)", () => {
   }, 60_000);
 
   it("cancels a draft directly and corrects the sale referrer", async () => {
-    const [products, schemes, customerRows, contractRows, members] = await Promise.all([
+    const [products, schemes, members] = await Promise.all([
       catalog.loadProducts(), catalog.loadPaymentSchemes(),
-      db.dbRead<{ customers: Array<{ id: string; ownerMember: { id: string } | null }> }>(`query { customers(where: { status: { eq: "approved" } }, limit: 100) { id ownerMember { id } } }`),
-      db.dbRead<{ contracts: Array<{ customer: { id: string } | null }> }>(`query { contracts(limit: 1000) { customer { id } } }`),
       import("@/server/auth/authorize").then((module) => module.loadScopeMembers()),
     ]);
-    const used = new Set(contractRows.contracts.map((row) => row.customer?.id));
-    let customer = customerRows.customers.find((row) => !used.has(row.id));
-    if (!customer) {
-      // The shared test database may have used every seeded customer; make one so the suite never depends on seed leftovers.
-      const id = crypto.randomUUID();
-      await db.dbWrite(`mutation($d: Customer_Data!) { customer_insert(data: $d) }`, { d: { id, displayName: `Contract Race Customer ${id}`, status: "approved" } });
-      customer = { id, ownerMember: null };
-    }
-    expect(customer.id).toBeTruthy();
+    const customer = await buyers.create();
     const product = products.find((item) => item.code === "B1") ?? products[0];
     const scheme = schemes.find((item) => item.availability === "available" && item.applicableTiers.includes(product.code))!;
     const draft = await contracts.prepareContract(clerk, { customerId: customer.id, schemeId: scheme.id, productCode: product.code, customerAccepted: true, sellerMemberId: customer.ownerMember?.id });

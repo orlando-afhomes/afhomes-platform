@@ -6,8 +6,7 @@ import { manilaToday } from "@/shared/lib/dates";
 
 configureEmulatorEnv();
 const up = await emulatorsUp();
-const { SEED_ACCOUNTS } = await import("@/data/seed/dev-credentials");
-const account = (identityId: string) => SEED_ACCOUNTS.find((row) => row.identityId === identityId)!;
+const { account } = await import("@/server/testing/sample-accounts");
 // QA1204-002: the first SM in ID order can sit under an ended (inactive) SSM, which the eligibility guard rejects.
 const activeParentSm = <T extends { id: string; designation: string; status: string; parentId?: string | null }>(members: T[]): T =>
   members.find((member) => member.designation === "SM" && member.status === "active" && members.some((parent) => parent.id === member.parentId && parent.status === "active"))!;
@@ -50,12 +49,12 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
     auth = await import("@/server/auth/actor");
     const session = await import("@/app/api/v1/session/route");
     const cookie = async (identityId: string) => (await auth.resolveActorFromSessionCookie(await sessionCookieFor(session.POST, account(identityId).email, account(identityId).password)))!;
-    superAdmin = await cookie("dev-super-admin");
-    admin = await cookie("dev-admin");
-    clerk = await cookie("dev-clerk");
-    hr = await cookie("dev-hr");
-    ost = await cookie("dev-ost-a1");
-    svd = await cookie("dev-svd-a");
+    superAdmin = await cookie("sample-super-orlando");
+    admin = await cookie("sample-admin");
+    clerk = await cookie("sample-clerk");
+    hr = await cookie("sample-hr");
+    ost = await cookie("sample-ost");
+    svd = await cookie("sample-svd");
   }, 60_000);
 
   afterAll(async () => {
@@ -105,7 +104,7 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
 
   it("scopes the network: office sees all, IST sees the downline, OST sees itself", async () => {
     const office = await network.listMembers(admin);
-    expect(office.length).toBeGreaterThanOrEqual(15);
+    expect(office.map((member) => member.designation)).toEqual(expect.arrayContaining(["SVD", "SSM", "SM", "OST"]));
     const seller = await network.listMembers(ost);
     expect(seller.length).toBe(1);
     expect(seller[0].id).toBe(ost.identity.memberId);

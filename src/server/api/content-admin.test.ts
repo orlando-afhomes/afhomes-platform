@@ -5,8 +5,7 @@ import { call, configureEmulatorEnv, emulatorsUp, sessionCookieFor } from "@/ser
 
 configureEmulatorEnv();
 const up = await emulatorsUp();
-const { SEED_ACCOUNTS } = await import("@/data/seed/dev-credentials");
-const account = (identityId: string) => SEED_ACCOUNTS.find((row) => row.identityId === identityId)!;
+const { account } = await import("@/server/testing/sample-accounts");
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -37,8 +36,8 @@ describe.skipIf(!up)("settings content writes (emulators)", () => {
       experiencePublish: await import("@/app/api/v1/experiences/[id]/publish/route"),
       publicExperiences: await import("@/app/api/v1/public/experiences/route"),
     };
-    adminCookie = await sessionCookieFor(session.POST, account("dev-admin").email, account("dev-admin").password);
-    ostCookie = await sessionCookieFor(session.POST, account("dev-ost-a1").email, account("dev-ost-a1").password);
+    adminCookie = await sessionCookieFor(session.POST, account("sample-admin").email, account("sample-admin").password);
+    ostCookie = await sessionCookieFor(session.POST, account("sample-ost").email, account("sample-ost").password);
   }, 60_000);
 
   afterAll(async () => {

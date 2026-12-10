@@ -138,6 +138,8 @@ Local development on the working branch uses the emulator database through `/api
 
 Backend (built locally; hosted environments when authorized): thin Route Handlers, centralized domain services, typed contracts, Zod validation, centralized authorization with record-level filtering, and server-only SQL Connect repositories using the Firebase Admin SDK. Use safe structured errors, duplicate-request protection, concurrency control, and audit logging for sensitive operations. Frontend navigation restrictions never substitute for server authorization. Critical multi-record operations and their audit events use a verified database transaction. Rehearse approved imports before production. Never run unauthorized database resets or migrations or auto-migrate records from the previous Supabase system. Synthetic mock data is not production data.
 
+Sample records use the email domain `@sample.afhomes.test` (see `src/data/seed/sample-marker.ts`). When the owner or collaborator says “delete sample data”, run `npm run db:sample:clear` as a dry run, show the result, then run it with `--apply` once they confirm. Never delete the two Super Administrator accounts or any non-sample data. Never run it against a non-local target.
+
 ---
 
 ## 5. Critical Business Invariants

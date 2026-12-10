@@ -112,7 +112,7 @@ const LEGACY_CUSTOMERS: ReadonlyArray<{ id: string; firstName: string; middleNam
 const BIRTH_DATES = ["1978-04-12", "1985-09-03", "1990-01-27", "1972-11-18", "1983-06-30", "1969-02-14", "1988-08-08", "1994-12-05", "1980-03-21", "1976-07-16", "1991-10-09", "1986-05-25"];
 const CIVIL = ["Married", "Single", "Married", "Widowed", "Married", "Separated"];
 
-function fullCustomer(input: {
+export function fullCustomer(input: {
   id: string; person: PersonName; index: number; branchId: string; owner: string; status: CustomerStatus; tier?: VipTierCode; schemeId?: string;
   channel?: AcquisitionChannel; createdAt: string; recommender?: string; occupation?: string; reviewReason?: string; draftOnly?: boolean;
   dateOfBirth?: string; civilStatus?: string; clock: SeedClock;
@@ -699,6 +699,15 @@ function buildResortSpends(clock: SeedClock, memberships: readonly Membership[])
     }
   });
   return spends;
+}
+
+/** Build just the paid Gold deal needed by the small emulator seed. */
+export function buildSampleGoldDeal(clock: SeedClock, members: readonly OrgMember[], products: readonly VipProduct[], schemes: readonly PaymentScheme[], customer: Customer, seller: string) {
+  const ctx: Ctx = { clock, members, products, schemes, customers: [customer], payments: [], vipSequence: new Map() };
+  return buildDeal(ctx, {
+    contractId: "ctr-sample-1", saleId: "sale-sample-1", customerId: customer.id, tier: "G1", schemeId: "scheme-spot-cash",
+    seller, reservationDaysAgo: 165, stage: "finalized", plan: { paid: 2 }, membership: "active", claimAfterDays: 9, method: "Cheque",
+  }, { value: 0 });
 }
 
 export function buildBusiness(clock: SeedClock, members: readonly OrgMember[], products: readonly VipProduct[], schemes: readonly PaymentScheme[]): BusinessSeed {

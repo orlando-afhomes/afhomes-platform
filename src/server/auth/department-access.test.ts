@@ -5,8 +5,7 @@ import { call, configureEmulatorEnv, emulatorsUp, sessionCookieFor } from "@/ser
 
 configureEmulatorEnv();
 const up = await emulatorsUp();
-const { SEED_ACCOUNTS } = await import("@/data/seed/dev-credentials");
-const account = (identityId: string) => SEED_ACCOUNTS.find((row) => row.identityId === identityId)!;
+const { account } = await import("@/server/testing/sample-accounts");
 
 type SessionBody = { modules: string[]; operations: string[] };
 type Key = { id: string };
@@ -26,8 +25,8 @@ describe.skipIf(!up)("department-role access (emulators)", () => {
   beforeAll(async () => {
     session = await import("@/app/api/v1/session/route");
     db = await import("@/server/db");
-    cookie = await sessionCookieFor(session.POST, account("dev-hr").email, account("dev-hr").password);
-    const user = await db.dbRead<{ userAccounts: Array<{ id: string }> }>(`query { userAccounts(where: { email: { eq: "carmela.rivera@afhomes.com.ph" } }) { id } }`);
+    cookie = await sessionCookieFor(session.POST, account("sample-hr").email, account("sample-hr").password);
+    const user = await db.dbRead<{ userAccounts: Array<{ id: string }> }>(`query { userAccounts(where: { email: { eq: "${account("sample-hr").email}" } }) { id } }`);
     userId = user.userAccounts[0].id;
     // The HR baseline has no Customers module.
     expect((await modules()).modules).not.toContain("customers");

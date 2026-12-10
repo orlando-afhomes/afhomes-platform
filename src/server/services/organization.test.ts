@@ -6,8 +6,7 @@ import { configureEmulatorEnv, emulatorsUp, sessionCookieFor, storageEmulatorUp 
 configureEmulatorEnv();
 const up = await emulatorsUp();
 const storageUp = await storageEmulatorUp();
-const { SEED_ACCOUNTS } = await import("@/data/seed/dev-credentials");
-const account = (identityId: string) => SEED_ACCOUNTS.find((row) => row.identityId === identityId)!;
+const { account } = await import("@/server/testing/sample-accounts");
 
 describe.skipIf(!up)("organization services (emulators)", () => {
   let org: typeof import("@/server/services/organization");
@@ -29,9 +28,9 @@ describe.skipIf(!up)("organization services (emulators)", () => {
     db = await import("@/server/db");
     auth = await import("@/server/auth/actor");
     sessionRoute = await import("@/app/api/v1/session/route");
-    const superCookie = await sessionCookieFor(sessionRoute.POST, account("dev-super-admin").email, account("dev-super-admin").password);
-    const adminCookie = await sessionCookieFor(sessionRoute.POST, account("dev-admin").email, account("dev-admin").password);
-    const hrCookie = await sessionCookieFor(sessionRoute.POST, account("dev-hr").email, account("dev-hr").password);
+    const superCookie = await sessionCookieFor(sessionRoute.POST, account("sample-super-orlando").email, account("sample-super-orlando").password);
+    const adminCookie = await sessionCookieFor(sessionRoute.POST, account("sample-admin").email, account("sample-admin").password);
+    const hrCookie = await sessionCookieFor(sessionRoute.POST, account("sample-hr").email, account("sample-hr").password);
     superAdmin = (await auth.resolveActorFromSessionCookie(superCookie))!;
     admin = (await auth.resolveActorFromSessionCookie(adminCookie))!;
     hr = (await auth.resolveActorFromSessionCookie(hrCookie))!;
@@ -106,7 +105,7 @@ describe.skipIf(!up)("organization services (emulators)", () => {
       const lookalike = await org.createStaff(superAdmin, { ...base, displayName: "Lookalike Employee", email: `F1xEmail_${suffix}@afhomes.local` });
       await db.dbWrite("mutation($id: UUID!) { staffMember_delete(id: $id) }", { id: lookalike.id });
       // An account email in another case is a duplicate too.
-      await expect(org.createStaff(superAdmin, { ...base, displayName: "Duplicate Account", email: account("dev-admin").email.toUpperCase() })).rejects.toMatchObject({ status: 409 });
+      await expect(org.createStaff(superAdmin, { ...base, displayName: "Duplicate Account", email: account("sample-admin").email.toUpperCase() })).rejects.toMatchObject({ status: 409 });
     } finally {
       await db.dbWrite("mutation($id: UUID!) { staffMember_delete(id: $id) }", { id: first.id }).catch(() => undefined);
     }
@@ -188,7 +187,7 @@ describe.skipIf(!up)("organization services (emulators)", () => {
     // Authority is checked before the target lookup, so a nonexistent id cannot be probed for existence.
     await expect(org.requestPasswordReset(hr, "00000000000000000000000000000000")).rejects.toMatchObject({ status: 403 });
     const own = await org.requestPasswordReset(hr, hr.userId);
-    expect(own.email).toBe(account("dev-hr").email);
+    expect(own.email).toBe(account("sample-hr").email);
   });
 
   it("keeps the protected Super Administrator account out of an Administrator's reach", async () => {
@@ -207,15 +206,27 @@ describe.skipIf(!up)("organization services (emulators)", () => {
 
   it("protects the last active Super Administrator from deactivation", async () => {
     const accounts = await org.listAccounts(superAdmin);
-    const last = accounts.filter((item) => item.roleIds.includes("super_admin") && item.status === "active");
-    expect(last).toHaveLength(1);
-    await expect(org.updateAccountStatus(superAdmin, last[0].id, "deactivated")).rejects.toMatchObject({ status: 409 });
+    const primary = accounts.find((item) => item.email === account("sample-super-orlando").email)!;
+    const secondary = accounts.find((item) => item.email === account("sample-super-claud").email)!;
+    expect(primary.roleIds).toContain("super_admin");
+    expect(secondary.roleIds).toContain("super_admin");
+    expect(secondary.status).toBe("active");
+    const setSecondary = (status: string) => db.dbWrite(
+      `mutation($id: UUID!, $status: String!) { userAccount_update(id: $id, data: { status: $status }) }`, { id: secondary.id, status });
+    try {
+      await setSecondary("deactivated");
+      const active = (await org.listAccounts(superAdmin)).filter((item) => item.roleIds.includes("super_admin") && item.status === "active");
+      expect(active.map(({ id }) => id)).toEqual([primary.id]);
+      await expect(org.updateAccountStatus(superAdmin, primary.id, "deactivated")).rejects.toMatchObject({ status: 409 });
+    } finally {
+      await setSecondary("active");
+    }
   });
 
   it("requests a password reset without storing or auditing credential material", async () => {
     const hrId = hr.userId;
     const result = await org.requestPasswordReset(admin, hrId);
-    expect(result.email).toBe(account("dev-hr").email);
+    expect(result.email).toBe(account("sample-hr").email);
     const audits = await db.dbRead<{ auditEvents: Array<{ details: Record<string, unknown> | null }> }>(
       `query($id: String!) { auditEvents(where: { action: { eq: "ACCOUNT_PASSWORD_RESET" }, entityId: { eq: $id } }) { details } }`,
       { id: hrId },

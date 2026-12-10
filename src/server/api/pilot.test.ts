@@ -1,14 +1,13 @@
 // @vitest-environment node
 // Customer â†’ contract â†’ sale â†’ receipt approval â†’ collections, through the real Route Handlers.
-// Runs against the LOCAL emulators (npm run emulators, then npm run db:seed:fixtures). Skipped when they are not running.
+// Runs against the disposable emulators (npm run emulators:test, then npm run db:seed:test). Skipped when they are not running.
 import { randomUUID } from "node:crypto";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { call, configureEmulatorEnv, emulatorsUp, sessionCookieFor } from "@/server/testing/emulator";
 
 configureEmulatorEnv();
 const up = await emulatorsUp();
-const { SEED_ACCOUNTS } = await import("@/data/seed/dev-credentials");
-const account = (identityId: string) => SEED_ACCOUNTS.find((row) => row.identityId === identityId)!;
+const { account, addTestAccount } = await import("@/server/testing/sample-accounts");
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -19,7 +18,10 @@ describe.skipIf(!up)("pilot API: customer, contract, receipt approval, collectio
   const cookies: Record<string, string> = {};
   const TODAY = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
 
+  let removeOutsider: (() => Promise<void>) | undefined;
+  afterAll(async () => { await removeOutsider?.(); });
   beforeAll(async () => {
+    removeOutsider = await addTestAccount("outsider");
     const session = await import("@/app/api/v1/session/route");
     routes = {
       customers: await import("@/app/api/v1/customers/route"),
@@ -35,7 +37,7 @@ describe.skipIf(!up)("pilot API: customer, contract, receipt approval, collectio
     };
     db = await import("@/server/db");
     common = await import("@/server/services/common");
-    for (const identity of ["dev-admin", "dev-finance", "dev-ost-a1", "dev-ost-b1"]) {
+    for (const identity of ["sample-admin", "sample-finance", "sample-ost", "test-outsider"]) {
       cookies[identity] = await sessionCookieFor(session.POST, account(identity).email, account(identity).password);
     }
   }, 60_000);
@@ -49,27 +51,27 @@ describe.skipIf(!up)("pilot API: customer, contract, receipt approval, collectio
 
   /** Draft by a seller, submitted and approved by the office, contract prepared, submitted, finalized, and its sale approved. */
   async function approvedSale() {
-    const draft = await call(routes.customers.POST, { path: "/api/v1/customers", method: "POST", ...as("dev-ost-a1"), body: { displayName: "Pilot Buyer", firstName: "Pilot", lastName: "Buyer" } });
+    const draft = await call(routes.customers.POST, { path: "/api/v1/customers", method: "POST", ...as("sample-ost"), body: { displayName: "Pilot Buyer", firstName: "Pilot", lastName: "Buyer" } });
     expect(draft.status).toBe(201);
     const customerId = draft.body.customer.id as string;
-    const submitted = await call(routes.customerSubmit.POST, { path: `/api/v1/customers/${customerId}/submit`, method: "POST", params: { id: customerId }, ...as("dev-admin"), body: fullCustomer() });
+    const submitted = await call(routes.customerSubmit.POST, { path: `/api/v1/customers/${customerId}/submit`, method: "POST", params: { id: customerId }, ...as("sample-admin"), body: fullCustomer() });
     expect(submitted.status, JSON.stringify(submitted.body)).toBe(200);
-    expect((await call(routes.customerApprove.POST, { path: "x", method: "POST", params: { id: customerId }, ...as("dev-admin") })).status).toBe(200);
-    const prepared = await call(routes.contracts.POST, { path: "/api/v1/contracts", method: "POST", ...as("dev-admin"), body: { customerId, schemeId: "scheme-spot-cash", customerAccepted: true } });
+    expect((await call(routes.customerApprove.POST, { path: "x", method: "POST", params: { id: customerId }, ...as("sample-admin") })).status).toBe(200);
+    const prepared = await call(routes.contracts.POST, { path: "/api/v1/contracts", method: "POST", ...as("sample-admin"), body: { customerId, schemeId: "scheme-spot-cash", customerAccepted: true } });
     expect(prepared.status, JSON.stringify(prepared.body)).toBe(201);
     const contractId = prepared.body.contract.id as string;
-    const contractSubmit = await call(routes.contractSubmit.POST, { path: "x", method: "POST", params: { id: contractId }, ...as("dev-admin") });
+    const contractSubmit = await call(routes.contractSubmit.POST, { path: "x", method: "POST", params: { id: contractId }, ...as("sample-admin") });
     expect(contractSubmit.status, JSON.stringify(contractSubmit.body)).toBe(200);
     const saleId = contractSubmit.body.sale.id as string;
-    expect((await call(routes.contractFinalize.POST, { path: "x", method: "POST", params: { id: contractId }, ...as("dev-admin") })).status).toBe(200);
-    expect((await call(routes.saleApprove.POST, { path: "x", method: "POST", params: { id: saleId }, ...as("dev-admin") })).status).toBe(200);
+    expect((await call(routes.contractFinalize.POST, { path: "x", method: "POST", params: { id: contractId }, ...as("sample-admin") })).status).toBe(200);
+    expect((await call(routes.saleApprove.POST, { path: "x", method: "POST", params: { id: saleId }, ...as("sample-admin") })).status).toBe(200);
     return { customerId, contractId, saleId, priceCentavos: prepared.body.contract.priceCentavos as number, customerNumber: submitted.body.customer.customerNumber as string };
   }
 
   const submitReceipt = (contractId: string, amountCentavos: number, extra: Json = {}) =>
-    call(routes.payments.POST, { path: "/api/v1/payments", method: "POST", ...as("dev-admin"), body: { contractId, purpose: "reservation", amountCentavos, method: "Cash", paidDate: TODAY, ...extra } });
-  const verify = (paymentId: string, init: Json = {}) => call(routes.paymentVerify.POST, { path: "x", method: "POST", params: { id: paymentId }, ...as("dev-finance"), ...init });
-  const report = (identity = "dev-finance") => call(routes.report.GET, { path: `/api/v1/reports/collections?from=${TODAY}&to=${TODAY}`, ...as(identity) });
+    call(routes.payments.POST, { path: "/api/v1/payments", method: "POST", ...as("sample-admin"), body: { contractId, purpose: "reservation", amountCentavos, method: "Cash", paidDate: TODAY, ...extra } });
+  const verify = (paymentId: string, init: Json = {}) => call(routes.paymentVerify.POST, { path: "x", method: "POST", params: { id: paymentId }, ...as("sample-finance"), ...init });
+  const report = (identity = "sample-finance") => call(routes.report.GET, { path: `/api/v1/reports/collections?from=${TODAY}&to=${TODAY}`, ...as(identity) });
   const saleState = async (saleId: string) => {
     const result = await db.dbRead<{ sale: { status: string; confirmedDate: string | null }; saleAdjustments: Array<{ kind: string }> }>(
       `query($s: UUID!) { sale(id: $s) { status confirmedDate } saleAdjustments(where: { sale: { id: { eq: $s } } }) { kind } }`, { s: saleId });
@@ -138,7 +140,7 @@ describe.skipIf(!up)("pilot API: customer, contract, receipt approval, collectio
     const receipt = (await submitReceipt(contractId, 500_000)).body.payment as Json;
     const before = await db.dbRead<{ contract: { collectionVersion: number }; payment: { status: string } }>(
       `query($c: UUID!, $p: UUID!) { contract(id: $c) { collectionVersion } payment(id: $p) { status } }`, { c: contractId, p: receipt.id });
-    const actor = { userId: (await db.dbRead<{ userAccounts: Array<{ id: string }> }>(`query { userAccounts(where: { email: { eq: "rosalinda.tan@afhomes.com.ph" } }) { id } }`)).userAccounts[0].id } as never;
+    const actor = { userId: (await db.dbRead<{ userAccounts: Array<{ id: string }> }>(`query { userAccounts(where: { email: { eq: "${account("sample-finance").email}" } }) { id } }`)).userAccounts[0].id } as never;
     await expect(common.transact(actor, {
       variableDefinitions: "$c: UUID!, $p: UUID!",
       fields: `bump: contract_updateMany(where: { id: { eq: $c } }, data: { collectionVersion_update: { inc: 1 } })
@@ -185,8 +187,8 @@ query @redact { x: contract(id: $c) @check(expr: "response.bump == 99", message:
     expect((await submitReceipt(contractId, 0)).status).toBe(422);
     expect((await submitReceipt(contractId, 100_000, { surprise: true })).status).toBe(422);
     expect((await submitReceipt(contractId, 99_000_000)).status).toBe(409); // above the contract price
-    expect((await call(routes.paymentVerify.POST, { path: "x", method: "POST", params: { id: "not-an-id" }, ...as("dev-finance") })).status).toBe(404);
-    const nonStandard = await call(routes.contracts.POST, { path: "x", method: "POST", ...as("dev-admin"), body: { customerId: "ab".repeat(16), schemeId: "scheme-spot-cash", classification: "N", customerAccepted: true } });
+    expect((await call(routes.paymentVerify.POST, { path: "x", method: "POST", params: { id: "not-an-id" }, ...as("sample-finance") })).status).toBe(404);
+    const nonStandard = await call(routes.contracts.POST, { path: "x", method: "POST", ...as("sample-admin"), body: { customerId: "ab".repeat(16), schemeId: "scheme-spot-cash", classification: "N", customerAccepted: true } });
     expect([404, 422]).toContain(nonStandard.status);
     const body = JSON.stringify(dup.body);
     expect(body).not.toMatch(/SQL|violates|constraint|stack/i);
@@ -196,15 +198,15 @@ query @redact { x: contract(id: $c) @check(expr: "response.bump == 99", message:
     const { contractId } = await approvedSale();
     const key = randomUUID();
     const body = { contractId, purpose: "reservation", amountCentavos: 100_000, method: "Cash", paidDate: TODAY };
-    const first = await call(routes.payments.POST, { path: "x", method: "POST", ...as("dev-admin"), key, body });
+    const first = await call(routes.payments.POST, { path: "x", method: "POST", ...as("sample-admin"), key, body });
     expect(first.status).toBe(201);
-    const reused = await call(routes.payments.POST, { path: "x", method: "POST", ...as("dev-admin"), key, body: { contractId, purpose: "reservation", amountCentavos: 200_000, method: "Cash", paidDate: TODAY } });
+    const reused = await call(routes.payments.POST, { path: "x", method: "POST", ...as("sample-admin"), key, body: { contractId, purpose: "reservation", amountCentavos: 200_000, method: "Cash", paidDate: TODAY } });
     expect(reused.status).toBe(409);
     expect(reused.body.error.code).toBe("idempotency_key_reused");
-    const missing = await call(routes.payments.POST, { path: "x", method: "POST", ...as("dev-admin"), key: null, body: { contractId, purpose: "reservation", amountCentavos: 100_000, method: "Cash", paidDate: TODAY } });
+    const missing = await call(routes.payments.POST, { path: "x", method: "POST", ...as("sample-admin"), key: null, body: { contractId, purpose: "reservation", amountCentavos: 100_000, method: "Cash", paidDate: TODAY } });
     expect(missing.status).toBe(400);
     expect(missing.body.error.code).toBe("idempotency_key_required");
-    const sameKeySameBody = await call(routes.payments.POST, { path: "x", method: "POST", ...as("dev-admin"), key, body });
+    const sameKeySameBody = await call(routes.payments.POST, { path: "x", method: "POST", ...as("sample-admin"), key, body });
     expect(sameKeySameBody.headers.get("Idempotent-Replay")).toBe("true");
     expect(sameKeySameBody.body.payment.id).toBe(first.body.payment.id);
   }, 120_000);
@@ -213,13 +215,13 @@ query @redact { x: contract(id: $c) @check(expr: "response.bump == 99", message:
     const { customerId, contractId, saleId } = await approvedSale();
     const receipt = (await submitReceipt(contractId, 100_000)).body.payment as Json;
     // A seller cannot approve money, sales, customers or read collections.
-    expect((await verify(receipt.id, as("dev-ost-a1"))).status).toBe(403);
-    expect((await call(routes.saleApprove.POST, { path: "x", method: "POST", params: { id: saleId }, ...as("dev-ost-a1") })).status).toBe(403);
-    expect((await call(routes.customerApprove.POST, { path: "x", method: "POST", params: { id: customerId }, ...as("dev-ost-a1") })).status).toBe(403);
-    expect((await report("dev-ost-a1")).status).toBe(403);
+    expect((await verify(receipt.id, as("sample-ost"))).status).toBe(403);
+    expect((await call(routes.saleApprove.POST, { path: "x", method: "POST", params: { id: saleId }, ...as("sample-ost") })).status).toBe(403);
+    expect((await call(routes.customerApprove.POST, { path: "x", method: "POST", params: { id: customerId }, ...as("sample-ost") })).status).toBe(403);
+    expect((await report("sample-ost")).status).toBe(403);
     // A seller from another branch cannot see this customer's contract or receipts.
-    expect((await call(routes.contracts.POST, { path: "x", method: "POST", ...as("dev-ost-b1"), body: { customerId, schemeId: "scheme-spot-cash", customerAccepted: true } })).status).toBe(403);
-    expect((await call(routes.payments.POST, { path: "x", method: "POST", ...as("dev-ost-b1"), body: { contractId, purpose: "reservation", amountCentavos: 100_000, method: "Cash", paidDate: TODAY } })).status).toBe(403);
+    expect((await call(routes.contracts.POST, { path: "x", method: "POST", ...as("test-outsider"), body: { customerId, schemeId: "scheme-spot-cash", customerAccepted: true } })).status).toBe(403);
+    expect((await call(routes.payments.POST, { path: "x", method: "POST", ...as("test-outsider"), body: { contractId, purpose: "reservation", amountCentavos: 100_000, method: "Cash", paidDate: TODAY } })).status).toBe(403);
     // No session and a foreign origin.
     expect((await call(routes.paymentVerify.POST, { path: "x", method: "POST", params: { id: receipt.id } })).status).toBe(401);
     expect((await verify(receipt.id, { origin: "https://evil.example" })).status).toBe(403);
@@ -239,8 +241,8 @@ query @redact { x: contract(id: $c) @check(expr: "response.bump == 99", message:
       } while (after);
       return found;
     };
-    expect(await ids("dev-admin")).toContain(customerId);
-    expect(await ids("dev-ost-a1")).toContain(customerId);
-    expect(await ids("dev-ost-b1")).not.toContain(customerId);
+    expect(await ids("sample-admin")).toContain(customerId);
+    expect(await ids("sample-ost")).toContain(customerId);
+    expect(await ids("test-outsider")).not.toContain(customerId);
   }, 120_000);
 });

@@ -4,12 +4,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { configureEmulatorEnv, emulatorsUp, sessionCookieFor } from "@/server/testing/emulator";
 import { manilaToday } from "@/shared/lib/dates";
 
+import { testCustomers } from "@/server/testing/sample-customers";
+
 configureEmulatorEnv();
 const up = await emulatorsUp();
-const { SEED_ACCOUNTS } = await import("@/data/seed/dev-credentials");
-const account = (identityId: string) => SEED_ACCOUNTS.find((row) => row.identityId === identityId)!;
+const { account } = await import("@/server/testing/sample-accounts");
 
 describe.skipIf(!up)("finance receipt decisions and closed months (emulators)", () => {
+  const buyers = testCustomers();
   let payments: typeof import("@/server/services/payments");
   let contracts: typeof import("@/server/services/contracts");
   let sales: typeof import("@/server/services/sales");
@@ -40,19 +42,15 @@ describe.skipIf(!up)("finance receipt decisions and closed months (emulators)", 
     auth = await import("@/server/auth/actor");
     const session = await import("@/app/api/v1/session/route");
     const cookie = async (identityId: string) => (await auth.resolveActorFromSessionCookie(await sessionCookieFor(session.POST, account(identityId).email, account(identityId).password)))!;
-    admin = await cookie("dev-admin");
-    clerk = await cookie("dev-clerk");
-    finance = await cookie("dev-finance");
+    admin = await cookie("sample-admin");
+    clerk = await cookie("sample-clerk");
+    finance = await cookie("sample-finance");
     // Keep the suite rerunnable: a previous run may have closed the test month.
 
-    const [products, schemes, customerRows, contractRows] = await Promise.all([
+    const [products, schemes] = await Promise.all([
       catalog.loadProducts(), catalog.loadPaymentSchemes(),
-      db.dbRead<{ customers: Array<{ id: string; ownerMember: { id: string } | null }> }>(`query { customers(where: { status: { eq: "approved" } }, limit: 100) { id ownerMember { id } } }`),
-      db.dbRead<{ contracts: Array<{ customer: { id: string } | null }> }>(`query { contracts(limit: 1000) { customer { id } } }`),
     ]);
-    const used = new Set(contractRows.contracts.map((row) => row.customer?.id));
-    const customer = customerRows.customers.find((row) => !used.has(row.id))!;
-    const product = products.find((item) => item.code === "B1") ?? products[0];
+    const customer = await buyers.create();    const product = products.find((item) => item.code === "B1") ?? products[0];
     const scheme = schemes.find((item) => item.id === "scheme-installment-4m")
       ?? schemes.find((item) => item.category !== "cash" && item.availability === "available" && item.applicableTiers.includes(product.code))!;
     const contract = await contracts.prepareContract(clerk, { customerId: customer.id, schemeId: scheme.id, productCode: product.code, customerAccepted: true, sellerMemberId: customer.ownerMember?.id });
@@ -78,6 +76,7 @@ describe.skipIf(!up)("finance receipt decisions and closed months (emulators)", 
     }
     if (closedMonthCreated) await db.dbWrite(`mutation { closedMonth_deleteMany(where: { month: { eq: "2026-08" } }) }`).catch(() => undefined);
     if (closedMonthCreated) await db.dbWrite(`mutation { monthLock_deleteMany(where: { month: { eq: "2026-08" } }) }`).catch(() => undefined);
+    await buyers.remove();
   });
 
   it("returns, resubmits, rejects and verifies a receipt", async () => {

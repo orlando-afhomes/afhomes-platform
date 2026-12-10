@@ -16,8 +16,7 @@ const ORIGIN = "http://localhost:3000";
 const emulatorsUp = await testEmulatorsUp();
 
 // Sample sign-in password comes from the seed's own account list, never typed here.
-const { SEED_ACCOUNTS } = await import("@/data/seed/dev-credentials");
-const account = (identityId: string) => SEED_ACCOUNTS.find((row) => row.identityId === identityId)!;
+const { account, addTestAccount } = await import("@/server/testing/sample-accounts");
 
 async function idTokenFor(email: string, password: string): Promise<string> {
   const response = await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo`, {
@@ -49,7 +48,7 @@ describe.skipIf(!emulatorsUp)("server sign-in, session and permissions (emulator
     authorize = await import("@/server/auth/authorize");
     db = await import("@/server/db");
     const seeded = await db.dbRead<{ userAccounts: Array<{ id: string }> }>(`query { userAccounts { id } }`);
-    if (!seeded.userAccounts.length) throw new Error("Run npm run db:seed:fixtures first.");
+    if (!seeded.userAccounts.length) throw new Error("Run npm run db:seed:test first.");
   }, 30_000);
 
   async function signIn(identityId: string, portal?: "admin" | "staff" | "sales") {
@@ -66,7 +65,7 @@ describe.skipIf(!emulatorsUp)("server sign-in, session and permissions (emulator
   });
 
   it("signs an allowed user in with a secure cookie and returns their identity", async () => {
-    const { response, cookie } = await signIn("dev-admin", "admin");
+    const { response, cookie } = await signIn("sample-admin", "admin");
     expect(response.status).toBe(200);
     const header = response.headers.get("set-cookie") ?? "";
     expect(header).toMatch(/HttpOnly/i);
@@ -82,7 +81,7 @@ describe.skipIf(!emulatorsUp)("server sign-in, session and permissions (emulator
   }, 30_000);
 
   it("rejects a sign-in that does not come from this site", async () => {
-    const row = account("dev-admin");
+    const row = account("sample-admin");
     const idToken = await idTokenFor(row.email, row.password);
     const response = await route.POST(request("POST", { body: { idToken }, origin: "https://evil.example" }));
     expect(response.status).toBe(403);
@@ -91,10 +90,11 @@ describe.skipIf(!emulatorsUp)("server sign-in, session and permissions (emulator
   }, 30_000);
 
   it("rejects the wrong sign-in page and a deactivated account, with no cookie", async () => {
-    const wrongPortal = await signIn("dev-admin", "sales");
+    const wrongPortal = await signIn("sample-admin", "sales");
     expect(wrongPortal.response.status).toBe(403);
     expect(wrongPortal.cookie).toBeUndefined();
-    const deactivated = await signIn("dev-inactive");
+    undo.push(await addTestAccount("deactivated"));
+    const deactivated = await signIn("test-deactivated");
     expect(deactivated.response.status).toBe(403);
     expect(deactivated.cookie).toBeUndefined();
   }, 30_000);
@@ -117,20 +117,20 @@ describe.skipIf(!emulatorsUp)("server sign-in, session and permissions (emulator
   }, 30_000);
 
   it("applies a status change on the very next request", async () => {
-    const { cookie } = await signIn("dev-hr");
+    const { cookie } = await signIn("sample-hr");
     expect((await route.GET(request("GET", { cookie }))).status).toBe(200);
     const set = (status: string) =>
-      db.dbWrite(`mutation($s: String!) { userAccount_updateMany(where: { email: { eq: "carmela.rivera@afhomes.com.ph" } }, data: { status: $s }) }`, { s: status });
+      db.dbWrite(`mutation($s: String!) { userAccount_updateMany(where: { email: { eq: "${account("sample-hr").email}" } }, data: { status: $s }) }`, { s: status });
     undo.push(() => set("active"));
     await set("suspended");
     expect((await route.GET(request("GET", { cookie }))).status).toBe(403);
   }, 30_000);
 
   it("applies a role change made during a session", async () => {
-    const { cookie } = await signIn("dev-clerk");
+    const { cookie } = await signIn("sample-clerk");
     const before = await actors.resolveActorFromSessionCookie(cookie);
     expect(hasFinanceVerify(before!)).toBe(false);
-    const user = await db.dbRead<{ userAccounts: Array<{ id: string }> }>(`query { userAccounts(where: { email: { eq: "marites.gonzales@afhomes.com.ph" } }) { id } }`);
+    const user = await db.dbRead<{ userAccounts: Array<{ id: string }> }>(`query { userAccounts(where: { email: { eq: "${account("sample-clerk").email}" } }) { id } }`);
     const userId = user.userAccounts[0].id;
     undo.push(() => db.dbWrite(`mutation($u: UUID!) { roleAssignment_delete(key: { userId: $u, role: "finance" }) }`, { u: userId }));
     await db.dbWrite(`mutation($u: UUID!) { roleAssignment_insert(data: { userId: $u, role: "finance", status: "active" }) }`, { u: userId });
@@ -139,7 +139,7 @@ describe.skipIf(!emulatorsUp)("server sign-in, session and permissions (emulator
   }, 30_000);
 
   it("rejects a session after sign-out revokes it", async () => {
-    const { cookie } = await signIn("dev-ost-a2");
+    const { cookie } = await signIn("sample-ost");
     expect((await route.GET(request("GET", { cookie }))).status).toBe(200);
     // Firebase stamps revocation in whole seconds, so sign out at least a second after sign-in.
     await new Promise((resolve) => setTimeout(resolve, 1100));
@@ -154,14 +154,14 @@ describe.skipIf(!emulatorsUp)("server sign-in, session and permissions (emulator
       return (await actors.resolveActorFromSessionCookie(cookie))!;
     };
     const members = await authorize.loadScopeMembers();
-    const admin = await actorFor("dev-admin");
+    const admin = await actorFor("sample-admin");
     expect((await authorize.visibleMemberIdsFor(admin)).size).toBe(members.length);
-    const ost = await actorFor("dev-ost-a1");
+    const ost = await actorFor("sample-ost");
     expect([...(await authorize.visibleMemberIdsFor(ost))]).toEqual([ost.identity.memberId]);
-    const svd = await actorFor("dev-svd-a");
+    const svd = await actorFor("sample-svd");
     expect((await authorize.visibleMemberIdsFor(svd)).size).toBeGreaterThan(1);
     expect(() => authorize.requireOperation(ost, "finance.verify")).toThrow(/permission/);
-    const finance = await actorFor("dev-finance");
+    const finance = await actorFor("sample-finance");
     expect(() => authorize.requireOperation(finance, "finance.verify")).not.toThrow();
   }, 60_000);
 
@@ -176,7 +176,7 @@ describe.skipIf(!emulatorsUp)("server sign-in, session and permissions (emulator
   }, 30_000);
 
   it("writes audit events that hold no tokens or credentials", async () => {
-    await signIn("dev-admin");
+    await signIn("sample-admin");
     const events = await db.dbRead<{ auditEvents: Array<{ action: string; details: unknown }> }>(`query { auditEvents(orderBy: [{ occurredAt: DESC }], limit: 20) { action details } }`);
     expect(events.auditEvents.some((event) => event.action === "session.sign_in")).toBe(true);
     const text = JSON.stringify(events.auditEvents);

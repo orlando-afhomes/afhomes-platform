@@ -4,12 +4,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { configureEmulatorEnv, emulatorsUp, sessionCookieFor } from "@/server/testing/emulator";
 import { addDaysToDate, manilaToday } from "@/shared/lib/dates";
 
+import { testCustomers } from "@/server/testing/sample-customers";
+
 configureEmulatorEnv();
 const up = await emulatorsUp();
-const { SEED_ACCOUNTS } = await import("@/data/seed/dev-credentials");
-const account = (identityId: string) => SEED_ACCOUNTS.find((row) => row.identityId === identityId)!;
+const { account } = await import("@/server/testing/sample-accounts");
 
 describe.skipIf(!up)("card level change (emulators)", () => {
+  const buyers = testCustomers();
   let contracts: typeof import("@/server/services/contracts");
   let sales: typeof import("@/server/services/sales");
   let payments: typeof import("@/server/services/payments");
@@ -30,7 +32,6 @@ describe.skipIf(!up)("card level change (emulators)", () => {
   let sellerMemberId = "";
   let referrerMemberId = "";
   let tag = 0;
-  let customerTag = 0;
   let closedForTest: string | null = null;
   let pastMonth = "";
 
@@ -50,9 +51,9 @@ describe.skipIf(!up)("card level change (emulators)", () => {
     const auth = await import("@/server/auth/actor");
     const session = await import("@/app/api/v1/session/route");
     const cookie = async (identityId: string) => (await auth.resolveActorFromSessionCookie(await sessionCookieFor(session.POST, account(identityId).email, account(identityId).password)))!;
-    admin = await cookie("dev-admin");
-    clerk = await cookie("dev-clerk");
-    finance = await cookie("dev-finance");
+    admin = await cookie("sample-admin");
+    clerk = await cookie("sample-clerk");
+    finance = await cookie("sample-finance");
 
     await db.dbWrite(`mutation($d: Member_Data!) { member_insert(data: $d) }`, { d: { displayName: `Tier Seller ${suffix}`, designation: "OST", branchId: "branch-a", status: "active" } });
     await db.dbWrite(`mutation($d: Member_Data!) { member_insert(data: $d) }`, { d: { displayName: `Tier Referrer ${suffix}`, designation: "SM", branchId: "branch-a", status: "active" } });
@@ -109,25 +110,11 @@ describe.skipIf(!up)("card level change (emulators)", () => {
       await db.dbWrite(`mutation($m: String!) { closedMonth_deleteMany(where: { month: { eq: $m } }) }`, { m: month }).catch(() => undefined);
       await db.dbWrite(`mutation($m: String!) { monthLock_updateMany(where: { month: { eq: $m } }, data: { closedAt: null }) }`, { m: month }).catch(() => undefined);
     }
+    await buyers.remove();
   }, 120_000);
 
   async function freshCustomerId(): Promise<string> {
-    const [customerRows, usedRows] = await Promise.all([
-      db.dbRead<{ customers: Array<{ id: string }> }>(`query { customers(where: { status: { eq: "approved" } }, limit: 100) { id } }`),
-      db.dbRead<{ contracts: Array<{ customer: { id: string } | null }> }>(`query { contracts(limit: 1000) { customer { id } } }`),
-    ]);
-    const used = new Set(usedRows.contracts.map((row) => row.customer?.id));
-    const free = customerRows.customers.find((row) => !used.has(row.id));
-    if (free) return free.id;
-    customerTag += 1;
-    const displayName = `Tier Customer ${suffix}-${customerTag}`;
-    await db.dbWrite(`mutation($d: Customer_Data!) { customer_insert(data: $d) }`, {
-      d: { displayName, branchId: "branch-a", ownerMemberId: sellerMemberId, status: "approved", createdOn: manilaToday(), listRank: 2 },
-    });
-    const created = await db.dbRead<{ customers: Array<{ id: string }> }>(`query($n: String!) { customers(where: { displayName: { eq: $n } }) { id } }`, { n: displayName });
-    const id = created.customers[0].id;
-    customerIds.push(id);
-    return id;
+    return (await buyers.create()).id;
   }
 
   async function openContract(productCode: string, schemeId: string) {

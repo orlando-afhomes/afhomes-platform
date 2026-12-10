@@ -28,8 +28,8 @@ import type { MonthSwitchSignOff } from "@/modules/reconciliation/switch-signoff
 import { buildSeed } from "./index";
 
 /**
- * The synthetic seed as one object: the local `db:seed` source and the fixture the surviving
- * module tests read. Nothing here is persisted by the app; the API is the only runtime source.
+ * In-memory fixture for module and UI tests. The emulator seeds use a separate
+ * sample builder. The app reads its records through the API.
  */
 export type SeedStore = {
   members: OrgMember[];

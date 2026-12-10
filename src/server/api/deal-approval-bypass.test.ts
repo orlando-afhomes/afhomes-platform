@@ -3,12 +3,14 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { call, configureEmulatorEnv, emulatorsUp, sessionCookieFor } from "@/server/testing/emulator";
 
+import { testCustomers } from "@/server/testing/sample-customers";
+
 configureEmulatorEnv();
 const up = await emulatorsUp();
-const { SEED_ACCOUNTS } = await import("@/data/seed/dev-credentials");
-const account = (identityId: string) => SEED_ACCOUNTS.find((row) => row.identityId === identityId)!;
+const { account } = await import("@/server/testing/sample-accounts");
 
 describe.skipIf(!up)("deal approval rate gate (emulators)", () => {
+  const buyers = testCustomers();
   let contracts: typeof import("@/server/services/contracts");
   let salesRoutes: typeof import("@/app/api/v1/sales/[id]/approve/route");
   let finalizeRoutes: typeof import("@/app/api/v1/contracts/[id]/finalize/route");
@@ -30,9 +32,9 @@ describe.skipIf(!up)("deal approval rate gate (emulators)", () => {
     const auth = await import("@/server/auth/actor");
     const session = await import("@/app/api/v1/session/route");
     const cookie = async (identityId: string) => (await auth.resolveActorFromSessionCookie(await sessionCookieFor(session.POST, account(identityId).email, account(identityId).password)))!;
-    const admin = await cookie("dev-admin");
-    adminCookie = await sessionCookieFor(session.POST, account("dev-admin").email, account("dev-admin").password);
-    clerkCookie = await sessionCookieFor(session.POST, account("dev-clerk").email, account("dev-clerk").password);
+    const admin = await cookie("sample-admin");
+    adminCookie = await sessionCookieFor(session.POST, account("sample-admin").email, account("sample-admin").password);
+    clerkCookie = await sessionCookieFor(session.POST, account("sample-clerk").email, account("sample-clerk").password);
 
     const displayName = `QA018 No Rate ${suffix}`;
     await db.dbWrite(`mutation($d: Member_Data!) { member_insert(data: $d) }`, {
@@ -45,13 +47,7 @@ describe.skipIf(!up)("deal approval rate gate (emulators)", () => {
     memberId = inserted.members[0]?.id ?? "";
     if (!memberId) throw new Error("Could not read the test seller after insert.");
 
-    const [customerRows, contractRows] = await Promise.all([
-      db.dbRead<{ customers: Array<{ id: string }> }>(`query { customers(where: { status: { eq: "approved" } }, limit: 100) { id } }`),
-      db.dbRead<{ contracts: Array<{ customer: { id: string } | null }> }>(`query { contracts(limit: 1000) { customer { id } } }`),
-    ]);
-    const used = new Set(contractRows.contracts.map((row) => row.customer?.id));
-    const customerId = customerRows.customers.find((row) => !used.has(row.id))?.id;
-    if (!customerId) throw new Error("Run npm run db:seed:test: no unused approved fixture customer is available.");
+    const { id: customerId } = await buyers.create();
 
     const contract = await contracts.prepareContract(admin, {
       customerId,
@@ -70,6 +66,7 @@ describe.skipIf(!up)("deal approval rate gate (emulators)", () => {
     if (saleId) await db.dbWrite(`mutation($id: UUID!) { sale_delete(id: $id) }`, { id: saleId }).catch(() => undefined);
     if (contractId) await db.dbWrite(`mutation($id: UUID!) { contract_delete(id: $id) }`, { id: contractId }).catch(() => undefined);
     if (memberId) await db.dbWrite(`mutation($id: UUID!) { member_delete(id: $id) }`, { id: memberId }).catch(() => undefined);
+    await buyers.remove();
   });
 
   it("refuses a direct sale approval while the closing seller has no DSC rate", async () => {

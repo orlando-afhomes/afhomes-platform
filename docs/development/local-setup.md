@@ -45,10 +45,10 @@ npm run emulators -- --export-on-exit=.firebase/local-baseline
 A fresh clone has an empty database. Keep the emulators running. Then, in a **second** terminal, load the sample data. This clears what is in the emulator, so run it only on a fresh setup:
 
 ```powershell
-npm run db:seed:fixtures
+npm run db:seed:sample
 ```
 
-This loads made-up sample records (sellers, customers, contracts, sales, payments) and one sign-in account for each role. It is the one to use for development. `npm run db:seed` alone loads only the Super Administrator account and the confirmed reference data (products, price schemes, lists), with no customers or sales.
+This loads made-up sample records (sellers, customers, contracts, sales, payments) and 11 emulator sign-ins. It is the one to use for development. `npm run db:seed` alone loads only the Super Administrator account and the confirmed reference data (products, price schemes, lists), with no customers or sales.
 
 When the seed finishes, go on to step 5. Leave the emulators running.
 
@@ -70,14 +70,38 @@ npm run dev
 
 Open **http://localhost:3000** in your browser.
 
-## 6. Sign in
+## 6. Sample accounts
 
-After `npm run db:seed:fixtures`, sign in at http://localhost:3000/login with a sample account. The account list and the shared sample password are at the top of `src/data/seed/dev-credentials.ts`. These accounts exist only on your computer.
+Open [the local sign-in page](http://localhost:3000/login). All 11 sign-in accounts use `P@ssword`. These accounts and this password are for local emulators only. Never use or copy them into production.
 
-- `dev-super-admin`, the first row: full access.
-- Rows marked `admin`, `staff` and `sales`: Administrator, office staff (Finance, HR, Clerk) and the sales network (SVD, SSM, SM, OST).
+| Name | Email | Role | What you can try |
+| --- | --- | --- | --- |
+| Orlando Dela Cruz | orlandodelacruz.afhomes@gmail.com | Super Administrator | Manage platform settings and access. Heads Smart System. |
+| Claud Mars Jimenez | claudmarsjimenez.afhomes@gmail.com | Super Administrator | Manage platform settings and access. |
+| Antonio Sample Reyes | antonio.reyes@sample.afhomes.test | Administrator | Review and approve records. |
+| Beatriz Sample Lopez | beatriz.lopez@sample.afhomes.test | Clerk | Complete customer applications and enter receipts. |
+| Carlos Sample Mendoza | carlos.mendoza@sample.afhomes.test | GSD | Sign in to the staff area. |
+| Diana Sample Cruz | diana.cruz@sample.afhomes.test | Finance | Verify receipts and review collections. |
+| Elena Sample Garcia | elena.garcia@sample.afhomes.test | HR | View and manage staff within HR permissions. |
+| Ramon Sample Villareal | ramon.villareal@sample.afhomes.test | SVD | View the sample sales team. |
+| Sofia Sample Aquino | sofia.aquino@sample.afhomes.test | SSM | View the team below the SVD. |
+| Miguel Sample Navarro | miguel.navarro@sample.afhomes.test | SM | View the team below the SSM. |
+| Lucia Sample Torres | lucia.torres@sample.afhomes.test | OST | View her own sales records. |
+| Patricia Sample Bautista | patricia.bautista@sample.afhomes.test | Gold member | Find her fully paid contract in the app. She has no login. |
 
-Sign in with different accounts to see each role's screens. Do not put real customer data in the emulator.
+### How to load sample data
+
+1. Start the local emulators as shown in step 4.
+2. Run `npm run db:seed:sample` once. It replaces all data on the target emulators. Use it only on a fresh setup or when you intend to reset.
+3. Start the app and sign in with an account above.
+
+### How to delete sample data
+
+1. Stop the app so nobody changes records during cleanup. Keep the local emulators running.
+2. Run `npm run db:sample:clear` and review what it would remove.
+3. Run `npm run db:sample:clear -- --apply` when you are ready to remove those records.
+
+Both Super Administrators, their staff records, and reference data stay. If other records depend on sample data, the command stops and reports the dependency. To restore the sample data, run `npm run db:seed:sample` when you are ready to reset the local database.
 
 ## 7. Check your change
 
@@ -118,12 +142,12 @@ Stop the test emulators when done.
 | `port 3000 is already in use` | Another app is running. Stop it, or close the old terminal. |
 | `port 9099`, `9399` or `9199` in use | An emulator is still running. Stop it with `Ctrl+C`, then start again. |
 | `java` not found, or the database emulator fails to start | Install Java 21 or newer, restart the terminal, and check `java -version`. |
-| Login fails or the screen shows no data | Emulators are not running, or they were started without data. Run `npm run db:seed:fixtures` on a fresh setup. |
+| Login fails or the screen shows no data | Emulators are not running, or they were started without data. Run `npm run db:seed:sample` on a fresh setup. |
 | Page errors after a pull or branch switch | Stop `npm run dev`, delete the `.next` folder, run `npm run dev` again. Ask the owner before deleting anything else. |
 | `npm install` fails | Confirm `node -v` shows `v24`. |
 
 ## 10. Rules for local work
 
-- **Seed commands clear data.** `npm run db:seed` and the other `db:` commands replace the records on the emulator. Run them only when you mean to reset.
+- **Seed commands clear data.** `npm run db:seed` and the other seed commands replace the records on the emulator. Run them only when you mean to reset.
 - **Never point local work at production.** The `.env` files used here point at this computer. Do not copy production settings into them.
 - **Do not commit secrets.** Keep local `.env*` files out of Git.

@@ -20,8 +20,7 @@ vi.mock("@/server/db", async (importOriginal) => {
 
 configureEmulatorEnv();
 const up = await emulatorsUp();
-const { SEED_ACCOUNTS } = await import("@/data/seed/dev-credentials");
-const account = (identityId: string) => SEED_ACCOUNTS.find((row) => row.identityId === identityId)!;
+const { account } = await import("@/server/testing/sample-accounts");
 
 describe.skipIf(!up)("receipt purge failure recovery (emulators)", () => {
   let cleanup: typeof import("@/server/services/data-cleanup");
@@ -37,7 +36,7 @@ describe.skipIf(!up)("receipt purge failure recovery (emulators)", () => {
     db = await import("@/server/db");
     newId = (await import("@/server/services/common")).newId;
     const session = await import("@/app/api/v1/session/route");
-    const cookie = await sessionCookieFor(session.POST, account("dev-super-admin").email, account("dev-super-admin").password);
+    const cookie = await sessionCookieFor(session.POST, account("sample-super-orlando").email, account("sample-super-orlando").password);
     superAdmin = (await auth.resolveActorFromSessionCookie(cookie))!;
     await cleanup.setTestingMode(superAdmin, true);
   }, 60_000);

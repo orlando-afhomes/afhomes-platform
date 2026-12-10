@@ -4,12 +4,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { configureEmulatorEnv, emulatorsUp, sessionCookieFor } from "@/server/testing/emulator";
 import { manilaToday } from "@/shared/lib/dates";
 
+import { testCustomers } from "@/server/testing/sample-customers";
+
 configureEmulatorEnv();
 const up = await emulatorsUp();
-const { SEED_ACCOUNTS } = await import("@/data/seed/dev-credentials");
-const account = (identityId: string) => SEED_ACCOUNTS.find((row) => row.identityId === identityId)!;
+const { account } = await import("@/server/testing/sample-accounts");
 
 describe.skipIf(!up)("property sales (IGP) on the emulators", () => {
+  const buyers = testCustomers();
   let igp: typeof import("@/server/services/igp");
   let igpCatalogService: typeof import("@/server/services/igp-catalog");
   let db: typeof import("@/server/db");
@@ -21,6 +23,8 @@ describe.skipIf(!up)("property sales (IGP) on the emulators", () => {
   let unitId: string | null = null;
   let saleId: string | null = null;
   let jadNumber: string | null = null;
+  let referrerJadNumber: string | null = null;
+  let referrerMemberId: string;
 
   beforeAll(async () => {
     igp = await import("@/server/services/igp");
@@ -29,15 +33,17 @@ describe.skipIf(!up)("property sales (IGP) on the emulators", () => {
     auth = await import("@/server/auth/actor");
     const session = await import("@/app/api/v1/session/route");
     const cookie = async (identityId: string) => (await auth.resolveActorFromSessionCookie(await sessionCookieFor(session.POST, account(identityId).email, account(identityId).password)))!;
-    admin = await cookie("dev-admin");
-    clerk = await cookie("dev-clerk");
+    admin = await cookie("sample-admin");
+    clerk = await cookie("sample-clerk");
   }, 60_000);
 
   afterAll(async () => {
     if (saleId) await db.dbWrite(`mutation($id: UUID!) { igpSale_delete(id: $id) }`, { id: saleId }).catch(() => undefined);
-    if (jadNumber) await db.dbWrite(`mutation($n: String!) { igpAccreditation_deleteMany(where: { number: { eq: $n } }) }`, { n: jadNumber }).catch(() => undefined);
+    const numbers = [jadNumber, referrerJadNumber].filter(Boolean);
+    if (numbers.length) await db.dbWrite(`mutation($n: [String!]!) { igpAccreditation_deleteMany(where: { number: { in: $n } }) }`, { n: numbers });
     if (unitId) await db.dbWrite(`mutation($id: UUID!) { igpUnit_delete(id: $id) }`, { id: unitId }).catch(() => undefined);
     if (projectId) await db.dbWrite(`mutation($id: UUID!) { igpProject_delete(id: $id) }`, { id: projectId }).catch(() => undefined);
+    await buyers.remove();
   });
 
   it("enters, approves and signs a property sale with a unique Series Number", async () => {
@@ -56,10 +62,11 @@ describe.skipIf(!up)("property sales (IGP) on the emulators", () => {
     const sequence = String(suffix).slice(-4);
     jadNumber = `JAI${yymm}${sequence}`;
     await igp.actIgp(admin, { type: "accredit", memberId: seller.id, number: jadNumber, approvedDate: today });
+    referrerMemberId = members.find((member) => member.designation === "SSM")!.id;
+    referrerJadNumber = `JAI${yymm}${String((Number(sequence) % 9999) + 1).padStart(4, "0")}`;
+    await igp.actIgp(admin, { type: "accredit", memberId: referrerMemberId, number: referrerJadNumber, approvedDate: today });
 
-    const buyers = await db.dbRead<{ customers: Array<{ id: string }> }>(`query { customers(where: { status: { eq: "approved" } }, limit: 1) { id } }`);
-    const buyer = buyers.customers[0];
-    expect(buyer?.id).toBeTruthy();
+    const buyer = await buyers.create();
 
     const sale = await igp.actIgp(clerk, {
       type: "record",
@@ -93,15 +100,11 @@ describe.skipIf(!up)("property sales (IGP) on the emulators", () => {
   }, 60_000);
 
   it("persists a TCP and referrer correction", async () => {
-    const register = await igp.igpRegister(admin);
-    const sale = register.sales.find((item) => item.id === saleId)!;
-    const referrer = register.accreditations.find((record) => record.memberId !== sale.sellerMemberId)!;
-    expect(referrer).toBeTruthy();
-    const corrected = await igp.actIgp(admin, { type: "correct", id: saleId!, input: { priceCentavos: 199_000_000, referrerMemberId: referrer.memberId, reason: "Corrected within the same band." } });
+    const corrected = await igp.actIgp(admin, { type: "correct", id: saleId!, input: { priceCentavos: 199_000_000, referrerMemberId, reason: "Corrected within the same band." } });
     expect(corrected?.priceCentavos).toBe(199_000_000);
     const reloaded = (await igp.igpRegister(admin)).sales.find((item) => item.id === saleId)!;
     expect(reloaded.priceCentavos).toBe(199_000_000);
-    expect(reloaded.referrerMemberId).toBe(referrer.memberId);
+    expect(reloaded.referrerMemberId).toBe(referrerMemberId);
     await igp.actIgp(admin, { type: "correct", id: saleId!, input: { priceCentavos: 199_000_000, referrerMemberId: null, reason: "Remove the referrer." } });
     const cleared = (await igp.igpRegister(admin)).sales.find((item) => item.id === saleId)!;
     expect(cleared.referrerMemberId).toBeNull();
@@ -109,7 +112,7 @@ describe.skipIf(!up)("property sales (IGP) on the emulators", () => {
 
   it("keeps another seller's property sale out of an OST seller's register", async () => {
     const ost = await auth.resolveActorFromSessionCookie(
-      await sessionCookieFor((await import("@/app/api/v1/session/route")).POST, account("dev-ost-a1").email, account("dev-ost-a1").password),
+      await sessionCookieFor((await import("@/app/api/v1/session/route")).POST, account("sample-ost").email, account("sample-ost").password),
     );
     const register = await igp.igpRegister(ost!);
     expect(register.sales.some((item) => item.id === saleId)).toBe(false);

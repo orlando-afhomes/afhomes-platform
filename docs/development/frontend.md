@@ -269,7 +269,7 @@ Query key organization, feature-specific hooks, typed results, mutation handling
 
 ## 23. Local Data Architecture
 
-The local full-stack build uses HTTP repositories under `src/data/http/` that call `/api/v1`; the server persists through the SQL Connect Emulator. The browser-memory mock store was removed in F9. Rules: synthetic seed records only; no real customer info; use `db:seed:fixtures` for test records; use repository adapters; components never mutate the database directly; consistent identifiers across related records.
+The local full-stack build uses HTTP repositories under `src/data/http/` that call `/api/v1`; the server persists through the SQL Connect Emulator. The browser-memory mock store was removed in F9. Use `db:seed:sample` for local sample records and `db:seed:test` for the same small dataset on the disposable test emulators. Use synthetic customer information, keep identifiers consistent across related records, and make database changes through repository adapters.
 
 ### 23.1 Next.js runtime boundary
 

@@ -1,12 +1,14 @@
-// Seeds the LOCAL SQL Connect emulator with the true Super Admin and confirmed reference data.
+// Seeds the local Firebase emulators with reference data and the selected accounts and records.
 // Run: npm run db:seed        (true data only; the emulator must be running: npm run emulators)
-// Run: npm run db:seed:fixtures (synthetic pilot records for emulator test suites)
+// Run: npm run db:seed:sample (small sample database)
+// Run: npm run db:seed:test   (small sample database on disposable test emulators)
 // Safety: local mode refuses any host except localhost and any project not starting with "demo-".
 import { DEV_IDENTITIES } from "@/data/seed/dev-identities";
-import { SEED_ACCOUNTS } from "@/data/seed/dev-credentials";
+import { CLEAN_SEED_ACCOUNT } from "@/data/seed/dev-credentials";
 import { assertSeedTarget } from "@/data/seed/target-guard";
 import { buildPaymentSchemes, buildProducts } from "@/data/seed/catalog";
-import { buildSeed } from "@/data/seed/index";
+import { buildSampleSeed } from "@/data/seed/sample";
+import { vipMonthPrefix } from "@/modules/membership/rules";
 import { buildBaselineDepartments, buildDepartments, buildRoles } from "@/data/seed/organization";
 import { PRINT_TEMPLATES } from "@/modules/contracts/print-templates";
 import { seedExperiences } from "@/modules/experiences/sample-seed";
@@ -17,8 +19,7 @@ import { normalizePhilippineMobile } from "@/shared/utils/input-sanitizers";
 import { customerCreatedOn, customerListRank } from "@/modules/customers/rules";
 import { normalizedSellerEmail } from "@/server/repositories/sales-network";
 import { seedTierLevels } from "@/modules/vip/tier-levels";
-import { DEFAULT_IGP_GRANT_TIER_RULES, seedIgpCatalog } from "@/modules/igp/types";
-import { addYearsToDate, manilaToday } from "@/shared/lib/dates";
+import { DEFAULT_IGP_GRANT_TIER_RULES } from "@/modules/igp/types";
 import { centavosToInt64 } from "@/server/money";
 import { getAuth } from "firebase-admin/auth";
 import { getStorage } from "firebase-admin/storage";
@@ -28,12 +29,17 @@ const PROJECT = process.env.FIREBASE_PROJECT_ID ?? "demo-afhomes";
 const HOST = process.env.DATA_CONNECT_EMULATOR_HOST ?? "127.0.0.1:9399";
 const SERVICE = process.env.DATA_CONNECT_SERVICE_ID ?? "afhomes";
 const LOCATION = process.env.DATA_CONNECT_LOCATION ?? "asia-southeast1";
-const DRY = process.argv.includes("--dry");
-// True data by default; `--fixtures` loads the synthetic pilot records used by emulator test suites.
-const FIXTURES = process.argv.includes("--fixtures");
-const CLEAN = !FIXTURES;
-
-assertSeedTarget({ project: PROJECT, host: HOST });
+const args = process.argv.slice(2);
+const unknown = args.filter((arg) => !["--clean", "--sample", "--test", "--dry"].includes(arg));
+if (unknown.length) throw new Error(`Unsupported seed arguments: ${unknown.join(", ")}.`);
+const DRY = args.includes("--dry");
+const MODE = args.includes("--sample") ? "sample" : "clean";
+const TEST = args.includes("--test");
+const hosts = [HOST, process.env.FIREBASE_AUTH_EMULATOR_HOST, process.env.FIREBASE_STORAGE_EMULATOR_HOST];
+for (const host of hosts) assertSeedTarget({ project: PROJECT, host: host ?? "" });
+if (TEST && hosts.some((host, index) => !host?.endsWith(`:${[9596, 9296, 9297][index]}`))) {
+  throw new Error("The test seed requires the disposable test emulators.");
+}
 
 type Json = Record<string, unknown>;
 const endpoint = `http://${HOST}/v1/projects/${PROJECT}/locations/${LOCATION}/services/${SERVICE}:executeGraphql`;
@@ -83,16 +89,14 @@ const withMappedMembers = (rest: Json) => {
   const details = { ...rest };
   if (details.genealogy) details.genealogy = mapMemberRefs(details.genealogy);
   if (details.team) details.team = mapMemberRefs(details.team);
+  if (MODE === "sample" && details.commissionRates) details.commissionRates = mapMemberRefs(details.commissionRates);
   return details;
 };
 
-const seed = buildSeed();
-const identities = CLEAN ? DEV_IDENTITIES.filter((identity) => identity.id === "dev-super-admin") : DEV_IDENTITIES;
-const members = CLEAN ? [] : seed.members;
-const customers = CLEAN ? [] : seed.customers;
-const contracts = CLEAN ? [] : seed.contracts;
-const sales = CLEAN ? [] : seed.sales;
-const payments = CLEAN ? [] : seed.payments;
+const sample = MODE === "sample" ? buildSampleSeed() : null;
+const identities = sample?.identities ?? DEV_IDENTITIES.filter((identity) => identity.id === "dev-super-admin");
+const accounts = sample?.accounts ?? [CLEAN_SEED_ACCOUNT];
+const { members = [], customers = [], contracts = [], sales = [], payments = [] } = sample ?? {};
 
 const tierLevels = seedTierLevels();
 const products = buildProducts();
@@ -103,11 +107,11 @@ const referenceEntries = seedReferenceEntries();
 const printTemplates = PRINT_TEMPLATES;
 
 if (DRY) {
-  console.log(JSON.stringify({ mode: CLEAN ? "clean" : "fixtures", project: PROJECT, service: SERVICE, location: LOCATION, userAccounts: identities.length, members: members.length, customers: customers.length, contracts: contracts.length, sales: sales.length, payments: payments.length, tierLevels: tierLevels.length, products: products.length, paymentSchemes: paymentSchemes.length, experiences: experiences.length, outlets: outlets.length, referenceEntries: referenceEntries.length, printTemplates: printTemplates.length }));
+  console.log(JSON.stringify({ mode: MODE, project: PROJECT, service: SERVICE, location: LOCATION, userAccounts: identities.length, members: members.length, customers: customers.length, contracts: contracts.length, sales: sales.length, payments: payments.length, tierLevels: tierLevels.length, products: products.length, paymentSchemes: paymentSchemes.length, experiences: experiences.length, outlets: outlets.length, referenceEntries: referenceEntries.length, printTemplates: printTemplates.length }));
   process.exit(0);
 }
 
-const TABLES_TO_WIPE = ["reconciliationEntry", "monthSwitchSignOff", "commissionClawback", "commissionPayoutList", "commission", "allowanceReview", "commissionRateSetting", "vipPositionRate", "paymentAdjustment", "closedMonth", "monthLock", "unmatchedReceipt", "receiptImportBatch", "igpBuyerMembership", "igpHistoryBatch", "igpSale", "igpAccreditation", "igpUnit", "igpProject", "igpSettings", "accreditationNumber", "accreditation", "registrationApplication", "seatVacancy", "product", "paymentScheme", "tierLevel", "experience", "outlet", "referenceEntry", "printTemplate", "payment", "saleAdjustment", "sale", "contract", "customer", "auditEvent", "idempotencyRecord", "roleAssignment", "accountStatusEvent", "userAccount", "staffMember", "departmentRole", "department"];
+const TABLES_TO_WIPE = ["reconciliationEntry", "monthSwitchSignOff", "commissionClawback", "commissionPayoutList", "commission", "allowanceReview", "commissionRateSetting", "vipPositionRate", "paymentAdjustment", "closedMonth", "monthLock", "unmatchedReceipt", "receiptImportBatch", "igpBuyerMembership", "igpHistoryBatch", "igpSale", "igpAccreditation", "igpUnit", "igpProject", "igpSettings", "accreditationNumber", "accreditation", "registrationApplication", "seatVacancy", "product", "paymentScheme", "tierLevel", "experience", "outlet", "referenceEntry", "printTemplate", "payment", "saleAdjustment", "sale", "stayPointsLedgerEntry", "resortSpend", "stayPointsWaiver", "membership", "contract", "customer", "auditEvent", "idempotencyRecord", "roleAssignment", "accountStatusEvent", "userAccount", "staffMember", "departmentRole", "department"];
 for (const table of TABLES_TO_WIPE) await gql(`mutation { ${table}_deleteMany(all: true) }`);
 // Members reference themselves, so break the parent links before deleting them.
 await gql(`mutation { member_updateMany(all: true, data: { parentId: null }) }`);
@@ -221,17 +225,6 @@ await insert("IgpSettings", "igpSettings", {
   key: "igp", thresholdBp: 1_000,
   grantTierRules: DEFAULT_IGP_GRANT_TIER_RULES.map((rule) => ({ ...rule })),
 });
-if (!CLEAN) {
-  const igpCatalog = seedIgpCatalog();
-  const igpProjectIds = new Map<string, string>();
-  for (const project of igpCatalog.projects) {
-    igpProjectIds.set(project.id, (await insert("IgpProject", "igpProject", clean({ name: project.name, location: project.location ?? undefined, status: project.status })))!);
-  }
-  for (const unit of igpCatalog.units) {
-    await insert("IgpUnit", "igpUnit", { projectId: igpProjectIds.get(unit.projectId), unitOrLot: unit.unitOrLot, propertyOwner: unit.propertyOwner, status: unit.status });
-  }
-}
-
 // Members: parents first so every parent id exists.
 const memberIds = new Map<string, string>();
 const pending = [...members];
@@ -258,21 +251,16 @@ while (pending.length) {
   }
 }
 
-// F6: sellers carry approved commission rates (doc 08 section 9); the fixtures mirror the mock seed.
+// Sample VIP sellers carry local commission rates.
 // The two rate tables are seed-owned reference rows: a re-seed replaces them instead of duplicating.
-if (!CLEAN) {
+if (sample) {
   const VIP_RATES = { DSC: 500, DRI: 200 };
-  const IGP_RATES = { DSC: 300, DRI: 100 };
   for (const member of members.filter((item) => item.status === "active")) {
     const memberId = memberIds.get(member.id);
-    for (const [product, rates, standard] of [
-      ["VIP", VIP_RATES, true], ...(member.designation !== "OST" ? [["IGP", IGP_RATES, false] as const] : []),
-    ] as const) {
-      for (const role of ["DSC", "DRI"] as const) {
-        await insert("CommissionRateSetting", "commissionRateSetting", clean({
-          memberId, product, role, rateBp: rates[role], standardRateBp: standard ? rates[role] : undefined,
-        }));
-      }
+    for (const role of ["DSC", "DRI"] as const) {
+      await insert("CommissionRateSetting", "commissionRateSetting", {
+        memberId, product: "VIP", role, rateBp: VIP_RATES[role], standardRateBp: VIP_RATES[role],
+      });
     }
   }
   for (const designation of ["SVD", "SSM", "SM", "OST"]) {
@@ -281,19 +269,6 @@ if (!CLEAN) {
         designation, role, rateBp: VIP_RATES[role], approvalReference: "ADM-MEMO-2026-031",
       }));
     }
-  }
-}
-
-// JA&D accreditations for the seeded IGP sellers, so a property sale (IGP) can be entered.
-if (!CLEAN) {
-  const approvedDate = manilaToday();
-  const yymm = `${approvedDate.slice(2, 4)}${approvedDate.slice(5, 7)}`;
-  const jadMembers = ["mem-svd-a", "mem-svd-b", "mem-ssm-b", "mem-svd-c"];
-  for (const [index, memberId] of jadMembers.entries()) {
-    await insert("IgpAccreditation", "igpAccreditation", {
-      memberId: memberIds.get(memberId), number: `JAI${yymm}${String(index + 1).padStart(4, "0")}`,
-      approvedDate, validUntil: addYearsToDate(approvedDate, 1),
-    });
   }
 }
 
@@ -316,7 +291,7 @@ if (staleUids.length) {
 
 const userIds = new Map<string, string>();
 for (const identity of identities) {
-  const account = SEED_ACCOUNTS.find((row) => row.identityId === identity.id);
+  const account = accounts.find((row) => row.identityId === identity.id);
   if (!account) throw new Error(`No sample sign-in account for ${identity.id}.`);
   await auth.createUser({ uid: identity.id, email: account.email, password: account.password, displayName: identity.displayName });
   const id = await insert("UserAccount", "userAccount", clean({
@@ -338,9 +313,9 @@ for (const identity of identities) {
 }
 
 // The clean seed still has one Super Admin, so give that account a complete organization row.
-if (CLEAN) {
+if (!sample) {
   const superIdentity = DEV_IDENTITIES.find((row) => row.id === "dev-super-admin")!;
-  const superAccount = SEED_ACCOUNTS.find((row) => row.identityId === superIdentity.id)!;
+  const superAccount = CLEAN_SEED_ACCOUNT;
   const departmentIds = new Map<string, string>();
   for (const department of buildBaselineDepartments()) {
     const id = await insert("Department", "department", {
@@ -372,13 +347,12 @@ if (CLEAN) {
   await gql(`mutation($id: UUID!, $head: String!) { department_update(id: $id, data: { headStaffId: $head }) }`, { id: departmentId, head: staffId });
 }
 
-// Organization fixtures (rich seed only; the clean start keeps a single Super Admin):
-// departments, delegable department roles, and office staff linked to their sign-in
-// accounts. A linked role grants modules the account already holds, so effective
-// access does not change; sensitive operations still come from the system role.
-if (!CLEAN) {
+// Link the sample staff to their sign-in accounts and department roles.
+if (sample) {
   const departmentIds = new Map<string, string>();
-  for (const department of buildDepartments()) {
+  const departments = buildDepartments();
+  departments.push(...buildBaselineDepartments().filter((base) => !departments.some(({ id }) => id === base.id)));
+  for (const department of departments) {
     const id = await insert("Department", "department", {
       name: department.name,
       code: department.code,
@@ -399,17 +373,10 @@ if (!CLEAN) {
     roleIds.set(role.id, id!);
   }
   const cleanName = (displayName: string) => displayName.split(" · ")[0];
-  const linkedStaff: Array<{ identityId: string; position: string; departmentId: string; roleId: string }> = [
-    { identityId: "dev-super-admin", position: "Super Administrator", departmentId: "dept-smart-system", roleId: "role-super-admin" },
-    { identityId: "dev-admin", position: "Administrator", departmentId: "dept-admin", roleId: "role-admin" },
-    { identityId: "dev-hr", position: "HR Specialist", departmentId: "dept-hr", roleId: "role-hr-staff" },
-    { identityId: "dev-finance", position: "Finance Officer", departmentId: "dept-finance", roleId: "role-finance" },
-    { identityId: "dev-clerk", position: "Office Clerk", departmentId: "dept-ops", roleId: "role-ops-staff" },
-  ];
   let superStaffId: string | undefined;
-  for (const spec of linkedStaff) {
-    const identity = DEV_IDENTITIES.find((row) => row.id === spec.identityId)!;
-    const account = SEED_ACCOUNTS.find((row) => row.identityId === spec.identityId)!;
+  for (const spec of sample.staff) {
+    const identity = identities.find((row) => row.id === spec.identityId)!;
+    const account = accounts.find((row) => row.identityId === spec.identityId)!;
     const staffId = await insert("StaffMember", "staffMember", {
       displayName: cleanName(identity.displayName),
       position: spec.position,
@@ -420,32 +387,15 @@ if (!CLEAN) {
       profile: {},
     });
     await gql(`mutation($id: UUID!, $staff: UUID!) { userAccount_update(id: $id, data: { staffId: $staff }) }`, { id: userIds.get(spec.identityId), staff: staffId });
-    if (spec.identityId === "dev-super-admin") superStaffId = staffId ?? undefined;
+    if (spec.identityId === "sample-super-orlando") superStaffId = staffId ?? undefined;
   }
   if (superStaffId) {
     await gql(`mutation($id: UUID!, $head: String!) { department_update(id: $id, data: { headStaffId: $head }) }`, { id: departmentIds.get("dept-smart-system"), head: superStaffId });
   }
-  // Unlinked office records so the directory also shows employees without accounts.
-  for (const extra of [
-    { displayName: "Jonathan Villamor", position: "Finance Analyst", departmentId: "dept-finance", roleId: "role-fin-staff", email: "jonathan.villamor@afhomes.com.ph" },
-    { displayName: "Gilbert Mercado", position: "Operations Coordinator", departmentId: "dept-ops", roleId: "role-ops-staff", email: "gilbert.mercado@afhomes.com.ph" },
-  ]) {
-    await insert("StaffMember", "staffMember", {
-      displayName: extra.displayName,
-      position: extra.position,
-      departmentId: departmentIds.get(extra.departmentId),
-      departmentRoleId: roleIds.get(extra.roleId),
-      status: "active",
-      email: extra.email,
-      profile: {},
-    });
-  }
-
-  // Sales network accreditation, applications and vacant seats. AA numbers are mirrored into the
-  // AccreditationNumber ledger, which is the never-reuse record.
+  // Mirror sample AA numbers into the accreditation number ledger.
   const aaMonth = (aaNumber: string) => aaNumber.slice(3, 7);
   const aaSequence = (aaNumber: string) => Number(aaNumber.slice(7));
-  for (const record of seed.accreditations) {
+  for (const record of sample.accreditations) {
     const memberId = memberIds.get(record.memberId);
     if (!memberId) continue;
     const accreditationId = await insert("Accreditation", "accreditation", clean({
@@ -482,40 +432,6 @@ if (!CLEAN) {
         replacedOn: entry.replacedOn,
       }));
     }
-  }
-  for (const application of seed.registrationApplications) {
-    await insert("RegistrationApplication", "registrationApplication", clean({
-      classification: application.classification,
-      memberId: application.memberId ? memberIds.get(application.memberId) : undefined,
-      sponsorMemberId: application.sponsorMemberId ? memberIds.get(application.sponsorMemberId) : undefined,
-      status: application.status,
-      sponsorLabel: application.sponsorLabel,
-      reference: application.reference,
-      applicant: application.applicant,
-      version: application.version,
-      versions: application.versions,
-      completion: application.completion ?? undefined,
-      correctionToken: application.correctionToken ?? undefined,
-      decisionReason: application.decisionReason ?? undefined,
-      history: application.history,
-      reviewerId: application.reviewerId ? userIds.get(application.reviewerId) : undefined,
-      submittedAt: ts(application.submittedAt) ?? undefined,
-      decidedAt: ts(application.decidedAt) ?? undefined,
-      createdAt: ts(application.createdAt),
-      updatedAt: ts(application.updatedAt),
-    }));
-  }
-  for (const vacancy of seed.seatVacancies) {
-    await insert("SeatVacancy", "seatVacancy", clean({
-      seatMemberId: memberIds.get(vacancy.seatMemberId),
-      holderEndDate: vacancy.holderEndDate,
-      startDate: vacancy.startDate,
-      filledOn: vacancy.filledOn ?? undefined,
-      filledMethod: vacancy.filledMethod ?? undefined,
-      filledByMemberId: vacancy.filledByMemberId ? memberIds.get(vacancy.filledByMemberId) : undefined,
-      recordedById: userIds.get(vacancy.recordedBy) ?? undefined,
-      recordedAt: ts(vacancy.recordedAt),
-    }));
   }
 }
 
@@ -557,6 +473,10 @@ for (const contract of contracts) {
     status: picked.status,
     raNumber: picked.raNumber ?? undefined,
     vipNumber: picked.vipNumber ?? undefined,
+    ...(sample && contract.vipNumber && contract.signedAgreementRecordedDate ? {
+      vipMonth: vipMonthPrefix(contract.signedAgreementRecordedDate),
+      vipSequence: Number(contract.vipNumber.slice(6, 11)),
+    } : {}),
     signedAgreementRecordedDate: picked.signedAgreementRecordedDate ?? undefined,
     sellerMemberId: contract.sellerMemberId ? memberIds.get(contract.sellerMemberId) : undefined,
     createdAt: ts(picked.createdAt),
@@ -592,10 +512,7 @@ for (const sale of sales) {
   }
 }
 
-// IGP receipts belong to the IGP sale (doc 14) and stay on it until F5 unifies the receipt table.
-const pilotPayments = payments.filter((payment) => contractIds.has(payment.contractId));
-console.log(`Skipping ${payments.length - pilotPayments.length} IGP receipts (kept on the IGP sale until F5).`);
-for (const payment of pilotPayments) {
+for (const payment of payments) {
   const { picked, rest } = pick(payment as unknown as Json, ["id", "contractId", "customerId", "purpose", "amountCentavos", "method", "paidDate", "countedDate", "referenceNo", "documentNo", "status", "submittedBy", "submittedAt", "verifiedBy", "verifiedAt", "verifiedDate", "decisionReason"]);
   await insert("Payment", "payment", clean({
     contractId: contractIds.get(payment.contractId),
@@ -618,5 +535,15 @@ for (const payment of pilotPayments) {
   }));
 }
 
-const counts = await gql(`query { userAccounts { id } roleAssignments { role } members { id } customers { id } contracts { id } sales { id } saleAdjustments { id } payments { id } tierLevels { id } products { id } paymentSchemes { id } experiences { id } outlets { id } referenceEntries { id } printTemplates { id } }`);
+// A new membership has no Welcome Gift ledger entries until a qualifying event.
+for (const membership of sample?.memberships ?? []) {
+  const { id, customerId, contractId, createdAt, history, ...fields } = membership;
+  if (!contractIds.has(contractId) || !customerIds.has(customerId)) throw new Error(`Missing links for ${id}.`);
+  await insert("Membership", "membership", {
+    ...fields, customerId: customerIds.get(customerId), contractId: contractIds.get(contractId), createdAt: ts(createdAt),
+    history: history.map((event) => ({ ...event, actorId: userIds.get(event.actorId) ?? event.actorId })),
+  });
+}
+
+const counts = await gql(`query { userAccounts { id } roleAssignments { role } members { id } customers { id } contracts { id } sales { id } memberships { id } saleAdjustments { id } payments { id } tierLevels { id } products { id } paymentSchemes { id } experiences { id } outlets { id } referenceEntries { id } printTemplates { id } }`);
 console.log(JSON.stringify(Object.fromEntries(Object.entries(counts).map(([name, rows]) => [name, (rows as unknown[]).length]))));

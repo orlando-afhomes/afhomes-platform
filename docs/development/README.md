@@ -41,7 +41,7 @@ This directory (`docs/development/`) contains the authoritative development arch
 | Additional styling | None (no CSS Modules, no new project-authored CSS-in-JS) |
 | Validation | Zod (used for `/api/v1` contracts and shared schemas; form migration pending) |
 | Client asynchronous state | TanStack Query |
-| Initial frontend data | Local emulator PostgreSQL seed (`db:seed` / `db:seed:clean` true data; `db:seed:fixtures` synthetic test records); the browser mock layer was removed in F9 |
+| Initial frontend data | Local emulator PostgreSQL seed (`db:seed` / `db:seed:clean` true data; `db:seed:sample` small sample database); the browser mock layer was removed in F9 |
 | API | Versioned REST `/api/v1` |
 | Backend | Domain services within Next.js |
 | Authentication | Firebase Auth with server-verified sessions |
@@ -69,7 +69,7 @@ Next.js renders the existing panels and provides REST `/api/v1`. Shared domain s
 
 ## 6. Local Development to Cloud Strategy
 
-- **Localhost:** Start the Firebase emulators, seed the local database (`npm run db:seed` for true data, or `npm run db:seed:fixtures` for the synthetic test records), and run the app through the local API (`npm run dev`).
+- **Localhost:** Start the Firebase emulators, seed the local database (`npm run db:seed` for reference data and one Super Administrator, or `npm run db:seed:sample` for sample records), and run the app through the local API (`npm run dev`).
 - **Staging:** Optional Vercel prototype preview, followed by an isolated Firebase project and the SQL Connect Spark pilot. Rehearse the selected Google host and approved imports.
 - **Production:** Company-owned Blaze project with the verified app host, Firebase Auth, SQL Connect, private files, monitoring, and backups. Import approved production records only.
 
@@ -278,7 +278,7 @@ Refer to `security.md`. Do not attempt to reproduce the entire threat model in t
 
 ## 16. Verified Current Project Status
 
-The repository contains the completed local full-stack build (F9): the Next.js app reads and writes only the local emulator database through `/api/v1`, seeded by `db:seed` or `db:seed:clean` (true data) or `db:seed:fixtures` (synthetic test records). Real authentication runs against the Firebase Auth emulator with server sessions. Cloud databases, hosting and external environments are planned. Verify the manifest, source, configurations, and external environments before reporting an implemented or deployed status.
+The repository contains the completed local full-stack build (F9): the Next.js app reads and writes only the local emulator database through `/api/v1`, seeded by `db:seed` or `db:seed:clean` (true data) or `db:seed:sample` (small sample database). Real authentication runs against the Firebase Auth emulator with server sessions. Cloud databases, hosting and external environments are planned. Verify the manifest, source, configurations, and external environments before reporting an implemented or deployed status.
 
 Status categories: documentation, application, local emulators, staged data and hosting, production provisioning, and actual test evidence.
 

@@ -7,16 +7,18 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { configureEmulatorEnv, emulatorsUp, sessionCookieFor } from "@/server/testing/emulator";
 
+import { testCustomers } from "@/server/testing/sample-customers";
+
 configureEmulatorEnv();
 const up = await emulatorsUp();
-const { SEED_ACCOUNTS } = await import("@/data/seed/dev-credentials");
-const account = (identityId: string) => SEED_ACCOUNTS.find((row) => row.identityId === identityId)!;
+const { account } = await import("@/server/testing/sample-accounts");
 
 // The test claims four old months that hold no receipts, lock rows, closed-month rows or payout lists before it starts:
 // one release month and three payout months. Everything it finds in them afterwards is its own to delete.
 const CANDIDATE_MONTHS = Array.from({ length: 12 }, (_, index) => `2025-${String(index + 1).padStart(2, "0")}`);
 
 describe.skipIf(!up)("payout confirmation against month close (emulators)", () => {
+  const buyers = testCustomers();
   let contracts: typeof import("@/server/services/contracts");
   let sales: typeof import("@/server/services/sales");
   let payments: typeof import("@/server/services/payments");
@@ -59,9 +61,9 @@ describe.skipIf(!up)("payout confirmation against month close (emulators)", () =
     const auth = await import("@/server/auth/actor");
     const session = await import("@/app/api/v1/session/route");
     const cookie = async (identityId: string) => (await auth.resolveActorFromSessionCookie(await sessionCookieFor(session.POST, account(identityId).email, account(identityId).password)))!;
-    admin = await cookie("dev-admin");
-    clerk = await cookie("dev-clerk");
-    finance = await cookie("dev-finance");
+    admin = await cookie("sample-admin");
+    clerk = await cookie("sample-clerk");
+    finance = await cookie("sample-finance");
     await db.dbWrite(`mutation($d: Member_Data!) { member_insert(data: $d) }`, { d: { displayName: `Payout Lock Seller ${suffix}`, designation: "OST", branchId: "branch-a", status: "active" } });
     const rows = await db.dbRead<{ members: Array<{ id: string }> }>(`query($n: String!) { members(where: { displayName: { eq: $n } }) { id } }`, { n: `Payout Lock Seller ${suffix}` });
     sellerMemberId = rows.members[0].id;
@@ -88,20 +90,11 @@ describe.skipIf(!up)("payout confirmation against month close (emulators)", () =
       await db.dbWrite(`mutation($m: UUID!) { commissionRateSetting_deleteMany(where: { member: { id: { eq: $m } } }) }`, { m: memberId }).catch(() => undefined);
       await db.dbWrite(`mutation($id: UUID!) { member_delete(id: $id) }`, { id: memberId }).catch(() => undefined);
     }
+    await buyers.remove();
   }, 60_000);
 
   async function freshCustomerId(): Promise<string> {
-    const [customerRows, usedRows] = await Promise.all([
-      db.dbRead<{ customers: Array<{ id: string }> }>(`query { customers(where: { status: { eq: "approved" } }, limit: 100) { id } }`),
-      db.dbRead<{ contracts: Array<{ customer: { id: string } | null }> }>(`query { contracts(limit: 1000) { customer { id } } }`),
-    ]);
-    const used = new Set(usedRows.contracts.map((row) => row.customer?.id));
-    const free = customerRows.customers.find((row) => !used.has(row.id));
-    if (free) return free.id;
-    // The shared test database may have used every seeded customer; make one so the suite never depends on seed leftovers.
-    const id = crypto.randomUUID();
-    await db.dbWrite(`mutation($d: Customer_Data!) { customer_insert(data: $d) }`, { d: { id, displayName: `Payout Lock Customer ${id}`, status: "approved" } });
-    return id;
+    return (await buyers.create()).id;
   }
 
   /** A confirmed sale whose seller commission was released in the release month, then waits on the payout list. */

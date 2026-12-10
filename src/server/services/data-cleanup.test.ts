@@ -5,8 +5,7 @@ import { configureEmulatorEnv, emulatorsUp, sessionCookieFor } from "@/server/te
 
 configureEmulatorEnv();
 const up = await emulatorsUp();
-const { SEED_ACCOUNTS } = await import("@/data/seed/dev-credentials");
-const account = (identityId: string) => SEED_ACCOUNTS.find((row) => row.identityId === identityId)!;
+const { account } = await import("@/server/testing/sample-accounts");
 
 describe.skipIf(!up)("permanent data cleanup (emulators)", () => {
   let cleanup: typeof import("@/server/services/data-cleanup");
@@ -24,8 +23,8 @@ describe.skipIf(!up)("permanent data cleanup (emulators)", () => {
     newId = (await import("@/server/services/common")).newId;
     const session = await import("@/app/api/v1/session/route");
     const cookie = async (identityId: string) => (await auth.resolveActorFromSessionCookie(await sessionCookieFor(session.POST, account(identityId).email, account(identityId).password)))!;
-    superAdmin = await cookie("dev-super-admin");
-    admin = await cookie("dev-admin");
+    superAdmin = await cookie("sample-super-orlando");
+    admin = await cookie("sample-admin");
     await cleanup.setTestingMode(superAdmin, true);
   }, 60_000);
 

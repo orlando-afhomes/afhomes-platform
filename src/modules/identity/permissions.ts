@@ -139,6 +139,12 @@ export function parseCrudGrant(grantId: string): { moduleId: AdminModuleId; acti
  */
 export const READ_ONLY_MODULES: ReadonlySet<AdminModuleId> = new Set(["audit-logs"]);
 
+/**
+ * Screens that only read: the role grid disables Create, Edit and Delete for them
+ * (owner instruction 2026-12-10). The same set validates delegated grants on the server.
+ */
+export const VIEW_ONLY_MODULES: ReadonlySet<AdminModuleId> = new Set([...READ_ONLY_MODULES, "dashboard", "reports"]);
+
 /** Record-scope flags stay as they are; they are not grid boxes (Phase 4 "Kept as they are"). */
 export const RECORD_SCOPE_OPERATIONS: ReadonlySet<AdminOperation> = new Set([
   "sales.viewOwn",
@@ -400,7 +406,7 @@ export function getDelegableAccessGrants(grantIds: readonly string[]): string[] 
     const crud = parseCrudGrant(grantId);
     if (crud) {
       if (!DELEGABLE_MODULES.includes(crud.moduleId)) continue;
-      if (READ_ONLY_MODULES.has(crud.moduleId) && crud.action !== "view") continue;
+      if (VIEW_ONLY_MODULES.has(crud.moduleId) && crud.action !== "view") continue;
       grants.add(grantId);
       continue;
     }
@@ -680,7 +686,7 @@ export function normalizeAccessGrants(grantIds: readonly string[]): string[] {
     }
     const crud = parseCrudGrant(grantId);
     if (crud) {
-      if (READ_ONLY_MODULES.has(crud.moduleId) && crud.action !== "view") continue;
+      if (VIEW_ONLY_MODULES.has(crud.moduleId) && crud.action !== "view") continue;
       grants.add(grantId);
       continue;
     }
@@ -743,7 +749,7 @@ export function isModuleGranted(identity: DevIdentity, moduleId: AdminModuleId) 
 /** Any Create, Edit or Delete box implies View; the Super Administrator passes every check. */
 export function hasModuleAction(identity: DevIdentity, moduleId: AdminModuleId, action: ModuleAction): boolean {
   if (identity.status !== "active") return false;
-  if (READ_ONLY_MODULES.has(moduleId) && action !== "view") return false;
+  if (VIEW_ONLY_MODULES.has(moduleId) && action !== "view") return false;
   if (isSuperAdminIdentity(identity)) return DELEGABLE_MODULES.includes(moduleId);
   const grants = getGrantedGrantIds(identity);
   if (grants.has(crudGrant(moduleId, action))) return true;

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { DropdownMenuItem } from "@/shared/ui/dropdown-menu";
 import { renderWithApi } from "@/test/api-harness";
-import { ReportExport } from "./report-shell";
+import { ReportExport, plainReportRange } from "./report-shell";
 
 afterEach(cleanup);
 
@@ -24,5 +24,19 @@ describe("ReportExport", () => {
 
     expect(await screen.findByRole("menuitem", { name: "Full data" })).toBeInTheDocument();
     expect(document.querySelector('[data-slot="dropdown-menu-separator"]')).not.toBeNull();
+  });
+});
+
+describe("plainReportRange", () => {
+  it("keeps only the From and To dates out of the full report range", () => {
+    const range = {
+      from: "2026-01-01",
+      to: "2026-01-28",
+      dateFields: <span>date fields</span>,
+      inRange: () => true,
+      setDates: () => undefined,
+    };
+    expect(plainReportRange(range)).toEqual({ from: "2026-01-01", to: "2026-01-28" });
+    expect(plainReportRange(null)).toBeNull();
   });
 });

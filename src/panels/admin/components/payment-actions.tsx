@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactElement, type ReactNode } from "react";
-import { Link2, Send, ShieldCheck, Undo2, Wrench, X, type LucideIcon } from "lucide-react";
+import { Link2, Send, ShieldCheck, Trash2, Undo2, Wrench, X, type LucideIcon } from "lucide-react";
 import { useContract, useContractPayments, useContractsPage, useOperation, usePayment, usePaymentAction, useSubmitPayment, useSubmitUnmatchedReceipt } from "@/data/business-queries";
 import type { PaymentView, UnmatchedReceiptView } from "@/data/contracts/payment-repository";
 import { canCorrectPayment } from "@/modules/identity/record-scope";
@@ -21,7 +21,7 @@ import { FormDialog, ReasonDialog } from "@/shared/components/modern/form-dialog
 import { RowActionsMenu, type RowActionTone } from "@/shared/components/modern/row-menu";
 import { DetailActions } from "@/shared/components/modern/detail-actions";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
-import { PurgeRecordButton } from "./purge-button";
+import { PurgeDialog, PurgeRecordButton, usePurgeSelection } from "./purge-button";
 import { BizBadge } from "@/shared/components/business/biz-badge";
 import { formatDate } from "@/shared/lib/format-date";
 import { humanize } from "@/shared/lib/humanize";
@@ -50,7 +50,7 @@ export function PaymentSubmitDialog({ contractId, open, onClose }: { contractId:
   const [amountEdit, setAmount] = useState<string | null>(null);
   const purpose = purposeEdit ?? suggestion?.purpose ?? "installment";
   const amount = amountEdit ?? (suggestion ? centavosToInputText(suggestion.amountCentavos) : "");
-  const [method, setMethod] = useState<PaymentMethod>("Bank Transfer");
+  const [method, setMethod] = useState<PaymentMethod>("Cash");
   const [paidDate, setPaidDate] = useState(manilaToday());
   const [documentNo, setDocumentNo] = useState("");
   const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
@@ -381,9 +381,11 @@ export function usePaymentActions(): { rowActions: (payment: PaymentView) => Rea
   const canRefund = useOperation("finance.refund");
   const [reasonFor, setReasonFor] = useState<{ payment: PaymentView; kind: "reject" | "return" | "verify" } | null>(null);
   const canSubmit = useOperation("payments.submit");
+  const canPurge = usePurgeSelection();
   const { identity } = useDevIdentity();
   const [adjusting, setAdjusting] = useState<PaymentView | null>(null);
   const [resending, setResending] = useState<PaymentView | null>(null);
+  const [purging, setPurging] = useState<PaymentView | null>(null);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const detailQuery = usePayment(detailId);
@@ -421,14 +423,16 @@ export function usePaymentActions(): { rowActions: (payment: PaymentView) => Rea
     return items;
   };
 
-  // Every action, Verify included, lives in the row menu.
-  const rowActions = (payment: PaymentView): ReactNode => (
-    <RowActionsMenu itemName={`payment for ${payment.customerName}`} extraItems={itemsFor(payment)} />
-  );
+  // Every action, Verify included, lives in the row menu. Delete is the Testing-mode permanent delete.
+  const rowActions = (payment: PaymentView): ReactNode => {
+    const items = itemsFor(payment);
+    if (canPurge) items.push({ key: "purge", label: "Delete", tone: "danger", icon: Trash2, onClick: () => setPurging(payment) });
+    return <RowActionsMenu itemName={`payment for ${payment.customerName}`} extraItems={items} />;
+  };
 
   const detailFooter = detail ? (
-    <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2">
-      <DetailActions actions={itemsFor(detail).map((item) => ({ ...item, next: item.key === "verify" || item.key === "resend", variant: TONE_VARIANT[item.tone ?? "default"] }))} />
+    <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-end tw:gap-2">
+      <DetailActions inline actions={itemsFor(detail).map((item) => ({ ...item, next: item.key === "verify" || item.key === "resend", variant: TONE_VARIANT[item.tone ?? "default"] }))} />
       <PurgeRecordButton type="receipt" recordId={detail.id} onDone={() => setDetailId(null)} />
     </div>
   ) : undefined;
@@ -451,6 +455,7 @@ export function usePaymentActions(): { rowActions: (payment: PaymentView) => Rea
         }}
       />
       <AdjustDialog payment={adjusting} onClose={() => setAdjusting(null)} />
+      {purging ? <PurgeDialog type="receipt" recordId={purging.id} open onClose={() => setPurging(null)} onDone={() => setPurging(null)} /> : null}
       {resending ? <PaymentResubmitDialog key={resending.id} payment={resending} onClose={() => setResending(null)} /> : null}
       <RecordDetailsSheet
         open={detail !== null}

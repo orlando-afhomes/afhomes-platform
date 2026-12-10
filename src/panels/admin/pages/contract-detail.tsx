@@ -16,7 +16,7 @@ import { EMPTY } from "@/shared/lib/empty-value";
 import { formatDate } from "@/shared/lib/format-date";
 import { ApproveArrangementDialog, ApproveNonStandardDealDialog, CancelContractDialog, EditContractDialog, ProposeTermsAmendmentDialog, RequestCancellationDialog, ResolvePaymentCodeDialog, ReturnContractDialog, SendBackNonStandardDialog, TierChangeDialog } from "../components/contract-dialogs";
 import { ContractDetailTabs, type ContractDetailTab } from "../components/contract-tabs";
-import { actionButtonVariant, approveDealConfirm, approveTierChangeConfirm, buildContractMenuProps, canConfirmNonStandard, confirmNonStandardConfirm, confirmTierChangeConfirm, needsNonStandardApproval, orderActionItems } from "../actions/sales-contract";
+import { approveDealConfirm, approveTierChangeConfirm, buildContractMenuProps, canConfirmNonStandard, confirmNonStandardConfirm, confirmTierChangeConfirm, distinctActionButtonVariants, needsNonStandardApproval, orderActionItems } from "../actions/sales-contract";
 import { ContractStatusCard, ContractSummaryCard } from "../components/contract-cards";
 import { ContractCommissionRateNotice, ContractHistorySection, ContractLedgerSection, ContractMilestonesSection, ContractNonStandardSection, ContractPageFrame, ContractPaymentsSection, ContractScheduleSection, ContractTermsSection, ContractTiles } from "../components/contract-sections";
 import { PaymentSubmitDialog, usePaymentActions, useUnmatchedReceiptActions } from "../components/payment-actions";
@@ -89,11 +89,12 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
           ...(canPrepare && editable ? [{ key: "edit-details", label: "Edit Details", tone: "warning" as const, icon: Pencil, onClick: () => setDialogKind("edit") }] : []),
           ...(canPrepare && contract.termsAmendment?.status !== "pending_admin" && contract.termsAmendment?.status !== "pending_finance" ? [{ key: "amend-terms", label: "Amend Terms", tone: "warning" as const, icon: Pencil, onClick: () => setDialogKind("amend") }] : []),
         ]);
+        const variants = distinctActionButtonVariants(items);
         return (
           <>
-            {items.map((item) => {
+            {items.map((item, index) => {
               const Icon = item.icon;
-              return <Button key={item.key} variant={actionButtonVariant(item.tone)} className={BUTTON} onClick={item.onClick}><Icon aria-hidden="true" />{item.label}</Button>;
+              return <Button key={item.key} variant={variants[index]} className={BUTTON} onClick={item.onClick}><Icon aria-hidden="true" />{item.label}</Button>;
             })}
           </>
         );

@@ -1,11 +1,16 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ImagePreview } from "./image-preview";
 
 const PNG = "data:image/png;base64,Zml4dHVyZQ==";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  delete (URL as unknown as { createObjectURL?: unknown }).createObjectURL;
+  delete (URL as unknown as { revokeObjectURL?: unknown }).revokeObjectURL;
+});
 
 describe("ImagePreview", () => {
   it("opens the full-size image from the thumbnail and closes the viewer", async () => {
@@ -21,10 +26,14 @@ describe("ImagePreview", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("opens a PDF evidence file in a new tab", () => {
+  it("opens a stored PDF evidence file through a blob link", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(new Blob(["pdf"], { type: "application/pdf" }))));
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:receipt.pdf") });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
     render(<ImagePreview src="data:application/pdf;base64,Zml4dHVyZQ==" fileName="receipt.pdf" label="Receipt file" />);
-    const link = screen.getByRole("link", { name: "receipt.pdf" });
+    const link = await screen.findByRole("link", { name: "receipt.pdf" });
     expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("href", "blob:receipt.pdf");
   });
 
   it("shows a private API image address as a thumbnail", () => {

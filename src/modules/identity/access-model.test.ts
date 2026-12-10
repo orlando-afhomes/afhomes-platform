@@ -27,11 +27,13 @@ describe("role access model", () => {
     }
   });
 
-  it("keeps the Super Administrator always full", () => {
+  it("keeps the Super Administrator always full, except on view-only screens", () => {
     const identity = getDevIdentity("dev-super-admin");
-    for (const moduleId of ["departments", "roles", "finance", "customers", "reports"] as const) {
+    for (const moduleId of ["departments", "roles", "finance", "customers"] as const) {
       expect(actions(identity, moduleId)).toEqual(["view", "create", "edit", "delete"]);
     }
+    expect(actions(identity, "reports")).toEqual(["view"]);
+    expect(actions(identity, "dashboard")).toEqual(["view"]);
     expect(actions(identity, "audit-logs")).toEqual(["view"]);
   });
 

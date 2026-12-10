@@ -409,6 +409,18 @@ export function useServiceCard() {
 export function useCommissions() {
   return useBusinessQuery("commissions", (r, signal) => r.commissions.list({ signal }));
 }
+
+/** Payout proof for one commission's open detail panel; the lists never include the bytes. */
+export function useCommissionPayoutEvidence(commissionId: string | null) {
+  const repositories = useRepositories();
+  const { identity } = useDevIdentity();
+  return useQuery({
+    queryKey: [...queryKeys.business.list("commission-evidence", identity.id), commissionId],
+    queryFn: ({ signal }) => repositories.commissions.payoutEvidence(commissionId!, { signal }),
+    enabled: Boolean(commissionId),
+    staleTime: 5 * 60_000,
+  });
+}
 function useCommissionQuery<T>(namespace: string, enabled: boolean, load: (r: Repositories, signal: AbortSignal) => Promise<T>) {
   const repositories = useRepositories();
   const { identity } = useDevIdentity();
@@ -497,8 +509,8 @@ export function useCommissionAction() {
 
 /** Pays one released commission at once, outside the month-end list (doc 08 amendment 2026-12-08). */
 export function usePayCommissionEarly() {
-  return useBusinessMutation((r, v: { id: string; reference: string; method: string; payoutDate: string; reason: string; evidenceFileName?: string }) =>
-    r.commissions.payEarly(v.id, { reference: v.reference, method: v.method, payoutDate: v.payoutDate, reason: v.reason, evidenceFileName: v.evidenceFileName }));
+  return useBusinessMutation((r, v: { id: string; reference: string; method: string; payoutDate: string; reason: string; evidenceFileName?: string; evidenceDataUrl?: string }) =>
+    r.commissions.payEarly(v.id, { reference: v.reference, method: v.method, payoutDate: v.payoutDate, reason: v.reason, evidenceFileName: v.evidenceFileName, evidenceDataUrl: v.evidenceDataUrl }));
 }
 
 // Stay points

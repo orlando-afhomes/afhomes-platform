@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
+import { Ban, Check } from "lucide-react";
 import {
   buildContractMenuProps,
   buildSalesMenuProps,
   canConfirmNonStandard,
+  distinctActionButtonVariants,
   needsNonStandardApproval,
   type ContractMenuCallbacks,
   type ContractMenuContract,
@@ -227,5 +229,29 @@ describe("Non-Standard approval actions (doc 05 section 10.2)", () => {
     const approved = { status: "pending" as const, approval: { approvedAt: "2026-01-01", approvedBy: "dev-admin" }, defaultEligible: false };
     const reviewer: ContractMenuPerms = { ...financePerms, canApprove: true, canApproveCustomer: true };
     expect(keysOf(buildContractMenuProps({ ...waitingAdmin, vipNumber: "26111600001S1T12N", saleView: approved }, reviewer, allContractCallbacks()))).toContain("approve-deal");
+  });
+});
+
+describe("distinctActionButtonVariants", () => {
+  const click = () => {};
+  it("gives every side-by-side action its own color while keeping the first of each tone", () => {
+    const items = [
+      { key: "payment", label: "Submit Payment", tone: "info" as const, icon: Check, onClick: click },
+      { key: "level", label: "Change Card Level", tone: "info" as const, icon: Check, onClick: click },
+      { key: "cancel", label: "Request Cancellation", tone: "warning" as const, icon: Ban, onClick: click },
+      { key: "amend", label: "Amend Terms", tone: "warning" as const, icon: Ban, onClick: click },
+    ];
+    const variants = distinctActionButtonVariants(items);
+    expect(new Set(variants).size).toBe(items.length);
+    expect(variants[0]).toBe("info");
+    expect(variants[2]).toBe("warning");
+  });
+
+  it("keeps a second destructive action in the destructive family", () => {
+    const items = [
+      { key: "cancel", label: "Cancel Contract", tone: "danger" as const, icon: Ban, onClick: click },
+      { key: "defaulted", label: "Stopped Paying", tone: "danger" as const, icon: Ban, onClick: click },
+    ];
+    expect(distinctActionButtonVariants(items)).toEqual(["destructive", "burgundy"]);
   });
 });

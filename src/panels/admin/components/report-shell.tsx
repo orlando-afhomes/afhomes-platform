@@ -107,6 +107,11 @@ export function buildExportRows<T>(columns: ReportColumn<T>[], rows: T[]): strin
   return [columns.map((column) => column.header), ...rows.map((row) => columns.map((column) => column.value(row)))];
 }
 
+/** The audit body carries only the From and To dates, never the range object's date fields or helpers. */
+export function plainReportRange(range: { from: string; to: string } | null): { from: string; to: string } | null {
+  return range ? { from: range.from, to: range.to } : null;
+}
+
 /** Audits one explicit output action using the same filtered rows as the report. */
 export function ReportExport<T>({
   report, fileName, columns, rows, range, metadata, printable = true, pdfOnly = false, disabled = false, className, extraItems,
@@ -135,7 +140,9 @@ export function ReportExport<T>({
     setBusy(true);
     try {
       const format = action === "print" ? "pdf" : action;
-      await record.mutateAsync({ report, format, range, rowCount: rows.length });
+      // The report range may carry extra members (date fields, helpers); the audit body must stay plain JSON.
+      const bounds = plainReportRange(range);
+      await record.mutateAsync({ report, format, range: bounds, rowCount: rows.length });
       const [headers, ...data] = buildExportRows(columns, rows);
       const today = manilaToday();
       const name = `${fileName}-${today}.${format}`;
@@ -143,7 +150,7 @@ export function ReportExport<T>({
         const file = await createReportPdf({
           title: report,
           generated: formatDate(today),
-          metadata: [...(range ? [`Date range: ${describeRange(range)}`] : []), ...(metadata ?? [])],
+          metadata: [...(bounds ? [`Date range: ${describeRange(bounds)}`] : []), ...(metadata ?? [])],
           columns: headers,
           rows: data,
         });

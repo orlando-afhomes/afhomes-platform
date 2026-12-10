@@ -3,11 +3,7 @@ import { formatNotificationAction } from "@/modules/notifications/format-action"
 
 import { useMemo, useState } from "react";
 import { humanize } from "@/shared/lib/humanize";
-import { useAuditActors, useAuditEvents, usePurgeSettings } from "@/data/queries";
-import { useDevIdentity } from "@/shared/providers/identity-provider";
-import { Button } from "@/shared/ui/button";
-import { PurgeAuditDialog } from "../components/purge-audit";
-import type { PurgeFilter } from "@/modules/data-cleanup/types";
+import { useAuditActors, useAuditEvents } from "@/data/queries";
 import { AUDIT_ENTITY_LABELS, AUDIT_ENTITY_TYPES, AUDIT_MODULES, type AuditEventView, type AuditQuery } from "@/modules/audit/types";
 import { DataTable, TABLE_PAGE_SIZE, type ColumnDef } from "@/shared/components/modern/data-table";
 import { ScrollText } from "lucide-react";
@@ -28,10 +24,6 @@ const whenText = (timestamp: string) => new Date(timestamp).toLocaleString("en-P
 
 /** Read-only, append-only audit history. It can never change a record. */
 export function AuditLogsPage() {
-  const { identity } = useDevIdentity();
-  const isSuperAdmin = identity.roles.includes("super_admin");
-  const purgeSettings = usePurgeSettings(isSuperAdmin);
-  const [purging, setPurging] = useState(false);
   const [moduleFilter, setModuleFilter] = useState(ALL);
   const [entityFilter, setEntityFilter] = useState(ALL);
   const [action, setAction] = useState("");
@@ -73,23 +65,12 @@ export function AuditLogsPage() {
     setter(value);
     setPage(1);
   };
-  const purgeFilter: PurgeFilter = {
-    module: query.module,
-    entityType: query.entityType,
-    action: query.action,
-    actorId: query.actorId,
-    from: query.from,
-    to: query.to,
-  };
 
   return (
     <AdminPage
       anyOf={["audit-logs"]}
       title="Audit Logs"
       crumbs={[{ label: "Audit Logs" }]}
-      actions={isSuperAdmin && purgeSettings.data?.testingMode ? (
-        <Button variant="destructive" className="tw:min-h-11 tw:sm:min-h-8" onClick={() => setPurging(true)}>Delete by filter</Button>
-      ) : undefined}
     >
       <AdminStatGrid>
         <AdminStatCard label="Matching Events" value={total} icon={ScrollText} tone="info" loading={result.isLoading} error={result.error} />
@@ -159,14 +140,6 @@ export function AuditLogsPage() {
             : []
         }
       />
-      {purging ? (
-        <PurgeAuditDialog
-          filter={purgeFilter}
-          open
-          onClose={() => setPurging(false)}
-          onDone={() => setPurging(false)}
-        />
-      ) : null}
     </AdminPage>
   );
 }

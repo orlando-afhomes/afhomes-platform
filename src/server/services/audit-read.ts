@@ -141,13 +141,6 @@ function filterOf(query: ValidatedQuery): { where: string; variableDefinitions: 
   };
 }
 
-/** Ids matching an audit filter, for the Super Administrator's permanent audit delete. */
-export async function listAuditIdsMatching(query: AuditQuery): Promise<string[]> {
-  const validated = validateQuery(query);
-  const filter = filterOf(validated);
-  return (await listAll<{ id: string }>("auditEvents", "id", filter)).map((row) => row.id);
-}
-
 async function rolesByActor(actorIds: readonly string[]): Promise<Map<string, string[]>> {
   if (actorIds.length === 0) return new Map();
   const wanted = new Set(actorIds);

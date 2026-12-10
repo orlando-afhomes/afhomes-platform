@@ -10,8 +10,8 @@ import {
   hasModuleAction,
   hasOperationPermission,
   parseCrudGrant,
-  READ_ONLY_MODULES,
   SUPER_ADMIN_ONLY_OPERATIONS,
+  VIEW_ONLY_MODULES,
   type AdminModuleId,
   type AdminOperation,
 } from "@/modules/identity/permissions";
@@ -107,8 +107,8 @@ export function assertCanDelegateAccess(actor: Actor, grantIds: readonly string[
       if (!DELEGABLE.has(crud.moduleId)) {
         throw new ApiError(422, "module_not_delegable", `Module "${crud.moduleId}" cannot be delegated.`);
       }
-      if (READ_ONLY_MODULES.has(crud.moduleId) && crud.action !== "view") {
-        throw new ApiError(422, "invalid_grant", `Module "${crud.moduleId}" is read-only.`);
+      if (VIEW_ONLY_MODULES.has(crud.moduleId) && crud.action !== "view") {
+        throw new ApiError(422, "invalid_grant", `Module "${crud.moduleId}" is view-only.`);
       }
       if (!hasModuleAction(actor.identity, crud.moduleId, crud.action)) {
         throw new ApiError(403, "outside_scope", `"${grantId}" is outside the acting account's authorized scope.`);

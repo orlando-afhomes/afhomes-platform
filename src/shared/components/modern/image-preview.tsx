@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FileText } from "lucide-react";
 import { isImageDataUrl, isPdfDataUrl } from "@/shared/lib/file-data";
 import { cn } from "@/shared/lib/utils";
@@ -33,11 +33,32 @@ export function ImagePreview({
   const remote = href !== null && (href.startsWith("/api/") || /^https?:\/\//.test(href));
   const pdf = isPdfDataUrl(href) || (remote && (contentType === "application/pdf" || /\.pdf$/i.test(fileName ?? "")));
   const image = isImageDataUrl(href) || (remote && (Boolean(contentType?.startsWith("image/")) || /\.(png|jpe?g|gif|webp)$/i.test(fileName ?? "")));
+  // Chrome blocks top-level data: links, so a stored PDF is opened through a blob URL instead.
+  const [pdfBlob, setPdfBlob] = useState<{ source: string; url: string } | null>(null);
+  useEffect(() => {
+    if (!pdf || !href?.startsWith("data:")) return;
+    let active = true;
+    let objectUrl: string | null = null;
+    fetch(href)
+      .then((response) => response.blob())
+      .then((blob) => {
+        if (!active) return;
+        objectUrl = URL.createObjectURL(blob);
+        setPdfBlob({ source: href, url: objectUrl });
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [pdf, href]);
 
   if (pdf && href) {
+    const openHref = href.startsWith("data:") ? (pdfBlob?.source === href ? pdfBlob.url : null) : href;
+    if (!openHref) return <span className="tw:text-sm">{fileName ?? "—"}</span>;
     return (
       <a
-        href={href}
+        href={openHref}
         target="_blank"
         rel="noreferrer"
         className="tw:inline-flex tw:items-center tw:gap-1.5 tw:text-sm tw:font-medium tw:text-primary tw:underline-offset-4 tw:hover:underline"

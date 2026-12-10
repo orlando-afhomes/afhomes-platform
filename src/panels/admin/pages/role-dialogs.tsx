@@ -13,7 +13,7 @@ import {
   MODULE_CATALOG,
   MODULE_GROUPS,
   normalizeAccessGrants,
-  READ_ONLY_MODULES,
+  VIEW_ONLY_MODULES,
   RULE_REQUIRED_OPERATIONS,
   SPECIAL_PERMISSION_GROUPS,
   SUPER_ADMIN_ONLY_OPERATIONS,
@@ -42,11 +42,9 @@ import { StatusBadge, ToneBadge } from "@/shared/components/modern/status-badge"
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
-import { RadioCardField, TextField } from "@/shared/forms/modern";
+import { FieldShell, RadioCardField, TextField, useFieldIds } from "@/shared/forms/modern";
 import { useFormDirty } from "@/shared/forms/modern/use-dirty";
-import { Label } from "@/shared/ui/label";
 import { SearchSelect } from "@/shared/components/modern/search-select";
-
 const STATUS_OPTIONS = [
   { value: "active" as const, label: "Active", description: "The role gives its modules to staff.", icon: <CircleCheck className="tw:size-4" /> },
   { value: "deactivated" as const, label: "Deactivated", description: "The role stays on record but gives no access.", icon: <Ban className="tw:size-4" /> },
@@ -207,6 +205,34 @@ function SpecialPermissionOption({ entry, checked, onChange }: { entry: (typeof 
 const ACTION_LABELS: Record<ModuleAction, string> = { view: "View", create: "Create", edit: "Edit", delete: "Delete" };
 
 /**
+ * Grants the editor may assign: View on every visible module, plus each action the module supports
+ * (Audit Logs is read-only) and the editor can delegate. Select all only ever ticks these.
+ */
+function grantableActionIds(
+  modules: readonly { id: AdminModuleId; label: string; group: (typeof MODULE_GROUPS)[number] }[],
+  held: (moduleId: AdminModuleId, action: ModuleAction) => boolean,
+  disabled: boolean,
+): string[] {
+  if (disabled) return [];
+  const ids: string[] = [];
+  for (const entry of modules) {
+    if (!held(entry.id, "view")) continue;
+    ids.push(crudGrant(entry.id, "view"));
+    for (const action of MODULE_ACTIONS) {
+      if (action === "view" || VIEW_ONLY_MODULES.has(entry.id) || !held(entry.id, action)) continue;
+      ids.push(crudGrant(entry.id, action));
+    }
+  }
+  return ids;
+}
+
+/** Tick state for a scope: all, some, or none of its grantable actions. */
+function scopeState(grantable: readonly string[], granted: ReadonlySet<string>) {
+  const count = grantable.filter((id) => granted.has(id)).length;
+  return { all: grantable.length > 0 && count === grantable.length, some: count > 0, count };
+}
+
+/**
  * The four-box grid: modules down the side by group, View / Create / Edit / Delete
  * across. Any action implies View; a box the editor does not hold is disabled.
  */
@@ -228,6 +254,17 @@ function AccessGrid({
   invalid?: boolean;
 }) {
   const granted = new Set(grants);
+  const grantable = grantableActionIds(modules, held, disabled);
+  const overall = scopeState(grantable, granted);
+
+  const setScope = (ids: readonly string[], checked: boolean) => {
+    const next = new Set(grants);
+    for (const id of ids) {
+      if (checked) next.add(id);
+      else next.delete(id);
+    }
+    onChange([...next]);
+  };
 
   const toggle = (moduleId: AdminModuleId, action: ModuleAction, checked: boolean) => {
     const next = new Set(grants);
@@ -246,13 +283,37 @@ function AccessGrid({
 
   return (
     <div className="role-access-grid tw:flex tw:flex-col tw:gap-3">
+      <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:rounded-xl tw:border tw:border-border tw:bg-(--color-bg-subtle) tw:px-3 tw:py-2">
+        <label className="tw:flex tw:min-h-8 tw:cursor-pointer tw:items-center tw:gap-2 tw:text-sm tw:font-medium">
+          <Checkbox
+            checked={overall.all}
+            indeterminate={!overall.all && overall.some}
+            disabled={disabled || grantable.length === 0}
+            onCheckedChange={(checked) => setScope(grantable, checked === true)}
+            aria-label="Select all access actions"
+          />
+          Select all actions
+        </label>
+        <span className="tw:text-xs tw:text-muted-foreground">{overall.count} of {grantable.length} actions selected</span>
+      </div>
       {MODULE_GROUPS.map((group) => {
         const rows = modules.filter((entry) => entry.group === group);
         if (rows.length === 0) return null;
+        const groupGrantable = grantableActionIds(rows, held, disabled);
+        const groupState = scopeState(groupGrantable, granted);
         return (
           <section key={group} aria-label={group} className="role-access-grid__group tw:flex tw:flex-col tw:gap-1 tw:rounded-xl tw:border tw:border-border tw:bg-card tw:p-3">
             <div className="role-access-grid__head tw:grid tw:grid-cols-[minmax(0,1fr)_repeat(4,3.25rem)] tw:items-center tw:gap-1 tw:border-b tw:border-border tw:pb-2">
-              <span className="tw:text-sm tw:font-semibold">{group}</span>
+              <label className="tw:flex tw:min-h-8 tw:min-w-0 tw:cursor-pointer tw:items-center tw:gap-2">
+                <Checkbox
+                  checked={groupState.all}
+                  indeterminate={!groupState.all && groupState.some}
+                  disabled={disabled || groupGrantable.length === 0}
+                  onCheckedChange={(checked) => setScope(groupGrantable, checked === true)}
+                  aria-label={`Select all ${group} actions`}
+                />
+                <span className="tw:truncate tw:text-sm tw:font-semibold">{group}</span>
+              </label>
               {MODULE_ACTIONS.map((action) => (
                 <span key={action} className="tw:text-center tw:text-[11px] tw:font-medium tw:text-muted-foreground">{ACTION_LABELS[action]}</span>
               ))}
@@ -261,11 +322,18 @@ function AccessGrid({
               <div key={entry.id} className="role-access-grid__row tw:grid tw:grid-cols-[minmax(0,1fr)_repeat(4,3.25rem)] tw:min-h-10 tw:items-center tw:gap-1">
                 <span className="tw:truncate tw:text-sm" title={entry.label}>{entry.label}</span>
                 {MODULE_ACTIONS.map((action) => {
-                  const readOnly = READ_ONLY_MODULES.has(entry.id) && action !== "view";
+                  const readOnly = VIEW_ONLY_MODULES.has(entry.id) && action !== "view";
                   const viewChecked = granted.has(crudGrant(entry.id, "view"));
                   const unavailable = readOnly || (action !== "view" && !viewChecked);
+                  const title = readOnly
+                    ? `${entry.label} has no ${ACTION_LABELS[action].toLowerCase()} action.`
+                    : !held(entry.id, action)
+                      ? "Your account cannot grant this action."
+                      : unavailable
+                        ? "Turn on View first."
+                        : undefined;
                   return (
-                    <label key={action} className="tw:flex tw:items-center tw:justify-center">
+                    <label key={action} className="tw:flex tw:items-center tw:justify-center" title={title}>
                       <Checkbox
                         checked={granted.has(crudGrant(entry.id, action))}
                         disabled={disabled || unavailable || !held(entry.id, action)}
@@ -349,7 +417,7 @@ function RoleForm({ editRole, onDone, onDirtyChange }: { editRole: DepartmentRol
   const updateRole = useUpdateDepartmentRole();
   const departmentsQuery = useDepartments();
   const access = useAccessSnapshot();
-  const departmentErrorId = useId();
+  const departmentIds = useFieldIds();
   const modulesLabelId = useId();
   const modulesErrorId = useId();
 
@@ -449,10 +517,7 @@ function RoleForm({ editRole, onDone, onDirtyChange }: { editRole: DepartmentRol
           if (errors.name) setErrors((current) => ({ ...current, name: undefined }));
         }}
       />
-      <div className="tw:flex tw:flex-col tw:gap-1.5">
-        <Label>
-          Department <span aria-hidden="true">*</span>
-        </Label>
+      <FieldShell ids={departmentIds} label="Department" required error={errors.department} labelFor={false}>
         <SearchSelect
           items={departmentItems}
           value={departmentId || null}
@@ -461,17 +526,12 @@ function RoleForm({ editRole, onDone, onDirtyChange }: { editRole: DepartmentRol
             if (errors.department) setErrors((current) => ({ ...current, department: undefined }));
           }}
           placeholder="Select department"
-          aria-label="Role department"
+          aria-labelledby={`${departmentIds.id}-label`}
           aria-required="true"
           aria-invalid={errors.department ? true : undefined}
-          aria-describedby={errors.department ? departmentErrorId : undefined}
+          aria-describedby={errors.department ? departmentIds.errorId : undefined}
         />
-        {errors.department ? (
-          <p id={departmentErrorId} role="alert" className="tw:text-sm tw:text-destructive">
-            {errors.department}
-          </p>
-        ) : null}
-      </div>
+      </FieldShell>
       </div>
       <fieldset
         aria-labelledby={modulesLabelId}

@@ -7,6 +7,7 @@ import { applyBasisPoints } from "@/shared/lib/money";
 import { clawbackBalance, commissionRateProblem, commissionStageAmounts, meetsPayoutRelease, payoutReleaseDateFor, planClawbackOffsets } from "@/modules/commissions/rules";
 import { calculateAllowances, SHIPPED_ALLOWANCE_TERMS, type AllowanceReview, type AllowanceReviewInput } from "@/modules/commissions/allowances";
 import { assembleAllowanceInputs as assembleInputs } from "@/modules/commissions/allowance-assembly";
+import { mayViewCommissionPayout } from "@/modules/commissions/payout-access";
 import { buildVipNumber, nextVipSequence, vipMonthPrefix } from "@/modules/membership/rules";
 import { VIP_CLOSED_DEAL_THRESHOLD_BP } from "@/modules/sales/rules";
 import type { Payment } from "@/modules/finance/types";
@@ -23,7 +24,7 @@ import { activeRoles } from "@/modules/identity/active-roles";
 import { dbRead, dbWrite, listAll, uniqueViolation } from "@/server/db";
 import { centavosToInt64, int64ToCentavos } from "@/server/money";
 import {
-  commissionColumns, loadAllowanceReviews, loadClawback, loadClawbacksOfMember, loadCommission, loadCommissionPayoutList,
+  commissionColumns, loadAllowanceReviews, loadClawback, loadClawbacksOfMember, loadCommission, loadCommissionPayoutEvidence, loadCommissionPayoutList,
   loadCommissionPayoutLists, loadCommissionRateSettings, loadCommissions, loadCommissionsOfSale, loadCommissionClawbacks,
   loadContract, loadMembersFull, loadPaymentsOfContract, loadSaleForContract, loadVipPositionRates,
 } from "@/server/repositories/records";
@@ -905,6 +906,15 @@ export async function list(actor: Actor): Promise<CommissionView[]> {
   return [];
 }
 
+/** Payout proof is fetched only when a detail panel opens, never with a commission list. */
+export async function getPayoutEvidence(actor: Actor, id: string): Promise<{ dataUrl: string | null; fileName: string | null }> {
+  requireModule(actor, "commissions");
+  const row = await loadCommissionPayoutEvidence(id);
+  if (!row) throw notFound("Commission");
+  if (!mayViewCommissionPayout(actor.identity, row.recipientMemberId)) throw notFound("Commission");
+  return { dataUrl: row.dataUrl, fileName: row.fileName };
+}
+
 async function loadCommissionForDecision(actor: Actor, id: string): Promise<Commission> {
   const commission = await loadCommission(id);
   if (!commission) throw notFound("Commission");
@@ -1037,11 +1047,11 @@ export async function recordPayout(actor: Actor, id: string, input: { reference:
   const history = eventOf(commission, actor.userId, BUSINESS_AUDIT_ACTIONS.COMMISSION_PAYOUT_RECORDED);
   const closed = await listAll<{ month: string }>("closedMonths", "month");
   const countedDate = firstOpenDate(closed, input.payoutDate);
-  // shortcut: the proof bytes stay client-side until the private storage route exists (the payments evidence pattern); only the file name is kept.
+  // shortcut: the proof image is kept with the payout as a data URL, so the detail view can show it.
   await transact(actor, {
-    variableDefinitions: "$id: UUID!, $ref: String!, $m: String, $d: Date!, $cd: Date!, $by: UUID!, $at: Timestamp!, $fn: String!, $h: Any!",
-    fields: 'row: commission_updateMany(where: { id: { eq: $id }, status: { eq: "approved" }, payoutInitiatedAt: { isNull: true } }, data: { payoutReference: $ref, payoutMethod: $m, payoutDate: $d, payoutCountedDate: $cd, payoutProcessedById: $by, payoutInitiatedAt: $at, payoutEvidenceFileName: $fn, history: $h })\nquery @redact { c: commission(id: $id) @check(expr: "response.row == 1", message: "PAYOUT_TAKEN") { id } }',
-    variables: { id, ref: reference, m: method, d: input.payoutDate, cd: countedDate, by: actor.userId, at: nowIso(), fn: input.evidenceFileName.trim(), h: history },
+    variableDefinitions: "$id: UUID!, $ref: String!, $m: String, $d: Date!, $cd: Date!, $by: UUID!, $at: Timestamp!, $fn: String!, $pe: Any, $h: Any!",
+    fields: 'row: commission_updateMany(where: { id: { eq: $id }, status: { eq: "approved" }, payoutInitiatedAt: { isNull: true } }, data: { payoutReference: $ref, payoutMethod: $m, payoutDate: $d, payoutCountedDate: $cd, payoutProcessedById: $by, payoutInitiatedAt: $at, payoutEvidenceFileName: $fn, payoutEvidence: $pe, history: $h })\nquery @redact { c: commission(id: $id) @check(expr: "response.row == 1", message: "PAYOUT_TAKEN") { id } }',
+    variables: { id, ref: reference, m: method, d: input.payoutDate, cd: countedDate, by: actor.userId, at: nowIso(), fn: input.evidenceFileName.trim(), pe: input.evidenceDataUrl ? { dataUrl: input.evidenceDataUrl } : null, h: history },
     audit: [{ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_PAYOUT_RECORDED, entityType: "commission", entityId: id, details: { module: "commissions", newValue: "payout_initiated" } }],
     markers: { PAYOUT_TAKEN: conflict("payout_recorded", "A payout was recorded for this commission by someone else. Duplicate payouts are not allowed.") },
   });
@@ -1057,7 +1067,7 @@ export async function recordPayout(actor: Actor, id: string, input: { reference:
 export async function payEarly(
   actor: Actor,
   id: string,
-  input: { reference: string; method: string; payoutDate: string; reason: string; evidenceFileName?: string },
+  input: { reference: string; method: string; payoutDate: string; reason: string; evidenceFileName?: string; evidenceDataUrl?: string },
 ): Promise<{ commission: CommissionView; paybackCentavos: number }> {
   requireOperation(actor, "commission.payout.early");
   const commission = await loadCommission(id);
@@ -1104,15 +1114,15 @@ export async function payEarly(
     }
     try {
       await transact(actor, {
-        variableDefinitions: ["$id: UUID!", "$ref: String!", "$m: String!", "$d: Date!", "$cd: Date!", "$cm: String!", "$by: UUID!", "$at: Timestamp!", "$fn: String", "$h: Any!", ...effects.definitions].join(", "),
+        variableDefinitions: ["$id: UUID!", "$ref: String!", "$m: String!", "$d: Date!", "$cd: Date!", "$cm: String!", "$by: UUID!", "$at: Timestamp!", "$fn: String", "$pe: Any", "$h: Any!", ...effects.definitions].join(", "),
         fields: [
           "monthLock: monthLock_upsert(data: { month: $cm })",
           "monthBump: monthLock_updateMany(where: { month: { eq: $cm }, closedAt: { isNull: true } }, data: { version_update: { inc: 1 } })",
-          'row: commission_updateMany(where: { id: { eq: $id }, status: { eq: "released" }, payoutInitiatedAt: { isNull: true } }, data: { status: "paid", approvedById: $by, approvedAt: $at, payoutReference: $ref, payoutMethod: $m, payoutDate: $d, payoutCountedDate: $cd, payoutProcessedById: $by, payoutInitiatedAt: $at, payoutConfirmedAt: $at, payoutEvidenceFileName: $fn, history: $h })',
+          'row: commission_updateMany(where: { id: { eq: $id }, status: { eq: "released" }, payoutInitiatedAt: { isNull: true } }, data: { status: "paid", approvedById: $by, approvedAt: $at, payoutReference: $ref, payoutMethod: $m, payoutDate: $d, payoutCountedDate: $cd, payoutProcessedById: $by, payoutInitiatedAt: $at, payoutConfirmedAt: $at, payoutEvidenceFileName: $fn, payoutEvidence: $pe, history: $h })',
           ...effects.fields,
           'query @redact { m: monthLock(key: { month: $cm }) @check(expr: "response.monthBump == 1", message: "MONTH_CLOSED") { month } c: commission(id: $id) @check(expr: "response.row == 1", message: "ALREADY_DECIDED") { id } }',
         ].join("\n"),
-        variables: { id, ref: reference, m: method, d: input.payoutDate, cd: countedDate, cm: countedDate.slice(0, 7), by: actor.userId, at, fn: fileName, h: history, ...effects.variables },
+        variables: { id, ref: reference, m: method, d: input.payoutDate, cd: countedDate, cm: countedDate.slice(0, 7), by: actor.userId, at, fn: fileName, pe: input.evidenceDataUrl ? { dataUrl: input.evidenceDataUrl } : null, h: history, ...effects.variables },
         audit: [
           { action: BUSINESS_AUDIT_ACTIONS.COMMISSION_PAYOUT_RECORDED, entityType: "commission", entityId: id, details: { module: "commissions", previousValue: "released", newValue: "payout_initiated", reason: `Paid early: ${reason}` } },
           { action: BUSINESS_AUDIT_ACTIONS.COMMISSION_PAID, entityType: "commission", entityId: id, details: { module: "commissions", previousValue: "released", newValue: "paid", reason: `Paid early: ${reason}` } },

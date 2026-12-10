@@ -13,8 +13,8 @@ import type { PaymentStatus } from "@/modules/finance/types";
  * `itemsFor()` (lines ~210-230) is defined inside the `usePaymentActions` hook
  * and is NOT exported, so it cannot be imported in isolation. Both surfaces
  * consume that one helper:
- *   - row menu:  `rowActions` passes `extraItems={itemsFor(payment)}` (~line 233)
- *   - detail sheet footer: `detailFooter` maps `itemsFor(detail)` (~lines 236-242)
+ *   - row menu:  `rowActions` passes `itemsFor(payment)` plus the Testing-mode Delete
+ *   - detail sheet footer: `detailFooter` maps `itemsFor(detail)` and keeps its own purge button
  * Parity therefore holds by construction; this file pins the gating contract at
  * the closest importable level (the real `canCorrectPayment` + `adjustableCentavos`
  * helpers the hook delegates to) and asserts the source wiring stays shared.
@@ -154,9 +154,9 @@ describe("payment-actions parity: row menu vs detail-sheet footer", () => {
     expect(rowMenuKeys(payment("returned"), { ...FULL_GATES, canSubmit: false }, CLERK_OWN)).toEqual([]);
   });
 
-  it("reject is the only danger action; tones and labels match the footer button contract", () => {
+  it("danger tones and labels match the footer button contract", () => {
     const source = readSource();
-    // Key → label pairs pinned by itemsFor (~lines 213-228).
+    // Key → label pairs pinned by itemsFor.
     for (const [key, label] of [
       ["resend", "Resend"],
       ["verify", "Verify"],
@@ -167,13 +167,22 @@ describe("payment-actions parity: row menu vs detail-sheet footer", () => {
       expect(source, `missing ${key} label`).toContain(`key: "${key}"`);
       expect(source, `missing ${key} label`).toContain(`label: "${label}"`);
     }
-    // Only reject carries the danger tone; the footer maps each tone to a button color.
-    // The unmatched-receipt Reject in useUnmatchedReceiptActions carries it too.
+    // Reject, the unmatched-receipt Reject, and the Testing-mode Delete carry the danger tone.
     const dangerMarks = source.match(/tone:\s*"danger"/g) ?? [];
-    expect(dangerMarks.length).toBe(2);
+    expect(dangerMarks.length).toBe(3);
     expect(source).toContain('{ key: "reject", label: "Reject", tone: "danger"');
+    expect(source).toContain('{ key: "purge", label: "Delete", tone: "danger"');
     expect(source).toContain('{ key: "verify", label: "Verify", tone: "success"');
     expect(source).toContain('variant: TONE_VARIANT[item.tone ?? "default"]');
+  });
+
+  it("adds the permanent Delete to the row menu only while data.purge and Testing mode unlock it", () => {
+    const source = readSource();
+    // The gate is the shared Testing-mode check; the details sheet keeps its own PurgeRecordButton.
+    expect(source).toContain("const canPurge = usePurgeSelection();");
+    expect(source).toContain("if (canPurge) items.push(");
+    expect(source).toContain('<PurgeDialog type="receipt"');
+    expect(source).toContain("<PurgeRecordButton type=\"receipt\"");
   });
 
   it("resets the Verify spinner on a chain that handles a rejected request", () => {
@@ -187,11 +196,12 @@ describe("payment-actions parity: row menu vs detail-sheet footer", () => {
     const source = readSource();
     // Exactly one shared helper definition.
     expect(source.match(/const itemsFor = /g)?.length ?? 0).toBe(1);
-    // Row menu consumes it …
-    expect(source).toContain("extraItems={itemsFor(payment)}");
+    // Row menu consumes it (plus the Testing-mode Delete added after it) …
+    expect(source).toContain("const items = itemsFor(payment);");
+    expect(source).toContain("extraItems={items}");
     expect(source).not.toContain("Start review");
     // … and the detail footer maps the same helper over the open detail record …
-    expect(source).toContain("<DetailActions actions={itemsFor(detail).map((item) => ({ ...item,");
+    expect(source).toContain("<DetailActions inline actions={itemsFor(detail).map((item) => ({ ...item,");
     // … preserving key, label, danger styling, and the gate outcome (onClick) with no filtering.
   });
 });

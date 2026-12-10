@@ -1,7 +1,7 @@
 import {
   BadgeCheck, BedDouble, Building2, CalendarDays, CircleX, ClipboardCheck, Coins, CreditCard, Download, FileText, Gift, Globe, GitBranch,
   HandCoins, History, Home, Layers, LayoutDashboard, ListChecks, Map, MapPin, Network, PartyPopper, Percent, ReceiptText, RotateCcw, ScanSearch,
-  Scale, ShieldCheck, ShoppingCart, Sparkles, Table, Tag, Ticket, Upload, UserCog, UserRound, UserPlus, Users, Wallet, type LucideIcon,
+  Scale, ShieldCheck, ShoppingCart, Sparkles, Table, Tag, Ticket, Trash2, Upload, UserCog, UserRound, UserPlus, Users, Wallet, type LucideIcon,
 } from "lucide-react";
 
 /**
@@ -21,6 +21,7 @@ export const TAB_ICONS: Record<string, LucideIcon> = {
   waivers: ShieldCheck, promos: Ticket, "promo-points": Sparkles, bookings: BedDouble, "cardholder-points": CreditCard,
   // Settings
   products: Tag, "tier-codes": Layers, "points-table": Table, holidays: PartyPopper, venues: MapPin, lists: ListChecks, "historical-import": History,
+  "verify-limit": ScanSearch, "data-cleanup": Trash2,
   igp: Home, "igp-projects": Map, experiences: Globe,
   // Organization and sales network
   departments: Building2, roles: UserCog, staff: UserRound, members: Users, genealogy: GitBranch, "sales-network": Network,

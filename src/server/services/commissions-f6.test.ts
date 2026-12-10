@@ -243,8 +243,16 @@ describe.skipIf(!up)("commissions end to end (emulators)", () => {
     expect(approvedList.approvedCommissionIds).toHaveLength(2);
     const afterApprove = await records.loadCommissionsOfSale(sale.id);
     expect(afterApprove.every((item) => item.status === "approved")).toBe(true);
-    const recorded = await commissions.recordBulkPayout(finance, list.id, { reference: `F6-PAYOUT-${suffix}`, method: "Cash", payoutDate: todayISO, evidenceFileName: "proof.pdf" });
+    const proof = "data:image/png;base64,iVBORw0KGgo=";
+    const recorded = await commissions.recordBulkPayout(finance, list.id, { reference: `F6-PAYOUT-${suffix}`, method: "Cash", payoutDate: todayISO, evidenceFileName: "proof.png", evidenceDataUrl: proof });
     expect(recorded).toMatchObject({ recorded: 2, skipped: [] });
+    // The proof image is kept with the payout so the detail view can show it (owner instruction 2026-12-10).
+    const paidIds = (await records.loadCommissionsOfSale(sale.id)).map((item) => item.id);
+    for (const id of paidIds) expect((await records.loadCommission(id))?.payout?.evidenceFileDataUrl).toBe(proof);
+    // Lists stay slim; the bytes load only for the open detail panel (review 2026-12-10).
+    const listed = await commissions.list(finance);
+    expect(listed.filter((item) => paidIds.includes(item.id)).every((item) => (item.payout?.evidenceFileDataUrl ?? null) === null)).toBe(true);
+    expect((await commissions.getPayoutEvidence(finance, paidIds[0]))?.dataUrl).toBe(proof);
     // A repeated instruction never creates a duplicate settlement; the failures are reported.
     const duplicate = await commissions.recordBulkPayout(finance, list.id, { reference: `F6-DUP-${suffix}`, method: "Cash", payoutDate: todayISO, evidenceFileName: "proof.pdf" });
     expect(duplicate.recorded).toBe(0);

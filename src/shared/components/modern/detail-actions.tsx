@@ -34,9 +34,11 @@ function ActionButton({ action, measure }: { action: DetailAction; measure?: boo
   );
 }
 
-export function DetailActions({ actions, header = false }: {
+export function DetailActions({ actions, header = false, inline = false }: {
   actions: readonly (DetailAction | false | null | undefined)[];
   header?: boolean;
+  /** Keeps the buttons at their natural width so sibling footer buttons share the row. */
+  inline?: boolean;
 }) {
   const items = actions.filter((item): item is DetailAction => Boolean(item));
   const primary = items.filter(({ next, variant }) => next && !isDestructiveAction(variant)).slice(0, 2);
@@ -44,6 +46,7 @@ export function DetailActions({ actions, header = false }: {
   const row = useRef<HTMLDivElement>(null);
   const sizing = useRef<HTMLDivElement>(null);
   const reserveMenu = items.length > primary.length;
+  const rowWidth = header ? "" : inline ? "tw:justify-end" : "tw:w-full tw:justify-end";
 
   useLayoutEffect(() => {
     const root = row.current;
@@ -62,7 +65,7 @@ export function DetailActions({ actions, header = false }: {
   // One or two actions are shown right away as buttons; only a longer list needs the "More actions" menu.
   if (items.length <= 2) {
     return (
-      <div data-actions-managed className={`tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-2 ${header ? "" : "tw:w-full tw:justify-end"}`}>
+      <div data-actions-managed className={`tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-2 ${rowWidth}`}>
         {items.map((action) => <ActionButton key={action.key} action={action} />)}
       </div>
     );
@@ -73,7 +76,7 @@ export function DetailActions({ actions, header = false }: {
   const danger = secondary.filter(({ variant }) => isDestructiveAction(variant));
 
   return (
-    <div ref={row} data-actions-managed className={`tw:relative tw:flex tw:min-w-0 tw:items-center tw:gap-2 ${header ? "" : "tw:w-full tw:justify-end"}`}>
+    <div ref={row} data-actions-managed className={`tw:relative tw:flex tw:min-w-0 tw:items-center tw:gap-2 ${rowWidth}`}>
       {primary.length === 2 && (
         <div ref={sizing} aria-hidden="true" inert className="tw:pointer-events-none tw:invisible tw:absolute tw:right-0 tw:flex tw:w-max tw:gap-2">
           {primary.map((action) => <ActionButton key={action.key} action={action} measure />)}

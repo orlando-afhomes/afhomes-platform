@@ -137,13 +137,13 @@ export const ADMIN_AREA_TABS = {
     { value: "tier-codes", label: "Card Levels", formerHref: "/admin/vip-products/tier-codes", rule: { grants: ["vip-products"] } },
     { value: "schemes", label: "Payment Plans", formerHref: "/admin/vip-products/schemes", rule: { grants: ["vip-products"] } },
     { value: "lists", label: "Reference Lists", formerHref: "/admin/settings/lists", rule: { grants: ["departments"], operation: "settings.lists.manage" } },
-    // Public Verify search limit: Super Administrator only (owner decision 2026-12-02).
-    { value: "verify-limit", label: "Public Verify", formerHref: "/admin/vip-products", rule: { grants: ["departments"], operation: "settings.security.manage" } },
     { value: "historical-import", label: "Receipt History", formerHref: "/admin/reports/historical-import", rule: { grants: ["reports"], operation: "history-import.manage" } },
-    { value: "data-cleanup", label: "Data Cleanup", formerHref: "/admin/vip-products", rule: { grants: ["vip-products"], operation: "data.purge" } },
     { value: "igp-projects", label: "Projects", formerHref: "/admin/vip-products", rule: { grants: ["sales", "finance"], operation: "igp.manage" } },
     // Website content moved here from its own menu entry; the page keeps its own permission.
     { value: "experiences", label: "Experiences", formerHref: "/admin/experiences", rule: { grants: ["experiences"] } },
+    // Super Administrator safeguards sit last: Public Verify search limit (owner decision 2026-12-02), then Data Cleanup.
+    { value: "verify-limit", label: "Public Verify", formerHref: "/admin/vip-products", rule: { grants: ["departments"], operation: "settings.security.manage" } },
+    { value: "data-cleanup", label: "Data Cleanup", formerHref: "/admin/vip-products", rule: { grants: ["vip-products"], operation: "data.purge" } },
   ],
   "sales-network": [
     { value: "members", label: "Members", formerHref: "/admin/sales-network/members", rule: { grants: ["sales-network-members"] } },

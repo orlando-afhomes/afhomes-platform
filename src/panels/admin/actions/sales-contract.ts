@@ -13,6 +13,33 @@ export function actionButtonVariant(tone: RowActionTone | undefined): "default" 
   return tone === "danger" ? "destructive" : tone && tone !== "default" ? tone : "default";
 }
 
+export type ActionButtonVariant = "default" | "success" | "warning" | "info" | "destructive" | "violet" | "teal" | "rose" | "indigo" | "cyan" | "orange" | "burgundy";
+
+/**
+ * Side-by-side header buttons must not share a background (owner instruction 2026-12-10).
+ * The first action of each tone keeps its meaning; a later action of the same tone takes
+ * the next free hue from the soft palette. Destructive actions stay red; a second one
+ * uses burgundy, which still reads as destructive.
+ */
+const DUPLICATE_HUES: Record<RowActionTone, ActionButtonVariant[]> = {
+  default: ["violet", "teal", "rose", "indigo", "cyan", "orange"],
+  success: ["teal", "indigo", "violet", "cyan"],
+  info: ["teal", "cyan", "indigo", "violet"],
+  warning: ["violet", "orange", "rose", "indigo"],
+  danger: ["burgundy"],
+};
+
+export function distinctActionButtonVariants(items: ReadonlyArray<RowActionItem>): ActionButtonVariant[] {
+  const used = new Set<ActionButtonVariant>();
+  return items.map((item) => {
+    const tone: RowActionTone = item.tone ?? (item.danger ? "danger" : "default");
+    const base: ActionButtonVariant = actionButtonVariant(tone);
+    const variant = used.has(base) ? DUPLICATE_HUES[tone].find((hue) => !used.has(hue)) ?? base : base;
+    used.add(variant);
+    return variant;
+  });
+}
+
 const TONE_RANK: Record<RowActionTone, number> = { default: 0, success: 1, info: 2, warning: 3, danger: 4 };
 
 /** Header order: main action first, then green, blue, amber, and red last (stable within a color). */

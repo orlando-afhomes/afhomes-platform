@@ -43,6 +43,10 @@ export function PageActions({ children, className }: { children: ReactNode; clas
     const box = content.current;
     const outer = row.current;
     if (!box || !outer) return;
+    // An open dialog marks the page inert or aria-hidden; measuring now would find no
+    // actions, empty the "..." menu and unfold every button. Keep the current layout and
+    // let the visibility observer below run again once the page is interactive.
+    if (box.closest("[inert], [aria-hidden='true']")) return;
     const hidden = new Set<HTMLElement>();
     box.querySelectorAll<HTMLElement>("[data-actions-folded]").forEach((element) => {
       element.style.display = "";
@@ -100,6 +104,14 @@ export function PageActions({ children, className }: { children: ReactNode; clas
     const mutations = new MutationObserver(layout);
     mutations.observe(box, { childList: true, subtree: true, characterData: true });
     let frame = 0;
+    // Dialogs hide the page with aria-hidden (and sometimes inert). Lay out again when it
+    // becomes visible, in case the action set changed while the dialog was open.
+    const visibility = new MutationObserver(() => {
+      if (box.closest("[inert], [aria-hidden='true']")) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(layout);
+    });
+    visibility.observe(document.body, { attributes: true, subtree: true, attributeFilter: ["aria-hidden", "inert"] });
     const resizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(layout);
@@ -107,6 +119,7 @@ export function PageActions({ children, className }: { children: ReactNode; clas
     resizes?.observe(outer.parentElement ?? outer);
     return () => {
       mutations.disconnect();
+      visibility.disconnect();
       resizes?.disconnect();
       cancelAnimationFrame(frame);
     };

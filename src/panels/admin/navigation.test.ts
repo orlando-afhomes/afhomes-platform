@@ -113,7 +113,7 @@ describe("admin navigation", () => {
     const SETTINGS_TABS = ["products", "tier-codes", "schemes", "lists", "historical-import", "igp-projects", "experiences"];
     expect(tabAccess("dev-admin", "vip-products")).toEqual(SETTINGS_TABS);
     // Public Verify (the search limit) is Super Administrator only.
-    expect(tabAccess("dev-super-admin", "vip-products")).toEqual(["products", "tier-codes", "schemes", "lists", "verify-limit", "historical-import", "data-cleanup", "igp-projects", "experiences"]);
+    expect(tabAccess("dev-super-admin", "vip-products")).toEqual(["products", "tier-codes", "schemes", "lists", "historical-import", "igp-projects", "experiences", "verify-limit", "data-cleanup"]);
     for (const identityId of ["dev-svd-a", "dev-ost-a1", "dev-clerk", "dev-finance", "dev-hr"]) {
       expect(visibleIds(identityId), identityId).not.toContain("vip-products");
     }

@@ -60,7 +60,7 @@ const TITLE: Record<RecordType, string> = {
   staff: "staff member",
 };
 
-function PurgeDialog({ type, recordId, open, onClose, onDone }: { type: RecordType; recordId: string; open: boolean; onClose: () => void; onDone: () => void }) {
+export function PurgeDialog({ type, recordId, open, onClose, onDone }: { type: RecordType; recordId: string; open: boolean; onClose: () => void; onDone: () => void }) {
   const preview = usePurgePreview();
   const run = useRunPurge();
   const queryClient = useQueryClient();
@@ -211,6 +211,21 @@ export function PurgeBulkButton({ type, ids, onDone }: { type: RecordType; ids: 
   const close = () => {
     setOpen(false);
     setRetryIds(null);
+    setPlan(null);
+    setConfirmation("");
+    setReason("");
+    setError(null);
+    setConfirmOpen(false);
+  };
+  // A fresh open always starts from the current selection, never an earlier preview.
+  const openDialog = () => {
+    setRetryIds(null);
+    setPlan(null);
+    setConfirmation("");
+    setReason("");
+    setError(null);
+    setConfirmOpen(false);
+    setOpen(true);
   };
   if (!canSelect || activeIds.length === 0) return null;
 
@@ -220,7 +235,27 @@ export function PurgeBulkButton({ type, ids, onDone }: { type: RecordType; ids: 
       setError("No records remain to delete.");
       return;
     }
-    void preview.mutateAsync({ type, ids: activeIds }).then(setPlan, (err: unknown) => notify.actionError(err, "Preview failed."));
+    void preview.mutateAsync({ type, ids: activeIds }).then(
+      (result) => {
+        // Drop ids another cleanup already removed before showing the preview.
+        const missing = new Set(result.missingRecordIds ?? []);
+        const remaining = activeIds.filter((id) => !missing.has(id));
+        if (missing.size > 0 && remaining.length === 0) {
+          // Close explicitly; an empty retry list would unmount the button before this notice.
+          setRetryIds(null);
+          setPlan(null);
+          setOpen(false);
+          setConfirmation("");
+          setReason("");
+          notify.warning("Nothing left to delete.", "Those records were already removed. Refresh the list and choose again.");
+          onDone?.();
+          return;
+        }
+        if (remaining.length !== activeIds.length) setRetryIds(remaining);
+        setPlan(result);
+      },
+      (err: unknown) => notify.actionError(err, "Preview failed."),
+    );
   };
 
   const submit = (event: React.FormEvent) => {
@@ -240,13 +275,14 @@ export function PurgeBulkButton({ type, ids, onDone }: { type: RecordType; ids: 
 
   const purge = () => {
     void run.mutateAsync({ type, ids: activeIds, confirmation: "DELETE", reason: reason.trim() }).then(
-      () => {
+      (note) => {
         setConfirmOpen(false);
         close();
         setPlan(null);
         setConfirmation("");
         setReason("");
-        toast.success(`${activeIds.length} ${BULK_LABEL[type]} permanently deleted.`, { description: "Each record kept its own delete note." });
+        const deleted = note.recordIds.length;
+        toast.success(`${deleted} ${BULK_LABEL[type]} permanently deleted.`, { description: "Each record kept its own delete note." });
         void queryClient.invalidateQueries();
         onDone?.();
       },
@@ -270,7 +306,7 @@ export function PurgeBulkButton({ type, ids, onDone }: { type: RecordType; ids: 
 
   return (
     <>
-      <Button type="button" variant="outline" className="tw:min-h-11 tw:sm:min-h-8 tw:text-destructive" onClick={() => setOpen(true)}>
+      <Button type="button" variant="outline" className="tw:min-h-11 tw:sm:min-h-8 tw:text-destructive" onClick={openDialog}>
         <Trash2 aria-hidden="true" className="tw:size-4" />
         Delete selected ({activeIds.length})
       </Button>

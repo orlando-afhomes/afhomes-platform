@@ -185,15 +185,13 @@ export const AuditQuerySchema = z.strictObject({
 });
 
 export const DataCleanupSettingsBody = z.strictObject({ testingMode: z.boolean() });
-export const DataCleanupFilterSchema = z.strictObject({
-  module: z.enum(AUDIT_MODULES).optional(),
-  entityType: z.enum(AUDIT_ENTITY_TYPES).optional(),
-  action: z.string().min(1).max(120).optional(),
-  actorId: z.string().min(1).max(120).optional(),
-  from: z.string().min(1).max(40).optional(),
-  to: z.string().min(1).max(40).optional(),
+const purgeType = z.enum(["customer", "receipt", "sale", "member", "staff"]);
+export const DataCleanupRecordsDeleteBody = z.strictObject({ ids: z.array(idField).max(500).optional(), all: z.boolean().optional() });
+export const DataCleanupCandidatesQuery = z.strictObject({
+  type: purgeType,
+  search: z.string().max(120).optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
 });
-const purgeType = z.enum(["customer", "audit", "receipt", "sale", "member", "staff"]);
 export const DataCleanupPreviewBody = z.strictObject({
   type: purgeType,
   customerId: idField.optional(),
@@ -202,7 +200,6 @@ export const DataCleanupPreviewBody = z.strictObject({
   memberId: idField.optional(),
   staffId: idField.optional(),
   ids: z.array(idField).max(50).optional(),
-  filter: DataCleanupFilterSchema.optional(),
 });
 export const DataCleanupPurgeBody = z.strictObject({
   type: purgeType,
@@ -212,7 +209,6 @@ export const DataCleanupPurgeBody = z.strictObject({
   memberId: idField.optional(),
   staffId: idField.optional(),
   ids: z.array(idField).max(50).optional(),
-  filter: DataCleanupFilterSchema.optional(),
   confirmation: z.string().min(1).max(200),
   reason: z.string().min(1).max(500),
 });
@@ -726,7 +722,7 @@ export const CommissionPayoutBody = z.strictObject({
 });
 export const CommissionEarlyPayoutBody = z.strictObject({
   reference: z.string().min(1).max(200), method: z.string().min(1).max(40), payoutDate: dateOnly,
-  reason: z.string().min(1).max(500), evidenceFileName: z.string().max(200).optional(),
+  reason: z.string().min(1).max(500), evidenceFileName: z.string().max(200).optional(), evidenceDataUrl: z.string().max(4_000_000).optional(),
 });
 export const AllowanceReviewBody = z.strictObject({
   month: MONTH, memberId: idField, qualifying: AllowanceStretchBody, extended: AllowanceStretchBody,

@@ -453,17 +453,18 @@ type CommissionRow = {
   approvedAt: string | null; holdTrigger: string | null; holdReason: string | null; releaseRestorable: boolean | null; rereleaseAfter: string | null;
   payoutReference: string | null; payoutMethod: string | null; payoutDate: string | null; payoutCountedDate: string | null;
   payoutInitiatedAt: string | null; payoutConfirmedAt: string | null; payoutEvidenceFileName: string | null;
-  payoutEvidence: Json | null; voidedPayouts: Json | null; history: Json | null;
+  payoutEvidence?: Json | null; voidedPayouts: Json | null; history: Json | null;
   sale: Ref; igpSale: Ref; contract: Ref; recipientMember: Ref; approvedBy: Ref; payoutProcessedBy: Ref;
 };
 export const COMMISSION_FIELDS = [
   "id product role stage recipientName recipientDesignation basisCentavos percentBp amountCentavos releaseDate status approvedAt",
   "holdTrigger holdReason releaseRestorable rereleaseAfter payoutReference payoutMethod payoutDate payoutCountedDate",
-  "payoutInitiatedAt payoutConfirmedAt payoutEvidenceFileName payoutEvidence voidedPayouts history",
+  "payoutInitiatedAt payoutConfirmedAt payoutEvidenceFileName voidedPayouts history",
   "sale { id } igpSale { id } contract { id } recipientMember { id } approvedBy { id } payoutProcessedBy { id }",
 ].join(" ");
 
-export function toCommission(row: CommissionRow): Commission {
+export function toCommission(row: CommissionRow, options: { fullEvidence?: boolean } = {}): Commission {
+  const previousPayouts = (row.voidedPayouts as unknown as Commission["previousPayouts"]) ?? [];
   return {
     id: row.id, saleId: row.sale?.id ?? row.igpSale?.id ?? "", contractId: row.contract?.id ?? "",
     recipientMemberId: row.recipientMember?.id ?? "", recipientName: row.recipientName, recipientDesignation: row.recipientDesignation,
@@ -477,9 +478,11 @@ export function toCommission(row: CommissionRow): Commission {
       reference: row.payoutReference, method: row.payoutMethod, payoutDate: row.payoutDate,
       ...(row.payoutCountedDate ? { countedDate: row.payoutCountedDate } : {}),
       processedBy: row.payoutProcessedBy?.id ?? "", initiatedAt: row.payoutInitiatedAt ?? "", confirmedAt: row.payoutConfirmedAt,
-      evidenceFileName: row.payoutEvidenceFileName, evidenceFileDataUrl: (row.payoutEvidence as { dataUrl?: string | null } | null)?.dataUrl ?? null,
+      evidenceFileName: row.payoutEvidenceFileName,
+      evidenceFileDataUrl: options.fullEvidence ? ((row.payoutEvidence as { dataUrl?: string | null } | null)?.dataUrl ?? null) : null,
     } : null,
-    previousPayouts: (row.voidedPayouts as unknown as Commission["previousPayouts"]) ?? [],
+    // Lists carry only the voided payout history, not proof bytes; the open detail loads the full row.
+    previousPayouts: options.fullEvidence ? previousPayouts : previousPayouts.map((payout) => ({ ...payout, evidenceFileDataUrl: null })),
     history: (row.history as unknown as Commission["history"]) ?? [],
   };
 }
@@ -518,8 +521,22 @@ export function commissionColumns(commission: Commission) {
 }
 
 export async function loadCommission(id: string): Promise<Commission | null> {
-  const result = await dbRead<{ commission: CommissionRow | null }>(`query($id: UUID!) { commission(id: $id) { ${COMMISSION_FIELDS} } }`, { id });
-  return result.commission ? toCommission(result.commission) : null;
+  const result = await dbRead<{ commission: CommissionRow | null }>(`query($id: UUID!) { commission(id: $id) { ${COMMISSION_FIELDS} payoutEvidence } }`, { id });
+  return result.commission ? toCommission(result.commission, { fullEvidence: true }) : null;
+}
+
+/** Payout proof bytes load only for the open detail panel; lists never carry them (review 2026-12-10). */
+export async function loadCommissionPayoutEvidence(id: string): Promise<{ recipientMemberId: string; dataUrl: string | null; fileName: string | null } | null> {
+  const result = await dbRead<{ commission: { recipientMember?: Ref; payoutEvidence?: Json | null; payoutEvidenceFileName: string | null } | null }>(
+    `query($id: UUID!) { commission(id: $id) { recipientMember { id } payoutEvidence payoutEvidenceFileName } }`,
+    { id },
+  );
+  if (!result.commission) return null;
+  return {
+    recipientMemberId: result.commission.recipientMember?.id ?? "",
+    dataUrl: (result.commission.payoutEvidence as { dataUrl?: string | null } | null)?.dataUrl ?? null,
+    fileName: result.commission.payoutEvidenceFileName,
+  };
 }
 
 export async function loadCommissionsOfSale(saleId: string): Promise<Commission[]> {
@@ -527,11 +544,11 @@ export async function loadCommissionsOfSale(saleId: string): Promise<Commission[
     listAll<CommissionRow>("commissions", COMMISSION_FIELDS, { where: "{ sale: { id: { eq: $s } } }", variableDefinitions: "$s: UUID!", variables: { s: saleId } }),
     listAll<CommissionRow>("commissions", COMMISSION_FIELDS, { where: "{ igpSale: { id: { eq: $s } } }", variableDefinitions: "$s: UUID!", variables: { s: saleId } }),
   ]);
-  return [...vip, ...igp].map(toCommission);
+  return [...vip, ...igp].map((row) => toCommission(row));
 }
 
 export async function loadCommissions(): Promise<Commission[]> {
-  return (await listAll<CommissionRow>("commissions", COMMISSION_FIELDS)).map(toCommission);
+  return (await listAll<CommissionRow>("commissions", COMMISSION_FIELDS)).map((row) => toCommission(row));
 }
 
 type RateSettingRow = { id: string; product: string; role: string; rateBp: number; standardRateBp: number | null; member: Ref };

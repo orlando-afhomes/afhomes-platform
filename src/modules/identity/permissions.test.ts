@@ -4,8 +4,10 @@ import { getAdminAreaTabAccess, getRoleAwareAdminNavigation as getNav } from "@/
 import {
   getGrantedModuleIds,
   getGrantedOperations,
+  hasModuleAction,
   hasOperationPermission,
   isModuleGranted,
+  normalizeAccessGrants,
 } from "@/modules/identity/permissions";
 
 describe("role-aware permissions", () => {
@@ -34,6 +36,28 @@ describe("role-aware permissions", () => {
     // admin assignment is inactive in the fixture
     expect(granted.has("accounts")).toBe(false);
     expect(granted.has("departments")).toBe(false);
+  });
+
+  it("treats Dashboard, Reports and Audit Logs as view-only for every role", () => {
+    const identity = {
+      ...getDevIdentity("dev-clerk"),
+      roleAccess: {
+        clerk: [
+          "crud:dashboard:view", "crud:dashboard:edit", "crud:dashboard:delete",
+          "crud:reports:view", "crud:reports:create", "crud:reports:edit",
+          "crud:audit-logs:view", "crud:audit-logs:delete",
+        ],
+      },
+    };
+    expect(hasModuleAction(identity, "dashboard", "view")).toBe(true);
+    expect(hasModuleAction(identity, "dashboard", "edit")).toBe(false);
+    expect(hasModuleAction(identity, "reports", "create")).toBe(false);
+    expect(hasModuleAction(identity, "audit-logs", "delete")).toBe(false);
+    expect(normalizeAccessGrants(identity.roleAccess.clerk)).toEqual([
+      "crud:dashboard:view",
+      "crud:reports:view",
+      "crud:audit-logs:view",
+    ]);
   });
 
   it("limits HR to departments and staff, not roles", () => {

@@ -2,7 +2,7 @@ import type { MockAsyncOptions } from "@/data/contracts/async-options";
 import type { AccountRepository } from "@/data/contracts/account-repository";
 import type { AccreditationRepository, AaNumberResolution, PublicVerifyOutcome } from "@/data/contracts/accreditation-repository";
 import type { DataCleanupRepository } from "@/data/contracts/data-cleanup";
-import type { PurgePreview, PurgeRecordView, PurgeSettings } from "@/modules/data-cleanup/types";
+import type { CleanupCandidatePage, PurgePreview, PurgeRecordView, PurgeSettings } from "@/modules/data-cleanup/types";
 import { CustomerImageUploadError, CustomerValidationError, type CustomerPage, type CustomerRepository } from "@/data/contracts/customer-repository";
 import type { ApproveDealResult, ContractPage, ContractRepository, ContractView } from "@/data/contracts/contract-repository";
 import type { ListPageQuery, ListPageResult } from "@/data/contracts/list-page";
@@ -455,9 +455,11 @@ const accreditations = (): Partial<AccreditationRepository> => ({
 const dataCleanup = (): Partial<DataCleanupRepository> => ({
   getSettings: async () => apiFetch<PurgeSettings>("/data-cleanup/settings"),
   setTestingMode: async (testingMode) => apiFetch<PurgeSettings>("/data-cleanup/settings", { method: "POST", body: { testingMode } }),
+  candidates: async (input) => apiFetch<CleanupCandidatePage>(`/data-cleanup/candidates?${new URLSearchParams({ type: input.type, page: String(input.page ?? 1), ...(input.search ? { search: input.search } : {}) }).toString()}`),
   preview: async (input) => apiFetch<PurgePreview>("/data-cleanup/preview", { method: "POST", body: input }),
   purge: async (input) => apiFetch<PurgeRecordView>("/data-cleanup/purge", { method: "POST", body: input }),
   listRecords: async () => (await apiFetch<{ items: PurgeRecordView[] }>("/data-cleanup/records")).items,
+  deleteRecords: async (input) => apiFetch<{ deleted: number }>("/data-cleanup/records/delete", { method: "POST", body: input }),
 });
 
 const registrations = (): Partial<RegistrationRepository> => ({
@@ -652,6 +654,7 @@ const commissions = (): Partial<CommissionRepository> => ({
   cancel: async (id, reason) => (await apiFetch<{ commission: CommissionView }>(`/commissions/${id}/cancel`, { method: "POST", body: { reason } })).commission,
   recordPayout: async (id, input) => (await apiFetch<{ commission: CommissionView }>(`/commissions/${id}/payout`, { method: "POST", body: input })).commission,
   payEarly: async (id, input) => apiFetch<{ commission: CommissionView; paybackCentavos: number }>(`/commissions/${id}/pay-early`, { method: "POST", body: input }),
+  payoutEvidence: async (id, options) => (await apiFetch<{ evidence: { dataUrl: string | null; fileName: string | null } }>(`/commissions/${id}/evidence`, { signal: signalOf(options) })).evidence,
   confirmPayout: async (id) => (await apiFetch<{ commission: CommissionView }>(`/commissions/${id}/confirm`, { method: "POST" })).commission,
   voidPayout: async (id, reason) => (await apiFetch<{ commission: CommissionView }>(`/commissions/${id}/void`, { method: "POST", body: { reason } })).commission,
 });

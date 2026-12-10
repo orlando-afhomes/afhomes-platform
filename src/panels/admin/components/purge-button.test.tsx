@@ -3,6 +3,7 @@ import { cleanup, render, renderHook, screen, waitFor, within } from "@testing-l
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ApiRequestError } from "@/data/http/client";
+import { notify } from "@/shared/components/modern/app-toaster";
 import { PurgeBulkButton, usePurgeSelection } from "./purge-button";
 
 const mocks = vi.hoisted(() => ({
@@ -20,7 +21,7 @@ vi.mock("@/data/queries", () => ({
 }));
 vi.mock("@/data/business-queries", () => ({ useOperation: () => mocks.canPurge }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/shared/components/modern/app-toaster", () => ({ notify: { actionError: vi.fn() } }));
+vi.mock("@/shared/components/modern/app-toaster", () => ({ notify: { actionError: vi.fn(), warning: vi.fn() } }));
 
 afterEach(() => {
   cleanup();
@@ -112,5 +113,38 @@ describe("bulk purge retry selection", () => {
     await user.click(await screen.findByRole("button", { name: "Preview delete" }));
     await waitFor(() => expect(mocks.preview).toHaveBeenCalledTimes(2));
     expect(mocks.preview.mock.calls[1][0]).toMatchObject({ type: "customer", ids: ["b"] });
+  });
+
+  it("starts a fresh preview after a cancel and a different selection", async () => {
+    mocks.preview.mockResolvedValueOnce(preview(["a"]));
+    const user = userEvent.setup();
+    const { rerender, client } = renderButton(["a"]);
+
+    await user.click(await screen.findByRole("button", { name: /delete selected \(1\)/i }));
+    await user.click(await screen.findByRole("button", { name: "Preview delete" }));
+    expect(await screen.findByRole("button", { name: "Delete permanently" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    rerender(
+      <QueryClientProvider client={client}>
+        <PurgeBulkButton type="customer" ids={["b"]} onDone={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    await user.click(await screen.findByRole("button", { name: /delete selected \(1\)/i }));
+    expect(await screen.findByRole("button", { name: "Preview delete" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete permanently" })).toBeNull();
+  });
+
+  it("explains an all-stale selection instead of making the button disappear", async () => {
+    mocks.preview.mockResolvedValueOnce({ ...preview([]), counts: {}, missingRecordIds: ["a"] });
+    const user = userEvent.setup();
+    const { onDone } = renderButton(["a"]);
+
+    await user.click(await screen.findByRole("button", { name: /delete selected \(1\)/i }));
+    await user.click(await screen.findByRole("button", { name: "Preview delete" }));
+    await waitFor(() => expect(notify.warning).toHaveBeenCalledWith("Nothing left to delete.", expect.stringContaining("already removed")));
+    expect(onDone).toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Preview delete" })).toBeNull());
+    expect(screen.getByRole("button", { name: /delete selected \(1\)/i })).toBeInTheDocument();
   });
 });

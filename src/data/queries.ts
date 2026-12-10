@@ -5,7 +5,7 @@ import type { CustomerPageQuery } from "@/data/contracts/customer-repository";
 import type { AdminModuleId } from "@/modules/identity/permissions";
 import type { DevRole } from "@/modules/identity/types";
 import type { CustomerDraftInput } from "@/modules/customers/types";
-import type { PurgeFilter, PurgeType } from "@/modules/data-cleanup/types";
+import type { CleanupCandidateType, PurgeType } from "@/modules/data-cleanup/types";
 import type { DepartmentRole, Designation, StaffMember } from "@/modules/organization/types";
 import type { CreateAccreditedSellerInput, CreateSalesNetworkMemberInput, UpdateSalesNetworkMemberInput } from "@/modules/sales-network/types";
 import { sellerEntryMayChangeOwnAccess } from "@/modules/sales-network/accredited-seller";
@@ -65,7 +65,7 @@ export function useSetTestingMode() {
 export function usePurgePreview() {
   const repositories = useRepositories();
   return useMutation({
-    mutationFn: (input: { type: PurgeType; customerId?: string; paymentId?: string; saleId?: string; memberId?: string; staffId?: string; ids?: string[]; filter?: PurgeFilter }) =>
+    mutationFn: (input: { type: Exclude<PurgeType, "audit">; customerId?: string; paymentId?: string; saleId?: string; memberId?: string; staffId?: string; ids?: string[] }) =>
       repositories.dataCleanup.preview(input),
   });
 }
@@ -76,13 +76,37 @@ export function useRunPurge() {
   const { identity } = useDevIdentity();
   return useMutation({
     meta: { affectsAccess: true },
-    mutationFn: (input: { type: PurgeType; customerId?: string; paymentId?: string; saleId?: string; memberId?: string; staffId?: string; ids?: string[]; filter?: PurgeFilter; confirmation: string; reason: string }) =>
+    mutationFn: (input: { type: Exclude<PurgeType, "audit">; customerId?: string; paymentId?: string; saleId?: string; memberId?: string; staffId?: string; ids?: string[]; confirmation: string; reason: string }) =>
       repositories.dataCleanup.purge(input),
     onSuccess: () => {
       invalidateAudit(queryClient);
       queryClient.invalidateQueries({ queryKey: ["data-cleanup-records", identity.id] });
       queryClient.invalidateQueries();
     },
+  });
+}
+
+/** Deletes the delete notes themselves; no audit entry and no replacement note is written. */
+export function useDeletePurgeRecords() {
+  const repositories = useRepositories();
+  const queryClient = useQueryClient();
+  const { identity } = useDevIdentity();
+  return useMutation({
+    mutationFn: (input: { ids?: string[]; all?: boolean }) => repositories.dataCleanup.deleteRecords(input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["data-cleanup-records", identity.id] });
+    },
+  });
+}
+
+/** One page of deletable records for the chosen type, so the page never loads whole tables. */
+export function useCleanupCandidates(type: CleanupCandidateType, search: string, page: number) {
+  const repositories = useRepositories();
+  const { identity } = useDevIdentity();
+  return useQuery({
+    queryKey: ["data-cleanup-candidates", identity.id, type, search, page],
+    queryFn: () => repositories.dataCleanup.candidates({ type, search: search.trim() || undefined, page }),
+    placeholderData: keepPreviousData,
   });
 }
 

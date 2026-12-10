@@ -4,6 +4,7 @@ import { EMPTY } from "@/shared/lib/empty-value";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { Collapsible } from "@base-ui/react/collapsible";
 import { ArrowLeft, ArrowRight, ArrowLeftRight, Banknote, CalendarClock, CircleCheck, CreditCard, FileText, FileUp, Handshake, Landmark, Layers, Pencil, Plus, Receipt, Save, ShieldCheck, Smartphone, TriangleAlert, UserRound, WalletCards, X, type LucideIcon } from "lucide-react";
 import { CustomerImageUploadError, CustomerValidationError } from "@/data/contracts/customer-repository";
 import { useAccreditations, useCreateCustomerDraft, useCustomerNumberPreview, useMembers } from "@/data/queries";
@@ -204,6 +205,8 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
 
   const [step, setStep] = useState(STEP_CARD);
   const [draft, setDraft] = useState<CustomerDraft>(() => toDraft(existing));
+  // The extra contract options stay open while the person compares them, and close once a standard term is chosen again.
+  const [contractOptionsOpen, setContractOptionsOpen] = useState(draft.contractClassification === "N");
   // The next automatic Customer ID and the duplicate check of a typed one come from the server, not from the whole customer list.
   const numbering = useCustomerNumberPreview(draft.customerNumber ?? "", existing?.id);
   const [correcting, setCorrecting] = useState(false);
@@ -711,17 +714,19 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
           <SectionBlock title="Contract Terms" icon={<FileText className="tw:size-4" />}>
             <FieldShell ids={classificationIds} label="Contract type" required error={errors.contractClassification} labelFor={false}>
               <div className="tw:grid tw:grid-cols-1 tw:items-start tw:gap-3 tw:sm:grid-cols-2">
-              <PaymentOptionGrid label="Contract type" value={(draft.contractClassification || "S") as "S" | "N"} onChange={(value: "S" | "N") => set("contractClassification", value)} options={CLASSIFICATION_OPTIONS.filter((option) => option.value === "S").map((option) => ({ value: option.value, label: option.label, icon: option.icon }))} columns="two" className="tw:sm:grid-cols-1" describedBy={describedBy(classificationIds, errors.contractClassification)} invalid={Boolean(errors.contractClassification)} />
-              <details className="tw:group" open={draft.contractClassification === "N"}>
-                <summary className="tw:flex tw:min-h-[4.75rem] tw:w-full tw:cursor-pointer tw:list-none tw:items-center tw:gap-3 tw:rounded-xl tw:border-2 tw:border-dashed tw:border-border tw:bg-muted/30 tw:p-4 tw:text-sm tw:font-medium tw:text-foreground tw:transition-colors tw:hover:border-primary/50 tw:hover:bg-primary/5 tw:focus-visible:outline-none tw:focus-visible:ring-2 tw:focus-visible:ring-ring tw:[&::-webkit-details-marker]:hidden">
-                  <span className="tw:grid tw:size-9 tw:shrink-0 tw:place-items-center tw:rounded-lg tw:bg-primary/10 tw:text-primary"><Plus className="tw:size-4 tw:transition-transform tw:group-open:rotate-45" aria-hidden="true" /></span>
-                  <span className="tw:group-open:hidden">More contract options</span>
-                  <span className="tw:hidden tw:group-open:inline">Hide contract options</span>
-                </summary>
-                <div className="tw:mt-3">
-                  <PaymentOptionGrid label="Additional contract terms" value={(draft.contractClassification === "N" ? "N" : undefined)} onChange={() => set("contractClassification", "N")} options={CLASSIFICATION_OPTIONS.filter((option) => option.value === "N").map((option) => ({ value: option.value, label: option.label, icon: option.icon }))} columns="two" className="tw:sm:grid-cols-1" />
-                </div>
-              </details>
+              <PaymentOptionGrid label="Contract type" value={(draft.contractClassification || "S") as "S" | "N"} onChange={(value: "S" | "N") => { set("contractClassification", value); if (value !== "N") setContractOptionsOpen(false); }} options={CLASSIFICATION_OPTIONS.filter((option) => option.value === "S").map((option) => ({ value: option.value, label: option.label, icon: option.icon }))} columns="two" className="tw:sm:grid-cols-1" describedBy={describedBy(classificationIds, errors.contractClassification)} invalid={Boolean(errors.contractClassification)} />
+              <Collapsible.Root open={contractOptionsOpen} onOpenChange={setContractOptionsOpen}>
+                <Collapsible.Trigger className="tw:group tw:flex tw:min-h-[4.75rem] tw:w-full tw:cursor-pointer tw:items-center tw:gap-3 tw:rounded-xl tw:border-2 tw:border-dashed tw:border-border tw:bg-muted/30 tw:p-4 tw:text-left tw:text-sm tw:font-medium tw:text-foreground tw:transition-colors tw:hover:border-primary/50 tw:hover:bg-primary/5 tw:focus-visible:outline-none tw:focus-visible:ring-2 tw:focus-visible:ring-ring">
+                  <span className="tw:grid tw:size-9 tw:shrink-0 tw:place-items-center tw:rounded-lg tw:bg-primary/10 tw:text-primary"><Plus className="tw:size-4 tw:transition-transform tw:duration-300 tw:ease-out tw:group-data-panel-open:rotate-45 tw:motion-reduce:transition-none" aria-hidden="true" /></span>
+                  <span className="tw:group-data-panel-open:hidden">More contract options</span>
+                  <span className="tw:hidden tw:group-data-panel-open:inline">Hide contract options</span>
+                </Collapsible.Trigger>
+                <Collapsible.Panel className="contract-options-panel tw:h-(--collapsible-panel-height) tw:overflow-clip tw:transition-[height,opacity] tw:duration-300 tw:ease-out tw:data-starting-style:h-0 tw:data-starting-style:opacity-0 tw:data-ending-style:h-0 tw:data-ending-style:opacity-0 tw:motion-reduce:transition-none">
+                  <div className="tw:pt-3">
+                    <PaymentOptionGrid label="Additional contract terms" value={(draft.contractClassification === "N" ? "N" : undefined)} onChange={() => set("contractClassification", "N")} options={CLASSIFICATION_OPTIONS.filter((option) => option.value === "N").map((option) => ({ value: option.value, label: option.label, icon: option.icon }))} columns="two" className="tw:sm:grid-cols-1" />
+                  </div>
+                </Collapsible.Panel>
+              </Collapsible.Root>
               </div>
             </FieldShell>
             {asksNonStandard && standardSchedule ? (

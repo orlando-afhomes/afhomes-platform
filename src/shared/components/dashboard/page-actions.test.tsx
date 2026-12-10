@@ -47,3 +47,26 @@ it("shows no menu when there are two buttons or fewer", () => {
   render(<PageActions><button type="button">Save</button><button type="button">Cancel</button></PageActions>);
   expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
 });
+
+it("keeps the folded buttons in the menu while a dialog hides the page, and after it closes", () => {
+  const actions = (
+    <PageActions>
+      <button type="button">Submit Payment</button>
+      <button type="button">Change Card Level</button>
+      <button type="button">Request Cancellation</button>
+      <button type="button">Amend Terms</button>
+    </PageActions>
+  );
+  const { rerender } = render(<div data-testid="shell">{actions}</div>);
+  const folded = () => screen.getByText("Amend Terms").style.display;
+  const menu = () => screen.queryByRole("button", { name: "More actions", hidden: true });
+  expect(folded()).toBe("none");
+  expect(menu()).not.toBeNull();
+  // A dialog marks the page aria-hidden and another render lays the header out meanwhile.
+  rerender(<div data-testid="shell" aria-hidden="true">{actions}</div>);
+  expect(folded()).toBe("none");
+  expect(menu()).not.toBeNull();
+  rerender(<div data-testid="shell">{actions}</div>);
+  expect(folded()).toBe("none");
+  expect(menu()).not.toBeNull();
+});

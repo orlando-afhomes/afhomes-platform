@@ -4,7 +4,9 @@
 -- Super Administrator's permanent delete while Testing mode is on; the application
 -- cleanup service is the only path, and every delete writes an append-only purge_record.
 --
--- purge_record is itself append-only: it can be inserted and read, never updated or deleted.
+-- purge_record protects its content: rows can be inserted and read, never updated. The
+-- Super Administrator may remove a delete note while Testing mode is on (owner instruction
+-- 2026-12-10); the API is the only path, and that removal is intentionally not audited.
 --
 -- Apply once per environment after the Data Connect schema is deployed:
 --
@@ -36,14 +38,18 @@ for each row execute function afhomes_block_audit_update();
 create or replace function afhomes_block_purge_record_mutation() returns trigger
 language plpgsql as $$
 begin
+  -- The owner's 2026-12-10 instruction lets a Super Administrator remove delete notes while
+  -- Testing mode is on. The service enforces both checks; the row itself may disappear.
+  if tg_op = 'DELETE' then
+    return old;
+  end if;
   -- Deleting the actor account clears the stored actor link (FK ON DELETE SET NULL).
-  -- The note itself stays unchanged and is never deleted; every other update is refused.
-  if tg_op = 'UPDATE'
-     and new.actor_id is null and old.actor_id is not null
+  -- The note itself stays unchanged; every other update is refused.
+  if new.actor_id is null and old.actor_id is not null
      and (to_jsonb(new) - 'actor_id') = (to_jsonb(old) - 'actor_id') then
     return new;
   end if;
-  raise exception 'purge_record is append-only: % is not allowed (doc 12, 2026-12-09)', tg_op;
+  raise exception 'purge_record cannot be updated: % is not allowed (doc 12, 2026-12-10)', tg_op;
 end;
 $$;
 
@@ -62,4 +68,6 @@ for each row execute function afhomes_block_purge_record_mutation();
 --
 -- grant delete on audit_event to <app_role>;
 --
--- revoke update, delete on purge_record from <app_role>;
+-- The Super Administrator's note removal is the only app path that deletes a purge note. The
+-- trigger still refuses every UPDATE; grant DELETE on purge_record if the role does not have it.
+-- grant delete on purge_record to <app_role>;

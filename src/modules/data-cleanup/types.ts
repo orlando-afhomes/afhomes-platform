@@ -13,6 +13,8 @@ export type PurgePreview = {
   vipNumbers: string[];
   closedMonths: string[];
   warnings: string[];
+  /** Ids that no longer exist (another cleanup already removed them), so a retry can drop them. */
+  missingRecordIds?: string[];
 };
 
 export type PurgeRecordView = {
@@ -28,14 +30,9 @@ export type PurgeRecordView = {
   actorName: string | null;
 };
 
-export type PurgeFilter = {
-  module?: string;
-  entityType?: string;
-  action?: string;
-  actorId?: string;
-  from?: string;
-  to?: string;
-};
-
 export type PurgeCustomerInput = { customerId: string; confirmation: string; reason: string };
-export type PurgeAuditInput = { filter: PurgeFilter; confirmation: string; reason: string };
+
+/** One deletable record for the Data Cleanup list. */
+export type CleanupCandidateType = Exclude<PurgeType, "audit">;
+export type CleanupCandidate = { type: CleanupCandidateType; id: string; record: string; detail: string };
+export type CleanupCandidatePage = { items: CleanupCandidate[]; hasMore: boolean; pageSize: number };

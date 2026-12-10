@@ -94,7 +94,7 @@ export function AllowanceReviewPanel() {
 
   return (
     <>
-      {canSetStart ? <div><Button type="button" variant="outline" onClick={() => setStartOpen(true)}>Contract Start Dates</Button></div> : null}
+      {canSetStart ? <div className="tw:flex tw:justify-end"><Button type="button" variant="outline" onClick={() => setStartOpen(true)}>Contract Start Dates</Button></div> : null}
       {startOpen ? <ContractStartDialog onClose={() => setStartOpen(false)} /> : null}
       <StepBlock step={1} title="Month and Leader" connector={selected}>
         <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:sm:grid-cols-2">

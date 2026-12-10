@@ -188,11 +188,14 @@ describe.skipIf(!up)("early commission payout (emulators)", () => {
     await db.dbWrite(`mutation($d: CommissionClawback_Data!) { commissionClawback_insert(data: $d) }`, {
       d: { commissionId: dri.id, saleId: sale.id, recipientMemberId: referrerMemberId, trigger: "cancellation", raisedDate: `${lastMonthKey}-15`, amountCentavos: centavosToInt64(50_000), recoveries: [], writeOff: null },
     });
-    const paid = await commissions.payEarly(finance, dri.id, early(`E-DRI-${suffix}`));
+    const earlyProof = "data:image/png;base64,iVBORw0KGgo=";
+    const paid = await commissions.payEarly(finance, dri.id, early(`E-DRI-${suffix}`, { evidenceFileName: "proof.png", evidenceDataUrl: earlyProof }));
     expect(paid.paybackCentavos).toBe(50_000);
     expect(paid.commission.status).toBe("paid");
     const stored = (await records.loadCommission(dri.id))!;
     expect(stored.payout?.confirmedAt).toBeTruthy();
+    // The proof image is kept with the payout so the detail view can show it (owner instruction 2026-12-10).
+    expect(stored.payout?.evidenceFileDataUrl).toBe(earlyProof);
     expect(stored.amountCentavos - paid.paybackCentavos).toBe(150_000);
     const owed = (await records.loadCommissionClawbacks()).find((item) => item.recipientMemberId === referrerMemberId)!;
     expect(owed.recoveries).toHaveLength(1);

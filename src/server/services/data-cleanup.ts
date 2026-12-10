@@ -7,10 +7,10 @@ import { dbRead, dbWrite, listAll, uniqueViolation } from "@/server/db";
 import { getAdminApp } from "@/server/firebase-admin";
 import { customerIdentityFileOf, deleteCustomerIdentityFiles, deletePaymentEvidenceFile, deleteSellerAvatarFile, deleteStaffAvatarFile, staffAvatarFileOf } from "@/server/storage";
 import { newId, nowIso, transact } from "@/server/services/common";
+import { int64ToCentavos } from "@/server/money";
+import { formatPeso } from "@/shared/lib/money";
 import { adjustPayment } from "@/server/services/payments";
-import { listAuditIdsMatching } from "@/server/services/audit-read";
-import type { PurgeFilter, PurgePreview, PurgeRecordView, PurgeSettings, PurgeType } from "@/modules/data-cleanup/types";
-import type { AuditQuery } from "@/modules/audit/types";
+import type { PurgePreview, PurgeRecordView, PurgeSettings, PurgeType } from "@/modules/data-cleanup/types";
 
 const SETTINGS_KEY = "data-cleanup";
 const BULK_CAP = 50;
@@ -41,7 +41,7 @@ export async function setTestingMode(actor: Actor, testingMode: boolean): Promis
     variableDefinitions: row ? "$id: UUID!, $d: PurgeSettings_Data!" : "$d: PurgeSettings_Data!",
     fields: row ? "settings: purgeSettings_update(id: $id, data: $d)" : "settings: purgeSettings_insert(data: $d)",
     variables: row ? { id: row.id, d: data } : { d: { id: newId(), key: SETTINGS_KEY, ...data } },
-    audit: [{ action: "DATA_CLEANUP_TESTING_MODE_CHANGED", entityType: "settings", entityId: SETTINGS_KEY, details: { module: "vip-products", newValue: testingMode ? "on" : "off" } }],
+    audit: [],
   });
   return { testingMode, updatedAt: data.updatedAt };
 }
@@ -567,8 +567,8 @@ export async function purgeCustomer(actor: Actor, input: { customerId: string; c
     variables[`jobId${index}`] = job.id;
     variables[`jobIds${index}`] = job.createdCustomerIds;
   }
+  // Owner instruction 2026-12-10: a cleanup is not written to the audit log. Closing a month stays audited below.
   const audits = [
-    { action: "DATA_CLEANUP_PURGED", entityType: "customer", entityId: plan.customerId, details: { module: "vip-products", recordType: "customer", rowsRemoved, reason } },
     ...plan.closedMonths.map((month) => ({ action: "CLOSED_MONTH_CHANGED_AFTER_CLOSE", entityType: "month", entityId: month, details: { module: "finance", reason } })),
   ];
   await transact(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: audits });
@@ -721,7 +721,6 @@ export async function purgeSale(actor: Actor, input: { saleId: string; confirmat
   await transact(actor, {
     variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables,
     audit: [
-      { action: "DATA_CLEANUP_PURGED", entityType: "sale", entityId: plan.saleId, details: { module: "vip-products", recordType: "sale", rowsRemoved, reason } },
       ...plan.closedMonths.map((month) => ({ action: "CLOSED_MONTH_CHANGED_AFTER_CLOSE", entityType: "month", entityId: month, details: { module: "finance", reason } })),
     ],
   });
@@ -940,7 +939,6 @@ export async function purgeMember(actor: Actor, input: { memberId: string; confi
   await transact(actor, {
     variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables,
     audit: [
-      { action: "DATA_CLEANUP_PURGED", entityType: "member", entityId: plan.memberId, details: { module: "vip-products", recordType: "member", rowsRemoved, reason } },
       ...plan.closedMonths.map((month) => ({ action: "CLOSED_MONTH_CHANGED_AFTER_CLOSE", entityType: "month", entityId: month, details: { module: "finance", reason } })),
     ],
   });
@@ -1047,8 +1045,7 @@ export async function purgeStaff(actor: Actor, input: { staffId: string; confirm
   deleteStep("staffIds", "staffMember", plan.tables.staffMembers);
   deleteStep("auditIds", "auditEvent", plan.tables.auditEvents);
   await transact(actor, {
-    variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables,
-    audit: [{ action: "DATA_CLEANUP_PURGED", entityType: "staff", entityId: plan.staffId, details: { module: "vip-products", recordType: "staff", rowsRemoved, reason } }],
+    variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [],
   });
   return finishOrPending({ noteId, occurredAt, recordType: "staff", recordIds: plan.recordIds, reason, rowsRemoved });
 }
@@ -1156,7 +1153,6 @@ async function executeReceiptPurge(actor: Actor, plan: ReceiptPlan, job: PurgeJo
       ].join("\n"),
       variables: { paymentId: plan.paymentId, auditIds },
       audit: [
-        { action: "DATA_CLEANUP_PURGED", entityType: "payment", entityId: plan.paymentId, details: { module: "vip-products", recordType: "receipt", rowsRemoved, reason } },
         ...plan.closedMonths.map((month) => ({ action: "CLOSED_MONTH_CHANGED_AFTER_CLOSE", entityType: "month", entityId: month, details: { module: "finance", reason } })),
       ],
     });
@@ -1230,39 +1226,6 @@ export async function purgeReceipt(actor: Actor, input: { paymentId: string; con
   }
 }
 
-export async function previewAudit(actor: Actor, filter: PurgeFilter): Promise<PurgePreview> {
-  await requireTestingMode(actor);
-  const ids = await listAuditIdsMatching(filter as AuditQuery);
-  if (ids.length > BULK_CAP) throw new ApiError(409, "bulk_cap", `This filter matches ${ids.length} audit entries. Narrow it to ${BULK_CAP} or fewer.`);
-  return {
-    type: "audit", recordIds: ids, recordLabel: `${ids.length} audit entries`, counts: { auditEvents: ids.length },
-    files: 0, moneyCentavos: 0, vipNumbers: [], closedMonths: [], warnings: [],
-  };
-}
-
-export async function purgeAudit(actor: Actor, input: { filter: PurgeFilter; confirmation: string; reason: string }): Promise<PurgeRecordView> {
-  await requireTestingMode(actor);
-  const reason = input.reason.trim();
-  if (!reason) throw new ApiError(422, "validation_failed", "A reason is required.");
-  const ids = await listAuditIdsMatching(input.filter as AuditQuery);
-  if (ids.length > BULK_CAP) throw new ApiError(409, "bulk_cap", `This filter matches ${ids.length} audit entries. Narrow it to ${BULK_CAP} or fewer.`);
-  if (input.confirmation.trim() !== "DELETE") throw new ApiError(422, "confirmation_mismatch", "Type DELETE to confirm.");
-  const noteId = newId();
-  await transact(actor, {
-    variableDefinitions: "$ids: [UUID!]!, $purgeRecord: PurgeRecord_Data!",
-    fields: "deleted: auditEvent_deleteMany(where: { id: { in: $ids } })\npurgeRecord: purgeRecord_insert(data: $purgeRecord)",
-    variables: {
-      ids,
-      purgeRecord: { id: noteId, actorId: actor.userId, recordType: "audit", recordIds: ids, filter: input.filter, reason, rowsRemoved: { auditEvents: ids.length }, filesRemoved: 0 },
-    },
-    audit: [{ action: "DATA_CLEANUP_PURGED", entityType: "audit", entityId: "audit", details: { module: "vip-products", recordType: "audit", rows: ids.length, reason, filter: input.filter } }],
-  });
-  return {
-    id: noteId, occurredAt: nowIso(), recordType: "audit", recordIds: ids, filter: input.filter, reason,
-    rowsRemoved: { auditEvents: ids.length }, filesRemoved: 0, failures: [], actorName: null,
-  };
-}
-
 const BULK_LABELS: Record<Exclude<PurgeType, "audit">, string> = {
   customer: "customers",
   receipt: "receipts",
@@ -1284,19 +1247,30 @@ export async function previewBulk(actor: Actor, input: { type: Exclude<PurgeType
   const ids = [...new Set(input.ids)];
   if (ids.length === 0) throw new ApiError(422, "validation_failed", "Select at least one record.");
   if (ids.length > BULK_CAP) throw new ApiError(409, "bulk_cap", `Select ${BULK_CAP} records or fewer in one delete.`);
-  const plans = await Promise.all(ids.map((id) => planOne(input.type, id)));
+  const results = await Promise.all(ids.map(async (id) => {
+    try {
+      return { id, plan: await planOne(input.type, id) };
+    } catch (error) {
+      // A retry selection can still name a record another cleanup already removed.
+      if (error instanceof ApiError && error.status === 404) return { id, plan: null };
+      throw error;
+    }
+  }));
+  const plans = results.flatMap((result) => (result.plan ? [result.plan] : []));
+  const missingRecordIds = results.filter((result) => !result.plan).map((result) => result.id);
   const counts: Record<string, number> = {};
   for (const plan of plans) for (const [table, count] of Object.entries(plan.counts)) counts[table] = (counts[table] ?? 0) + count;
   return {
     type: input.type,
     recordIds: plans.flatMap((plan) => plan.recordIds),
-    recordLabel: `${ids.length} ${BULK_LABELS[input.type]}`,
+    recordLabel: `${plans.length} ${BULK_LABELS[input.type]}`,
     counts,
     files: plans.reduce((sum, plan) => sum + plan.files, 0),
     moneyCentavos: plans.reduce((sum, plan) => sum + plan.moneyCentavos, 0),
     vipNumbers: [...new Set(plans.flatMap((plan) => plan.vipNumbers))],
     closedMonths: [...new Set(plans.flatMap((plan) => plan.closedMonths))],
     warnings: [...new Set(plans.flatMap((plan) => plan.warnings))],
+    missingRecordIds,
   };
 }
 
@@ -1312,8 +1286,19 @@ export async function purgeBulk(actor: Actor, input: { type: Exclude<PurgeType, 
   const ids = [...new Set(input.ids)];
   if (ids.length === 0) throw new ApiError(422, "validation_failed", "Select at least one record.");
   if (ids.length > BULK_CAP) throw new ApiError(409, "bulk_cap", `Select ${BULK_CAP} records or fewer in one delete.`);
+  // A record removed by another cleanup is skipped, so a retry is never blocked by a stale id.
+  const results = await Promise.all(ids.map(async (id) => {
+    try {
+      return { id, plan: await planOne(input.type, id) };
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return { id, plan: null };
+      throw error;
+    }
+  }));
+  const plans = results.flatMap((result) => (result.plan ? [result.plan] : []));
+  const missing = results.filter((result) => !result.plan).map((result) => result.id);
+  if (plans.length === 0) throw new ApiError(409, "already_deleted", "None of the selected records still exist. Refresh the list and choose again.");
   // Each record keeps its own append-only note and cascade; the request only caps the run.
-  const plans = await Promise.all(ids.map((id) => planOne(input.type, id)));
   // Refuse a protected selection before the first record is removed, so a retry
   // never starts from a half-finished batch.
   await assertSafeAccountTargets(actor, plans.flatMap(planAccountIds));
@@ -1341,34 +1326,36 @@ export async function purgeBulk(actor: Actor, input: { type: Exclude<PurgeType, 
   const rowsRemoved: Record<string, number> = {};
   for (const note of notes) for (const [table, count] of Object.entries(note.rowsRemoved)) rowsRemoved[table] = (rowsRemoved[table] ?? 0) + count;
   return {
-    id: notes[0]?.id ?? newId(), occurredAt: nowIso(), recordType: `${input.type}-bulk`, recordIds: ids, filter: null, reason,
+    id: notes[0]?.id ?? newId(), occurredAt: nowIso(), recordType: `${input.type}-bulk`, recordIds: plans.flatMap((plan) => plan.recordIds), filter: null, reason,
     rowsRemoved, filesRemoved: notes.reduce((sum, note) => sum + note.filesRemoved, 0),
-    failures: notes.flatMap((note) => note.failures), actorName: null,
+    failures: [
+      ...(missing.length ? [`${missing.length} selected record(s) were already deleted and were skipped.`] : []),
+      ...notes.flatMap((note) => note.failures),
+    ],
+    actorName: null,
   };
 }
 
-export async function previewPurge(actor: Actor, input: { type: PurgeType; customerId?: string; paymentId?: string; saleId?: string; memberId?: string; staffId?: string; ids?: string[]; filter?: PurgeFilter }): Promise<PurgePreview> {
+export async function previewPurge(actor: Actor, input: { type: Exclude<PurgeType, "audit">; customerId?: string; paymentId?: string; saleId?: string; memberId?: string; staffId?: string; ids?: string[] }): Promise<PurgePreview> {
   if (input.type === "customer" && input.customerId) return previewCustomer(actor, input.customerId);
   if (input.type === "receipt" && input.paymentId) return previewReceipt(actor, input.paymentId);
   if (input.type === "sale" && input.saleId) return previewSale(actor, input.saleId);
   if (input.type === "member" && input.memberId) return previewMember(actor, input.memberId);
   if (input.type === "staff" && input.staffId) return previewStaff(actor, input.staffId);
-  if (input.ids?.length && input.type !== "audit") return previewBulk(actor, { type: input.type, ids: input.ids });
-  if (input.type === "audit") return previewAudit(actor, input.filter ?? {});
+  if (input.ids?.length) return previewBulk(actor, { type: input.type, ids: input.ids });
   throw new ApiError(422, "validation_failed", `The ${input.type} record id is required.`);
 }
 
 export async function purge(
   actor: Actor,
-  input: { type: PurgeType; customerId?: string; paymentId?: string; saleId?: string; memberId?: string; staffId?: string; ids?: string[]; filter?: PurgeFilter; confirmation: string; reason: string },
+  input: { type: Exclude<PurgeType, "audit">; customerId?: string; paymentId?: string; saleId?: string; memberId?: string; staffId?: string; ids?: string[]; confirmation: string; reason: string },
 ): Promise<PurgeRecordView> {
   if (input.type === "customer" && input.customerId) return purgeCustomer(actor, { customerId: input.customerId, confirmation: input.confirmation, reason: input.reason });
   if (input.type === "receipt" && input.paymentId) return purgeReceipt(actor, { paymentId: input.paymentId, confirmation: input.confirmation, reason: input.reason });
   if (input.type === "sale" && input.saleId) return purgeSale(actor, { saleId: input.saleId, confirmation: input.confirmation, reason: input.reason });
   if (input.type === "member" && input.memberId) return purgeMember(actor, { memberId: input.memberId, confirmation: input.confirmation, reason: input.reason });
   if (input.type === "staff" && input.staffId) return purgeStaff(actor, { staffId: input.staffId, confirmation: input.confirmation, reason: input.reason });
-  if (input.ids?.length && input.type !== "audit") return purgeBulk(actor, { type: input.type, ids: input.ids, confirmation: input.confirmation, reason: input.reason });
-  if (input.type === "audit") return purgeAudit(actor, { filter: input.filter ?? {}, confirmation: input.confirmation, reason: input.reason });
+  if (input.ids?.length) return purgeBulk(actor, { type: input.type, ids: input.ids, confirmation: input.confirmation, reason: input.reason });
   throw new ApiError(422, "validation_failed", `The ${input.type} record id is required.`);
 }
 
@@ -1379,4 +1366,91 @@ export async function listPurgeRecords(actor: Actor): Promise<PurgeRecordView[]>
     "purgeRecords", "id occurredAt recordType recordIds filter reason rowsRemoved filesRemoved failures actor { displayName }", { orderBy: "[{ occurredAt: DESC }]" },
   );
   return rows.map(purgeRecordView);
+}
+
+/**
+ * Deletes delete notes themselves (owner instruction 2026-12-10). The removal leaves no audit entry and no new note:
+ * a cleanup can be forgotten completely. Super Administrator only, and only while Testing mode is on.
+ */
+export async function deletePurgeRecords(actor: Actor, input: { ids?: string[]; all?: boolean }): Promise<{ deleted: number }> {
+  await requireTestingMode(actor);
+  const ids = input.all ? (await listAll<{ id: string }>("purgeRecords", "id")).map((row) => row.id) : (input.ids ?? []);
+  if (!ids.length) throw new ApiError(422, "validation_failed", "Choose the delete notes to remove.");
+  try {
+    const result = await dbWrite<{ deleted: number }>(
+      "mutation($ids: [UUID!]!) { deleted: purgeRecord_deleteMany(where: { id: { in: $ids } }) }",
+      { ids },
+    );
+    return { deleted: result.deleted };
+  } catch (error) {
+    // A database that still has the old note-protection trigger or role revoke needs the updated SQL.
+    const detail = error instanceof Error ? error.message : "";
+    if (/purge_record is append-only|permission denied/i.test(detail)) {
+      throw new ApiError(409, "note_removal_unavailable", "The database still protects delete notes. Apply the updated audit security SQL first.");
+    }
+    throw error;
+  }
+}
+
+export type CleanupCandidate = { type: Exclude<PurgeType, "audit">; id: string; record: string; detail: string };
+
+const CANDIDATE_PAGE_SIZE = 50;
+
+type CandidateQuery = { where?: string; definitions?: string; variables?: Record<string, unknown>; orderBy: string };
+async function candidatePage<T>(table: string, fields: string, query: CandidateQuery, page: number): Promise<{ rows: T[]; hasMore: boolean }> {
+  const definitions = ["$limit: Int!", "$offset: Int!", query.definitions].filter(Boolean).join(", ");
+  const where = query.where ? `where: ${query.where}, ` : "";
+  const result = await dbRead<Record<string, T[]>>(
+    `query(${definitions}) { ${table}(${where}orderBy: [${query.orderBy}], limit: $limit, offset: $offset) { ${fields} } }`,
+    { ...query.variables, limit: CANDIDATE_PAGE_SIZE + 1, offset: (page - 1) * CANDIDATE_PAGE_SIZE },
+  );
+  const rows = result[table] ?? [];
+  return { rows: rows.slice(0, CANDIDATE_PAGE_SIZE), hasMore: rows.length > CANDIDATE_PAGE_SIZE };
+}
+
+/**
+ * One page of deletable records for the Data Cleanup list (review 2026-12-10): one record type at a
+ * time, so a large database is never shipped to the browser. Super Administrator only.
+ */
+export async function cleanupCandidates(actor: Actor, input: { type: Exclude<PurgeType, "audit">; search?: string; page?: number }): Promise<{ items: CleanupCandidate[]; hasMore: boolean; pageSize: number }> {
+  requireSuperAdmin(actor);
+  const page = Math.max(1, Math.floor(input.page ?? 1));
+  const search = input.search?.trim() ?? "";
+  const like = search ? { q: `%${search}%` } : {};
+  const definitions = search ? "$q: String!" : "";
+  const pageResult = async <T>(table: string, fields: string, query: CandidateQuery) => candidatePage<T>(table, fields, query, page);
+
+  if (input.type === "customer") {
+    const result = await pageResult<{ id: string; displayName: string; customerNumber: string | null; status: string }>("customers", "id displayName customerNumber status", {
+      where: search ? "{ _or: [ { displayName: { pattern: { like: $q, ignoreCase: true } } }, { customerNumber: { pattern: { like: $q, ignoreCase: true } } } ] }" : undefined,
+      definitions, variables: like, orderBy: "{ displayName: ASC }, { id: ASC }",
+    });
+    return { items: result.rows.map((row) => ({ type: "customer", id: row.id, record: row.displayName, detail: row.customerNumber ?? row.status })), hasMore: result.hasMore, pageSize: CANDIDATE_PAGE_SIZE };
+  }
+  if (input.type === "receipt") {
+    const result = await pageResult<{ id: string; referenceNo: string | null; documentNo: string | null; amountCentavos: string; method: string; status: string }>("payments", "id referenceNo documentNo amountCentavos method status", {
+      where: search ? "{ _or: [ { referenceNo: { pattern: { like: $q, ignoreCase: true } } }, { documentNo: { pattern: { like: $q, ignoreCase: true } } } ] }" : undefined,
+      definitions, variables: like, orderBy: "{ paidDate: DESC }, { id: ASC }",
+    });
+    return { items: result.rows.map((row) => ({ type: "receipt", id: row.id, record: row.referenceNo ?? row.documentNo ?? row.id, detail: `${formatPeso(int64ToCentavos(row.amountCentavos))} · ${row.method} · ${row.status}` })), hasMore: result.hasMore, pageSize: CANDIDATE_PAGE_SIZE };
+  }
+  if (input.type === "sale") {
+    const result = await pageResult<{ id: string; productCode: string; status: string; customer: { displayName: string } | null }>("sales", "id productCode status customer { displayName }", {
+      where: search ? "{ _or: [ { productCode: { pattern: { like: $q, ignoreCase: true } } }, { customer: { displayName: { pattern: { like: $q, ignoreCase: true } } } } ] }" : undefined,
+      definitions, variables: like, orderBy: "{ recordedDate: DESC }, { id: ASC }",
+    });
+    return { items: result.rows.map((row) => ({ type: "sale", id: row.id, record: row.customer?.displayName ?? row.id, detail: `${row.productCode} · ${row.status}` })), hasMore: result.hasMore, pageSize: CANDIDATE_PAGE_SIZE };
+  }
+  if (input.type === "member") {
+    const result = await pageResult<{ id: string; displayName: string; designation: string; status: string }>("members", "id displayName designation status", {
+      where: search ? '{ status: { ne: "deleted" }, displayName: { pattern: { like: $q, ignoreCase: true } } }' : '{ status: { ne: "deleted" } }',
+      definitions, variables: like, orderBy: "{ displayName: ASC }, { id: ASC }",
+    });
+    return { items: result.rows.map((row) => ({ type: "member", id: row.id, record: row.displayName, detail: `${row.designation} · ${row.status}` })), hasMore: result.hasMore, pageSize: CANDIDATE_PAGE_SIZE };
+  }
+  const result = await pageResult<{ id: string; displayName: string; position: string; status: string }>("staffMembers", "id displayName position status", {
+    where: search ? '{ status: { ne: "deleted" }, displayName: { pattern: { like: $q, ignoreCase: true } } }' : '{ status: { ne: "deleted" } }',
+    definitions, variables: like, orderBy: "{ displayName: ASC }, { id: ASC }",
+  });
+  return { items: result.rows.map((row) => ({ type: "staff", id: row.id, record: row.displayName, detail: `${row.position} · ${row.status}` })), hasMore: result.hasMore, pageSize: CANDIDATE_PAGE_SIZE };
 }

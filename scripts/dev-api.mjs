@@ -11,7 +11,7 @@ import { parseEnv } from "node:util";
 
 const args = process.argv.slice(2);
 const envFlag = args.indexOf("--env");
-const envFile = envFlag >= 0 ? args.splice(envFlag, 2)[1] : "scripts/api-local.env";
+const envFile = envFlag >= 0 ? args.splice(envFlag, 2)[1] : "scripts/local-api.env";
 if (!envFile) throw new Error("--env needs a file path.");
 const settings = parseEnv(readFileSync(resolve(process.cwd(), envFile), "utf8"));
 const next = new URL("../node_modules/next/dist/bin/next", import.meta.url);

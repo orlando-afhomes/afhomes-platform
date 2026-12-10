@@ -1,9 +1,9 @@
 // Keeps the generated deployment evidence separate from the release runbook.
 //
-//   node scripts/update-deployment-record.mjs --refresh          regenerate the configuration snapshot
-//   node scripts/update-deployment-record.mjs --note "text"      add a manual row to the activity log
+//   node scripts/deployment-record.mjs --refresh          regenerate the configuration snapshot
+//   node scripts/deployment-record.mjs --note "text"      add a manual row to the activity log
 //                                                                (for console steps no command can capture)
-//   node scripts/update-deployment-record.mjs --hook             Claude Code hook: reads the tool call as JSON
+//   node scripts/deployment-record.mjs --hook             Claude Code hook: reads the tool call as JSON
 //                                                                on stdin, logs state-changing Firebase commands
 //                                                                and refreshes the snapshot when deployment
 //                                                                config files are edited

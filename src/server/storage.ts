@@ -38,7 +38,7 @@ function displayName(original: string | null, extension: string): string {
 function bucket() {
   const projectId = process.env.FIREBASE_PROJECT_ID ?? "demo-afhomes";
   if (projectId.startsWith("demo-") && !process.env.FIREBASE_STORAGE_EMULATOR_HOST) {
-    throw new Error("Demo project needs FIREBASE_STORAGE_EMULATOR_HOST (run with scripts/api-local.env).");
+    throw new Error("Demo project needs FIREBASE_STORAGE_EMULATOR_HOST (run with scripts/local-api.env).");
   }
   return getStorage(getAdminApp()).bucket(process.env.FIREBASE_STORAGE_BUCKET ?? `${projectId}.appspot.com`);
 }

@@ -1,6 +1,6 @@
 // Pre-deploy check for the Help Center settings. Run it against the target environment:
 //   npm run check:help-center
-//   node --env-file=.env.staging node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/check-help-center-config.ts
+//   node --env-file=.env.staging node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/help-check.ts
 // It prints only variable names and problems, never the configured values.
 import { checkHelpCenterConfig } from "../src/modules/help-center/config";
 

@@ -11,7 +11,7 @@ export function getAdminApp(): App {
   const projectId = process.env.FIREBASE_PROJECT_ID ?? "demo-afhomes";
   const emulatorsSet = Boolean(process.env.FIREBASE_AUTH_EMULATOR_HOST && process.env.DATA_CONNECT_EMULATOR_HOST);
   if (projectId.startsWith("demo-") && !emulatorsSet) {
-    throw new Error("Demo project needs FIREBASE_AUTH_EMULATOR_HOST and DATA_CONNECT_EMULATOR_HOST (run with scripts/api-local.env).");
+    throw new Error("Demo project needs FIREBASE_AUTH_EMULATOR_HOST and DATA_CONNECT_EMULATOR_HOST (run with scripts/local-api.env).");
   }
   if (!projectId.startsWith("demo-") && (process.env.FIREBASE_AUTH_EMULATOR_HOST || process.env.DATA_CONNECT_EMULATOR_HOST)) {
     throw new Error("Emulator hosts are set for a non-demo project. Refusing to start.");

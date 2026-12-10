@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { CONFIG_MARKERS, LOG_MARKERS, RECORD, appendLogRow, buildConfigSnapshot, classifyCommand, handleHook, logRow, outcomeOf } from "./update-deployment-record.mjs";
+import { CONFIG_MARKERS, LOG_MARKERS, RECORD, appendLogRow, buildConfigSnapshot, classifyCommand, handleHook, logRow, outcomeOf } from "./deployment-record.mjs";
 
 test("classifyCommand keeps state-changing Firebase commands and drops file paths", () => {
   assert.equal(

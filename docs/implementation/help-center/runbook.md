@@ -29,7 +29,7 @@ Run against the target environment before every release that touches the Help Ce
 npm run check:help-center
 
 # Local run from an environment file
-node --env-file=.env.staging node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/check-help-center-config.ts
+node --env-file=.env.staging node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/help-check.ts
 ```
 
 It prints `Help Center configuration is valid.` and exits 0, or lists the failing variable names and exits 1. It never prints the configured values. The runtime fallbacks remain: a missing form link shows **Contact AFhomes**, and a missing review link hides **Review Tickets**.

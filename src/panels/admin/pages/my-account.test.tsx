@@ -37,6 +37,8 @@ const staff: StaffMember = {
   civilStatus: "Single",
   governmentIdType: "Philippine National ID",
   governmentIdNumber: "123456789012",
+  tin: "837538674",
+  dateOfBirth: "1990-05-04",
 };
 
 const linkedAccount: LinkedAccountSummary = {
@@ -83,6 +85,13 @@ async function goBackToPersonal(user: ReturnType<typeof userEvent.setup>) {
   for (let index = 0; index < 3; index += 1) {
     await user.click(await screen.findByRole("button", { name: "Back" }));
   }
+}
+
+/** Contact & Address is the second step, reached with one Next from Personal. */
+async function openContactStep(user: ReturnType<typeof userEvent.setup>) {
+  await openEdit(user);
+  await user.click(await screen.findByRole("button", { name: "Next" }));
+  await screen.findByText("Contact Information");
 }
 
 function UpdateHarness() {
@@ -259,5 +268,75 @@ describe("My Account profile", () => {
 
     resolvePost?.(json({ staff: { ...staff, firstName: "Orly" } }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  });
+});
+
+describe("My Account contact fields match customer creation", () => {
+  it("takes the nine digits after a fixed 09 mobile prefix", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await openContactStep(user);
+
+    const mobile = document.getElementById("account-mobile") as HTMLInputElement;
+    expect(screen.getByText("Enter the nine digits after 09.")).toBeTruthy();
+    expect(mobile).toHaveAttribute("placeholder", "171234567");
+
+    await user.type(mobile, "171234567");
+    expect(mobile).toHaveValue("171234567");
+
+    for (let index = 0; index < 2; index += 1) {
+      await user.click(await screen.findByRole("button", { name: "Next" }));
+    }
+    expect(await screen.findByText("09171234567")).toBeTruthy();
+  });
+
+  it("keeps only the local landline digits the address area code expects", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await openContactStep(user);
+
+    const landline = document.getElementById("account-telephone") as HTMLInputElement;
+    await user.type(landline, "81234567");
+    expect(landline).toHaveValue("81234567");
+
+    await user.type(landline, "9");
+    expect(landline).toHaveValue("81234567");
+  });
+
+  it("labels and groups the TIN the way customer creation does", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await openContactStep(user);
+
+    const tin = await screen.findByLabelText("TIN number");
+    await user.clear(tin);
+    await user.type(tin, "123456789");
+    expect(tin).toHaveValue("123-456-789");
+  });
+
+  it("shows the saved TIN with dashes before it is edited", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await openContactStep(user);
+
+    expect(document.getElementById("account-tin")).toHaveValue("837-538-674");
+  });
+
+  it("puts the address before the contact fields so the landline area code follows it", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await openContactStep(user);
+
+    const street = screen.getByLabelText(/No\.\/Street\/Subdivision/i);
+    const contact = screen.getByText("Contact Information");
+    expect(street.compareDocumentPosition(contact) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("shows the saved Birth Date on the Personal step", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await openEdit(user);
+
+    expect(await screen.findByLabelText(/birth date/i)).toHaveValue("1990-05-04");
   });
 });

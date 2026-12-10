@@ -26,7 +26,7 @@ import { QueryState } from "@/shared/components/modern/query-state";
 import { BizBadge } from "@/shared/components/business/biz-badge";
 import { DataTable, TABLE_PAGE_SIZE } from "@/shared/components/modern/data-table";
 import { useTierDisplayName } from "../components/use-name";
-import { PurgeBulkButton } from "../components/purge-button";
+import { PurgeBulkButton, usePurgeSelection } from "../components/purge-button";
 
 const STATUS_OPTIONS = [
   { value: "all", label: "All statuses" },
@@ -75,6 +75,7 @@ export function CustomersTab() {
   const [reviewTarget, setReviewTarget] = useState<{ customer: Customer; action: "approve" | "send_back" | "reject" } | null>(null);
   const [preparingCustomer, setPreparingCustomer] = useState<Customer | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const canSelectRows = usePurgeSelection();
 
   const memberName = useMemo(() => new Map((members.data ?? []).map((member) => [member.id, member.displayName])), [members.data]);
   const rows = useMemo(() => customers.data?.items ?? [], [customers.data]);
@@ -126,7 +127,7 @@ export function CustomersTab() {
           data={rows}
           columns={columns}
           getRowId={(row) => row.id}
-          selection={{ selected, onChange: setSelected }}
+          selection={canSelectRows ? { selected, onChange: setSelected } : undefined}
           emptyText={isFiltered ? "No customers match the current search or filter." : "No customers yet."}
           caption="Customers"
           loading={customers.isPlaceholderData}

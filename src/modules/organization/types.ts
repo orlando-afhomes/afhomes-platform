@@ -208,6 +208,8 @@ export type StaffMember = {
   tin?: string | null;
   gender?: string | null;
   civilStatus?: string | null;
+  /** Date-only YYYY-MM-DD; used with the aligned personal details. */
+  dateOfBirth?: string | null;
   governmentIdType?: string | null;
   governmentIdNumber?: string | null;
 };

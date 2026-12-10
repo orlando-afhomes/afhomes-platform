@@ -111,64 +111,74 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 # Latest Session Snapshot
 
 ## 1. Session Metadata
-- Saved at: 2026-12-09, after the Phase 1–4 browser walkthroughs and four verification fixes (Asia/Manila).
+- Saved at: 2026-12-10 (Asia/Manila), after the naming-checker fix, the multi-branch push, and the local run with sample data.
 - Repository: `afhomes-platform` (`C:\Users\SSD-ORLANDO\Documents\Project\afhomes-platform`).
-- Branch: `develop`; HEAD: `b74f84b`; all session work is unstaged.
-- Session objective: finish the remaining Phase 1–4 verification and browser walkthroughs.
-- Development phase: release verification, not a new feature phase.
+- Branch: `orlando/develop`; HEAD: `3d919b2`; working tree clean.
+- Session objective: fix the implementation-review finding on the naming checker, commit and push to every branch except `release/v1.0`, then run the app locally and seed sample data.
+- Development phase: release verification and codebase cleanup, not a new feature phase.
+- Context note: this session began from a compacted summary; details before that summary are historical, not re-verified here.
 
 ## 2. Current Project State
-- Phases 1–4 are implemented and in the live release commit `87d547d` (`build-2026-12-09-002`).
-- This session completed the browser walkthroughs and found/fixed four defects; no business rule changed.
-- Local stack was used: Next dev on 3000 with the ordinary emulators (Auth 9099, SQL Connect 9399, Storage 9199) and the fixture seed. The disposable test emulators (9296/9596/9297) ran the full suite.
-- Local data is test data and was mutated: Ana Mendoza was ended and re-accredited as AAO26120001 (old AAO26020001 stays Ended), a draft customer (Florencia Mallari) was permanently deleted, and a Gold→Bronze change on Evelyn Samonte is pending. Reseed with `npm run db:seed:fixtures` if a clean baseline is wanted.
+- The two-word naming rule is now fully enforced: lowercase kebab-case, hyphen separators, no underscores, no internal dots, no camelCase, no double or trailing hyphens, one leading ordering number allowed.
+- `3d919b2` holds the naming pass (249 renames, 7 print-template PDFs, 3 dotted config renames, checker, tests, rule docs) and is pushed to `orlando/develop`, `develop`, `claud/develop` and `main`.
+- `release/v1.0` remains at `38bccea`; production is still that commit. No deployment was performed.
+- Local stack is running: Next dev on 3000, emulators Auth 9099, SQL Connect 9399, Storage 9199, all up, home page HTTP 200.
+- Local database currently holds the sample seed (11 sign-in accounts, 4 members, 1 customer, 1 contract, 1 sale, 2 payments, 1 membership, 5 outlets, 3 products, 4 payment schemes, 20 reference entries).
 
 ## 3. Important Decisions
-- No business rule changed. Every production migration, deploy, commit, push or deletion still needs the owner's direct command.
-- Finance may open the contract detail page (module gate now includes Finance) because the approved flow makes a Finance user the confirmer; every action remains server-guarded.
-- The built-in role audit event now writes `module: "organization"`; stored audit rows with an unknown module fall back to Organization in the notification shell instead of crashing it.
-- Customers Discard Draft is gated by the Delete box, matching the approved action map.
-- The tier-change client sends only the strict body fields; `id` and `action` are stripped.
-- Owner decisions 2026-12-09: credited money satisfies the replacement's initial payment; replacement membership waits for full payment; already-paid BA/PA offsets future allowances; Personal Bonus stays manual; Non-Standard changes need Super Admin approval then Finance confirmation; a same-level price cut triggers the clawback; no fee or time limit; HR stays out of Roles.
+- Naming scope is project-authored code and docs; `public/images` and generated files are excluded.
+- The three public experience URL folders stay as owner-approved 3-word exceptions, recorded in `naming-ignore.json`.
+- `.test`, `.spec`, `.d.ts`, `.generated`, `.config`, `.fixture`, `.stories` are treated as markers, not words; the React `use` prefix counts as a word.
+- Dotted names such as `vitest-setup.ts` are the standard, so the old dotted config names were renamed rather than allowlisted.
+- Git and deployment actions still require a direct owner command; the owner authorized this session's commit and push to all branches except `release/v1.0`.
+- Sample seed replaces existing local records; the owner asked for it and it ran.
 
 ## 4. Completed Work
-- Fixed the role-access audit module crash (`src/server/services/role-access.ts`, `src/panels/admin/notifications/module-nav.ts`) and added regression tests.
-- Fixed Discard Draft gating (`customer-actions.ts`, customer detail and list pages) and added the Delete-case test.
-- Fixed the tier-change request 422 (`src/data/http/repositories.ts`) and let Finance open the contract page (`sales-contract-detail-page.tsx`); the contract frame tolerates a 403 membership read (`contract-sections.tsx`).
-- Production read-only check (Firebase Console, SQL Connect, Data tab): `SystemRoleAccess`, `RoleAccessVersion`, `PurgeSettings`, `PurgeRecord` and `PurgeJob` are present; `PurgeSettings.testingMode` is false; `PurgeRecord` holds the probe and cleanup notes.
-- Browser evidence: Phase 1 suspend/lift kept AAO26020001, ending denied the sales-only login, Accredit again reused the login with AAO26120001, leader vs Administrator Deactivate behaved correctly, and a leader saw no reason; Phase 2 deleted a draft customer end-to-end with a delete note and Testing mode returned off; Phase 3 Clerk/Administrator/Finance completed a Silver replacement (VIP number 26120900001S1T04S, old Bronze marked Upgraded); Phase 4 View-only and no-Delete were refused server-side and the saved grid took effect on the next request.
-- `docs/tasks/todo.md` updated with the evidence and completed checks.
+- TDD fix of `scripts/check-names.mjs`: wrote `scripts/name-test.mjs` first (9 tests, 5 failing on camelCase, underscores, internal dots, double/trailing hyphens, middle numbers), then fixed the checker until 9/9 passed.
+- Renamed `apphosting.release.yaml` to `apphosting-release.yaml`, `firebase.production.json` to `firebase-production.json`, and `vitest.setup.ts` to `vitest-setup.ts`, updating every reference (`vitest.config.ts`, `docs/deployment/deployment-record.md`, `docs/implementation/02-full-stack/03-production/launch-checklist.md`, `scripts/record-test.mjs`).
+- Added `npm run test:names` and wired it into `README.md`, `docs/development/local-setup.md`, and `.github/workflows/release.yml`.
+- Committed as `3d919b2` "Rename files to two words and enforce naming" and pushed `orlando/develop`, `develop`, `claud/develop`, `main` by fast-forward.
+- Started the local app (background dev server) and opened `http://localhost:3000` in Chrome; seeded sample data; verified a sample login against the Auth emulator.
 
 ## 5. Git Working Tree
 - Staged: none.
-- Modified (unstaged): `docs/tasks/todo.md`, `src/data/http/repositories.ts`, `src/panels/admin/actions/customer-actions.ts` and its test, `src/panels/admin/components/contract-sections.tsx`, `src/panels/admin/notifications/module-nav.ts` and its test, `src/panels/admin/pages/customer-detail-page.tsx`, `src/panels/admin/pages/customers-page.tsx`, `src/panels/admin/pages/sales-contract-detail-page.tsx`, `src/server/services/role-access.ts` and its test, `workflow/save-session.md`.
-- Untracked: none. No commit, push, merge or deploy was performed.
+- Unstaged: none.
+- Untracked: none.
+- Deleted or renamed: none pending; all renames are inside `3d919b2`.
+- Branch heads: `orlando/develop`, `develop`, `claud/develop`, `main` = `3d919b2` locally and on origin; `release/v1.0` = `38bccea` locally and on origin.
 
 ## 6. Pending Tasks
-- Release the finished Phase 1–4 fixes on the owner's direct command (commit, push `develop`, release to `release/v1.0`); four fixes are uncommitted.
-- Phase 2 follow-up rules build (owner decisions recorded 2026-12-09): dated doc amendments, Non-Standard level change with special approval, already-paid BA/PA offset from future allowances, and same-level price-cut clawback.
-- Excel workbook replacement (on hold for the company consultation) and the custom domain.
-- Optional: reseed the ordinary emulators to clear the walkthrough records.
+- Release to production only on a direct owner command; `release/v1.0` and the deployed app are still at `38bccea` / `build-2026-12-09-003`.
+- Reconcile `docs/review/implementation-review.md`: the bundled writer still rejects it with "Report format is unrecognized or manually edited", so the fixed finding is not recorded there.
+- Remaining Phase 2/5/6 roadmap work, and the owner decisions listed in `docs/tasks/todo.md`, wait for approval.
+- Optional: reseed or reset the local database, and stop the background dev server, on request.
 
 ## 7. Verification State
-- `npx tsc --noEmit`: passed (after the fixes).
-- `npx eslint src scripts`: passed.
-- `node scripts/check-architecture.mjs`: passed (923 files).
+- `npm run test:names`: 9/9 passed (the red phase had 5 failures before the checker fix).
+- `npm run test:hooks`: 1/1 passed.
+- `npm run test:deployment`: 5/5 passed.
+- `npm run check:names`: no violations on the real tree.
+- `npm run lint`: passed, architecture and naming checks on 927 files.
+- `npx tsc --noEmit`: passed.
+- Client/module suite: 189 files, 1,435/1,435 passed.
+- Emulator suite: 47 files, 262/262 passed, none skipped.
 - `npm run build`: passed.
-- `npm run test:emulators` on the disposable emulators: 47 files, 262 tests passed, none skipped.
-- Browser walkthroughs: see section 4. The ended mixed-role login was not repeated in the browser; `accreditation-status.test.ts` covers it.
+- `git diff --check`: clean.
+- Browser QA: home page HTTP 200 and Chrome window "AFhomes Platform"; the sample login was accepted by the Auth emulator. Full browser walkthroughs were not repeated this session.
 
 ## 8. Next Session Instructions
-- Review the uncommitted fixes; commit only on the owner's direct command.
-- Read `docs/tasks/todo.md` for the remaining owner decisions.
-- Do not run the production migration, deploy, or delete records without a separate owner command.
+- Read `AGENTS.md` first; Git and deployment still need direct owner commands.
+- Inspect `scripts/check-names.mjs`, `scripts/name-test.mjs`, `naming-ignore.json` and `.github/workflows/release.yml` before touching naming again.
+- For local runs use `scripts/local-api.env` with `npm run emulators` and `npm run dev`; the env file is local-only and points at this machine.
+- Ask the owner before any release, reseed, record deletion, migration or report rewrite.
+- Warning: `workflow/save-session.md` Part A text is double-encoded (shows as garbled dashes); preserve it and edit only between the markers.
 
 ## 9. Execution Recommendation
-- Phase: release verification complete; owner decisions remain.
-- Recommended next mode: review the diff and collect the owner decisions.
-- Recommended model: current model is adequate; use a stronger model if a design decision is reopened.
+- Phase: release verification and cleanup complete; awaiting owner direction.
+- Recommended next mode: review or small authorized tasks; no autonomous release.
+- Recommended model: current model is adequate; use a stronger model only if a design decision reopens.
 - Effort: medium.
 - Ultracode: not configured.
-- Token optimization: read only the files named in section 5 and the task file.
-- Reason: all automated and browser checks pass; the remaining risk is unapproved production work.
+- Token optimization: read only the files named in sections 5 and 8.
+- Reason: every automated check and the local run pass; the remaining risk is unapproved production or Git work.
 <!-- SESSION_SNAPSHOT_END -->

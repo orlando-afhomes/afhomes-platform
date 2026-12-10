@@ -1,8 +1,9 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { Check } from "lucide-react";
+import { HintTip } from "@/shared/forms/modern/hint-tip";
 import { RadioGroup } from "@/shared/ui/radio-group";
 import { cn } from "@/shared/lib/utils";
 
@@ -10,6 +11,8 @@ export type RadioCardOption<T extends string = string> = {
   value: T;
   label: string;
   description?: string;
+  /** Shown behind an info icon instead of in the card body. */
+  info?: string;
   icon?: ReactNode;
   /** Picture shown above the label, such as a card image. */
   media?: ReactNode;
@@ -58,6 +61,7 @@ export function RadioCardGroup<T extends string = string>({
   invalid?: boolean;
 }) {
   const card = variant === "card";
+  const groupId = useId();
   return (
     <RadioGroup
       aria-label={label}
@@ -75,6 +79,7 @@ export function RadioCardGroup<T extends string = string>({
         <RadioPrimitive.Root
           key={option.value}
           value={option.value}
+          aria-label={option.info ? option.label : undefined}
           disabled={option.disabled}
           data-slot="radio-card"
           className={cn(
@@ -90,7 +95,7 @@ export function RadioCardGroup<T extends string = string>({
           {option.media ? (
             <span className="tw:block tw:overflow-hidden tw:rounded-lg tw:bg-muted/50 tw:p-2 tw:transition-colors tw:group-data-checked/radio-card:bg-primary/10">{option.media}</span>
           ) : null}
-          <span className={cn("tw:flex tw:gap-3", card ? "tw:items-start" : "tw:items-center")}>
+          <span className="tw:flex tw:items-center tw:justify-start tw:gap-3">
             {!card ? <RadioMark /> : null}
             {option.icon ? (
               <span aria-hidden="true" className={cn("tw:flex tw:shrink-0 tw:items-center tw:justify-center tw:rounded-lg tw:bg-muted tw:text-foreground tw:transition-colors tw:group-data-checked/radio-card:bg-primary tw:group-data-checked/radio-card:text-primary-foreground", card ? "tw:size-10" : "tw:size-7")}>
@@ -98,7 +103,19 @@ export function RadioCardGroup<T extends string = string>({
               </span>
             ) : null}
             <span className="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-0.5">
-              <span className={cn("tw:font-semibold tw:leading-tight tw:[overflow-wrap:anywhere]", card ? "tw:text-base" : "tw:text-sm")}>{option.label}</span>
+              <span className="tw:flex tw:min-w-0 tw:items-center tw:gap-1.5">
+                <span id={`${groupId}-${option.value}-label`} className="tw:text-sm tw:font-semibold tw:leading-tight tw:[overflow-wrap:anywhere]">{option.label}</span>
+                {option.info ? (
+                  <span
+                    className="tw:inline-flex"
+                    onClick={(event) => event.stopPropagation()}
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onKeyDown={(event) => event.stopPropagation()}
+                  >
+                    <HintTip labelId={`${groupId}-${option.value}-label`} text={option.info} />
+                  </span>
+                ) : null}
+              </span>
               {option.description ? <span className={cn("tw:leading-snug tw:text-muted-foreground", card ? "tw:text-sm" : "tw:text-xs")}>{option.description}</span> : null}
             </span>
             {card ? <RadioMark /> : null}

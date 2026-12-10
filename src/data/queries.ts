@@ -428,6 +428,7 @@ export function useCreateStaff() {
       tin?: string | null;
       gender?: string | null;
       civilStatus?: string | null;
+      dateOfBirth?: string | null;
       governmentIdType?: string | null;
       governmentIdNumber?: string | null;
     }) => repositories.staff.create(input),
@@ -468,6 +469,7 @@ export function useUpdateStaff() {
       tin?: string | null;
       gender?: string | null;
       civilStatus?: string | null;
+      dateOfBirth?: string | null;
       governmentIdType?: string | null;
       governmentIdNumber?: string | null;
     }) => repositories.staff.update(id, body),

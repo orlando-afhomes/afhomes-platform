@@ -27,7 +27,7 @@ import { Button } from "@/shared/ui/button";
 import { formatDate } from "@/shared/lib/format-date";
 import { AdminStatCard, AdminStatGrid } from "@/shared/components/admin";
 import { saleExpiryReminderText } from "@/modules/sales/accreditation-standing";
-import { PurgeBulkButton, PurgeRecordButton } from "../components/purge-button";
+import { PurgeBulkButton, PurgeRecordButton, usePurgeSelection } from "../components/purge-button";
 
 function VipCommissionCorrectionDialog({ sale, canApprove, onClose }: { sale: SaleView; canApprove: boolean; onClose: () => void }) {
   const members = useMembers();
@@ -111,6 +111,7 @@ export function SalesTab() {
   const [to, setTo] = useState(manilaToday());
   const [detailId, setDetailId] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const canSelectRows = usePurgeSelection();
   const [page, setPage] = useState(1);
   const term = useDeferredValue(search.trim());
   // Without a member record the person sees everything the server lets them see; otherwise one scope at a time.
@@ -160,7 +161,7 @@ export function SalesTab() {
           data={rows}
           columns={columns}
           getRowId={(row) => row.id}
-          selection={{ selected, onChange: setSelected }}
+          selection={canSelectRows ? { selected, onChange: setSelected } : undefined}
           emptyText="No sales match."
           caption="Sales"
           loading={sales.isPlaceholderData}

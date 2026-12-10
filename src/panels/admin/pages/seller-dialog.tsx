@@ -82,11 +82,11 @@ import {
 import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
 import { FormGrid, FormSection } from "@/shared/components/modern/form-layout";
 import { InfoNote } from "@/shared/components/modern/detail-list";
+import { RadioCardGroup } from "@/shared/components/modern/radio-group";
 import { StepIndicator } from "@/shared/components/modern/step-indicator";
 import { Button } from "@/shared/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
-import { Label } from "@/shared/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/shared/ui/radio-group";
+import { BriefcaseBusiness, UserRoundPlus } from "lucide-react";
 import {
   useAccounts,
   useCreateAccreditedSeller,
@@ -97,6 +97,21 @@ import {
 } from "@/data/queries";
 
 type IstDesignation = "SVD" | "SSM" | "SM";
+
+const SELLER_IDENTITY_CARDS = [
+  {
+    value: "new" as const,
+    label: "New Individual",
+    info: "Create a new seller profile and login.",
+    icon: <UserRoundPlus className="tw:size-5" />,
+  },
+  {
+    value: "existing" as const,
+    label: "Existing Employee",
+    info: "Link an employee account and keep the staff record.",
+    icon: <BriefcaseBusiness className="tw:size-5" />,
+  },
+];
 
 const ACCEPTED_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const STEPS = ["Personal", "Address", "Assignment", "Accreditation", "Review"] as const;
@@ -364,7 +379,7 @@ export function AccreditedSellerDialog({
   const stepOf: Record<string, number> = {
     existingAccount: 0, firstName: 0, middleName: 0, lastName: 0, suffix: 0, mobile: 0, dateOfBirth: 0, email: 0, password: 0, confirmPassword: 0,
     street: 1, province: 1, city: 1, barangay: 1, postalCode: 1, telephone: 1, facebook: 1, tin: 1, businessEmployer: 1, jobPosition: 1,
-    position: 2, sponsor: 2, teamName: 2, cardApplicationDate: 2, programCategory: 2, vipCardLevel: 2, gender: 2, civilStatus: 2, governmentIdType: 2, governmentIdNumber: 2,
+    position: 2, sponsor: 2, teamName: 2, cardApplicationDate: 2, programCategory: 2, vipCardLevel: 2, gender: 0, civilStatus: 0, governmentIdType: 0, governmentIdNumber: 0,
     accreditationStatus: 3, approvedStart: 3,
   };
   const liveKeys: Record<string, boolean> = { email: Boolean(email), postalCode: Boolean(postalCode), tin: Boolean(tin), mobile: Boolean(mobileNumber.trim()) };
@@ -484,7 +499,6 @@ export function AccreditedSellerDialog({
   };
 
   const fullName = fullNameOf(firstName, middleName, noMiddleName, lastName, suffix);
-  const radioClass = "tw:flex tw:min-h-11 tw:cursor-pointer tw:items-center tw:gap-2 tw:sm:min-h-8";
   const footerButtonClass = "tw:min-h-11 tw:sm:min-h-8";
 
   return (
@@ -510,19 +524,14 @@ export function AccreditedSellerDialog({
                   </InfoNote>
                 ) : (
                   <>
-                    <fieldset className="tw:m-0 tw:flex tw:min-w-0 tw:flex-col tw:gap-1.5 tw:border-0 tw:p-0">
-                      <legend className="tw:mb-1.5 tw:p-0 tw:text-sm tw:font-medium">Seller Identity</legend>
-                      <RadioGroup value={sellerIdentity} onValueChange={(value) => setSellerIdentity(value as "new" | "existing")} className="tw:flex tw:flex-wrap tw:gap-4" aria-label="Seller Identity">
-                        <Label className={radioClass}>
-                          <RadioGroupItem value="new" />
-                          New Individual
-                        </Label>
-                        <Label className={radioClass}>
-                          <RadioGroupItem value="existing" />
-                          Existing Employee
-                        </Label>
-                      </RadioGroup>
-                    </fieldset>
+                    <RadioCardGroup
+                      label="Seller Identity"
+                      variant="card"
+                      className="tw:xl:grid-cols-2"
+                      value={sellerIdentity}
+                      onChange={setSellerIdentity}
+                      options={SELLER_IDENTITY_CARDS}
+                    />
                     {sellerIdentity === "existing" ? (
                       <SelectField
                         id="existing-employee"
@@ -545,7 +554,7 @@ export function AccreditedSellerDialog({
                 <ProfilePhotoUploader value={profilePhotoUrl} fileName={profilePhotoName} onSelect={acceptPhotoFile} onClear={clearPhoto} error={photoError ?? undefined} />
               </FormSection>
 
-              <FormSection title="Name & Contact">
+              <FormSection title="Personal Details">
                 <FormGrid>
                   <PersonNameField id="first-name" label="First Name" required disabled={identityLocked} value={firstName} onChange={setFirstName} error={visible("firstName")} />
                   <MiddleNameField
@@ -560,8 +569,29 @@ export function AccreditedSellerDialog({
                   />
                   <PersonNameField id="last-name" label="Last Name" required disabled={identityLocked} value={lastName} onChange={setLastName} error={visible("lastName")} />
                   <SuffixField id="seller-suffix" disabled={identityLocked} value={suffix || undefined} onChange={setSuffix} error={visible("suffix")} />
-                  <PhilippineMobileField id="mobile" label="Mobile Number" required fixedPrefix value={mobileNumber} onChange={setMobileNumber} error={visible("mobile")} />
+                </FormGrid>
+                <FormGrid>
                   <StandardDateField id="dob" label="Birth Date" required value={dateOfBirth} onChange={setDateOfBirth} error={visible("dateOfBirth")} />
+                </FormGrid>
+                <RadioCardField label="Gender" required value={gender} options={GENDER_CARDS} onChange={(value) => setGender(value)} error={visible("gender")} />
+                <RadioCardField label="Civil Status" required value={civilStatus} options={CIVIL_CARDS} onChange={(value) => setCivilStatus(value)} error={visible("civilStatus")} />
+                <FormGrid>
+                  <GovernmentIdFields
+                    idType={governmentIdType}
+                    onIdTypeChange={setGovernmentIdType}
+                    idNumber={governmentIdNumber}
+                    onIdNumberChange={setGovernmentIdNumber}
+                    idTypeOptions={govIdOptions}
+                    required
+                    errorType={visible("governmentIdType")}
+                    errorIdNumber={visible("governmentIdNumber")}
+                  />
+                </FormGrid>
+              </FormSection>
+
+              <FormSection title="Contact Information">
+                <FormGrid>
+                  <PhilippineMobileField id="mobile" label="Mobile Number" required fixedPrefix value={mobileNumber} onChange={setMobileNumber} error={visible("mobile")} />
                   <EmailField id="seller-email" label="Email" required disabled={identityLocked} value={email} onChange={setEmail} error={visible("email")} className="tw:sm:col-span-2" />
                 </FormGrid>
               </FormSection>
@@ -673,23 +703,6 @@ export function AccreditedSellerDialog({
                   <SelectField id="program-category" label="Program Category" required value={programCategory} options={programOptions} onChange={setProgramCategory} placeholder="Select program category" error={visible("programCategory")} />
                   {showCardLevel ? <SelectField id="vip-level" label="Card Level" required value={vipCardLevel} options={tierOptions(products.data, [vipCardLevel])} onChange={setVipCardLevel} error={visible("vipCardLevel")} /> : null}
                 </FormGrid>
-              </FormSection>
-
-              <FormSection title="Personal Details">
-                <FormGrid>
-                  <GovernmentIdFields
-                    idType={governmentIdType}
-                    onIdTypeChange={setGovernmentIdType}
-                    idNumber={governmentIdNumber}
-                    onIdNumberChange={setGovernmentIdNumber}
-                    idTypeOptions={govIdOptions}
-                    required
-                    errorType={visible("governmentIdType")}
-                    errorIdNumber={visible("governmentIdNumber")}
-                  />
-                </FormGrid>
-                <RadioCardField label="Gender" required value={gender} options={GENDER_CARDS} onChange={(value) => setGender(value)} error={visible("gender")} />
-                <RadioCardField label="Civil Status" required value={civilStatus} options={CIVIL_CARDS} onChange={(value) => setCivilStatus(value)} error={visible("civilStatus")} />
               </FormSection>
             </div>
           ) : null}

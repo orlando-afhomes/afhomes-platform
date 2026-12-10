@@ -47,8 +47,10 @@ import {
   ProfilePhotoUploader,
   RadioCardField,
   SuffixField,
+  StandardDateField,
   TextField,
   TinField,
+  TIN_DISPLAY_LENGTH,
 } from "@/shared/forms/modern";
 import { useFormDirty } from "@/shared/forms/modern/use-dirty";
 import {
@@ -61,6 +63,7 @@ import {
   validateLandline,
   validateMiddleName,
   validateMobileNumber,
+  validatePastDate,
   validatePersonName,
   validatePrefix,
   validatePostalCode,
@@ -203,6 +206,7 @@ function MyAccountEditForm({ staff, linkedAccount, onClose }: { staff: StaffMemb
   const govIdOptions = useReferenceOptions("gov-id-type", [staff.governmentIdType]);
   const [governmentIdType, setGovernmentIdType] = useState<string | undefined>(staff.governmentIdType ?? undefined);
   const [governmentIdNumber, setGovernmentIdNumber] = useState(staff.governmentIdNumber ?? "");
+  const [dateOfBirth, setDateOfBirth] = useState(staff.dateOfBirth ?? "");
   const [mobileNumber, setMobileNumber] = useState(staff.mobileNumber ?? "");
   const [email, setEmail] = useState(staff.email);
   const [telephone, setTelephone] = useState(staff.telephone ?? "");
@@ -243,6 +247,7 @@ function MyAccountEditForm({ staff, linkedAccount, onClose }: { staff: StaffMemb
     civilStatus: civilStatus ?? null,
     governmentIdType: governmentIdType ?? null,
     governmentIdNumber,
+    dateOfBirth,
     mobileNumber,
     email,
     telephone,
@@ -268,6 +273,7 @@ function MyAccountEditForm({ staff, linkedAccount, onClose }: { staff: StaffMemb
     civilStatus: requiredText(civilStatus, "Civil Status") ?? undefined,
     governmentIdType: requiredText(governmentIdType, "Government ID type") ?? undefined,
     governmentIdNumber: governmentIdChanged ? (validateGovIdNumber(governmentIdNumber, governmentIdType) ?? undefined) : undefined,
+    dateOfBirth: validatePastDate(dateOfBirth, "Birth date", "Birth date cannot be future.") ?? undefined,
     mobile: mobileNumber.trim() ? (validateMobileNumber(mobileNumber) ?? undefined) : undefined,
     email: validateEmailAddress(email) ?? undefined,
     telephone: validateLandline(telephone, landlineChanged && !landlineFullNumber ? dial.areaCode : null) ?? undefined,
@@ -339,6 +345,7 @@ function MyAccountEditForm({ staff, linkedAccount, onClose }: { staff: StaffMemb
           civilStatus: civilStatus ?? null,
           governmentIdType: governmentIdType ?? null,
           governmentIdNumber: governmentIdNumber.trim(),
+          dateOfBirth: dateOfBirth.trim() || undefined,
           mobileNumber: mobileNumber.trim() ? normalizePhilippineMobile(mobileNumber) : null,
           telephone: telephone.trim() ? normalizeLandline(telephone) : null,
           facebook: facebook.trim() || null,
@@ -428,6 +435,9 @@ function MyAccountEditForm({ staff, linkedAccount, onClose }: { staff: StaffMemb
               <PersonNameField id="account-last-name" label="Last Name" required value={lastName} onChange={setLastName} placeholder="Last Name" error={visible("lastName")} />
               <SuffixField id="account-suffix" value={suffix || undefined} onChange={setSuffix} error={visible("suffix")} />
             </FormGrid>
+            <FormGrid>
+              <StandardDateField id="account-date-of-birth" label="Birth Date" required value={dateOfBirth} onChange={setDateOfBirth} error={visible("dateOfBirth")} />
+            </FormGrid>
             <RadioCardField label="Gender" required value={gender} options={GENDER_CARDS} onChange={(value) => setGender(value)} error={visible("gender")} />
             <RadioCardField label="Civil Status" required value={civilStatus} options={CIVIL_CARDS} onChange={(value) => setCivilStatus(value)} error={visible("civilStatus")} />
             <FormGrid>
@@ -448,44 +458,6 @@ function MyAccountEditForm({ staff, linkedAccount, onClose }: { staff: StaffMemb
 
       {step === 1 ? (
         <fieldset disabled={!canEditProfile} className="tw:m-0 tw:flex tw:min-w-0 tw:flex-col tw:gap-5 tw:border-0 tw:p-0">
-          <FormSection title="Contact Information">
-            <FormGrid>
-              <PhilippineMobileField id="account-mobile" label="Mobile Number" value={mobileNumber} onChange={setMobileNumber} placeholder="Mobile Number" error={visible("mobile")} />
-              <EmailField
-                id="account-email"
-                label="Email"
-                required
-                placeholder="Email"
-                value={email}
-                maxLength={120}
-                error={visible("email")}
-                onChange={(value) => setEmail(cleanEmailInput(value))}
-              />
-              <PhilippineLandlineField
-                id="account-telephone"
-                label="Landline"
-                value={telephone}
-                onChange={setTelephone}
-                maxLength={15}
-                error={visible("telephone")}
-                countryCode={landlineFullNumber ? "" : dial.countryCode}
-                areaCode={landlineFullNumber ? undefined : (dial.areaCode ?? undefined)}
-                hint={!landlineFullNumber && dial.areaCode ? "Area code filled from the address." : undefined}
-              />
-              <TextField
-                id="account-facebook"
-                label="Facebook"
-                value={facebook}
-                onChange={(value) => setFacebook(capitalizeAfterSpace(value))}
-                onBlur={() => setFacebook(facebook.trim().replace(/\s+/g, " "))}
-                maxLength={MAX_FACEBOOK_NAME_LENGTH}
-                hint={`Maximum ${MAX_FACEBOOK_NAME_LENGTH} characters.`}
-                placeholder="Juan Dela Cruz"
-                error={visible("facebook")}
-              />
-              <TinField id="account-tin" label="TIN" value={tin} onChange={setTin} placeholder="TIN" error={visible("tin")} />
-            </FormGrid>
-          </FormSection>
           <FormSection title="Address">
             <PhilippineAddressFields
               value={{ street, province, city, barangay, postalCode }}
@@ -504,6 +476,45 @@ function MyAccountEditForm({ staff, linkedAccount, onClose }: { staff: StaffMemb
                 postalCode: visible("postalCode"),
               }}
             />
+          </FormSection>
+          <FormSection title="Contact Information">
+            <FormGrid>
+              <PhilippineMobileField id="account-mobile" label="Mobile Number" fixedPrefix value={mobileNumber} onChange={setMobileNumber} error={visible("mobile")} />
+              <EmailField
+                id="account-email"
+                label="Email"
+                required
+                placeholder="Email"
+                value={email}
+                maxLength={120}
+                error={visible("email")}
+                onChange={(value) => setEmail(cleanEmailInput(value))}
+              />
+              <PhilippineLandlineField
+                id="account-telephone"
+                label="Landline"
+                value={telephone}
+                onChange={setTelephone}
+                localDigitsOnly={!landlineFullNumber}
+                maxLength={15}
+                error={visible("telephone")}
+                countryCode={landlineFullNumber ? "" : dial.countryCode}
+                areaCode={landlineFullNumber ? undefined : (dial.areaCode ?? undefined)}
+                hint={!landlineFullNumber && dial.areaCode ? "Area code filled from the address." : undefined}
+              />
+              <TextField
+                id="account-facebook"
+                label="Facebook"
+                value={facebook}
+                onChange={(value) => setFacebook(capitalizeAfterSpace(value))}
+                onBlur={() => setFacebook(facebook.trim().replace(/\s+/g, " "))}
+                maxLength={MAX_FACEBOOK_NAME_LENGTH}
+                hint={`Maximum ${MAX_FACEBOOK_NAME_LENGTH} characters.`}
+                placeholder="Juan Dela Cruz"
+                error={visible("facebook")}
+              />
+              <TinField id="account-tin" label="TIN number" maxLength={TIN_DISPLAY_LENGTH} value={tin} onChange={setTin} error={visible("tin")} />
+            </FormGrid>
           </FormSection>
         </fieldset>
       ) : null}
@@ -528,6 +539,7 @@ function MyAccountEditForm({ staff, linkedAccount, onClose }: { staff: StaffMemb
         <FormSection title="Review and Confirmation">
           <DetailList>
             <DetailRow term="Name">{displayName || EMPTY}</DetailRow>
+            <DetailRow term="Birth Date">{dateOfBirth || EMPTY}</DetailRow>
             <DetailRow term="Email">{email.trim() || EMPTY}</DetailRow>
             <DetailRow term="Mobile Number">{mobileNumber.trim() || EMPTY}</DetailRow>
             <DetailRow term="Landline">{telephone.trim() ? landlineWithAreaCode(telephone, province, city) : EMPTY}</DetailRow>
@@ -640,6 +652,7 @@ function MyAccountDetails({ staff, linkedAccount }: { staff: StaffMember; linked
         </div>
         <DetailList>
           <DetailRow term="Prefix">{staff.prefix || EMPTY}</DetailRow>
+          <DetailRow term="Birth Date">{staff.dateOfBirth || EMPTY}</DetailRow>
           <DetailRow term="Gender">{staff.gender || EMPTY}</DetailRow>
           <DetailRow term="Civil Status">{staff.civilStatus || EMPTY}</DetailRow>
           <DetailRow term="Government ID">

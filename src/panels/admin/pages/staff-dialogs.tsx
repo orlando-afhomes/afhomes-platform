@@ -35,6 +35,7 @@ import {
   validateStreet,
   validateSuffix,
   validateTinNumber,
+  validatePastDate,
 } from "@/shared/forms";
 import { dialingPrefixFor } from "@/shared/data/philippine-locations";
 import { isFullLandline, landlineWithAreaCode } from "./staff-landline";
@@ -51,6 +52,7 @@ import {
   ProfilePhotoUploader,
   RadioCardField,
   SelectField,
+  StandardDateField,
   SuffixField,
   TextField,
   TinField,
@@ -95,8 +97,8 @@ function initials(name: string) {
     .join("");
 }
 
-const ADD_STEPS = ["Personal", "Contact & Address", "Employment", "Account", "Review"] as const;
-const EDIT_STEPS = ["Personal", "Contact & Address", "Employment", "Review"] as const;
+const ADD_STEPS = ["Personal", "Address", "Employment", "Account", "Review"] as const;
+const EDIT_STEPS = ["Personal", "Address", "Employment", "Review"] as const;
 
 const BUTTON_CLASS = "tw:min-h-11 tw:sm:min-h-8";
 
@@ -186,6 +188,7 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
   const [noMiddleName, setNoMiddleName] = useState(editStaff ? !(editStaff.middleName ?? splitName.middle).trim() : false);
   const [lastName, setLastName] = useState(editStaff?.lastName ?? splitName.last);
   const [suffix, setSuffix] = useState(editStaff?.suffix ?? "");
+  const [dateOfBirth, setDateOfBirth] = useState(editStaff?.dateOfBirth ?? "");
   const [mobileNumber, setMobileNumber] = useState(editStaff?.mobileNumber ?? "");
   const [email, setEmail] = useState(editStaff?.email ?? "");
   const [password, setPassword] = useState("");
@@ -233,6 +236,7 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
     noMiddleName,
     lastName,
     suffix: suffix || null,
+    dateOfBirth,
     mobileNumber,
     email,
     password,
@@ -310,6 +314,7 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
     middleName: validateMiddleName(middleName, noMiddleName) ?? undefined,
     lastName: validatePersonName(lastName, "Last name") ?? undefined,
     suffix: validateSuffix(suffix) ?? undefined,
+    dateOfBirth: validatePastDate(dateOfBirth, "Birth date", "Birth date cannot be future.") ?? undefined,
     mobile: mobileNumber.trim() ? (validateMobileNumber(mobileNumber) ?? undefined) : undefined,
     email: validateEmailAddress(email) ?? undefined,
     password: !editStaff ? (validatePassword(password) ?? undefined) : undefined,
@@ -332,8 +337,9 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
   // Which step owns each rule; Review has no rules of its own.
   const stepOf: Record<string, number> = {
     firstName: 0, prefix: 0, middleName: 0, lastName: 0, suffix: 0, gender: 0, civilStatus: 0,
-    governmentIdType: 0, governmentIdNumber: 0,
-    mobile: 1, email: 1, telephone: 1, facebook: 1, tin: 1,
+    dateOfBirth: 0, governmentIdType: 0, governmentIdNumber: 0,
+    mobile: 0, email: 0,
+    telephone: 1, facebook: 1, tin: 1,
     street: 1, province: 1, city: 1, barangay: 1, postalCode: 1,
     department: 2, role: 2,
     password: 3, confirmPassword: 3,
@@ -389,6 +395,7 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
     middleName: noMiddleName ? null : middleName.trim(),
     lastName: lastName.trim(),
     suffix: suffix.trim() ? suffix.trim() : null,
+    dateOfBirth: dateOfBirth.trim() || undefined,
     mobileNumber: mobileNumber.trim() ? normalizePhilippineMobile(mobileNumber) : null,
     street: street.trim(),
     province: province.trim(),
@@ -538,15 +545,11 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
                     onSelect={handleAvatarFile}
                     onClear={() => { setAvatarUrl(null); setAvatarFile(null); }}
                     error={avatarError}
-                    accept="image/*"
-                    hint={`Any image, max ${MAX_UPLOAD_LABEL}.`}
-                    uploadLabel="Select image"
                   />
                 </FormSection>
                 <FormSection title="Personal Details">
                   {identityLocked ? <InfoNote>{identityRestriction}</InfoNote> : null}
                   <FormGrid>
-                    <PrefixField id="staff-prefix" value={prefix || undefined} onChange={setPrefix} disabled={identityLocked} error={visible("prefix")} />
                     <PersonNameField id="staff-first-name" label="First Name" required value={firstName} onChange={setFirstName} placeholder="First Name" disabled={identityLocked} error={visible("firstName")} />
                     <MiddleNameField
                       id="staff-middle-name"
@@ -562,6 +565,10 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
                     />
                     <PersonNameField id="staff-last-name" label="Last Name" required value={lastName} onChange={setLastName} placeholder="Last Name" disabled={identityLocked} error={visible("lastName")} />
                     <SuffixField id="staff-suffix" value={suffix || undefined} onChange={setSuffix} disabled={identityLocked} error={visible("suffix")} />
+                    <PrefixField id="staff-prefix" value={prefix || undefined} onChange={setPrefix} disabled={identityLocked} error={visible("prefix")} />
+                  </FormGrid>
+                  <FormGrid>
+                    <StandardDateField id="staff-date-of-birth" label="Birth Date" required value={dateOfBirth} onChange={setDateOfBirth} error={visible("dateOfBirth")} />
                   </FormGrid>
                   <RadioCardField label="Gender" required value={gender} options={GENDER_CARDS} onChange={(value) => setGender(value)} error={visible("gender")} />
                   <RadioCardField label="Civil Status" required value={civilStatus} options={CIVIL_CARDS} onChange={(value) => setCivilStatus(value)} error={visible("civilStatus")} />
@@ -578,15 +585,38 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
                     />
                   </FormGrid>
                 </FormSection>
+                <FormSection title="Contact Information">
+                  <FormGrid>
+                    <PhilippineMobileField id="staff-mobile" label="Mobile Number" fixedPrefix value={mobileNumber} onChange={setMobileNumber} error={visible("mobile")} />
+                    <EmailField id="staff-email" label="Email" required value={email} onChange={setEmail} error={visible("email")} disabled={identityLocked} className="tw:sm:col-span-2" />
+                  </FormGrid>
+                </FormSection>
               </div>
             ) : null}
 
             {step === 1 ? (
               <div className="tw:flex tw:flex-col tw:gap-5">
-                <FormSection title="Contact Information">
+                <FormSection title="Address">
+                  <PhilippineAddressFields
+                    value={{ street, province, city, barangay, postalCode }}
+                    onChange={(next) => {
+                      setStreet(next.street);
+                      setProvince(next.province);
+                      setCity(next.city);
+                      setBarangay(next.barangay);
+                      setPostalCode(next.postalCode);
+                    }}
+                    errors={{
+                      street: visible("street"),
+                      province: visible("province"),
+                      city: visible("city"),
+                      barangay: visible("barangay"),
+                      postalCode: visible("postalCode"),
+                    }}
+                  />
+                </FormSection>
+                <FormSection title="Additional Information (Optional)">
                   <FormGrid>
-                    <PhilippineMobileField id="staff-mobile" label="Mobile Number" fixedPrefix={!editStaff} value={mobileNumber} onChange={setMobileNumber} placeholder="Mobile Number" error={visible("mobile")} />
-                    <EmailField id="staff-email" label="Email" required value={email} onChange={setEmail} placeholder="Email" error={visible("email")} disabled={identityLocked} />
                     <PhilippineLandlineField
                       id="staff-telephone"
                       label="Landline"
@@ -611,25 +641,6 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
                     />
                     <TinField id="staff-tin" label="TIN" value={tin} onChange={setTin} placeholder="TIN" error={visible("tin")} />
                   </FormGrid>
-                </FormSection>
-                <FormSection title="Address">
-                  <PhilippineAddressFields
-                    value={{ street, province, city, barangay, postalCode }}
-                    onChange={(next) => {
-                      setStreet(next.street);
-                      setProvince(next.province);
-                      setCity(next.city);
-                      setBarangay(next.barangay);
-                      setPostalCode(next.postalCode);
-                    }}
-                    errors={{
-                      street: visible("street"),
-                      province: visible("province"),
-                      city: visible("city"),
-                      barangay: visible("barangay"),
-                      postalCode: visible("postalCode"),
-                    }}
-                  />
                 </FormSection>
               </div>
             ) : null}
@@ -727,6 +738,7 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
                 <FormSection title="Review and Confirmation">
                   <DetailList>
                     <DetailRow term="Name">{displayName || EMPTY}</DetailRow>
+                    <DetailRow term="Birth Date">{dateOfBirth || EMPTY}</DetailRow>
                     <DetailRow term="Email">{email.trim() || EMPTY}</DetailRow>
                     <DetailRow term="Mobile Number">{mobileNumber.trim() || EMPTY}</DetailRow>
                     <DetailRow term="Landline">

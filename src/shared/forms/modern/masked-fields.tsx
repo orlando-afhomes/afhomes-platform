@@ -201,6 +201,7 @@ export function PhilippineLandlineField({
 export const TIN_DISPLAY_LENGTH = MAX_TIN_LENGTH + 2;
 
 /** TIN input with live 123-456-789 grouping; digits only in the canonical value. */
-export function TinField({ maxLength = TIN_DISPLAY_LENGTH, ...rest }: MaskedProps) {
-  return <MaskedInput {...rest} maxLength={maxLength} inputMode="numeric" format={formatTin} />;
+export function TinField({ maxLength = TIN_DISPLAY_LENGTH, value, onChange, ...rest }: MaskedProps) {
+  // Saved TINs load as digits; show them grouped before the first edit.
+  return <MaskedInput {...rest} value={value ? formatTin(value) : ""} onChange={onChange} maxLength={maxLength} inputMode="numeric" format={formatTin} />;
 }

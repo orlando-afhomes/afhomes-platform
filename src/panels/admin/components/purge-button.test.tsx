@@ -1,27 +1,60 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ApiRequestError } from "@/data/http/client";
-import { PurgeBulkButton } from "./purge-button";
+import { PurgeBulkButton, usePurgeSelection } from "./purge-button";
 
 const mocks = vi.hoisted(() => ({
   preview: vi.fn(),
   run: vi.fn(),
+  canPurge: true,
+  // null models the settings query still loading.
+  testingMode: true as boolean | null,
 }));
 
 vi.mock("@/data/queries", () => ({
-  usePurgeSettings: () => ({ data: { testingMode: true } }),
+  usePurgeSettings: () => ({ data: mocks.testingMode === null ? undefined : { testingMode: mocks.testingMode } }),
   usePurgePreview: () => ({ mutateAsync: mocks.preview, isPending: false }),
   useRunPurge: () => ({ mutateAsync: mocks.run, isPending: false }),
 }));
-vi.mock("@/data/business-queries", () => ({ useOperation: () => true }));
+vi.mock("@/data/business-queries", () => ({ useOperation: () => mocks.canPurge }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/shared/components/modern/app-toaster", () => ({ notify: { actionError: vi.fn() } }));
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+});
+
+beforeEach(() => {
+  mocks.canPurge = true;
+  mocks.testingMode = true;
+});
+
+describe("bulk selection gate", () => {
+  it("shows the tick column for the Super Administrator while Testing mode is on", () => {
+    const { result } = renderHook(() => usePurgeSelection());
+    expect(result.current).toBe(true);
+  });
+
+  it("hides it when Testing mode is off", () => {
+    mocks.testingMode = false;
+    const { result } = renderHook(() => usePurgeSelection());
+    expect(result.current).toBe(false);
+  });
+
+  it("hides it for every other role even while Testing mode is on", () => {
+    mocks.canPurge = false;
+    const { result } = renderHook(() => usePurgeSelection());
+    expect(result.current).toBe(false);
+  });
+
+  it("stays hidden while the settings are still loading", () => {
+    mocks.testingMode = null;
+    const { result } = renderHook(() => usePurgeSelection());
+    expect(result.current).toBe(false);
+  });
 });
 
 function renderButton(ids: string[], onDone = vi.fn()) {

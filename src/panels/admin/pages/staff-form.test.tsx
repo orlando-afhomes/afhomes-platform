@@ -35,6 +35,7 @@ const staff: StaffMember = {
   telephone: "0285501000",
   gender: "Male",
   civilStatus: "Single",
+  dateOfBirth: "1990-01-01",
   governmentIdType: "Philippine National ID",
   governmentIdNumber: "123456789012",
 };
@@ -94,7 +95,7 @@ describe("StaffForm steps", () => {
     await user.click(await screen.findByRole("button", { name: "Next" }));
 
     expect(await screen.findByText("First name is required.")).toBeTruthy();
-    expect(screen.queryByText("Contact Information")).toBeNull();
+    expect(screen.getByText("Personal Details")).toBeTruthy();
   });
 
   it("skips the Account step when editing", async () => {
@@ -114,6 +115,32 @@ describe("StaffForm steps", () => {
 
     expect(first.compareDocumentPosition(middle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(middle.compareDocumentPosition(last) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("puts the address before the additional information so the landline area code follows it", async () => {
+    renderForm({ editStaff: staff });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Next" }));
+
+    const street = await screen.findByLabelText(/No\.\/Street\/Subdivision/i);
+    const extra = screen.getByText("Additional Information (Optional)");
+    expect(street.compareDocumentPosition(extra) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("collects Birth Date on the Personal step and requires it", async () => {
+    renderForm();
+    const user = userEvent.setup();
+
+    expect(await screen.findByLabelText(/birth date/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Birth date must be valid.")).toBeTruthy();
+  });
+
+  it("keeps the contact fields on the Personal step with the names", async () => {
+    renderForm();
+
+    expect(await screen.findByLabelText("Mobile Number")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Email" })).toBeInTheDocument();
   });
 });
 
@@ -186,7 +213,7 @@ describe("StaffForm landline", () => {
     await user.click(screen.getByRole("button", { name: "Next" }));
 
     expect(await screen.findByText("Landline must be 8 digits for Metro Manila (02).")).toBeTruthy();
-    expect(screen.getByText("Contact Information")).toBeTruthy();
+    expect(screen.getByText("Additional Information (Optional)")).toBeTruthy();
   });
 
   it("does not apply the loose rule to a typed number that only looks area-coded", async () => {

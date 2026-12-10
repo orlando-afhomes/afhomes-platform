@@ -29,7 +29,7 @@ import { RowActionsMenu } from "@/shared/components/modern/row-menu";
 import { AccreditationBadge, AccreditationChangeHost, type AccreditationChangeTarget } from "../components/status-action";
 import { DesignationBadge } from "@/shared/components/business/designation-badge";
 import { AccreditedSellerDialog } from "./seller-dialog";
-import { PurgeBulkButton } from "../components/purge-button";
+import { PurgeBulkButton, usePurgeSelection } from "../components/purge-button";
 
 const SalesNetworkMemberDialogs = dynamic(() => import("./member-dialogs").then((mod) => mod.SalesNetworkMemberDialogs), {
   loading: () => null,
@@ -88,6 +88,7 @@ export function SalesNetworkMembersPage({
   const [accreditationFilter, setAccreditationFilter] = useState("all");
   const [sort, setSort] = useState<"newest" | "asc" | "desc">("newest");
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const canSelectRows = usePurgeSelection();
 
   const [editMember, setEditMember] = useState<OrgMember | null>(null);
   const [transferMember, setTransferMember] = useState<OrgMember | null>(null);
@@ -282,7 +283,7 @@ export function SalesNetworkMembersPage({
           data={filtered}
           columns={columns}
           getRowId={(member) => member.id}
-          selection={{ selected, onChange: setSelected }}
+          selection={canSelectRows ? { selected, onChange: setSelected } : undefined}
           emptyText="No members found."
           onRowOpen={(record) => router.push(`/admin/sales-network/members/${record.aaNumber ?? record.id}`)}
         />

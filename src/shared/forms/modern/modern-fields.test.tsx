@@ -323,6 +323,11 @@ describe("tin, landline and office address fields", () => {
     expect(input.value).toBe("123-456-789");
   });
 
+  it("shows a saved TIN with its dashes before any edit", () => {
+    render(<TinField id="tin-saved" label="Saved TIN" value="837538674" onChange={() => {}} />);
+    expect(screen.getByLabelText("Saved TIN")).toHaveValue("837-538-674");
+  });
+
   it("caps the display at 9 digits, dropping anything typed past the TIN length", async () => {
     render(<TinHarness />);
     const input = screen.getByLabelText("TIN number") as HTMLInputElement;

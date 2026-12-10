@@ -291,7 +291,7 @@ const profileFields = {
   firstName: optText, prefix: optText, middleName: optText, lastName: optText, suffix: optText,
   mobileNumber: optText, street: optText, province: optText, city: optText, barangay: optText,
   postalCode: optText, telephone: optText, facebook: optText, tin: optText, gender: optText,
-  civilStatus: optText, governmentIdType: optText, governmentIdNumber: optText,
+  civilStatus: optText, dateOfBirth: dateOnly.optional(), governmentIdType: optText, governmentIdNumber: optText,
 };
 
 export const DepartmentBody = z.strictObject({

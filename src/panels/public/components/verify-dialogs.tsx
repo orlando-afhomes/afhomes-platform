@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { VERIFY_PRIVACY_ACKNOWLEDGEMENT, VERIFY_PRIVACY_NOTICE_PARAGRAPHS } from "@/modules/public-site/privacy-notice";
 import { TurnstileWidget } from "@/shared/components/turnstile-widget";
-import { TextField } from "@/shared/forms/modern";
+import { EmailField, PhilippineMobileField, TextField } from "@/shared/forms/modern";
 import { validateEmailAddress, validateMobileNumber } from "@/shared/forms/validation/contact";
 import { validatePersonName } from "@/shared/forms/validation/person-name";
 import { Button } from "@/shared/ui/button";
@@ -118,16 +118,21 @@ export function VerifyContactDialog({
           {reuseContact ? null : (
             <>
               <TextField label="Name" required value={contact.name} onChange={(name) => setContact((v) => ({ ...v, name }))} autoComplete="name" maxLength={120} />
-              <TextField label="Email" required inputMode="email" value={contact.email} onChange={(email) => setContact((v) => ({ ...v, email }))} autoComplete="email" maxLength={254} />
-              <TextField
+              <EmailField
+                label="Email"
+                required
+                value={contact.email}
+                onChange={(email) => setContact((v) => ({ ...v, email }))}
+                autoComplete="email"
+                maxLength={254}
+              />
+              <PhilippineMobileField
                 label="Mobile"
                 required
-                inputMode="numeric"
-                placeholder="09XXXXXXXXX"
+                fixedPrefix
                 value={contact.mobile}
                 onChange={(mobile) => setContact((v) => ({ ...v, mobile }))}
                 autoComplete="tel"
-                maxLength={11}
               />
             </>
           )}

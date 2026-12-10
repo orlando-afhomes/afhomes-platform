@@ -1,0 +1,77 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { VerifyContactDialog } from "./verify-dialogs";
+
+vi.mock("@/shared/components/turnstile-widget", () => ({
+  TurnstileWidget: ({ onToken }: { onToken: (token: string | null) => void }) => (
+    <button type="button" onClick={() => onToken("test-token")}>Pass robot check</button>
+  ),
+}));
+
+afterEach(cleanup);
+
+function renderDialog(onSubmit = vi.fn()) {
+  render(<VerifyContactDialog open reuseContact={false} busy={false} onCancel={vi.fn()} onSubmit={onSubmit} />);
+  return onSubmit;
+}
+
+async function passRobotCheck(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole("button", { name: "Pass robot check" }));
+}
+
+describe("VerifyContactDialog contact fields", () => {
+  it("uses the customer mobile field with a fixed 09 prefix", async () => {
+    const user = userEvent.setup();
+    renderDialog();
+
+    const mobile = (await screen.findByLabelText(/mobile/i)) as HTMLInputElement;
+    expect(mobile).toHaveAttribute("placeholder", "171234567");
+    expect(screen.getByText("Enter the nine digits after 09.")).toBeTruthy();
+
+    await user.type(mobile, "171234567");
+    expect(mobile).toHaveValue("171234567");
+  });
+
+  it("uses the customer email field with a domain picker", async () => {
+    const user = userEvent.setup();
+    renderDialog();
+
+    const email = await screen.findByRole("textbox", { name: /email/i });
+    await user.type(email, "juan.delacruz");
+
+    const domain = await screen.findByRole("combobox", { name: "Email domain" });
+    expect(domain).toBeInTheDocument();
+    await user.click(domain);
+    await user.click(await screen.findByRole("option", { name: "@yahoo.com" }));
+    expect(email).toHaveValue("juan.delacruz");
+  });
+
+  it("submits once the details and the robot check are valid", async () => {
+    const user = userEvent.setup();
+    const onSubmit = renderDialog();
+
+    await user.type(await screen.findByLabelText(/^name/i), "Juan Dela Cruz");
+    await user.type(await screen.findByRole("textbox", { name: /email/i }), "juan.delacruz");
+    await user.type(await screen.findByLabelText(/mobile/i), "171234567");
+    await passRobotCheck(user);
+    await user.click(screen.getByRole("button", { name: "Verify accreditation" }));
+
+    expect(onSubmit).toHaveBeenCalledWith("test-token");
+  });
+
+  it("keeps the one generic error for an invalid mobile", async () => {
+    const user = userEvent.setup();
+    const onSubmit = renderDialog();
+
+    await user.type(await screen.findByLabelText(/^name/i), "Juan Dela Cruz");
+    await user.type(await screen.findByRole("textbox", { name: /email/i }), "juan.delacruz");
+    await user.type(await screen.findByLabelText(/mobile/i), "12345");
+    await passRobotCheck(user);
+    const dialog = screen.getByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Verify accreditation" }));
+
+    expect(await screen.findByText("Enter a valid name, email and mobile number.")).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+});

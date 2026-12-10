@@ -64,6 +64,37 @@ describe("AccreditedSellerDialog existing employee", () => {
   });
 });
 
+describe("AccreditedSellerDialog alignment", () => {
+  it("collects gender, civil status and government ID on the Personal step", async () => {
+    renderDialog();
+
+    expect(await screen.findByText("Personal Details")).toBeInTheDocument();
+    expect(screen.getByRole("radiogroup", { name: "Gender" })).toBeInTheDocument();
+    expect(screen.getByRole("radiogroup", { name: "Civil Status" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Government ID" })).toBeInTheDocument();
+  });
+
+  it("shows the identity choices as cards", async () => {
+    renderDialog();
+
+    expect(await screen.findByText("New Individual")).toBeInTheDocument();
+    expect(screen.getByText("Existing Employee")).toBeInTheDocument();
+    expect(document.querySelectorAll('[role=dialog] [data-slot="radio-card"]').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("hides each identity detail behind an info tooltip", async () => {
+    renderDialog();
+    const user = userEvent.setup();
+
+    const newCard = (await screen.findByText("New Individual")).closest('[data-slot="radio-card"]') as HTMLElement;
+    expect(within(newCard).queryByText("Create a new seller profile and login.")).toBeNull();
+
+    await user.click(within(newCard).getByRole("button", { name: "Field guide" }));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Create a new seller profile and login.");
+    expect(screen.getByRole("radio", { name: "New Individual" })).toHaveAttribute("aria-checked", "true");
+  });
+});
+
 describe("AccreditedSellerDialog closing", () => {
   it("closes at once when nothing was entered", async () => {
     const onClose = renderDialog();

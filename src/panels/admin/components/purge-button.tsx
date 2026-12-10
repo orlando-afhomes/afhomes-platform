@@ -26,6 +26,16 @@ export function bulkRetryIds(error: unknown): string[] {
   return error.fields?.remainingRecordIds?.split(",").filter(Boolean) ?? [];
 }
 
+/**
+ * Owns the tick column and its bulk delete: true only for the Super Administrator
+ * (`data.purge`) while Testing mode is on. Off while the settings are still loading.
+ */
+export function usePurgeSelection(): boolean {
+  const canPurge = useOperation("data.purge");
+  const settings = usePurgeSettings(canPurge);
+  return canPurge && settings.data?.testingMode === true;
+}
+
 const ID_KEY: Record<RecordType, "customerId" | "paymentId" | "saleId" | "memberId" | "staffId"> = {
   customer: "customerId",
   receipt: "paymentId",
@@ -186,8 +196,7 @@ function PurgeDialog({ type, recordId, open, onClose, onDone }: { type: RecordTy
 
 /** Testing-mode bulk delete for ticked rows; one request, capped on the server at 50 records. */
 export function PurgeBulkButton({ type, ids, onDone }: { type: RecordType; ids: readonly string[]; onDone?: () => void }) {
-  const canPurge = useOperation("data.purge");
-  const settings = usePurgeSettings(canPurge);
+  const canSelect = usePurgeSelection();
   const preview = usePurgePreview();
   const run = useRunPurge();
   const queryClient = useQueryClient();
@@ -203,7 +212,7 @@ export function PurgeBulkButton({ type, ids, onDone }: { type: RecordType; ids: 
     setOpen(false);
     setRetryIds(null);
   };
-  if (!canPurge || !settings.data?.testingMode || activeIds.length === 0) return null;
+  if (!canSelect || activeIds.length === 0) return null;
 
   const loadPreview = () => {
     setError(null);
@@ -346,10 +355,9 @@ const BULK_LABEL: Record<RecordType, string> = {
  * `data.purge` (Super Administrator only) and Testing mode is on.
  */
 export function PurgeRecordButton({ type, recordId, onDone, label = "Delete permanently" }: { type: RecordType; recordId: string; onDone?: () => void; label?: string }) {
-  const canPurge = useOperation("data.purge");
-  const settings = usePurgeSettings(canPurge);
+  const canDelete = usePurgeSelection();
   const [open, setOpen] = useState(false);
-  if (!canPurge || !settings.data?.testingMode) return null;
+  if (!canDelete) return null;
   return (
     <>
       <Button type="button" variant="outline" className="tw:min-h-11 tw:sm:min-h-8 tw:text-destructive" onClick={() => setOpen(true)}>

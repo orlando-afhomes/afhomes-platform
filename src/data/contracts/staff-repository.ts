@@ -20,6 +20,7 @@ export type StaffProfileInput = {
   tin?: string | null;
   gender?: string | null;
   civilStatus?: string | null;
+  dateOfBirth?: string | null;
   governmentIdType?: string | null;
   governmentIdNumber?: string | null;
 };

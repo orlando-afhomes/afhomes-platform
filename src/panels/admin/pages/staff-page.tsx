@@ -48,7 +48,7 @@ import {
   type AccessSort,
 } from "./staff-rows";
 import { LINKED_ACCOUNT_ACTION_LABELS, confirmLinkedAccountStatus, linkedAccountActions } from "./staff-actions";
-import { PurgeBulkButton } from "../components/purge-button";
+import { PurgeBulkButton, usePurgeSelection } from "../components/purge-button";
 
 const StaffDialogs = dynamic(() => import("./staff-dialogs").then((mod) => mod.StaffDialogs), {
   loading: () => null,
@@ -137,6 +137,7 @@ export function StaffPage({
   if (adding && editStaffId !== null) setEditStaffId(null);
   const [profileStaffId, setProfileStaffId] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const canSelectRows = usePurgeSelection();
   const [accountMode, setAccountMode] = useState<AccountDialogMode>(null);
   const [accountId, setAccountId] = useState<string | null>(null);
 
@@ -466,7 +467,7 @@ export function StaffPage({
         data={filtered}
         columns={columns}
         getRowId={(row) => row.id}
-        selection={{ selected, onChange: setSelected, selectable: (row) => row.kind === "employee" }}
+        selection={canSelectRows ? { selected, onChange: setSelected, selectable: (row) => row.kind === "employee" } : undefined}
         emptyText={chip === "pending" && canManageAccounts ? "No pending accounts." : "No staff or accounts found."}
         onRowOpen={(row) => (row.kind === "employee" ? setProfileStaffId(row.staff.id) : openAccount("view", row.account.id))}
         getRowLabel={(row) => `Open ${row.kind === "employee" ? row.staff.displayName : row.account.displayName}`}

@@ -55,7 +55,7 @@ import { manilaToday } from "@/shared/lib/dates";
 const STAFF_ACCOUNT_STATUSES: readonly AccountStatus[] = ["active", "suspended", "deactivated"];
 const PROFILE_FIELDS = [
   "firstName", "prefix", "middleName", "lastName", "suffix", "mobileNumber", "street", "province", "city", "barangay",
-  "postalCode", "telephone", "facebook", "tin", "gender", "civilStatus", "governmentIdType", "governmentIdNumber",
+  "postalCode", "telephone", "facebook", "tin", "gender", "civilStatus", "dateOfBirth", "governmentIdType", "governmentIdNumber",
 ] as const;
 
 // ---------------------------------------------------------------- helpers

@@ -19,7 +19,7 @@ You run two terminals: one for the emulators (login, database, files), one for t
 1. **Node.js 24** (the project requires `24.x`, see `package.json` `engines`). Check: `node -v`.
 2. **Git**. Check: `git --version`.
 3. **Java 21 or newer**. The Firebase database emulator needs it. Check: `java -version`.
-4. **Firebase CLI**: `npm install -g firebase-tools`. Check: `firebase --version`.
+4. **Firebase CLI**: installed with the project by `npm install` (step 3). After that, check with `npx firebase --version`. No global install is needed.
 
 Restart the terminal after installing, so the new commands are found.
 
@@ -32,25 +32,27 @@ git switch claud/develop
 npm install
 ```
 
-Collaborators work only on `claud/develop`. See [git-workflow.md](git-workflow.md).
+Collaborators work only on `claud/develop`. The switch above checks out the existing branch from `origin`; if Git says the branch is unknown, stop and ask the owner instead of creating one. See [git-workflow.md](git-workflow.md).
 
 ## 4. Start the emulators (terminal 1)
 
-**First time, with no saved data:**
+**First time, with no saved data** (a fresh clone always starts here: the folder `.firebase/` is not stored in Git, so there is no baseline to import):
 
 ```powershell
-npm run emulators
+npm run emulators -- --export-on-exit=.firebase/local-baseline
 ```
 
-Keep the emulators running. Then, in a **second** terminal, load the sample records. This clears what is in the emulator, so run it only on a fresh setup:
+A fresh clone has an empty database. Keep the emulators running. Then, in a **second** terminal, load the sample data. This clears what is in the emulator, so run it only on a fresh setup:
 
 ```powershell
-npm run db:seed
+npm run db:seed:fixtures
 ```
+
+This loads made-up sample records (sellers, customers, contracts, sales, payments) and one sign-in account for each role. It is the one to use for development. `npm run db:seed` alone loads only the Super Administrator account and the confirmed reference data (products, price schemes, lists), with no customers or sales.
 
 When the seed finishes, go on to step 5. Leave the emulators running.
 
-**Later, with saved data** (after the owner or you saved a baseline):
+**Later, with your own saved data** (only after you have run the first-time steps once and stopped the emulators once with `Ctrl+C`, which saves your data to `.firebase/local-baseline` on your computer):
 
 ```powershell
 npm run emulators -- --import=.firebase/local-baseline --export-on-exit=.firebase/local-baseline
@@ -70,7 +72,12 @@ Open **http://localhost:3000** in your browser.
 
 ## 6. Sign in
 
-Sample accounts (emails and passwords) are in `src/data/seed/dev-credentials.ts`. Use the sales accounts for seller screens and the staff or admin accounts for office screens. Do not use real customer data in the emulator.
+After `npm run db:seed:fixtures`, sign in at http://localhost:3000/login with a sample account. The account list and the shared sample password are at the top of `src/data/seed/dev-credentials.ts`. These accounts exist only on your computer.
+
+- `dev-super-admin`, the first row: full access.
+- Rows marked `admin`, `staff` and `sales`: Administrator, office staff (Finance, HR, Clerk) and the sales network (SVD, SSM, SM, OST).
+
+Sign in with different accounts to see each role's screens. Do not put real customer data in the emulator.
 
 ## 7. Check your change
 
@@ -78,8 +85,9 @@ Run these before you open a Pull Request:
 
 ```powershell
 npm run lint
+npm run test:hooks
 npx tsc --noEmit
-npx vitest run src/panels src/modules src/shared src/data
+npm test -- --exclude "src/server/**" --exclude "src/app/api/**"
 npm run build
 ```
 
@@ -110,7 +118,7 @@ Stop the test emulators when done.
 | `port 3000 is already in use` | Another app is running. Stop it, or close the old terminal. |
 | `port 9099`, `9399` or `9199` in use | An emulator is still running. Stop it with `Ctrl+C`, then start again. |
 | `java` not found, or the database emulator fails to start | Install Java 21 or newer, restart the terminal, and check `java -version`. |
-| Login fails or the screen shows no data | Emulators are not running, or they were started without data. Run `npm run db:seed` on a fresh setup. |
+| Login fails or the screen shows no data | Emulators are not running, or they were started without data. Run `npm run db:seed:fixtures` on a fresh setup. |
 | Page errors after a pull or branch switch | Stop `npm run dev`, delete the `.next` folder, run `npm run dev` again. Ask the owner before deleting anything else. |
 | `npm install` fails | Confirm `node -v` shows `v24`. |
 

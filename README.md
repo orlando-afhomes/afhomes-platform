@@ -45,6 +45,7 @@ Run the remaining checks separately:
 ```bash
 npx vitest run src/panels src/modules src/shared src/data src/proxy.test.ts
 npm run lint
+npm run test:hooks
 npm run build
 npx tsc --noEmit
 ```
@@ -53,9 +54,9 @@ See the [testing guide](docs/development/testing.md#91-local-emulators) for the 
 
 ## Documentation
 
-- [AGENTS.md](AGENTS.md) sets the operating rules. Only the project owner controls Git staging, commits, and pushes.
+- [AGENTS.md](AGENTS.md) sets the operating rules. The owner controls merges, releases, and deployments; collaborators may stage, commit, and push only `claud/develop`.
 - [Git workflow](docs/development/git-workflow.md) explains the branch rules: `claud/develop` and `orlando/develop` feed `develop` through Pull Requests.
-- [Documentation index](docs/README.md) groups the rules, technical guides, implementation plans, and QA records.
+- [Documentation index](docs/README.md) groups the rules, technical guides, implementation plans, and the implementation review.
 - [Business rules](docs/business-rules/README.md) are authoritative for business behavior.
 - [Development guides](docs/development/README.md) describe the technical design.
 - [Implementation index](docs/implementation/README.md) links to the feature roadmap, full-stack environment guides, and decision register.

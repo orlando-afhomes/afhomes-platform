@@ -8,13 +8,13 @@
 
 ## Git and Deployment Authorization
 
-The project owner controls Git staging, commits, pushes, merges, branch changes, and deployments. By default, AI agents must not perform these actions. When the project owner directly commands a specific action, that command authorizes the agent to perform only the named action and its necessary steps. Wait for an explicit command before each separate action. Do not infer authorization from task completion, a prior command, a plan, or a general request to prepare or review work.
+The project owner controls Git staging, commits, pushes, merges, branch changes, and deployments. By default, AI agents must not perform these actions. When the project owner directly commands a specific action, that command authorizes the agent to perform only the named action and its necessary steps. Wait for an explicit command before each separate action. Do not infer authorization from task completion, a prior command, a plan, or a general request to prepare or review work. The only exception is the standing permission in the Collaborator Git rules below, which applies to `claud/develop` only.
 
 - A direct command to commit authorizes the necessary Git staging within the requested scope. Push and deploy each need their own explicit instruction. For the GitHub-connected production App Hosting backend, the owner's approved merge into the protected `release/v1.0` branch authorizes the automatic app rollout of that commit. Owner decision, 2026-12-08: the release branch no longer requires a pull request or the Verify release check, and the owner may command a direct push to it ("merge it without PR"); force-push and deletion stay blocked. `develop` is for local development and emulator testing. Production migrations, Storage rules, and recovery actions retain separate authorization.
 - The owner authorizes use of their Google Chrome session to open the Firebase Console and inspect the `afhomes-platform` project. Use that session for Firebase schema, private Storage, hosting, or deployment changes when the owner explicitly commands the specific change. Browser access alone does not authorize provisioning, billing changes, migrations, access changes, deletion, or deployment. Follow browser and platform safeguards and hand off any step that requires owner interaction.
 - Use localhost Firebase emulators for routine staging and release tests. The launch target is one production app deployment and one production database in `afhomes-platform`. Use restricted production access for final hosted checks. Production test records require explicit approval. A temporary hosted test environment needs separate approval if local testing cannot cover a release risk.
 
-Without an explicit project-owner command, AI agents must not run:
+Without an explicit project-owner command, AI agents must not run the following (except the actions the Collaborator Git rules below allow on `claud/develop`):
 
 ```bash
 git add
@@ -54,8 +54,10 @@ Allowed read-only inspection: `git status --short`, `git diff`, `git diff --chec
 Repository branches are fixed: `develop` (integration), `main`, `release/v1.0` (owner-only), `orlando/develop` (owner's working branch), and `claud/develop` (collaborator's working branch). These rules apply to every agent working for the collaborator, and to the collaborator directly.
 
 - Only the project owner creates branches. Never create, rename, or delete a branch, and never push to a branch that does not exist yet.
+- Fixed order of work: (1) get the latest `develop` into `claud/develop` before any change, (2) make the changes, (3) commit and push to `claud/develop`, (4) open a Pull Request into `develop`. Never skip or reorder these stages.
 - Work only on `claud/develop`. Before any change, run `git branch --show-current`. If the result is not `claud/develop`, stop and report.
-- Every change reaches `develop` through a Pull Request from `claud/develop` into `develop`. Only the owner merges it, using squash merge. Never push to `develop`, `main`, `release/v1.0`, or `orlando/develop`.
+- The collaborator's changes reach `develop` through a Pull Request from `claud/develop` into `develop`. Only the owner merges it, using squash merge. The collaborator and agents working for the collaborator never push to `develop`, `main`, `release/v1.0`, or `orlando/develop`. The owner has full authority over their own changes: they may use a Pull Request or push to `develop` directly, when they directly command it.
+- These rules are enforced by this document, not by GitHub settings.
 - Allowed on `claud/develop` only: stage and commit the collaborator's own changes, push `claud/develop`, open a Pull Request, and merge `develop` into `claud/develop` to catch up after the owner's merge. When that catch-up produces conflicts, stop and ask the owner.
 - Forbidden for agents: force-push, rebase, reset, clean, stash, tag, delete a branch, merge into any branch other than `claud/develop`, deploy, or change repository settings.
 - The owner's direct-command rule above still governs the owner's own sessions.
@@ -68,16 +70,16 @@ At the end of every implementation task, report the modified files and validatio
 
 Report every Git or deployment operation performed. When none were performed, say so. When the owner explicitly commanded them, identify the action and its result.
 
-An earlier unexplained commit/push on `develop` reinforced this policy. Never treat any historical commit as a required HEAD.
+Never treat any historical commit as a required HEAD.
 
 ---
 
 ## 1. Project Identity and Repository Verification
 
-- Official name: **AFHomes Platform**. Company-facing UI spelling: **AFhomes**. Repository: `afhomes-platform`. Active branch for code and documentation changes: `develop`. Reported remote: `https://github.com/orlando-afhomes/afhomes-platform.git` (verify, do not assume).
-- This is a new standalone application. Do not confuse it with the older Supabase-based AFHomes app, `ClaudAfhomes/AFhomes-ecofarm-v2`, the earlier MongoDB conversion experiment, or the older `claud/clean-develop` and `orly/develop` branches. Do not use an older repository as an implementation source without explicit owner authorization. The current branch policy for this repository is in the "Collaborator Git rules" below.
+- Official name: **AFHomes Platform**. Company-facing UI spelling: **AFhomes**. Repository: `afhomes-platform`. Branches: `develop` is the integration branch. Working branches: `orlando/develop` (owner) and `claud/develop` (collaborator); both merge into `develop` through Pull Requests. Reported remote: `https://github.com/orlando-afhomes/afhomes-platform.git` (verify, do not assume).
+- This is a new standalone application. Do not confuse it with the older Supabase-based AFHomes app, `ClaudAfhomes/AFhomes-ecofarm-v2`, or the earlier MongoDB conversion experiment, and do not use them as an implementation source without explicit owner authorization. Branch policy: see "Collaborator Git rules" above.
 - Do not introduce V1/V2/V3/2.0 into application branding or canonical business-rule titles. Technical API versioning such as `/api/v1` is allowed.
-- Before authorized file changes, verify `pwd`, `git branch --show-current`, `git status --short`. If the directory or branch is unexpected, STOP and report.
+- Before authorized file changes, verify `pwd`, `git branch --show-current`, `git status --short`. If the directory or branch is unexpected (not the owner's `orlando/develop` or the collaborator's `claud/develop`), STOP and report.
 - Preserve existing tracked and untracked files. Never delete, overwrite, or discard unrelated user work.
 
 ---
@@ -96,7 +98,7 @@ Precedence: (1) latest verified explicit project-owner instructions, (2) canonic
 
 Business rules are authoritative for business behavior. `AGENTS.md` must not become a competing source of business truth, and must not duplicate authoritative documents. The session snapshot in `workflow/save-session.md` (restored with `/load`) is a progress reference only, not authority over governing documents or code.
 
-Some documentation is stale: claims of "documentation-only", CSS Modules as approved, Ant Design as the permanent or target UI foundation, or a specific current phase. Verify against the actual code and `package.json`; section 8 of this file governs the UI stack.
+Some documentation is stale: claims of "documentation-only" or a specific current phase. Verify against the actual code and `package.json`; section 8 of this file governs the UI stack.
 
 If documents conflict, report the exact files and sections, the conflicting requirements, the affected module, severity, whether it blocks the current task, and a recommended clarification. Never invent missing financial, legal, or security policies.
 
@@ -109,7 +111,7 @@ Single Next.js application: **Panel-Based + Feature-Based Modular Monolith**. Ve
 | Layer | Technology |
 |---|---|
 | Framework | Next.js App Router, React, TypeScript |
-| UI | shadcn/ui on Base UI primitives + Tailwind CSS 4 + namespaced custom CSS; TanStack Table; Lucide. Ant Design was removed in commit 22c9b4f (see section 8) |
+| UI | shadcn/ui on Base UI primitives + Tailwind CSS 4 + namespaced custom CSS; TanStack Table; Lucide |
 | Validation | Zod (used for `/api/v1` contracts and shared schemas; form migration pending) |
 | Frontend async state | TanStack Query |
 | Tests | Vitest + Testing Library |
@@ -132,7 +134,7 @@ Panels: Public (website, public accreditation verification, login entry; there i
 
 Frontend-first development is approved. The local full-stack build is committed; staging, production, migrations, infrastructure and deployment require separate explicit authorization.
 
-Local development on `develop` uses the emulator database through `/api/v1`. Do not add browser-memory mock records or mock login to the application.
+Local development on the working branch uses the emulator database through `/api/v1`. Do not add browser-memory mock records or mock login to the application.
 
 Backend (built locally; hosted environments when authorized): thin Route Handlers, centralized domain services, typed contracts, Zod validation, centralized authorization with record-level filtering, and server-only SQL Connect repositories using the Firebase Admin SDK. Use safe structured errors, duplicate-request protection, concurrency control, and audit logging for sensitive operations. Frontend navigation restrictions never substitute for server authorization. Critical multi-record operations and their audit events use a verified database transaction. Rehearse approved imports before production. Never run unauthorized database resets or migrations or auto-migrate records from the previous Supabase system. Synthetic mock data is not production data.
 
@@ -222,7 +224,7 @@ This applies to OpenCode, Codex, Claude Code, and any other agent reading this f
 
 ### Official Frontend UI Architecture (owner decision, effective November 8, 2026)
 
-The approved UI foundation is **shadcn/ui on Base UI primitives, Tailwind CSS 4, and namespaced custom CSS**. TanStack Table is approved for advanced directories and Lucide is the standard icon library. This supersedes the previous Ant Design-first policy. It does not authorize any migration milestone by itself.
+The approved UI foundation is **shadcn/ui on Base UI primitives, Tailwind CSS 4, and namespaced custom CSS**. TanStack Table is approved for advanced directories and Lucide is the standard icon library. A future UI migration needs explicit owner approval.
 
 **Component architecture**
 
@@ -238,18 +240,6 @@ The approved UI foundation is **shadcn/ui on Base UI primitives, Tailwind CSS 4,
 1. Use Tailwind CSS 4 utilities for layout, spacing, typography, and component styling; use regular CSS for specialized or complex presentation.
 2. `class-variance-authority`, `clsx`, and `tailwind-merge` are permitted as supporting utilities.
 3. Preserve the design tokens in `src/theme/tokens.css` and the existing brand palette until the owner approves a visual redesign. Add new tokens there; do not inline them.
-
-**Ant Design**
-
-Ant Design was removed in commit `22c9b4f` (no dependency, no imports, no theme). Do not reintroduce it, and do not add another component system.
-
-**Migration requirements** (the move to the approved stack is complete; these apply to any future UI migration)
-
-1. Each migration milestone requires explicit project-owner approval; do not migrate unrelated modules inside another milestone.
-2. Preserve CRUD behavior, validation, permissions, business rules, and repository contracts.
-3. Verify affected tests, `npx tsc --noEmit`, `npm run lint`, `npm run build`, and browser workflows before declaring a module migrated.
-4. Backend, database, infrastructure, and deployment work still require separate authorization.
-5. Production UI standards above apply to every migrated screen.
 
 **Class naming.** All developer-authored custom (non-utility) classes use descriptive kebab-case, feature-namespaced names (e.g. `account-page__toolbar`). Tailwind utility classes and React Fragments are exempt.
 

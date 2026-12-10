@@ -19,6 +19,7 @@
     "test:architecture": "node --test scripts/architecture-test.mjs",
     "deployment:record": "node scripts/deployment-record.mjs --refresh",
     "test:deployment": "node --test scripts/record-test.mjs",
+    "test:hooks": "node --test scripts/hook-test.mjs",
     "emulators": "firebase emulators:start --only auth,dataconnect,storage --project demo-afhomes",
     "emulators:test": "firebase emulators:start --only auth,dataconnect,storage --project demo-afhomes --config firebase.test.json",
     "test:emulators": "node scripts/test-emulators.mjs",

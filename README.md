@@ -10,6 +10,8 @@ Local development uses emulated Firebase Auth, SQL Connect with PostgreSQL, and 
 
 ## Run locally with saved data
 
+New to the project? Follow the step-by-step guide in [docs/development/local-setup.md](docs/development/local-setup.md). The commands below are the short version.
+
 ```bash
 npm install
 npm run emulators -- --import=.firebase/local-baseline --export-on-exit=.firebase/local-baseline
@@ -52,6 +54,7 @@ See the [testing guide](docs/development/testing.md#91-local-emulators) for the 
 ## Documentation
 
 - [AGENTS.md](AGENTS.md) sets the operating rules. Only the project owner controls Git staging, commits, and pushes.
+- [Git workflow](docs/development/git-workflow.md) explains the branch rules: `claud/develop` and `orlando/develop` feed `develop` through Pull Requests.
 - [Documentation index](docs/README.md) groups the rules, technical guides, implementation plans, and QA records.
 - [Business rules](docs/business-rules/README.md) are authoritative for business behavior.
 - [Development guides](docs/development/README.md) describe the technical design.

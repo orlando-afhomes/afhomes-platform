@@ -30,6 +30,7 @@ Claude Code entry point. `AGENTS.md` (imported above) is mandatory governance an
 - Business rules: `docs/business-rules/NN-*.md`. Roles 01, network 02, accreditation 03, customers 04, products 05, card issuance 06, finance 07, commissions 08, membership and points 09, redemption 10, reports 11, audit 12, sales reporting 13, IGP 14.
 - [Implementation index](docs/implementation/README.md) for feature checklists and the decision log. Start the full-stack sequence from the [Full-stack roadmap](docs/implementation/02-full-stack/README.md). Planning documents do not authorize work.
 - Technical design: `docs/development/` (`frontend.md` for UI, `testing.md` for tests, `implementation.md` for phases).
+- Localhost setup: [docs/development/local-setup.md](docs/development/local-setup.md). Branch rules and PR routine for collaborators: [docs/development/git-workflow.md](docs/development/git-workflow.md).
 - Decision register: `docs/implementation/decision-register.md`. Read the relevant decision when a rule or status is unclear; it does not override the business rules.
 - Some docs may still describe the project as documentation-only or Ant Design as present. Trust the code and `AGENTS.md` section 8.
 

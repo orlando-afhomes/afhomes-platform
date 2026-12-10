@@ -49,6 +49,19 @@ These restrictions apply when the owner has not explicitly commanded the specifi
 
 Allowed read-only inspection: `git status --short`, `git diff`, `git diff --check`, `git log`, `git show`, `git branch --show-current`, `git rev-parse HEAD`. Other commands only when clearly read-only and safe. Do not automatically run `git fetch` or `git pull`.
 
+### Collaborator Git rules (owner decision, 2026-12-10)
+
+Repository branches are fixed: `develop` (integration), `main`, `release/v1.0` (owner-only), `orlando/develop` (owner's working branch), and `claud/develop` (collaborator's working branch). These rules apply to every agent working for the collaborator, and to the collaborator directly.
+
+- Only the project owner creates branches. Never create, rename, or delete a branch, and never push to a branch that does not exist yet.
+- Work only on `claud/develop`. Before any change, run `git branch --show-current`. If the result is not `claud/develop`, stop and report.
+- Every change reaches `develop` through a Pull Request from `claud/develop` into `develop`. Only the owner merges it, using squash merge. Never push to `develop`, `main`, `release/v1.0`, or `orlando/develop`.
+- Allowed on `claud/develop` only: stage and commit the collaborator's own changes, push `claud/develop`, open a Pull Request, and merge `develop` into `claud/develop` to catch up after the owner's merge. When that catch-up produces conflicts, stop and ask the owner.
+- Forbidden for agents: force-push, rebase, reset, clean, stash, tag, delete a branch, merge into any branch other than `claud/develop`, deploy, or change repository settings.
+- The owner's direct-command rule above still governs the owner's own sessions.
+
+The step-by-step routine is in [docs/development/git-workflow.md](docs/development/git-workflow.md).
+
 If a requested action requires an operation beyond the owner's explicit command, stop before that operation and ask the owner to command it directly.
 
 At the end of every implementation task, report the modified files and validation results, then STOP. Include the exact declaration:
@@ -62,7 +75,7 @@ An earlier unexplained commit/push on `develop` reinforced this policy. Never tr
 ## 1. Project Identity and Repository Verification
 
 - Official name: **AFHomes Platform**. Company-facing UI spelling: **AFhomes**. Repository: `afhomes-platform`. Active branch for code and documentation changes: `develop`. Reported remote: `https://github.com/orlando-afhomes/afhomes-platform.git` (verify, do not assume).
-- This is a new standalone application. Do not confuse it with the older Supabase-based AFHomes app, `ClaudAfhomes/AFhomes-ecofarm-v2`, the earlier MongoDB conversion experiment, or the older `claud/develop`, `claud/clean-develop`, `orly/develop` branches. Do not use an older repository as an implementation source without explicit owner authorization.
+- This is a new standalone application. Do not confuse it with the older Supabase-based AFHomes app, `ClaudAfhomes/AFhomes-ecofarm-v2`, the earlier MongoDB conversion experiment, or the older `claud/clean-develop` and `orly/develop` branches. Do not use an older repository as an implementation source without explicit owner authorization. The current branch policy for this repository is in the "Collaborator Git rules" below.
 - Do not introduce V1/V2/V3/2.0 into application branding or canonical business-rule titles. Technical API versioning such as `/api/v1` is allowed.
 - Before authorized file changes, verify `pwd`, `git branch --show-current`, `git status --short`. If the directory or branch is unexpected, STOP and report.
 - Preserve existing tracked and untracked files. Never delete, overwrite, or discard unrelated user work.

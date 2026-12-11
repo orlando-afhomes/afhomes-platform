@@ -111,67 +111,57 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 # Latest Session Snapshot
 
 ## 1. Session Metadata
-- Saved at: 2026-12-11 (Asia/Manila), after fixing local sample-data loading and emulator persistence.
-- Repository: `afhomes-platform` (`C:/Users/SSD-ORLANDO/Documents/Project/afhomes-platform`).
-- Branch: `orlando/develop`; HEAD: `1cd023a`; working tree: 2 modified files and 1 untracked file, all from this session.
-- Tool/model: OpenCode (DeepSeek V4.1 Flash).
-- Session objective: run the project on localhost, explain why the documented sample logins failed, and stop local data from disappearing across emulator restarts.
-- Development phase: local developer setup and maintenance; production untouched.
-- Context note: the full conversation is available; nothing was compacted in this session.
+- Saved at: 2026-12-11 14:41 +08:00 (Asia/Manila).
+- Repository: `afhomes-platform` at `C:/Users/SSD-ORLANDO/Documents/Project/afhomes-platform`.
+- Branch: `orlando/develop`; HEAD: `5de96f9`.
+- Tool/model: OpenCode, Team Implementation.
+- Session objective: prefill Add IST/OST from an existing employee, check staff details in My Account, then commit, push, and deploy as authorized.
+- Development phase: maintenance; production rollout succeeded per App Hosting, independent smoke check pending.
+- Context note: early work was available through a compacted conversation checkpoint; later changes and release actions were visible directly.
 
 ## 2. Current Project State
-- Dev server was left running at `http://localhost:3000` (port 3000 listening) and the emulators are running through the new `npm run emulators` script (auth 9099, SQL Connect 9399, storage 9199).
-- Local emulator database now holds the sample dataset: 11 sign-in accounts, 7 staff, 1 customer, 1 contract, 1 sale, 2 payments.
-- `.firebase/local-baseline` (gitignored) now contains that sample dataset, so every normal start restores it.
-- Production is live on `d8b0cff`; no production action was taken. Local refs say `develop` = `1cd023a`, `release/v1.0` = `d8b0cff`; no fetch was run.
+- Verified: remote `orlando/develop` and `release/v1.0` both point to `5de96f9ba4a9ce5a00aa84fc5fa1786f8740b9cb`. GitHub's App Hosting rollout check for that commit reports `completed/success` for backend `afhomes-platform` in `asia-southeast1`.
+- Add IST and Add OST share `src/panels/admin/pages/seller-dialog.tsx`. My Account reads the signed-in user's linked staff profile through `/api/v1/staff/self`.
+- Local Next.js and ordinary emulators were running during browser QA; current process status was not rechecked during save. Local persistence remains in `scripts/run-emulators.mjs` (`4102d4f`).
 
 ## 3. Important Decisions
-- Owner decision (2026-12-11): sample data is loaded once and kept; records the owner adds must persist across emulator restarts.
-- Owner declined automatic periodic saving; keep it manual. A single `Ctrl+C` on the emulator terminal saves everything; `npm run db:save` is an optional mid-session snapshot.
-- Persistence is implemented by `scripts/run-emulators.mjs`: it imports the baseline when it exists and always exports on exit. `emulators:fresh` starts empty; `db:seed:sample` reloads the sample data.
-- Seed commands still clear the local database, so reseeding stays a deliberate reset (fresh start plus seed).
-- The earlier snapshot's pending items still stand (production Testing mode, optional production delete test, Legal/DPO wording review).
+- Existing Employee only: prefill staff details once, without live syncing or writing back to Staff. Use the existing login. Keep other approved prefilled fields and seller-only fields as before.
+- Copy the staff photo into the seller's own private upload on save; operators can replace or remove it. Copy and lock Facebook and TIN even when blank. Copy government ID type and number and lock the pair only when both staff values are present; either missing leaves both editable. New Individual and Returning Seller do not gain these locks.
+- Owner authorized staging, commit, push to the working branch, and direct fast-forward of `release/v1.0` for Firebase App Hosting. No authorization was given for database, Storage rules, or production test records.
+- Keep the ordinary emulator baseline; do not reseed or reset it without authorization. No periodic save job was approved.
 
 ## 4. Completed Work
-- Created `scripts/run-emulators.mjs` (baseline import when present, export on exit, passes extra arguments through).
-- Modified `package.json`: `emulators` now runs that script; added `emulators:fresh` and `db:save`.
-- Modified `docs/development/local-setup.md`: rewrote step 4 around the persistent default and the reset path, and documented the clean-seed login.
-- Ran `npm run db:seed:sample`; reported counts: 11 user accounts, 7 staff, 1 customer, 1 contract, 1 sale, 2 payments, 4 members.
-- Exported the sample data into `.firebase/local-baseline` with `firebase emulators:export ... --force`.
-- Verified sign-in with `antonio.reyes@sample.afhomes.test` / `P@ssword` through `/api/v1/session` (200) and `/api/v1/customers` (200, 1 item), including after a full emulator stop and restart with the new script.
-- `node --check scripts/run-emulators.mjs`, `npm run lint` (naming and architecture included), and `npm run db:save` all passed.
+- `5de96f9` (Prefill seller profiles from existing employees): updated `src/panels/admin/pages/seller-dialog.tsx`, `src/panels/admin/pages/seller-dialog.test.tsx`, `src/modules/organization/types.ts`, `src/server/services/organization.test.ts`, and `vitest-setup.ts`. The organization test checks that the newly activated employee gets saved staff details from the self-profile service. No My Account production code changed.
+- Earlier in the released range: `90e7c68` stops Pending Approvals from stretching with Recent Activities; `6cb73ad` draws a clean tick for the selected PDF card tier. Relevant files: `src/shared/components/dashboard/pending-actions.tsx` and `src/panels/admin/documents/print-pdf.ts`.
+- Staged and committed five files on `orlando/develop` (`6cb73ad` to `5de96f9`), pushed the working branch, and pushed `release/v1.0` from `d8b0cff` to `5de96f9`. The release push triggered App Hosting. This `/save` used Git read-only checks only.
 
 ## 5. Git Working Tree
-- Staged: none.
-- Unstaged (this session): `package.json`, `docs/development/local-setup.md`.
-- Untracked (this session): `scripts/run-emulators.mjs`.
-- Deleted or renamed: none. Nothing was committed or pushed.
-- Note: earlier in the session an external reset to `166683c` and checkout to `claud/develop` discarded the first copy of these edits. The owner switched back to `orlando/develop` (`1cd023a`) and the edits were reapplied; this snapshot reflects the reapplied work.
+- Staged: none. Unstaged: none before `/save`; only `workflow/save-session.md` is expected to be modified by `/save` (this session).
+- Untracked, deleted, or renamed: none before `/save`. No known unfinished implementation changes.
 
 ## 6. Pending Tasks
-- Owner decision: commit these three changes or keep them local. Git needs a direct owner command.
-- Open from the previous session: turn off production Testing mode before real users; optional production permanent-delete test; external Legal/DPO review of the audit-delete wording.
-- Optional and declined: automatic periodic emulator saving.
+- Independently smoke-check `https://platform.afhomes.com.ph` and confirm the public and protected routes behave as expected. The rollout check succeeded, but DNS failed in the first smoke attempt.
+- My Account missing-details report was not reproduced by the disposable emulator test. If it recurs, check the affected employee's own sign-in and compare the linked Staff profile, self-profile response, and UI.
+- Carried forward, not rechecked: production Testing mode before real users, optional permanent-delete test (separate approval required), and external Legal/DPO review of audit-delete wording.
 
 ## 7. Verification State
-- Passed: sample sign-in end to end (session and customers API), restart import test, `npm run lint`, `node --check`, `package.json` parse, `npm run db:save` export.
-- Known noise: on Windows, `firebase emulators:export` prints a libuv assertion after "Export complete"; the export itself succeeds.
-- Not performed: full unit or emulator suites, `npx tsc --noEmit`, `npm run build`, because no application or TypeScript code changed.
-- Not verified: clicking the login form in a browser; the check was API level.
+- Passed: full Vitest run (1,558 passed, 186 skipped with disposable emulators off); fresh seller-dialog run before commit (11 passed); earlier disposable organization suite (11 passed). Lint, naming, architecture, TypeScript and diff whitespace checks passed. Earlier PDF check: all three levels rendered and 16 tests passed.
+- Local browser QA verified Add IST prefill, the employee photo preview, complete-ID/Facebook/TIN locks, and clearing/unlocking when switching to an employee without details or New Individual. No browser record was saved. End-to-end persistence of the copied seller photo was not performed; the component test checked fetching and preparing the file.
+- App Hosting check: `completed/success`. Independent smoke check did not run past the first request: `curl: (6) Could not resolve host: platform.afhomes.com.ph`. Production sign-in and local production build were not performed for this change.
+- Known local noise: Windows emulator export may print a libuv assertion after a successful export.
 
 ## 8. Next Session Instructions
-- Read `AGENTS.md` and this snapshot first; Git, release and deployment need direct owner commands.
-- Local start: terminal 1 `npm run emulators` (loads and saves the baseline), terminal 2 `npm run dev`; stop the emulators with one `Ctrl+C` and wait.
-- Sample logins: any `@sample.afhomes.test` account with `P@ssword`; the clean seed account is `orlandodelacruz@afhomes.com.ph` / `Afhomes@2026`.
-- Do not reseed unless asked: seed commands clear local data. Verify running processes before assuming the app is up.
+- Read `AGENTS.md` and this snapshot first. If asked to verify production, start with the App Hosting rollout and signed-out HTTP checks; do not create a live test record without direct approval.
+- For seller behavior, inspect `src/panels/admin/pages/seller-dialog.tsx` and its test. For My Account, trace `/api/v1/staff/self` and `src/server/services/organization.ts`.
+- For local testing, verify running processes first. Use `npm run emulators` and `npm run dev` when needed; stop ordinary emulators with one `Ctrl+C` and let the export finish. Use separate test emulators for automated server checks. Git operations and deployments need separate direct owner commands.
 
 ## 9. Execution Recommendation
-- Phase: local setup fixed; maintenance only.
-- Recommended next mode: small authorized tasks.
+- Phase: post-release verification.
+- Recommended next mode: read-only verification unless the owner requests implementation.
 - Recommended model: current model is adequate.
-- Effort: low.
-- Ultracode: not configured.
-- Token optimization: read only the paths named in sections 4 and 8.
-- Reason: no open code defects; remaining work is an owner decision plus external review.
+- Effort: low for HTTP smoke checks.
+- Ultracode: not needed for these checks.
+- Token optimization: use the paths in section 8 and check only the release and affected routes first.
+- Reason: App Hosting reports success; the remaining immediate check is independent verification of the live site.
 
 <!-- SESSION_SNAPSHOT_END -->

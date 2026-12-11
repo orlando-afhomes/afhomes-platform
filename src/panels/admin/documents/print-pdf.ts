@@ -128,6 +128,15 @@ function ageAt(birthday: string | null | undefined, date: string): string {
   return String(Number(date.slice(0, 4)) - Number(birthday.slice(0, 4)) - Number(date.slice(5) < birthday.slice(5)));
 }
 
+// The card-level row of the supplied application form prints each choice as a small "( )". Measured from that
+// template (page 1, points from the left): `blank` starts each parentheses group, and `marker` is where an 8pt
+// check sits centered inside it. The check replaces the empty parentheses; they are not drawn over.
+const TIER_CHOICES: Record<string, { blank: number; marker: number }> = {
+  B1: { blank: 238.4, marker: 240.85 },
+  S1: { blank: 358.2, marker: 360.65 },
+  G1: { blank: 495.9, marker: 498.3 },
+};
+
 function fillApplication(writer: Writer, pages: PDFPage[], input: Extract<PrintDocumentInput, { kind: "application" }>) {
   const { customer, tierCode, contacts, date } = input;
   const page = pages[0];
@@ -160,8 +169,12 @@ function fillApplication(writer: Writer, pages: PDFPage[], input: Extract<PrintD
   fillHolder(customer, 0, false);
   const secondary = tierCode === "G1" ? customer.supplementaryHolder : null;
   if (secondary) fillHolder(secondary, 212, true);
-  const marker = tierCode === "B1" ? 242 : tierCode === "S1" ? 361 : 499;
-  writer.check(page, marker, 549, 8);
+  const choice = TIER_CHOICES[tierCode];
+  if (choice) {
+    // Blank the template's own "( )" first, then mark the chosen level with one clean check.
+    writer.cover(page, choice.blank, 538.6, 10.4, 12.2);
+    writer.check(page, choice.marker, 548.25, 8);
+  }
   writer.put(page, 24, 576, 198, input.schemeLabel, "Payment terms");
   writer.put(page, 232, 576, 211, money(input.priceCentavos), "Card price");
   writer.put(page, 24, 621, 105, contacts.manager, "Sales manager");

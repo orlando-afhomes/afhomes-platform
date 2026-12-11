@@ -38,6 +38,7 @@ import {
 } from "@/shared/utils/input-sanitizers";
 import { dialingPrefixFor } from "@/shared/data/philippine-locations";
 import { CIVIL_CARDS, GENDER_CARDS } from "../components/customer-sections";
+import { isFullLandline } from "./staff-landline";
 import {
   PersonNameField,
   MiddleNameField,
@@ -210,10 +211,12 @@ export function AccreditedSellerDialog({
   const [shownSteps, setShownSteps] = useState<number[]>([]);
   const [finalErrors, setFinalErrors] = useState<string[]>([]);
   const bodyRef = useRef<HTMLDivElement>(null);
+  // The employee's private photo is fetched asynchronously; a later selection wins.
+  const photoRequest = useRef(0);
 
   useEffect(() => {
     return () => {
-      if (profilePhotoUrl) URL.revokeObjectURL(profilePhotoUrl);
+      if (profilePhotoUrl?.startsWith("blob:")) URL.revokeObjectURL(profilePhotoUrl);
     };
   }, [profilePhotoUrl]);
 
@@ -237,6 +240,8 @@ export function AccreditedSellerDialog({
   const expiryPreview = calculateApprovedExpiry(approvedStart);
   const leapDay = isLeapDayStart(approvedStart);
   const dial = dialingPrefixFor(province, city);
+  const landlineFullNumber = isFullLandline(telephone.replace(/\D/g, ""), dial.areaCode);
+  const landlineAreaCode = landlineFullNumber ? null : dial.areaCode;
   const sponsorMember = (eligibleQuery.data ?? []).find((member) => member.id === parentId);
   const sponsorName = sponsorMember;
   const inheritedTeam = sponsorMember
@@ -254,14 +259,14 @@ export function AccreditedSellerDialog({
       return;
     }
     setPhotoError(null);
-    if (profilePhotoUrl) URL.revokeObjectURL(profilePhotoUrl);
+    if (profilePhotoUrl?.startsWith("blob:")) URL.revokeObjectURL(profilePhotoUrl);
     setProfilePhotoName(file.name);
     setProfilePhotoFile(file);
     setProfilePhotoUrl(URL.createObjectURL(file));
   };
 
   const clearPhoto = () => {
-    if (profilePhotoUrl) URL.revokeObjectURL(profilePhotoUrl);
+    if (profilePhotoUrl?.startsWith("blob:")) URL.revokeObjectURL(profilePhotoUrl);
     setProfilePhotoUrl(null);
     setProfilePhotoName(null);
     setProfilePhotoFile(null);
@@ -270,19 +275,62 @@ export function AccreditedSellerDialog({
 
   // An existing employee's name, suffix and email come from their record and account, so they cannot be edited here.
   const returning = Boolean(returningMember);
-  const identityLocked = returning || (sellerIdentity === "existing" && Boolean(existingAccountId));
+  const selectedStaff = sellerIdentity === "existing"
+    ? (staffQuery.data ?? []).find((item) => item.accountId === existingAccountId)
+    : undefined;
+  const identityLocked = returning || Boolean(selectedStaff);
+  // Sensitive fields come from the staff record and stay locked. A missing ID can be completed by the operator.
+  const employeeLocked = Boolean(selectedStaff);
+  const governmentIdLocked = Boolean(selectedStaff?.governmentIdType && selectedStaff.governmentIdNumber);
 
-  const handleSelectEmployee = (accountId: string) => {
+  const handleSelectEmployee = (accountId: string | undefined) => {
+    const request = ++photoRequest.current;
     setExistingAccountId(accountId);
-    const account = (accountsQuery.data ?? []).find((item) => item.id === accountId);
-    const staffMember = (staffQuery.data ?? []).find((item) => item.accountId === accountId);
-    if (account) setEmail(account.email);
-    if (staffMember) {
-      const parts = staffMember.displayName.trim().split(/\s+/);
-      setFirstName(cleanTitleInput(parts[0] ?? ""));
-      setLastName(cleanTitleInput(parts.slice(1).join(" ")));
-      setSuffix(staffMember.suffix ?? "");
-    }
+    const account = accountId ? accountsQuery.data?.find((item) => item.id === accountId) : undefined;
+    const staff = accountId ? staffQuery.data?.find((item) => item.accountId === accountId) : undefined;
+    const [first = "", ...rest] = staff?.displayName.trim().split(/\s+/) ?? [];
+    setEmail(account?.email ?? "");
+    setFirstName(staff?.firstName || cleanTitleInput(first));
+    setMiddleName(staff?.middleName ?? "");
+    setNoMiddleName(staff?.middleName === null);
+    setLastName(staff?.lastName || cleanTitleInput(rest.join(" ")));
+    setSuffix(staff?.suffix ?? "");
+    setDateOfBirth(staff?.dateOfBirth ?? "");
+    setGender(staff?.gender ?? undefined);
+    setCivilStatus(staff?.civilStatus ?? undefined);
+    setMobileNumber(staff?.mobileNumber ?? "");
+    setStreet(staff?.street ?? "");
+    setProvince(staff?.province ?? "");
+    setCity(staff?.city ?? "");
+    setBarangay(staff?.barangay ?? "");
+    setPostalCode(staff?.postalCode ?? "");
+    setTelephone(staff?.telephone ?? "");
+    setGovernmentIdType(staff?.governmentIdType ?? undefined);
+    setGovernmentIdNumber(staff?.governmentIdNumber ?? "");
+    setFacebook(staff?.facebook ?? "");
+    setTin(staff?.tin ?? "");
+    clearPhoto();
+    const photoUrl = staff?.avatarUrl ?? null;
+    if (!photoUrl) return;
+    const photoName = staff?.avatarFile?.fileName ?? null;
+    setProfilePhotoUrl(photoUrl);
+    setProfilePhotoName(photoName);
+    // A seller photo is its own private file: copy the employee's avatar bytes into the normal upload path.
+    void fetch(photoUrl)
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Employee photo unavailable.");
+        const bytes = await response.arrayBuffer();
+        if (request !== photoRequest.current) return;
+        setProfilePhotoFile(new File([bytes], photoName ?? "photo", { type: response.headers.get("content-type") ?? "image/png" }));
+      })
+      .catch(() => {
+        if (request === photoRequest.current) setPhotoError("Could not load the employee photo. Choose a photo manually.");
+      });
+  };
+
+  const handleIdentityChange = (identity: "new" | "existing") => {
+    if (existingAccountId) handleSelectEmployee(undefined);
+    setSellerIdentity(identity);
   };
 
   const buildPayload = (): CreateAccreditedSellerInput => ({
@@ -316,7 +364,7 @@ export function AccreditedSellerDialog({
     civilStatus: civilStatus ?? "",
     governmentIdType: governmentIdType ?? "",
     governmentIdNumber: governmentIdNumber.trim(),
-    telephone: telephone.trim() ? normalizeLandline(`${dial.areaCode ?? ""}${telephone}`) : null,
+    telephone: telephone.trim() ? normalizeLandline(`${landlineAreaCode ?? ""}${telephone}`) : null,
     facebook: facebook.trim() || null,
     tin: tin.trim() ? tin.replace(/\D/g, "") : null,
     businessEmployer: businessEmployer.trim() || null,
@@ -354,7 +402,7 @@ export function AccreditedSellerDialog({
     city: orUndefined(validateCity(city)),
     barangay: orUndefined(validateBarangay(barangay)),
     postalCode: orUndefined(validatePostalCode(postalCode)),
-    telephone: orUndefined(validateLandline(telephone, dial.areaCode)),
+    telephone: orUndefined(validateLandline(telephone, landlineAreaCode)),
     facebook: orUndefined(validateFacebook(facebook)),
     tin: orUndefined(validateTinNumber(tin)),
     businessEmployer: orUndefined(validateBusinessName(businessEmployer)),
@@ -529,7 +577,7 @@ export function AccreditedSellerDialog({
                       variant="card"
                       className="tw:xl:grid-cols-2"
                       value={sellerIdentity}
-                      onChange={setSellerIdentity}
+                      onChange={handleIdentityChange}
                       options={SELLER_IDENTITY_CARDS}
                     />
                     {sellerIdentity === "existing" ? (
@@ -583,6 +631,7 @@ export function AccreditedSellerDialog({
                     onIdNumberChange={setGovernmentIdNumber}
                     idTypeOptions={govIdOptions}
                     required
+                    disabled={governmentIdLocked}
                     errorType={visible("governmentIdType")}
                     errorIdNumber={visible("governmentIdNumber")}
                   />
@@ -632,9 +681,9 @@ export function AccreditedSellerDialog({
               </FormSection>
               <FormSection title="Additional Information (Optional)">
                 <FormGrid>
-                  <PhilippineLandlineField id="telephone" label="Landline" localDigitsOnly value={telephone} onChange={setTelephone} maxLength={15} error={visible("telephone")} countryCode={dial.countryCode} areaCode={dial.areaCode ?? undefined} hint={dial.areaCode ? "Area code filled from the address." : undefined} />
-                  <TextField id="facebook" label="Facebook" value={facebook} onChange={(value) => setFacebook(capitalizeAfterSpace(value))} onBlur={() => setFacebook(facebook.trim().replace(/\s+/g, " "))} maxLength={MAX_FACEBOOK_NAME_LENGTH} hint={`Maximum ${MAX_FACEBOOK_NAME_LENGTH} characters.`} error={visible("facebook")} placeholder="Juan Dela Cruz" />
-                  <TinField id="tin" label="TIN" value={tin} onChange={setTin} error={visible("tin")} />
+                  <PhilippineLandlineField id="telephone" label="Landline" localDigitsOnly={!landlineFullNumber} value={telephone} onChange={setTelephone} maxLength={15} error={visible("telephone")} countryCode={landlineFullNumber ? "" : dial.countryCode} areaCode={landlineAreaCode ?? undefined} hint={landlineAreaCode ? "Area code filled from the address." : undefined} />
+                  <TextField id="facebook" label="Facebook" disabled={employeeLocked} value={facebook} onChange={(value) => setFacebook(capitalizeAfterSpace(value))} onBlur={() => setFacebook(facebook.trim().replace(/\s+/g, " "))} maxLength={MAX_FACEBOOK_NAME_LENGTH} hint={`Maximum ${MAX_FACEBOOK_NAME_LENGTH} characters.`} error={visible("facebook")} placeholder="Juan Dela Cruz" />
+                  <TinField id="tin" label="TIN" disabled={employeeLocked} value={tin} onChange={setTin} error={visible("tin")} />
                   <TextField id="job-position" label="Job Position" value={jobPosition} onChange={(value) => setJobPosition(cleanTitleInput(value))} onBlur={() => setJobPosition(jobPosition.trim())} maxLength={100} error={visible("jobPosition")} />
                   <TextField id="business" label="Business" value={businessEmployer} onChange={(value) => setBusinessEmployer(cleanBusinessLiveInput(value))} onBlur={() => setBusinessEmployer(cleanBusinessInput(businessEmployer))} maxLength={MAX_BUSINESS_TEXT} error={visible("businessEmployer")} className="tw:sm:col-span-2" />
                 </FormGrid>

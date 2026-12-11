@@ -70,6 +70,15 @@ describe.skipIf(!up)("organization services (emulators)", () => {
       email,
       provisionPendingAccount: true,
       systemRoleIds: ["clerk"],
+      dateOfBirth: "1990-01-02",
+      gender: "Female",
+      civilStatus: "Single",
+      mobileNumber: "09171234567",
+      street: "1 Example Street",
+      province: "Laguna",
+      city: "Calamba",
+      barangay: "Banlic",
+      postalCode: "4027",
     });
     staffId = staff.id;
     accountId = staff.accountId;
@@ -91,6 +100,11 @@ describe.skipIf(!up)("organization services (emulators)", () => {
     const cookie = await sessionCookieFor(sessionRoute.POST, email, "Reset@12345");
     const signedIn = (await auth.resolveActorFromSessionCookie(cookie))!;
     expect(signedIn.identity.status).toBe("active");
+    // My Account reads the linked staff record after the new employee signs in.
+    expect(await org.getStaffSelf(signedIn)).toMatchObject({ staff: {
+      id: staff.id, dateOfBirth: "1990-01-02", gender: "Female", civilStatus: "Single", mobileNumber: "09171234567",
+      street: "1 Example Street", province: "Laguna", city: "Calamba", barangay: "Banlic", postalCode: "4027",
+    } });
     const modules = (await import("@/modules/identity/permissions")).getGrantedModuleIds(signedIn.identity);
     expect(modules.has("experiences")).toBe(true);
   }, 60_000);

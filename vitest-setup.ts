@@ -19,6 +19,11 @@ if (typeof globalThis.ResizeObserver === "undefined") {
   globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
 }
 
+// Step navigation scrolls the dialog body; jsdom has no Element.scrollTo.
+if (typeof Element !== "undefined" && typeof Element.prototype.scrollTo === "undefined") {
+  Element.prototype.scrollTo = () => undefined;
+}
+
 if (typeof window !== "undefined" && typeof window.matchMedia === "undefined") {
   window.matchMedia = (() => ({
     matches: false,

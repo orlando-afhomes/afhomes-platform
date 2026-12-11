@@ -18,13 +18,19 @@ function renderDialog(onClose = vi.fn()) {
 }
 
 describe("AccreditedSellerDialog existing employee", () => {
-  it("fills the name and email from the employee and locks them", async () => {
+  it("prefills shared details, locks account identity and sensitive fields, and clears missing details when switching employees", async () => {
     renderWithApi(<AccreditedSellerDialog mode="IST" open onClose={vi.fn()} />, "dev-super-admin", (url) => {
       if (url.pathname === "/api/v1/staff") {
-        return json({ items: [{ id: "staff-1", displayName: "Ana Reyes", position: "Clerk", departmentId: "d", departmentRoleId: "r", status: "active", email: "ana@afhomes.com.ph", createdAt: "2026-01-01", avatarUrl: null, accountId: "acct-1" }] });
+        return json({ items: [
+          { id: "staff-1", displayName: "Ana Maria Cruz Reyes Jr.", position: "Clerk", status: "active", accountId: "acct-1", firstName: "Ana Maria", middleName: "Cruz", lastName: "Reyes", suffix: "Jr.", dateOfBirth: "1990-01-02", gender: "Female", civilStatus: "Single", mobileNumber: "09171234567", governmentIdType: "Passport", governmentIdNumber: "P1234567A", facebook: "Ana Reyes", tin: "123456789", avatarUrl: "/api/v1/staff/staff-1/avatar/file-1", avatarFile: { fileName: "ana.png", contentType: "image/png" } },
+          { id: "staff-2", displayName: "Ben Santos", position: "Clerk", status: "active", accountId: "acct-2" },
+        ] });
       }
       if (url.pathname === "/api/v1/accounts") {
-        return json({ items: [{ id: "acct-1", displayName: "Ana Reyes", email: "ana@afhomes.com.ph", roleIds: ["clerk"], status: "active", departmentId: "d", createdAt: "2026-01-01" }] });
+        return json({ items: [{ id: "acct-1", email: "ana@example.test" }, { id: "acct-2", email: "ben@example.test" }] });
+      }
+      if (url.pathname === "/api/v1/staff/staff-1/avatar/file-1") {
+        return new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "image/png" } });
       }
       return undefined;
     });
@@ -32,14 +38,75 @@ describe("AccreditedSellerDialog existing employee", () => {
     expect(await screen.findByLabelText(/first name/i)).toBeEnabled();
     await user.click(await screen.findByRole("radio", { name: /existing employee/i }));
     await user.click(await screen.findByRole("combobox", { name: /existing employee/i }));
-    await user.click(await screen.findByRole("option", { name: /Ana Reyes/ }));
+    await user.click(await screen.findByRole("option", { name: /Ana Maria Cruz Reyes/ }));
 
-    await waitFor(() => expect(screen.getByLabelText(/first name/i)).toHaveValue("Ana"));
+    expect(screen.getByLabelText(/first name/i)).toHaveValue("Ana Maria");
+    expect(screen.getByLabelText(/middle name/i)).toHaveValue("Cruz");
+    expect(screen.getByLabelText(/birth date/i)).toHaveValue("1990-01-02");
+    expect(screen.getByRole("radio", { name: "Female" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Single" })).toBeChecked();
+    expect(screen.getByLabelText(/mobile number/i)).toHaveValue("171234567");
+    expect(screen.getByLabelText(/id number/i)).toHaveValue("P1234567A");
+    expect(screen.getByRole("combobox", { name: "Government ID" })).toBeDisabled();
+    expect(screen.getByLabelText(/id number/i)).toBeDisabled();
     expect(screen.getByLabelText(/first name/i)).toBeDisabled();
-    expect(screen.getByLabelText(/last name/i)).toHaveValue("Reyes");
-    expect(screen.getByLabelText(/last name/i)).toBeDisabled();
     expect(screen.getByRole("textbox", { name: "Email" })).toBeDisabled();
     expect(screen.getByRole("combobox", { name: "Email domain" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByLabelText(/facebook/i)).toHaveValue("Ana Reyes");
+    expect(screen.getByLabelText(/facebook/i)).toBeDisabled();
+    expect(screen.getByLabelText(/TIN/i)).toHaveValue("123-456-789");
+    expect(screen.getByLabelText(/TIN/i)).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Back" }));
+
+    await user.click(screen.getByRole("combobox", { name: /existing employee/i }));
+    await user.click(await screen.findByRole("option", { name: /Ben Santos/ }));
+    expect(screen.getByLabelText(/last name/i)).toHaveValue("Santos");
+    expect(screen.getByLabelText(/birth date/i)).toHaveValue("");
+    expect(screen.getByLabelText(/mobile number/i)).toHaveValue("");
+    expect(screen.getByRole("radio", { name: "Female" })).not.toBeChecked();
+    expect(screen.getByLabelText(/id number/i)).toHaveValue("");
+    expect(screen.getByRole("combobox", { name: "Government ID" })).toBeEnabled();
+    expect(screen.getByLabelText(/id number/i)).toBeEnabled();
+    await user.type(screen.getByLabelText(/id number/i), "P7654321A");
+    expect(screen.getByLabelText(/id number/i)).toHaveValue("P7654321A");
+    expect(screen.queryByAltText("Selected profile photo preview")).toBeNull();
+  });
+
+  it("copies the employee's private photo into the seller form", async () => {
+    const photoRequests: string[] = [];
+    const createdFiles: File[] = [];
+    const OriginalFile = globalThis.File;
+    vi.stubGlobal("File", class extends OriginalFile {
+      constructor(parts: BlobPart[], name: string, options?: FilePropertyBag) {
+        super(parts, name, options);
+        createdFiles.push(this);
+      }
+    });
+    renderWithApi(<AccreditedSellerDialog mode="IST" open onClose={vi.fn()} />, "dev-super-admin", (url) => {
+      if (url.pathname === "/api/v1/staff") {
+        return json({ items: [{ id: "staff-1", displayName: "Ana Reyes", position: "Clerk", status: "active", accountId: "acct-1", avatarUrl: "/api/v1/staff/staff-1/avatar/file-1", avatarFile: { fileName: "ana.png", contentType: "image/png" } }] });
+      }
+      if (url.pathname === "/api/v1/accounts") {
+        return json({ items: [{ id: "acct-1", email: "ana@example.test" }] });
+      }
+      if (url.pathname === "/api/v1/staff/staff-1/avatar/file-1") {
+        photoRequests.push(url.pathname);
+        return new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "image/png" } });
+      }
+      return undefined;
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("radio", { name: /existing employee/i }));
+    await user.click(await screen.findByRole("combobox", { name: /existing employee/i }));
+    await user.click(await screen.findByRole("option", { name: /Ana Reyes/ }));
+
+    expect(await screen.findByAltText("Selected profile photo preview")).toHaveAttribute("src", "/api/v1/staff/staff-1/avatar/file-1");
+    expect(screen.getByText("ana.png")).toBeInTheDocument();
+    await waitFor(() => expect(photoRequests).toEqual(["/api/v1/staff/staff-1/avatar/file-1"]));
+    await waitFor(() => expect(createdFiles).toHaveLength(1));
+    expect(createdFiles[0]).toMatchObject({ name: "ana.png", type: "image/png", size: 3 });
   });
 
   it("does not offer a seller who has no staff record", async () => {

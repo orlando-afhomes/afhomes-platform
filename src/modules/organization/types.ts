@@ -186,6 +186,8 @@ export type StaffMember = {
   email: string;
   createdAt: string;
   avatarUrl: string | null;
+  /** Private avatar metadata stored with the staff profile; used when a staff member becomes a seller. */
+  avatarFile?: { fileName?: string | null; contentType?: string | null } | null;
   accountId: string | null;
   /** Optional person-profile fields captured by the Add/Edit staff form. */
   firstName?: string | null;

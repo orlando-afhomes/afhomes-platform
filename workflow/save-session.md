@@ -111,74 +111,75 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 # Latest Session Snapshot
 
 ## 1. Session Metadata
-- Saved at: 2026-12-10 (Asia/Manila), after the naming-checker fix, the multi-branch push, and the local run with sample data.
-- Repository: `afhomes-platform` (`C:\Users\SSD-ORLANDO\Documents\Project\afhomes-platform`).
-- Branch: `orlando/develop`; HEAD: `3d919b2`; working tree clean.
-- Session objective: fix the implementation-review finding on the naming checker, commit and push to every branch except `release/v1.0`, then run the app locally and seed sample data.
-- Development phase: release verification and codebase cleanup, not a new feature phase.
-- Context note: this session began from a compacted summary; details before that summary are historical, not re-verified here.
+- Saved at: 2026-12-11 (Asia/Manila), after the Data Cleanup/list-deletion release and production verification.
+- Repository: `afhomes-platform` (`C:/Users/SSD-ORLANDO/Documents/Project/afhomes-platform`).
+- Branch: `orlando/develop`; HEAD: `166683c`; working tree has only this snapshot file modified.
+- Tool/model: OpenCode (DeepSeek V4.1 Flash).
+- Session objective: finish the owner's Data Cleanup/list-deletion fixes, run the implementation review, then commit/push/merge and deploy when directly commanded.
+- Development phase: post-release verification and maintenance.
+- Context note: earlier conversation was compacted; facts below are from the current session and the canonical report, not re-verified beyond the stated checks.
 
 ## 2. Current Project State
-- The two-word naming rule is now fully enforced: lowercase kebab-case, hyphen separators, no underscores, no internal dots, no camelCase, no double or trailing hyphens, one leading ordering number allowed.
-- `3d919b2` holds the naming pass (249 renames, 7 print-template PDFs, 3 dotted config renames, checker, tests, rule docs) and is pushed to `orlando/develop`, `develop`, `claud/develop` and `main`.
-- `release/v1.0` remains at `38bccea`; production is still that commit. No deployment was performed.
-- Local stack is running: Next dev on 3000, emulators Auth 9099, SQL Connect 9399, Storage 9199, all up, home page HTTP 200.
-- Local database currently holds the sample seed (11 sign-in accounts, 4 members, 1 customer, 1 contract, 1 sale, 2 payments, 1 membership, 5 outlets, 3 products, 4 payment schemes, 20 reference entries).
+- Heads: `orlando/develop`, `develop`, `claud/develop` = `166683c`; `release/v1.0` = `d8b0cff`; all match origin.
+- Production is live on `d8b0cff`; App Hosting rollout `build-2026-12-10-003` is Current for backend `afhomes-platform`.
+- Production URL: `https://afhomes-platform--afhomes-platform.asia-southeast1.hosted.app`.
+- Data Cleanup now has no Records table; permanent delete is done from Customers, Sales, Sales Network, Staff, Finance receipts, contract receipts and Audit Logs.
+- `docs/review/implementation-review.md`: 44 resolved findings, 0 active, latest run is an implementation verification.
+- Local test emulators and the temporary isolated browser app are stopped; the owner's dev server on `localhost:3000` was left running.
 
 ## 3. Important Decisions
-- Naming scope is project-authored code and docs; `public/images` and generated files are excluded.
-- The three public experience URL folders stay as owner-approved 3-word exceptions, recorded in `naming-ignore.json`.
-- `.test`, `.spec`, `.d.ts`, `.generated`, `.config`, `.fixture`, `.stories` are treated as markers, not words; the React `use` prefix counts as a word.
-- Dotted names such as `vitest-setup.ts` are the standard, so the old dotted config names were renamed rather than allowlisted.
-- Git and deployment actions still require a direct owner command; the owner authorized this session's commit and push to all branches except `release/v1.0`.
-- Sample seed replaces existing local records; the owner asked for it and it ran.
+- Data Cleanup keeps the Testing-mode switch, delete notes, per-note delete and Clear all notes. The Records table was removed.
+- Ticked deletion is Super Administrator only and Testing mode only; it is previewed, capped at 50, and writes a delete note.
+- Selections persist across pages of the same list and clear when search or filters change.
+- Audit Logs can delete only explicitly ticked events; one delete note records the batch.
+- Remove the now-unused cleanup candidates API, hook, types and selection helper.
+- Deleting a delete note writes no audit entry and leaves no replacement note (owner instruction 2026-12-10).
+- No database migration is needed: the production audit DELETE grant and purge-record trigger already exist.
+- `.gitattributes` forces LF for the canonical review report so its parser does not fail on CRLF checkouts.
 
 ## 4. Completed Work
-- TDD fix of `scripts/check-names.mjs`: wrote `scripts/name-test.mjs` first (9 tests, 5 failing on camelCase, underscores, internal dots, double/trailing hyphens, middle numbers), then fixed the checker until 9/9 passed.
-- Renamed `apphosting.release.yaml` to `apphosting-release.yaml`, `firebase.production.json` to `firebase-production.json`, and `vitest.setup.ts` to `vitest-setup.ts`, updating every reference (`vitest.config.ts`, `docs/deployment/deployment-record.md`, `docs/implementation/02-full-stack/03-production/launch-checklist.md`, `scripts/record-test.mjs`).
-- Added `npm run test:names` and wired it into `README.md`, `docs/development/local-setup.md`, and `.github/workflows/release.yml`.
-- Committed as `3d919b2` "Rename files to two words and enforce naming" and pushed `orlando/develop`, `develop`, `claud/develop`, `main` by fast-forward.
-- Started the local app (background dev server) and opened `http://localhost:3000` in Chrome; seeded sample data; verified a sample login against the Auth emulator.
+- `d8b0cff` "Move permanent cleanup delete onto the record lists": Data Cleanup UI, list selections, audit purge server path, tests, rule 12 and decision-register updates.
+- `166683c` "Record the d8b0cff production release and smoke checks": deployment evidence.
+- Review report updated; one Low copy finding was found in the browser walkthrough and resolved.
+- Browser walkthrough on an isolated production build against disposable test emulators: Data Cleanup, Customers selection and filter clearing, Audit Logs selection/preview/delete, singular copy, note creation and Clear all notes.
+- Production release without PR: `release/v1.0` fast-forwarded to `d8b0cff`; rollout Current.
+- Production signed-in read-only check: Data Cleanup has no Records table and keeps notes; Audit Logs shows the tick column; Customers is empty; browser console had no errors.
 
 ## 5. Git Working Tree
-- Staged: none.
-- Unstaged: none.
-- Untracked: none.
-- Deleted or renamed: none pending; all renames are inside `3d919b2`.
-- Branch heads: `orlando/develop`, `develop`, `claud/develop`, `main` = `3d919b2` locally and on origin; `release/v1.0` = `38bccea` locally and on origin.
+- Staged: none. Unstaged: `workflow/save-session.md` (this save). Untracked: none.
+- Deleted/renamed files are already committed in `d8b0cff` (candidates route, selection helper and test).
+- The snapshot file is the only uncommitted change. `workflow/save-session.md` is documentation and does not authorize work.
 
 ## 6. Pending Tasks
-- Release to production only on a direct owner command; `release/v1.0` and the deployed app are still at `38bccea` / `build-2026-12-09-003`.
-- Reconcile `docs/review/implementation-review.md`: the bundled writer still rejects it with "Report format is unrecognized or manually edited", so the fixed finding is not recorded there.
-- Remaining Phase 2/5/6 roadmap work, and the owner decisions listed in `docs/tasks/todo.md`, wait for approval.
-- Optional: reseed or reset the local database, and stop the background dev server, on request.
+- Owner decision: turn off production Testing mode before real users start. It is currently On, with no delete notes; settings last changed 2026-12-11 00:25 Manila, before this release.
+- Decide whether to commit this refreshed snapshot or leave it uncommitted.
+- Optional: exercise a production permanent delete with one disposable record, only with explicit owner approval.
+- External: Legal/DPO review of the audit-delete override and note-removal wording.
+- No open implementation-review findings.
 
 ## 7. Verification State
-- `npm run test:names`: 9/9 passed (the red phase had 5 failures before the checker fix).
-- `npm run test:hooks`: 1/1 passed.
-- `npm run test:deployment`: 5/5 passed.
-- `npm run check:names`: no violations on the real tree.
-- `npm run lint`: passed, architecture and naming checks on 927 files.
-- `npx tsc --noEmit`: passed.
-- Client/module suite: 189 files, 1,435/1,435 passed.
-- Emulator suite: 47 files, 262/262 passed, none skipped.
-- `npm run build`: passed.
-- `git diff --check`: clean.
-- Browser QA: home page HTTP 200 and Chrome window "AFhomes Platform"; the sample login was accepted by the Auth emulator. Full browser walkthroughs were not repeated this session.
+- Full unit suite: 1,557 passed, 0 failed; 186 emulator tests skipped by design at that run.
+- Full emulator suite: 267 passed, none skipped.
+- Data cleanup emulator suite: 20 passed.
+- Focused UI tests: 19 passed; after final copy fixes, the Data Cleanup/purge-button pair passed 10.
+- `npm run lint`, `npx tsc --noEmit`, `npm run build`, `git diff --check`: passed.
+- Production smoke checks: `/` 200, `/login` 200, signed-out `/admin` 307, `/api/v1/customers` 401, `/api/v1/audit` 401, removed candidates endpoint 404.
+- Known failure: an earlier full unit run had one unrelated `my-account.test.tsx` timeout under load; it passed 13/13 alone and the final full run had 0 failures.
+- Not performed: a production delete test; a database migration (not needed).
 
 ## 8. Next Session Instructions
-- Read `AGENTS.md` first; Git and deployment still need direct owner commands.
-- Inspect `scripts/check-names.mjs`, `scripts/name-test.mjs`, `naming-ignore.json` and `.github/workflows/release.yml` before touching naming again.
-- For local runs use `scripts/local-api.env` with `npm run emulators` and `npm run dev`; the env file is local-only and points at this machine.
-- Ask the owner before any release, reseed, record deletion, migration or report rewrite.
-- Warning: `workflow/save-session.md` Part A text is double-encoded (shows as garbled dashes); preserve it and edit only between the markers.
+- Read `AGENTS.md` and this snapshot first; Git, release and deployment need direct owner commands.
+- Inspect `docs/review/implementation-review.md` and `docs/deployment/deployment-evidence.md` for the final evidence.
+- If production Testing mode should be off, use Settings -> Data Cleanup; no code change is needed.
+- Do not delete production records or turn Testing mode off without an owner command.
+- The only local uncommitted file is this snapshot; do not assume it is committed.
 
 ## 9. Execution Recommendation
-- Phase: release verification and cleanup complete; awaiting owner direction.
-- Recommended next mode: review or small authorized tasks; no autonomous release.
-- Recommended model: current model is adequate; use a stronger model only if a design decision reopens.
-- Effort: medium.
+- Phase: released and verified; maintenance only.
+- Recommended next mode: small authorized tasks or no code work.
+- Recommended model: current model is adequate.
+- Effort: low.
 - Ultracode: not configured.
-- Token optimization: read only the files named in sections 5 and 8.
-- Reason: every automated check and the local run pass; the remaining risk is unapproved production or Git work.
+- Token optimization: read only the files named in sections 4 and 8.
+- Reason: the release is live and the review has no active findings; remaining items are owner decisions and external review.
 <!-- SESSION_SNAPSHOT_END -->

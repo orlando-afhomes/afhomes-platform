@@ -36,13 +36,15 @@ Collaborators work only on `claud/develop`. The switch above checks out the exis
 
 ## 4. Start the emulators (terminal 1)
 
-**First time, with no saved data** (a fresh clone always starts here: the folder `.firebase/` is not stored in Git, so there is no baseline to import):
-
 ```powershell
-npm run emulators -- --export-on-exit=.firebase/local-baseline
+npm run emulators
 ```
 
-A fresh clone has an empty database. Keep the emulators running. Then, in a **second** terminal, load the sample data. This clears what is in the emulator, so run it only on a fresh setup:
+This restores the saved data in `.firebase/local-baseline` and saves everything back when the emulators stop. Entered records survive a normal stop and the next start.
+
+To save a snapshot at any time while the emulators run, use `npm run db:save`. Stop the emulators with a single `Ctrl+C` and wait, because closing the terminal window or force-killing skips the automatic save.
+
+A fresh clone has no saved data, so its first start is empty. Load the sample records once, in a **second** terminal:
 
 ```powershell
 npm run db:seed:sample
@@ -50,17 +52,9 @@ npm run db:seed:sample
 
 This loads made-up sample records (sellers, customers, contracts, sales, payments) and 11 emulator sign-ins. It is the one to use for development. `npm run db:seed` alone loads only the Super Administrator account and the confirmed reference data (products, price schemes, lists), with no customers or sales.
 
+A seed command clears what is in the emulator, so run it only on a fresh setup or when you mean to reset. To reset later, stop the emulators, start them empty with `npm run emulators:fresh`, run the seed again, then stop with `Ctrl+C` once so the seeded data is saved.
+
 When the seed finishes, go on to step 5. Leave the emulators running.
-
-**Later, with your own saved data** (only after you have run the first-time steps once and stopped the emulators once with `Ctrl+C`, which saves your data to `.firebase/local-baseline` on your computer):
-
-```powershell
-npm run emulators -- --import=.firebase/local-baseline --export-on-exit=.firebase/local-baseline
-```
-
-Stop with `Ctrl+C` once, and wait a few seconds. This saves your changes back to `.firebase/local-baseline`.
-
-Leave this terminal open while you work.
 
 ## 5. Start the app (terminal 2)
 
@@ -72,7 +66,7 @@ Open **http://localhost:3000** in your browser.
 
 ## 6. Sample accounts
 
-Open [the local sign-in page](http://localhost:3000/login). All 11 sign-in accounts use `P@ssword`. These accounts and this password are for local emulators only. Never use or copy them into production.
+Open [the local sign-in page](http://localhost:3000/login). All 11 sign-in accounts use `P@ssword`. These accounts exist only after `npm run db:seed:sample`; the clean seed (`npm run db:seed`) has one account only: `orlandodelacruz@afhomes.com.ph` / `Afhomes@2026`. These accounts and these passwords are for local emulators only. Never use or copy them into production.
 
 | Name | Email | Role | What you can try |
 | --- | --- | --- | --- |

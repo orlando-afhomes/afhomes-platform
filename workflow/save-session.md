@@ -111,75 +111,67 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 # Latest Session Snapshot
 
 ## 1. Session Metadata
-- Saved at: 2026-12-11 (Asia/Manila), after the Data Cleanup/list-deletion release and production verification.
+- Saved at: 2026-12-11 (Asia/Manila), after fixing local sample-data loading and emulator persistence.
 - Repository: `afhomes-platform` (`C:/Users/SSD-ORLANDO/Documents/Project/afhomes-platform`).
-- Branch: `orlando/develop`; HEAD: `166683c`; working tree has only this snapshot file modified.
+- Branch: `orlando/develop`; HEAD: `1cd023a`; working tree: 2 modified files and 1 untracked file, all from this session.
 - Tool/model: OpenCode (DeepSeek V4.1 Flash).
-- Session objective: finish the owner's Data Cleanup/list-deletion fixes, run the implementation review, then commit/push/merge and deploy when directly commanded.
-- Development phase: post-release verification and maintenance.
-- Context note: earlier conversation was compacted; facts below are from the current session and the canonical report, not re-verified beyond the stated checks.
+- Session objective: run the project on localhost, explain why the documented sample logins failed, and stop local data from disappearing across emulator restarts.
+- Development phase: local developer setup and maintenance; production untouched.
+- Context note: the full conversation is available; nothing was compacted in this session.
 
 ## 2. Current Project State
-- Heads: `orlando/develop`, `develop`, `claud/develop` = `166683c`; `release/v1.0` = `d8b0cff`; all match origin.
-- Production is live on `d8b0cff`; App Hosting rollout `build-2026-12-10-003` is Current for backend `afhomes-platform`.
-- Production URL: `https://afhomes-platform--afhomes-platform.asia-southeast1.hosted.app`.
-- Data Cleanup now has no Records table; permanent delete is done from Customers, Sales, Sales Network, Staff, Finance receipts, contract receipts and Audit Logs.
-- `docs/review/implementation-review.md`: 44 resolved findings, 0 active, latest run is an implementation verification.
-- Local test emulators and the temporary isolated browser app are stopped; the owner's dev server on `localhost:3000` was left running.
+- Dev server was left running at `http://localhost:3000` (port 3000 listening) and the emulators are running through the new `npm run emulators` script (auth 9099, SQL Connect 9399, storage 9199).
+- Local emulator database now holds the sample dataset: 11 sign-in accounts, 7 staff, 1 customer, 1 contract, 1 sale, 2 payments.
+- `.firebase/local-baseline` (gitignored) now contains that sample dataset, so every normal start restores it.
+- Production is live on `d8b0cff`; no production action was taken. Local refs say `develop` = `1cd023a`, `release/v1.0` = `d8b0cff`; no fetch was run.
 
 ## 3. Important Decisions
-- Data Cleanup keeps the Testing-mode switch, delete notes, per-note delete and Clear all notes. The Records table was removed.
-- Ticked deletion is Super Administrator only and Testing mode only; it is previewed, capped at 50, and writes a delete note.
-- Selections persist across pages of the same list and clear when search or filters change.
-- Audit Logs can delete only explicitly ticked events; one delete note records the batch.
-- Remove the now-unused cleanup candidates API, hook, types and selection helper.
-- Deleting a delete note writes no audit entry and leaves no replacement note (owner instruction 2026-12-10).
-- No database migration is needed: the production audit DELETE grant and purge-record trigger already exist.
-- `.gitattributes` forces LF for the canonical review report so its parser does not fail on CRLF checkouts.
+- Owner decision (2026-12-11): sample data is loaded once and kept; records the owner adds must persist across emulator restarts.
+- Owner declined automatic periodic saving; keep it manual. A single `Ctrl+C` on the emulator terminal saves everything; `npm run db:save` is an optional mid-session snapshot.
+- Persistence is implemented by `scripts/run-emulators.mjs`: it imports the baseline when it exists and always exports on exit. `emulators:fresh` starts empty; `db:seed:sample` reloads the sample data.
+- Seed commands still clear the local database, so reseeding stays a deliberate reset (fresh start plus seed).
+- The earlier snapshot's pending items still stand (production Testing mode, optional production delete test, Legal/DPO wording review).
 
 ## 4. Completed Work
-- `d8b0cff` "Move permanent cleanup delete onto the record lists": Data Cleanup UI, list selections, audit purge server path, tests, rule 12 and decision-register updates.
-- `166683c` "Record the d8b0cff production release and smoke checks": deployment evidence.
-- Review report updated; one Low copy finding was found in the browser walkthrough and resolved.
-- Browser walkthrough on an isolated production build against disposable test emulators: Data Cleanup, Customers selection and filter clearing, Audit Logs selection/preview/delete, singular copy, note creation and Clear all notes.
-- Production release without PR: `release/v1.0` fast-forwarded to `d8b0cff`; rollout Current.
-- Production signed-in read-only check: Data Cleanup has no Records table and keeps notes; Audit Logs shows the tick column; Customers is empty; browser console had no errors.
+- Created `scripts/run-emulators.mjs` (baseline import when present, export on exit, passes extra arguments through).
+- Modified `package.json`: `emulators` now runs that script; added `emulators:fresh` and `db:save`.
+- Modified `docs/development/local-setup.md`: rewrote step 4 around the persistent default and the reset path, and documented the clean-seed login.
+- Ran `npm run db:seed:sample`; reported counts: 11 user accounts, 7 staff, 1 customer, 1 contract, 1 sale, 2 payments, 4 members.
+- Exported the sample data into `.firebase/local-baseline` with `firebase emulators:export ... --force`.
+- Verified sign-in with `antonio.reyes@sample.afhomes.test` / `P@ssword` through `/api/v1/session` (200) and `/api/v1/customers` (200, 1 item), including after a full emulator stop and restart with the new script.
+- `node --check scripts/run-emulators.mjs`, `npm run lint` (naming and architecture included), and `npm run db:save` all passed.
 
 ## 5. Git Working Tree
-- Staged: none. Unstaged: `workflow/save-session.md` (this save). Untracked: none.
-- Deleted/renamed files are already committed in `d8b0cff` (candidates route, selection helper and test).
-- The snapshot file is the only uncommitted change. `workflow/save-session.md` is documentation and does not authorize work.
+- Staged: none.
+- Unstaged (this session): `package.json`, `docs/development/local-setup.md`.
+- Untracked (this session): `scripts/run-emulators.mjs`.
+- Deleted or renamed: none. Nothing was committed or pushed.
+- Note: earlier in the session an external reset to `166683c` and checkout to `claud/develop` discarded the first copy of these edits. The owner switched back to `orlando/develop` (`1cd023a`) and the edits were reapplied; this snapshot reflects the reapplied work.
 
 ## 6. Pending Tasks
-- Owner decision: turn off production Testing mode before real users start. It is currently On, with no delete notes; settings last changed 2026-12-11 00:25 Manila, before this release.
-- Decide whether to commit this refreshed snapshot or leave it uncommitted.
-- Optional: exercise a production permanent delete with one disposable record, only with explicit owner approval.
-- External: Legal/DPO review of the audit-delete override and note-removal wording.
-- No open implementation-review findings.
+- Owner decision: commit these three changes or keep them local. Git needs a direct owner command.
+- Open from the previous session: turn off production Testing mode before real users; optional production permanent-delete test; external Legal/DPO review of the audit-delete wording.
+- Optional and declined: automatic periodic emulator saving.
 
 ## 7. Verification State
-- Full unit suite: 1,557 passed, 0 failed; 186 emulator tests skipped by design at that run.
-- Full emulator suite: 267 passed, none skipped.
-- Data cleanup emulator suite: 20 passed.
-- Focused UI tests: 19 passed; after final copy fixes, the Data Cleanup/purge-button pair passed 10.
-- `npm run lint`, `npx tsc --noEmit`, `npm run build`, `git diff --check`: passed.
-- Production smoke checks: `/` 200, `/login` 200, signed-out `/admin` 307, `/api/v1/customers` 401, `/api/v1/audit` 401, removed candidates endpoint 404.
-- Known failure: an earlier full unit run had one unrelated `my-account.test.tsx` timeout under load; it passed 13/13 alone and the final full run had 0 failures.
-- Not performed: a production delete test; a database migration (not needed).
+- Passed: sample sign-in end to end (session and customers API), restart import test, `npm run lint`, `node --check`, `package.json` parse, `npm run db:save` export.
+- Known noise: on Windows, `firebase emulators:export` prints a libuv assertion after "Export complete"; the export itself succeeds.
+- Not performed: full unit or emulator suites, `npx tsc --noEmit`, `npm run build`, because no application or TypeScript code changed.
+- Not verified: clicking the login form in a browser; the check was API level.
 
 ## 8. Next Session Instructions
 - Read `AGENTS.md` and this snapshot first; Git, release and deployment need direct owner commands.
-- Inspect `docs/review/implementation-review.md` and `docs/deployment/deployment-evidence.md` for the final evidence.
-- If production Testing mode should be off, use Settings -> Data Cleanup; no code change is needed.
-- Do not delete production records or turn Testing mode off without an owner command.
-- The only local uncommitted file is this snapshot; do not assume it is committed.
+- Local start: terminal 1 `npm run emulators` (loads and saves the baseline), terminal 2 `npm run dev`; stop the emulators with one `Ctrl+C` and wait.
+- Sample logins: any `@sample.afhomes.test` account with `P@ssword`; the clean seed account is `orlandodelacruz@afhomes.com.ph` / `Afhomes@2026`.
+- Do not reseed unless asked: seed commands clear local data. Verify running processes before assuming the app is up.
 
 ## 9. Execution Recommendation
-- Phase: released and verified; maintenance only.
-- Recommended next mode: small authorized tasks or no code work.
+- Phase: local setup fixed; maintenance only.
+- Recommended next mode: small authorized tasks.
 - Recommended model: current model is adequate.
 - Effort: low.
 - Ultracode: not configured.
-- Token optimization: read only the files named in sections 4 and 8.
-- Reason: the release is live and the review has no active findings; remaining items are owner decisions and external review.
+- Token optimization: read only the paths named in sections 4 and 8.
+- Reason: no open code defects; remaining work is an owner decision plus external review.
+
 <!-- SESSION_SNAPSHOT_END -->

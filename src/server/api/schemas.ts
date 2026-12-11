@@ -182,6 +182,7 @@ export const AuditQuerySchema = z.strictObject({
   entityId: z.string().min(1).max(120).optional(),
   from: z.string().min(1).max(40).optional(),
   to: z.string().min(1).max(40).optional(),
+  surface: z.enum(["activity", "security"]).optional(),
 });
 
 export const DataCleanupSettingsBody = z.strictObject({ testingMode: z.boolean() });

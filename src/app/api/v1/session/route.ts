@@ -7,6 +7,8 @@ import { loadActorByUid, requireActor, resolveActorFromSessionCookie, sellerLogi
 import { mfaRequirementFor } from "@/server/auth/mfa";
 import { MUST_CHANGE_PASSWORD_CLAIM } from "@/server/auth/firebase-login";
 import { getGrantedModuleIds, getGrantedOperations } from "@/modules/identity/permissions";
+import { auditActorClass } from "@/modules/audit/event-access";
+import { activeRoles } from "@/modules/identity/active-roles";
 import { RECENT_SIGN_IN_SECONDS, SESSION_COOKIE, SESSION_MAX_AGE_SECONDS } from "@/server/auth/session-constants";
 import { recordAudit } from "@/server/audit";
 import { serverTimingValue, timed, withRequestTiming } from "@/server/api/timing";
@@ -81,7 +83,7 @@ export async function POST(request: NextRequest) {
 
     // Robot check first: no token exchange, session or account lookup happens without it.
     await verifyTurnstile(captchaToken, clientIp(request), "login").catch(async (error) => {
-      await recordAudit({ actorUserId: null, action: "session.sign_in_denied", entityType: "session", entityId: "unknown", correlationId, details: { reason: "robot_check_failed" } });
+      await recordAudit({ actorUserId: null, actorClass: "unattributed", action: "session.sign_in_denied", entityType: "session", entityId: "unknown", correlationId, details: { reason: "robot_check_failed" } });
       throw error;
     });
 
@@ -96,7 +98,7 @@ export async function POST(request: NextRequest) {
     const loaded = await loadActorByUid(decoded.uid);
     const actor = loaded ? { ...loaded, mustChangePassword: decoded[MUST_CHANGE_PASSWORD_CLAIM] === true } : null;
     const deny = async (message: string, reason: string) => {
-      await recordAudit({ actorUserId: actor?.userId ?? null, action: "session.sign_in_denied", entityType: "session", entityId: actor?.userId ?? "unknown", correlationId, details: { reason } });
+      await recordAudit({ actorUserId: actor?.userId ?? null, actorClass: actor ? auditActorClass(activeRoles(actor.identity)) : "unattributed", action: "session.sign_in_denied", entityType: "session", entityId: actor?.userId ?? "unknown", correlationId, details: { reason } });
       throw new ApiError(403, "no_access", message);
     };
     if (!actor) return await deny("This account has no access. Contact your administrator.", "no_linked_account");
@@ -108,7 +110,7 @@ export async function POST(request: NextRequest) {
     if (mfaRequirementFor(actor.identity.roles).required) return await deny("Multi-factor authentication is required for this account.", "mfa_required");
 
     const cookie = await auth.createSessionCookie(idToken, { expiresIn: SESSION_MAX_AGE_SECONDS * 1000 });
-    await recordAudit({ actorUserId: actor.userId, action: "session.sign_in", entityType: "session", entityId: actor.userId, correlationId, details: { portal: actor.portal } });
+    await recordAudit({ actorUserId: actor.userId, actorClass: auditActorClass(activeRoles(actor.identity)), action: "session.sign_in", entityType: "session", entityId: actor.userId, correlationId, details: { portal: actor.portal } });
 
     const response = NextResponse.json(sessionBody(actor), { headers: { "Cache-Control": "no-store" } });
     response.cookies.set(SESSION_COOKIE, cookie, { ...cookieOptions, maxAge: SESSION_MAX_AGE_SECONDS });
@@ -127,7 +129,7 @@ export async function DELETE(request: NextRequest) {
     if (actor) {
       const decoded = await getAuth(getAdminApp()).verifySessionCookie(request.cookies.get(SESSION_COOKIE)!.value, false);
       await getAuth(getAdminApp()).revokeRefreshTokens(decoded.uid);
-      await recordAudit({ actorUserId: actor.userId, action: "session.sign_out", entityType: "session", entityId: actor.userId, correlationId });
+      await recordAudit({ actorUserId: actor.userId, actorClass: auditActorClass(activeRoles(actor.identity)), action: "session.sign_out", entityType: "session", entityId: actor.userId, correlationId });
     }
     const response = NextResponse.json({ ok: true });
     response.cookies.set(SESSION_COOKIE, "", { ...cookieOptions, maxAge: 0 });

@@ -4,6 +4,6 @@ import type { AuditActorOption, AuditPage, AuditQuery } from "@/modules/audit/ty
 /** Read-only audit history. There is intentionally no write, update, or delete operation. */
 export interface AuditRepository {
   list(query?: AuditQuery, options?: MockAsyncOptions): Promise<AuditPage>;
-  /** Everyone who appears as an actor in the history (System included), sorted by name. */
-  listActors(options?: MockAsyncOptions): Promise<AuditActorOption[]>;
+  /** Everyone who appears in the visible history (System included), sorted by name. */
+  listActors(query?: Pick<AuditQuery, "surface">, options?: MockAsyncOptions): Promise<AuditActorOption[]>;
 }

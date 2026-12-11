@@ -194,7 +194,8 @@ Every operation below is also allowed to the Administrator and the Super Adminis
 - Enter resort bills: Clerk, Finance, Admin, Super Admin; approve: Finance, Admin, Super Admin (A, `09` §11).
 
 ### Audit Logs (`12`)
-- View audit: appropriately authorized personnel (U exact roles).
+- Activity (approved notification plan): authenticated users can see their own eligible business activity. Sales managers can see eligible actions by their continuously supervised downline; Administrators can see eligible staff, sales, system, and public-submission activity subject to existing area and record permissions. Super Administrators retain oversight. No peer Administrator alerts, and no Super Administrator actions are visible to non–Super Administrators.
+- Security and Compliance: Super Administrators and Administrators with an explicit oversight permission. Even with that permission, ordinary Administrators do not see Super Administrator actions. These are target rules; this section does not itself grant runtime access.
 - Modify audit history: D for all ordinary roles (A, §9).
 
 ### Public CMS (`11`/project)

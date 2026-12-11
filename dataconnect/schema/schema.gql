@@ -506,6 +506,8 @@ type Payment @table {
 # (owner decision, 2026-12-09). The SQL trigger blocks updates and allows deletes only through the cleanup service.
 type AuditEvent @table {
   actor: UserAccount
+  # Actor classification at the time of the event. Null on unverified legacy rows.
+  actorClass: String
   action: String!
   entityType: String!
   # Internal id of the affected record (polymorphic, so not a foreign key).

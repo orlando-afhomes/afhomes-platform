@@ -603,3 +603,10 @@ This amendment supersedes the append-only rule in section 6 and the database tri
 6. **Closed months.** A delete touching a closed month or a paid payout list is allowed and the month is flagged "changed after close" for Finance.
 7. **Safety.** A preview lists every linked row and file before the delete; the Super Administrator types the record name (or `DELETE` for a selection) to confirm. Selections may span pages of the same list; changing the list's search or filters clears them.
 8. **Retention.** Tax and privacy retention duties stay with the company. Legal and the Data Protection Officer should review this override and the Privacy Policy wording.
+
+## Owner-approved activity and notification rules
+
+- Activity is searchable history of eligible notifications plus the viewer’s own completed business actions. Committed creates, updates, deletes, approvals, reversals, exports and account changes are eligible; ordinary reads, failed attempts and security events are not. Ordinary Testing-mode permanent deletes stay in Delete notes; a qualifying closed-month event is eligible.
+- No ordinary role sees Super Administrator actions, including in Security and Compliance. Administrators cannot see peers’ business activity. Authorized Administrators and Super Administrators receive staff, system and public-submission events; seller events additionally follow the reporting scope in doc 02. Existing area and record permissions still apply. A separate Security and Compliance view is limited to Super Administrators and explicitly authorized Administrators.
+- The bell counts unread eligible actions by others and shows `99+` from 100. Navlinks and navtabs use red dots only; an eligible action without a dedicated destination uses Activity. Opening an item or choosing Mark all as read clears the applicable saved unread state. Visiting a tab or opening the bell alone does not.
+- Older events appear as already read only where access can be verified. Uncertain records are kept in Super Administrator–only audit history.

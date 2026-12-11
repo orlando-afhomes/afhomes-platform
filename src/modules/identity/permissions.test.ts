@@ -117,7 +117,7 @@ describe("role-aware permissions", () => {
   it("filters navigation by grants", () => {
     const identity = getDevIdentity("dev-hr");
     const items = getNav(identity);
-    expect(items.map((item) => item.href)).toEqual(["/admin", "/admin/organization"]);
+    expect(items.map((item) => item.href)).toEqual(["/admin", "/admin/organization", "/admin/activity"]);
     expect(getAdminAreaTabAccess("organization", getGrantedModuleIds(identity), getGrantedOperations(identity))).toEqual({
       staff: true,
       departments: true,

@@ -15,6 +15,7 @@ import {
   Mountain,
   BarChart3,
   ScrollText,
+  History,
   type LucideIcon,
 } from "lucide-react";
 import type { AdminNavKey } from "../navigation";
@@ -37,4 +38,5 @@ export const ADMIN_NAV_ICONS: Partial<Record<AdminNavKey, LucideIcon>> = {
   accounts: Users,
   reports: BarChart3,
   "audit-logs": ScrollText,
+  activity: History,
 };

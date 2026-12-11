@@ -31,10 +31,12 @@ import { dbRead, uniqueViolation } from "@/server/db";
 import { conflict, invalid, newId, notFound, nowIso, transact } from "@/server/services/common";
 import { commitAccreditedSeller, resolveReferralSponsor } from "@/server/services/sales-network";
 
-const audit = (action: string, applicationId: string, details: Record<string, unknown>, relatedRecordIds?: string[]) => ({
+const audit = (action: string, applicationId: string, details: Record<string, unknown>, relatedRecordIds?: string[], actorClass?: "public") => ({
   action,
   entityType: "registration" as const,
   entityId: applicationId,
+  // Public applicants are a verified non-human origin, never "unattributed" history.
+  ...(actorClass ? { actorClass } : {}),
   details: { module: "accreditation", ...details, ...(relatedRecordIds?.length ? { relatedRecordIds } : {}) },
 });
 
@@ -98,7 +100,7 @@ async function insertApplication(application: RegistrationApplication, auditActi
         variableDefinitions: "$d: RegistrationApplication_Data!",
         fields: "application: registrationApplication_insert(data: $d)",
         variables: { d: { ...registrationColumns(application), id: application.id } },
-        audit: [audit(auditAction, application.id, { actor: APPLICANT_ACTOR_ID, newValue: application.status })],
+        audit: [audit(auditAction, application.id, { actor: APPLICANT_ACTOR_ID, newValue: application.status }, undefined, "public")],
       });
       return;
     } catch (error) {
@@ -162,7 +164,7 @@ export async function resubmitRegistration(token: string, input: RegistrationApp
     variableDefinitions: "$id: UUID!, $data: RegistrationApplication_Data!",
     fields: "application: registrationApplication_update(id: $id, data: $data)",
     variables: { id: application.id, data: { applicant, version, versions, submittedAt: now, correctionToken: null, status: "submitted", history, updatedAt: now } },
-    audit: [audit(REGISTRATION_AUDIT_ACTIONS.REGISTRATION_RESUBMITTED, application.id, { actor: APPLICANT_ACTOR_ID, previousValue: previous, newValue: "submitted" })],
+    audit: [audit(REGISTRATION_AUDIT_ACTIONS.REGISTRATION_RESUBMITTED, application.id, { actor: APPLICANT_ACTOR_ID, previousValue: previous, newValue: "submitted" }, undefined, "public")],
   });
   return { reference: application.reference };
 }

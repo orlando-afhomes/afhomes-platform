@@ -2165,6 +2165,14 @@ input AuditEvent_Data {
   """
   action_expr: String_Expr @fdc_forbiddenInVariables
   """
+  ✨ Generated from Field `AuditEvent`.`actorClass` of type `String`
+  """
+  actorClass: String
+  """
+  ✨ `_expr` server value variant of `actorClass` (✨ Generated from Field `AuditEvent`.`actorClass` of type `String`)
+  """
+  actorClass_expr: String_Expr @fdc_forbiddenInVariables
+  """
   ✨ Generated from Field `AuditEvent`.`correlationId` of type `String`
   """
   correlationId: String
@@ -2254,6 +2262,10 @@ input AuditEvent_Filter {
   """
   action: String_Filter
   """
+  ✨ Generated from Field `AuditEvent`.`actorClass` of type `String`
+  """
+  actorClass: String_Filter
+  """
   ✨ Generated from Field `AuditEvent`.`correlationId` of type `String`
   """
   correlationId: String_Filter
@@ -2319,6 +2331,10 @@ input AuditEvent_Having {
   ✨ Generated from Field `AuditEvent`.`action_count` of type `Int!`
   """
   action_count: Int_Filter
+  """
+  ✨ Generated from Field `AuditEvent`.`actorClass_count` of type `Int!`
+  """
+  actorClass_count: Int_Filter
   """
   ✨ Generated from Field `AuditEvent`.`actorId_count` of type `Int!`
   """
@@ -2415,6 +2431,10 @@ input AuditEvent_Order {
   """
   action: OrderDirection
   """
+  ✨ Generated from Field `AuditEvent`.`actorClass` of type `String`
+  """
+  actorClass: OrderDirection
+  """
   ✨ Generated from Field `AuditEvent`.`correlationId` of type `String`
   """
   correlationId: OrderDirection
@@ -2446,6 +2466,10 @@ input AuditEvent_Order {
   ✨ Generated from Field `AuditEvent`.`action_count` of type `Int!`
   """
   action_count: OrderDirection
+  """
+  ✨ Generated from Field `AuditEvent`.`actorClass_count` of type `Int!`
+  """
+  actorClass_count: OrderDirection
   """
   ✨ Generated from Field `AuditEvent`.`actorId_count` of type `Int!`
   """

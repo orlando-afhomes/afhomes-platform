@@ -22,21 +22,15 @@ const CHIP =
 const CHIP_SELECTED = "tw:bg-white/15 tw:text-white tw:group-hover/nav:bg-white/20";
 const GROUP_TRIGGER = "tw:aria-expanded:text-sidebar-foreground";
 
-// Badge counts are capped at render: the provider keeps exact counts, the nav
-// shows "99+" past 99.
-function formatBadgeCount(count: number): string {
-  return count > 99 ? "99+" : String(count);
-}
-
-const BADGE_PILL =
-  "tw:ml-auto tw:inline-flex tw:h-5 tw:min-w-5 tw:items-center tw:justify-center tw:rounded-full tw:bg-destructive tw:px-1 tw:text-xs tw:font-semibold tw:text-white tw:ring-2 tw:ring-(--color-brand-deep)";
+const UNREAD_LABEL = "Unread notifications";
+const BADGE_DOT = "tw:ml-auto tw:size-2 tw:shrink-0 tw:rounded-full tw:bg-destructive";
 
 // Group icons never repeat an item icon (see nav-icons.test.ts).
 export const NAV_GROUPS: { label: string; icon: LucideIcon; members: readonly AdminNavItem["id"][] }[] = [
   { label: "Finance", icon: Landmark, members: ["finance", "commissions"] },
   { label: "Member Programs", icon: HeartHandshake, members: ["membership", "stay-points", "redemption"] },
   { label: "Management", icon: Briefcase, members: ["sales-network", "organization", "vip-products"] },
-  { label: "Reports and Audit", icon: ShieldCheck, members: ["reports", "audit-logs"] },
+  { label: "Reports and Audit", icon: ShieldCheck, members: ["reports", "audit-logs", "activity"] },
 ];
 
 /** Groups are applied after filtering so they only contain destinations the user can open. */
@@ -77,7 +71,7 @@ export function AdminNavList({
             <li key={label}>
               <DropdownMenu>
                 <DropdownMenuTrigger render={<Button variant="ghost" className={cn(ROW, GROUP_TRIGGER, "tw:relative tw:justify-center tw:px-0 tw:aria-expanded:bg-white/10", selectedChild && ROW_SELECTED)} />}
-                  aria-label={badge ? `${label}, ${badge} new` : label} title={label}>
+                  aria-label={badge ? `${label}, ${UNREAD_LABEL}` : label} title={label}>
                   <span className={cn(CHIP, selectedChild && CHIP_SELECTED)}><Icon aria-hidden="true" className="tw:size-4" /></span>
                   {badge ? <span aria-hidden="true" className="tw:absolute tw:top-1.5 tw:right-1.5 tw:size-2 tw:rounded-full tw:bg-destructive" /> : null}
                 </DropdownMenuTrigger>
@@ -87,7 +81,7 @@ export function AdminNavList({
                     {children.map((child) => (
                       <DropdownMenuItem key={child.id} render={<Link href={child.href} onClick={onNavigate} aria-current={selected.has(child.id) ? "page" : undefined} />}>
                         {child.label}
-                        {badgeFor(child.id) > 0 ? <NavBadge count={badgeFor(child.id)} /> : null}
+                        {badgeFor(child.id) > 0 ? <NavBadge /> : null}
                       </DropdownMenuItem>
                     ))}
                   </DropdownMenuGroup>
@@ -147,12 +141,12 @@ function NavLink({
           collapsed ? (
             <span
               role="img"
-              aria-label={`${badge} new`}
-              title={`${badge} new`}
+              aria-label={UNREAD_LABEL}
+              title={UNREAD_LABEL}
               className="tw:absolute tw:top-1.5 tw:right-1.5 tw:size-2 tw:rounded-full tw:bg-destructive"
             />
           ) : (
-            <NavBadge count={badge} />
+            <NavBadge />
           )
         ) : null}
       </Link>
@@ -192,7 +186,7 @@ function NavGroup({
       >
         <span className={cn(CHIP, selectedChild && CHIP_SELECTED)}><Icon aria-hidden="true" className="tw:size-4" /></span>
         <span className="tw:min-w-0 tw:flex-1">{label}</span>
-        {badge > 0 && !open ? <NavBadge count={badge} /> : null}
+        {badge > 0 && !open ? <NavBadge /> : null}
         <ChevronDown
           aria-hidden="true"
           className={cn("tw:size-4 tw:shrink-0 tw:transition-transform tw:motion-reduce:transition-none", open && "tw:rotate-180")}
@@ -210,6 +204,6 @@ function NavGroup({
   );
 }
 
-function NavBadge({ count }: { count: number }) {
-  return <span aria-label={`${count} new`} className={BADGE_PILL}>{formatBadgeCount(count)}</span>;
+function NavBadge() {
+  return <span role="img" aria-label={UNREAD_LABEL} className={BADGE_DOT} />;
 }

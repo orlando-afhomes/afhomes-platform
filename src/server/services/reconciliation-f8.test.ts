@@ -14,7 +14,7 @@ describe.skipIf(!up)("audit read and reconciliation end to end (emulators)", () 
   let payments: typeof import("@/server/services/payments");
   let commissions: typeof import("@/server/services/commissions");
   let records: typeof import("@/server/repositories/records");
-  let audit: typeof import("@/server/audit");
+  let common: typeof import("@/server/services/common");
   let db: typeof import("@/server/db");
   let superAdmin: Awaited<ReturnType<typeof import("@/server/auth/actor").requireActor>>;
   let admin: typeof superAdmin;
@@ -34,7 +34,7 @@ describe.skipIf(!up)("audit read and reconciliation end to end (emulators)", () 
     payments = await import("@/server/services/payments");
     commissions = await import("@/server/services/commissions");
     records = await import("@/server/repositories/records");
-    audit = await import("@/server/audit");
+    common = await import("@/server/services/common");
     db = await import("@/server/db");
     const auth = await import("@/server/auth/actor");
     const session = await import("@/app/api/v1/session/route");
@@ -59,40 +59,46 @@ describe.skipIf(!up)("audit read and reconciliation end to end (emulators)", () 
 
   it("reads the audit history with filters and paging and refuses identities without audit.read", async () => {
     for (const value of ["one", "two"]) {
-      await audit.recordAudit({
-        actorUserId: superAdmin.userId, action: "F8_AUDIT_READ_TEST", entityType: "reconciliation", entityId: marker,
-        details: { module: "finance", displayReference: marker, newValue: value, relatedRecordIds: [marker] },
+      await db.dbWrite(`mutation($d: AuditEvent_Data!) { auditEvent_insert(data: $d) }`, {
+        d: common.auditData(superAdmin, {
+          action: "F8_AUDIT_READ_TEST", entityType: "reconciliation", entityId: marker,
+          details: { module: "finance", displayReference: marker, newValue: value, relatedRecordIds: [marker] },
+        }),
       });
     }
 
     // Newest first with a page size of one: two matching events, one item per page.
-    const first = await auditRead.listAuditEvents(admin, { action: "F8_AUDIT_READ_TEST", pageSize: 1 });
+    const hidden = await auditRead.listAuditEvents(admin, { action: "F8_AUDIT_READ_TEST", actorId: superAdmin.userId });
+    expect(hidden).toMatchObject({ items: [], total: 0 });
+    const first = await auditRead.listAuditEvents(superAdmin, { action: "F8_AUDIT_READ_TEST", pageSize: 1 });
     expect(first.total).toBe(2);
     expect(first.items).toHaveLength(1);
     expect(first.items[0].module).toBe("finance");
     expect(first.items[0].action).toBe("F8_AUDIT_READ_TEST");
     expect(first.items[0].entityName).toBe(marker);
-    const second = await auditRead.listAuditEvents(admin, { action: "F8_AUDIT_READ_TEST", page: 2, pageSize: 1 });
+    const second = await auditRead.listAuditEvents(superAdmin, { action: "F8_AUDIT_READ_TEST", page: 2, pageSize: 1 });
     expect(second.items).toHaveLength(1);
     expect(second.items[0].id).not.toBe(first.items[0].id);
 
     // The date filter covers the events just written; a date-only bound means the whole Manila day.
     const today = manilaToday();
-    const todayPage = await auditRead.listAuditEvents(admin, { action: "F8_AUDIT_READ_TEST", from: today, to: today });
+    const todayPage = await auditRead.listAuditEvents(superAdmin, { action: "F8_AUDIT_READ_TEST", from: today, to: today });
     expect(todayPage.total).toBe(2);
-    const pastPage = await auditRead.listAuditEvents(admin, { action: "F8_AUDIT_READ_TEST", to: "2020-01-01" });
+    const pastPage = await auditRead.listAuditEvents(superAdmin, { action: "F8_AUDIT_READ_TEST", to: "2020-01-01" });
     expect(pastPage.total).toBe(0);
 
     // A pre-F8 row without the module column is displayed and filtered under its record type's module.
     await db.dbWrite(`mutation($e: String!) { auditEvent_insert(data: { action: "F8_LEGACY_TEST", entityType: "payment", entityId: $e }) }`, { e: marker });
-    const legacy = await auditRead.listAuditEvents(admin, { action: "F8_LEGACY_TEST", module: "finance" });
+    const legacy = await auditRead.listAuditEvents(superAdmin, { action: "F8_LEGACY_TEST", module: "finance" });
     expect(legacy.total).toBe(1);
     expect(legacy.items[0].module).toBe("finance");
-    const notSales = await auditRead.listAuditEvents(admin, { action: "F8_LEGACY_TEST", module: "sales" });
+    const notSales = await auditRead.listAuditEvents(superAdmin, { action: "F8_LEGACY_TEST", module: "sales" });
     expect(notSales.total).toBe(0);
 
     const actors = await auditRead.listAuditActors(admin);
-    expect(actors.some((option) => option.value === superAdmin.userId)).toBe(true);
+    expect(actors.some((option) => option.value === superAdmin.userId)).toBe(false);
+    const oversightActors = await auditRead.listAuditActors(superAdmin);
+    expect(oversightActors.some((option) => option.value === superAdmin.userId)).toBe(true);
 
     // Audit history belongs to the Administrator and Super Administrator only (owner decision 2026-11-26).
     await expect(auditRead.listAuditEvents(clerk, {})).rejects.toMatchObject({ code: "forbidden" });

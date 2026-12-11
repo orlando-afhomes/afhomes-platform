@@ -630,6 +630,15 @@ extend type AuditEvent {
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "AuditEvent.action", purpose: QUERY_COUNT)
   """
+  ✨ Count the number of rows in the `AuditEvent` table where the `actorClass` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  actorClass_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "AuditEvent.actorClass", purpose: QUERY_COUNT)
+  """
   ✨ Count the number of rows in the `AuditEvent` table where the `actorId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
   """
   actorId_count(

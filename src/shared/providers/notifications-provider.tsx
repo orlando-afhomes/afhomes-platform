@@ -4,14 +4,20 @@ import { createContext, useContext } from "react";
 import type { AuditEventView } from "@/modules/audit/types";
 
 export type NotificationsValue = {
+  /** Exact unread count; the bell shows 99+ from 100. */
   unreadTotal: number;
   unreadByNavKey: Readonly<Record<string, number>>;
   unreadByTab: Readonly<Record<string, number>>;
-  /** Newest-first bell list, capped at 30 events. */
+  /** Newest-first bell list of other people's eligible actions, capped at 30. */
   events: AuditEventView[];
-  /** True when the audit query is denied (non-admin): events are [] and counts are zero. */
+  /** Ids of the events currently unread for this user. */
+  unreadIds: ReadonlySet<string>;
+  /** True when the server refused the Activity feed for this account. */
   denied: boolean;
-  markAllSeen: () => void;
+  /** Mark one opened item as read for this user. */
+  markRead: (eventId: string) => void;
+  /** Mark every currently known unread item as read; later arrivals stay unread. */
+  markAllRead: () => void;
 };
 
 /** Named export for tests. Null outside the provider; useNotifications() falls back to EMPTY_NOTIFICATIONS. */
@@ -23,7 +29,9 @@ const EMPTY_NOTIFICATIONS: NotificationsValue = {
   unreadByTab: {},
   events: [],
   denied: false,
-  markAllSeen: () => {},
+  unreadIds: new Set(),
+  markRead: () => {},
+  markAllRead: () => {},
 };
 
 /** Zero-count fallback outside the provider, so bare navlist renders stay badge-free. */

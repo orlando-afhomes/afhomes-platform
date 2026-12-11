@@ -19,6 +19,7 @@ export type AdminNavKey =
   | "organization"
   | "reports"
   | "audit-logs"
+  | "activity"
   | "accounts";
 
 /** One access rule: any of `grants` must be held and, when set, `operation` too. */
@@ -216,6 +217,8 @@ export const adminNavigation: AdminNavItem[] = [
   // the Account-only view of Staff & Access. Never listed in the sidebar or Drawer.
   { id: "accounts", label: "Staff Access", href: "/admin/accounts", available: true, hideFromNav: true },
   areaItem("reports", "Reports"),
+  // Activity is the scoped history every signed-in person can open; dashboard is a base grant for all accounts.
+  { id: "activity", label: "Activity", href: "/admin/activity", available: true, grants: ["dashboard"] },
   { id: "audit-logs", label: "Audit Logs", href: "/admin/audit-logs", available: true },
 ];
 

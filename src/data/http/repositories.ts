@@ -681,7 +681,10 @@ const audit = (): Partial<AuditRepository> => ({
     const search = params.toString();
     return apiFetch<AuditPage>(`/audit${search ? `?${search}` : ""}`, { signal: signalOf(options) });
   },
-  listActors: async (options) => (await apiFetch<{ items: AuditActorOption[] }>("/audit/actors", { signal: signalOf(options) })).items,
+  listActors: async (query, options) => {
+    const surface = query?.surface ? `?surface=${query.surface}` : "";
+    return (await apiFetch<{ items: AuditActorOption[] }>(`/audit/actors${surface}`, { signal: signalOf(options) })).items;
+  },
 });
 
 const reconciliation = (): Partial<ReconciliationRepository> => ({

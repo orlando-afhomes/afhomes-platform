@@ -142,19 +142,19 @@ describe("AreaPage", () => {
     const user = userEvent.setup();
     render(
       <Wrapper>
-        <NotificationsContext.Provider value={{ unreadTotal: 9, unreadByNavKey: {}, unreadByTab: { two: 7, three: 2 }, events: [], denied: false, markAllSeen: () => {} }}>
+        <NotificationsContext.Provider value={{ unreadTotal: 9, unreadByNavKey: {}, unreadByTab: { two: 7, three: 2 }, events: [], unreadIds: new Set<string>(), denied: false, markRead: () => {}, markAllRead: () => {} }}>
           <AreaPage anyOf={["reports"]} title="Finance" tabs={tabs} />
         </NotificationsContext.Provider>
       </Wrapper>,
     );
     await waitForAccess();
-    expect(screen.getByRole("tab", { name: /^Three/ })).toHaveAccessibleDescription("2 unread notifications");
+    expect(screen.getByRole("tab", { name: /^Three/ })).toHaveAccessibleDescription("Unread notifications");
     const mobileSelect = screen.getByRole("combobox", { name: "Finance views" });
-    expect(mobileSelect).toHaveAccessibleDescription("2 unread notifications");
+    expect(mobileSelect).toHaveAccessibleDescription("Unread notifications");
     await user.click(mobileSelect);
     expect(screen.queryByRole("option", { name: "Two" })).toBeNull();
     const option = await screen.findByRole("option", { name: /^Three/ });
-    expect(option).toHaveAccessibleDescription("2 unread notifications");
+    expect(option).toHaveAccessibleDescription("Unread notifications");
     await user.click(option);
     expect(screen.getByRole("tabpanel")).toHaveTextContent("Panel three");
   });

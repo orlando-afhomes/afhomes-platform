@@ -280,6 +280,10 @@ Sellers can look but never change. SVD, SSM and SM see their own and their team'
 
 ---
 
+### 9.7 Activity visibility (owner-approved notification plan)
+
+Sales leaders may see eligible business activity from their entire downline, subject to existing record access. Upward visibility of the genealogy does not allow upward activity visibility. Access to a past action requires continuous supervision from the time it occurred; the old manager loses access after a transfer, the new manager sees new actions only, and an upline who remains above the seller retains access. A return to a former team does not restore access from a previous period. Only actions proven to have been performed in a seller capacity follow the sales tree for mixed-role accounts; Super Administrator protection takes priority (doc 12).
+
 ## 10. Customer Information Visibility
 
 Differentiate personal sales ownership from downline visibility.

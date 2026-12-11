@@ -2,7 +2,11 @@ import "server-only";
 import { ApiError } from "@/server/api/errors";
 import type { Actor } from "@/server/auth/actor";
 import { requireModuleAction, requireOperation } from "@/server/auth/authorize";
-import { dbRead, listAll } from "@/server/db";
+import { activeRoles } from "@/modules/identity/active-roles";
+import { getGrantedModuleIds, hasOperationPermission } from "@/modules/identity/permissions";
+import { canSeeAuditEvent, isSellerActivityModule, type AuditSurface, type AuditViewer } from "@/modules/audit/event-access";
+import { hasContinuousSupervision, type ReportingEdge } from "@/modules/audit/team-scope";
+import { listAll } from "@/server/db";
 import {
   AUDIT_DEFAULT_PAGE_SIZE,
   AUDIT_MAX_PAGE_SIZE,
@@ -28,11 +32,13 @@ type AuditRow = {
   occurredAt: string;
   correlationId: string | null;
   details: Json | null;
-  actor: { id: string; displayName: string } | null;
+  actorClass: string | null;
+  actor: { id: string; displayName: string; member: { id: string } | null; staff: { id: string } | null } | null;
 };
 type RoleRow = { role: string; status: string; user: { id: string } | null };
+type MemberRow = { id: string; parent: { id: string } | null; parentHistory: unknown };
 
-const ROW_FIELDS = "id action entityType entityId module occurredAt correlationId details actor { id displayName }";
+const ROW_FIELDS = "id action entityType entityId module occurredAt correlationId details actorClass actor { id displayName member { id } staff { id } }";
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** A date-only bound means the whole Asia/Manila business day (UTC+8; no daylight saving). */
@@ -95,6 +101,7 @@ type ValidatedQuery = {
   entityId?: string;
   from?: string;
   to?: string;
+  surface: AuditSurface;
 };
 
 /** Validates paging and filter values; an invalid audit query is a controlled 422, never a 500. */
@@ -112,9 +119,11 @@ function validateQuery(query: AuditQuery): ValidatedQuery {
     page, pageSize,
     module: query.module, entityType: query.entityType, action: query.action,
     actorId: query.actorId, entityId: query.entityId, from: query.from, to: query.to,
+    surface: query.surface === "security" ? "security" : query.surface === "activity" ? "activity" : "audit",
   };
 }
 
+/** Only the caller's own filters. Visibility is applied to the returned rows by the shared policy. */
 function filterOf(query: ValidatedQuery): { where: string; variableDefinitions: string; variables: Record<string, unknown> } {
   const clauses: string[] = [];
   const definitions: string[] = [];
@@ -141,6 +150,75 @@ function filterOf(query: ValidatedQuery): { where: string; variableDefinitions: 
   };
 }
 
+function viewerOf(actor: Actor): AuditViewer {
+  return {
+    id: actor.userId,
+    roles: activeRoles(actor.identity),
+    memberId: actor.identity.memberId ?? null,
+    modules: getGrantedModuleIds(actor.identity),
+    oversight: hasOperationPermission(actor.identity, "audit.oversight"),
+  };
+}
+
+const SALES_LEADER_ROLES = new Set(["svd", "ssm", "sm"]);
+
+function isSalesLeader(viewer: AuditViewer): boolean {
+  return Boolean(viewer.memberId) && viewer.roles.some((role) => SALES_LEADER_ROLES.has(role));
+}
+
+/** The acting seller, only when the event is proven seller work. Dual staff accounts keep staff work out of the tree. */
+function actingSellerId(row: AuditRow): string | null {
+  const memberId = row.actor?.member?.id;
+  if (!memberId) return null;
+  if (row.actor?.staff?.id && !isSellerActivityModule(moduleOf(row))) return null;
+  return memberId;
+}
+
+function supervisionTree(members: readonly MemberRow[]): Record<string, { parentId: string | null; history: readonly ReportingEdge[] }> {
+  const tree: Record<string, { parentId: string | null; history: readonly ReportingEdge[] }> = {};
+  for (const member of members) {
+    tree[member.id] = {
+      parentId: member.parent?.id ?? null,
+      history: Array.isArray(member.parentHistory) ? (member.parentHistory as ReportingEdge[]) : [],
+    };
+  }
+  return tree;
+}
+
+/** Rows the viewer may see, already ordered newest first. Every other surface is built from this. */
+async function visibleRows(actor: Actor, query: ValidatedQuery): Promise<{ viewer: AuditViewer; rows: AuditRow[] }> {
+  const viewer = viewerOf(actor);
+  if (query.surface === "security" && !viewer.oversight) {
+    throw new ApiError(403, "forbidden", "You do not have permission to view security history.");
+  }
+  const fetched = await listAll<AuditRow>("auditEvents", ROW_FIELDS, {
+    ...filterOf(query),
+    orderBy: "[{ occurredAt: DESC }, { id: DESC }]",
+  });
+
+  const leader = isSalesLeader(viewer);
+  const tree = leader ? supervisionTree(await listAll<MemberRow>("members", "id parent { id } parentHistory")) : null;
+  const supervision = new Map<string, boolean>();
+  const rows = fetched.filter((row) => {
+    const sellerId = actingSellerId(row);
+    let supervised = false;
+    if (leader && tree && sellerId && row.actorClass === "operator") {
+      const key = `${sellerId}|${row.occurredAt}`;
+      supervised = supervision.get(key) ?? hasContinuousSupervision(tree, viewer.memberId!, sellerId, row.occurredAt);
+      supervision.set(key, supervised);
+    }
+    return canSeeAuditEvent(viewer, {
+      actorId: row.actor?.id ?? null,
+      actorClass: row.actorClass,
+      actorMemberId: sellerId,
+      module: moduleOf(row),
+      action: row.action,
+      supervised,
+    }, query.surface);
+  });
+  return { viewer, rows };
+}
+
 async function rolesByActor(actorIds: readonly string[]): Promise<Map<string, string[]>> {
   if (actorIds.length === 0) return new Map();
   const wanted = new Set(actorIds);
@@ -154,37 +232,45 @@ async function rolesByActor(actorIds: readonly string[]): Promise<Map<string, st
   return grouped;
 }
 
+function pageOf(rows: readonly AuditRow[], query: ValidatedQuery, roles: Map<string, string[]>): AuditPage {
+  const start = (query.page - 1) * query.pageSize;
+  return {
+    items: rows.slice(start, start + query.pageSize).map((row) => viewOf(row, roles)),
+    page: query.page,
+    pageSize: query.pageSize,
+    total: rows.length,
+  };
+}
+
 /**
- * Read-only, privacy-projected audit history (doc 12 section 19). Filters and paging are applied in
- * the database; the total is counted over the same filter. Audit rows are never changed or deleted.
+ * Read-only, privacy-projected audit history (doc 12 section 19). The shared
+ * visibility policy scopes rows and the total before anything is serialized;
+ * paging is applied to the visible set so a page never leaks a hidden row.
  */
 export async function listAuditEvents(actor: Actor, query: AuditQuery = {}): Promise<AuditPage> {
   requireOperation(actor, "audit.read");
   requireModuleAction(actor, "audit-logs", "view");
   const validated = validateQuery(query);
-  const filter = filterOf(validated);
-  // The total is a second read over the same filter; audit volume is small and the page reads are capped.
-  const matching = await listAll<{ id: string }>("auditEvents", "id", filter);
-  const definitions = ["$limit: Int!", "$offset: Int!", filter.variableDefinitions].filter(Boolean).join(", ");
-  const args = [filter.where ? `where: ${filter.where}` : "", "orderBy: [{ occurredAt: DESC }, { id: DESC }]", "limit: $limit", "offset: $offset"].filter(Boolean).join(", ");
-  const page = await dbRead<{ auditEvents: AuditRow[] }>(
-    `query(${definitions}) { auditEvents(${args}) { ${ROW_FIELDS} } }`,
-    { ...filter.variables, limit: validated.pageSize, offset: (validated.page - 1) * validated.pageSize },
-  );
-  const roles = await rolesByActor(page.auditEvents.map((row) => row.actor?.id).filter((id): id is string => Boolean(id)));
-  return {
-    items: page.auditEvents.map((row) => viewOf(row, roles)),
-    page: validated.page,
-    pageSize: validated.pageSize,
-    total: matching.length,
-  };
+  const { rows } = await visibleRows(actor, validated);
+  const roles = await rolesByActor(rows.map((row) => row.actor?.id).filter((id): id is string => Boolean(id)));
+  return pageOf(rows, validated, roles);
 }
 
-/** Everyone who appears as an actor in the history, sorted by name, for the actor filter. */
-export async function listAuditActors(actor: Actor): Promise<AuditActorOption[]> {
-  requireOperation(actor, "audit.read");
-  requireModuleAction(actor, "audit-logs", "view");
-  const rows = await listAll<{ actor: { id: string; displayName: string } | null }>("auditEvents", "actor { id displayName }");
+/**
+ * The bell and Activity: eligible business history for every signed-in person,
+ * including their own completed actions and, for a sales leader, their
+ * continuously supervised downline. No Audit Logs permission is needed, and no
+ * security row is ever returned.
+ */
+export async function listActivity(actor: Actor, query: AuditQuery = {}): Promise<AuditPage> {
+  const validated = validateQuery({ ...query, surface: "activity" });
+  const { rows } = await visibleRows(actor, validated);
+  const roles = await rolesByActor(rows.map((row) => row.actor?.id).filter((id): id is string => Boolean(id)));
+  return pageOf(rows, validated, roles);
+}
+
+async function actorOptions(actor: Actor, query: AuditQuery): Promise<AuditActorOption[]> {
+  const { rows } = await visibleRows(actor, validateQuery(query));
   const seen = new Map<string, string>();
   for (const row of rows) {
     if (row.actor) seen.set(row.actor.id, row.actor.displayName);
@@ -192,4 +278,16 @@ export async function listAuditActors(actor: Actor): Promise<AuditActorOption[]>
   return [...seen.entries()]
     .map(([value, label]) => ({ value, label }))
     .sort((a, b) => a.label.localeCompare(b.label));
+}
+
+/** Everyone who appears as an actor in the visible audit history, for the Audit Logs filter. */
+export async function listAuditActors(actor: Actor, query: AuditQuery = {}): Promise<AuditActorOption[]> {
+  requireOperation(actor, "audit.read");
+  requireModuleAction(actor, "audit-logs", "view");
+  return actorOptions(actor, { ...query, surface: query.surface === "security" ? "security" : undefined });
+}
+
+/** Everyone who appears in the viewer's own Activity, without needing the Audit Logs grant. */
+export async function listActivityActors(actor: Actor, query: AuditQuery = {}): Promise<AuditActorOption[]> {
+  return actorOptions(actor, { ...query, surface: "activity" });
 }

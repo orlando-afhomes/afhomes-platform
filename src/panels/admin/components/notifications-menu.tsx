@@ -4,7 +4,6 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { Bell } from "lucide-react";
 import { notificationDestination } from "@/panels/admin/notifications/module-nav";
-import { isNotificationBadgeEvent } from "@/modules/notifications/creation-actions";
 import { formatNotificationTime } from "@/modules/notifications/format-time";
 import { useAccessSnapshot } from "@/data/access-snapshot";
 import { useEffectiveModuleIds } from "@/data/queries";
@@ -12,6 +11,7 @@ import { ADMIN_AREA_TABS, adminAreaHref, isNavRuleAllowed, type AdminAreaTabRule
 import { useNotifications } from "@/shared/providers/notifications-provider";
 import { humanize } from "@/shared/lib/humanize";
 import { formatNotificationAction } from "@/modules/notifications/format-action";
+import { formatBadgeCount } from "@/modules/notifications/unread";
 import { Button } from "@/shared/ui/button";
 import {
   DropdownMenu,
@@ -24,23 +24,33 @@ import {
 } from "@/shared/ui/dropdown-menu";
 
 const MAX_ROWS = 30;
+export const ACTIVITY_HREF = "/admin/activity";
+
+/** The event's own destination when the viewer can open it; otherwise Activity. */
+export function notificationHref(
+  event: Parameters<typeof notificationDestination>[0],
+  grantedModules: Parameters<typeof isNavRuleAllowed>[1],
+  grantedOperations: Parameters<typeof isNavRuleAllowed>[2],
+): string {
+  const { area, tab } = notificationDestination(event);
+  const tabs = ADMIN_AREA_TABS[area] as readonly AdminAreaTabRule[] | undefined;
+  const index = tabs?.findIndex(({ value }) => value === tab) ?? -1;
+  if (index >= 0 && tabs && isNavRuleAllowed(tabs[index].rule, grantedModules, grantedOperations)) {
+    const href = adminAreaHref(area);
+    return index === 0 ? href : `${href}?tab=${tab}`;
+  }
+  return ACTIVITY_HREF;
+}
 
 export function NotificationsMenu() {
-  const { unreadTotal, events, denied, markAllSeen } = useNotifications();
+  const { unreadTotal, unreadIds, events, denied, markRead, markAllRead } = useNotifications();
   const modules = useEffectiveModuleIds();
   const { operations } = useAccessSnapshot();
   const visible = useMemo(
-    () => events.flatMap((event) => {
-      const { area, tab } = notificationDestination(event);
-      const tabs: readonly AdminAreaTabRule[] = ADMIN_AREA_TABS[area];
-      const index = tabs.findIndex(({ value }) => value === tab);
-      if (index < 0 || !isNavRuleAllowed(tabs[index].rule, modules, operations)) return [];
-      const href = adminAreaHref(area);
-      return [{ event, href: index === 0 ? href : `${href}?tab=${tab}` }];
-    }).slice(0, MAX_ROWS),
+    () => events.map((event) => ({ event, href: notificationHref(event, modules, operations) })).slice(0, MAX_ROWS),
     [events, modules, operations],
   );
-  const badge = unreadTotal > 99 ? "99+" : String(unreadTotal);
+  const badge = formatBadgeCount(unreadTotal);
   const triggerLabel = unreadTotal > 0 ? `Notifications, ${unreadTotal} unread` : "Notifications, none unread";
 
   return (
@@ -65,7 +75,7 @@ export function NotificationsMenu() {
         <DropdownMenuSeparator />
         {denied ? (
           <p className="tw:px-2 tw:py-4 tw:text-center tw:text-sm tw:text-muted-foreground">
-            Notifications are available to administrators.
+            Notifications are not available for this account.
           </p>
         ) : visible.length === 0 ? (
           <p className="tw:px-2 tw:py-4 tw:text-center tw:text-sm tw:text-muted-foreground">No new notifications.</p>
@@ -73,14 +83,11 @@ export function NotificationsMenu() {
           <>
             <div className="tw:max-h-80 tw:overflow-y-auto">
               {visible.map(({ event, href }) => {
-                // Row-level seen state is not exposed by the provider, so the
-                // unread treatment follows the badge semantics: brand-new
-                // record creation events read as unread.
-                const unread = isNotificationBadgeEvent(event);
+                const unread = unreadIds.has(event.id);
                 return (
                   <DropdownMenuItem
                     key={event.id}
-                    render={<Link href={href} />}
+                    render={<Link href={href} onClick={() => markRead(event.id)} />}
                     className={
                       unread
                         ? "tw:min-h-11 tw:items-start tw:bg-accent/60 tw:py-2"
@@ -108,16 +115,25 @@ export function NotificationsMenu() {
               })}
             </div>
             <DropdownMenuSeparator />
-            <div className="tw:p-1">
+            <div className="tw:flex tw:flex-col tw:gap-1 tw:p-1">
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={markAllSeen}
+                onClick={markAllRead}
                 disabled={unreadTotal === 0}
                 className="tw:w-full"
               >
-                Mark Read
+                Mark all read
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                render={<Link href={ACTIVITY_HREF} />}
+                className="tw:w-full"
+              >
+                View all activity
               </Button>
             </div>
           </>

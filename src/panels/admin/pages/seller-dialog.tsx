@@ -213,6 +213,10 @@ export function AccreditedSellerDialog({
   const bodyRef = useRef<HTMLDivElement>(null);
   // The employee's private photo is fetched asynchronously; a later selection wins.
   const photoRequest = useRef(0);
+  /** The pending employee-photo copy, so Save waits for it and a manual choice cancels it. */
+  const photoPrefill = useRef<{ request: number; promise: Promise<File | null> } | null>(null);
+  /** The photo the operator can currently see, so Save uses it even if chosen during the wait. */
+  const latestPhotoFile = useRef<File | null>(null);
 
   useEffect(() => {
     return () => {
@@ -258,18 +262,26 @@ export function AccreditedSellerDialog({
       setPhotoError(`Photo must be ${MAX_UPLOAD_LABEL} or smaller.`);
       return;
     }
+    // A manual choice cancels any pending employee-photo copy.
+    photoRequest.current += 1;
+    photoPrefill.current = null;
     setPhotoError(null);
     if (profilePhotoUrl?.startsWith("blob:")) URL.revokeObjectURL(profilePhotoUrl);
     setProfilePhotoName(file.name);
     setProfilePhotoFile(file);
+    latestPhotoFile.current = file;
     setProfilePhotoUrl(URL.createObjectURL(file));
   };
 
   const clearPhoto = () => {
+    // Clearing cancels any pending employee-photo copy, so it cannot reappear.
+    photoRequest.current += 1;
+    photoPrefill.current = null;
     if (profilePhotoUrl?.startsWith("blob:")) URL.revokeObjectURL(profilePhotoUrl);
     setProfilePhotoUrl(null);
     setProfilePhotoName(null);
     setProfilePhotoFile(null);
+    latestPhotoFile.current = null;
     setPhotoError(null);
   };
 
@@ -284,7 +296,6 @@ export function AccreditedSellerDialog({
   const governmentIdLocked = Boolean(selectedStaff?.governmentIdType && selectedStaff.governmentIdNumber);
 
   const handleSelectEmployee = (accountId: string | undefined) => {
-    const request = ++photoRequest.current;
     setExistingAccountId(accountId);
     const account = accountId ? accountsQuery.data?.find((item) => item.id === accountId) : undefined;
     const staff = accountId ? staffQuery.data?.find((item) => item.accountId === accountId) : undefined;
@@ -315,17 +326,23 @@ export function AccreditedSellerDialog({
     const photoName = staff?.avatarFile?.fileName ?? null;
     setProfilePhotoUrl(photoUrl);
     setProfilePhotoName(photoName);
+    const request = photoRequest.current;
     // A seller photo is its own private file: copy the employee's avatar bytes into the normal upload path.
-    void fetch(photoUrl)
+    const promise = fetch(photoUrl)
       .then(async (response) => {
         if (!response.ok) throw new Error("Employee photo unavailable.");
         const bytes = await response.arrayBuffer();
-        if (request !== photoRequest.current) return;
-        setProfilePhotoFile(new File([bytes], photoName ?? "photo", { type: response.headers.get("content-type") ?? "image/png" }));
+        if (request !== photoRequest.current) return null;
+        const file = new File([bytes], photoName ?? "photo", { type: response.headers.get("content-type") ?? "image/png" });
+        setProfilePhotoFile(file);
+        latestPhotoFile.current = file;
+        return file;
       })
       .catch(() => {
         if (request === photoRequest.current) setPhotoError("Could not load the employee photo. Choose a photo manually.");
+        return null;
       });
+    photoPrefill.current = { request, promise };
   };
 
   const handleIdentityChange = (identity: "new" | "existing") => {
@@ -497,6 +514,11 @@ export function AccreditedSellerDialog({
     const payload = buildPayload();
     setSubmitting(true);
     try {
+      // Wait for a pending employee-photo copy so the saved seller matches the preview.
+      const prefill = photoPrefill.current;
+      const copiedPhoto = prefill ? await prefill.promise.catch(() => null) : null;
+      if (prefill && prefill.request === photoRequest.current) photoPrefill.current = null;
+      const photoToUpload = copiedPhoto ?? latestPhotoFile.current;
       const result = await createSeller.mutateAsync(payload);
       // Doc 01 amendment 2026-12-06: the starting password goes to Firebase only; the seller changes it at first sign-in.
       const signInEmail = payload.sellerIdentity === "new" ? " Give the seller the starting password; they must change it at first sign-in." : "";
@@ -505,7 +527,7 @@ export function AccreditedSellerDialog({
       // Navigate by official AA number so the detail URL shows the seller ID.
       onCreated?.(result.aaNumber ?? result.memberId);
       // The photo uploads after the seller page is open; a failure is shown with Retry and never undoes the saved seller.
-      if (profilePhotoFile) void uploadPhotoInBackground(() => uploadMemberAvatar.mutateAsync({ id: result.memberId, file: profilePhotoFile })).catch(() => undefined);
+      if (photoToUpload) void uploadPhotoInBackground(() => uploadMemberAvatar.mutateAsync({ id: result.memberId, file: photoToUpload })).catch(() => undefined);
       toast.success(
         payload.accreditationStatus === "accredited" ? "Seller successfully created and accredited" : "Seller created with Pending accreditation",
         {

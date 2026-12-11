@@ -12,7 +12,7 @@ export const queryKeys = {
      * partition's cached protected records. Empty filters are dropped so
      * equivalent queries share one entry.
      */
-    list: (identityId: string, access: "read" | "denied", query: AuditQuery = {}) =>
+    list: (identityId: string, access: "read" | "denied" | "pending" | "activity", query: AuditQuery = {}) =>
       ["audit", identityId, access, Object.fromEntries(Object.entries(query).filter(([, value]) => value !== undefined))] as const,
   },
   business: {

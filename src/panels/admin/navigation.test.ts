@@ -25,11 +25,11 @@ function tabAccess(identityId: string, area: keyof typeof ADMIN_AREA_TABS) {
   return Object.keys(access).filter((tab) => access[tab]);
 }
 
-const ALL_AREAS = ["dashboard", "customer-lookup", "customers", "sales", "finance", "commissions", "membership", "stay-points", "sales-network", "organization", "vip-products", "reports", "audit-logs"];
-const SELLER_AREAS = ["dashboard", "customers", "sales", "commissions", "membership", "stay-points", "sales-network", "reports"];
+const ALL_AREAS = ["dashboard", "customer-lookup", "customers", "sales", "finance", "commissions", "membership", "stay-points", "sales-network", "organization", "vip-products", "reports", "activity", "audit-logs"];
+const SELLER_AREAS = ["dashboard", "customers", "sales", "commissions", "membership", "stay-points", "sales-network", "reports", "activity"];
 
 describe("admin navigation", () => {
-  it("is a flat list of 13 pages with no groups", () => {
+  it("is a flat list of 14 pages with no groups", () => {
     const items = getAvailableAdminNavigation();
     expect(items.map((item) => item.href)).toEqual([
       "/admin",
@@ -44,6 +44,7 @@ describe("admin navigation", () => {
       "/admin/organization",
       "/admin/vip-products",
       "/admin/reports",
+      "/admin/activity",
       "/admin/audit-logs",
     ]);
     expect(items.every((item) => !item.children?.length)).toBe(true);
@@ -78,7 +79,7 @@ describe("admin navigation", () => {
   });
 
   it("shows Finance its own areas, property sales (IGP) and reports", () => {
-    expect(visibleIds("dev-finance")).toEqual(["dashboard", "customer-lookup", "sales", "finance", "commissions", "membership", "stay-points", "reports"]);
+    expect(visibleIds("dev-finance")).toEqual(["dashboard", "customer-lookup", "sales", "finance", "commissions", "membership", "stay-points", "reports", "activity"]);
     expect(tabAccess("dev-finance", "customers")).toEqual([]);
     expect(tabAccess("dev-finance", "sales")).toEqual(["igp"]);
     expect(tabAccess("dev-finance", "finance")).toEqual(["verification", "collections", "cancellations", "month-end-close", "reconciliation"]);
@@ -134,7 +135,7 @@ describe("admin navigation", () => {
   });
 
   it("shows HR only the Organization tabs it holds", () => {
-    expect(visibleIds("dev-hr")).toEqual(["dashboard", "organization"]);
+    expect(visibleIds("dev-hr")).toEqual(["dashboard", "organization", "activity"]);
     expect(tabAccess("dev-hr", "organization")).toEqual(["staff", "departments"]);
   });
 

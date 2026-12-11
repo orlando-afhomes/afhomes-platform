@@ -24,7 +24,13 @@ export function VerifyPrivacyDialog({ open, onCancel, onContinue }: { open: bool
       <DialogContent className={DIALOG_CLASS}>
         <DialogHeader>
           <DialogTitle>Privacy notice</DialogTitle>
-          <DialogDescription>Data Privacy Act of 2012</DialogDescription>
+          <DialogDescription>
+            <a href="https://www.officialgazette.gov.ph/downloads/2012/08aug/20120815-RA-10173-BSA.pdf" target="_blank" rel="noopener noreferrer">
+              Data Privacy Act of 2012 (official PDF, opens in a new tab)
+            </a>
+            {" · "}
+            <a href="/privacy">Read the AFhomes Privacy Policy</a>
+          </DialogDescription>
         </DialogHeader>
         <div className="verify-dialog__notice" tabIndex={0}>
           {VERIFY_PRIVACY_NOTICE_PARAGRAPHS.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}

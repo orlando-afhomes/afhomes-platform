@@ -8,6 +8,8 @@ import { RECENT_SIGN_IN_SECONDS, SESSION_COOKIE } from "@/server/auth/session-co
 import { recordAudit } from "@/server/audit";
 import { getAdminApp } from "@/server/firebase-admin";
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/shared/utils/input-sanitizers";
+import { auditActorClass } from "@/modules/audit/event-access";
+import { activeRoles } from "@/modules/identity/active-roles";
 
 const Body = z.strictObject({
   /** Fresh ID token from signing in with the CURRENT password: Firebase checks it, so it proves the current password. */
@@ -43,7 +45,7 @@ export async function POST(request: NextRequest) {
     await auth.setCustomUserClaims(session.uid, {});
     await auth.revokeRefreshTokens(session.uid);
     // Never put the password in the audit details.
-    await recordAudit({ actorUserId: actor.userId, action: "session.password_changed", entityType: "session", entityId: actor.userId, correlationId, details: { first: actor.mustChangePassword === true } });
+    await recordAudit({ actorUserId: actor.userId, actorClass: auditActorClass(activeRoles(actor.identity)), action: "session.password_changed", entityType: "session", entityId: actor.userId, correlationId, details: { first: actor.mustChangePassword === true } });
 
     const response = NextResponse.json({ ok: true });
     response.cookies.set(SESSION_COOKIE, "", { ...cookieOptions, maxAge: 0 });

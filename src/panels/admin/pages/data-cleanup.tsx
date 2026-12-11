@@ -75,7 +75,7 @@ export function DataCleanupPanel() {
 
   return (
     <AdminSection title="Data cleanup" description="Permanently remove test records. Super Administrator only, and only while Testing mode is on.">
-      <div className="tw:flex tw:flex-col tw:gap-5">
+      <div className="tw:flex tw:flex-col tw:gap-8">
         <label
           className={cn(
             "tw:flex tw:items-center tw:gap-4 tw:rounded-xl tw:border tw:p-4 tw:transition-colors",

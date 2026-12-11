@@ -6,7 +6,7 @@ import { getDevIdentity } from "@/data/seed/dev-identities";
 describe("admin navigation matching", () => {
   it("lists the authorized areas as a flat list without a separate Accounts entry", () => {
     const items = getRoleAwareAdminNavigation(getDevIdentity("dev-admin"));
-    expect(items.map((item) => item.id)).toEqual(["dashboard", "customer-lookup", "customers", "sales", "finance", "commissions", "membership", "stay-points", "sales-network", "organization", "vip-products", "reports", "audit-logs"]);
+    expect(items.map((item) => item.id)).toEqual(["dashboard", "customer-lookup", "customers", "sales", "finance", "commissions", "membership", "stay-points", "sales-network", "organization", "vip-products", "reports", "activity", "audit-logs"]);
     expect(items.some((item) => item.id === ("accreditation" as string))).toBe(false);
     expect(items.some((item) => item.id === ("insights-group" as string))).toBe(false);
   });

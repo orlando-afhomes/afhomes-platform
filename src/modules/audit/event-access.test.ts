@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+import { auditActorClass, canSeeAuditEvent, isUnreadActivity, type AuditViewer } from "./event-access";
+
+const modules = new Set(["staff", "departments", "roles", "accounts", "customers", "sales", "finance", "reports", "audit-logs"] as const);
+const admin: AuditViewer = { id: "admin-1", roles: ["admin"], modules, oversight: false };
+const superAdmin: AuditViewer = { id: "super-1", roles: ["super_admin"], modules, oversight: true };
+const leader: AuditViewer = { id: "user-leader", roles: ["svd"], memberId: "leader", modules, oversight: false };
+const seller: AuditViewer = { id: "user-seller", roles: ["ost"], memberId: "seller", modules, oversight: false };
+
+const event = (overrides: Partial<Parameters<typeof canSeeAuditEvent>[1]> = {}) => ({
+  actorId: "user-seller", actorClass: "operator", actorMemberId: "seller", module: "customers", action: "CUSTOMER_APPROVED", ...overrides,
+});
+
+describe("audit actor classification", () => {
+  it("uses the strongest protected role and never infers a person from a missing role", () => {
+    expect(auditActorClass(["ost", "admin", "super_admin"])).toBe("super_admin");
+    expect(auditActorClass(["ost", "admin"])).toBe("admin");
+    expect(auditActorClass(["clerk"])).toBe("operator");
+    expect(auditActorClass(null)).toBe("unattributed");
+  });
+});
+
+describe("one visibility policy for activity and audit history", () => {
+  it("protects Super Administrator actions and legacy rows from every ordinary viewer", () => {
+    const protectedEvent = event({ actorClass: "super_admin", actorId: null });
+    expect(canSeeAuditEvent(admin, protectedEvent, "audit")).toBe(false);
+    expect(canSeeAuditEvent(superAdmin, protectedEvent, "audit")).toBe(true);
+    const legacy = event({ actorClass: null });
+    expect(canSeeAuditEvent(admin, legacy, "audit")).toBe(false);
+    expect(canSeeAuditEvent(superAdmin, legacy, "audit")).toBe(true);
+  });
+
+  it("hides peer Administrator activity but keeps the viewer's own", () => {
+    expect(canSeeAuditEvent(admin, event({ actorClass: "admin", actorId: "admin-2" }), "audit")).toBe(false);
+    expect(canSeeAuditEvent(admin, event({ actorClass: "admin", actorId: admin.id }), "audit")).toBe(true);
+  });
+
+  it("keeps security and Testing-mode deletes out of activity", () => {
+    for (const action of ["ACCOUNT_PASSWORD_RESET", "LOGIN_FAILED", "DATA_CLEANUP_PURGED"]) {
+      expect(canSeeAuditEvent(admin, event({ action }), "activity")).toBe(false);
+    }
+    expect(canSeeAuditEvent(admin, event({ action: "LOGIN_FAILED" }), "audit")).toBe(false);
+    expect(canSeeAuditEvent({ ...admin, oversight: true }, event({ action: "LOGIN_FAILED" }), "security")).toBe(true);
+    expect(canSeeAuditEvent(superAdmin, event({ action: "LOGIN_FAILED", actorClass: "operator" }), "security")).toBe(true);
+  });
+
+  it("shows verified public and system events to Administrators only", () => {
+    expect(canSeeAuditEvent(admin, event({ actorClass: "public", actorId: null }), "activity")).toBe(true);
+    expect(canSeeAuditEvent(admin, event({ actorClass: "system", actorId: null }), "activity")).toBe(true);
+    const clerk: AuditViewer = { ...admin, roles: ["clerk"] };
+    expect(canSeeAuditEvent(clerk, event({ actorClass: "public", actorId: null }), "activity")).toBe(false);
+  });
+
+  it("scopes seller actions to a continuously supervising leader", () => {
+    expect(canSeeAuditEvent(leader, event({ supervised: true }), "activity")).toBe(true);
+    expect(canSeeAuditEvent(leader, event({ supervised: false }), "activity")).toBe(false);
+    expect(canSeeAuditEvent(leader, event({ supervised: true, actorMemberId: "peer" }), "activity")).toBe(true);
+    const peer: AuditViewer = { ...leader, id: "user-peer", memberId: "peer" };
+    // `supervised` is computed per viewer on the server; without it a peer sees nothing.
+    expect(canSeeAuditEvent(peer, event({ supervised: false }), "activity")).toBe(false);
+    expect(canSeeAuditEvent(seller, event({ actorId: seller.id }), "activity")).toBe(true);
+    expect(canSeeAuditEvent(seller, event({ actorId: "user-other", actorMemberId: "other" }), "activity")).toBe(false);
+  });
+
+  it("applies the existing module (area) permission", () => {
+    const financeOnly: AuditViewer = { ...admin, modules: new Set(["finance", "dashboard"] as const) };
+    expect(canSeeAuditEvent(financeOnly, event({ module: "customers" }), "audit")).toBe(false);
+    expect(canSeeAuditEvent(financeOnly, event({ module: "finance" }), "audit")).toBe(true);
+    expect(canSeeAuditEvent(financeOnly, event({ module: "unknown-module" }), "audit")).toBe(false);
+  });
+
+  it("marks only other people's eligible actions as unread", () => {
+    expect(isUnreadActivity(admin, event())).toBe(true);
+    expect(isUnreadActivity(admin, event({ actorId: admin.id }))).toBe(false);
+    expect(isUnreadActivity(admin, event({ action: "LOGIN_FAILED" }))).toBe(false);
+  });
+});

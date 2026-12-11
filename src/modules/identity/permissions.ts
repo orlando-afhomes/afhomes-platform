@@ -100,6 +100,8 @@ export type AdminOperation =
   /** Maintain the points-per-night table, holiday calendar, venues and cut-offs (Administrator, Super Administrator; doc 10 section 16). */
   | "redemption.configure"
   | "audit.read"
+  /** Security and Compliance history (owner-approved activity plan). Explicitly granted to an Administrator; never exposes Super Administrator actions. */
+  | "audit.oversight"
   /** Super Administrator only: permanent delete while Testing mode is on (owner decisions, 2026-12-09). */
   | "data.purge"
   | "sales.viewOwn"
@@ -288,6 +290,7 @@ export const SPECIAL_PERMISSION_GROUPS: ReadonlyArray<SpecialPermissionGroup> = 
       { operation: "settings.lists.manage", label: "Reference lists", description: "Maintain program categories, ID types, banks, outlets and other lists." },
       { operation: "settings.security.manage", label: "Public Verify limit", description: "Change the public verification search limit. Super Administrator only." },
       { operation: "audit.read", label: "Read audit history", description: "View the privacy-projected audit log." },
+      { operation: "audit.oversight", label: "Security and Compliance", description: "View security and session events in the separate oversight history. Never shows Super Administrator actions to another role." },
       { operation: "redemption.book", label: "Redemption bookings", description: "Record, cancel or complete points bookings. Retired prototype; live use is not authorized." },
       { operation: "redemption.configure", label: "Redemption setup", description: "Maintain the points table, holidays and venues. Retired prototype; live use is not authorized." },
       { operation: "promos.manage", label: "Promo setup", description: "Create, edit and end Promo Points promos. Retired with the mock layer." },
@@ -536,6 +539,7 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
     "redemption.book",
     "redemption.configure",
     "audit.read",
+    "audit.oversight",
     "data.purge",
   ],
   admin: [

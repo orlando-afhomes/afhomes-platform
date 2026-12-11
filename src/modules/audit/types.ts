@@ -116,6 +116,8 @@ export type AuditQuery = {
   /** Inclusive ISO date or timestamp bounds on the event time. */
   from?: string;
   to?: string;
+  /** `activity` (default) is business history; `security` is the oversight-only Security and Compliance view. */
+  surface?: "activity" | "security";
 };
 
 /**

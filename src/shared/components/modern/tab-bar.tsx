@@ -60,7 +60,7 @@ export function TabBar({
         <Select value={active.value} onValueChange={(next) => { if (next) onChange(next); }}>
           <SelectTrigger
             aria-label={`${label} views`}
-            aria-description={unreadTotal > 0 ? unreadLabel(unreadTotal) : undefined}
+            aria-description={unreadTotal > 0 ? unreadLabel : undefined}
             className="tw:data-[size=default]:h-16 tw:w-full tw:gap-3.5 tw:rounded-2xl tw:border-primary/25 tw:bg-card tw:px-3.5 tw:py-2 tw:font-semibold tw:shadow-(--shadow-soft) tw:hover:border-primary/50 tw:data-popup-open:border-primary"
           >
             <ViewChip Icon={active.Icon ?? TAB_ICONS[active.value]} selected />
@@ -81,7 +81,7 @@ export function TabBar({
                 <SelectItem
                   key={tab.value}
                   value={tab.value}
-                  aria-description={tab.unreadCount ? unreadLabel(tab.unreadCount) : undefined}
+                  aria-description={tab.unreadCount ? unreadLabel : undefined}
                   className={cn("tw:min-h-14 tw:rounded-xl tw:py-2 tw:pr-10 tw:pl-3 tw:text-sm tw:text-foreground tw:focus:bg-primary/10 tw:focus:text-primary tw:focus:**:text-primary", selected ? "tw:bg-primary/10 tw:font-bold tw:text-primary" : "tw:font-medium")}
                 >
                   <span className="tw:flex tw:w-full tw:items-center tw:gap-3.5">
@@ -141,15 +141,13 @@ export function TabBar({
         })}
       </div>
       {tabs.map(({ value: tabValue, unreadCount }) => unreadCount ? (
-        <span key={tabValue} id={`${unreadDescriptionId}-${tabValue}`} hidden>{unreadLabel(unreadCount)}</span>
+        <span key={tabValue} id={`${unreadDescriptionId}-${tabValue}`} hidden>{unreadLabel}</span>
       ) : null)}
     </>
   );
 }
 
-function unreadLabel(count: number) {
-  return `${count} unread ${count === 1 ? "notification" : "notifications"}`;
-}
+const unreadLabel = "Unread notifications";
 
 // Set inline so no hover, focus or highlight style of the dropdown row can recolor the icon of the open view.
 const SELECTED_ICON = { color: "#ffffff", stroke: "#ffffff" } as const;
@@ -171,8 +169,6 @@ function CountBadge({ count }: { count: number }) {
 function UnreadBadge({ count = 0 }: { count?: number }) {
   if (count <= 0) return null;
   return (
-    <span aria-hidden="true" className="tw:inline-flex tw:min-h-5 tw:min-w-5 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-full tw:bg-destructive tw:px-1 tw:text-xs tw:font-bold tw:text-white tw:tabular-nums">
-      {count > 99 ? "99+" : count}
-    </span>
+    <span aria-hidden="true" className="tw:size-2 tw:shrink-0 tw:rounded-full tw:bg-destructive" />
   );
 }

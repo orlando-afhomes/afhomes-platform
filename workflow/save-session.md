@@ -111,57 +111,49 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 # Latest Session Snapshot
 
 ## 1. Session Metadata
-- Saved at: 2026-12-11 14:41 +08:00 (Asia/Manila).
-- Repository: `afhomes-platform` at `C:/Users/SSD-ORLANDO/Documents/Project/afhomes-platform`.
-- Branch: `orlando/develop`; HEAD: `5de96f9`.
-- Tool/model: OpenCode, Team Implementation.
-- Session objective: prefill Add IST/OST from an existing employee, check staff details in My Account, then commit, push, and deploy as authorized.
-- Development phase: maintenance; production rollout succeeded per App Hosting, independent smoke check pending.
-- Context note: early work was available through a compacted conversation checkpoint; later changes and release actions were visible directly.
+- Saved at: 2026-12-11 16:13 +08:00 (Asia/Manila).
+- Repository: `afhomes-platform`; branch: `orlando/develop`; HEAD: `dffb012`.
+- Tool: Claude Code (`claude/combo/team-planning`, as reported by the environment).
+- Objective: refresh the handoff only. Phase: local maintenance. Earlier work and checks are carried forward from the previous snapshot; this save verified the working tree, not the running app.
 
 ## 2. Current Project State
-- Verified: remote `orlando/develop` and `release/v1.0` both point to `5de96f9ba4a9ce5a00aa84fc5fa1786f8740b9cb`. GitHub's App Hosting rollout check for that commit reports `completed/success` for backend `afhomes-platform` in `asia-southeast1`.
-- Add IST and Add OST share `src/panels/admin/pages/seller-dialog.tsx`. My Account reads the signed-in user's linked staff profile through `/api/v1/staff/self`.
-- Local Next.js and ordinary emulators were running during browser QA; current process status was not rechecked during save. Local persistence remains in `scripts/run-emulators.mjs` (`4102d4f`).
+- `/verify` has a shorter acknowledgement and links to the Official Gazette PDF of the Data Privacy Act of 2012. The full privacy notice and required checkbox are unchanged.
+- Next.js and the local Auth, Storage, and SQL Connect emulators were last verified running in separate Windows terminals. No reset or reseed was run; the saved emulator baseline was present.
+- Prior snapshot only: production App Hosting reported rollout success for `5de96f9`, which added existing-employee seller prefill. Independent production verification remains pending.
 
 ## 3. Important Decisions
-- Existing Employee only: prefill staff details once, without live syncing or writing back to Staff. Use the existing login. Keep other approved prefilled fields and seller-only fields as before.
-- Copy the staff photo into the seller's own private upload on save; operators can replace or remove it. Copy and lock Facebook and TIN even when blank. Copy government ID type and number and lock the pair only when both staff values are present; either missing leaves both editable. New Individual and Returning Seller do not gain these locks.
-- Owner authorized staging, commit, push to the working branch, and direct fast-forward of `release/v1.0` for Firebase App Hosting. No authorization was given for database, Storage rules, or production test records.
-- Keep the ordinary emulator baseline; do not reseed or reset it without authorization. No periodic save job was approved.
+- The owner requested shorter checkbox wording and an official law link. The link opens in a new tab; no data collection, privacy policy, or authorization behavior changed.
+- Retain ordinary emulator data. The owner requested a local backup; replacing the existing startup baseline was blocked, so the export was saved separately. No reset, Git write, or deployment was performed.
 
 ## 4. Completed Work
-- `5de96f9` (Prefill seller profiles from existing employees): updated `src/panels/admin/pages/seller-dialog.tsx`, `src/panels/admin/pages/seller-dialog.test.tsx`, `src/modules/organization/types.ts`, `src/server/services/organization.test.ts`, and `vitest-setup.ts`. The organization test checks that the newly activated employee gets saved staff details from the self-profile service. No My Account production code changed.
-- Earlier in the released range: `90e7c68` stops Pending Approvals from stretching with Recent Activities; `6cb73ad` draws a clean tick for the selected PDF card tier. Relevant files: `src/shared/components/dashboard/pending-actions.tsx` and `src/panels/admin/documents/print-pdf.ts`.
-- Staged and committed five files on `orlando/develop` (`6cb73ad` to `5de96f9`), pushed the working branch, and pushed `release/v1.0` from `d8b0cff` to `5de96f9`. The release push triggered App Hosting. This `/save` used Git read-only checks only.
+- `src/modules/public-site/privacy-notice.ts`: shortened the acknowledgement without dropping the agreement or its stated purposes.
+- `src/panels/public/components/verify-dialogs.tsx`: linked the official Gazette PDF and indicated that it opens in a new tab.
+- `src/panels/public/components/verify-dialogs.test.tsx`: checks the official link and the required acknowledgement before Continue.
+- Started the local stack in separate Windows terminals after earlier session-managed processes stopped. Next.js is bound to localhost.
 
 ## 5. Git Working Tree
-- Staged: none. Unstaged: none before `/save`; only `workflow/save-session.md` is expected to be modified by `/save` (this session).
-- Untracked, deleted, or renamed: none before `/save`. No known unfinished implementation changes.
+- Staged: none. Untracked, deleted, or renamed: none.
+- Unstaged, present before this save: the three privacy files in section 4 (prior implementation per the previous snapshot) and `src/panels/admin/pages/data-cleanup.tsx` (origin unknown; vertical spacing changed from `tw:gap-5` to `tw:gap-8`, with no logic change).
+- `workflow/save-session.md` was already unstaged and is the only file edited by this save. No Git write operations were performed.
+- Local emulator data was exported separately to `.firebase/local-backup-20261211-155938`. The startup baseline is unchanged.
 
 ## 6. Pending Tasks
-- Independently smoke-check `https://platform.afhomes.com.ph` and confirm the public and protected routes behave as expected. The rollout check succeeded, but DNS failed in the first smoke attempt.
-- My Account missing-details report was not reproduced by the disposable emulator test. If it recurs, check the affected employee's own sign-in and compare the linked Staff profile, self-profile response, and UI.
-- Carried forward, not rechecked: production Testing mode before real users, optional permanent-delete test (separate approval required), and external Legal/DPO review of audit-delete wording.
+- No implementation remains for the privacy dialog request. Manual browser review of the updated dialog was not performed. Changes are local and uncommitted.
+- Carried forward from the prior snapshot: independent signed-out production smoke check after a DNS resolution failure; investigate missing My Account details only if reported again. Production Testing mode and Legal/DPO review were not rechecked.
 
 ## 7. Verification State
-- Passed: full Vitest run (1,558 passed, 186 skipped with disposable emulators off); fresh seller-dialog run before commit (11 passed); earlier disposable organization suite (11 passed). Lint, naming, architecture, TypeScript and diff whitespace checks passed. Earlier PDF check: all three levels rendered and 16 tests passed.
-- Local browser QA verified Add IST prefill, the employee photo preview, complete-ID/Facebook/TIN locks, and clearing/unlocking when switching to an employee without details or New Individual. No browser record was saved. End-to-end persistence of the copied seller photo was not performed; the component test checked fetching and preparing the file.
-- App Hosting check: `completed/success`. Independent smoke check did not run past the first request: `curl: (6) Could not resolve host: platform.afhomes.com.ph`. Production sign-in and local production build were not performed for this change.
-- Known local noise: Windows emulator export may print a libuv assertion after a successful export.
+- This save: `git diff --check` passed before the snapshot edit. Tests, lint, typecheck, build, browser QA, and runtime checks were not performed. The results below are from the previous snapshot and do not verify the cleanup spacing edit.
+- Targeted Vitest: new link test failed as expected before the fix; all 8 dialog tests passed afterward. Full Vitest: 1,560 passed, 186 skipped, 0 failed.
+- Lint, naming, architecture, TypeScript, local production build, and diff whitespace checks passed.
+- Official Gazette PDF returned HTTP 200 with `application/pdf`. Most recent localhost check: `/login` and `/api/v1/public/experiences` returned HTTP 200; emulator ports 9099, 9199, and 9399 were listening. No signed-in or visual browser check was performed for this change.
+- Firebase reported `Export complete`, then exited with code 9: `Assertion failed: !(handle->flags & UV_HANDLE_CLOSING), file src\win\async.c, line 94`. The new local backup’s metadata and nonempty Auth, SQL Connect, and Storage export directories were verified. Restore was not tested.
 
 ## 8. Next Session Instructions
-- Read `AGENTS.md` and this snapshot first. If asked to verify production, start with the App Hosting rollout and signed-out HTTP checks; do not create a live test record without direct approval.
-- For seller behavior, inspect `src/panels/admin/pages/seller-dialog.tsx` and its test. For My Account, trace `/api/v1/staff/self` and `src/server/services/organization.ts`.
-- For local testing, verify running processes first. Use `npm run emulators` and `npm run dev` when needed; stop ordinary emulators with one `Ctrl+C` and let the export finish. Use separate test emulators for automated server checks. Git operations and deployments need separate direct owner commands.
+- Use `/load`, then check Git and localhost before doing more. For visual review, open `/verify` on localhost and check the notice, law link, and checkbox without submitting visitor details.
+- If restarting locally, use `npm run emulators` and `npm run dev -- --hostname localhost`. Stop ordinary emulators with one Ctrl+C and let the export finish. Do not reseed existing local data.
+- Only run production checks when requested; start with signed-out checks per `docs/deployment/deployment-record.md`. Git writes, deployment, and live test records each require separate owner authorization.
 
 ## 9. Execution Recommendation
-- Phase: post-release verification.
-- Recommended next mode: read-only verification unless the owner requests implementation.
-- Recommended model: current model is adequate.
-- Effort: low for HTTP smoke checks.
-- Ultracode: not needed for these checks.
-- Token optimization: use the paths in section 8 and check only the release and affected routes first.
-- Reason: App Hosting reports success; the remaining immediate check is independent verification of the live site.
-
+- Phase: local verification and maintenance. Next action: read-only browser review if requested; otherwise wait for the owner.
+- No model or effort change is needed for a local smoke check. Ultracode is not needed; keep checks limited to the affected dialog or requested environment.
 <!-- SESSION_SNAPSHOT_END -->

@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { VerifyContactDialog } from "./verify-dialogs";
+import { VerifyContactDialog, VerifyPrivacyDialog } from "./verify-dialogs";
 
 vi.mock("@/shared/components/turnstile-widget", () => ({
   TurnstileWidget: ({ onToken }: { onToken: (token: string | null) => void }) => (
@@ -10,6 +10,28 @@ vi.mock("@/shared/components/turnstile-widget", () => ({
 }));
 
 afterEach(cleanup);
+
+it("links to the official Data Privacy Act and the company Privacy Policy without dismissing the notice", () => {
+  render(<VerifyPrivacyDialog open onCancel={vi.fn()} onContinue={vi.fn()} />);
+
+  const link = screen.getByRole("link", { name: /Data Privacy Act of 2012/ });
+  expect(link).toHaveAttribute("href", "https://www.officialgazette.gov.ph/downloads/2012/08aug/20120815-RA-10173-BSA.pdf");
+  expect(link).toHaveAttribute("target", "_blank");
+  const policy = screen.getByRole("link", { name: /AFhomes Privacy Policy/i });
+  expect(policy).toHaveAttribute("href", "/privacy");
+});
+
+it("requires acknowledgement before continuing", async () => {
+  const user = userEvent.setup();
+  const onContinue = vi.fn();
+  render(<VerifyPrivacyDialog open onCancel={vi.fn()} onContinue={onContinue} />);
+
+  const button = screen.getByRole("button", { name: "Continue" });
+  expect(button).toBeDisabled();
+  await user.click(screen.getByRole("checkbox", { name: /privacy notice.*accreditation verification and security/i }));
+  await user.click(button);
+  expect(onContinue).toHaveBeenCalledOnce();
+});
 
 function renderDialog(onSubmit = vi.fn()) {
   render(<VerifyContactDialog open reuseContact={false} busy={false} onCancel={vi.fn()} onSubmit={onSubmit} />);

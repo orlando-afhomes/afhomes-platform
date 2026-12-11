@@ -4,6 +4,7 @@ import { formatNotificationAction } from "@/modules/notifications/format-action"
 import { useMemo, useState } from "react";
 import { humanize } from "@/shared/lib/humanize";
 import { useAuditActors, useAuditEvents } from "@/data/queries";
+import { useAccessSnapshot } from "@/data/access-snapshot";
 import { AUDIT_ENTITY_LABELS, AUDIT_ENTITY_TYPES, AUDIT_MODULES, type AuditEventView, type AuditQuery } from "@/modules/audit/types";
 import { DataTable, TABLE_PAGE_SIZE, type ColumnDef } from "@/shared/components/modern/data-table";
 import { ScrollText } from "lucide-react";
@@ -34,9 +35,14 @@ export function AuditLogsPage() {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const canSelectRows = usePurgeSelection();
+  const access = useAccessSnapshot();
+  const canOversight = access.ready && access.operations.has("audit.oversight");
+  const [surface, setSurface] = useState<"audit" | "security">("audit");
+  const activeSurface = canOversight ? surface : "audit";
 
   const query = useMemo<AuditQuery>(() => {
     const next: AuditQuery = { page, pageSize: TABLE_PAGE_SIZE };
+    if (activeSurface === "security") next.surface = "security";
     if (moduleFilter !== ALL) next.module = moduleFilter as AuditQuery["module"];
     if (entityFilter !== ALL) next.entityType = entityFilter as AuditQuery["entityType"];
     // Stored action codes look like PAYMENT_VERIFIED; typed words match them too.
@@ -46,9 +52,9 @@ export function AuditLogsPage() {
     if (from) next.from = `${from}T00:00:00.000+08:00`;
     if (to) next.to = `${to}T23:59:59.999+08:00`;
     return next;
-  }, [moduleFilter, entityFilter, action, actor, from, to, page]);
+  }, [moduleFilter, entityFilter, action, actor, from, to, page, activeSurface]);
   const result = useAuditEvents(query);
-  const actors = useAuditActors();
+  const actors = useAuditActors(activeSurface);
   const actorOptions = useMemo(() => [{ value: ALL, label: "All actors" }, ...(actors.data ?? [])], [actors.data]);
   const [detailId, setDetailId] = useState<string | null>(null);
   const detail = detailId ? (result.data?.items ?? []).find((item) => item.id === detailId) ?? null : null;
@@ -79,7 +85,12 @@ export function AuditLogsPage() {
       <AdminStatGrid>
         <AdminStatCard label="Matching Events" value={total} icon={ScrollText} tone="info" loading={result.isLoading} error={result.error} />
       </AdminStatGrid>
-      <FilterBar search={action} onSearch={reset(setAction)} searchLabel="Search by action" filters={[{ label: "Module filter", value: moduleFilter, onChange: reset(setModuleFilter), options: MODULE_OPTIONS }, { label: "Record type filter", value: entityFilter, onChange: reset(setEntityFilter), options: ENTITY_OPTIONS }, { label: "Actor filter", value: actor, onChange: reset(setActor), options: actorOptions }]}>
+      <FilterBar search={action} onSearch={reset(setAction)} searchLabel="Search by action" filters={[
+        ...(canOversight ? [{ label: "History view", value: surface, onChange: (value: string) => { setSurface(value === "security" ? "security" : "audit"); setPage(1); setSelected(new Set()); }, options: [{ value: "audit", label: "Business activity" }, { value: "security", label: "Security & Compliance" }] }] : []),
+        { label: "Module filter", value: moduleFilter, onChange: reset(setModuleFilter), options: MODULE_OPTIONS },
+        { label: "Record type filter", value: entityFilter, onChange: reset(setEntityFilter), options: ENTITY_OPTIONS },
+        { label: "Actor filter", value: actor, onChange: reset(setActor), options: actorOptions },
+      ]}>
         <DateRangeFields from={from} to={to} onChange={(range) => { setFrom(range.from); setTo(range.to); setPage(1); setSelected(new Set()); }} />
       </FilterBar>
       <div className="tw:flex tw:justify-end">

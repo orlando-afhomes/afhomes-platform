@@ -253,7 +253,14 @@ export function useAuditEvents(query?: AuditQuery, { enabled = true } = {}) {
   const repositories = useRepositories();
   const { identity } = useDevIdentity();
   const access = useAccessSnapshot();
-  const eligibility = access.ready && access.operations.has("audit.read") ? "read" : "denied";
+  // Activity is scoped server-side for every signed-in person; the Audit Logs
+  // surface keeps its own explicit read permission.
+  const surface = query?.surface === "activity" ? "activity" : "audit";
+  const eligibility = !access.ready
+    ? "pending"
+    : surface === "activity"
+      ? "activity"
+      : access.operations.has("audit.read") ? "read" : "denied";
   return useQuery({
     queryKey: queryKeys.audit.list(identity.id, eligibility, query),
     queryFn: ({ signal }) => repositories.audit.list(query, { signal }),
@@ -264,14 +271,18 @@ export function useAuditEvents(query?: AuditQuery, { enabled = true } = {}) {
 }
 
 /** Everyone who appears as an actor in the audit history (System included), for the actor filter. Same access rules as `useAuditEvents`. */
-export function useAuditActors() {
+export function useAuditActors(surface: "audit" | "security" | "activity" = "audit") {
   const repositories = useRepositories();
   const { identity } = useDevIdentity();
   const access = useAccessSnapshot();
-  const eligibility = access.ready && access.operations.has("audit.read") ? "read" : "denied";
+  const eligibility = !access.ready
+    ? "pending"
+    : surface === "activity"
+      ? "activity"
+      : access.operations.has("audit.read") ? "read" : "denied";
   return useQuery({
-    queryKey: [...queryKeys.audit.all, identity.id, eligibility, "actors"] as const,
-    queryFn: ({ signal }) => repositories.audit.listActors({ signal }),
+    queryKey: [...queryKeys.audit.all, identity.id, eligibility, "actors", surface] as const,
+    queryFn: ({ signal }) => repositories.audit.listActors({ surface: surface === "activity" ? "activity" : surface === "security" ? "security" : undefined }, { signal }),
     retry: false,
     gcTime: 0,
   });

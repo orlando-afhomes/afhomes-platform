@@ -16,7 +16,8 @@ export function DashboardPendingActions({
   children: ReactNode;
 }) {
   return (
-    <DashboardCard title={title} description={description} icon={ClipboardList}>
+    // Height follows the list: beside a taller card this one must not stretch and leave empty space below it.
+    <DashboardCard title={title} description={description} icon={ClipboardList} className="tw:h-auto">
       <ul className="tw:-mx-2 tw:-my-1 tw:flex tw:list-none tw:flex-col tw:gap-1 tw:p-0">{children}</ul>
     </DashboardCard>
   );

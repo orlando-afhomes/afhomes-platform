@@ -66,9 +66,9 @@ The step-by-step routine is in [docs/development/git-workflow.md](docs/developme
 
 If a requested action requires an operation beyond the owner's explicit command, stop before that operation and ask the owner to command it directly.
 
-At the end of every implementation task, report the modified files and validation results, then STOP. Include the exact declaration:
+At the end of every implementation task, give the short report in section 9, then stop and wait for the owner's next instruction.
 
-Report every Git or deployment operation performed. When none were performed, say so. When the owner explicitly commanded them, identify the action and its result.
+Report every Git write or deployment action and its result. If none occurred, say so plainly. Read-only Git checks are not Git writes.
 
 Never treat any historical commit as a required HEAD.
 
@@ -256,23 +256,11 @@ The approved UI foundation is **shadcn/ui on Base UI primitives, Tailwind CSS 4,
 
 ---
 
-## 9. Required Agent Reporting Format
+## 9. Implementation Reports
 
-Every completed implementation task starts with a short, plain-language summary of what changed, what was checked and found, and anything that needs attention. Use item A for this summary. Put items B through I below it as the required project record.
+The default final report is a short recap in plain English or simple Taglish. Say what changed, what you checked and found, and what still needs attention. Mention failed or skipped checks when they affect confidence. Disclose important risks, blockers, and unexpected or prohibited actions. Say what Git writes or deployment actions occurred and their results, or say plainly that none occurred.
 
-- **A. Task Summary:** what was implemented and why.
-- **B. Files Changed:** created, modified, deleted.
-- **C. Business-Rule Compliance:** relevant canonical documents and unresolved differences.
-- **D. Technical Verification:** commands executed and actual results.
-- **E. Security and Data Safety:** confirm no unauthorized access, persistence, or secret exposure.
-- **F. Known Limitations:** unfinished work, blockers, deferred improvements.
-- **G. Git Status:** current branch, initial HEAD, ending HEAD, working-tree state.
-- **H. Unauthorized Operations Check:** whether any Git or infrastructure operation occurred unexpectedly.
-- **I. Final STOP Declaration:** end with exactly:
-
-**"Implementation completed within the authorized scope. Git and deployment actions were performed only when directly commanded by the project owner. STOP — awaiting further instructions."**
-
-If any prohibited action occurred unexpectedly, disclose it instead of claiming compliance.
+Give a full technical report only when the owner asks. It can cover changed files, business-rule compliance, verification commands and results, data safety, limitations, Git status, and any unexpected operations. Include individual technical details in the short recap only when they help the owner act. This reporting format does not change verification or authorization requirements.
 
 ---
 

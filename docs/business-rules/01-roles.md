@@ -375,3 +375,7 @@ This amendment adds a CRUD grid to every role. The approved per-module action ma
 9. **Audit.** Saving a built-in role grid writes an audit event with the old and new boxes. Saving a department role keeps its existing role-created, role-updated and role-deleted audit events and now records the action grants with them.
 10. **Server gate.** The server checks the matching action on every create, edit and delete path, and View on every list and detail read. Hiding a button never authorizes anything. Record scope (`sales.viewOwn`, `sales.viewTeam`, `commission.viewOwn`, `commission.viewTeam`, `customers.viewOwn`, `customers.viewDownline`), the active staff, role and department chain, and the existing operation checks are unchanged.
 11. **Open items stay open.** The nine open questions in `docs/implementation/role-actions.md` section 5 are not decided by this amendment. They stay as listed until the owner answers them.
+
+## Owner decision amendment (2026-12-09, HR role access)
+
+The HR role does not grant access to the Roles screen or permission to edit role access. HR keeps its existing authority to manage office staff accounts as defined in sections 3.8 and 6.2.

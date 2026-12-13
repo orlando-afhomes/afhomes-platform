@@ -111,49 +111,42 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 # Latest Session Snapshot
 
 ## 1. Session Metadata
-- Saved at: 2026-12-13 09:14 +08:00 (Asia/Manila).
-- Repository: `afhomes-platform`; branch: `orlando/develop`; HEAD before commit: `e206b2f`.
-- Tool: OpenCode (Team Implementation). Objective: refresh the task list and handoff after the release, and clear the local naming-check blocker. Phase: post-release verification and maintenance.
-- Earlier release context came from the previous snapshot and repository records. No live release or test evidence was rechecked during this save.
+- Saved at: 2026-12-13 09:38 +08:00 (Asia/Manila).
+- Repository: `afhomes-platform`; branch: `orlando/develop`; HEAD before commit: `845196b`.
+- Objective: record the December 9 owner decisions in the canonical docs (Step 1) and simplify final reports. Phase: documentation and post-release follow-ups.
 
 ## 2. Current Project State
-- Firebase App Hosting confirmed `build-2026-12-11-002` as Current on `e206b2f`. The signed-out hosted home page returned HTTP 200. Signed-in production behavior was not verified.
-- Next.js uses Firebase Auth and SQL Connect. `src/server/services/audit-read.ts` serves scoped Activity and audit history; the admin notification provider uses the Activity feed.
+- No app behavior changed this session. The prior snapshot records Firebase App Hosting build `build-2026-12-11-002` on `e206b2f` and a signed-out homepage HTTP 200. Live rollout and signed-in behavior were not rechecked.
+- Activity uses scoped audit reads (`src/server/services/audit-read.ts`, `src/modules/audit/event-access.ts`) and the admin notification provider. Read markers are local to each browser and identity.
 
 ## 3. Important Decisions
-- The owner authorized direct Git updates without PR into `develop`, `claud/develop`, and `release/v1.0`, the deployment, and separately the nullable `audit_event.actor_class` production migration. These were one-time approvals.
-- Intended visibility: business Activity excludes security events and ordinary Testing-mode permanent deletes. No non–Super Administrator sees Super Administrator actions. Ordinary Administrators need explicit oversight permission; no peer-Administrator alerts. Seller visibility is limited to uninterrupted downline supervision and proven seller-capacity actions; OST has no downline. See docs 02 and 12 and `docs/development/permission-matrix.md`.
-- Read state is per identity in browser local storage, not shared across browsers or devices. Opening an item marks it read; opening the bell or visiting a tab does not.
+- Step 1 records the December 9 decisions: HR cannot access Roles or edit role access; Non-Standard changes require audited Super Administrator approval and confirmation by a different Finance user, unless the Super Administrator does both; no change fee or waiting period.
+- Verified credit counts as the replacement initial payment. Membership requires full payment and normal activation. Already-paid BA/PA on removed Closed Deals are offset against future allowances, not collected in cash. Paid Personal Bonus stays manual. An agreed price reduction at the same level triggers the existing clawback.
+- Default implementation reports are short and plain. Technical reports are on request. Verification, owner approval, Git and deployment safeguards remain in force.
 
 ## 4. Completed Work
-- Commit `e206b2f` added the Activity page, bell, red navigation dots, actor classification, and the separate Security & Compliance view. See `src/modules/audit/`, `src/panels/admin/pages/activity.tsx`, `src/panels/admin/providers/notifications-provider.tsx`, and `src/panels/admin/pages/audit-logs.tsx`.
-- Added the direct `/privacy` link beside the law link in the public verification dialog and guarded the employee-photo copy against a manual replacement or clear in `src/panels/admin/pages/seller-dialog.tsx`.
-- `docs/review/implementation-review.md` records seven findings as resolved. That status is not evidence of signed-in or database behavior.
-- Pushed `orlando/develop`; fast-forwarded and pushed the three named target branches. Applied the approved Cloud SQL column, deployed the SQL Connect schema and connector, and verified the automatic App Hosting rollout. No production test records or Storage rule changes were made.
-
-- This session: removed the completed release task from `docs/tasks/todo.md` and renumbered the remaining phases. Git confirms the four fixes in `38bccea` were included in the recorded production release `d8b0cff` and in `e206b2f`.
-- On the owner's direct command, deleted the untracked temporary export `firebase-export-1796981307020jLjlFq/`. Verified `.firebase/local-baseline` remains and `npm run check:names` passes.
+- Updated `docs/business-rules/` docs 01, 05, 06, 07, 08, 09 and 13 against the December 9 decision register and relevant company sources. Removed superseded open-question wording.
+- Updated repo `AGENTS.md` and `CLAUDE.md` and aligned the local global reporting rules for OpenCode, Claude Code and Codex. Those global files are outside Git. The owner received paste-ready wording for web tools; their settings were not changed.
+- Verified the three global reporting rules match and reviewed the repository instruction changes. `git diff --check` passed for the documentation work before this save.
 
 ## 5. Git Working Tree
-- At save time: no staged, untracked, deleted, or renamed tracked files. Unstaged: `docs/tasks/todo.md` (this session) and `workflow/save-session.md` (previous local snapshot replaced by this save).
-- The owner requested commit, push, and deploy after the save. This snapshot is written before those actions; verify actual Git and rollout state on resume. No Git writes during the save itself.
+- Before save: no staged, untracked, deleted or renamed files. Unstaged: the seven rule docs and the two repo instruction files, all from this session. The save also updates `workflow/save-session.md`.
+- The owner requested commit, push and merge without PR after the save. This snapshot precedes those operations; verify their results on resume. No deployment, release branch change or production migration requested.
 
 ## 6. Pending Tasks
-- If authorized, verify signed-in role and record boundaries across Activity, totals, actor filters, direct requests, and the oversight view. Confirm event-time seller attribution and transfers; the earlier code inspection showed seller capacity inferred from current account links and module, and did not establish full record-level authorization.
-- Check unread behavior beyond the current 2,000-row feed cap and after older read markers fall outside the 1,000-marker storage limit. Add browser coverage for read state, mark-all during new arrivals, and delayed seller-photo saves if authorized.
-- Task list: December 9 rule follow-ups, Excel workbook replacement (on hold), then the custom domain. Preserve `.firebase/local-baseline`.
+- Next build step, when authorized: Non-Standard approval flow. Later: paid BA/PA offsets and same-level commission clawback. See `docs/tasks/todo.md` Phase 1; its docs-first item is complete. Excel workbook replacement is on hold; custom domain comes last.
+- If authorized, verify signed-in Activity visibility and record boundaries, especially after seller transfers, then unread behavior at the 2,000-event feed and 1,000-marker limits. Browser coverage for read state, new arrivals during mark-all, and delayed seller-photo changes is still pending.
+- Test the new reporting style in fresh OpenCode, Claude Code and Codex sessions; file checks alone do not prove each tool loads and follows the rules.
 
 ## 7. Verification State
-- Previous release checks: 1,574 Vitest tests passed; 186 skipped without emulators. TypeScript, ESLint, separate architecture check, and `git diff --check` passed. `npm run lint` stopped at the naming check on the untracked export.
-- Firebase confirmed an exact schema match after deployment and showed the app rollout as Current. Chrome confirmed only the signed-out home page; no signed-in production or end-to-end emulator verification. No standalone local production build recorded for this release.
-- This session: naming check passed after the export was removed. Full lint, tests, typecheck, build, browser QA, and runtime checks were not rerun.
+- No app tests, lint, typecheck, build, browser QA or runtime checks performed this session; changes were documentation and instructions only.
+- Prior release notes report 1,574 Vitest passes and 186 skips without emulators. Signed-in hosted and end-to-end emulator checks remain unverified. Earlier naming blocker was cleared before this session.
 
 ## 8. Next Session Instructions
-- Use `/load` and verify the current branch, Git state, and relevant code before acting. Read docs 01, 02, and 12 as needed and follow `AGENTS.md`.
-- If verification is requested, start with isolated local emulator tests and inspect `src/server/services/audit-read.ts`, `src/modules/audit/event-access.ts`, and the notification provider. Do not assume the release smoke test proved authorization or feature behavior.
-- Preserve local emulator records. Ask for authorization before implementation, Git writes, production changes, deployments, or creating live test records.
+- Use `/load`, confirm current Git state, and wait for direct authorization before the next implementation step. The December 9 decisions are in `docs/implementation/decision-register.md` and the amended canonical docs.
+- If Activity verification is requested, use isolated local emulators. Preserve `.firebase/local-baseline`; do not create production test records without approval.
 
 ## 9. Execution Recommendation
-- Phase: post-release verification. Next mode: read-only review when requested; otherwise wait for the owner.
-- Model: current planning model; effort: normal; Ultracode: not needed for handoff. Keep the next check focused on signed-in visibility and unread behavior rather than repeating the public home page check.
+- Phase: documentation complete; implementation steps 2–4 and post-release checks pending. Next mode: plan or read-only review until the owner authorizes implementation.
+- Model: current planning model; effort: normal; Ultracode not needed. Keep the next session focused on one authorized task.
 <!-- SESSION_SNAPSHOT_END -->

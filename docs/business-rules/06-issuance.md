@@ -176,7 +176,7 @@ Old and new numbers coexist without renumbering. Each record keeps the rule it w
 
 ### 9.3 Upgrades and downgrades (NUM §2, §5, §6; OCT R32, R33 and R38; flow built 2026-12-09)
 
-A card level change follows one of two paths. The direction is read from the package price: a higher price is an upgrade, a lower price is a downgrade, and the same price or same level is refused.
+A card level change follows one of two paths. For a change to a different level, a higher package price is an upgrade, a lower price is a downgrade, and a change at the same package price is refused. A same-level price reduction is not a card level change; it follows the contract price amendment and commission clawback rules in docs 05, 08 and 13.
 
 **Before a VIP Number is issued (Terms Amendment).** The level changes on the same contract and the same sale. The Terms Amendment carries the new product code, plan, price and signed reference. Finance confirmation rebuilds the payment schedule and re-snapshots the benefits, validity, product configuration version and payment code, and updates the sale's product and value (doc 05 §13 item 7). Payments stay on the contract. Any verified money above the new price is presented for Finance refund review through the existing refund process. No new sale, number or commission event is created.
 
@@ -190,9 +190,14 @@ A card level change follows one of two paths. The direction is read from the pac
 - The new card's validity starts on its own Card Claim Date.
 - Unused Stay Points carry over to the new card through a carry-in ledger entry; the new level's Annual Welcome Gift starts fresh (doc 09 §18).
 
-Approvals: a seller or Clerk requests the change, the Administrator approves it, and a different Finance user confirms it. Only the Super Administrator may perform both approval and confirmation. The old customer and seller attribution stay available for audit; the replacement sale records its own seller and referrer (defaulting to the old sale's).
+Standard approvals: a seller or Clerk requests the change, the Administrator approves it, and a different Finance user confirms it. Only the Super Administrator may perform both approval and confirmation. The old customer and seller attribution stay available for audit; the replacement sale records its own seller and referrer (defaulting to the old sale's).
 
-Business Allowance or Performance Allowance already paid on the removed old Closed Deal, a paid Personal Bonus, Non-Standard level changes, whether a same-level price reduction is a lower-purchase clawback, and any fee or time limit are **not covered by any company rule** and remain open questions.
+**Owner decision amendment (2026-12-09, card level change follow-ups).**
+
+- A Non-Standard level change requires special approval: the Super Administrator approves, then a different Finance user confirms. Only the Super Administrator may perform both steps. Record both steps in the audit history (doc 05 §13).
+- No change fee, waiting period or request deadline applies.
+- The verified credit from the old level satisfies the replacement's initial payment. Finance confirmation issues the new VIP Number when the rates and payment code are ready (doc 07). The new membership cannot start before the replacement is fully paid and the normal activation steps are complete (doc 09).
+- For already-paid allowances and Personal Bonus on a removed Closed Deal, and commission clawback on a same-level price reduction, see docs 08 and 13.
 
 ---
 

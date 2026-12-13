@@ -288,7 +288,7 @@ If the sale returns to Active (a Defaulted sale reinstated, section 14.6), held 
 
 ### 14.1 Triggers
 
-DSC and DRI are clawed back on the five triggers of OCT R32:
+DSC and DRI are clawed back on the five triggers of OCT R32, as supplemented by the owner decisions below:
 
 | Trigger | How it is recorded | What is clawed back |
 |---|---|---|
@@ -302,6 +302,8 @@ DSC and DRI are clawed back on the five triggers of OCT R32:
 Any status other than Active also removes the Closed Deal (OCT R33; doc 13).
 
 **Card level change (owner decision 2026-12-08).** The old sale closes as `Upgraded` or `Downgraded` and the two triggers apply exactly as above: a released but unpaid DSC or DRI is held under section 13, and a paid one raises a clawback. The replacement sale starts from zero and releases its own DSC and DRI at its own 40% mark. The credited money counts toward the replacement sale's thresholds; it does not re-earn commissions on the old sale.
+
+**Same-level price reduction (owner decision 2026-12-09).** A buyer revision to a lower purchasing amount can also happen without a card level change. Apply the existing commission clawback rules as stated in the card level change commissions amendment below.
 
 ### 14.2 What Is Owed
 
@@ -697,9 +699,10 @@ The Super Administrator may permanently delete commissions and clawbacks only th
 
 ## Owner decision amendment (2026-12-09, card level change commissions)
 
-Approved by the owner on 2026-12-08 and built under doc 06 §9.3.
+Items 1–3 cover the flow approved on 2026-12-08 and built under doc 06 §9.3. Items 4–5 record the 2026-12-09 follow-up decisions.
 
 1. **R32 applies to both directions.** When a card level change closes the old sale as `Upgraded` or `Downgraded`, every released DSC and DRI on the old sale follows section 14.1: released but unpaid commission is held under section 13, and paid commission raises a clawback with trigger `upgrade` or `downgrade`. Nothing already paid is deleted or rewritten.
 2. **The replacement sale earns from zero.** The credited money counts toward the new sale's 25% Closed Deal, 40% Stage 1 and 100% Full Payment marks, but the new sale's DSC and DRI are new releases at the new level's price and frozen rates. The old sale's rates and attribution stay visible.
 3. **Second number, same people by default.** The replacement sale's closing seller and referrer default to the old sale's and are recorded when the change is requested. A change of seller or referrer is part of that request and is audited.
-4. **Allowances and Personal Bonus.** Business Allowance or Performance Allowance already paid on a removed old Closed Deal, and a paid Personal Bonus, are **not covered by any company rule**. They stay manual and are not clawed back by the system (OCT W8; section 14.7). This is an open question for the owner.
+4. **Allowances and Personal Bonus (owner decision, 2026-12-09).** If a removed Closed Deal contributed to a Business Allowance (BA) or Performance Allowance (PA) already paid, offset the amount attributable to that deal against the leader's future allowances. Do not collect cash. A Personal Bonus (PB) already paid stays manual under OCT W8 (section 14.7). This allowance offset is separate from the DSC and DRI clawback recovery order in section 14.4.
+5. **Same-level price reduction (owner decision, 2026-12-09).** An approved contract amendment that lowers the buyer's agreed purchase amount without changing card level counts as a buyer revision to a lower purchasing amount under section 14.1. Apply the existing commission clawback rules. A discount that does not lower the agreed purchase amount does not trigger this rule. See doc 13 §6 and its 2026-12-09 amendment.

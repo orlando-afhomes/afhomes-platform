@@ -248,3 +248,8 @@ These rulings take precedence over earlier text in this document where they diff
 2. **Stamp date (company rule OCT O3).** The Closed Deal, Stage 1 and Full Payment stamp date is the later of the triggering receipt's date and the latest receipt already counted (Ruling Addendum 2026-09-24 Issue 3, O3 clarifying AUG R12). Sections 4.3 and 4.4.
 3. **Defaulted and other non-Active sales (company rule OCT R33).** A Defaulted (or any non-Active) sale loses its Closed Deal at once. It leaves the Confirmed count and shows under its own status; reinstatement restores it. Sections 3.1 and 4.6.
 4. **Stage 1 implementation.** The 40% stage uses the counted receipt date under item 2, with late receipts admitted to the first open month.
+
+## Owner decision amendment (2026-12-09, removed Closed Deals and price reductions)
+
+1. **Already-paid allowances.** If a removed Closed Deal contributed to a Business Allowance (BA) or Performance Allowance (PA) already paid, offset the amount attributable to that deal against the leader's future allowances. Do not collect cash. A Personal Bonus (PB) already paid stays manual under OCT W8. See doc 08, card level change commissions amendment.
+2. **Same-level price reduction.** An approved amendment that lowers the buyer's agreed purchase amount counts as a lower purchasing amount even if the card level stays the same. Report the price difference under section 6 and apply the existing commission clawback under doc 08 §14.1. A discount that does not lower the agreed purchase amount does not trigger this rule.

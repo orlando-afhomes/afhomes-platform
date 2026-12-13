@@ -56,7 +56,7 @@ Claude Code entry point. `AGENTS.md` (imported above) is mandatory governance an
 
 ## Reports
 
-- Start with the outcome in plain language. Use `workflow/load-session.md` for `/load` and keep the required record in `AGENTS.md` for completed implementation tasks.
+- Start with the outcome in plain language. Follow `AGENTS.md` section 9 for short implementation reports and `workflow/load-session.md` for `/load`.
 - Mention agent settings only when asked or when a specific setting affects the owner's decision. Follow the global Claude guidance for those recommendations.
 
 ## Token efficiency

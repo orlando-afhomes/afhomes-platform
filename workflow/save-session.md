@@ -111,49 +111,49 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 # Latest Session Snapshot
 
 ## 1. Session Metadata
-- Saved at: 2026-12-11 16:13 +08:00 (Asia/Manila).
-- Repository: `afhomes-platform`; branch: `orlando/develop`; HEAD: `dffb012`.
-- Tool: Claude Code (`claude/combo/team-planning`, as reported by the environment).
-- Objective: refresh the handoff only. Phase: local maintenance. Earlier work and checks are carried forward from the previous snapshot; this save verified the working tree, not the running app.
+- Saved at: 2026-12-13 09:14 +08:00 (Asia/Manila).
+- Repository: `afhomes-platform`; branch: `orlando/develop`; HEAD before commit: `e206b2f`.
+- Tool: OpenCode (Team Implementation). Objective: refresh the task list and handoff after the release, and clear the local naming-check blocker. Phase: post-release verification and maintenance.
+- Earlier release context came from the previous snapshot and repository records. No live release or test evidence was rechecked during this save.
 
 ## 2. Current Project State
-- `/verify` has a shorter acknowledgement and links to the Official Gazette PDF of the Data Privacy Act of 2012. The full privacy notice and required checkbox are unchanged.
-- Next.js and the local Auth, Storage, and SQL Connect emulators were last verified running in separate Windows terminals. No reset or reseed was run; the saved emulator baseline was present.
-- Prior snapshot only: production App Hosting reported rollout success for `5de96f9`, which added existing-employee seller prefill. Independent production verification remains pending.
+- Firebase App Hosting confirmed `build-2026-12-11-002` as Current on `e206b2f`. The signed-out hosted home page returned HTTP 200. Signed-in production behavior was not verified.
+- Next.js uses Firebase Auth and SQL Connect. `src/server/services/audit-read.ts` serves scoped Activity and audit history; the admin notification provider uses the Activity feed.
 
 ## 3. Important Decisions
-- The owner requested shorter checkbox wording and an official law link. The link opens in a new tab; no data collection, privacy policy, or authorization behavior changed.
-- Retain ordinary emulator data. The owner requested a local backup; replacing the existing startup baseline was blocked, so the export was saved separately. No reset, Git write, or deployment was performed.
+- The owner authorized direct Git updates without PR into `develop`, `claud/develop`, and `release/v1.0`, the deployment, and separately the nullable `audit_event.actor_class` production migration. These were one-time approvals.
+- Intended visibility: business Activity excludes security events and ordinary Testing-mode permanent deletes. No non–Super Administrator sees Super Administrator actions. Ordinary Administrators need explicit oversight permission; no peer-Administrator alerts. Seller visibility is limited to uninterrupted downline supervision and proven seller-capacity actions; OST has no downline. See docs 02 and 12 and `docs/development/permission-matrix.md`.
+- Read state is per identity in browser local storage, not shared across browsers or devices. Opening an item marks it read; opening the bell or visiting a tab does not.
 
 ## 4. Completed Work
-- `src/modules/public-site/privacy-notice.ts`: shortened the acknowledgement without dropping the agreement or its stated purposes.
-- `src/panels/public/components/verify-dialogs.tsx`: linked the official Gazette PDF and indicated that it opens in a new tab.
-- `src/panels/public/components/verify-dialogs.test.tsx`: checks the official link and the required acknowledgement before Continue.
-- Started the local stack in separate Windows terminals after earlier session-managed processes stopped. Next.js is bound to localhost.
+- Commit `e206b2f` added the Activity page, bell, red navigation dots, actor classification, and the separate Security & Compliance view. See `src/modules/audit/`, `src/panels/admin/pages/activity.tsx`, `src/panels/admin/providers/notifications-provider.tsx`, and `src/panels/admin/pages/audit-logs.tsx`.
+- Added the direct `/privacy` link beside the law link in the public verification dialog and guarded the employee-photo copy against a manual replacement or clear in `src/panels/admin/pages/seller-dialog.tsx`.
+- `docs/review/implementation-review.md` records seven findings as resolved. That status is not evidence of signed-in or database behavior.
+- Pushed `orlando/develop`; fast-forwarded and pushed the three named target branches. Applied the approved Cloud SQL column, deployed the SQL Connect schema and connector, and verified the automatic App Hosting rollout. No production test records or Storage rule changes were made.
+
+- This session: removed the completed release task from `docs/tasks/todo.md` and renumbered the remaining phases. Git confirms the four fixes in `38bccea` were included in the recorded production release `d8b0cff` and in `e206b2f`.
+- On the owner's direct command, deleted the untracked temporary export `firebase-export-1796981307020jLjlFq/`. Verified `.firebase/local-baseline` remains and `npm run check:names` passes.
 
 ## 5. Git Working Tree
-- Staged: none. Untracked, deleted, or renamed: none.
-- Unstaged, present before this save: the three privacy files in section 4 (prior implementation per the previous snapshot) and `src/panels/admin/pages/data-cleanup.tsx` (origin unknown; vertical spacing changed from `tw:gap-5` to `tw:gap-8`, with no logic change).
-- `workflow/save-session.md` was already unstaged and is the only file edited by this save. No Git write operations were performed.
-- Local emulator data was exported separately to `.firebase/local-backup-20261211-155938`. The startup baseline is unchanged.
+- At save time: no staged, untracked, deleted, or renamed tracked files. Unstaged: `docs/tasks/todo.md` (this session) and `workflow/save-session.md` (previous local snapshot replaced by this save).
+- The owner requested commit, push, and deploy after the save. This snapshot is written before those actions; verify actual Git and rollout state on resume. No Git writes during the save itself.
 
 ## 6. Pending Tasks
-- No implementation remains for the privacy dialog request. Manual browser review of the updated dialog was not performed. Changes are local and uncommitted.
-- Carried forward from the prior snapshot: independent signed-out production smoke check after a DNS resolution failure; investigate missing My Account details only if reported again. Production Testing mode and Legal/DPO review were not rechecked.
+- If authorized, verify signed-in role and record boundaries across Activity, totals, actor filters, direct requests, and the oversight view. Confirm event-time seller attribution and transfers; the earlier code inspection showed seller capacity inferred from current account links and module, and did not establish full record-level authorization.
+- Check unread behavior beyond the current 2,000-row feed cap and after older read markers fall outside the 1,000-marker storage limit. Add browser coverage for read state, mark-all during new arrivals, and delayed seller-photo saves if authorized.
+- Task list: December 9 rule follow-ups, Excel workbook replacement (on hold), then the custom domain. Preserve `.firebase/local-baseline`.
 
 ## 7. Verification State
-- This save: `git diff --check` passed before the snapshot edit. Tests, lint, typecheck, build, browser QA, and runtime checks were not performed. The results below are from the previous snapshot and do not verify the cleanup spacing edit.
-- Targeted Vitest: new link test failed as expected before the fix; all 8 dialog tests passed afterward. Full Vitest: 1,560 passed, 186 skipped, 0 failed.
-- Lint, naming, architecture, TypeScript, local production build, and diff whitespace checks passed.
-- Official Gazette PDF returned HTTP 200 with `application/pdf`. Most recent localhost check: `/login` and `/api/v1/public/experiences` returned HTTP 200; emulator ports 9099, 9199, and 9399 were listening. No signed-in or visual browser check was performed for this change.
-- Firebase reported `Export complete`, then exited with code 9: `Assertion failed: !(handle->flags & UV_HANDLE_CLOSING), file src\win\async.c, line 94`. The new local backup’s metadata and nonempty Auth, SQL Connect, and Storage export directories were verified. Restore was not tested.
+- Previous release checks: 1,574 Vitest tests passed; 186 skipped without emulators. TypeScript, ESLint, separate architecture check, and `git diff --check` passed. `npm run lint` stopped at the naming check on the untracked export.
+- Firebase confirmed an exact schema match after deployment and showed the app rollout as Current. Chrome confirmed only the signed-out home page; no signed-in production or end-to-end emulator verification. No standalone local production build recorded for this release.
+- This session: naming check passed after the export was removed. Full lint, tests, typecheck, build, browser QA, and runtime checks were not rerun.
 
 ## 8. Next Session Instructions
-- Use `/load`, then check Git and localhost before doing more. For visual review, open `/verify` on localhost and check the notice, law link, and checkbox without submitting visitor details.
-- If restarting locally, use `npm run emulators` and `npm run dev -- --hostname localhost`. Stop ordinary emulators with one Ctrl+C and let the export finish. Do not reseed existing local data.
-- Only run production checks when requested; start with signed-out checks per `docs/deployment/deployment-record.md`. Git writes, deployment, and live test records each require separate owner authorization.
+- Use `/load` and verify the current branch, Git state, and relevant code before acting. Read docs 01, 02, and 12 as needed and follow `AGENTS.md`.
+- If verification is requested, start with isolated local emulator tests and inspect `src/server/services/audit-read.ts`, `src/modules/audit/event-access.ts`, and the notification provider. Do not assume the release smoke test proved authorization or feature behavior.
+- Preserve local emulator records. Ask for authorization before implementation, Git writes, production changes, deployments, or creating live test records.
 
 ## 9. Execution Recommendation
-- Phase: local verification and maintenance. Next action: read-only browser review if requested; otherwise wait for the owner.
-- No model or effort change is needed for a local smoke check. Ultracode is not needed; keep checks limited to the affected dialog or requested environment.
+- Phase: post-release verification. Next mode: read-only review when requested; otherwise wait for the owner.
+- Model: current planning model; effort: normal; Ultracode: not needed for handoff. Keep the next check focused on signed-in visibility and unread behavior rather than repeating the public home page check.
 <!-- SESSION_SNAPSHOT_END -->

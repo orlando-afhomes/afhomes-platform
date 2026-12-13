@@ -1,7 +1,6 @@
 import type { Commission } from "@/modules/commissions/types";
 import { paymentCountedDate, periodCollections } from "@/modules/finance/rules";
 import type { Payment } from "@/modules/finance/types";
-import { countedImportedReceipts, type ReceiptImportBatch } from "@/modules/imports/receipt-import";
 import { confirmedValueInPeriod } from "@/modules/sales/rules";
 import type { Sale } from "@/modules/sales/types";
 import { manilaDateOf } from "@/shared/lib/dates";
@@ -11,12 +10,11 @@ import { manilaDateOf } from "@/shared/lib/dates";
  * the workbook total an Administrator or Finance enters for a month. This module only reads the figures the
  * existing rules already produce (periodCollections, confirmedValueInPeriod); it never recomputes them.
  */
-export const RECONCILIATION_MEASURES = ["verified_receipts", "imported_receipts", "sales_value", "commissions_payable", "commissions_paid"] as const;
+export const RECONCILIATION_MEASURES = ["verified_receipts", "sales_value", "commissions_payable", "commissions_paid"] as const;
 export type ReconciliationMeasure = (typeof RECONCILIATION_MEASURES)[number];
 
 export const MEASURE_LABELS: Record<ReconciliationMeasure, string> = {
   verified_receipts: "Verified receipts (net)",
-  imported_receipts: "Imported receipts (confirmed batches)",
   sales_value: "Confirmed sales value (net)",
   commissions_payable: "Commissions payable (approved, unpaid)",
   commissions_paid: "Commissions paid",
@@ -58,7 +56,6 @@ export type SourceData = {
   payments: readonly Payment[];
   sales: readonly Pick<Sale, "id" | "adjustments">[];
   commissions: readonly Commission[];
-  importBatches: readonly ReceiptImportBatch[];
 };
 
 const inRange = (date: string, from: string, to: string) => date >= from && date <= to;
@@ -83,10 +80,6 @@ export function computeSourceTotals(data: SourceData, period: string): SourceTot
     }
   }
 
-  const importedRecords = countedImportedReceipts(data.importBatches)
-    .filter((receipt) => inRange(receipt.paidDate, from, to))
-    .map((receipt): SourceRecord => ({ id: receipt.id, label: `Receipt ${receipt.referenceNo}`, date: receipt.paidDate, amountCentavos: receipt.amountCentavos, note: `Approved (imported), batch ${receipt.batchId}` }));
-
   const salesRecords: SourceRecord[] = [];
   for (const sale of data.sales) {
     for (const adjustment of sale.adjustments) {
@@ -107,7 +100,6 @@ export function computeSourceTotals(data: SourceData, period: string): SourceTot
   return [
     // Totals come from the existing rules so a reconciliation always agrees with the reports.
     { measure: "verified_receipts", totalCentavos: periodCollections(data.payments, from, to).net, records: verifiedRecords },
-    { measure: "imported_receipts", totalCentavos: sum(importedRecords), records: importedRecords },
     { measure: "sales_value", totalCentavos: confirmedValueInPeriod(data.sales, from, to), records: salesRecords },
     { measure: "commissions_payable", totalCentavos: sum(payableRecords), records: payableRecords },
     { measure: "commissions_paid", totalCentavos: sum(paidRecords), records: paidRecords },

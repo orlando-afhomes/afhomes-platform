@@ -13,6 +13,7 @@ import { RowActionsMenu } from "@/shared/components/modern/row-menu";
 import { StatusBadge } from "@/shared/components/modern/status-badge";
 import { Button } from "@/shared/ui/button";
 import type { Department } from "@/modules/organization/types";
+import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
 
 const STATUS_FILTER_ITEMS = [
   { value: "all", label: "All statuses" },
@@ -24,9 +25,15 @@ const STATUS_FILTER_ITEMS = [
 // the name, status, and row actions on screen without horizontal scrolling.
 const HIDE_ON_MOBILE: DataTableColumnMeta = { className: "tw:hidden tw:sm:table-cell" };
 
-const DepartmentDialogs = dynamic(() => import("./department-dialogs").then((mod) => mod.DepartmentDialogs), {
-  loading: () => null,
-});
+const DepartmentDialogs = dynamic(() => import("./department-dialogs").then(({ DepartmentDialogs }) =>
+  function DepartmentRecordDialogs(props: React.ComponentProps<typeof DepartmentDialogs>) {
+    return <>
+      <DepartmentDialogs {...props} />
+      {props.viewDept ? <ReadOpenedRecord type="department" id={props.viewDept.id} /> : null}
+      {props.open && props.editDept ? <ReadOpenedRecord type="department" id={props.editDept.id} /> : null}
+    </>;
+  },
+), { loading: () => null });
 
 /** The area page owns "Create department" in the page header and passes `creating` down. */
 export function DepartmentsPage({
@@ -35,6 +42,7 @@ export function DepartmentsPage({
   onCreatingChange,
 }: { embedded?: boolean; creating?: boolean; onCreatingChange?: (creating: boolean) => void } = {}) {
   const departmentsQuery = useDepartments();
+  const isRowUnread = useUnreadRows("department");
   const rolesQuery = useDepartmentRoles();
   const staffQuery = useStaff();
   const deleteDepartment = useDeleteDepartment();
@@ -141,6 +149,7 @@ export function DepartmentsPage({
         caption="Departments"
         data={filtered}
         columns={columns}
+        isRowUnread={isRowUnread}
         getRowId={(dept) => dept.id}
         emptyText="No departments found."
         onRowOpen={(dept) => setViewDept(dept)}

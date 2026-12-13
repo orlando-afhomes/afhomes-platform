@@ -51,17 +51,15 @@ export async function venues(actor: Actor) {
 
 /** Finance or office staff record the bill's Official Receipt number; the system issues one when none is supplied. */
 async function nextBillReference(date: string): Promise<string> {
-  const [payments, unmatched, batches, igp, spends] = await Promise.all([
+  const [payments, unmatched, igp, spends] = await Promise.all([
     listAll<{ documentNo: string | null }>("payments", "documentNo"),
     listAll<{ orNumber: string }>("unmatchedReceipts", "orNumber"),
-    listAll<{ receipts: Array<{ referenceNo: string }> | null }>("receiptImportBatches", "receipts"),
     listAll<{ details: { receipts?: Array<{ documentNo: string | null }> } | null }>("igpSales", "details"),
     listAll<{ verificationRef: string | null }>("resortSpends", "verificationRef"),
   ]);
   const existing = [
     ...payments.map((row) => ({ documentNo: row.documentNo })),
     ...unmatched.map((row) => ({ documentNo: row.orNumber })),
-    ...batches.flatMap((batch) => (batch.receipts ?? []).map((receipt) => ({ documentNo: receipt.referenceNo }))),
     ...igp.flatMap((sale) => (sale.details?.receipts ?? []).map((receipt) => ({ documentNo: receipt.documentNo }))),
     ...spends.map((row) => ({ documentNo: row.verificationRef })),
   ];

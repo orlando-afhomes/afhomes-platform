@@ -1,5 +1,7 @@
 "use client";
 
+import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
+
 import { useMemo, useState } from "react";
 import { ArrowLeft, BadgeCheck, Ban, Check, Crown, FileSignature, FileText, Gift, History, Info, KeyRound, Landmark, Plus, Receipt, ReceiptText, RefreshCw, ScrollText, ShieldAlert, Wrench, type LucideIcon } from "lucide-react";
 import { DetailActions } from "@/shared/components/modern/detail-actions";
@@ -94,6 +96,7 @@ export function IgpTab({ headerDialog, onHeaderDialogClose, historyOpen, onHisto
   const canEnter = useOperation("igp.enter");
   const canManage = useOperation("igp.manage");
   const canSubmit = useOperation("payments.submit");
+  const isRowUnread = useUnreadRows("sale");
   const registerQuery = useIgpRegister(modules.has("sales") || modules.has("finance"));
   const [selected, setSelected] = useState<string | null>(null);
   const paymentActions = usePaymentActions();
@@ -138,7 +141,7 @@ export function IgpTab({ headerDialog, onHeaderDialogClose, historyOpen, onHisto
       <QueryState isLoading={registerQuery.isLoading} error={registerQuery.error}>
         {register && <>
           <FilterBar search={search} onSearch={setSearch} searchLabel="Search property sales (IGP)" filters={[{ label: "Status filter", value: statusFilter, onChange: setStatusFilter, options: statusOptions }]} />
-          <DataTable data={visibleSales} columns={REGISTER_COLUMNS} getRowId={({ id }) => id} caption="Property Sales" orderBy={IGP_SALE_ORDER}
+          <DataTable isRowUnread={isRowUnread} data={visibleSales} columns={REGISTER_COLUMNS} getRowId={({ id }) => id} caption="Property Sales" orderBy={IGP_SALE_ORDER}
             emptyText={register.sales.length === 0 ? "No property sales (IGP) are available." : "No property sales (IGP) match the filters."}
             onRowOpen={(row) => setSelected(row.id)}
             getRowLabel={(row) => `Open property sale (IGP) ${row.seriesNumber}`} />
@@ -152,6 +155,7 @@ export function IgpTab({ headerDialog, onHeaderDialogClose, historyOpen, onHisto
                 { label: "Replaces", value: item.replaces },
               ],
             }))} />}
+          <ReadOpenedRecord type="sale" id={registerQuery.isSuccess ? sale?.id : null} />
           <RecordDetailsSheet open={sale !== undefined} onClose={() => setSelected(null)} size="lg"
             title={sale?.seriesNumber ?? "Property sale (IGP)"}
             subtitle={sale?.buyerName}

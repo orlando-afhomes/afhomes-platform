@@ -269,7 +269,7 @@ Each membership follows the Grant template it was signed on. The rules above are
 
 ## 20. Historical Points Preservation
 
-Imported memberships (history import, owner ruling R11) carry: Full Settlement date, Card Claim Date, PAD if already set, tranche history (released, non-activated, waived), released, redeemed and forfeited balances per bucket, and supporting references.
+Spreadsheet history import is retired (owner, 2026-12-13). If historical memberships are included in a separately authorized in-app history-entry workflow, their records need: Full Settlement date, Card Claim Date, PAD if already set, tranche history (released, non-activated, waived), released, redeemed and forfeited balances per bucket, and supporting references.
 
 Required: preserve verified historical balances and dates; do not fabricate missing receipts or qualifying-spend events; do not re-run tranche decisions already made; avoid duplicate crediting; do not activate inactive memberships; keep adjustments traceable. Inspect existing import documentation and code before asserting that specific import functions exist.
 
@@ -309,7 +309,7 @@ Time dimensions kept separate: Full Settlement, Card Claim Date, PAD, tranche du
 
 ## 24. Audit Requirements
 
-Audited events: membership activation; Card Claim Date recording (actual or deemed); PAD setting and its cause; bill entry, approval, correction and refund; tranche release, non-activation and waiver release; waiver request, grant or refusal with reason; reservation, redemption, cancellation return, and no-show or late-cancellation forfeit (doc 10); transfer closure; expiry forfeit; Financial Hold and restoration; historical import.
+Audited events: membership activation; Card Claim Date recording (actual or deemed); PAD setting and its cause; bill entry, approval, correction and refund; tranche release, non-activation and waiver release; waiver request, grant or refusal with reason; reservation, redemption, cancellation return, and no-show or late-cancellation forfeit (doc 10); transfer closure; expiry forfeit; Financial Hold and restoration; historical record entry.
 
 Each record keeps the actor, timestamp, membership and VIP Number, tranche and bucket, previous and resulting values, reason, and supporting reference (OR number, request letter, approval). Never delete or rewrite history to conceal a correction.
 

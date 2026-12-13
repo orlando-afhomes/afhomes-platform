@@ -29,7 +29,9 @@ export type BenefitsSnapshot = {
 export type ContractEvent = { at: string; actorId: string; event: string; note: string | null };
 
 export type ContractTermsAmendment = {
-  status: "pending_admin" | "pending_finance" | "confirmed";
+  status: "pending_admin" | "pending_finance" | "confirmed" | "returned";
+  approvalReference?: string;
+  returnReason?: string;
   previousPriceCentavos: number;
   priceCentavos: number;
   schemeId: string;
@@ -49,6 +51,8 @@ export type ContractTermsAmendment = {
   financeReviewNote?: string | null;
   /** Card level change through the amendment workflow, allowed only while no VIP Number exists (doc 05 §13 item 7). */
   previousProductCode?: VipTierCode;
+  standardPriceCentavos?: number;
+  standardInstallments?: number;
   productCode?: VipTierCode;
   productConfigVersion?: number;
   validityYears?: number;
@@ -61,7 +65,9 @@ export type ContractTermsAmendment = {
  * Upgraded or Downgraded. Stored in the contract's details JSON.
  */
 export type TierChangeRequest = {
-  status: "pending_admin" | "pending_finance" | "confirmed";
+  status: "pending_admin" | "pending_finance" | "confirmed" | "returned";
+  approvalReference?: string;
+  returnReason?: string;
   previousProductCode: VipTierCode;
   productCode: VipTierCode;
   productConfigVersion: number;
@@ -83,6 +89,8 @@ export type TierChangeRequest = {
   approvedAt: string | null;
   confirmedBy: string | null;
   confirmedAt: string | null;
+  standardPriceCentavos?: number;
+  standardInstallments?: number;
   replacementContractId?: string | null;
   financeReviewRequired?: boolean;
   financeReviewNote?: string | null;

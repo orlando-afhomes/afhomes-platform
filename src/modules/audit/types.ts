@@ -4,7 +4,7 @@ export type AuditModule =
 
 export type AuditEntityType =
   | "member" | "accreditation" | "registration" | "account" | "staff" | "department-role" | "department"
-  | "customer" | "customer-import" | "customer-export" | "report-export" | "product" | "payment-scheme" | "contract" | "sale" | "payment" | "membership" | "commission" | "commission-position-rate" | "resort-spend" | "receipt-import" | "reconciliation" | "redemption-booking" | "redemption-config" | "reference-entry" | "tier-level" | "outlet" | "promo" | "igp-project" | "igp-unit" | "experience" | "restaurant-reservation";
+  | "customer" | "customer-import" | "customer-export" | "report-export" | "product" | "payment-scheme" | "contract" | "sale" | "payment" | "membership" | "commission" | "commission-position-rate" | "resort-spend" | "reconciliation" | "redemption-booking" | "redemption-config" | "reference-entry" | "tier-level" | "outlet" | "promo" | "igp-project" | "igp-unit" | "experience" | "restaurant-reservation";
 
 /** Minimal append-only mock audit event for Sales Network / Accreditation / Organization actions. */
 export type AuditEvent = {
@@ -56,7 +56,7 @@ export const AUDIT_MODULES = [
 ] as const satisfies ReadonlyArray<AuditEvent["module"]>;
 export const AUDIT_ENTITY_TYPES = [
   "member", "accreditation", "registration", "account", "staff", "department-role", "department",
-  "customer", "report-export", "product", "payment-scheme", "contract", "sale", "payment", "membership", "commission", "commission-position-rate", "resort-spend", "receipt-import", "reconciliation", "redemption-booking", "redemption-config", "reference-entry", "tier-level", "outlet", "promo", "igp-project", "igp-unit", "experience",
+  "customer", "report-export", "product", "payment-scheme", "contract", "sale", "payment", "membership", "commission", "commission-position-rate", "resort-spend", "reconciliation", "redemption-booking", "redemption-config", "reference-entry", "tier-level", "outlet", "promo", "igp-project", "igp-unit", "experience",
 ] as const satisfies ReadonlyArray<AuditEvent["entityType"]>;
 
 /** Plain labels for record types whose automatic title-casing reads wrong (acronyms, sentence case). */
@@ -94,7 +94,6 @@ export const AUDIT_MODULE_BY_ENTITY: Readonly<Record<string, AuditModule>> = {
   sale: "sales",
   payment: "finance",
   "closed-month": "finance",
-  "receipt-import": "finance",
   reconciliation: "finance",
   membership: "membership",
   commission: "commissions",
@@ -223,6 +222,7 @@ export const BUSINESS_AUDIT_ACTIONS = {
   SALE_UPGRADED: "SALE_UPGRADED",
   SALE_TIER_CHANGE_REQUESTED: "SALE_TIER_CHANGE_REQUESTED",
   SALE_TIER_CHANGE_APPROVED: "SALE_TIER_CHANGE_APPROVED",
+  NON_STANDARD_LEVEL_CHANGE_RETURNED: "NON_STANDARD_LEVEL_CHANGE_RETURNED",
   SALE_TIER_CHANGE_CONFIRMED: "SALE_TIER_CHANGE_CONFIRMED",
   SALE_REINSTATED: "SALE_REINSTATED",
   SALE_VALUE_CHANGED: "SALE_VALUE_CHANGED",
@@ -240,6 +240,10 @@ export const BUSINESS_AUDIT_ACTIONS = {
   IGP_THRESHOLD_CHANGED: "IGP_THRESHOLD_CHANGED",
   IGP_GRANT_TIER_RULES_CHANGED: "IGP_GRANT_TIER_RULES_CHANGED",
   IGP_HISTORY_IMPORTED: "IGP_HISTORY_IMPORTED",
+  /** Staff history-entry batch lifecycle (owner decision 2026-12-13). */
+  HISTORY_BATCH_CREATED: "HISTORY_BATCH_CREATED",
+  HISTORY_BATCH_STATUS_CHANGED: "HISTORY_BATCH_STATUS_CHANGED",
+  HISTORY_BATCH_APPROVED: "HISTORY_BATCH_APPROVED",
   IGP_PAYMENT_MOVED: "IGP_PAYMENT_MOVED",
   IGP_PROJECT_CREATED: "IGP_PROJECT_CREATED",
   IGP_PROJECT_UPDATED: "IGP_PROJECT_UPDATED",
@@ -319,9 +323,6 @@ export const BUSINESS_AUDIT_ACTIONS = {
   COMPASSIONATE_WAIVER_GRANTED: "COMPASSIONATE_WAIVER_GRANTED",
   COMPASSIONATE_WAIVER_REFUSED: "COMPASSIONATE_WAIVER_REFUSED",
   POINTS_HOLD_RECONCILED: "POINTS_HOLD_RECONCILED",
-  RECEIPT_IMPORT_CREATED: "RECEIPT_IMPORT_CREATED",
-  RECEIPT_IMPORT_SIGNED_OFF: "RECEIPT_IMPORT_SIGNED_OFF",
-  RECEIPT_IMPORT_REJECTED: "RECEIPT_IMPORT_REJECTED",
   RECONCILIATION_SIGNED_OFF: "RECONCILIATION_SIGNED_OFF",
   RECONCILIATION_VARIANCE_EXPLAINED: "RECONCILIATION_VARIANCE_EXPLAINED",
   /** Super Administrator sign-off switching pay off the company workbooks (docs 08 section 16, 11 section 26). */

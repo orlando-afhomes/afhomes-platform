@@ -23,7 +23,16 @@ const CHIP_SELECTED = "tw:bg-white/15 tw:text-white tw:group-hover/nav:bg-white/
 const GROUP_TRIGGER = "tw:aria-expanded:text-sidebar-foreground";
 
 const UNREAD_LABEL = "Unread notifications";
-const BADGE_DOT = "tw:ml-auto tw:size-2 tw:shrink-0 tw:rounded-full tw:bg-destructive";
+const BADGE_DOT = "tw:size-2 tw:shrink-0 tw:rounded-full tw:bg-destructive";
+
+function NavIcon({ icon: Icon, selected, unread, nested }: { icon: LucideIcon; selected: boolean; unread: boolean; nested?: boolean }) {
+  return (
+    <span className={cn("tw:relative", nested ? "tw:inline-flex tw:shrink-0" : CHIP, !nested && selected && CHIP_SELECTED)}>
+      <Icon aria-hidden="true" className="tw:size-4" />
+      {unread ? <NavBadge className="tw:pointer-events-none tw:absolute tw:top-0 tw:right-0 tw:ring-1 tw:ring-white/80" /> : null}
+    </span>
+  );
+}
 
 // Group icons never repeat an item icon (see nav-icons.test.ts).
 export const NAV_GROUPS: { label: string; icon: LucideIcon; members: readonly AdminNavItem["id"][] }[] = [
@@ -72,8 +81,7 @@ export function AdminNavList({
               <DropdownMenu>
                 <DropdownMenuTrigger render={<Button variant="ghost" className={cn(ROW, GROUP_TRIGGER, "tw:relative tw:justify-center tw:px-0 tw:aria-expanded:bg-white/10", selectedChild && ROW_SELECTED)} />}
                   aria-label={badge ? `${label}, ${UNREAD_LABEL}` : label} title={label}>
-                  <span className={cn(CHIP, selectedChild && CHIP_SELECTED)}><Icon aria-hidden="true" className="tw:size-4" /></span>
-                  {badge ? <span aria-hidden="true" className="tw:absolute tw:top-1.5 tw:right-1.5 tw:size-2 tw:rounded-full tw:bg-destructive" /> : null}
+                  <NavIcon icon={Icon} selected={selectedChild} unread={badge > 0} />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent side="right" className="tw:w-48">
                   <DropdownMenuGroup>
@@ -125,30 +133,12 @@ function NavLink({
         href={item.href}
         onClick={onNavigate}
         aria-current={selected ? "page" : undefined}
-        aria-label={collapsed ? item.label : undefined}
+        aria-label={badge > 0 ? `${item.label}, ${UNREAD_LABEL}` : collapsed ? item.label : undefined}
         title={collapsed ? item.label : undefined}
         className={cn(ROW, nested && "tw:min-h-10 tw:px-3 tw:leading-snug", collapsed && "tw:relative tw:justify-center tw:px-0", selected && ROW_SELECTED)}
       >
-        {Icon ? (
-          nested ? (
-            <Icon aria-hidden="true" className="tw:size-4 tw:shrink-0" />
-          ) : (
-            <span className={cn(CHIP, selected && CHIP_SELECTED)}><Icon aria-hidden="true" className="tw:size-4" /></span>
-          )
-        ) : null}
+        {Icon ? <NavIcon icon={Icon} selected={selected} unread={badge > 0} nested={nested} /> : null}
         {collapsed ? null : <span className="tw:min-w-0">{item.label}</span>}
-        {badge > 0 ? (
-          collapsed ? (
-            <span
-              role="img"
-              aria-label={UNREAD_LABEL}
-              title={UNREAD_LABEL}
-              className="tw:absolute tw:top-1.5 tw:right-1.5 tw:size-2 tw:rounded-full tw:bg-destructive"
-            />
-          ) : (
-            <NavBadge />
-          )
-        ) : null}
       </Link>
     </li>
   );
@@ -179,14 +169,14 @@ function NavGroup({
         variant="ghost"
         aria-expanded={open}
         aria-controls={panelId}
+        aria-label={badge > 0 && !open ? `${label}, ${UNREAD_LABEL}` : undefined}
         onClick={onToggle}
         className={cn(ROW, GROUP_TRIGGER, selectedChild
           ? "tw:font-semibold tw:text-sidebar-foreground tw:aria-expanded:bg-transparent tw:aria-expanded:hover:bg-white/[0.07]"
           : "tw:aria-expanded:bg-white/10")}
       >
-        <span className={cn(CHIP, selectedChild && CHIP_SELECTED)}><Icon aria-hidden="true" className="tw:size-4" /></span>
+        <NavIcon icon={Icon} selected={selectedChild} unread={badge > 0 && !open} />
         <span className="tw:min-w-0 tw:flex-1">{label}</span>
-        {badge > 0 && !open ? <NavBadge /> : null}
         <ChevronDown
           aria-hidden="true"
           className={cn("tw:size-4 tw:shrink-0 tw:transition-transform tw:motion-reduce:transition-none", open && "tw:rotate-180")}
@@ -204,6 +194,6 @@ function NavGroup({
   );
 }
 
-function NavBadge() {
-  return <span role="img" aria-label={UNREAD_LABEL} className={BADGE_DOT} />;
+function NavBadge({ className }: { className?: string }) {
+  return <span role="img" aria-label={UNREAD_LABEL} className={cn(BADGE_DOT, className)} />;
 }

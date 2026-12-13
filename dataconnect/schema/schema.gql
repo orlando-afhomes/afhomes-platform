@@ -257,21 +257,6 @@ type UnmatchedReceipt @table {
 }
 
 # Historical receipt import batch (doc 07 section 20); counts only after Administrator sign-off.
-type ReceiptImportBatch @table {
-  fileName: String!
-  createdBy: UserAccount
-  # pending_signoff | signed_off | rejected
-  status: String!
-  totalRows: Int!
-  receipts: Any
-  skipped: Any
-  decidedBy: UserAccount
-  decidedAt: Timestamp
-  decisionReason: String
-  details: Any
-  createdAt: Timestamp! @default(expr: "request.time")
-}
-
 # Append-only dated ledger of a sale's confirmation, reversal and reconfirmation.
 type SaleAdjustment @table {
   sale: Sale!
@@ -770,28 +755,6 @@ type SeatVacancy @table {
 }
 
 # ---------------------------------------------------------------- F3: customer imports
-type CustomerImportJob @table {
-  fileName: String!
-  actor: UserAccount
-  totalRows: Int!
-  createdCount: Int!
-  needsReviewCount: Int!
-  invalidCount: Int!
-  # Internal ids of the drafts created by this job.
-  createdCustomerIds: Any
-  createdAt: Timestamp! @default(expr: "request.time")
-}
-
-# Diagnostics only: no applicant fields are copied here.
-type CustomerImportRow @table {
-  job: CustomerImportJob!
-  rowNumber: Int!
-  # ready | needs_review | invalid
-  status: String!
-  errors: Any
-  warnings: Any
-}
-
 # ---------------------------------------------------------------- F4: property sales (IGP)
 # Admin-managed project list; sale copies of the names stay on the sale.
 type IgpProject @table {
@@ -876,15 +839,6 @@ type IgpBuyerMembership @table {
 }
 
 # Imported IGP history kept for reference; its Series Numbers are reserved and never reused.
-type IgpHistoryBatch @table {
-  fileName: String!
-  createdBy: UserAccount
-  totalRows: Int!
-  rows: Any
-  skipped: Any
-  createdAt: Timestamp! @default(expr: "request.time")
-}
-
 # ---------------------------------------------------------------- permanent delete (Data Cleanup)
 # Singleton settings row (key "data-cleanup"): Testing mode turns the Super Administrator's
 # permanent delete on or off. Off by default. Every change is audited.
@@ -925,4 +879,36 @@ type PurgeJob @table {
   failures: Any
   createdAt: Timestamp! @default(expr: "request.time")
   updatedAt: Timestamp
+}
+
+# Staff history entry batch (owner decisions 2026-12-13). Entries save only after an Administrator
+# or Super Administrator approves the whole batch; the person who entered it cannot approve it.
+# draft | submitted | approved | rejected
+type HistoryBatch @table {
+  title: String!
+  status: String!
+  enteredBy: UserAccount!
+  enteredAt: Timestamp! @default(expr: "request.time")
+  approvedBy: UserAccount
+  approvedAt: Timestamp
+  decisionReason: String
+  rowCount: Int! @default(value: 0)
+  version: Int! @default(value: 0)
+  details: Any
+}
+
+# One historical record inside a batch. Only the total paid is entered, not every receipt.
+# kind: sale | accreditation | igp_sale. The saved record id is set after approval.
+type HistoryBatchRow @table {
+  batch: HistoryBatch!
+  kind: String!
+  # Official identifier kept exactly as issued (VIP Number, AA number or IGP Series Number).
+  officialNumber: String!
+  customerName: String!
+  date: Date!
+  priceCentavos: Int64!
+  totalPaidCentavos: Int64! @default(value: 0)
+  payload: Any
+  savedRecordId: String
+  createdAt: Timestamp! @default(expr: "request.time")
 }

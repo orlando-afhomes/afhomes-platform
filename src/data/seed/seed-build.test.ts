@@ -48,15 +48,6 @@ describe("seed build", () => {
     expect(second).toBe(first);
   });
 
-  it("links a replaced IGP history row to the active replacement", () => {
-    const store = buildSeed("2026-11-23");
-    const rows = store.igp.historyBatches[0].rows;
-    const replaced = rows.find((row) => row.status === "replaced")!;
-    const replacement = rows.find((row) => row.status === "active" && row.buyerLabel === replaced.buyerLabel)!;
-
-    expect(replaced.replaces).toBe(replacement.seriesNumber);
-    expect(replacement.replaces).toBeNull();
-  });
 
   it("assigns a unique official receipt number to the submitted IGP cash payment", () => {
     const store = buildSeed("2026-11-23");

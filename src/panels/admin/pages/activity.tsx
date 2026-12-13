@@ -32,7 +32,7 @@ const whenText = (timestamp: string) => new Date(timestamp).toLocaleString("en-P
 export function ActivityPage() {
   const repositories = useRepositories();
   const { identity } = useDevIdentity();
-  const { markRead } = useNotifications();
+  const { markRead, unreadIds } = useNotifications();
   const [moduleFilter, setModuleFilter] = useState(ALL);
   const [entityFilter, setEntityFilter] = useState(ALL);
   const [action, setAction] = useState("");
@@ -103,6 +103,7 @@ export function ActivityPage() {
           emptyText="No activity matches."
           caption="Activity"
           onRowOpen={openDetail}
+          isRowUnread={(row) => unreadIds.has(row.id)}
           getRowLabel={(row) => `Open ${formatNotificationAction(row.action)} for ${row.entityName ?? humanize(row.entityType)}`}
         />
         <div className="tw:flex tw:items-center tw:justify-between tw:gap-3">

@@ -300,7 +300,7 @@ Backend responsibilities: accreditation creation, official AA number assignment,
 
 ### 17.4 Customer Management Services
 
-Use document 04. Backend responsibilities: canonical customer identity, customer creation, customer draft, application submission, profile changes, customer search, customer import/export, identity reconciliation, historical customer record handling. There is no public customer lookup (owner ruling R11; doc 11 §21).
+Use document 04. Backend responsibilities: canonical customer identity, customer creation, customer draft, application submission, profile changes, customer search, customer export, identity reconciliation, historical customer record handling through the approved staff history-entry workflow. There is no public customer lookup (owner ruling R11; doc 11 §21).
 
 - **Customer lifecycle:** customer creation is not the same as submitted VIP application, finalized contract, Confirmed Sale, Fully Paid settlement, Active VIP Membership. Preserve these distinctions.
 - **Customer drafts:** allow authorized incomplete drafts per approved workflow. Do not apply final-submission requirements to every draft-saving operation.

@@ -166,26 +166,6 @@ extend type Customer {
   """
   ownerMemberId: UUID @fdc_generated(from: "Customer.ownerMember", purpose: IMPLICIT_REF_FIELD)
 }
-extend type CustomerImportJob {
-  """
-  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
-  """
-  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "CustomerImportJob", purpose: IMPLICIT_KEY_FIELD)
-  """
-  ✨ Implicit foreign key field based on `CustomerImportJob`.`actor`. It must match the value of `UserAccount`.`id`. See `@ref` for how to customize it.
-  """
-  actorId: UUID @fdc_generated(from: "CustomerImportJob.actor", purpose: IMPLICIT_REF_FIELD)
-}
-extend type CustomerImportRow {
-  """
-  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
-  """
-  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "CustomerImportRow", purpose: IMPLICIT_KEY_FIELD)
-  """
-  ✨ Implicit foreign key field based on `CustomerImportRow`.`job`. It must match the value of `CustomerImportJob`.`id`. See `@ref` for how to customize it.
-  """
-  jobId: UUID! @fdc_generated(from: "CustomerImportRow.job", purpose: IMPLICIT_REF_FIELD)
-}
 extend type Department {
   """
   ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
@@ -207,6 +187,30 @@ extend type Experience {
   ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
   """
   id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "Experience", purpose: IMPLICIT_KEY_FIELD)
+}
+extend type HistoryBatch {
+  """
+  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
+  """
+  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "HistoryBatch", purpose: IMPLICIT_KEY_FIELD)
+  """
+  ✨ Implicit foreign key field based on `HistoryBatch`.`approvedBy`. It must match the value of `UserAccount`.`id`. See `@ref` for how to customize it.
+  """
+  approvedById: UUID @fdc_generated(from: "HistoryBatch.approvedBy", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `HistoryBatch`.`enteredBy`. It must match the value of `UserAccount`.`id`. See `@ref` for how to customize it.
+  """
+  enteredById: UUID! @fdc_generated(from: "HistoryBatch.enteredBy", purpose: IMPLICIT_REF_FIELD)
+}
+extend type HistoryBatchRow {
+  """
+  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
+  """
+  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "HistoryBatchRow", purpose: IMPLICIT_KEY_FIELD)
+  """
+  ✨ Implicit foreign key field based on `HistoryBatchRow`.`batch`. It must match the value of `HistoryBatch`.`id`. See `@ref` for how to customize it.
+  """
+  batchId: UUID! @fdc_generated(from: "HistoryBatchRow.batch", purpose: IMPLICIT_REF_FIELD)
 }
 extend type IdempotencyRecord {
   """
@@ -237,16 +241,6 @@ extend type IgpBuyerMembership {
   ✨ Implicit foreign key field based on `IgpBuyerMembership`.`sale`. It must match the value of `IgpSale`.`id`. See `@ref` for how to customize it.
   """
   saleId: UUID! @fdc_generated(from: "IgpBuyerMembership.sale", purpose: IMPLICIT_REF_FIELD)
-}
-extend type IgpHistoryBatch {
-  """
-  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
-  """
-  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "IgpHistoryBatch", purpose: IMPLICIT_KEY_FIELD)
-  """
-  ✨ Implicit foreign key field based on `IgpHistoryBatch`.`createdBy`. It must match the value of `UserAccount`.`id`. See `@ref` for how to customize it.
-  """
-  createdById: UUID @fdc_generated(from: "IgpHistoryBatch.createdBy", purpose: IMPLICIT_REF_FIELD)
 }
 extend type IgpProject {
   """
@@ -439,20 +433,6 @@ extend type PurgeSettings {
   ✨ Implicit foreign key field based on `PurgeSettings`.`updatedBy`. It must match the value of `UserAccount`.`id`. See `@ref` for how to customize it.
   """
   updatedById: UUID @fdc_generated(from: "PurgeSettings.updatedBy", purpose: IMPLICIT_REF_FIELD)
-}
-extend type ReceiptImportBatch {
-  """
-  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
-  """
-  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "ReceiptImportBatch", purpose: IMPLICIT_KEY_FIELD)
-  """
-  ✨ Implicit foreign key field based on `ReceiptImportBatch`.`createdBy`. It must match the value of `UserAccount`.`id`. See `@ref` for how to customize it.
-  """
-  createdById: UUID @fdc_generated(from: "ReceiptImportBatch.createdBy", purpose: IMPLICIT_REF_FIELD)
-  """
-  ✨ Implicit foreign key field based on `ReceiptImportBatch`.`decidedBy`. It must match the value of `UserAccount`.`id`. See `@ref` for how to customize it.
-  """
-  decidedById: UUID @fdc_generated(from: "ReceiptImportBatch.decidedBy", purpose: IMPLICIT_REF_FIELD)
 }
 extend type ReconciliationEntry {
   """

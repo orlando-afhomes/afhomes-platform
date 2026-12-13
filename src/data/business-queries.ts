@@ -20,7 +20,6 @@ import { queryKeys } from "@/data/query-keys";
 import type { ContractCancellationGround } from "@/modules/contracts/types";
 import { approveDeal } from "@/modules/contracts/application/approve-deal";
 import { registerCustomer, type CustomerRegistrationInput } from "@/modules/customers/application/register-customer";
-import type { CustomerImportRecord } from "@/modules/customers/import";
 import type { CustomerDraftInput } from "@/modules/customers/types";
 import type { VipTierCode } from "@/modules/vip/types";
 import type { CardServiceInput } from "@/modules/membership/types";
@@ -89,12 +88,6 @@ export function useRejectCustomer() {
 export function useDeleteRejectedCustomer() {
   return useBusinessMutation((r, id: string) => r.customers.deleteRejected(id));
 }
-export function useCustomerImportJobs(enabled: boolean) {
-  return useBusinessQuery("customer-imports", (r, signal) => (enabled ? r.customers.listImportJobs({ signal }) : Promise.resolve([])));
-}
-export function useImportCustomers() {
-  return useBusinessMutation((r, v: { fileName: string; records: CustomerImportRecord[]; declaration: boolean }) => r.customers.importCustomers(v));
-}
 export function useExportCustomers() {
   return useBusinessMutation((r, v: { format: "xlsx" | "csv" | "pdf"; count: number; ids?: string[] }) => r.customers.exportCustomers(v));
 }
@@ -161,11 +154,11 @@ export function useUpdateContract() {
   return useBusinessMutation((r, v: { id: string; input: UpdateContractInput }) => r.contracts.update(v.id, v.input));
 }
 export type ContractAction =
-  | { id: string; action: "submit" | "confirmNonStandard" | "approveTermsAmendment" | "confirmTermsAmendment" }
+  | { id: string; action: "submit" | "confirmNonStandard" | "confirmTermsAmendment" | "confirmTierChange" }
+  | { id: string; action: "approveTermsAmendment" | "approveTierChange"; reference?: string }
   | { id: string; action: "proposeTermsAmendment"; priceCentavos: number; schemeId: string; reason: string; signedReference?: string; months?: number; dueDates?: Record<number, string>; productCode?: string }
-  | { id: string; action: "requestTierChange"; productCode: string; schemeId: string; signedReference: string; reason: string; sellerMemberId?: string; referrerMemberId?: string | null }
-  | { id: string; action: "approveTierChange" | "confirmTierChange" }
-  | { id: string; action: "return" | "cancel"; reason: string }
+  | { id: string; action: "requestTierChange"; productCode: string; schemeId: string; signedReference: string; reason: string; priceCentavos?: number; months?: number; sellerMemberId?: string; referrerMemberId?: string | null }
+  | { id: string; action: "return" | "cancel" | "returnLevelChange"; reason: string }
   | { id: string; action: "requestCancel"; ground: ContractCancellationGround; reason: string }
   | { id: string; action: "decideCancel"; decision: "confirm" | "decline"; reason: string }
   | { id: string; action: "approveArrangement"; reference: string }
@@ -175,11 +168,12 @@ export function useContractAction() {
     switch (v.action) {
       case "submit": return r.contracts.submit(v.id);
       case "confirmNonStandard": return r.contracts.confirmNonStandard(v.id);
-      case "approveTermsAmendment": return r.contracts.approveTermsAmendment(v.id);
+      case "approveTermsAmendment": return r.contracts.approveTermsAmendment(v.id, v.reference);
       case "confirmTermsAmendment": return r.contracts.confirmTermsAmendment(v.id);
       case "proposeTermsAmendment": return r.contracts.proposeTermsAmendment(v.id, v);
       case "requestTierChange": return r.contracts.requestTierChange(v.id, v);
-      case "approveTierChange": return r.contracts.approveTierChange(v.id);
+      case "approveTierChange": return r.contracts.approveTierChange(v.id, v.reference);
+      case "returnLevelChange": return r.contracts.returnLevelChange(v.id, v.reason);
       case "confirmTierChange": return r.contracts.confirmTierChange(v.id);
       case "return": return r.contracts.returnForCorrection(v.id, v.reason);
       case "cancel": return r.contracts.cancel(v.id, v.reason);

@@ -1,13 +1,14 @@
 import "server-only";
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
-import { buildSchedule, creditTransferSplit, paymentCodeOf, snapshotBenefits, tierChangeDirection } from "@/modules/contracts/rules";
+import { ApiError } from "@/server/api/errors";
+import { buildNonStandardSchedule, buildSchedule, creditTransferSplit, isPendingChange, nonStandardPaymentCode, nonStandardTermErrors, nonStandardTierDirection, paymentCodeOf, snapshotBenefits, tierChangeDirection } from "@/modules/contracts/rules";
 import type { Contract, GenealogyEntry, TierChangeRequest } from "@/modules/contracts/types";
 import { collectionState } from "@/modules/finance/application/collection-state";
 import { firstOpenDate } from "@/modules/finance/month-close";
 import { isFullySettled, netVerifiedCentavos, totalVerifiedCentavos } from "@/modules/finance/rules";
 import { CREDIT_TRANSFER_METHOD, type Payment } from "@/modules/finance/types";
 import { activeRoles } from "@/modules/identity/active-roles";
-import { BROAD_ROLES, activeIdentityRoles, canSeeContractRecord } from "@/modules/identity/record-scope";
+import { BROAD_ROLES, activeIdentityRoles, canConfirmNonStandardLevelChange, canRequestNonStandardLevelChange, canSeeContractRecord } from "@/modules/identity/record-scope";
 import type { OrgMember } from "@/modules/organization/types";
 import { evaluateSaleParties, salePartyBlockMessage } from "@/modules/sales/accreditation-standing";
 import type { Sale } from "@/modules/sales/types";
@@ -30,6 +31,8 @@ export type TierChangeInput = {
   schemeId: string;
   signedReference: string;
   reason: string;
+  priceCentavos?: number;
+  months?: number;
   sellerMemberId?: string;
   referrerMemberId?: string | null;
 };
@@ -90,16 +93,23 @@ query @redact { c: contract(id: $id) @check(expr: "response.upd == 1", message: 
  * replacement terms but changes nothing until the Administrator approves and Finance confirms.
  */
 export async function requestTierChange(actor: Actor, id: string, input: TierChangeInput): Promise<Contract> {
-  requireOperation(actor, "contracts.prepare");
-  requireModuleAction(actor, "sales", "edit");
   const { contract, version } = await visibleContract(actor, id);
-  if (!isPreparer(actor, contract)) throw invalid("Requesting a card level change is not allowed for this identity.");
+  const special = contract.classification === "N";
+  if (special) {
+    if (!canRequestNonStandardLevelChange(actor.identity, contract)) throw new ApiError(403, "forbidden", "Only a Seller or Clerk with record access can request this change.");
+    if (input.sellerMemberId !== undefined || input.referrerMemberId !== undefined) throw invalid("A Non-Standard level change keeps the recorded seller and referrer.");
+    if (contract.cancellation?.status === "requested") throw conflict("cancellation_pending", "Resolve the pending cancellation before changing the card level.");
+  } else {
+    requireOperation(actor, "contracts.prepare");
+    requireModuleAction(actor, "sales", "edit");
+    if (!isPreparer(actor, contract)) throw invalid("Requesting a card level change is not allowed for this identity.");
+  }
   if (!contract.vipNumber) throw conflict("vip_number_missing", "No VIP Number is issued yet. Change the level through Amend Terms instead.");
   if (contract.status === "cancelled") throw conflict("contract_closed", "A cancelled contract cannot change its card level.");
   if (contract.replacedByContractId) throw conflict("already_replaced", "This contract was already replaced by a card level change.");
-  if (contract.tierChange && contract.tierChange.status !== "confirmed") throw conflict("tier_change_pending", "Resolve the current card level change before requesting another.");
-  if (contract.termsAmendment && contract.termsAmendment.status !== "confirmed") throw conflict("amendment_pending", "Resolve the current terms amendment before changing the card level.");
-  if (contract.classification === "N") throw conflict("nonstandard_level_change", "A Non-Standard contract's card level cannot change. Ask the owner for a ruling first.");
+  if (isPendingChange(contract.tierChange)) throw conflict("tier_change_pending", "Resolve the current card level change before requesting another.");
+  if (isPendingChange(contract.termsAmendment)) throw conflict("amendment_pending", "Resolve the current terms amendment before changing the card level.");
+  if (!special && (input.priceCentavos !== undefined || input.months !== undefined)) throw invalid("Custom terms require a Non-Standard contract.");
   const saleBox = await loadSaleForContract(contract.id);
   const sale = saleBox?.sale;
   if (!sale || !sale.approval || (sale.status !== "pending" && sale.status !== "confirmed")) {
@@ -115,8 +125,8 @@ export async function requestTierChange(actor: Actor, id: string, input: TierCha
   const product = products.find((item) => item.code === input.productCode.trim() && isSellableProduct(item));
   if (!previousProduct) throw conflict("product_missing", "The current card level is no longer in the catalog.");
   if (!product) throw invalid("Choose an approved, active card level.");
-  const direction = tierChangeDirection(previousProduct, product);
-  if (!direction) throw invalid("Choose a higher or lower card level with a different price.");
+  const direction = special ? nonStandardTierDirection(previousProduct.code, product.code) : tierChangeDirection(previousProduct, product);
+  if (!direction) throw invalid(special ? "Choose a different active Bronze, Silver or Gold card level." : "Choose a higher or lower card level with a different price.");
   const scheme = schemes.find((item) => item.id === input.schemeId);
   if (!scheme || scheme.availability !== "available") throw invalid("Choose an available payment plan.");
   const sellerMemberId = input.sellerMemberId ?? sale.sellerMemberId;
@@ -127,17 +137,25 @@ export async function requestTierChange(actor: Actor, id: string, input: TierCha
   const built = buildSchedule(product, scheme, today());
   if (built.errors.length > 0) throw invalid(built.errors[0]);
 
+  const custom = { priceCentavos: input.priceCentavos ?? 0, months: input.months ?? 0, justification: reason };
+  const reservation = scheme.reservationCentavos ?? 0;
+  if (special) {
+    const errors = nonStandardTermErrors(custom, reservation);
+    if (Object.keys(errors).length) throw invalid("Check the Non-Standard terms.", errors);
+  }
+  const terms = special ? buildNonStandardSchedule(custom.priceCentavos, reservation, custom.months, today()) : built;
   const request: TierChangeRequest = {
     status: "pending_admin",
     previousProductCode: contract.productCode,
     productCode: product.code,
     productConfigVersion: product.configVersion,
-    priceCentavos: built.priceCentavos,
+    priceCentavos: special ? custom.priceCentavos : built.priceCentavos,
+    ...(special ? { standardPriceCentavos: built.priceCentavos, standardInstallments: built.schedule.filter((line) => line.purpose === "installment").length } : {}),
     schemeId: scheme.id,
     schemeLabel: scheme.label,
-    paymentCode: paymentCodeOf(scheme, product.code),
-    schedule: built.schedule,
-    requiredInitialCentavos: built.requiredInitialCentavos,
+    paymentCode: special ? nonStandardPaymentCode(custom.months) : paymentCodeOf(scheme, product.code),
+    schedule: terms.schedule,
+    requiredInitialCentavos: terms.requiredInitialCentavos,
     benefits: snapshotBenefits(product),
     validityYears: product.validityYears,
     signedReference,
@@ -163,11 +181,16 @@ export async function requestTierChange(actor: Actor, id: string, input: TierCha
 }
 
 /** Administrator or Super Administrator approves a requested change; Finance confirms it separately. */
-export async function approveTierChange(actor: Actor, id: string): Promise<Contract> {
+export async function approveTierChange(actor: Actor, id: string, approvalReference?: string): Promise<Contract> {
   requireOperation(actor, "contracts.approve");
   const { contract, version } = await visibleContract(actor, id);
   const request = contract.tierChange;
   if (!request || request.status !== "pending_admin") throw conflict("tier_change_not_pending", "This card level change is not waiting for Administrator approval.");
+  const special = contract.classification === "N";
+  const reference = approvalReference?.trim();
+  if (special && !activeRoles(actor.identity).includes("super_admin")) throw new ApiError(403, "forbidden", "Only a Super Administrator can approve this Non-Standard level change.");
+  if (special && (!reference || reference === request.signedReference)) throw invalid("Enter a separate signed approval reference.");
+  if (special && reference) request.approvalReference = reference;
   const selfNote = request.proposedBy === actor.userId ? "Self-approved: the approver also requested this card level change." : null;
   contract.tierChange = { ...request, status: "pending_finance", approvedBy: actor.userId, approvedAt: nowIso() };
   contract.history.push({ at: nowIso(), actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.SALE_TIER_CHANGE_APPROVED, note: selfNote });
@@ -175,8 +198,29 @@ export async function approveTierChange(actor: Actor, id: string): Promise<Contr
     action: BUSINESS_AUDIT_ACTIONS.SALE_TIER_CHANGE_APPROVED,
     entityType: "contract",
     entityId: contract.id,
-    details: { module: "contracts", previousValue: "pending_admin", newValue: "pending_finance", relatedRecordIds: [contract.id], ...(selfNote ? { reason: selfNote } : {}) },
+    details: { module: "contracts", previousValue: "pending_admin", newValue: "pending_finance", relatedRecordIds: [contract.id], ...(selfNote ? { reason: selfNote } : {}), ...(special ? { approvalReference: reference } : {}) },
   }]);
+  return contract;
+}
+
+export async function returnNonStandardLevelChange(actor: Actor, id: string, reason: string): Promise<Contract> {
+  const { contract, version } = await visibleContract(actor, id);
+  const change = isPendingChange(contract.tierChange) ? contract.tierChange : contract.termsAmendment;
+  if (contract.classification !== "N" || !change?.productCode || !isPendingChange(change)) throw conflict("level_change_not_pending", "No Non-Standard level change is waiting for review.");
+  if (change.status === "pending_admin") {
+    requireOperation(actor, "contracts.approve");
+    if (!activeRoles(actor.identity).includes("super_admin")) throw new ApiError(403, "forbidden", "Only a Super Administrator can return this request at approval.");
+  } else {
+    requireOperation(actor, "finance.verify");
+    if (!canConfirmNonStandardLevelChange(actor.identity, change.approvedBy) && !activeRoles(actor.identity).includes("super_admin")) throw new ApiError(403, "forbidden", "Only Finance or a Super Administrator can return this request after approval.");
+  }
+  const text = reason.trim();
+  if (!text) throw invalid("Enter a reason for returning this request.");
+  change.status = "returned";
+  change.returnReason = text;
+  const action = BUSINESS_AUDIT_ACTIONS.NON_STANDARD_LEVEL_CHANGE_RETURNED;
+  contract.history.push({ at: nowIso(), actorId: actor.userId, event: action, note: text });
+  await saveTierChangeContract(actor, contract, version, [{ action, entityType: "contract", entityId: id, details: { module: "contracts", reason: text } }]);
   return contract;
 }
 
@@ -217,6 +261,9 @@ export async function confirmTierChange(actor: Actor, id: string): Promise<Contr
     if (!request) throw conflict("no_tier_change", "This contract has no card level change request.");
     if (request.status === "confirmed" || contract.replacedByContractId) throw conflict("tier_change_confirmed", "This card level change was already confirmed.");
     if (request.status !== "pending_finance") throw conflict("tier_change_not_pending", "The Administrator must approve this card level change before Finance confirms it.");
+    const special = contract.classification === "N";
+    if (special && !canConfirmNonStandardLevelChange(actor.identity, request.approvedBy)) throw new ApiError(403, "forbidden", "Finance or the approving Super Administrator must confirm this change.");
+    if (special && contract.cancellation?.status === "requested") throw conflict("cancellation_pending", "Resolve the pending cancellation before changing the card level.");
     const sameApprover = request.approvedBy === actor.userId;
     if (sameApprover && !activeRoles(actor.identity).includes("super_admin")) {
       throw conflict("second_approver_required", "A different Finance user must confirm this card level change. Only the Super Administrator may do both steps.");
@@ -235,7 +282,8 @@ export async function confirmTierChange(actor: Actor, id: string): Promise<Contr
     const { creditCentavos, excessCentavos } = creditTransferSplit(paidCentavos, request.priceCentavos);
     const closed = await listAll<{ month: string }>("closedMonths", "month");
     const date = firstOpenDate(closed, today());
-    const direction = tierChangeDirection(
+    if (special && !request.approvalReference) throw conflict("approval_missing", "Signed approval is required before confirmation.");
+    const direction = special ? nonStandardTierDirection(request.previousProductCode, request.productCode) : tierChangeDirection(
       { code: request.previousProductCode, priceCentavos: contract.priceCentavos },
       { code: request.productCode, priceCentavos: request.priceCentavos },
     );
@@ -258,6 +306,14 @@ export async function confirmTierChange(actor: Actor, id: string): Promise<Contr
       schemeStatus: "configured",
       paymentCode: request.paymentCode,
       classification: contract.classification,
+      ...(special ? { nonStandard: {
+        justification: request.reason,
+        standardPriceCentavos: request.standardPriceCentavos ?? request.priceCentavos,
+        standardInstallments: request.standardInstallments ?? 0,
+        approvedBy: request.approvedBy, approvedAt: request.approvedAt,
+        approvalReference: request.approvalReference!, selfApproved: request.proposedBy === request.approvedBy,
+        confirmedBy: actor.userId, confirmedAt: nowIso(),
+      } } : {}),
       validityYears: request.validityYears,
       benefits: request.benefits,
       schedule: request.schedule,
@@ -410,7 +466,8 @@ export async function confirmTierChange(actor: Actor, id: string): Promise<Contr
       financeReviewRequired: excessCentavos > 0,
       financeReviewNote: excessCentavos > 0 ? `${excessCentavos} centavos above the ${request.productCode} price is on the old contract for Finance refund review.` : null,
     };
-    contract.history.push({ at: nowIso(), actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.SALE_TIER_CHANGE_CONFIRMED, note: replacementLabel });
+    const confirmationNote = special && sameApprover ? `${replacementLabel}. Same Super Administrator approved and confirmed.` : replacementLabel;
+    contract.history.push({ at: nowIso(), actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.SALE_TIER_CHANGE_CONFIRMED, note: confirmationNote });
     const oldColumns = contractColumns(contract);
     variables["oldData"] = { ...oldColumns.columns, details: oldColumns.details, collectionVersion: version + 1 };
     fields.push("oldContract: contract_updateMany(where: { id: { eq: $oldContractId }, collectionVersion: { eq: $oldVersion } }, data: $oldData)");
@@ -431,7 +488,7 @@ export async function confirmTierChange(actor: Actor, id: string): Promise<Contr
       Object.assign(variables, { newAdjDate: date, newAdjAmount: centavosToInt64(request.priceCentavos), newAdjReason: "Approved collection reached 25%", newAdjActor: actor.userId });
     }
 
-    audits.push({ action: BUSINESS_AUDIT_ACTIONS.SALE_TIER_CHANGE_CONFIRMED, entityType: "contract", entityId: contract.id, details: { module: "contracts", previousValue: request.previousProductCode, newValue: request.productCode, reason: request.reason, relatedRecordIds: [newContractId, oldSale.id, newSaleId], displayReference: oldNumber } });
+    audits.push({ action: BUSINESS_AUDIT_ACTIONS.SALE_TIER_CHANGE_CONFIRMED, entityType: "contract", entityId: contract.id, details: { module: "contracts", previousValue: request.previousProductCode, newValue: request.productCode, reason: special && sameApprover ? `${request.reason} Same Super Administrator approved and confirmed.` : request.reason, relatedRecordIds: [newContractId, oldSale.id, newSaleId], displayReference: oldNumber } });
     audits.push({ action: BUSINESS_AUDIT_ACTIONS.VIP_NUMBER_REPLACED, entityType: "contract", entityId: contract.id, details: { module: "contracts", previousValue: oldNumber, newValue: issuedVipNumber ?? "pending issuance", reason: replacementLabel, relatedRecordIds: [newContractId] } });
 
     const guards = [

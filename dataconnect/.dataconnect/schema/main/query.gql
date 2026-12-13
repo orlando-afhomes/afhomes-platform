@@ -223,44 +223,6 @@ extend type Query {
     first: Customer_FirstRow
   ): Customer @fdc_generated(from: "Customer", purpose: QUERY_SINGLE)
   """
-  ✨ Look up a single `CustomerImportJob` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
-  """
-  customerImportJob(
-    """
-    The unique ID of the object.
-    """
-    id: UUID
-
-    """
-    The key used to identify the object.
-    """
-    key: CustomerImportJob_Key
-
-    """
-    Fetch the first row based on the filters and ordering.
-    """
-    first: CustomerImportJob_FirstRow
-  ): CustomerImportJob @fdc_generated(from: "CustomerImportJob", purpose: QUERY_SINGLE)
-  """
-  ✨ Look up a single `CustomerImportRow` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
-  """
-  customerImportRow(
-    """
-    The unique ID of the object.
-    """
-    id: UUID
-
-    """
-    The key used to identify the object.
-    """
-    key: CustomerImportRow_Key
-
-    """
-    Fetch the first row based on the filters and ordering.
-    """
-    first: CustomerImportRow_FirstRow
-  ): CustomerImportRow @fdc_generated(from: "CustomerImportRow", purpose: QUERY_SINGLE)
-  """
   ✨ Look up a single `Department` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
   """
   department(
@@ -318,6 +280,44 @@ extend type Query {
     first: Experience_FirstRow
   ): Experience @fdc_generated(from: "Experience", purpose: QUERY_SINGLE)
   """
+  ✨ Look up a single `HistoryBatch` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  historyBatch(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: HistoryBatch_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: HistoryBatch_FirstRow
+  ): HistoryBatch @fdc_generated(from: "HistoryBatch", purpose: QUERY_SINGLE)
+  """
+  ✨ Look up a single `HistoryBatchRow` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  historyBatchRow(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: HistoryBatchRow_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: HistoryBatchRow_FirstRow
+  ): HistoryBatchRow @fdc_generated(from: "HistoryBatchRow", purpose: QUERY_SINGLE)
+  """
   ✨ Look up a single `IdempotencyRecord` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
   """
   idempotencyRecord(
@@ -369,25 +369,6 @@ extend type Query {
     """
     first: IgpBuyerMembership_FirstRow
   ): IgpBuyerMembership @fdc_generated(from: "IgpBuyerMembership", purpose: QUERY_SINGLE)
-  """
-  ✨ Look up a single `IgpHistoryBatch` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
-  """
-  igpHistoryBatch(
-    """
-    The unique ID of the object.
-    """
-    id: UUID
-
-    """
-    The key used to identify the object.
-    """
-    key: IgpHistoryBatch_Key
-
-    """
-    Fetch the first row based on the filters and ordering.
-    """
-    first: IgpHistoryBatch_FirstRow
-  ): IgpHistoryBatch @fdc_generated(from: "IgpHistoryBatch", purpose: QUERY_SINGLE)
   """
   ✨ Look up a single `IgpProject` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
   """
@@ -744,25 +725,6 @@ extend type Query {
     """
     first: PurgeSettings_FirstRow
   ): PurgeSettings @fdc_generated(from: "PurgeSettings", purpose: QUERY_SINGLE)
-  """
-  ✨ Look up a single `ReceiptImportBatch` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
-  """
-  receiptImportBatch(
-    """
-    The unique ID of the object.
-    """
-    id: UUID
-
-    """
-    The key used to identify the object.
-    """
-    key: ReceiptImportBatch_Key
-
-    """
-    Fetch the first row based on the filters and ordering.
-    """
-    first: ReceiptImportBatch_FirstRow
-  ): ReceiptImportBatch @fdc_generated(from: "ReceiptImportBatch", purpose: QUERY_SINGLE)
   """
   ✨ Look up a single `ReconciliationEntry` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
   """
@@ -1499,74 +1461,6 @@ extend type Query {
     having: Customer_Having
   ): [Customer!]! @fdc_generated(from: "Customer", purpose: QUERY_MULTIPLE)
   """
-  ✨ List `CustomerImportJob` objects in the table and return selected fields, optionally filtered by `where` conditions
-  """
-  customerImportJobs(
-    """
-    Filter condition to narrow down the query results.
-    """
-    where: CustomerImportJob_Filter
-
-    """
-    Order the query results by specific fields.
-    """
-    orderBy: [CustomerImportJob_Order!]
-
-    """
-    Number of rows to skip before starting to return the results.
-    """
-    offset: Int
-
-    """
-    Maximum number of rows to return (defaults to 100 rows).
-    """
-    limit: Int = 100
-
-    """
-    Set to true to return distinct results.
-    """
-    distinct: Boolean = false
-
-    """
-    Filter condition to apply to the groups of aggregate queries.
-    """
-    having: CustomerImportJob_Having
-  ): [CustomerImportJob!]! @fdc_generated(from: "CustomerImportJob", purpose: QUERY_MULTIPLE)
-  """
-  ✨ List `CustomerImportRow` objects in the table and return selected fields, optionally filtered by `where` conditions
-  """
-  customerImportRows(
-    """
-    Filter condition to narrow down the query results.
-    """
-    where: CustomerImportRow_Filter
-
-    """
-    Order the query results by specific fields.
-    """
-    orderBy: [CustomerImportRow_Order!]
-
-    """
-    Number of rows to skip before starting to return the results.
-    """
-    offset: Int
-
-    """
-    Maximum number of rows to return (defaults to 100 rows).
-    """
-    limit: Int = 100
-
-    """
-    Set to true to return distinct results.
-    """
-    distinct: Boolean = false
-
-    """
-    Filter condition to apply to the groups of aggregate queries.
-    """
-    having: CustomerImportRow_Having
-  ): [CustomerImportRow!]! @fdc_generated(from: "CustomerImportRow", purpose: QUERY_MULTIPLE)
-  """
   ✨ List `Department` objects in the table and return selected fields, optionally filtered by `where` conditions
   """
   departments(
@@ -1669,6 +1563,74 @@ extend type Query {
     having: Experience_Having
   ): [Experience!]! @fdc_generated(from: "Experience", purpose: QUERY_MULTIPLE)
   """
+  ✨ List `HistoryBatch` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  historyBatches(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: HistoryBatch_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [HistoryBatch_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: HistoryBatch_Having
+  ): [HistoryBatch!]! @fdc_generated(from: "HistoryBatch", purpose: QUERY_MULTIPLE)
+  """
+  ✨ List `HistoryBatchRow` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  historyBatchRows(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: HistoryBatchRow_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [HistoryBatchRow_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: HistoryBatchRow_Having
+  ): [HistoryBatchRow!]! @fdc_generated(from: "HistoryBatchRow", purpose: QUERY_MULTIPLE)
+  """
   ✨ List `IdempotencyRecord` objects in the table and return selected fields, optionally filtered by `where` conditions
   """
   idempotencyRecords(
@@ -1770,40 +1732,6 @@ extend type Query {
     """
     having: IgpBuyerMembership_Having
   ): [IgpBuyerMembership!]! @fdc_generated(from: "IgpBuyerMembership", purpose: QUERY_MULTIPLE)
-  """
-  ✨ List `IgpHistoryBatch` objects in the table and return selected fields, optionally filtered by `where` conditions
-  """
-  igpHistoryBatches(
-    """
-    Filter condition to narrow down the query results.
-    """
-    where: IgpHistoryBatch_Filter
-
-    """
-    Order the query results by specific fields.
-    """
-    orderBy: [IgpHistoryBatch_Order!]
-
-    """
-    Number of rows to skip before starting to return the results.
-    """
-    offset: Int
-
-    """
-    Maximum number of rows to return (defaults to 100 rows).
-    """
-    limit: Int = 100
-
-    """
-    Set to true to return distinct results.
-    """
-    distinct: Boolean = false
-
-    """
-    Filter condition to apply to the groups of aggregate queries.
-    """
-    having: IgpHistoryBatch_Having
-  ): [IgpHistoryBatch!]! @fdc_generated(from: "IgpHistoryBatch", purpose: QUERY_MULTIPLE)
   """
   ✨ List `IgpProject` objects in the table and return selected fields, optionally filtered by `where` conditions
   """
@@ -2450,40 +2378,6 @@ extend type Query {
     """
     having: PurgeSettings_Having
   ): [PurgeSettings!]! @fdc_generated(from: "PurgeSettings", purpose: QUERY_MULTIPLE)
-  """
-  ✨ List `ReceiptImportBatch` objects in the table and return selected fields, optionally filtered by `where` conditions
-  """
-  receiptImportBatches(
-    """
-    Filter condition to narrow down the query results.
-    """
-    where: ReceiptImportBatch_Filter
-
-    """
-    Order the query results by specific fields.
-    """
-    orderBy: [ReceiptImportBatch_Order!]
-
-    """
-    Number of rows to skip before starting to return the results.
-    """
-    offset: Int
-
-    """
-    Maximum number of rows to return (defaults to 100 rows).
-    """
-    limit: Int = 100
-
-    """
-    Set to true to return distinct results.
-    """
-    distinct: Boolean = false
-
-    """
-    Filter condition to apply to the groups of aggregate queries.
-    """
-    having: ReceiptImportBatch_Having
-  ): [ReceiptImportBatch!]! @fdc_generated(from: "ReceiptImportBatch", purpose: QUERY_MULTIPLE)
   """
   ✨ List `ReconciliationEntry` objects in the table and return selected fields, optionally filtered by `where` conditions
   """

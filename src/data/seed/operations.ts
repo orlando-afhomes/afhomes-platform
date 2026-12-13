@@ -6,7 +6,6 @@ import type { Contract } from "@/modules/contracts/types";
 import type { Customer } from "@/modules/customers/types";
 import { closedMonthSnapshot, type ClosedMonth } from "@/modules/finance/month-close";
 import type { Payment, UnmatchedReceipt } from "@/modules/finance/types";
-import type { ReceiptImportBatch } from "@/modules/imports/receipt-import";
 import type { IgpSale } from "@/modules/igp/types";
 import type { Membership } from "@/modules/membership/types";
 import type { OrgMember } from "@/modules/organization/types";
@@ -67,7 +66,7 @@ export function buildClosedMonths(clock: SeedClock, data: Parameters<typeof clos
 }
 
 /**
- * Company-workbook checks for the sign-off month (all five measures, so the
+ * Company-workbook checks for the sign-off month (all four measures, so the
  * parallel-run switch is signed off) and a partial check of the latest month.
  */
 export function buildReconciliation(clock: SeedClock, source: Parameters<typeof computeSourceTotals>[0], signOffMonth: string, latestMonth: string, leaderCount: number) {
@@ -96,13 +95,13 @@ export function buildReconciliation(clock: SeedClock, source: Parameters<typeof 
   }
   const signOffs: MonthSwitchSignOff[] = [{
     id: "switch-1", month: signOffMonth, actorId: "dev-super-admin", recordedAt: clock.at(clock.addDays(signOffOn, 1), "15:00"),
-    checkedMeasures: 5, checkedLeaders: leaderCount,
+    checkedMeasures: 4, checkedLeaders: leaderCount,
   }];
   return { entries, signOffs };
 }
 
 // --------------------------------------------------------------------------
-// Receipt exceptions and historical imports
+// Receipt exceptions
 // --------------------------------------------------------------------------
 
 export function buildUnmatchedReceipts(clock: SeedClock, payments: readonly Payment[]): UnmatchedReceipt[] {
@@ -134,31 +133,6 @@ export function buildUnmatchedReceipts(clock: SeedClock, payments: readonly Paym
     });
   }
   return receipts;
-}
-
-/** Historical receipts from the company workbook (doc 13), before the platform's own records. */
-export function buildReceiptImportBatches(clock: SeedClock): ReceiptImportBatch[] {
-  const rows: ReadonlyArray<[number, number, number, ReceiptImportBatch["receipts"][number]["method"], ReceiptImportBatch["receipts"][number]["purpose"], string, string]> = [
-    [9, 3, 10_000, "Cash", "reservation", "Leonora Bautista Sison", "26-HIST-0141"],
-    [9, 3, 57_500, "Bank Transfer", "installment", "Celestino Arroyo", "26-HIST-0118"],
-    [9, 12, 15_500, "GCash", "installment", "Marivic Dela Cruz", "26-HIST-0122"],
-    [9, 20, 95_000, "Cheque", "installment", "Wenceslao Bayani", "26-HIST-0109"],
-    [8, 6, 182_000, "Bank Transfer", "full", "Rosario Tumulak", "26-HIST-0150"],
-    [8, 15, 10_000, "Cash", "reservation", "Herminio Pacheco", "26-HIST-0153"],
-  ];
-  const signedOff = clock.ago(140);
-  const batch: ReceiptImportBatch = {
-    id: "rimp-1", fileName: "sales-collections-history.xlsx", createdAt: clock.at(clock.ago(142), "14:05"), createdBy: "dev-admin", status: "signed_off",
-    totalRows: rows.length + 1,
-    receipts: rows.map(([months, day, amount, method, purpose, customer, sale], index) => {
-      const paidDate = clock.inMonth(months, day);
-      return { id: `imported-${index + 1}`, batchId: "rimp-1", rowNumber: index + 2, referenceNo: `OR-${paidDate.replaceAll("-", "")}-H${String(index + 1).padStart(3, "0")}`,
-        paidDate, amountCentavos: peso(amount), method, purpose, customerLabel: customer, saleReference: sale, remarks: null };
-    }),
-    skipped: [{ rowNumber: rows.length + 2, reason: "The receipt reference is already used by another payment." }],
-    decidedBy: "dev-super-admin", decidedAt: clock.at(signedOff, "10:30"), decisionReason: null, selfSignedOff: false,
-  };
-  return [batch];
 }
 
 // --------------------------------------------------------------------------

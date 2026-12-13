@@ -384,9 +384,11 @@ Preserve historical business events. Examples: old contracts preserve old agreed
 
 Policy changes: when reporting policies change, do not silently rewrite underlying historical financial facts.
 
-History import (owner ruling R11 item 5, 2026-11-12; Rollout Guide v1.4 §6 and §8): every seller and every unfinished sale is imported with its full receipt history, each sale and receipt on its own date. Finished sales are not imported; they stay in the Excel archives, so platform reports for periods before go-live include only the imported records. A side-by-side parallel run follows: the workbook process keeps paying, the platform's results are compared each month, and the switch happens when a month closes with no unexplained differences.
+**Superseded on 2026-12-13:** Retire spreadsheet imports and the Monthly Check's imported-receipts measure. Keep report exports. Historical records will be entered in the app through a separately authorized staff workflow; the amount of receipt detail is not yet decided.
 
-Imported receipts are marked **Approved (imported)** and count in reports as approved receipts once an Administrator has signed off their import batch (owner follow-up ruling, 2026-11-12; doc 07 §20). Reports keep the import marking visible so imported and live-approved receipts can be told apart.
+Former history import rule (owner ruling R11 item 5, 2026-11-12; Rollout Guide v1.4 §6 and §8; retained for reference): every seller and every unfinished sale is imported with its full receipt history, each sale and receipt on its own date. Finished sales are not imported; they stay in the Excel archives, so platform reports for periods before go-live include only the imported records. A side-by-side parallel run follows: the workbook process keeps paying, the platform's results are compared each month, and the switch happens when a month closes with no unexplained differences.
+
+Former rule (superseded on 2026-12-13): imported receipts were marked **Approved (imported)** and counted in reports as approved receipts once an Administrator had signed off their import batch (owner follow-up ruling, 2026-11-12; doc 07 §20). Live reports keep the import marking visible on any historical record so imported and live-approved receipts can still be told apart.
 
 Restatements and corrections: if an authorized correction affects a historical report, preserve enough information to explain original value, corrected value, effective business event, adjustment date, reason, authorized actor. Do not invent unsupported historical transactions.
 
@@ -647,7 +649,7 @@ These rulings are authoritative and take precedence over earlier text in this do
 5. **No public lookup (R11 item 1).** There is no public VIP card check; Public Customer Lookup (U08) is removed from scope and only staff check cards. Sections 21 and 31.
 6. **IGP in scope (R11 item 2).** IGP is built together with VIP; its rules are in `docs/business-rules/14-igp.md`. Section 1.
 7. **Redemption (R11 item 3; 2026-11-17 status, later retired).** Live Redemption stays disabled until the owner authorizes it; the staff prototype was retired on 2026-11-26 (doc 10 amendment). Sections 1 and 20.
-8. **History import (R11 item 5).** Every seller and every unfinished sale is imported with its full receipt history; a side-by-side parallel run follows; the switch happens when a month closes with no unexplained differences (Rollout Guide v1.4 §6 and §8). Finished sales stay in the Excel archives (U12). Section 26.
+8. **History import (R11 item 5).** Every seller and every unfinished sale is imported with its full receipt history; a side-by-side parallel run follows; the switch happens when a month closes with no unexplained differences (Rollout Guide v1.4 §6 and §8). Finished sales stay in the Excel archives (U12). Section 26. **Superseded on 2026-12-13: spreadsheet history import is retired.**
 9. **CMS deferred (R11 item 6, U09).** Section 1.
 10. ~~**Open, not decided here:** whether contract finalization is still required before the 25% count.~~ **Settled:** it is not required (doc 07 follow-up item 1; doc 13 §4).
 
@@ -665,7 +667,7 @@ Wording aligned with the rewritten docs 06, 08, 09, 10 and 14. No new rule is in
 
 These rulings take precedence over earlier text in this document where they differ.
 
-1. **Imported receipts.** History receipts come in marked "Approved (imported)". An Administrator signs off each import batch once (section 26; doc 07 §20).
+1. **Imported receipts.** History receipts come in marked "Approved (imported)". An Administrator signs off each import batch once (section 26; doc 07 §20). **Superseded on 2026-12-13: spreadsheet import and batch sign-off are retired.**
 2. **Finance view only (follow-up item 25).** Finance views all reports, including sales reports, view only (section 7).
 3. **Closed Deal needs the approved sale record (follow-up item 3).** A sale counts at 25% once the Administrator approves the sale record; contract finalization is tracked separately (sections 3, 8 and 9).
 4. **Referred by me (follow-up of 2026-11-12, owner answer A8).** Sales where a member is the referrer but not the closing seller appear in a separate "Referred by me" list. They are not part of that member's My Sales totals and carry no contract links. A sale appears once per person.

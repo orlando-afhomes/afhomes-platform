@@ -107,7 +107,7 @@ Recorded in the "Owner rulings amendment (2026-11-12, follow-ups)" section of ea
 5. Sellers may upload a payment slip photo for their own customer, as proof only (docs 07, 01, 04, matrix).
 6. Sellers do not prepare contracts; the Clerk prepares and the Admin approves (docs 05, 04, 01, matrix).
 7. Non-Standard: the Admin approves and Finance confirms; only the Super Administrator may do both (doc 05 §10.2, matrix).
-8. Imported history receipts are "Approved (imported)"; an Admin signs off each import batch once (docs 07, 11, 12).
+8. Imported history receipts are "Approved (imported)"; an Admin signs off each import batch once (docs 07, 11, 12). **Superseded on 2026-12-13: spreadsheet import and batch sign-off are retired.**
 9. A Gold supplementary holder's qualifying spend counts toward the yearly minimum (doc 09).
 10. A tranche due during a Financial Hold is released when the hold ends, if it still qualifies and the card is valid (doc 09).
 11. No redemption before the card is claimed (docs 09, 10).
@@ -397,7 +397,7 @@ U01 to U13 descriptions are in the atlas `COVERAGE.md` section "Incomplete and u
 ### IGP receipt verification and commission release are not built (2026-12-06)
 
 - **Gap recorded** from the implementation review (finding IR-A151994567F7AA9E) and QA cases P19-10, P19-11, P19-12 and P19-17: no server code verifies IGP receipts or creates IGP commissions.
-- **What exists:** IGP sales with Series Numbers, JA&D accreditation, history import, and status changes that now apply only while the sale is unchanged (approve, default, cancel, correction, document signing, reissue).
+- **What exists:** IGP sales with Series Numbers, JA&D accreditation, status changes that now apply only while the sale is unchanged (approve, default, cancel, correction, document signing, reissue), and permanent Series Number reservations. Spreadsheet history import is retired (2026-12-13).
 - **Open:** building the receipt and commission pipeline needs separate owner authorization (doc 14 section 8; doc 08). Two actions on a sale in the same status can still overwrite each other's details until a version column is approved.
 
 ### Sellers are not staff (2026-12-06)
@@ -460,6 +460,16 @@ U01 to U13 descriptions are in the atlas `COVERAGE.md` section "Incomplete and u
 - **Implementation interpretation:** credited money is treated as satisfying the replacement level's initial payment, so the new number is issued at confirmation when the rates and payment code are ready. Owner confirmed 2026-12-09. A fully paid Bronze→Silver replacement is not fully settled by the credit, so its membership waits for full payment; the owner confirmed this too.
 - **Decided 2026-12-09:** BA/PA already paid on a removed old Closed Deal are offset from the leader's future allowances; a paid Personal Bonus stays manual (OCT W8); Non-Standard level changes are allowed through a special approval; a same-level price reduction counts as a "lower purchasing amount" and triggers the clawback; there is no fee or time limit on a change.
 - **Recorded in:** doc 05 §13 item 7, doc 06 §9.3, doc 07 §7.5/§14 and the 2026-12-09 amendment, doc 08 §14.1 and the 2026-12-09 amendment, doc 09 §18 and the 2026-12-09 amendment. Phase 3 of `docs/tasks/todo.md` builds it.
+
+### Non-Standard card level changes (2026-12-13)
+
+The owner authorized both paths under doc 06 §9.3: amend the same contract and sale before issuance, or link a new contract, sale and VIP Number after issuance. Keep N, the signed price, 1–12 installments, and written reason. A Seller or Clerk with access can request it. The Super Administrator records separate approval evidence; Finance confirms unless the same Super Administrator does both. Return and correction restart both review steps; keep the audit history. Card level determines direction, while the signed price controls credit and commission amounts. Excess goes to Finance review even on an upgrade. The special approval chain, pre-issuance path and direction rule are owner extensions; Legal confirmation of reservation-fee credit wording and signed clawback recovery authority remains separate.
+
+**Paid BA/PA offset deferred (2026-12-13):** the app records allowance reviews but not actual payouts. The offset depends on recording paid BA/PA history with proof of payment in the future staff history-entry workflow. Old commissions and other payouts stay out. Paid Personal Bonus stays manual.
+
+### Spreadsheet import retirement (2026-12-13)
+
+The owner chose to retire customer, historical receipt and IGP history imports (Excel, CSV and server routes), keep exports, and remove the Monthly Check's imported-receipts measure. This supersedes the spreadsheet history process in R11 item 5, not unrelated R11 decisions. A separately authorized in-app staff workflow will enter legacy records with one approval per batch. Receipt detail is still undecided. The four import tables are removed in the same local change after preview of the cleanup (including any import-created customers). The former Settings → Historical import tab, its `history-import` permissions and its unread entries are removed; historical audit records stay readable. Every IGP Series Number already issued stays reserved by an `IssuedNumberReservation` row before any batch table is dropped. Production deletion and migration require a separate owner command.
 
 ### Role access by action (2026-12-09)
 

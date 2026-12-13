@@ -69,7 +69,6 @@ describe.skipIf(!up)("permanent data cleanup (emulators)", () => {
     const commissionId = newId();
     const clawbackId = newId();
     const payoutListId = newId();
-    const importJobId = newId();
     const relatedAuditId = newId();
     const recipient = (await db.dbRead<{ members: Array<{ id: string }> }>(`query { members(limit: 1) { id } }`)).members[0];
     const displayName = `Full Purge ${suffix}`;
@@ -99,9 +98,6 @@ describe.skipIf(!up)("permanent data cleanup (emulators)", () => {
     await db.dbWrite(`mutation($d: CommissionPayoutList_Data!) { commissionPayoutList_insert(data: $d) }`, {
       d: { id: payoutListId, month: "2026-12", entries: [{ commissionId, saleId, recipientMemberId: recipient.id, amountCentavos: 10000 }], approvedCommissionIds: [commissionId], offsets: [{ recipientMemberId: recipient.id, clawbackId, amountCentavos: 10000 }], preparedAt: now },
     });
-    await db.dbWrite(`mutation($d: CustomerImportJob_Data!) { customerImportJob_insert(data: $d) }`, {
-      d: { id: importJobId, fileName: "purge.csv", totalRows: 1, createdCount: 1, needsReviewCount: 0, invalidCount: 0, createdCustomerIds: [customerId] },
-    });
     await db.dbWrite(`mutation($d: AuditEvent_Data!) { auditEvent_insert(data: $d) }`, {
       d: { id: relatedAuditId, action: "TEST_RELATED_PURGE", entityType: "test", entityId: "other", module: "audit", details: { relatedRecordIds: [contractId] } },
     });
@@ -124,8 +120,6 @@ describe.skipIf(!up)("permanent data cleanup (emulators)", () => {
     expect(points.stayPointsLedgerEntries).toHaveLength(0);
     const list = (await db.dbRead<{ commissionPayoutList: { entries: unknown[]; approvedCommissionIds: string[]; offsets: unknown[] } | null }>(`query($id: UUID!) { commissionPayoutList(id: $id) { entries approvedCommissionIds offsets } }`, { id: payoutListId })).commissionPayoutList;
     expect(list).toMatchObject({ entries: [], approvedCommissionIds: [], offsets: [] });
-    const job = (await db.dbRead<{ customerImportJob: { createdCustomerIds: string[] } | null }>(`query($id: UUID!) { customerImportJob(id: $id) { createdCustomerIds } }`, { id: importJobId })).customerImportJob;
-    expect(job?.createdCustomerIds).toEqual([]);
     const audit = await db.dbRead<{ auditEvent: { id: string } | null }>(`query($id: UUID!) { auditEvent(id: $id) { id } }`, { id: relatedAuditId });
     expect(audit.auditEvent).toBeNull();
   }, 60_000);

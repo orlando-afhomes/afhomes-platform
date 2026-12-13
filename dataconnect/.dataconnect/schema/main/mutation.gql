@@ -108,24 +108,6 @@ extend type Mutation {
     data: Customer_Data!
   ): Customer_KeyOutput! @fdc_generated(from: "Customer", purpose: INSERT_SINGLE)
   """
-  ✨ Insert a single `CustomerImportJob` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
-  """
-  customerImportJob_insert(
-    """
-    Data object to insert into the table.
-    """
-    data: CustomerImportJob_Data!
-  ): CustomerImportJob_KeyOutput! @fdc_generated(from: "CustomerImportJob", purpose: INSERT_SINGLE)
-  """
-  ✨ Insert a single `CustomerImportRow` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
-  """
-  customerImportRow_insert(
-    """
-    Data object to insert into the table.
-    """
-    data: CustomerImportRow_Data!
-  ): CustomerImportRow_KeyOutput! @fdc_generated(from: "CustomerImportRow", purpose: INSERT_SINGLE)
-  """
   ✨ Insert a single `Department` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
   department_insert(
@@ -153,6 +135,24 @@ extend type Mutation {
     data: Experience_Data!
   ): Experience_KeyOutput! @fdc_generated(from: "Experience", purpose: INSERT_SINGLE)
   """
+  ✨ Insert a single `HistoryBatch` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  historyBatch_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: HistoryBatch_Data!
+  ): HistoryBatch_KeyOutput! @fdc_generated(from: "HistoryBatch", purpose: INSERT_SINGLE)
+  """
+  ✨ Insert a single `HistoryBatchRow` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  historyBatchRow_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: HistoryBatchRow_Data!
+  ): HistoryBatchRow_KeyOutput! @fdc_generated(from: "HistoryBatchRow", purpose: INSERT_SINGLE)
+  """
   ✨ Insert a single `IdempotencyRecord` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
   idempotencyRecord_insert(
@@ -179,15 +179,6 @@ extend type Mutation {
     """
     data: IgpBuyerMembership_Data!
   ): IgpBuyerMembership_KeyOutput! @fdc_generated(from: "IgpBuyerMembership", purpose: INSERT_SINGLE)
-  """
-  ✨ Insert a single `IgpHistoryBatch` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
-  """
-  igpHistoryBatch_insert(
-    """
-    Data object to insert into the table.
-    """
-    data: IgpHistoryBatch_Data!
-  ): IgpHistoryBatch_KeyOutput! @fdc_generated(from: "IgpHistoryBatch", purpose: INSERT_SINGLE)
   """
   ✨ Insert a single `IgpProject` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
@@ -359,15 +350,6 @@ extend type Mutation {
     """
     data: PurgeSettings_Data!
   ): PurgeSettings_KeyOutput! @fdc_generated(from: "PurgeSettings", purpose: INSERT_SINGLE)
-  """
-  ✨ Insert a single `ReceiptImportBatch` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
-  """
-  receiptImportBatch_insert(
-    """
-    Data object to insert into the table.
-    """
-    data: ReceiptImportBatch_Data!
-  ): ReceiptImportBatch_KeyOutput! @fdc_generated(from: "ReceiptImportBatch", purpose: INSERT_SINGLE)
   """
   ✨ Insert a single `ReconciliationEntry` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
@@ -639,24 +621,6 @@ extend type Mutation {
     data: [Customer_Data!]!
   ): [Customer_KeyOutput!]! @fdc_generated(from: "Customer", purpose: INSERT_MULTIPLE)
   """
-  ✨ Insert `CustomerImportJob` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
-  """
-  customerImportJob_insertMany(
-    """
-    List of data objects to insert into the table.
-    """
-    data: [CustomerImportJob_Data!]!
-  ): [CustomerImportJob_KeyOutput!]! @fdc_generated(from: "CustomerImportJob", purpose: INSERT_MULTIPLE)
-  """
-  ✨ Insert `CustomerImportRow` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
-  """
-  customerImportRow_insertMany(
-    """
-    List of data objects to insert into the table.
-    """
-    data: [CustomerImportRow_Data!]!
-  ): [CustomerImportRow_KeyOutput!]! @fdc_generated(from: "CustomerImportRow", purpose: INSERT_MULTIPLE)
-  """
   ✨ Insert `Department` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
   department_insertMany(
@@ -684,6 +648,24 @@ extend type Mutation {
     data: [Experience_Data!]!
   ): [Experience_KeyOutput!]! @fdc_generated(from: "Experience", purpose: INSERT_MULTIPLE)
   """
+  ✨ Insert `HistoryBatch` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  historyBatch_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [HistoryBatch_Data!]!
+  ): [HistoryBatch_KeyOutput!]! @fdc_generated(from: "HistoryBatch", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `HistoryBatchRow` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  historyBatchRow_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [HistoryBatchRow_Data!]!
+  ): [HistoryBatchRow_KeyOutput!]! @fdc_generated(from: "HistoryBatchRow", purpose: INSERT_MULTIPLE)
+  """
   ✨ Insert `IdempotencyRecord` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
   idempotencyRecord_insertMany(
@@ -710,15 +692,6 @@ extend type Mutation {
     """
     data: [IgpBuyerMembership_Data!]!
   ): [IgpBuyerMembership_KeyOutput!]! @fdc_generated(from: "IgpBuyerMembership", purpose: INSERT_MULTIPLE)
-  """
-  ✨ Insert `IgpHistoryBatch` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
-  """
-  igpHistoryBatch_insertMany(
-    """
-    List of data objects to insert into the table.
-    """
-    data: [IgpHistoryBatch_Data!]!
-  ): [IgpHistoryBatch_KeyOutput!]! @fdc_generated(from: "IgpHistoryBatch", purpose: INSERT_MULTIPLE)
   """
   ✨ Insert `IgpProject` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
@@ -890,15 +863,6 @@ extend type Mutation {
     """
     data: [PurgeSettings_Data!]!
   ): [PurgeSettings_KeyOutput!]! @fdc_generated(from: "PurgeSettings", purpose: INSERT_MULTIPLE)
-  """
-  ✨ Insert `ReceiptImportBatch` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
-  """
-  receiptImportBatch_insertMany(
-    """
-    List of data objects to insert into the table.
-    """
-    data: [ReceiptImportBatch_Data!]!
-  ): [ReceiptImportBatch_KeyOutput!]! @fdc_generated(from: "ReceiptImportBatch", purpose: INSERT_MULTIPLE)
   """
   ✨ Insert `ReconciliationEntry` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
@@ -1170,24 +1134,6 @@ extend type Mutation {
     data: Customer_Data!
   ): Customer_KeyOutput! @fdc_generated(from: "Customer", purpose: UPSERT_SINGLE)
   """
-  ✨ Insert or update a single `CustomerImportJob` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `CustomerImportJob`.
-  """
-  customerImportJob_upsert(
-    """
-    Data object to insert or update if it already exists.
-    """
-    data: CustomerImportJob_Data!
-  ): CustomerImportJob_KeyOutput! @fdc_generated(from: "CustomerImportJob", purpose: UPSERT_SINGLE)
-  """
-  ✨ Insert or update a single `CustomerImportRow` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `CustomerImportRow`.
-  """
-  customerImportRow_upsert(
-    """
-    Data object to insert or update if it already exists.
-    """
-    data: CustomerImportRow_Data!
-  ): CustomerImportRow_KeyOutput! @fdc_generated(from: "CustomerImportRow", purpose: UPSERT_SINGLE)
-  """
   ✨ Insert or update a single `Department` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `Department`.
   """
   department_upsert(
@@ -1215,6 +1161,24 @@ extend type Mutation {
     data: Experience_Data!
   ): Experience_KeyOutput! @fdc_generated(from: "Experience", purpose: UPSERT_SINGLE)
   """
+  ✨ Insert or update a single `HistoryBatch` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `HistoryBatch`.
+  """
+  historyBatch_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: HistoryBatch_Data!
+  ): HistoryBatch_KeyOutput! @fdc_generated(from: "HistoryBatch", purpose: UPSERT_SINGLE)
+  """
+  ✨ Insert or update a single `HistoryBatchRow` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `HistoryBatchRow`.
+  """
+  historyBatchRow_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: HistoryBatchRow_Data!
+  ): HistoryBatchRow_KeyOutput! @fdc_generated(from: "HistoryBatchRow", purpose: UPSERT_SINGLE)
+  """
   ✨ Insert or update a single `IdempotencyRecord` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `IdempotencyRecord`.
   """
   idempotencyRecord_upsert(
@@ -1241,15 +1205,6 @@ extend type Mutation {
     """
     data: IgpBuyerMembership_Data!
   ): IgpBuyerMembership_KeyOutput! @fdc_generated(from: "IgpBuyerMembership", purpose: UPSERT_SINGLE)
-  """
-  ✨ Insert or update a single `IgpHistoryBatch` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `IgpHistoryBatch`.
-  """
-  igpHistoryBatch_upsert(
-    """
-    Data object to insert or update if it already exists.
-    """
-    data: IgpHistoryBatch_Data!
-  ): IgpHistoryBatch_KeyOutput! @fdc_generated(from: "IgpHistoryBatch", purpose: UPSERT_SINGLE)
   """
   ✨ Insert or update a single `IgpProject` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `IgpProject`.
   """
@@ -1421,15 +1376,6 @@ extend type Mutation {
     """
     data: PurgeSettings_Data!
   ): PurgeSettings_KeyOutput! @fdc_generated(from: "PurgeSettings", purpose: UPSERT_SINGLE)
-  """
-  ✨ Insert or update a single `ReceiptImportBatch` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `ReceiptImportBatch`.
-  """
-  receiptImportBatch_upsert(
-    """
-    Data object to insert or update if it already exists.
-    """
-    data: ReceiptImportBatch_Data!
-  ): ReceiptImportBatch_KeyOutput! @fdc_generated(from: "ReceiptImportBatch", purpose: UPSERT_SINGLE)
   """
   ✨ Insert or update a single `ReconciliationEntry` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `ReconciliationEntry`.
   """
@@ -1701,24 +1647,6 @@ extend type Mutation {
     data: [Customer_Data!]!
   ): [Customer_KeyOutput!]! @fdc_generated(from: "Customer", purpose: UPSERT_MULTIPLE)
   """
-  ✨ Insert or update `CustomerImportJob` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `CustomerImportJob`.
-  """
-  customerImportJob_upsertMany(
-    """
-    List of data objects to insert or update if it already exists.
-    """
-    data: [CustomerImportJob_Data!]!
-  ): [CustomerImportJob_KeyOutput!]! @fdc_generated(from: "CustomerImportJob", purpose: UPSERT_MULTIPLE)
-  """
-  ✨ Insert or update `CustomerImportRow` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `CustomerImportRow`.
-  """
-  customerImportRow_upsertMany(
-    """
-    List of data objects to insert or update if it already exists.
-    """
-    data: [CustomerImportRow_Data!]!
-  ): [CustomerImportRow_KeyOutput!]! @fdc_generated(from: "CustomerImportRow", purpose: UPSERT_MULTIPLE)
-  """
   ✨ Insert or update `Department` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `Department`.
   """
   department_upsertMany(
@@ -1746,6 +1674,24 @@ extend type Mutation {
     data: [Experience_Data!]!
   ): [Experience_KeyOutput!]! @fdc_generated(from: "Experience", purpose: UPSERT_MULTIPLE)
   """
+  ✨ Insert or update `HistoryBatch` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `HistoryBatch`.
+  """
+  historyBatch_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [HistoryBatch_Data!]!
+  ): [HistoryBatch_KeyOutput!]! @fdc_generated(from: "HistoryBatch", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `HistoryBatchRow` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `HistoryBatchRow`.
+  """
+  historyBatchRow_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [HistoryBatchRow_Data!]!
+  ): [HistoryBatchRow_KeyOutput!]! @fdc_generated(from: "HistoryBatchRow", purpose: UPSERT_MULTIPLE)
+  """
   ✨ Insert or update `IdempotencyRecord` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `IdempotencyRecord`.
   """
   idempotencyRecord_upsertMany(
@@ -1772,15 +1718,6 @@ extend type Mutation {
     """
     data: [IgpBuyerMembership_Data!]!
   ): [IgpBuyerMembership_KeyOutput!]! @fdc_generated(from: "IgpBuyerMembership", purpose: UPSERT_MULTIPLE)
-  """
-  ✨ Insert or update `IgpHistoryBatch` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `IgpHistoryBatch`.
-  """
-  igpHistoryBatch_upsertMany(
-    """
-    List of data objects to insert or update if it already exists.
-    """
-    data: [IgpHistoryBatch_Data!]!
-  ): [IgpHistoryBatch_KeyOutput!]! @fdc_generated(from: "IgpHistoryBatch", purpose: UPSERT_MULTIPLE)
   """
   ✨ Insert or update `IgpProject` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `IgpProject`.
   """
@@ -1952,15 +1889,6 @@ extend type Mutation {
     """
     data: [PurgeSettings_Data!]!
   ): [PurgeSettings_KeyOutput!]! @fdc_generated(from: "PurgeSettings", purpose: UPSERT_MULTIPLE)
-  """
-  ✨ Insert or update `ReceiptImportBatch` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `ReceiptImportBatch`.
-  """
-  receiptImportBatch_upsertMany(
-    """
-    List of data objects to insert or update if it already exists.
-    """
-    data: [ReceiptImportBatch_Data!]!
-  ): [ReceiptImportBatch_KeyOutput!]! @fdc_generated(from: "ReceiptImportBatch", purpose: UPSERT_MULTIPLE)
   """
   ✨ Insert or update `ReconciliationEntry` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `ReconciliationEntry`.
   """
@@ -2407,54 +2335,6 @@ extend type Mutation {
     data: Customer_Data!
   ): Customer_KeyOutput @fdc_generated(from: "Customer", purpose: UPDATE_SINGLE)
   """
-  ✨ Update a single `CustomerImportJob` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `CustomerImportJob` or `null` if not found.
-  """
-  customerImportJob_update(
-    """
-    The unique ID of the object.
-    """
-    id: UUID
-
-    """
-    The key used to identify the object.
-    """
-    key: CustomerImportJob_Key
-
-    """
-    Fetch the first row based on the filters and ordering.
-    """
-    first: CustomerImportJob_FirstRow
-
-    """
-    Data object containing fields to be updated.
-    """
-    data: CustomerImportJob_Data!
-  ): CustomerImportJob_KeyOutput @fdc_generated(from: "CustomerImportJob", purpose: UPDATE_SINGLE)
-  """
-  ✨ Update a single `CustomerImportRow` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `CustomerImportRow` or `null` if not found.
-  """
-  customerImportRow_update(
-    """
-    The unique ID of the object.
-    """
-    id: UUID
-
-    """
-    The key used to identify the object.
-    """
-    key: CustomerImportRow_Key
-
-    """
-    Fetch the first row based on the filters and ordering.
-    """
-    first: CustomerImportRow_FirstRow
-
-    """
-    Data object containing fields to be updated.
-    """
-    data: CustomerImportRow_Data!
-  ): CustomerImportRow_KeyOutput @fdc_generated(from: "CustomerImportRow", purpose: UPDATE_SINGLE)
-  """
   ✨ Update a single `Department` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `Department` or `null` if not found.
   """
   department_update(
@@ -2527,6 +2407,54 @@ extend type Mutation {
     data: Experience_Data!
   ): Experience_KeyOutput @fdc_generated(from: "Experience", purpose: UPDATE_SINGLE)
   """
+  ✨ Update a single `HistoryBatch` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `HistoryBatch` or `null` if not found.
+  """
+  historyBatch_update(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: HistoryBatch_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: HistoryBatch_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: HistoryBatch_Data!
+  ): HistoryBatch_KeyOutput @fdc_generated(from: "HistoryBatch", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `HistoryBatchRow` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `HistoryBatchRow` or `null` if not found.
+  """
+  historyBatchRow_update(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: HistoryBatchRow_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: HistoryBatchRow_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: HistoryBatchRow_Data!
+  ): HistoryBatchRow_KeyOutput @fdc_generated(from: "HistoryBatchRow", purpose: UPDATE_SINGLE)
+  """
   ✨ Update a single `IdempotencyRecord` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `IdempotencyRecord` or `null` if not found.
   """
   idempotencyRecord_update(
@@ -2593,30 +2521,6 @@ extend type Mutation {
     """
     data: IgpBuyerMembership_Data!
   ): IgpBuyerMembership_KeyOutput @fdc_generated(from: "IgpBuyerMembership", purpose: UPDATE_SINGLE)
-  """
-  ✨ Update a single `IgpHistoryBatch` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `IgpHistoryBatch` or `null` if not found.
-  """
-  igpHistoryBatch_update(
-    """
-    The unique ID of the object.
-    """
-    id: UUID
-
-    """
-    The key used to identify the object.
-    """
-    key: IgpHistoryBatch_Key
-
-    """
-    Fetch the first row based on the filters and ordering.
-    """
-    first: IgpHistoryBatch_FirstRow
-
-    """
-    Data object containing fields to be updated.
-    """
-    data: IgpHistoryBatch_Data!
-  ): IgpHistoryBatch_KeyOutput @fdc_generated(from: "IgpHistoryBatch", purpose: UPDATE_SINGLE)
   """
   ✨ Update a single `IgpProject` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `IgpProject` or `null` if not found.
   """
@@ -3068,30 +2972,6 @@ extend type Mutation {
     """
     data: PurgeSettings_Data!
   ): PurgeSettings_KeyOutput @fdc_generated(from: "PurgeSettings", purpose: UPDATE_SINGLE)
-  """
-  ✨ Update a single `ReceiptImportBatch` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `ReceiptImportBatch` or `null` if not found.
-  """
-  receiptImportBatch_update(
-    """
-    The unique ID of the object.
-    """
-    id: UUID
-
-    """
-    The key used to identify the object.
-    """
-    key: ReceiptImportBatch_Key
-
-    """
-    Fetch the first row based on the filters and ordering.
-    """
-    first: ReceiptImportBatch_FirstRow
-
-    """
-    Data object containing fields to be updated.
-    """
-    data: ReceiptImportBatch_Data!
-  ): ReceiptImportBatch_KeyOutput @fdc_generated(from: "ReceiptImportBatch", purpose: UPDATE_SINGLE)
   """
   ✨ Update a single `ReconciliationEntry` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `ReconciliationEntry` or `null` if not found.
   """
@@ -3738,44 +3618,6 @@ extend type Mutation {
     data: Customer_Data!
   ): Int! @fdc_generated(from: "Customer", purpose: UPDATE_MULTIPLE)
   """
-  ✨ Update `CustomerImportJob` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
-  """
-  customerImportJob_updateMany(
-    """
-    Filter condition to specify which rows to update.
-    """
-    where: CustomerImportJob_Filter
-
-    """
-    Set to true to update all rows.
-    """
-    all: Boolean = false
-
-    """
-    Data object containing fields to update.
-    """
-    data: CustomerImportJob_Data!
-  ): Int! @fdc_generated(from: "CustomerImportJob", purpose: UPDATE_MULTIPLE)
-  """
-  ✨ Update `CustomerImportRow` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
-  """
-  customerImportRow_updateMany(
-    """
-    Filter condition to specify which rows to update.
-    """
-    where: CustomerImportRow_Filter
-
-    """
-    Set to true to update all rows.
-    """
-    all: Boolean = false
-
-    """
-    Data object containing fields to update.
-    """
-    data: CustomerImportRow_Data!
-  ): Int! @fdc_generated(from: "CustomerImportRow", purpose: UPDATE_MULTIPLE)
-  """
   ✨ Update `Department` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
   """
   department_updateMany(
@@ -3833,6 +3675,44 @@ extend type Mutation {
     data: Experience_Data!
   ): Int! @fdc_generated(from: "Experience", purpose: UPDATE_MULTIPLE)
   """
+  ✨ Update `HistoryBatch` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  historyBatch_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: HistoryBatch_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: HistoryBatch_Data!
+  ): Int! @fdc_generated(from: "HistoryBatch", purpose: UPDATE_MULTIPLE)
+  """
+  ✨ Update `HistoryBatchRow` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  historyBatchRow_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: HistoryBatchRow_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: HistoryBatchRow_Data!
+  ): Int! @fdc_generated(from: "HistoryBatchRow", purpose: UPDATE_MULTIPLE)
+  """
   ✨ Update `IdempotencyRecord` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
   """
   idempotencyRecord_updateMany(
@@ -3889,25 +3769,6 @@ extend type Mutation {
     """
     data: IgpBuyerMembership_Data!
   ): Int! @fdc_generated(from: "IgpBuyerMembership", purpose: UPDATE_MULTIPLE)
-  """
-  ✨ Update `IgpHistoryBatch` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
-  """
-  igpHistoryBatch_updateMany(
-    """
-    Filter condition to specify which rows to update.
-    """
-    where: IgpHistoryBatch_Filter
-
-    """
-    Set to true to update all rows.
-    """
-    all: Boolean = false
-
-    """
-    Data object containing fields to update.
-    """
-    data: IgpHistoryBatch_Data!
-  ): Int! @fdc_generated(from: "IgpHistoryBatch", purpose: UPDATE_MULTIPLE)
   """
   ✨ Update `IgpProject` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
   """
@@ -4269,25 +4130,6 @@ extend type Mutation {
     """
     data: PurgeSettings_Data!
   ): Int! @fdc_generated(from: "PurgeSettings", purpose: UPDATE_MULTIPLE)
-  """
-  ✨ Update `ReceiptImportBatch` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
-  """
-  receiptImportBatch_updateMany(
-    """
-    Filter condition to specify which rows to update.
-    """
-    where: ReceiptImportBatch_Filter
-
-    """
-    Set to true to update all rows.
-    """
-    all: Boolean = false
-
-    """
-    Data object containing fields to update.
-    """
-    data: ReceiptImportBatch_Data!
-  ): Int! @fdc_generated(from: "ReceiptImportBatch", purpose: UPDATE_MULTIPLE)
   """
   ✨ Update `ReconciliationEntry` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
   """
@@ -4854,44 +4696,6 @@ extend type Mutation {
     first: Customer_FirstRow
   ): Customer_KeyOutput @fdc_generated(from: "Customer", purpose: DELETE_SINGLE)
   """
-  ✨ Delete a single `CustomerImportJob` based on `id`, `key` or `first` and return its key (or `null` if not found).
-  """
-  customerImportJob_delete(
-    """
-    The unique ID of the object.
-    """
-    id: UUID
-
-    """
-    The key used to identify the object.
-    """
-    key: CustomerImportJob_Key
-
-    """
-    Fetch the first row based on the filters and ordering.
-    """
-    first: CustomerImportJob_FirstRow
-  ): CustomerImportJob_KeyOutput @fdc_generated(from: "CustomerImportJob", purpose: DELETE_SINGLE)
-  """
-  ✨ Delete a single `CustomerImportRow` based on `id`, `key` or `first` and return its key (or `null` if not found).
-  """
-  customerImportRow_delete(
-    """
-    The unique ID of the object.
-    """
-    id: UUID
-
-    """
-    The key used to identify the object.
-    """
-    key: CustomerImportRow_Key
-
-    """
-    Fetch the first row based on the filters and ordering.
-    """
-    first: CustomerImportRow_FirstRow
-  ): CustomerImportRow_KeyOutput @fdc_generated(from: "CustomerImportRow", purpose: DELETE_SINGLE)
-  """
   ✨ Delete a single `Department` based on `id`, `key` or `first` and return its key (or `null` if not found).
   """
   department_delete(
@@ -4949,6 +4753,44 @@ extend type Mutation {
     first: Experience_FirstRow
   ): Experience_KeyOutput @fdc_generated(from: "Experience", purpose: DELETE_SINGLE)
   """
+  ✨ Delete a single `HistoryBatch` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  historyBatch_delete(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: HistoryBatch_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: HistoryBatch_FirstRow
+  ): HistoryBatch_KeyOutput @fdc_generated(from: "HistoryBatch", purpose: DELETE_SINGLE)
+  """
+  ✨ Delete a single `HistoryBatchRow` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  historyBatchRow_delete(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: HistoryBatchRow_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: HistoryBatchRow_FirstRow
+  ): HistoryBatchRow_KeyOutput @fdc_generated(from: "HistoryBatchRow", purpose: DELETE_SINGLE)
+  """
   ✨ Delete a single `IdempotencyRecord` based on `id`, `key` or `first` and return its key (or `null` if not found).
   """
   idempotencyRecord_delete(
@@ -5000,25 +4842,6 @@ extend type Mutation {
     """
     first: IgpBuyerMembership_FirstRow
   ): IgpBuyerMembership_KeyOutput @fdc_generated(from: "IgpBuyerMembership", purpose: DELETE_SINGLE)
-  """
-  ✨ Delete a single `IgpHistoryBatch` based on `id`, `key` or `first` and return its key (or `null` if not found).
-  """
-  igpHistoryBatch_delete(
-    """
-    The unique ID of the object.
-    """
-    id: UUID
-
-    """
-    The key used to identify the object.
-    """
-    key: IgpHistoryBatch_Key
-
-    """
-    Fetch the first row based on the filters and ordering.
-    """
-    first: IgpHistoryBatch_FirstRow
-  ): IgpHistoryBatch_KeyOutput @fdc_generated(from: "IgpHistoryBatch", purpose: DELETE_SINGLE)
   """
   ✨ Delete a single `IgpProject` based on `id`, `key` or `first` and return its key (or `null` if not found).
   """
@@ -5375,25 +5198,6 @@ extend type Mutation {
     """
     first: PurgeSettings_FirstRow
   ): PurgeSettings_KeyOutput @fdc_generated(from: "PurgeSettings", purpose: DELETE_SINGLE)
-  """
-  ✨ Delete a single `ReceiptImportBatch` based on `id`, `key` or `first` and return its key (or `null` if not found).
-  """
-  receiptImportBatch_delete(
-    """
-    The unique ID of the object.
-    """
-    id: UUID
-
-    """
-    The key used to identify the object.
-    """
-    key: ReceiptImportBatch_Key
-
-    """
-    Fetch the first row based on the filters and ordering.
-    """
-    first: ReceiptImportBatch_FirstRow
-  ): ReceiptImportBatch_KeyOutput @fdc_generated(from: "ReceiptImportBatch", purpose: DELETE_SINGLE)
   """
   ✨ Delete a single `ReconciliationEntry` based on `id`, `key` or `first` and return its key (or `null` if not found).
   """
@@ -5890,34 +5694,6 @@ extend type Mutation {
     all: Boolean = false
   ): Int! @fdc_generated(from: "Customer", purpose: DELETE_MULTIPLE)
   """
-  ✨ Delete `CustomerImportJob` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
-  """
-  customerImportJob_deleteMany(
-    """
-    Filter condition to specify which rows to delete.
-    """
-    where: CustomerImportJob_Filter
-
-    """
-    Set to true to delete all rows.
-    """
-    all: Boolean = false
-  ): Int! @fdc_generated(from: "CustomerImportJob", purpose: DELETE_MULTIPLE)
-  """
-  ✨ Delete `CustomerImportRow` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
-  """
-  customerImportRow_deleteMany(
-    """
-    Filter condition to specify which rows to delete.
-    """
-    where: CustomerImportRow_Filter
-
-    """
-    Set to true to delete all rows.
-    """
-    all: Boolean = false
-  ): Int! @fdc_generated(from: "CustomerImportRow", purpose: DELETE_MULTIPLE)
-  """
   ✨ Delete `Department` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
   """
   department_deleteMany(
@@ -5960,6 +5736,34 @@ extend type Mutation {
     all: Boolean = false
   ): Int! @fdc_generated(from: "Experience", purpose: DELETE_MULTIPLE)
   """
+  ✨ Delete `HistoryBatch` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  historyBatch_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: HistoryBatch_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "HistoryBatch", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `HistoryBatchRow` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  historyBatchRow_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: HistoryBatchRow_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "HistoryBatchRow", purpose: DELETE_MULTIPLE)
+  """
   ✨ Delete `IdempotencyRecord` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
   """
   idempotencyRecord_deleteMany(
@@ -6001,20 +5805,6 @@ extend type Mutation {
     """
     all: Boolean = false
   ): Int! @fdc_generated(from: "IgpBuyerMembership", purpose: DELETE_MULTIPLE)
-  """
-  ✨ Delete `IgpHistoryBatch` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
-  """
-  igpHistoryBatch_deleteMany(
-    """
-    Filter condition to specify which rows to delete.
-    """
-    where: IgpHistoryBatch_Filter
-
-    """
-    Set to true to delete all rows.
-    """
-    all: Boolean = false
-  ): Int! @fdc_generated(from: "IgpHistoryBatch", purpose: DELETE_MULTIPLE)
   """
   ✨ Delete `IgpProject` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
   """
@@ -6281,20 +6071,6 @@ extend type Mutation {
     """
     all: Boolean = false
   ): Int! @fdc_generated(from: "PurgeSettings", purpose: DELETE_MULTIPLE)
-  """
-  ✨ Delete `ReceiptImportBatch` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
-  """
-  receiptImportBatch_deleteMany(
-    """
-    Filter condition to specify which rows to delete.
-    """
-    where: ReceiptImportBatch_Filter
-
-    """
-    Set to true to delete all rows.
-    """
-    all: Boolean = false
-  ): Int! @fdc_generated(from: "ReceiptImportBatch", purpose: DELETE_MULTIPLE)
   """
   ✨ Delete `ReconciliationEntry` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
   """

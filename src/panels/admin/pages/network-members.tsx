@@ -1,5 +1,7 @@
 "use client";
 
+import { useUnreadRows } from "../notifications/record-read";
+
 import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -78,6 +80,7 @@ export function SalesNetworkMembersPage({
   const { identity } = useDevIdentity();
   const access = useAccessSnapshot();
   const membersQuery = useMembers();
+  const isRowUnread = useUnreadRows("member");
   const accreditationsQuery = useAccreditations();
   const { confirmRun, dialog: confirmDialog } = useConfirmRun();
 
@@ -278,6 +281,7 @@ export function SalesNetworkMembersPage({
         onRetry={() => void Promise.all([membersQuery.refetch(), accreditationsQuery.refetch()])}
       >
         <DataTable<OrgMember>
+          isRowUnread={isRowUnread}
           caption="Sales Network Members"
           orderBy={sort === "newest" ? MEMBER_ORDER : undefined}
           data={filtered}

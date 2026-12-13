@@ -111,42 +111,52 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 # Latest Session Snapshot
 
 ## 1. Session Metadata
-- Saved at: 2026-12-13 09:38 +08:00 (Asia/Manila).
-- Repository: `afhomes-platform`; branch: `orlando/develop`; HEAD before commit: `845196b`.
-- Objective: record the December 9 owner decisions in the canonical docs (Step 1) and simplify final reports. Phase: documentation and post-release follow-ups.
+- Saved: 2026-12-13 14:55 Asia/Manila. Repository: `afhomes-platform`; branch: `orlando/develop`; HEAD: `8fbca14` (checked at save).
+- Objective: finish and verify unread record rows locally, polish the sidebar and table indicators, then remove the completed phase from the task list.
+- Context: earlier work was compacted. Verification results below come from the recorded runs, not new runs during `/save`.
 
 ## 2. Current Project State
-- No app behavior changed this session. The prior snapshot records Firebase App Hosting build `build-2026-12-11-002` on `e206b2f` and a signed-out homepage HTTP 200. Live rollout and signed-in behavior were not rechecked.
-- Activity uses scoped audit reads (`src/server/services/audit-read.ts`, `src/modules/audit/event-access.ts`) and the admin notification provider. Read markers are local to each browser and identity.
+- Unread rows and the visual follow-up are complete on localhost. `docs/tasks/todo.md` now lists Phase 1 Excel workbook replacement (on hold) and Phase 2 Custom domain (last).
+- Shared read state drives the bell, navigation dots, and rows per user in the current browser. Key files: `src/panels/admin/providers/notifications-provider.tsx`, `src/panels/admin/notifications/record-read.tsx`, `src/modules/notifications/unread.ts`, and `src/shared/components/modern/data-table.tsx`.
+- Last observed: `http://localhost:3000/login` returned HTTP 200 and the app was using disposable test emulators (Auth 9296, Storage 9297, SQL Connect 9596, hub 4496). Current process status was not rechecked at save. Earlier snapshot records normal emulators stopped, with an export at `.firebase/local-baseline`. Do not run both sets at once. Test data is no longer pristine; regression fixtures and a browser draft may remain. Normal local data and production were not touched by this work.
 
 ## 3. Important Decisions
-- Step 1 records the December 9 decisions: HR cannot access Roles or edit role access; Non-Standard changes require audited Super Administrator approval and confirmation by a different Finance user, unless the Super Administrator does both; no change fee or waiting period.
-- Verified credit counts as the replacement initial payment. Membership requires full payment and normal activation. Already-paid BA/PA on removed Closed Deals are offset against future allowances, not collected in cash. Paid Personal Bonus stays manual. An agreed price reduction at the same level triggers the existing clawback.
-- Default implementation reports are short and plain. Technical reports are on request. Verification, owner approval, Git and deployment safeguards remain in force.
+- Other users' eligible Activity actions can mark records unread. Match exact record type and stable ID only. Successful record open clears known matching events; list links, failed/denied opens, and later events are not cleared. Keep no-match events in Activity and the bell where eligible.
+- Owner chose up to 2,000 read marks per browser user, prioritizing events still in the loaded feed. No database schema change or cross-device sync. Known no-row cases include accreditation, receipts inside an IGP sale, approved payout lists, and spreadsheet sign-offs.
+- Owner approved red dots on icon top-right corners and pale green unread rows with a red badge before the first data value. Keep names aligned and an accessible Unread description.
+- Owner approved one disposable test reseed for the clean regression run only. No additional reset, production checks, Git writes, deployment, or later phase is authorized by this snapshot.
 
 ## 4. Completed Work
-- Updated `docs/business-rules/` docs 01, 05, 06, 07, 08, 09 and 13 against the December 9 decision register and relevant company sources. Removed superseded open-question wording.
-- Updated repo `AGENTS.md` and `CLAUDE.md` and aligned the local global reporting rules for OpenCode, Claude Code and Codex. Those global files are outside Git. The owner received paste-ready wording for web tools; their settings were not changed.
-- Verified the three global reporting rules match and reviewed the repository instruction changes. `git diff --check` passed for the documentation work before this save.
+- Documented the rules and exact table/openers inventory in `docs/business-rules/12-audit.md` and `docs/development/frontend.md`; wired inventory surfaces to the shared unread state and successful-open handling.
+- Polished `src/panels/admin/components/nav-list.tsx`, the shared table, and `src/theme/tokens.css`. Matched the red unread color on other touched surfaces. Added sidebar placement and table badge checks.
+- Reseeded only the disposable test database with `npm run db:seed:test`; confirmed the sample baseline (1 customer, 1 contract, 2 payments, 11 accounts), then ran the documented serial emulator suite. After visual QA and focused tests the owner requested checklist cleanup; removed the completed phase and verified the remaining order and diff.
+- Earlier, separate work is still local: Non-Standard card-level change and same-level price-cut clawback. Relevant rules are docs 05–08 and `docs/implementation/decision-register.md`; implementation centers on `src/server/services/contracts.ts` and `src/server/services/tier-change.ts`. Preserve it when reviewing unread work. Paid BA/PA offsets were deferred into the Excel phase; paid Personal Bonus remains manual.
 
 ## 5. Git Working Tree
-- Before save: no staged, untracked, deleted or renamed files. Unstaged: the seven rule docs and the two repo instruction files, all from this session. The save also updates `workflow/save-session.md`.
-- The owner requested commit, push and merge without PR after the save. This snapshot precedes those operations; verify their results on resume. No deployment, release branch change or production migration requested.
+- Staged: none. Deleted/renamed: none reported. No Git writes or deployment occurred.
+- Unstaged: 77 tracked content diffs at inspection, including this snapshot (an older update already existed). `git status --short` also listed two generated Data Connect schema paths (`input.gql`, `relation.gql`) not reported as content diffs; Git reported line-ending warnings for them. These predated the unread work.
+- This-session unread work: docs 12-audit, frontend and the task list; `src/modules/notifications/unread*`; shared notifications provider and table/tests; admin notifications provider, sidebar/tests and table/record-opening integrations; `src/theme/tokens.css`. `docs/tasks/todo.md`, `contract-detail.tsx`, and `notifications-menu.tsx` overlap earlier work. Some other admin changes could not be attributed with certainty from the compacted context; review actual hunks before any authorized staging.
+- Pre-existing card/commission work: docs 05–08 and decision register, contract API/repositories/domain/server/UI, and earlier report export and pilot-test fixes. Do not assume all changes in those files are from one task.
+- Untracked: `src/panels/admin/notifications/record-read.tsx` and `src/panels/admin/providers/notifications-provider.test.tsx` (unread work); `src/panels/admin/components/notifications-menu.test.tsx` (pre-existing per prior snapshot); `src/panels/admin/pages/commission-settings.test.tsx` (origin not confirmed).
 
 ## 6. Pending Tasks
-- Next build step, when authorized: Non-Standard approval flow. Later: paid BA/PA offsets and same-level commission clawback. See `docs/tasks/todo.md` Phase 1; its docs-first item is complete. Excel workbook replacement is on hold; custom domain comes last.
-- If authorized, verify signed-in Activity visibility and record boundaries, especially after seller transfers, then unread behavior at the 2,000-event feed and 1,000-marker limits. Browser coverage for read state, new arrivals during mark-all, and delayed seller-photo changes is still pending.
-- Test the new reporting style in fresh OpenCode, Claude Code and Codex sessions; file checks alone do not prove each tool loads and follows the rules.
+- Excel workbook replacement awaits the owner's company consultation, including receipt import detail and paid BA/PA history for offsets. Custom domain remains last and requires owner Hostinger sign-in plus separate authorization.
+- Carried forward from the older snapshot (not rechecked): Finance disposition of the held commission from a same-level cut; Legal confirmation of reservation-fee credit wording and signed authority for real payout clawbacks.
+- No active unread implementation blocker. No commit, push, or release authorized. A clean full-suite run after the UI polish was not performed.
 
 ## 7. Verification State
-- No app tests, lint, typecheck, build, browser QA or runtime checks performed this session; changes were documentation and instructions only.
-- Prior release notes report 1,574 Vitest passes and 186 skips without emulators. Signed-in hosted and end-to-end emulator checks remain unverified. Earlier naming blocker was cleared before this session.
+- Before polish: 34 focused tests passed; lint, TypeScript, build, and whitespace checks passed. Broad frontend run: 1,500 passed, two My Account tests failed; all 13 My Account tests passed in isolation. Earlier overlapping emulator runs failed and stopped. After the approved reseed, `npm run test:emulators` passed 271 tests across 48 files, none skipped.
+- Initial two-account browser check: Clerk-created draft showed an unread row, nav dot, and bell indicator for the Administrator. The list link did not clear it; Enter on the row reduced the bell from 293 to 292. Refresh kept the read state; Mark all read cleared the remaining indicators.
+- After polish: 23 focused tests passed; lint, TypeScript, and diff check passed. Browser checked desktop expanded/collapsed and 390px navigation, red badge and green tint, equal tint on odd/even unread rows, and aligned names. The bell list link left the draft unread; opening it with Enter dropped the count from 571 to 570 and removed its row badge. Both agent browser sessions were closed.
+- Not performed after polish: full frontend or emulator suite, build, or production checks. Task-list-only update was verified with `git diff --check` and heading readback; no application tests rerun for it.
 
 ## 8. Next Session Instructions
-- Use `/load`, confirm current Git state, and wait for direct authorization before the next implementation step. The December 9 decisions are in `docs/implementation/decision-register.md` and the amended canonical docs.
-- If Activity verification is requested, use isolated local emulators. Preserve `.firebase/local-baseline`; do not create production test records without approval.
+- Read `AGENTS.md` and `docs/tasks/todo.md`; verify branch, HEAD, and working tree again. Do not start Excel work or change DNS without the owner's explicit command.
+- If asked to commit, establish the intended scope before staging because contract and unread work overlap. Push and deploy each need their own command.
+- Before any local rerun confirm the server target and emulator ports. Do not reseed without new approval; preserve normal data and run only one emulator set at a time. To return to normal local data, stop test emulators before using the normal emulator command and the existing local baseline.
 
 ## 9. Execution Recommendation
-- Phase: documentation complete; implementation steps 2–4 and post-release checks pending. Next mode: plan or read-only review until the owner authorizes implementation.
-- Model: current planning model; effort: normal; Ultracode not needed. Keep the next session focused on one authorized task.
+- Phase: unread work closed locally; remaining work on hold or separately authorized.
+- Next mode: read-only review if requested; otherwise wait for the owner's next instruction.
+- Model and effort: current workspace defaults for routine review; no Ultracode needed. Keep context to the task list, exact diffs, and relevant rules.
 <!-- SESSION_SNAPSHOT_END -->

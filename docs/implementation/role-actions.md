@@ -23,7 +23,7 @@ This is the Phase 4 Step 1 action map: which screen action belongs to View, Crea
 | **Edit** | Change an existing record, including its normal state changes (submit, approve-less corrections, transfer, deactivate-by-status where that is the module's normal edit). Edit never means Approve. Edit needs View. |
 | **Delete** | The module's **safe removal action only**: archive, cancel, void or deactivate. Delete never erases a record. Delete needs View. |
 
-`Approve`, `Verify`, `Confirm`, `Pay`, `Payout`, `Clawback`, `Refund`, `Write-off`, `Sign-off`, `Import` and `Export` are **special permissions**, not boxes. A row marked "special" in the box column stays on `requireOperation` in Step 4.
+`Approve`, `Verify`, `Confirm`, `Pay`, `Payout`, `Clawback`, `Refund`, `Write-off`, `Sign-off` and `Export` are **special permissions**, not boxes. A row marked "special" in the box column stays on `requireOperation` in Step 4.
 
 ### 1.2 Delete is never a hard delete
 
@@ -190,8 +190,7 @@ This is the hidden `/admin/accounts` compatibility page and the account-only vie
 | Discard a draft | Delete | **Safe action: discard/archive a draft only** (doc 04 §5; Phase 4 decision 3). Today `discardCustomerDraft` hard-deletes the draft row and its ID images. | `customers.draft`; current endpoint uses `customer_delete`. | Owner decision needed (section 5) |
 | Approve / send back / reject / correct | Special | Registration decision. | `customers.approve`. | `customers.approve` — rule-required |
 | Permanently delete a rejected application | — | Separate owner ruling 2026-12-04; not the grid's Delete. | `customers.approve` + contract checks + storage cleanup. | Outside the grid |
-| Import customers | Special | Bulk import with declaration. | `customers.import`. | `customers.import` |
-| Export customers | Special | Bulk export (personal data). | `customers.import` for export; list read checks `customers` module. | `customers.import` |
+| Export customers | Special | Bulk export (personal data); spreadsheet import is retired (owner, 2026-12-13). | `customers.export`; list read checks `customers` module. | `customers.export` |
 | Upload / download ID images | Edit / View | Attaches or reads private identity files. | `customers.draft` or `customers.manage` for upload; list/detail visibility for download. | — |
 | Staff Customer Search | Special | Active VIP card search, separate page. | `customers.lookup`; page visible with `customers`, `membership` or `stay-points` module. | `customers.lookup` |
 | View own / downline customers | View scope | Narrows the View box. | `customers.viewOwn`, `customers.viewDownline` are declared but **not checked**; scope is derived from role and designation. | Record scope, kept as is |
@@ -213,7 +212,6 @@ The area page hosts Sales, Contracts, Property Sales (IGP) and Payment Plans.
 | Correct commission / mark defaulted / rescind / downgrade | Special | Post-sale corrections and clawback triggers. | `contracts.approve`; preparer gets a limited correction path. | `contracts.approve` |
 | Record / correct / reissue a property sale (IGP) | Create / Edit | IGP sale entry and corrections. | `igp.enter`. | `igp.enter` |
 | Approve / cancel IGP; change threshold, grant rules, JAD accreditation | Special | IGP management actions. | `igp.enter` first, then `igp.manage` (`actIgp`). | `igp.manage` |
-| Import IGP history | Special | Batch import with declaration. | `igp.enter` + `igp.manage` (`importIgpHistory`). | `igp.manage` |
 | View Payment Plans tab | View | Read-only scheme guide. | No write check; navigation requires `vip-products` or `sales`. | — |
 
 ### 2.14 VIP Products and Contracts (`vip-products`, group: Customers and Sales)
@@ -304,7 +302,6 @@ This module is the Settings area: Products, Card Levels and Payment Plans. The o
 | View reports | View | Summary, Sales, Customers, Commissions, Membership, Stay Points. | Module `reports` in navigation; report services read the source lists. | — |
 | View Payments Received | View | Finance-only collections report. | `finance.reports.view`. | `finance.reports.view` |
 | Export a report | Special | Exports the visible rows. | `requireModule("reports")` in the export route; no dedicated operation. | Special action, no operation today |
-| Settings → Receipt History | Special | Historical receipt import and sign-off. | Module `reports` + `history-import.manage` / `history-import.signoff`. | `history-import.manage`, `history-import.signoff` |
 | Create / Edit / Delete | — | No report records are created or changed. | — | — |
 
 ### 2.22 Audit Logs (`audit-logs`, group: Reports and Audit)
@@ -365,15 +362,13 @@ Some special permissions are configuration or access gates rather than approvals
 | `finance.reconcile` | Finance dashboard | Shows the reconciliation shortcut. | **No server check**; `reconciliation.manage` gates the Monthly Check. | — |
 | `finance.reports.view` | Reports | Payments Received / collections report. | `reports.ts`, navigation tab | — |
 | `reconciliation.manage` | Finance → Monthly Check | Source totals, entries, month switch. | `reconciliation.ts` | **Owner decision** |
-| `history-import.manage` | Settings → Receipt History | Create/reject import batches. | `payments.ts` | — |
-| `history-import.signoff` | Settings → Receipt History | Sign off a batch once. | `payments.ts` | — |
 | `commission.approve` | Commissions | Approve, cancel, adjust, hold, allowance review. | `commissions.ts` | **Yes** |
 | `commission.payout` | Commissions | Record, confirm, bulk and void payouts. | `commissions.ts` | **Yes** |
 | `commission.payout.early` | Commissions | Pay a released commission early. | `commissions.ts`; delegable to a department role | — |
 | `commission.clawback.collect` | Commissions → Paybacks | Record recovery. | `commissions.ts` | **Yes** |
 | `commission.clawback.writeOff` | Commissions → Paybacks | Write off a balance. | `commissions.ts` | **Owner decision** |
 | `customers.approve` | Customers | Approve, send back, reject, correct; delete rejected. | `customers.ts` | **Yes** |
-| `customers.import` | Customers | Import and export personal data. | `customers.ts` | — |
+| `customers.export` | Customers | Export personal data in bulk. | `customers.ts` | — |
 | `customers.lookup` | Customer Search | Staff active-card lookup. | `membership.ts`, navigation | — |
 | `igp.manage` | Sales → Property Sales | Approve/cancel IGP; thresholds; JAD accreditation; projects. | `igp.ts`, `igp-catalog.ts` | — |
 | `membership.activate` | Membership | Activate membership; Card Claim. | `membership.ts` | **Yes** |
@@ -394,7 +389,7 @@ These tables derive each role's boxes from today's `ROLE_MODULE_GRANTS` and `ROL
 
 Legend: **V** = View, **C** = Create, **E** = Edit, **D** = Delete. A combined cell such as **VCED** means all four boxes are ticked. **—** means no access.
 
-Module boxes cover the module's own records. A Settings tab that sits under a module can still need its own special permission (Reference Lists, Public Verify, Receipt History, Data Cleanup); those gates are listed in section 2 and section 3.2.
+Module boxes cover the module's own records. A Settings tab that sits under a module can still need its own special permission (Reference Lists, Public Verify, Data Cleanup); those gates are listed in section 2 and section 3.2.
 
 ### 4.1 Super Administrator and Administrator
 

@@ -6,7 +6,6 @@ import { closedMonthSnapshot, firstOpenDate, type ClosedMonth } from "@/modules/
 import { nextOfficialReceiptNo, nextPaymentReference } from "@/modules/finance/payment-reference";
 import { adjustableCentavos, exceedsContractPrice, findDuplicatePayment, findReferenceConflict, findSuggestedMatch, totalVerifiedCentavos } from "@/modules/finance/rules";
 import { PAYMENT_METHODS, PAYMENT_PURPOSES, type Payment, type PaymentAdjustment, type SubmitUnmatchedReceiptInput, type UnmatchedReceipt } from "@/modules/finance/types";
-import { buildReceiptImportRows, type ReceiptImportBatch, type ReceiptImportRecord } from "@/modules/imports/receipt-import";
 import { canCorrectPayment, canSeeContractRecord } from "@/modules/identity/record-scope";
 import type { Sale } from "@/modules/sales/types";
 import { parseManilaDateOnly } from "@/shared/lib/dates";
@@ -40,17 +39,15 @@ async function assertActiveBank(method: string, bankId: string | null | undefine
   if (!banks.some((bank) => bank.key === bankId && bank.status === "active")) throw invalid("Select an active bank.", { bankId: "Select an active bank." });
 }
 
-/** The next Cash OR number that is free across payments, unmatched receipts, import batches and IGP receipts. */
+/** The next Cash OR number that is free across payments, unmatched receipts and IGP receipts. */
 async function nextFreeCashDocumentNo(paidDate: string): Promise<string> {
   const datePrefix = paidDate.replaceAll("-", "");
   const payments = [...(await loadNumbersWithPrefix(`PAY-${datePrefix}`)), ...(await loadNumbersWithPrefix(`OR-${datePrefix}`))];
   const unmatched = (await listAll<{ orNumber: string }>("unmatchedReceipts", "orNumber", { where: `{ status: { eq: "unmatched" } }` }))
     .map((row) => ({ documentNo: row.orNumber }));
-  const batches = await listAll<{ status: string; receipts: Array<{ referenceNo: string }> | null }>("receiptImportBatches", "status receipts");
-  const imported = batches.filter((batch) => batch.status !== "rejected").flatMap((batch) => (batch.receipts ?? []).map((receipt) => ({ documentNo: receipt.referenceNo })));
   const igp = await listAll<{ details: { receipts?: Array<{ documentNo: string | null }> } | null }>("igpSales", "details");
   const igpNumbers = igp.flatMap((sale) => (sale.details?.receipts ?? []).map((receipt) => ({ documentNo: receipt.documentNo })));
-  return nextOfficialReceiptNo([...payments, ...unmatched, ...imported, ...igpNumbers], paidDate);
+  return nextOfficialReceiptNo([...payments, ...unmatched, ...igpNumbers], paidDate);
 }
 
 const detailsOf = (payment: Payment) => ({ history: payment.history, evidenceFileName: payment.evidenceFileName, ...(payment.bankId ? { bankId: payment.bankId } : {}) });
@@ -565,16 +562,14 @@ async function userNames(): Promise<Map<string, string>> {
   return new Map(rows.map((row) => [row.id, row.displayName]));
 }
 
-/** A paper OR/reference must be unused across payments, unmatched receipts, import batches and IGP receipts (doc 07 §9.2). */
-export async function paperNumberTaken(number: string, self?: { paymentId?: string; unmatchedId?: string; batchId?: string }): Promise<boolean> {
+/** A paper OR/reference must be unused across payments, unmatched receipts and IGP receipts (doc 07 §9.2). */
+export async function paperNumberTaken(number: string, self?: { paymentId?: string; unmatchedId?: string }): Promise<boolean> {
   const wanted = number.trim().toLowerCase();
   if (!wanted) return false;
   const holders = await listAll<{ id: string; referenceNo: string | null; documentNo: string | null }>("payments", "id referenceNo documentNo");
   if (holders.some((row) => row.id !== self?.paymentId && ((row.referenceNo ?? "").trim().toLowerCase() === wanted || (row.documentNo ?? "").trim().toLowerCase() === wanted))) return true;
   const open = await listAll<{ id: string; orNumber: string }>("unmatchedReceipts", "id orNumber", { where: `{ status: { eq: "unmatched" } }` });
   if (open.some((row) => row.id !== self?.unmatchedId && row.orNumber.trim().toLowerCase() === wanted)) return true;
-  const batches = await listAll<{ id: string; status: string; receipts: Array<{ referenceNo: string }> | null }>("receiptImportBatches", "id status receipts");
-  if (batches.some((batch) => batch.id !== self?.batchId && batch.status !== "rejected" && (batch.receipts ?? []).some((receipt) => receipt.referenceNo.trim().toLowerCase() === wanted))) return true;
   const igp = await listAll<{ details: { receipts?: Array<{ documentNo: string | null }> } | null }>("igpSales", "details");
   if (igp.some((sale) => (sale.details?.receipts ?? []).some((receipt) => (receipt.documentNo ?? "").trim().toLowerCase() === wanted))) return true;
   // F7: resort bill OR numbers share the same system-wide uniqueness (doc 09 §11).
@@ -682,96 +677,3 @@ export async function rejectUnmatchedReceipt(actor: Actor, id: string, reason: s
   return (await loadUnmatched(record.id))!;
 }
 
-// ---------------------------------------------------------------- historical receipt imports
-type BatchRow = {
-  id: string; fileName: string; status: string; totalRows: number; receipts: ReceiptImportBatch["receipts"] | null; skipped: ReceiptImportBatch["skipped"] | null;
-  decidedBy: { id: string } | null; decidedAt: string | null; decisionReason: string | null; details: Record<string, unknown> | null; createdAt: string;
-};
-const BATCH_FIELDS = "id fileName status totalRows receipts skipped decidedBy { id } decidedAt decisionReason details createdAt";
-
-function toBatch(row: BatchRow): ReceiptImportBatch {
-  const details = (row.details ?? {}) as { selfSignedOff?: boolean };
-  return {
-    id: row.id, fileName: row.fileName, createdAt: row.createdAt, createdBy: (row.details as { createdBy?: string } | null)?.createdBy ?? "",
-    status: row.status as ReceiptImportBatch["status"], totalRows: row.totalRows, receipts: row.receipts ?? [], skipped: row.skipped ?? [],
-    decidedBy: row.decidedBy?.id ?? null, decidedAt: row.decidedAt, decisionReason: row.decisionReason, selfSignedOff: details.selfSignedOff ?? false,
-  };
-}
-
-async function loadBatch(id: string): Promise<ReceiptImportBatch | null> {
-  const result = await dbRead<{ receiptImportBatch: BatchRow | null }>(`query($id: UUID!) { receiptImportBatch(id: $id) { ${BATCH_FIELDS} } }`, { id });
-  return result.receiptImportBatch ? toBatch(result.receiptImportBatch) : null;
-}
-
-export async function listReceiptImportBatches(actor: Actor): Promise<ReceiptImportBatch[]> {
-  requireOperation(actor, "history-import.manage");
-  return loadReceiptImportBatches();
-}
-
-/** Every import batch, unscoped, for the reconciliation source totals (doc 11 section 26). */
-export async function loadReceiptImportBatches(): Promise<ReceiptImportBatch[]> {
-  const rows = await listAll<BatchRow>("receiptImportBatches", BATCH_FIELDS, { orderBy: "[{ createdAt: DESC }, { id: DESC }]" });
-  return rows.map(toBatch);
-}
-
-export async function createReceiptImportBatch(actor: Actor, input: { fileName: string; records: ReceiptImportRecord[]; declaration: boolean }): Promise<ReceiptImportBatch> {
-  requireOperation(actor, "history-import.manage");
-  if (!input.declaration) throw invalid("Confirm that the rows come from official company records.");
-  if (input.records.length === 0) throw invalid("The file has no rows to import.");
-  const [payments, batches] = await Promise.all([
-    listAll<{ id: string; referenceNo: string | null; documentNo: string | null }>("payments", "id referenceNo documentNo"),
-    listReceiptImportBatches(actor),
-  ]);
-  const rows = buildReceiptImportRows(input.records, { payments: payments.map((row) => ({ id: row.id, referenceNo: row.referenceNo })) as never, batches, today: today() });
-  const ready = rows.filter((row) => row.status === "ready");
-  if (ready.length === 0) throw invalid("No row can be imported. Fix the file and try again.");
-  const id = newId();
-  const receipts = ready.map((row, index) => ({ ...row.receipt!, id: `${id}-r${index + 1}`, batchId: id }));
-  const skipped = rows.filter((row) => row.status === "invalid").map((row) => ({ rowNumber: row.rowNumber, reason: row.errors.join(" ") }));
-  await transact(actor, {
-    variableDefinitions: "$d: ReceiptImportBatch_Data!",
-    fields: "batch: receiptImportBatch_insert(data: $d)",
-    variables: { d: { id, fileName: input.fileName.trim().slice(0, 200) || "upload", createdById: actor.userId, status: "pending_signoff", totalRows: rows.length, receipts, skipped, details: { selfSignedOff: false, createdBy: actor.userId } } },
-    audit: [{ action: BUSINESS_AUDIT_ACTIONS.RECEIPT_IMPORT_CREATED, entityType: "receipt-import", entityId: id, details: { module: "finance", newValue: `pending_signoff;receipts:${receipts.length};skipped:${skipped.length}` } }],
-  });
-  return (await loadBatch(id))!;
-}
-
-export async function signOffReceiptImportBatch(actor: Actor, id: string): Promise<ReceiptImportBatch> {
-  requireOperation(actor, "history-import.signoff");
-  const batch = await loadBatch(id);
-  if (!batch) throw notFound("Import batch");
-  if (batch.status !== "pending_signoff") throw conflict("not_pending", "Only a batch waiting for confirmation can be confirmed.");
-  const selfSignedOff = batch.createdBy === actor.userId;
-  const decidedAt = nowIso();
-  for (const receipt of batch.receipts) {
-    if (await paperNumberTaken(receipt.referenceNo, { batchId: batch.id })) {
-      throw conflict("duplicate_number", "A receipt reference is already on record. Reject this batch and prepare a corrected copy.");
-    }
-  }
-  await transact(actor, {
-    variableDefinitions: "$id: UUID!, $decider: UUID!, $at: Timestamp!, $details: Any!",
-    fields: "batch: receiptImportBatch_updateMany(where: { id: { eq: $id }, status: { eq: \"pending_signoff\" } }, data: { status: \"signed_off\", decidedById: $decider, decidedAt: $at, details: $details })\nquery @redact { r: receiptImportBatch(id: $id) @check(expr: \"response.batch == 1\", message: \"ALREADY_RESOLVED\") { id } }",
-    variables: { id: batch.id, decider: actor.userId, at: decidedAt, details: { selfSignedOff, createdBy: batch.createdBy } },
-    audit: [{ action: BUSINESS_AUDIT_ACTIONS.RECEIPT_IMPORT_SIGNED_OFF, entityType: "receipt-import", entityId: batch.id, details: { module: "finance", previousValue: "pending_signoff", newValue: `signed_off;receipts:${batch.receipts.length}`, reason: selfSignedOff ? "Self-confirmed: the person who confirmed also prepared this batch." : undefined } }],
-    markers: { ALREADY_RESOLVED: conflict("already_resolved", "This import batch was already decided.") },
-  });
-  return (await loadBatch(batch.id))!;
-}
-
-export async function rejectReceiptImportBatch(actor: Actor, id: string, reason: string): Promise<ReceiptImportBatch> {
-  requireOperation(actor, "history-import.manage");
-  const text = reason.trim();
-  if (!text) throw invalid("A reason is required.");
-  const batch = await loadBatch(id);
-  if (!batch) throw notFound("Import batch");
-  if (batch.status !== "pending_signoff") throw conflict("not_pending", "Only a batch waiting for confirmation can be rejected.");
-  await transact(actor, {
-    variableDefinitions: "$id: UUID!, $reason: String!, $decider: UUID!, $at: Timestamp!, $details: Any!",
-    fields: "batch: receiptImportBatch_updateMany(where: { id: { eq: $id }, status: { eq: \"pending_signoff\" } }, data: { status: \"rejected\", decidedById: $decider, decidedAt: $at, decisionReason: $reason, details: $details })\nquery @redact { r: receiptImportBatch(id: $id) @check(expr: \"response.batch == 1\", message: \"ALREADY_RESOLVED\") { id } }",
-    variables: { id: batch.id, reason: text.slice(0, 500), decider: actor.userId, at: nowIso(), details: { selfSignedOff: batch.selfSignedOff, createdBy: batch.createdBy } },
-    audit: [{ action: BUSINESS_AUDIT_ACTIONS.RECEIPT_IMPORT_REJECTED, entityType: "receipt-import", entityId: batch.id, details: { module: "finance", previousValue: "pending_signoff", newValue: "rejected", reason: text } }],
-    markers: { ALREADY_RESOLVED: conflict("already_resolved", "This import batch was already decided.") },
-  });
-  return (await loadBatch(batch.id))!;
-}

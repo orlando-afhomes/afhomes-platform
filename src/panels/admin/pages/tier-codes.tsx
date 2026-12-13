@@ -14,6 +14,7 @@ import { FormDialog } from "@/shared/components/modern/form-dialog";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { DetailActions } from "@/shared/components/modern/detail-actions";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
+import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
 import { RowActionsMenu } from "@/shared/components/modern/row-menu";
 import { StatusBadge } from "@/shared/components/modern/status-badge";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm";
@@ -70,6 +71,7 @@ const NON_ACTIVE_COLUMNS: ColumnDef<NonActiveTier, unknown>[] = [
  */
 export function TierLevelsPanel({ adding, onCloseAdd }: { adding: boolean; onCloseAdd: () => void }) {
   const levels = useTierLevels();
+  const isRowUnread = useUnreadRows("tier-level");
   const products = useVipProducts();
   const canManage = useOperation("vip-products.manage");
   const updateLevel = useUpdateTierLevel();
@@ -113,6 +115,7 @@ export function TierLevelsPanel({ adding, onCloseAdd }: { adding: boolean; onClo
         <DataTable
           data={levels.data ?? []}
           columns={columns}
+          isRowUnread={isRowUnread}
           getRowId={(row) => row.id}
           emptyText="No card levels."
           caption="Card Levels"
@@ -151,6 +154,7 @@ export function TierLevelsPanel({ adding, onCloseAdd }: { adding: boolean; onClo
         badge={detail ? <StatusBadge status={detail.status} /> : undefined}
         sections={detail ? [{
           title: "Card Level",
+          content: <ReadOpenedRecord type="tier-level" id={detail.id} />,
           rows: [
             { label: "Name", value: detail.name },
             { label: "Color", value: <TierChip color={colorOf(detail.colorKey)}>{colorLabel(detail.colorKey)}</TierChip> },
@@ -240,6 +244,7 @@ function TierLevelDialog({ level, onClose }: { level: TierLevelView | null; onCl
       onClose={onClose}
       onSubmit={() => void submit()}
     >
+      {level ? <ReadOpenedRecord type="tier-level" id={level.id} /> : null}
       <TextField label="Name" required value={name} maxLength={40} onChange={(value) => { setName(value); setError(undefined); }} />
       <SelectField label="Color" required value={customColor ? CUSTOM_COLOR : colorKey} options={colorOptions} onChange={chooseColor} />
       {customColor ? (

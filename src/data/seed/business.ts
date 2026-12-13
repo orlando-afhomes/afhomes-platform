@@ -2,7 +2,6 @@ import type { Commission, CommissionPayoutList, CommissionRateSetting, FrozenCom
 import { commissionStageAmounts } from "@/modules/commissions/rules";
 import { buildNonStandardSchedule, buildSchedule, snapshotBenefits } from "@/modules/contracts/rules";
 import type { Contract, ContractEvent, GenealogyEntry, ScheduleItem } from "@/modules/contracts/types";
-import type { CustomerImportJob } from "@/modules/customers/import";
 import { formatCustomerId } from "@/modules/customers/customer-number";
 import type { Customer, CustomerStatus, AcquisitionChannel } from "@/modules/customers/types";
 import { collectionState } from "@/modules/finance/application/collection-state";
@@ -262,7 +261,6 @@ export type BusinessSeed = {
   commissionRateSettings: CommissionRateSetting[];
   vipPositionRates: VipPositionRate[];
   resortSpends: ResortSpend[];
-  customerImportJobs: CustomerImportJob[];
   counters: Record<string, number>;
 };
 
@@ -741,22 +739,13 @@ export function buildBusiness(clock: SeedClock, members: readonly OrgMember[], p
   const commissions = [...kept, ...saleCommissions];
   const resortSpends = buildResortSpends(clock, memberships);
 
-  const importedIds = customers.filter((customer) => customer.branchId === "branch-b" && customer.status !== "draft").map((customer) => customer.id);
-  const walkIns = customers.filter((customer) => customer.acquisitionChannel === "Walk-In").map((customer) => customer.id);
-  const customerImportJobs: CustomerImportJob[] = [
-    { id: "imp-1", fileName: "team-sinag-customers.xlsx", createdAt: clock.at(clock.ago(150), "10:15"), actorId: "dev-admin",
-      totalRows: importedIds.length, createdCount: importedIds.length, needsReviewCount: 0, invalidCount: 0, createdCustomerIds: importedIds },
-    { id: "imp-2", fileName: "walk-in-registrations.csv", createdAt: clock.at(clock.ago(30), "14:40"), actorId: "dev-admin",
-      totalRows: walkIns.length + 3, createdCount: walkIns.length, needsReviewCount: 2, invalidCount: 1, createdCustomerIds: walkIns },
-  ];
-
   const highest = (items: Array<{ id: string }>, prefix: string) => Math.max(0, ...items.map((item) => Number(item.id.replace(`${prefix}-`, "")) || 0));
   const counters: Record<string, number> = {
     contract: highest(contracts, "ctr") + 1, sale: highest(sales, "sale") + 1, payment: highest(payments, "pay") + 1,
     membership: highest(memberships, "memb") + 1, commission: next, adjustment: highest(sales.flatMap((sale) => sale.adjustments), "adj") + 1,
-    resortSpend: highest(resortSpends, "rs") + 1, customerImport: 3,
+    resortSpend: highest(resortSpends, "rs") + 1,
   };
   for (const [month, sequence] of ctx.vipSequence) counters[`vip-number:${month}`] = sequence;
 
-  return { customers, contracts, sales, payments, memberships, commissions, commissionRateSettings, vipPositionRates, resortSpends, customerImportJobs, counters };
+  return { customers, contracts, sales, payments, memberships, commissions, commissionRateSettings, vipPositionRates, resortSpends, counters };
 }

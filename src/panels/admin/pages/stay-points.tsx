@@ -22,6 +22,7 @@ import { Money } from "@/shared/components/modern/money";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { DetailActions } from "@/shared/components/modern/detail-actions";
 import { RecordDetailsSheet, type DetailSection } from "@/shared/components/modern/record-sheet";
+import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
 import { RowActionsMenu } from "@/shared/components/modern/row-menu";
 import { ToneBadge, StatusBadge } from "@/shared/components/modern/status-badge";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm";
@@ -276,7 +277,8 @@ export function WelcomeGiftPanel() {
 
 /** Resort bills of the chosen membership. Approve from the row menu or details; refunds are recorded from a bill's details. */
 export function ResortBillsPanel() {
-  const { current, supplementary } = useSelectedMembership();
+  const { current, supplementary, points } = useSelectedMembership();
+  const isRowUnread = useUnreadRows<ResortSpend>("resort-spend");
   const action = useStayPointsAction();
   const access = useAccessSnapshot();
   const canEnter = access.can("stay-points", "create");
@@ -286,7 +288,7 @@ export function ResortBillsPanel() {
   const { confirmRun, dialog: confirmation } = useConfirmRun();
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
-  if (!current) return null;
+  if (!current || points.isLoading || points.error) return null;
 
   const approve = (bill: ResortSpend) => confirmRun({
     title: "Approve This Resort Bill?", description: "Its amount will count toward the spending that counts in the period of its bill date.",
@@ -302,10 +304,11 @@ export function ResortBillsPanel() {
 
   return (
     <>
-      <DataTable data={current.spends} columns={billColumns} getRowId={(row) => row.id} emptyText="No resort bills recorded." caption="Pending Bills"
+      <DataTable data={current.spends} columns={billColumns} getRowId={(row) => row.id} isRowUnread={isRowUnread} emptyText="No resort bills recorded." caption="Pending Bills"
         onRowOpen={(row) => setDetailId(row.id)} getRowLabel={(row) => `Open ${billName(row)}`}
         rowActions={(row) => <RowActionsMenu itemName={billName(row)}
           extraItems={mayApprove(row) ? [{ key: "approve", label: "Approve Bill", tone: "success", icon: Check, onClick: () => approve(row) }] : []} />} />
+      {bill ? <ReadOpenedRecord type="resort-spend" id={bill.id} /> : null}
       <RecordDetailsSheet
         open={bill !== undefined}
         onClose={() => setDetailId(null)}

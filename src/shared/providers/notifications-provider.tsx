@@ -14,6 +14,10 @@ export type NotificationsValue = {
   unreadIds: ReadonlySet<string>;
   /** True when the server refused the Activity feed for this account. */
   denied: boolean;
+  /** Authorized, unread events grouped by exact record type and ID. */
+  unreadRecords?: ReadonlyMap<string, readonly string[]>;
+  recordFeedReady?: boolean;
+  markRecordsRead?: (eventIds: readonly string[]) => void;
   /** Mark one opened item as read for this user. */
   markRead: (eventId: string) => void;
   /** Mark every currently known unread item as read; later arrivals stay unread. */

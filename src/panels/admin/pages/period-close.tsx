@@ -6,6 +6,7 @@ import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table
 import { Money } from "@/shared/components/modern/money";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
+import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm";
 import { formatDate } from "@/shared/lib/format-date";
 import { addMonthsToDate, manilaToday } from "@/shared/lib/dates";
@@ -43,12 +44,13 @@ const EXPORT_COLUMNS: ReportColumn<ClosedMonth>[] = [
 export function PeriodClosePanel() {
   const canClose = useOperation("contracts.approve");
   const months = useClosedMonths();
+  const isRowUnread = useUnreadRows<ClosedMonth>("closed-month", (row) => row.month);
   const close = useCloseMonth();
   const { confirmRun, dialog } = useConfirmRun();
   const latest = addMonthsToDate(manilaToday(), -1)?.slice(0, 7) ?? "";
   const [month, setMonth] = useState(latest);
   const [detailMonth, setDetailMonth] = useState<string | null>(null);
-  const detail = detailMonth ? months.data?.find((item) => item.month === detailMonth) ?? null : null;
+  const detail = detailMonth && !months.isLoading && !months.error ? months.data?.find((item) => item.month === detailMonth) ?? null : null;
   return (
     <>
       {dialog}
@@ -71,9 +73,10 @@ export function PeriodClosePanel() {
           <ReportExport report="Month-End" fileName="period-close" columns={EXPORT_COLUMNS} rows={months.data ?? []} range={null} printable={false} />
         </div>
         <QueryState isLoading={months.isLoading} error={months.error}>
-          <DataTable data={months.data ?? []} columns={columns} getRowId={(row) => row.month} caption="Closed Months" emptyText="No months have been closed." onRowOpen={(row) => setDetailMonth(row.month)} getRowLabel={(row) => `View closed month ${row.month}`} />
+          <DataTable data={months.data ?? []} columns={columns} getRowId={(row) => row.month} isRowUnread={isRowUnread} caption="Closed Months" emptyText="No months have been closed." onRowOpen={(row) => setDetailMonth(row.month)} getRowLabel={(row) => `View closed month ${row.month}`} />
         </QueryState>
       </section>
+      {detail ? <ReadOpenedRecord type="closed-month" id={detail.month} /> : null}
       <RecordDetailsSheet
         open={detail !== null}
         onClose={() => setDetailMonth(null)}

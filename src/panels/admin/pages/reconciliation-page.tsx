@@ -13,6 +13,7 @@ import { FormDialog } from "@/shared/components/modern/form-dialog";
 import { Money } from "@/shared/components/modern/money";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
+import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
 import { formatDate } from "@/shared/lib/format-date";
 import { MoneyField, SelectField, TextAreaField } from "@/shared/forms/modern";
 import { manilaToday } from "@/shared/lib/dates";
@@ -91,11 +92,12 @@ export function ReconciliationPanel() {
   const [period, setPeriod] = useState(options[0].value);
   const totals = useReconciliationTotals(period, canReconcile);
   const entries = useReconciliationEntries(canReconcile);
+  const isRowUnread = useUnreadRows<ReconciliationEntry>("reconciliation");
   const [recording, setRecording] = useState<SourceTotal | null>(null);
   const [measureId, setMeasureId] = useState<string | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const monthEntries = (entries.data ?? []).filter((entry) => entry.period === period).reverse();
-  const detail = detailId ? (entries.data ?? []).find((entry) => entry.id === detailId) ?? null : null;
+  const detail = detailId ? monthEntries.find((entry) => entry.id === detailId) ?? null : null;
 
   const rows = useMemo<MeasureRow[]>(
     () => (totals.data ?? []).map((total) => {
@@ -139,7 +141,8 @@ export function ReconciliationPanel() {
                 <h2 className="tw:text-base tw:font-semibold">Decisions for This Month</h2>
                 <ReportExport report="Spreadsheet Comparison" fileName={`reconciliation-${period}`} columns={ENTRY_EXPORT} rows={monthEntries} range={{ from: period, to: period }} printable={false} />
               </div>
-              <DataTable data={monthEntries} columns={ENTRY_COLUMNS} getRowId={(row) => row.id} emptyText="No decision has been recorded for this month." caption="Spreadsheet Comparison Decisions" onRowOpen={(row) => setDetailId(row.id)} getRowLabel={(row) => `View decision for ${MEASURE_LABELS[row.measure]}`} />
+              <DataTable data={monthEntries} columns={ENTRY_COLUMNS} getRowId={(row) => row.id} isRowUnread={isRowUnread} emptyText="No decision has been recorded for this month." caption="Spreadsheet Comparison Decisions" onRowOpen={(row) => setDetailId(row.id)} getRowLabel={(row) => `View decision for ${MEASURE_LABELS[row.measure]}`} />
+              {detail ? <ReadOpenedRecord type="reconciliation" id={detail.id} /> : null}
               <RecordDetailsSheet
                 open={detail !== null}
                 onClose={() => setDetailId(null)}

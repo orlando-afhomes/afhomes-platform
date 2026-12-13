@@ -17,6 +17,7 @@ import { formatDate } from "@/shared/lib/format-date";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
 import { matchesSearch } from "@/shared/lib/search";
 import { SchemeDialog } from "../components/vip-dialogs";
+import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
 import { humanize } from "@/shared/lib/humanize";
 
 /**
@@ -25,6 +26,7 @@ import { humanize } from "@/shared/lib/humanize";
  */
 export function PaymentSchemesTab({ creating, onCloseCreate }: { creating: boolean; onCloseCreate: () => void }) {
   const schemes = usePaymentSchemes();
+  const isRowUnread = useUnreadRows("payment-scheme");
   const products = useVipProducts();
   const canManage = useOperation("vip-products.manage");
   const [schemeOpen, setSchemeOpen] = useState(false);
@@ -61,7 +63,7 @@ export function PaymentSchemesTab({ creating, onCloseCreate }: { creating: boole
             { label: "Status filter", value: statusFilter, onChange: setStatusFilter, options: [{ value: "all", label: "All statuses" }, { value: "available", label: "Available" }, { value: "unavailable", label: "Unavailable" }] },
             { label: "Card level filter", value: tierFilter, onChange: setTierFilter, options: [{ value: "all", label: "All card levels" }, ...configurationTierOptions(products.data, schemes.data?.flatMap((item) => item.applicableTiers))] },
           ]} />
-          <DataTable data={visibleSchemes} columns={schemeColumns} getRowId={(row) => row.id} emptyText={(schemes.data ?? []).length === 0 ? "No payment plans." : "No payment plans match the filters."} caption="Payment Plans" onRowOpen={(row) => setSchemeId(row.id)} getRowLabel={(row) => `Open ${row.label}`} rowActions={(row) => <RowActionsMenu itemName={row.label} onEdit={canManage ? () => openSchemeEditor(row) : undefined} />} />
+          <DataTable data={visibleSchemes} columns={schemeColumns} isRowUnread={isRowUnread} getRowId={(row) => row.id} emptyText={(schemes.data ?? []).length === 0 ? "No payment plans." : "No payment plans match the filters."} caption="Payment Plans" onRowOpen={(row) => setSchemeId(row.id)} getRowLabel={(row) => `Open ${row.label}`} rowActions={(row) => <RowActionsMenu itemName={row.label} onEdit={canManage ? () => openSchemeEditor(row) : undefined} />} />
         </QueryState>
       <RecordDetailsSheet
         open={schemeDetail !== null}
@@ -74,6 +76,7 @@ export function PaymentSchemesTab({ creating, onCloseCreate }: { creating: boole
             ? [
                 {
                   title: "Terms",
+                  content: <ReadOpenedRecord type="payment-scheme" id={schemeDetail.id} />,
                   rows: [
                     { label: "Category", value: humanize(schemeDetail.category) },
                     { label: "Payment code", value: schemeDetail.paymentCode },
@@ -96,6 +99,7 @@ export function PaymentSchemesTab({ creating, onCloseCreate }: { creating: boole
         history={schemeDetail ? schemeDetail.changes.map((item) => ({ key: `${item.date}-${item.version}`, when: `Changed on ${formatDate(item.date)}`, text: item.reason })) : []}
         footer={schemeDetail && canManage ? <Button type="button" variant="warning" onClick={() => { openSchemeEditor(schemeDetail); setSchemeId(null); }}><Pencil aria-hidden="true" /> Edit Payment Plan</Button> : undefined}
       />
+      {canManage && schemeOpen && !creating && editingScheme ? <ReadOpenedRecord type="payment-scheme" id={editingScheme.id} /> : null}
       <SchemeDialog open={creating || schemeOpen} scheme={creating ? null : editingScheme} onClose={() => { setSchemeOpen(false); onCloseCreate(); }} />
     </>
   );

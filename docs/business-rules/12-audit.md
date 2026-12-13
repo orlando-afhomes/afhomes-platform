@@ -134,7 +134,7 @@ Identity preservation: keep the canonical person/account identity traceable acro
 
 ## 12. Customer Management Audit
 
-Use `docs/business-rules/04-customers.md`. Document audit requirements for customer creation, customer draft creation, draft updates, application submission, application correction, customer information changes, customer status changes, authorized referral changes, supporting document updates, customer import, historical identity reconciliation, duplicate-record resolution, and the Administrator's approval of a seller-started customer, its return to the Clerk with a reason, and its rejection with a reason (owner follow-up 23; nothing is deleted).
+Use `docs/business-rules/04-customers.md`. Document audit requirements for customer creation, customer draft creation, draft updates, application submission, application correction, customer information changes, customer status changes, authorized referral changes, supporting document updates, customer export, historical record entry, identity reconciliation, duplicate-record resolution, and the Administrator's approval of a seller-started customer, its return to the Clerk with a reason, and its rejection with a reason (owner follow-up 23; nothing is deleted).
 
 Drafts: a customer draft may be saved with incomplete or blank fields. Audit logging must not incorrectly treat draft creation as a completed application or Active membership.
 
@@ -211,7 +211,7 @@ VIP Number (doc 06 §3 and §6; owner ruling R2, 2026-11-12): one 17-character n
 
 Use `docs/business-rules/09-membership.md` (owner ruling R10, 2026-11-12). Points follow the signed Grant's Annual Welcome Gift: fixed annual tranches per tier, each released only when Qualifying Spend reaches the tier minimum in its measurement period, or by a Compassionate Waiver. Spend-to-Earn is removed.
 
-Required audit events (doc 09 §24): Card Claim Date recording; Points Activation Date setting and its cause (first redemption or deemed); resort bill entry with its system-wide unique OR number, blocked duplicate OR numbers, bill approval, correction and refund; tranche release, Non-Activation and waiver release; waiver request, grant or refusal with written reason; reservation, redemption, cancellation return and no-show forfeit (doc 10); transfer closure; expiry forfeit; Financial Hold and restoration; historical import.
+Required audit events (doc 09 §24): Card Claim Date recording; Points Activation Date setting and its cause (first redemption or deemed); resort bill entry with its system-wide unique OR number, blocked duplicate OR numbers, bill approval, correction and refund; tranche release, Non-Activation and waiver release; waiver request, grant or refusal with written reason; reservation, redemption, cancellation return and no-show forfeit (doc 10); transfer closure; expiry forfeit; Financial Hold and restoration; historical record entry.
 
 Each record keeps the actor, timestamp, membership and VIP Number, tranche and bucket (weekday/non-holiday or weekend/holiday), previous and resulting values, reason, and supporting reference.
 
@@ -297,7 +297,9 @@ Document the need for an authorized retention policy. Potential considerations: 
 
 ~~Important: do not invent retention durations such as 5, 7, 10, or 20 years.~~ Superseded 2026-11-22: the owner adopted a working ten-year schedule (see the amendment at the end of this document). Legal advice may still replace it.
 
-History import (owner ruling R11 item 5): every seller and every unfinished sale is imported with its full receipt history; finished sales stay in the company's Excel archives and are not imported (doc 11 §26). Imported records keep their original dates and are identifiable as imported. Imported receipts are marked "Approved (imported)"; an Administrator signs off each import batch once, and the sign-off is an audit event recording the batch, the number of records, the actor and the timestamp (owner follow-up ruling, 2026-11-12; doc 07 §20).
+**Superseded on 2026-12-13:** Spreadsheet imports and batch sign-off are retired. Retiring an import feature does not authorize removing its historical audit trail. Any separately authorized cleanup follows the permanent-delete rules and preserves the required deletion record.
+
+Former history import rule (owner ruling R11 item 5; retained for reference): every seller and every unfinished sale was imported with its full receipt history; finished sales stayed in the company's Excel archives and were not imported (doc 11 §26). Imported records keep their original dates and are identifiable as imported. Imported receipts were marked "Approved (imported)"; an Administrator signed off each import batch once, and the sign-off is an audit event recording the batch, the number of records, the actor and the timestamp (owner follow-up ruling, 2026-11-12; doc 07 §20). Superseded on 2026-12-13; historical audit events stay readable.
 
 Append-only compatibility: normal operational audit history remains append-only. Exceptional lawful records-management procedures must be separately authorized, controlled, and auditable where legally permitted.
 
@@ -506,7 +508,7 @@ These rulings are authoritative and take precedence over earlier text in this do
 2. **Receipt history (R6).** Fix and resend keeps every earlier version; a reversal is a dated event with actor and reason, never a deletion; a late receipt's admission into the first open month is recorded. Section 14.
 3. **Month close and defaults (R7).** Month close, the 90-day no-payment listing, Defaulted marking and return to Active are audited events performed by the Administrator or the Super Administrator (marking and closing) or the system (listing). Section 14; doc 13 §4.5 and §4.6.
 4. **Retention (R11 item 4).** Records are kept forever, and nothing is deleted until legal advice sets a retention period. No duration is invented. Sections 6, 21.2 and 25.
-5. **History import (R11 item 5).** Every seller and every unfinished sale is imported with its full receipt history; finished sales stay in the Excel archives; a side-by-side parallel run follows and the switch happens when a month closes with no unexplained differences (Rollout Guide v1.4 §6 and §8). Section 21.2; doc 11 §26.
+5. **History import (R11 item 5).** Every seller and every unfinished sale is imported with its full receipt history; finished sales stay in the Excel archives; a side-by-side parallel run follows and the switch happens when a month closes with no unexplained differences (Rollout Guide v1.4 §6 and §8). Section 21.2; doc 11 §26. **Superseded on 2026-12-13: spreadsheet history import and batch sign-off are retired.**
 6. **No public lookup (R11 item 1).** There is no public VIP card or customer check; only staff check cards (doc 11 §21).
 7. **IGP in scope (R11 item 2).** IGP audit events follow this document; IGP rules are in `docs/business-rules/14-igp.md`. Section 2.
 8. **Redemption (R11 item 3; 2026-11-17 status, later retired).** Live Redemption stays disabled until the owner authorizes it; the staff prototype was retired on 2026-11-26 (doc 10 amendment). Section 18.
@@ -525,7 +527,7 @@ Wording aligned with the rewritten docs 06, 08, 09, 10 and 14. No new rule is in
 
 These rulings take precedence over earlier text in this document where they differ.
 
-1. **Imported receipts.** History receipts come in marked "Approved (imported)". An Administrator signs off each import batch once; the batch sign-off is audited (history import paragraph above the append-only compatibility note; doc 07 §20).
+1. **Imported receipts.** History receipts come in marked "Approved (imported)". An Administrator signs off each import batch once; the batch sign-off is audited (history import paragraph above the append-only compatibility note; doc 07 §20). **Superseded on 2026-12-13: spreadsheet import and batch sign-off are retired.**
 18. **Bookings.** Room bookings with points are made by front-desk or office staff with a Bookings operation permission, with no separate approval step. Every booking is audited, and Admins can cancel or correct any booking (section 18). The former outstanding item is resolved.
 3. **Sale record approval (follow-up 3).** The Administrator's approval of the sale record is an audited event; the sale counts at 25% once it is approved (section 14).
 23. **Customer approval (follow-up 23).** Admin approval of a seller-started customer, return to the Clerk with a reason, and rejection with a reason are audited events; nothing is deleted (section 12).
@@ -610,3 +612,9 @@ This amendment supersedes the append-only rule in section 6 and the database tri
 - No ordinary role sees Super Administrator actions, including in Security and Compliance. Administrators cannot see peers’ business activity. Authorized Administrators and Super Administrators receive staff, system and public-submission events; seller events additionally follow the reporting scope in doc 02. Existing area and record permissions still apply. A separate Security and Compliance view is limited to Super Administrators and explicitly authorized Administrators.
 - The bell counts unread eligible actions by others and shows `99+` from 100. Navlinks and navtabs use red dots only; an eligible action without a dedicated destination uses Activity. Opening an item or choosing Mark all as read clears the applicable saved unread state. Visiting a tab or opening the bell alone does not.
 - Older events appear as already read only where access can be verified. Uncertain records are kept in Super Administrator–only audit history.
+
+### Unread record rows (owner decision, 2026-12-13)
+
+- An eligible unread Activity event by someone else marks a row only when its record type and stable ID exactly match. All authorized lists showing the same record share its state. No matching by names, values, or related IDs. An event without a matching live row remains available in the bell and Activity when eligible.
+- A successful record open clears the matching events already known at that point. This applies to a row, a detail link, or a direct route. A failed or denied open clears nothing. Later events stay unread until another open or an explicit read action. Hovering, selecting, or opening a menu or list does not clear record events, including when a bell entry leads to a list. Opening the event details in Activity still reads that event; Mark all read remains available.
+- The bell, navigation dots, and rows share the same per-user state in this browser. The browser keeps up to 2,000 read marks, prioritizing events still loaded in the current authorized Activity feed. There is no cross-device sync.

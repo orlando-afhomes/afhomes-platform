@@ -52,12 +52,6 @@ export const CustomerCorrectBody = z.strictObject({ ...customerFields, reason: z
 
 export const CustomerReviewBody = z.strictObject({ reason: z.string().min(1).max(500) });
 
-export const CustomerImportBody = z.strictObject({
-  fileName: z.string().min(1).max(200),
-  records: z.array(z.record(z.string(), z.string().max(500))).min(1).max(1_000),
-  declaration: z.boolean(),
-});
-
 export const CustomerExportBody = z.strictObject({
   format: z.enum(["xlsx", "csv", "pdf"]),
   count: z.number().int().min(0).max(5_000),
@@ -86,7 +80,7 @@ export const UpdateContractBody = z.strictObject({
 });
 export const ProposeTermsAmendmentBody = z.strictObject({
   priceCentavos: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-  schemeId: idField,
+  schemeId: z.string().min(1).max(100),
   reason: z.string().min(1).max(500),
   signedReference: z.string().max(200).optional(),
   months: z.number().int().min(1).max(12).optional(),
@@ -101,6 +95,8 @@ export const TierChangeBody = z.strictObject({
   schemeId: z.string().min(1).max(100),
   signedReference: z.string().min(1).max(200),
   reason: z.string().min(1).max(500),
+  priceCentavos: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
+  months: z.number().int().min(1).max(12).optional(),
   sellerMemberId: idField.optional(),
   referrerMemberId: idField.nullable().optional(),
 });
@@ -221,12 +217,6 @@ export const ReconciliationRecordBody = z.strictObject({
 
 export const ReconciliationPeriodQuery = z.strictObject({ period: monthField });
 export const ReconciliationMonthQuery = z.strictObject({ month: monthField });
-
-export const ReceiptImportCreateBody = z.strictObject({
-  fileName: z.string().min(1).max(200),
-  records: z.array(z.record(z.string(), z.string().max(500))).min(1).max(1_000),
-  declaration: z.boolean(),
-});
 
 export const SubmitPaymentBody = z.strictObject({
   contractId: idField,
@@ -648,12 +638,6 @@ export const IgpActionBody = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("correct"), id: idField, input: IgpCorrectBody }),
   z.strictObject({ type: z.literal("document"), id: idField, key: z.enum(["reservation", "cts", "goodwill_grant", "deed", "formal_grant", "lease", "spa"]), signedDate: dateOnly, signers: z.string().min(1).max(200) }),
 ]);
-
-export const IgpHistoryImportBody = z.strictObject({
-  fileName: z.string().min(1).max(200),
-  records: z.array(z.record(z.string(), z.string().max(500))).min(1).max(1_000),
-  declaration: z.boolean(),
-});
 
 export const IgpProjectBody = z.strictObject({ name: z.string().min(1).max(80), location: z.string().max(80).optional() });
 export const IgpProjectPatch = z.strictObject({ name: z.string().min(1).max(80).optional(), location: z.string().max(80).optional(), status: z.enum(["active", "inactive"]).optional() });

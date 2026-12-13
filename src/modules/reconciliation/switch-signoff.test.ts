@@ -3,7 +3,7 @@ import { checkMonthSwitchReady } from "./switch-signoff";
 import type { AllowanceReview } from "@/modules/commissions/allowances";
 import type { ReconciliationEntry, SourceTotal } from "@/modules/reconciliation/rules";
 
-const totals: SourceTotal[] = (["verified_receipts", "imported_receipts", "sales_value", "commissions_payable", "commissions_paid"] as const)
+const totals: SourceTotal[] = (["verified_receipts", "sales_value", "commissions_payable", "commissions_paid"] as const)
   .map((measure) => ({ measure, totalCentavos: 1_000_000, records: [] }));
 
 const entry = (measure: ReconciliationEntry["measure"], decision: ReconciliationEntry["decision"], reason: string | null = null): ReconciliationEntry => ({

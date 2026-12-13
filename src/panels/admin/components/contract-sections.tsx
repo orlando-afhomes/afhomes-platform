@@ -1,5 +1,7 @@
 "use client";
 
+import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
+
 import { useId, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Award, Calendar, CalendarCheck, CalendarDays, Check, Clock, CreditCard, Diamond, FileText, Hourglass, IdCard, Layers, Receipt, Scale, Star, Tag, User, UserCheck, type LucideIcon } from "lucide-react";
@@ -117,6 +119,7 @@ export function ContractPageFrame({
   anyOf,
   parentCrumbs,
   includePaymentReference = false,
+  requiresCancellation = false,
   actions,
   children,
 }: {
@@ -124,6 +127,7 @@ export function ContractPageFrame({
   anyOf: AdminModuleId[];
   parentCrumbs: BreadcrumbItem[];
   includePaymentReference?: boolean;
+  requiresCancellation?: boolean;
   actions?: (record: ContractRecord) => ReactNode;
   children: (record: ContractRecord) => ReactNode;
 }) {
@@ -165,6 +169,7 @@ export function ContractPageFrame({
   const title = recordLabel("Contract", contract.customerName, record.planName);
   return (
     <AdminPage anyOf={anyOf} title={title} crumbs={[...parentCrumbs, { label: title }]} actions={actions?.(full)}>
+      <ReadOpenedRecord type="contract" id={record.contractError || (requiresCancellation && !contract.cancellation) ? null : contract.id} />
       {record.membershipUnavailable ? (
         <div className="tw:mb-4">
           <InfoNote title={record.membershipDenied ? "Membership data is hidden" : "Membership data is not connected"}>
@@ -471,6 +476,7 @@ export function ContractLedgerSection({ record }: { record: ContractRecord }) {
 
 /** Payments list. Pass `actions` (from usePaymentActions) to make rows actionable; omitted, the list is read-only. */
 export function ContractPaymentsSection({ record, actions }: { record: ContractRecord; actions?: { rowActions: (payment: PaymentView) => ReactNode; open?: (payment: PaymentView) => void } }) {
+  const isRowUnread = useUnreadRows("payment");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const canSelectRows = usePurgeSelection();
   const columns = useMemo<ColumnDef<PaymentView, unknown>[]>(
@@ -491,6 +497,7 @@ export function ContractPaymentsSection({ record, actions }: { record: ContractR
       </div>
       <DataTable
         data={record.payments}
+        isRowUnread={isRowUnread}
         columns={columns}
         getRowId={(row) => row.id}
         selection={canSelectRows ? { selected, onChange: setSelected } : undefined}

@@ -9,7 +9,7 @@ import { queryKeys } from "@/data/query-keys";
 import { ApiRequestError } from "@/data/http/client";
 import { useAccessSnapshot } from "@/data/access-snapshot";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
-import { unreadEvents } from "@/modules/notifications/unread";
+import { retainReadIds, unreadByRecord, unreadEvents } from "@/modules/notifications/unread";
 import { notificationDestination } from "@/panels/admin/notifications/module-nav";
 import { findSelectedKeys } from "@/panels/admin/components/nav-match";
 import { ADMIN_AREA_TABS, adminNavigation, isNavRuleAllowed, normalizePath, type AdminAreaTabRule, type AdminNavKey } from "@/panels/admin/navigation";
@@ -36,11 +36,10 @@ function loadReadIds(identityId: string): Set<string> {
   }
 }
 
-function saveReadIds(identityId: string, ids: ReadonlySet<string>) {
+function saveReadIds(identityId: string, ids: ReadonlySet<string>, items: readonly AuditEventView[]) {
   if (typeof window === "undefined") return;
   try {
-    // Keep the newest window of markers; re-reading an old event is harmless.
-    window.localStorage.setItem(readStorageKey(identityId), JSON.stringify([...ids].slice(-1000)));
+    window.localStorage.setItem(readStorageKey(identityId), JSON.stringify(retainReadIds(ids, items)));
   } catch {
     // Storage can be unavailable (private mode). Read state then lasts for this session only.
   }
@@ -120,25 +119,19 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     return { byNavKey, byTab, total: unread.length };
   }, [feed.isError, unread, granted, operations]);
 
-  const markRead = useCallback((eventId: string) => {
+  const markRecordsRead = useCallback((eventIds: readonly string[]) => {
     setReadState((prev) => {
-      if (prev.identityId !== identity.id || prev.ids.has(eventId)) return prev;
+      if (prev.identityId !== identity.id || eventIds.every((id) => prev.ids.has(id))) return prev;
       const ids = new Set(prev.ids);
-      ids.add(eventId);
-      saveReadIds(identity.id, ids);
+      for (const id of eventIds) ids.add(id);
+      saveReadIds(identity.id, ids, items);
       return { identityId: prev.identityId, ids };
     });
-  }, [identity.id]);
-
-  const markAllRead = useCallback(() => {
-    setReadState((prev) => {
-      if (prev.identityId !== identity.id || unread.length === 0) return prev;
-      const ids = new Set(prev.ids);
-      for (const event of unread) ids.add(event.id);
-      saveReadIds(identity.id, ids);
-      return { identityId: prev.identityId, ids };
-    });
-  }, [identity.id, unread]);
+  }, [identity.id, items]);
+  const markRead = useCallback((id: string) => markRecordsRead([id]), [markRecordsRead]);
+  const markAllRead = useCallback(() => markRecordsRead(unread.map(({ id }) => id)), [markRecordsRead, unread]);
+  const unreadRecords = useMemo(() => unreadByRecord(feed.isError ? [] : unread), [feed.isError, unread]);
+  const recordFeedReady = feed.isSuccess;
 
   const events = useMemo(
     () => items.filter((event) => event.actorId !== identity.id).slice(0, 30),
@@ -160,8 +153,11 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       denied: feedDenied,
       markRead,
       markAllRead,
+      unreadRecords,
+      recordFeedReady,
+      markRecordsRead,
     };
-  }, [activeArea, areaTabs, counts, events, unreadIds, feedDenied, markRead, markAllRead]);
+  }, [activeArea, areaTabs, counts, events, unreadIds, feedDenied, markRead, markAllRead, unreadRecords, recordFeedReady, markRecordsRead]);
 
   return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;
 }

@@ -2,12 +2,35 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { AdminNavList } from "./components/nav-list";
 import { getDevIdentity } from "@/data/seed/dev-identities";
 import { getRoleAwareAdminNavigation } from "@/panels/admin/navigation";
+
+import { NotificationsContext, useNotifications } from "@/shared/providers/notifications-provider";
+
+function UnreadNav({ collapsed }: { collapsed: boolean }) {
+  const notifications = useNotifications();
+  return <NotificationsContext.Provider value={{ ...notifications, unreadByNavKey: { customers: 1, finance: 1 } }}>
+    <AdminNavList items={getRoleAwareAdminNavigation(getDevIdentity("dev-admin"))} pathname="/admin/customers" collapsed={collapsed} />
+  </NotificationsContext.Provider>;
+}
+
+it.each([false, true])("anchors direct and grouped unread badges to their icons (collapsed=%s)", (collapsed) => {
+  const { unmount } = render(<UnreadNav collapsed={collapsed} />);
+  try {
+    const items = [screen.getByRole("link", { name: /^Customers.*Unread/ }), screen.getByRole("button", { name: /^Finance.*Unread/ })];
+    for (const item of items) {
+      const badge = within(item).getByRole("img", { name: "Unread notifications" });
+      expect(badge.parentElement?.querySelector("svg")).not.toBeNull();
+      expect(badge.parentElement).not.toBe(item);
+    }
+  } finally {
+    unmount();
+  }
+});
 
 const queryClient = new QueryClient();
 

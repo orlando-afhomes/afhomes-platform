@@ -1,5 +1,7 @@
 "use client";
 
+import { ReadOpenedRecord } from "../notifications/record-read";
+
 import { EMPTY } from "@/shared/lib/empty-value";
 import { useId, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -368,6 +370,7 @@ export function SalesNetworkMemberDetailPage() {
         </Link>
       }
     >
+      <ReadOpenedRecord type="member" id={memberQuery.isSuccess ? member.id : null} />
       <div className="tw:flex tw:flex-col tw:gap-6">
         <DetailHero
           ariaLabel={`Member summary for ${member.displayName}`}

@@ -15,10 +15,8 @@ import type { PaymentRepository, PaymentView, SubmitPaymentInput, UnmatchedRecei
 import type { ReferenceEntryView, ReferenceListRepository } from "@/data/contracts/reference-list";
 import type { ProductRepository } from "@/data/contracts/product-repository";
 import type { TierLevelRepository, TierLevelView } from "@/data/contracts/tier-level";
-import type { HistoryImportRepository } from "@/data/contracts/history-import";
 import type { MembershipRepository, MembershipView, CustomerLookupResult } from "@/data/contracts/membership-repository";
 import type { MembershipPoints, StayPointsOverview, StayPointsRepository } from "@/data/contracts/stay-points";
-import type { ReceiptImportBatch } from "@/modules/imports/receipt-import";
 import type { RegistrationRepository, RegistrationCorrectionView } from "@/data/contracts/registration-repository";
 import type { ReportRepository } from "@/data/contracts/report-repository";
 import type { AuditRepository } from "@/data/contracts/audit-repository";
@@ -36,13 +34,12 @@ import { getCurrentAccreditationRecord } from "@/modules/accreditation/eligibili
 import type { AccreditationRecord, RegistrationApplication } from "@/modules/accreditation/types";
 import type { Account, AccountPolicies, AccountStatus } from "@/modules/accounts/types";
 import type { Customer, CustomerDraftInput } from "@/modules/customers/types";
-import type { CustomerImportJob } from "@/modules/customers/import";
 import type { Experience } from "@/modules/experiences/types";
 import type { IgpCatalogRepository, IgpCatalog, IgpProjectView, IgpUnitView } from "@/data/contracts/igp-catalog";
 import type { IgpRegister, IgpRepository } from "@/data/contracts/igp-repository";
 import type { CommissionRateDirectory, CommissionRepository, CommissionView } from "@/data/contracts/commission-repository";
 import type { CommissionClawback, CommissionPayoutList } from "@/modules/commissions/types";
-import type { IgpHistoryBatch, IgpSale } from "@/modules/igp/types";
+import type { IgpSale } from "@/modules/igp/types";
 import type { Department, DepartmentRole, DepartmentRoleOption, OrgMember, StaffMember } from "@/modules/organization/types";
 import type { AccreditedSellerResult, ReferralSponsorVerificationResult } from "@/modules/sales-network/types";
 import type { SeatVacancy } from "@/modules/sales-network/vacancy";
@@ -182,8 +179,6 @@ const customers = (): Partial<CustomerRepository> => ({
       await uploadCustomerIdImages(id, uploads);
       return (await apiFetch<{ customer: Customer }>(`/customers/${id}/correct`, { method: "POST", body: { ...body, reason } })).customer;
     }),
-  importCustomers: async (input) => (await apiFetch<{ job: CustomerImportJob }>("/customers/import", { method: "POST", body: input })).job,
-  listImportJobs: async (options) => (await apiFetch<{ items: CustomerImportJob[] }>("/customers/imports", { signal: signalOf(options) })).items,
   exportCustomers: async (input) => (await apiFetch<{ items: Customer[] }>("/customers/export", { method: "POST", body: input })).items,
 });
 
@@ -211,27 +206,31 @@ const contracts = (): Partial<ContractRepository> => ({
     await apiFetch(`/contracts/${id}/update`, { method: "POST", body: input });
     return contractView(id);
   },
-  proposeTermsAmendment: async (id, input) => {
-    await apiFetch(`/contracts/${id}/terms-amendment`, { method: "POST", body: input });
+  proposeTermsAmendment: async (id, { priceCentavos, schemeId, reason, signedReference, months, dueDates, productCode }) => {
+    await apiFetch(`/contracts/${id}/terms-amendment`, { method: "POST", body: { priceCentavos, schemeId, reason, signedReference, months, dueDates, productCode } });
     return contractView(id);
   },
-  approveTermsAmendment: async (id) => {
-    await apiFetch(`/contracts/${id}/terms-amendment-approve`, { method: "POST" });
+  approveTermsAmendment: async (id, reference) => {
+    await apiFetch(`/contracts/${id}/terms-amendment-approve`, { method: "POST", ...(reference ? { body: { reference } } : {}) });
     return contractView(id);
   },
   confirmTermsAmendment: async (id) => {
     await apiFetch(`/contracts/${id}/terms-amendment-confirm`, { method: "POST" });
     return contractView(id);
   },
-  requestTierChange: async (id, { productCode, schemeId, signedReference, reason, sellerMemberId, referrerMemberId }) => {
+  requestTierChange: async (id, { productCode, schemeId, signedReference, reason, priceCentavos, months, sellerMemberId, referrerMemberId }) => {
     await apiFetch(`/contracts/${id}/tier-change`, {
       method: "POST",
-      body: { productCode, schemeId, signedReference, reason, sellerMemberId, referrerMemberId },
+      body: { productCode, schemeId, signedReference, reason, priceCentavos, months, sellerMemberId, referrerMemberId },
     });
     return contractView(id);
   },
-  approveTierChange: async (id) => {
-    await apiFetch(`/contracts/${id}/tier-change-approve`, { method: "POST" });
+  approveTierChange: async (id, reference) => {
+    await apiFetch(`/contracts/${id}/tier-change-approve`, { method: "POST", ...(reference ? { body: { reference } } : {}) });
+    return contractView(id);
+  },
+  returnLevelChange: async (id, reason) => {
+    await apiFetch(`/contracts/${id}/level-change-return`, { method: "POST", body: { reason } });
     return contractView(id);
   },
   confirmTierChange: async (id) => {
@@ -297,13 +296,6 @@ const sales = (): Partial<SaleRepository> => ({
   },
   listClosedMonths: async (options) => (await apiFetch<{ items: ClosedMonth[] }>("/closed-months", { signal: signalOf(options) })).items,
   closeMonth: async (month) => (await apiFetch<{ month: ClosedMonth }>("/closed-months", { method: "POST", body: { month } })).month,
-});
-
-const historyImports = (): Partial<HistoryImportRepository> => ({
-  listBatches: async (options) => (await apiFetch<{ items: ReceiptImportBatch[] }>("/history-import", { signal: signalOf(options) })).items,
-  createBatch: async (input) => (await apiFetch<{ batch: ReceiptImportBatch }>("/history-import", { method: "POST", body: input })).batch,
-  signOff: async (id) => (await apiFetch<{ batch: ReceiptImportBatch }>(`/history-import/${id}/sign-off`, { method: "POST" })).batch,
-  reject: async (id, reason) => (await apiFetch<{ batch: ReceiptImportBatch }>(`/history-import/${id}/reject`, { method: "POST", body: { reason } })).batch,
 });
 
 /** Turns a receipt's data URL into a file and sends it to the private evidence endpoint. */
@@ -382,7 +374,6 @@ const payments = (): Partial<PaymentRepository> => ({
 const igp = (): Partial<IgpRepository> => ({
   list: async (options) => apiFetch<IgpRegister>("/igp", { signal: signalOf(options) }),
   act: async (action) => (await apiFetch<{ sale: IgpSale | null }>("/igp/actions", { method: "POST", body: action })).sale,
-  importHistory: async (input) => (await apiFetch<{ batch: IgpHistoryBatch }>("/igp/history-import", { method: "POST", body: input })).batch,
 });
 
 const igpCatalog = (): Partial<IgpCatalogRepository> => ({
@@ -719,7 +710,6 @@ export function createHttpRepositories(): Repositories {
     tierLevels: partial("tierLevels", tierLevels()),
     igp: partial("igp", igp()),
     igpCatalog: partial("igpCatalog", igpCatalog()),
-    historyImports: partial("historyImports", historyImports()),
     reports: partial("reports", reports()),
     summaries: partial("summaries", summaries()),
     commissions: partial("commissions", commissions()),

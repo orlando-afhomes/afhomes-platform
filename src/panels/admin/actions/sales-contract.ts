@@ -4,7 +4,7 @@ import type { ContractView } from "@/data/contracts/contract-repository";
 import type { SaleView } from "@/data/contracts/sale-repository";
 import type { ConfirmRunInput } from "@/shared/components/modern/use-confirm";
 import type { ApproveDealOutcome } from "@/modules/contracts/application/approve-deal";
-import { nonStandardStage } from "@/modules/contracts/rules";
+import { isPendingChange, nonStandardStage } from "@/modules/contracts/rules";
 import { recordLabel } from "@/shared/lib/record-label";
 import { notify } from "@/shared/components/modern/app-toaster";
 
@@ -151,6 +151,7 @@ export type ContractMenuPerms = {
   canConfirmNonStandard?: boolean;
   /** This Finance viewer may confirm the pending card level change (doc 06 §9.3). */
   canConfirmTierChange?: boolean;
+  canRequestNonStandardLevelChange?: boolean;
 };
 
 export type ContractMenuCallbacks = {
@@ -178,6 +179,7 @@ export type ContractMenuContract = Pick<
   /** Full sale record when the caller can see it; drives the sale-level dispositions on detail pages. */
   saleView?: Pick<SaleView, "status" | "approval" | "defaultEligible"> | null;
   tierChange?: ContractView["tierChange"];
+  termsAmendment?: ContractView["termsAmendment"];
   replacesContractId?: string;
   replacedByContractId?: string;
 };
@@ -247,8 +249,9 @@ export function buildContractMenuProps(contract: ContractMenuContract, perms: Co
   }
 
   const tierChange = contract.tierChange;
-  const tierChangeOpen = !tierChange || tierChange.status === "confirmed";
-  const canChangeLevel = perms.canPrepare && contract.classification !== "N" && contract.status !== "cancelled" && !contract.replacedByContractId && tierChangeOpen && !pendingCancel;
+  const special = contract.classification === "N";
+  const mayRequest = special ? perms.canRequestNonStandardLevelChange : perms.canPrepare;
+  const canChangeLevel = mayRequest && contract.status !== "cancelled" && !contract.replacedByContractId && !isPendingChange(tierChange) && !isPendingChange(contract.termsAmendment) && !pendingCancel;
   if (canChangeLevel && cb.onChangeCardLevel) {
     add(extraItems, { key: "change-card-level", label: "Change Card Level", tone: "info", icon: ArrowUpDown, onClick: cb.onChangeCardLevel });
   }

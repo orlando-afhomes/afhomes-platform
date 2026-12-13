@@ -140,7 +140,7 @@ describe.skipIf(!up)("pilot API: customer, contract, receipt approval, collectio
     const receipt = (await submitReceipt(contractId, 500_000)).body.payment as Json;
     const before = await db.dbRead<{ contract: { collectionVersion: number }; payment: { status: string } }>(
       `query($c: UUID!, $p: UUID!) { contract(id: $c) { collectionVersion } payment(id: $p) { status } }`, { c: contractId, p: receipt.id });
-    const actor = { userId: (await db.dbRead<{ userAccounts: Array<{ id: string }> }>(`query { userAccounts(where: { email: { eq: "${account("sample-finance").email}" } }) { id } }`)).userAccounts[0].id } as never;
+    const actor = { userId: (await db.dbRead<{ userAccounts: Array<{ id: string }> }>(`query { userAccounts(where: { email: { eq: "${account("sample-finance").email}" } }) { id } }`)).userAccounts[0].id, identity: { roles: ["finance"], roleAssignments: undefined, status: "active" } } as never;
     await expect(common.transact(actor, {
       variableDefinitions: "$c: UUID!, $p: UUID!",
       fields: `bump: contract_updateMany(where: { id: { eq: $c } }, data: { collectionVersion_update: { inc: 1 } })

@@ -1,5 +1,7 @@
 "use client";
 
+import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
+
 import { useDeferredValue, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FileText, Wallet } from "lucide-react";
@@ -32,6 +34,7 @@ const COLLECTION_FILTERS = [
 
 /** Collections tab of the Finance area ([finance]). */
 export function FinanceCollectionsPanel() {
+  const isRowUnread = useUnreadRows<CollectionRow>("contract", (row) => row.contract.id);
   const router = useRouter();
   const tierName = useTierDisplayName();
   const contractHref = useContractHref();
@@ -66,8 +69,9 @@ export function FinanceCollectionsPanel() {
       </AdminStatGrid>
       <FilterBar search={search} onSearch={(value) => { setSearch(value); setPage(1); }} searchLabel="Search customers" filters={[{ label: "Status filter", value: collectionState, onChange: (value) => { setCollectionState(value); setPage(1); }, options: COLLECTION_FILTERS }]} />
       <QueryState isLoading={query.isLoading} error={query.error}>
-        <DataTable data={collections} columns={columns} getRowId={(row) => row.contract.id} emptyText="No contracts match." caption="Payment Status" loading={query.isPlaceholderData} serverPagination={{ page, pageSize: TABLE_PAGE_SIZE, total: query.data?.total ?? 0, onPageChange: setPage }} onRowOpen={(row) => setDetailId(row.contract.id)} getRowLabel={(row) => `View collection for ${row.contract.customerName}`} rowActions={(row) => <RowActionsMenu itemName={`collection for ${row.contract.customerName}`} extraItems={[{ key: "contract", label: "Open Contract", variant: "indigo", icon: FileText, onClick: () => openContract(row) }]} />} />
+        <DataTable isRowUnread={isRowUnread} data={collections} columns={columns} getRowId={(row) => row.contract.id} emptyText="No contracts match." caption="Payment Status" loading={query.isPlaceholderData} serverPagination={{ page, pageSize: TABLE_PAGE_SIZE, total: query.data?.total ?? 0, onPageChange: setPage }} onRowOpen={(row) => setDetailId(row.contract.id)} getRowLabel={(row) => `View collection for ${row.contract.customerName}`} rowActions={(row) => <RowActionsMenu itemName={`collection for ${row.contract.customerName}`} extraItems={[{ key: "contract", label: "Open Contract", variant: "indigo", icon: FileText, onClick: () => openContract(row) }]} />} />
       </QueryState>
+      <ReadOpenedRecord type="contract" id={query.isSuccess && !query.isPlaceholderData ? detail?.contract.id : null} />
       <RecordDetailsSheet
         open={detail !== null}
         onClose={() => setDetailId(null)}

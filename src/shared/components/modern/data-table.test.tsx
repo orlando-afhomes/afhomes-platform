@@ -48,6 +48,21 @@ function SelectionHarness() {
   );
 }
 
+it("labels an unread paginated row without adding a column or turning selection into an open", () => {
+  const open = vi.fn();
+  render(<DataTable data={Array.from({ length: 11 }, (_, index) => ({ id: `r${index + 1}` }))} columns={columnsOf(1)} getRowId={(row) => row.id} emptyText="None" getRowLabel={(row) => `Open ${row.id}`} onRowOpen={open} isRowUnread={(row) => row.id === "r11"} selection={{ selected: new Set(), onChange: () => {} }} />);
+  expect(screen.queryByText("Unread")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+  const row = screen.getByRole("row", { name: "Open r11" });
+  expect(row).toHaveAccessibleDescription("Unread");
+  expect(row.querySelector('[data-unread-dot]')).toHaveClass("tw:bg-destructive");
+  expect(screen.getAllByRole("columnheader")).toHaveLength(2);
+  fireEvent.click(screen.getByRole("checkbox", { name: "Select Open r11" }));
+  expect(open).not.toHaveBeenCalled();
+  fireEvent.keyDown(row, { key: "Enter" });
+  expect(open).toHaveBeenCalledWith({ id: "r11" });
+});
+
 describe("DataTable selection", () => {
   it("keeps the ticked rows when the table moves to the next page", () => {
     render(<SelectionHarness />);

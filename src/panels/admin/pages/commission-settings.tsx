@@ -8,6 +8,8 @@ import { COMMISSION_ROLE_LABELS, type CommissionRole, type VipPositionRate } fro
 import type { Designation } from "@/modules/organization/types";
 import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table";
 import { FormDialog } from "@/shared/components/modern/form-dialog";
+import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
+import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
 import { SelectField, TextField } from "@/shared/forms/modern";
 import { formatBasisPoints } from "@/shared/lib/money";
 import { Button } from "@/shared/ui/button";
@@ -22,8 +24,13 @@ const columns: ColumnDef<VipPositionRate, unknown>[] = [
   { header: "Approval Reference", accessorKey: "approvalReference" },
 ];
 
+const positionRateId = (row: VipPositionRate) => `VIP-${row.designation}-${row.role}`;
+
 export function CommissionPositionRateSettings({ rates }: { rates: VipPositionRate[] }) {
   const [editing, setEditing] = useState(false);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const detail = rates.find((row) => positionRateId(row) === detailId);
+  const isRowUnread = useUnreadRows("commission-position-rate", positionRateId);
 
   return (
     <section className="tw:space-y-3" aria-labelledby="commission-position-rates-heading">
@@ -36,7 +43,19 @@ export function CommissionPositionRateSettings({ rates }: { rates: VipPositionRa
         <Button type="button" variant="outline" onClick={() => setEditing(true)}>Set Standard</Button>
       </div>
       <DataTable data={rates} columns={columns} caption="Approved VIP Position Rates"
-        emptyText="No approved VIP position rates recorded." getRowId={(row) => `${row.designation}-${row.role}`} showAllRows />
+        emptyText="No approved VIP position rates recorded." getRowId={positionRateId} showAllRows
+        isRowUnread={isRowUnread} onRowOpen={(row) => setDetailId(positionRateId(row))}
+        getRowLabel={(row) => `Open ${designationLabel(row.designation)} ${COMMISSION_ROLE_LABELS[row.role]} rate`} />
+      <RecordDetailsSheet open={detail !== undefined} onClose={() => setDetailId(null)} title="VIP Position Rate"
+        sections={detail ? [{
+          content: <ReadOpenedRecord type="commission-position-rate" id={positionRateId(detail)} />,
+          rows: [
+            { label: "Position", value: designationLabel(detail.designation) },
+            { label: "Commission type", value: COMMISSION_ROLE_LABELS[detail.role] },
+            { label: "Approved standard", value: formatBasisPoints(detail.rateBp) },
+            { label: "Approval reference", value: detail.approvalReference, wide: true },
+          ],
+        }] : []} />
       {editing ? <SetPositionRateDialog rates={rates} onClose={() => setEditing(false)} /> : null}
     </section>
   );

@@ -4,6 +4,7 @@ import type { Customer } from "@/modules/customers/types";
 
 
 import { activeRoles } from "./active-roles";
+import { hasModuleAction } from "./permissions";
 
 export type MemberScope = { members: readonly OrgMember[] };
 export type CustomerScope = { customers: readonly Pick<Customer, "id" | "ownerMemberId">[] };
@@ -19,6 +20,17 @@ export function canSeeContractRecord(identity: DevIdentity, contract: { genealog
   if (!isActiveIdentity(identity)) return false;
   if (activeRoles(identity).some((role) => BROAD_BUSINESS_ROLES.has(role))) return true;
   return Boolean(identity.memberId) && (contract.genealogy ?? []).some((entry) => entry.memberId === identity.memberId);
+}
+
+export function canRequestNonStandardLevelChange(identity: DevIdentity, contract: Parameters<typeof canSeeContractRecord>[1]): boolean {
+  if (!hasModuleAction(identity, "sales", "view") || !canSeeContractRecord(identity, contract)) return false;
+  const roles = activeRoles(identity);
+  return (roles.includes("clerk") && hasModuleAction(identity, "sales", "edit")) || roles.some((role) => role === "svd" || role === "ssm" || role === "sm" || role === "ost");
+}
+
+export function canConfirmNonStandardLevelChange(identity: DevIdentity, approvedBy: string | null): boolean {
+  const roles = activeIdentityRoles(identity);
+  return identity.id === approvedBy ? roles.includes("super_admin") : roles.includes("finance");
 }
 
 export function isActiveIdentity(identity: DevIdentity) {

@@ -22,6 +22,7 @@ describe.skipIf(!up)("property sales (IGP) on the emulators", () => {
   let projectId: string | null = null;
   let unitId: string | null = null;
   let saleId: string | null = null;
+  let saleSeriesNumber: string | null = null;
   let jadNumber: string | null = null;
   let referrerJadNumber: string | null = null;
   let referrerMemberId: string;
@@ -80,6 +81,7 @@ describe.skipIf(!up)("property sales (IGP) on the emulators", () => {
     expect(sale?.status).toBe("pending");
     expect(sale?.documents.map((document) => document.key)).toContain("cts");
     saleId = sale!.id;
+    saleSeriesNumber = sale!.seriesNumber;
 
     const approved = await igp.actIgp(admin, { type: "approve", id: sale!.id });
     expect(approved?.status).toBe("approved");
@@ -126,5 +128,15 @@ describe.skipIf(!up)("property sales (IGP) on the emulators", () => {
     expect(attempts.filter((attempt) => attempt.status === "fulfilled")).toHaveLength(1);
     expect((attempts.find((attempt) => attempt.status === "rejected") as PromiseRejectedResult).reason).toMatchObject({ status: 409 });
     expect((await igp.igpRegister(admin)).sales.find((item) => item.id === saleId)?.status).toBe("cancelled");
+  }, 60_000);
+
+  it("keeps a cancelled sale's Series Number reserved (doc 14 §5)", async () => {
+    const reserved = await db.dbRead<{ issuedNumberReservations: Array<{ numberType: string; number: string; month: string; sequence: number }> }>(
+      `query($number: String!) { issuedNumberReservations(where: { number: { eq: $number } }) { numberType number month sequence } }`,
+      { number: saleSeriesNumber },
+    );
+    expect(reserved.issuedNumberReservations).toEqual([
+      expect.objectContaining({ numberType: "IGP", number: saleSeriesNumber, sequence: Number(saleSeriesNumber!.slice(7, 11)) }),
+    ]);
   }, 60_000);
 });

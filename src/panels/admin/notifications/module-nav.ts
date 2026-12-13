@@ -52,7 +52,7 @@ const ACTION_TABS: Partial<Record<AuditModule, Readonly<Record<string, string>>>
     REFERENCE_ENTRY_CREATED: "lists", REFERENCE_ENTRY_UPDATED: "lists", REFERENCE_ENTRY_DELETED: "lists",
     OUTLET_CREATED: "lists", OUTLET_UPDATED: "lists", OUTLET_DELETED: "lists",
   },
-  customers: { CUSTOMER_IMPORT_COMPLETED: "customers" },
+  customers: {},
   "vip-products": {
     PAYMENT_SCHEME_CREATED: "schemes", PAYMENT_SCHEME_UPDATED: "schemes",
     TIER_LEVEL_CREATED: "tier-codes", TIER_LEVEL_UPDATED: "tier-codes", TIER_LEVEL_DEACTIVATED: "tier-codes",
@@ -60,7 +60,6 @@ const ACTION_TABS: Partial<Record<AuditModule, Readonly<Record<string, string>>>
     DATA_CLEANUP_PURGED: "data-cleanup", DATA_CLEANUP_TESTING_MODE_CHANGED: "data-cleanup",
   },
   finance: {
-    RECEIPT_IMPORT_CREATED: "historical-import", RECEIPT_IMPORT_SIGNED_OFF: "historical-import", RECEIPT_IMPORT_REJECTED: "historical-import",
     MONTH_CLOSED: "month-end-close", RECONCILIATION_SIGNED_OFF: "reconciliation", RECONCILIATION_VARIANCE_EXPLAINED: "reconciliation",
     FINANCIAL_HOLD_APPLIED: "collections", FINANCIAL_HOLD_RELEASED: "collections",
     CLOSED_MONTH_CHANGED_AFTER_CLOSE: "month-end-close",
@@ -91,7 +90,7 @@ export function notificationDestination({ module, action }: Pick<AuditEventView,
   // row must not crash the shell, so fall back to the Organization area.
   const area = (MODULE_PRIMARY_NAV as Readonly<Record<string, AdminAreaKey>>)[module] ?? "organization";
   const tab = ACTION_TABS[module]?.[action] ?? (MODULE_PRIMARY_TAB as Readonly<Record<string, string>>)[module] ?? "staff";
-  // Setup tabs (points table, holidays, lists, receipt history export, IGP projects) live in Settings.
+  // Setup tabs (points table, holidays, lists, IGP projects) live in Settings.
   const inArea = (key: AdminAreaKey) => (ADMIN_AREA_TABS[key] as readonly { value: string }[]).some(({ value }) => value === tab);
   return !inArea(area) && inArea("vip-products") ? { area: "vip-products", tab } : { area, tab };
 }

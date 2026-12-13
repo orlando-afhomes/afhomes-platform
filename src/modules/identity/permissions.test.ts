@@ -220,15 +220,9 @@ describe("role-aware permissions", () => {
     }
   });
 
-  it("limits reconciliation and the history import to the right roles", () => {
-    const can = (id: string, operation: "reconciliation.manage" | "history-import.manage" | "history-import.signoff") => hasOperationPermission(getDevIdentity(id), operation);
-    for (const id of ["dev-admin", "dev-super-admin"]) {
-      for (const operation of ["reconciliation.manage", "history-import.manage", "history-import.signoff"] as const) expect(can(id, operation)).toBe(true);
-    }
-    expect(can("dev-finance", "reconciliation.manage")).toBe(true);
-    expect(can("dev-finance", "history-import.signoff")).toBe(false);
-    for (const id of ["dev-clerk", "dev-hr", "dev-svd-a", "dev-ost-a1"]) {
-      for (const operation of ["reconciliation.manage", "history-import.manage", "history-import.signoff"] as const) expect(can(id, operation)).toBe(false);
-    }
+  it("limits reconciliation to the right roles", () => {
+    const can = (id: string) => hasOperationPermission(getDevIdentity(id), "reconciliation.manage");
+    for (const id of ["dev-admin", "dev-super-admin", "dev-finance"]) expect(can(id)).toBe(true);
+    for (const id of ["dev-clerk", "dev-hr", "dev-svd-a", "dev-ost-a1"]) expect(can(id)).toBe(false);
   });
 });

@@ -129,9 +129,9 @@ describe.skipIf(!up)("audit read and reconciliation end to end (emulators)", () 
       reviewIds.push(review.id);
     }
 
-    // Source totals: all five measures, read through the loader that the reports use.
+    // Source totals: all four measures, read through the loader that the reports use.
     const totals = await reconciliation.sourceTotals(admin, month);
-    expect(totals.map((item) => item.measure)).toEqual(["verified_receipts", "imported_receipts", "sales_value", "commissions_payable", "commissions_paid"]);
+    expect(totals.map((item) => item.measure)).toEqual(["verified_receipts", "sales_value", "commissions_payable", "commissions_paid"]);
     const live = new Map(totals.map((item) => [item.measure, item.totalCentavos]));
 
     // A sign-off never hides a difference; an explained difference needs a real difference and a reason.
@@ -140,8 +140,8 @@ describe.skipIf(!up)("audit read and reconciliation end to end (emulators)", () 
     await expect(reconciliation.recordReconciliation(admin, { period: month, measure: "verified_receipts", workbookCentavos: 0, decision: "explained_variance", reason: "No difference at all" }))
       .rejects.toMatchObject({ code: "validation_failed" });
 
-    // Four of five measures checked; the month is still open, so the switch is not ready.
-    for (const total of totals.slice(0, 4)) {
+    // Three of four measures checked; the month is still open, so the switch is not ready.
+    for (const total of totals.slice(0, 3)) {
       const entry = await reconciliation.recordReconciliation(admin, { period: month, measure: total.measure, workbookCentavos: live.get(total.measure)!, decision: "signed_off" });
       entryIds.push(entry.id);
     }
@@ -150,7 +150,7 @@ describe.skipIf(!up)("audit read and reconciliation end to end (emulators)", () 
     expect(beforeClose.ready).toBe(false);
     expect(beforeClose.unexplained).toContain("The month is not closed.");
 
-    // Close the month (F5 close), then the missing fifth check blocks the switch.
+    // Close the month (F5 close), then the missing last check blocks the switch.
     const closed = await payments.closeMonth(superAdmin, month);
     expect(closed.month).toBe(month);
     const gate = await reconciliation.monthSwitchStatus(admin, month);
@@ -159,8 +159,8 @@ describe.skipIf(!up)("audit read and reconciliation end to end (emulators)", () 
     expect(gate.unexplained.join(" ")).toContain("No company-spreadsheet check");
     await expect(reconciliation.recordMonthSwitch(superAdmin, month)).rejects.toMatchObject({ code: "switch_not_ready" });
 
-    // Fifth check recorded: ready, but only the Super Administrator may sign off.
-    const lastEntry = await reconciliation.recordReconciliation(admin, { period: month, measure: totals[4].measure, workbookCentavos: live.get(totals[4].measure)!, decision: "signed_off" });
+    // Last check recorded: ready, but only the Super Administrator may sign off.
+    const lastEntry = await reconciliation.recordReconciliation(admin, { period: month, measure: totals[3].measure, workbookCentavos: live.get(totals[3].measure)!, decision: "signed_off" });
     entryIds.push(lastEntry.id);
     const ready = await reconciliation.monthSwitchStatus(admin, month);
     expect(ready.ready).toBe(true);
@@ -169,7 +169,7 @@ describe.skipIf(!up)("audit read and reconciliation end to end (emulators)", () 
 
     const signOff = await reconciliation.recordMonthSwitch(superAdmin, month);
     expect(signOff.month).toBe(month);
-    expect(signOff.checkedMeasures).toBe(5);
+    expect(signOff.checkedMeasures).toBe(4);
     expect(signOff.checkedLeaders).toBe(leaders.length);
     // Repeating the sign-off returns the recorded one; nothing is duplicated.
     const again = await reconciliation.recordMonthSwitch(superAdmin, month);
@@ -177,7 +177,7 @@ describe.skipIf(!up)("audit read and reconciliation end to end (emulators)", () 
 
     // The decisions and the sign-off are on record through the API reads.
     const entries = await reconciliation.listEntries(admin);
-    expect(entries.filter((entry) => entry.period === month)).toHaveLength(5);
+    expect(entries.filter((entry) => entry.period === month)).toHaveLength(4);
     // Reading the decisions needs reconciliation.manage like every other reconciliation action.
     await expect(reconciliation.listEntries(clerk)).rejects.toMatchObject({ code: "forbidden" });
     const signed = await reconciliation.monthSwitchStatus(admin, month);

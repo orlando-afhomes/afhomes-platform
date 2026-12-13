@@ -1,5 +1,7 @@
 "use client";
 
+import { ReadOpenedRecord } from "../notifications/record-read";
+
 import { useMemo, useState, type ReactElement, type ReactNode } from "react";
 import { Link2, Send, ShieldCheck, Trash2, Undo2, Wrench, X, type LucideIcon } from "lucide-react";
 import { useContract, useContractPayments, useContractsPage, useOperation, usePayment, usePaymentAction, useSubmitPayment, useSubmitUnmatchedReceipt } from "@/data/business-queries";
@@ -375,7 +377,7 @@ const PURPOSE_TEXT = (value: string) => humanize(value);
  * once in the parent. `rowActions` is the trailing Actions column menu and `open`
  * opens the details sheet, which is what a row click does.
  */
-export function usePaymentActions(): { rowActions: (payment: PaymentView) => ReactNode; open: (payment: PaymentView) => void; dialogs: ReactElement } {
+export function usePaymentActions({ readOnly = false }: { readOnly?: boolean } = {}): { rowActions: (payment: PaymentView) => ReactNode; open: (payment: PaymentView) => void; dialogs: ReactElement } {
   const action = usePaymentAction();
   const canVerify = useOperation("finance.verify");
   const canRefund = useOperation("finance.refund");
@@ -430,7 +432,7 @@ export function usePaymentActions(): { rowActions: (payment: PaymentView) => Rea
     return <RowActionsMenu itemName={`payment for ${payment.customerName}`} extraItems={items} />;
   };
 
-  const detailFooter = detail ? (
+  const detailFooter = detail && !readOnly ? (
     <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-end tw:gap-2">
       <DetailActions inline actions={itemsFor(detail).map((item) => ({ ...item, next: item.key === "verify" || item.key === "resend", variant: TONE_VARIANT[item.tone ?? "default"] }))} />
       <PurgeRecordButton type="receipt" recordId={detail.id} onDone={() => setDetailId(null)} />
@@ -457,6 +459,7 @@ export function usePaymentActions(): { rowActions: (payment: PaymentView) => Rea
       <AdjustDialog payment={adjusting} onClose={() => setAdjusting(null)} />
       {purging ? <PurgeDialog type="receipt" recordId={purging.id} open onClose={() => setPurging(null)} onDone={() => setPurging(null)} /> : null}
       {resending ? <PaymentResubmitDialog key={resending.id} payment={resending} onClose={() => setResending(null)} /> : null}
+      <ReadOpenedRecord type="payment" id={detailQuery.isSuccess && detail?.id === detailId ? detail.id : null} />
       <RecordDetailsSheet
         open={detail !== null}
         onClose={() => setDetailId(null)}
@@ -514,6 +517,8 @@ export function useUnmatchedReceiptActions(): {
   canRecord: boolean;
   openIntake: () => void;
   rowActions: (record: UnmatchedReceiptView) => ReactNode;
+  /** Opening Match shows that receipt; a rejected match hides it again. */
+  open: ((record: UnmatchedReceiptView) => void) | undefined;
   dialogs: ReactElement;
 } {
   const action = usePaymentAction();
@@ -540,6 +545,7 @@ export function useUnmatchedReceiptActions(): {
     <>
       {intakeOpen ? <UnmatchedReceiptDialog open onClose={() => setIntakeOpen(false)} /> : null}
       {matching ? <MatchUnmatchedDialog key={matching.id} record={matching} onClose={() => setMatching(null)} /> : null}
+      <ReadOpenedRecord type="unmatched-receipt" id={matching?.id} />
       <ReasonDialog
         open={rejecting !== null}
         title="Reject Unmatched Receipt"
@@ -557,5 +563,5 @@ export function useUnmatchedReceiptActions(): {
       />
     </>
   );
-  return { canRecord, openIntake: () => setIntakeOpen(true), rowActions, dialogs };
+  return { canRecord, openIntake: () => setIntakeOpen(true), rowActions, open: canVerify ? setMatching : undefined, dialogs };
 }

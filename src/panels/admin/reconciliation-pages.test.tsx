@@ -6,7 +6,6 @@ import { json, renderWithApi } from "@/test/api-harness";
 const totals = {
   items: [
     { measure: "verified_receipts", totalCentavos: 0, records: [] },
-    { measure: "imported_receipts", totalCentavos: 0, records: [] },
     { measure: "sales_value", totalCentavos: 0, records: [] },
     { measure: "commissions_payable", totalCentavos: 0, records: [] },
     { measure: "commissions_paid", totalCentavos: 0, records: [] },
@@ -30,10 +29,10 @@ afterEach(() => {
 });
 
 describe("reconciliation page", () => {
-  it("shows the five live measures and the switch gate through the API", async () => {
+  it("shows the four live measures and the switch gate through the API", async () => {
     renderWithApi(<ReconciliationPanel />, "dev-admin", reconciliationRoutes());
     expect(await screen.findByText("Verified receipts (net)")).toBeInTheDocument();
-    for (const label of ["Imported receipts (confirmed batches)", "Confirmed sales value (net)", "Commissions payable (approved, unpaid)", "Commissions paid"]) {
+    for (const label of ["Confirmed sales value (net)", "Commissions payable (approved, unpaid)", "Commissions paid"]) {
       expect(screen.getByText(label)).toBeInTheDocument();
     }
     expect(await screen.findByText("Close the month first.")).toBeInTheDocument();

@@ -1,5 +1,7 @@
 "use client";
 
+import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
+
 import { Check, CircleCheck, Copy, Pencil, Wrench, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -117,6 +119,7 @@ function detailSections(application: RegistrationApplication, programOptions: Re
 export function RegistrationApplicationsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { identity } = useDevIdentity();
   const applications = useRegistrationApplications();
+  const isRowUnread = useUnreadRows("registration");
   const programOptions = useProgramCategoryLabels();
   const review = useRegistrationReview();
   const canReview = canReviewRegistrations(identity);
@@ -205,6 +208,7 @@ export function RegistrationApplicationsPage({ embedded = false }: { embedded?: 
       <FilterBar search={search} onSearch={setSearch} searchLabel="Search applications" filters={[{ label: "Status filter", value: status, onChange: setStatus, options: STATUS_FILTER }]} />
       <QueryState isLoading={applications.isLoading} error={applications.error} onRetry={() => void applications.refetch()}>
         <DataTable<RegistrationApplication>
+          isRowUnread={isRowUnread}
           caption="Seller Applications"
           orderBy={APPLICATION_ORDER}
           data={rows}
@@ -216,6 +220,7 @@ export function RegistrationApplicationsPage({ embedded = false }: { embedded?: 
           rowActions={(item) => <RowActionsMenu itemName={`application ${item.reference}`} extraItems={actionsFor(item)} />}
         />
       </QueryState>
+      <ReadOpenedRecord type="registration" id={applications.isSuccess ? detail?.id : null} />
       <RecordDetailsSheet
         open={detail !== null}
         onClose={() => setDetailId(null)}

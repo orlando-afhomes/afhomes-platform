@@ -1,5 +1,5 @@
 // @vitest-environment node
-// F5: receipt decisions, counted dates, reversals/refunds, month close, unmatched receipts and import batches.
+// F5: receipt decisions, counted dates, reversals/refunds, month close and unmatched receipts.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { configureEmulatorEnv, emulatorsUp, sessionCookieFor } from "@/server/testing/emulator";
 import { manilaToday } from "@/shared/lib/dates";
@@ -30,7 +30,6 @@ describe.skipIf(!up)("finance receipt decisions and closed months (emulators)", 
   let closedMonthCreated = false;
   const paymentIds: string[] = [];
   const unmatchedIds: string[] = [];
-  const batchIds: string[] = [];
 
   beforeAll(async () => {
     payments = await import("@/server/services/payments");
@@ -68,7 +67,6 @@ describe.skipIf(!up)("finance receipt decisions and closed months (emulators)", 
       await db.dbWrite(`mutation($id: UUID!) { payment_delete(id: $id) }`, { id }).catch(() => undefined);
     }
     for (const id of unmatchedIds) await db.dbWrite(`mutation($id: UUID!) { unmatchedReceipt_delete(id: $id) }`, { id }).catch(() => undefined);
-    for (const id of batchIds) await db.dbWrite(`mutation($id: UUID!) { receiptImportBatch_delete(id: $id) }`, { id }).catch(() => undefined);
     if (contractId) {
       await db.dbWrite(`mutation($c: UUID!) { saleAdjustment_deleteMany(where: { sale: { contract: { id: { eq: $c } } } }) }`, { c: contractId }).catch(() => undefined);
       await db.dbWrite(`mutation($c: UUID!) { sale_deleteMany(where: { contract: { id: { eq: $c } } }) }`, { c: contractId }).catch(() => undefined);
@@ -205,32 +203,13 @@ describe.skipIf(!up)("finance receipt decisions and closed months (emulators)", 
     expect(reused.status).toBe("unmatched");
   }, 60_000);
 
-  it("creates, signs off and rejects historical receipt batches", async () => {
-    const record = { "Receipt reference": `HIST-F5-${suffix}`, "Receipt date": "2026-09-10", "Amount": "25000.00", "Payment method": "Cash", "Purpose": "Down Payment", "Customer": "History Tester", "Sale reference": `26-F5-${suffix}`, "Sale status": "Unfinished", "Remarks": "" };
-    const batch = await payments.createReceiptImportBatch(admin, { fileName: "f5-history.csv", records: [record], declaration: true });
-    batchIds.push(batch.id);
-    expect(batch.status).toBe("pending_signoff");
-    const signed = await payments.signOffReceiptImportBatch(admin, batch.id);
-    expect(signed.status).toBe("signed_off");
-    expect(signed.selfSignedOff).toBe(true);
-    await expect(payments.createReceiptImportBatch(clerk, { fileName: "clerk.csv", records: [record], declaration: true })).rejects.toMatchObject({ status: 403 });
-
-    const second = await payments.createReceiptImportBatch(admin, { fileName: "f5-reject.csv", records: [{ ...record, "Receipt reference": `HIST-F5-R-${suffix}` }], declaration: true });
-    batchIds.push(second.id);
-    const rejected = await payments.rejectReceiptImportBatch(admin, second.id, "Wrong period.");
-    expect(rejected.status).toBe("rejected");
-    const retry = await payments.createReceiptImportBatch(admin, { fileName: "f5-retry.csv", records: [{ ...record, "Receipt reference": `HIST-F5-R-${suffix}` }], declaration: true });
-    batchIds.push(retry.id);
-    expect(retry.status).toBe("pending_signoff");
-  }, 60_000);
-
   it("refuses to mark a freshly recorded sale as stopped paying", async () => {
     const sale = (await records.loadSaleForContract(contractId!))!.sale;
     await expect(sales.markSaleDefaulted(admin, sale.id, "No payment for 90 days.")).rejects.toMatchObject({ status: 409 });
     expect(contractPrice).toBeGreaterThan(0);
   });
 
-  it("lets only one of two simultaneous decisions on the same unmatched receipt or import batch through", async () => {
+  it("lets only one of two simultaneous decisions on the same unmatched receipt through", async () => {
     const settled = (results: PromiseSettledResult<unknown>[]) => ({
       winners: results.filter((result) => result.status === "fulfilled") as PromiseFulfilledResult<{ id: string }>[],
       losers: results.filter((result) => result.status === "rejected") as PromiseRejectedResult[],
@@ -254,16 +233,6 @@ describe.skipIf(!up)("finance receipt decisions and closed months (emulators)", 
     ]));
     expect(rejected.winners).toHaveLength(1);
     expect(rejected.losers[0].reason).toMatchObject({ status: 409 });
-
-    const record = { "Receipt reference": `HIST-F5-C-${suffix}`, "Receipt date": "2026-09-10", "Amount": "25000.00", "Payment method": "Cash", "Purpose": "Down Payment", "Customer": "History Tester", "Sale reference": `26-F5-C-${suffix}`, "Sale status": "Unfinished", "Remarks": "" };
-    const batch = await payments.createReceiptImportBatch(admin, { fileName: "f5-concurrent.csv", records: [record], declaration: true });
-    batchIds.push(batch.id);
-    const decided = settled(await Promise.allSettled([
-      payments.signOffReceiptImportBatch(admin, batch.id),
-      payments.rejectReceiptImportBatch(admin, batch.id, "Concurrent reject."),
-    ]));
-    expect(decided.winners).toHaveLength(1);
-    expect(decided.losers[0].reason).toMatchObject({ status: 409 });
   }, 60_000);
 
   it("runs the two-step cancellation and records the forfeiture", async () => {

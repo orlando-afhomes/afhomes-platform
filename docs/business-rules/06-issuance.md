@@ -168,7 +168,7 @@ Once issued, a number is never regenerated, never reused (also after cancellatio
 
 ### 9.1 Historical Records
 
-Numbers already issued by the company workbook under NUM keep their exact value and status. A later history import keeps them unchanged. Numbers issued under older rules keep their original form and provenance; they are never reformatted.
+Numbers already issued by the company workbook under NUM keep their exact value and status. Any later in-app staff history entry must keep them unchanged; spreadsheet upload is not a history-entry method. Numbers issued under older rules keep their original form and provenance; they are never reformatted.
 
 ### 9.2 Legacy Reconciliation
 
@@ -195,6 +195,8 @@ Standard approvals: a seller or Clerk requests the change, the Administrator app
 **Owner decision amendment (2026-12-09, card level change follow-ups).**
 
 - A Non-Standard level change requires special approval: the Super Administrator approves, then a different Finance user confirms. Only the Super Administrator may perform both steps. Record both steps in the audit history (doc 05 §13).
+- **Non-Standard follow-up (owner, 2026-12-13).** A Seller or Clerk with access to the record may request a level change both before and after VIP Number issuance. Keep the N classification and record the newly agreed price, 1–12 monthly payments, and written justification under doc 05 §10.2. The Super Administrator records a signed approval reference separate from the signed agreement or amendment reference. Audit approval and confirmation separately, and note when the same Super Administrator performs both. Either approver may return the request with a reason at their step; keep the history and require fresh approval and confirmation on resubmission.
+- **Direction and excess for Non-Standard changes (owner, 2026-12-13).** Card level, not price, determines the direction (Bronze → Silver → Gold is upwards); equal or opposite-moving prices do not block a change. Apply the signed price to calculations. On either path, any verified payment above the signed price goes to Finance refund review, not an automatic refund. Standard direction rules above are unchanged.
 - No change fee, waiting period or request deadline applies.
 - The verified credit from the old level satisfies the replacement's initial payment. Finance confirmation issues the new VIP Number when the rates and payment code are ready (doc 07). The new membership cannot start before the replacement is fully paid and the normal activation steps are complete (doc 09).
 - For already-paid allowances and Personal Bonus on a removed Closed Deal, and commission clawback on a same-level price reduction, see docs 08 and 13.
@@ -292,7 +294,7 @@ Given / When / Then for core scenarios. Key:
 27. Spot Cash uses C01; installment codes use the actual approved months.
 28. Payment schedule changes after issuance do not change the number.
 29. Validity starts on the Card Claim Date, or on the first anniversary of full settlement if the card is not claimed within a year.
-30. Numbers already issued by the workbook are imported unchanged.
+30. Numbers already issued by the workbook are entered unchanged through the approved in-app staff history workflow; spreadsheet upload is retired (owner, 2026-12-13).
 31. An upgrade issues a new number, marks the old one UPGRADED and links them with "Replaces" (when the upgrade flow is built).
 32. Only the closing salesperson's accreditation number is linked to the VIP Number.
 33. Repeated issuance requests do not create a second number.
@@ -320,7 +322,7 @@ See `05-products.md` Section 19. Card-specific conflicts resolved by owner rulin
 - Complete payment scheme canonical register from approved docs.
 - Tier-code format expansion if needed.
 - RA numbering scope uniqueness: resolved (one company-wide monthly allocator, section 6.1).
-- Legacy ID reconciliation: resolved (section 9.1, workbook numbers imported unchanged).
+- Legacy ID reconciliation: resolved (section 9.1, workbook numbers entered unchanged).
 - Upgrade flow: rule adopted (section 9.3); building it is a later feature card.
 - Missing-rate pause: decided (section 3; doc 08 §9.1); nothing open.
 

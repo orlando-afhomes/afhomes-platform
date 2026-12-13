@@ -699,7 +699,7 @@ The Super Administrator may permanently delete commissions and clawbacks only th
 
 ## Owner decision amendment (2026-12-09, card level change commissions)
 
-Items 1–3 cover the flow approved on 2026-12-08 and built under doc 06 §9.3. Items 4–5 record the 2026-12-09 follow-up decisions.
+Items 1–3 cover the flow approved on 2026-12-08 and built under doc 06 §9.3. Items 4–5 record the 2026-12-09 follow-up decisions. **Non-Standard exception (owner, 2026-12-13):** card level determines the old sale's Upgraded/Downgraded label even when the signed prices are equal or move the other way. Apply the same replacement commission treatment below and calculate against the signed amounts. This is a platform ruling, not a change to OCT R32's wording.
 
 1. **R32 applies to both directions.** When a card level change closes the old sale as `Upgraded` or `Downgraded`, every released DSC and DRI on the old sale follows section 14.1: released but unpaid commission is held under section 13, and paid commission raises a clawback with trigger `upgrade` or `downgrade`. Nothing already paid is deleted or rewritten.
 2. **The replacement sale earns from zero.** The credited money counts toward the new sale's 25% Closed Deal, 40% Stage 1 and 100% Full Payment marks, but the new sale's DSC and DRI are new releases at the new level's price and frozen rates. The old sale's rates and attribution stay visible.

@@ -20,7 +20,7 @@ export const TAB_ICONS: Record<string, LucideIcon> = {
   membership: BadgeCheck, memberships: BadgeCheck, activation: ClipboardCheck, "stay-points": Gift, "welcome-gift": Gift, "resort-bills": ReceiptText,
   waivers: ShieldCheck, promos: Ticket, "promo-points": Sparkles, bookings: BedDouble, "cardholder-points": CreditCard,
   // Settings
-  products: Tag, "tier-codes": Layers, "points-table": Table, holidays: PartyPopper, venues: MapPin, lists: ListChecks, "historical-import": History,
+  products: Tag, "tier-codes": Layers, "points-table": Table, holidays: PartyPopper, venues: MapPin, lists: ListChecks,
   "verify-limit": ScanSearch, "data-cleanup": Trash2,
   igp: Home, "igp-projects": Map, experiences: Globe,
   // Organization and sales network

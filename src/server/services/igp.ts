@@ -10,10 +10,8 @@ import { hasOperationPermission } from "@/modules/identity/permissions";
 import { BROAD_BUSINESS_ROLES, canSeeContractRecord } from "@/modules/identity/record-scope";
 import { activeRoles } from "@/modules/identity/active-roles";
 import type { OrgMember } from "@/modules/organization/types";
-import { DEFAULT_IGP_GRANT_TIER_RULES, type IgpBuyerMembership, type IgpGrantTierRule, type IgpHistoryBatch, type IgpProject, type IgpSale, type IgpScheme, type IgpUnit, type JadAccreditation } from "@/modules/igp/types";
-import { buildIgpHistoryImportRows, type IgpHistoryRecord } from "@/modules/igp/history-import";
+import { DEFAULT_IGP_GRANT_TIER_RULES, type IgpBuyerMembership, type IgpGrantTierRule, type IgpProject, type IgpSale, type IgpScheme, type IgpUnit, type JadAccreditation } from "@/modules/igp/types";
 import { formatIgpSeriesNumber, grantTierRulesProblem, igpChecklist, igpGrantTier, igpMilestones, igpPriceBand, isIgpDefaultReviewDue, jadAccreditationOn, jadNumberProblem } from "@/modules/igp/rules";
-import { MAX_IMPORT_ROWS } from "@/modules/customers/import";
 import { addYearsToDate, parseManilaDateOnly } from "@/shared/lib/dates";
 import type { Actor } from "@/server/auth/actor";
 import { loadScopeMembers, requireModuleAction, requireOperation } from "@/server/auth/authorize";
@@ -48,7 +46,6 @@ const IGP_SALE_FIELDS = "id priceCentavos scheme termMonths clauses date seriesN
 
 type AccreditationRow = { id: string; member: { id: string } | null; number: string; approvedDate: string; validUntil: string; replaces: string | null };
 type MembershipRow = { id: string; sale: { id: string } | null; seriesNumber: string; customer: { id: string } | null; tier: string | null; grantSignedDate: string; status: string; stayPoints: string };
-type HistoryBatchRow = { id: string; fileName: string; createdBy: { id: string } | null; totalRows: number; rows: IgpHistoryBatch["rows"] | null; skipped: IgpHistoryBatch["skipped"] | null; createdAt: string };
 type SettingsRow = { id: string; key: string; thresholdBp: number; grantTierRules: IgpGrantTierRule[] | null };
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
@@ -167,9 +164,19 @@ async function loadMemberships(): Promise<IgpBuyerMembership[]> {
   return rows.map((row) => ({ id: row.id, saleId: row.sale?.id ?? "", seriesNumber: row.seriesNumber, customerId: row.customer?.id ?? "", tier: row.tier, grantSignedDate: row.grantSignedDate, status: "recorded", stayPoints: "none" }));
 }
 
-async function loadHistoryBatches(): Promise<IgpHistoryBatch[]> {
-  const rows = await listAll<HistoryBatchRow>("igpHistoryBatches", "id fileName createdBy { id } totalRows rows skipped createdAt");
-  return rows.map((row) => ({ id: row.id, fileName: row.fileName, createdAt: row.createdAt, createdBy: row.createdBy?.id ?? "", status: "imported", totalRows: row.totalRows, rows: row.rows ?? [], skipped: row.skipped ?? [] }));
+type IgpReservation = { number: string; sequence: number };
+
+/** A number is never reused, not after cancellation and not across periods (doc 14 §5; OCT R38). */
+async function loadIgpReservations(date: string): Promise<IgpReservation[]> {
+  return listAll<IgpReservation>("issuedNumberReservations", "number sequence", {
+    where: `{ numberType: { eq: "IGP" }, month: { eq: $month } }`,
+    variableDefinitions: "$month: String!",
+    variables: { month: date.slice(2, 4) + date.slice(5, 7) },
+  });
+}
+
+function igpReservation(seriesNumber: string, date: string, sequence: number): Record<string, unknown> {
+  return { numberType: "IGP", number: seriesNumber, month: date.slice(2, 4) + date.slice(5, 7), sequence };
 }
 
 /** The singleton settings row, read-only; writes create it when an action changes a setting. */
@@ -202,8 +209,8 @@ async function loadSellerOptions(): Promise<IgpRegister["sellers"]> {
 export async function igpRegister(actor: Actor): Promise<IgpRegister> {
   requireModuleAction(actor, "sales", "view");
   const canEnter = hasOperationPermission(actor.identity, "igp.enter");
-  const [sales, accreditations, memberships, historyBatches, settings] = await Promise.all([
-    loadIgpSales(), loadAccreditations(), loadMemberships(), loadHistoryBatches(), loadSettings(),
+  const [sales, accreditations, memberships, settings] = await Promise.all([
+    loadIgpSales(), loadAccreditations(), loadMemberships(), loadSettings(),
   ]);
   const visible = sales.filter((sale) => canSeeSale(actor, sale));
   const [buyers, sellers] = canEnter ? await Promise.all([loadApprovedBuyers(), loadSellerOptions()]) : [[], []];
@@ -219,7 +226,6 @@ export async function igpRegister(actor: Actor): Promise<IgpRegister> {
     thresholdBp: canEnter ? settings.thresholdBp : 0,
     grantTierRules: canEnter ? settings.grantTierRules : [],
     buyerMemberships: memberships.filter((membership) => visible.some((sale) => sale.id === membership.saleId)),
-    historyBatches: canEnter ? [...historyBatches].reverse() : [],
   };
 }
 
@@ -248,10 +254,8 @@ function requireManage(actor: Actor): void {
 
 async function monthlySequence(date: string): Promise<number> {
   const month = date.slice(0, 7);
-  const [sales, batches] = await Promise.all([loadIgpSales(), loadHistoryBatches()]);
-  const historySequences = batches.flatMap((batch) => batch.rows).filter((row) => row.date.slice(0, 7) === month)
-    .map((row) => Number(row.seriesNumber.slice(7, 11))).filter((value) => Number.isInteger(value) && value > 0);
-  return Math.max(1, ...sales.filter((sale) => sale.date.startsWith(month)).map((sale) => sale.sequence + 1), ...historySequences.map((value) => value + 1));
+  const [sales, reserved] = await Promise.all([loadIgpSales(), loadIgpReservations(date)]);
+  return Math.max(1, ...sales.filter((sale) => sale.date.startsWith(month)).map((sale) => sale.sequence + 1), ...reserved.map((row) => row.sequence + 1));
 }
 
 type PrepareInput = {
@@ -279,7 +283,7 @@ async function prepareSale(actor: Actor, input: PrepareInput, replaced?: IgpSale
   if (input.scheme === "C" && input.termMonths !== 1) throw invalid("Cash uses one month.", { termMonths: "Cash uses one month." });
   const sequence = await monthlySequence(issueDate);
   const seriesNumber = formatIgpSeriesNumber({ date: issueDate, sequence, priceCentavos: input.priceCentavos, scheme: input.scheme, termMonths: input.termMonths, clauses: input.clauses });
-  if ((await loadIgpSales()).some((sale) => sale.seriesNumber === seriesNumber) || (await loadHistoryBatches()).some((batch) => batch.rows.some((row) => row.seriesNumber === seriesNumber))) {
+  if ((await loadIgpSales()).some((sale) => sale.seriesNumber === seriesNumber) || (await loadIgpReservations(issueDate)).some((row) => row.number === seriesNumber)) {
     throw conflict("series_taken", "This Series Number was already used.");
   }
   const buyers = replaced ? null : await loadApprovedBuyers();
@@ -329,9 +333,9 @@ function saleData(sale: IgpSaleRecord): Record<string, unknown> {
 
 async function insertSale(actor: Actor, sale: IgpSaleRecord, audits: AuditSpec[]): Promise<void> {
   await transact(actor, {
-    variableDefinitions: "$d: IgpSale_Data!",
-    fields: "sale: igpSale_insert(data: $d)",
-    variables: { d: saleData(sale) },
+    variableDefinitions: "$d: IgpSale_Data!, $reservation: IssuedNumberReservation_Data!",
+    fields: "sale: igpSale_insert(data: $d)\nreservation: issuedNumberReservation_insert(data: $reservation)",
+    variables: { d: saleData(sale), reservation: igpReservation(sale.seriesNumber, sale.date, sale.sequence) },
     audit: audits,
   });
 }
@@ -404,7 +408,8 @@ async function recordSale(actor: Actor, input: RecordIgpSale): Promise<IgpSaleRe
       return sale;
     } catch (error) {
       const index = uniqueViolation(error);
-      if (index && /seriesNumber/i.test(index)) continue;
+      // A simultaneous entry can take either the sale's seriesNumber row or its reservation row.
+      if (index && /number|sequence/i.test(index)) continue;
       throw error;
     }
   }
@@ -427,9 +432,9 @@ async function reissueSale(actor: Actor, sale: IgpSaleRecord, input: ReissueIgpS
   sale.receipts = [];
   // The replacement, the old number's closing and both audit entries commit together.
   await transact(actor, {
-    variableDefinitions: "$new: IgpSale_Data!, $oldId: UUID!, $oldExpected: String!, $oldStatus: String!, $oldDetails: Any!",
-    fields: `created: igpSale_insert(data: $new)\nreplaced: igpSale_updateMany(where: { id: { eq: $oldId }, status: { eq: $oldExpected } }, data: { status: $oldStatus, details: $oldDetails })\n${igpGuard("$oldId", "replaced")}`,
-    variables: { new: saleData(next), oldId: sale.id, oldExpected: readStatus.get(sale)!, oldStatus: sale.status, oldDetails: saleDetails(sale) },
+    variableDefinitions: "$new: IgpSale_Data!, $reservation: IssuedNumberReservation_Data!, $oldId: UUID!, $oldExpected: String!, $oldStatus: String!, $oldDetails: Any!",
+    fields: `created: igpSale_insert(data: $new)\nreservation: issuedNumberReservation_insert(data: $reservation)\nreplaced: igpSale_updateMany(where: { id: { eq: $oldId }, status: { eq: $oldExpected } }, data: { status: $oldStatus, details: $oldDetails })\n${igpGuard("$oldId", "replaced")}`,
+    variables: { new: saleData(next), reservation: igpReservation(next.seriesNumber, next.date, next.sequence), oldId: sale.id, oldExpected: readStatus.get(sale)!, oldStatus: sale.status, oldDetails: saleDetails(sale) },
     markers: IGP_MARKERS,
     audit: [
       auditOf(next, BUSINESS_AUDIT_ACTIONS.IGP_SERIES_ISSUED, { previousValue: sale.seriesNumber, newValue: next.seriesNumber, reason, relatedRecordIds: [sale.id] }),
@@ -632,28 +637,4 @@ export async function actIgp(actor: Actor, action: IgpAction): Promise<IgpSale |
   return (await loadIgpSale(sale.id))!;
 }
 
-export async function importIgpHistory(actor: Actor, input: { fileName: string; records: IgpHistoryRecord[]; declaration: boolean }): Promise<IgpHistoryBatch> {
-  requireOperation(actor, "igp.enter");
-  requireModuleAction(actor, "sales", "create");
-  requireManage(actor);
-  if (!input.declaration) throw invalid("Confirm that the rows come from official company records.");
-  if (input.records.length === 0) throw invalid("The file has no rows to import.");
-  if (input.records.length > MAX_IMPORT_ROWS) throw invalid(`A file may contain at most ${MAX_IMPORT_ROWS.toLocaleString("en-PH")} rows.`);
-  const [sales, batches] = await Promise.all([loadIgpSales(), loadHistoryBatches()]);
-  const taken = [...sales.map((sale) => sale.seriesNumber), ...batches.flatMap((batch) => batch.rows.map((row) => row.seriesNumber))];
-  const rows = buildIgpHistoryImportRows(input.records, { taken, today: today() });
-  const ready = rows.filter((row) => row.status === "ready");
-  if (ready.length === 0) throw invalid("No row can be imported. Fix the file and try again.");
-  const id = newId();
-  const batch: IgpHistoryBatch = {
-    id, fileName: text(input.fileName).slice(0, 200) || "upload", createdAt: nowIso(), createdBy: actor.userId, status: "imported",
-    totalRows: rows.length, rows: ready.map((row) => row.row!), skipped: rows.filter((row) => row.status === "invalid").map((row) => ({ rowNumber: row.rowNumber, reason: row.errors.join(" ") })),
-  };
-  await transact(actor, {
-    variableDefinitions: "$d: IgpHistoryBatch_Data!",
-    fields: "batch: igpHistoryBatch_insert(data: $d)",
-    variables: { d: { id, fileName: batch.fileName, createdById: actor.userId, totalRows: batch.totalRows, rows: batch.rows, skipped: batch.skipped } },
-    audit: [{ action: BUSINESS_AUDIT_ACTIONS.IGP_HISTORY_IMPORTED, entityType: "igp-history-batch", entityId: id, details: { module: "sales", newValue: `imported;rows:${batch.rows.length};skipped:${batch.skipped.length}`, displayReference: batch.fileName, relatedRecordIds: batch.rows.map((row) => row.seriesNumber) } }],
-  });
-  return batch;
-}
+

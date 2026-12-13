@@ -7,7 +7,7 @@ import { buildPaymentSchemes, buildProducts } from "./catalog";
 import { buildIgp } from "./igp";
 import {
   applyCancellationClawback, buildAllowanceReviews, buildAuditEvents, buildClosedMonths, buildMemberQr, buildPromoPoints, buildPromos,
-  buildReceiptImportBatches, buildReconciliation, buildRedemption, buildStayPointsExtras, buildUnmatchedReceipts,
+  buildReconciliation, buildRedemption, buildStayPointsExtras, buildUnmatchedReceipts,
 } from "./operations";
 import { buildAccounts, buildDepartments, buildNetwork, buildRoles, buildStaff } from "./organization";
 
@@ -44,10 +44,9 @@ export function buildSeed(today?: string) {
   const allowanceReviews = buildAllowanceReviews(clock, {
     members: network.members, vacancies: network.seatVacancies, sales: business.sales, igpSales: igp.sales, payments,
   }, [clock.month(4), clock.month(3)], clock.month(3));
-  const receiptImportBatches = buildReceiptImportBatches(clock);
   const closedMonths = buildClosedMonths(clock, { sales: allSales, payments, commissions, allowanceReviews }, closed.months);
   const leaderCount = network.members.filter((member) => member.designation !== "OST").length;
-  const reconciliation = buildReconciliation(clock, { payments, sales: allSales, commissions, importBatches: receiptImportBatches }, clock.month(4), clock.month(3), leaderCount);
+  const reconciliation = buildReconciliation(clock, { payments, sales: allSales, commissions }, clock.month(4), clock.month(3), leaderCount);
   const unmatchedReceipts = buildUnmatchedReceipts(clock, payments);
 
   const stayPoints = { ...createStayPointsState(), ...buildStayPointsExtras(clock, business.memberships, business.resortSpends) };
@@ -59,7 +58,7 @@ export function buildSeed(today?: string) {
   });
   const memberQr = buildMemberQr(business.memberships);
 
-  const igpState = { ...createIgpState(), sales: igp.sales, accreditations: igp.accreditations, buyerMemberships: igp.buyerMemberships, historyBatches: igp.historyBatches };
+  const igpState = { ...createIgpState(), sales: igp.sales, accreditations: igp.accreditations, buyerMemberships: igp.buyerMemberships };
   const auditEvents = buildAuditEvents(clock, {
     customers: business.customers, contracts: business.contracts, sales: business.sales, payments, memberships: business.memberships,
     commissions, closedMonths, members: network.members, igpSales: igp.sales,
@@ -77,11 +76,9 @@ export function buildSeed(today?: string) {
     switch: reconciliation.signOffs.length + 1,
     seatVacancy: network.seatVacancies.length + 1,
     unmatchedReceipt: unmatchedReceipts.length + 1,
-    receiptImport: receiptImportBatches.length + 1,
     promo: promos.length + 1,
     promoPoints: promoPoints.length + 1,
     igpBuyerMembership: igp.buyerMemberships.length + 1,
-    igpHistoryBatch: igp.historyBatches.length + 1,
     experience: 4,
   };
 
@@ -121,8 +118,6 @@ export function buildSeed(today?: string) {
     roles: buildRoles(),
     staff: buildStaff(),
     auditEvents,
-    customerImportJobs: business.customerImportJobs,
-    receiptImportBatches,
     reconciliationEntries: reconciliation.entries,
     monthSwitchSignOffs: reconciliation.signOffs,
     counters,

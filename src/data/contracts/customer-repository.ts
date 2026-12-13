@@ -1,6 +1,5 @@
 import type { MockAsyncOptions } from "@/data/contracts/async-options";
 import type { ListPageQuery, ListPageResult } from "@/data/contracts/list-page";
-import type { CustomerImportJob, CustomerImportRecord } from "@/modules/customers/import";
 import type { Customer, CustomerDraftInput } from "@/modules/customers/types";
 
 /** Stable ID ordering; cursors belong to the current identity's visible collection. */
@@ -32,9 +31,6 @@ export interface CustomerRepository {
   deleteRejected(id: string, options?: MockAsyncOptions): Promise<void>;
   /** Audited data correction of a submitted customer (04 section 16). */
   correct(id: string, input: CustomerDraftInput, reason: string, options?: MockAsyncOptions): Promise<Customer>;
-  /** Re-validates every record and creates drafts for ready rows only; possible duplicates are skipped for review. */
-  importCustomers(input: { fileName: string; records: CustomerImportRecord[]; declaration: boolean }, options?: MockAsyncOptions): Promise<CustomerImportJob>;
-  listImportJobs(options?: MockAsyncOptions): Promise<CustomerImportJob[]>;
   /** Audited export of the records visible to the identity (capped at 5,000). */
   exportCustomers(input: { format: "xlsx" | "csv" | "pdf"; count: number; ids?: string[] }, options?: MockAsyncOptions): Promise<Customer[]>;
 }

@@ -62,6 +62,8 @@ export type TierChangeInput = {
   schemeId: string;
   signedReference: string;
   reason: string;
+  priceCentavos?: number;
+  months?: number;
   sellerMemberId?: string;
   referrerMemberId?: string | null;
 };
@@ -74,11 +76,12 @@ export interface ContractRepository {
   /** Edits a Draft or Returned contract. */
   update(id: string, input: UpdateContractInput, options?: MockAsyncOptions): Promise<ContractView>;
   proposeTermsAmendment(id: string, input: ProposeTermsAmendmentInput, options?: MockAsyncOptions): Promise<ContractView>;
-  approveTermsAmendment(id: string, options?: MockAsyncOptions): Promise<ContractView>;
+  approveTermsAmendment(id: string, reference?: string): Promise<ContractView>;
   confirmTermsAmendment(id: string, options?: MockAsyncOptions): Promise<ContractView>;
   /** Request a card level change after the VIP Number exists; the Administrator approves and Finance confirms. */
   requestTierChange(id: string, input: TierChangeInput, options?: MockAsyncOptions): Promise<ContractView>;
-  approveTierChange(id: string, options?: MockAsyncOptions): Promise<ContractView>;
+  approveTierChange(id: string, reference?: string): Promise<ContractView>;
+  returnLevelChange(id: string, reason: string): Promise<ContractView>;
   confirmTierChange(id: string, options?: MockAsyncOptions): Promise<ContractView>;
   submit(id: string, options?: MockAsyncOptions): Promise<ContractView>;
   returnForCorrection(id: string, reason: string, options?: MockAsyncOptions): Promise<ContractView>;

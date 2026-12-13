@@ -68,7 +68,6 @@ export const PURGE_JSON_REFERENCES = [
   { table: "Sale", field: "details" },
   { table: "Contract", field: "details" },
   { table: "AuditEvent", field: "details" },
-  { table: "CustomerImportJob", field: "createdCustomerIds" },
 ] as const;
 
 /** Tables that point at a covered record but must stay (configuration or the audit note itself). */

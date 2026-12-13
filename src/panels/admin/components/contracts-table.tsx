@@ -1,5 +1,7 @@
 "use client";
 
+import { useUnreadRows } from "../notifications/record-read";
+
 import { useDeferredValue, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Hourglass } from "lucide-react";
@@ -35,6 +37,7 @@ const STATUS_OPTIONS = [
 /** Contract list with search and status filter, scoped by the repository to what the viewer may see. */
 export function ContractsTable({ initialStatus = "all" }: { initialStatus?: string }) {
   const router = useRouter();
+  const isRowUnread = useUnreadRows("contract");
   // IR-4B0E: the server searches, filters, orders (newest first) and pages the list, and sends each row's menu flags.
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState(() => STATUS_OPTIONS.find((option) => option.value === initialStatus)?.value ?? "all");
@@ -73,6 +76,7 @@ export function ContractsTable({ initialStatus = "all" }: { initialStatus?: stri
         <DataTable
           data={rows}
           columns={columns}
+          isRowUnread={isRowUnread}
           getRowId={(row) => row.id}
           emptyText="No contracts match."
           caption="Contracts"

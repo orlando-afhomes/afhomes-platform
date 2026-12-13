@@ -1,5 +1,7 @@
 "use client";
 
+import { useUnreadRows } from "../notifications/record-read";
+
 import { useDeferredValue, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { BadgeCheck, Hourglass, Scale, Undo2 } from "lucide-react";
@@ -61,6 +63,8 @@ export function FinanceVerificationPanel() {
 
 /** Receipts tab of the Finance area (waiting, exceptions, or every receipt). The area page gates it on [finance, sales] + finance.verify. */
 function ReceiptsPanel({ initialShow }: { initialShow: string }) {
+  const isPaymentUnread = useUnreadRows("payment");
+  const isUnmatchedUnread = useUnreadRows("unmatched-receipt");
   const paymentActions = usePaymentActions();
   const unmatched = useUnmatchedReceipts();
   const unmatchedActions = useUnmatchedReceiptActions();
@@ -118,14 +122,14 @@ function ReceiptsPanel({ initialShow }: { initialShow: string }) {
           void unmatched.refetch();
         }}
       >
-        <DataTable data={visible} columns={columns} getRowId={(row) => row.id} selection={canSelectRows ? { selected, onChange: setSelected } : undefined} emptyText={term !== "" ? "No receipts match the search." : show === "all" ? "No payments yet." : show === "exceptions" ? "No receipt exceptions need review." : "Nothing is waiting for verification."} caption={show === "all" ? "All payments" : show === "exceptions" ? "Receipt exceptions" : "Verification queue"} loading={payments.isPlaceholderData} serverPagination={{ page, pageSize: TABLE_PAGE_SIZE, total: payments.data?.total ?? 0, onPageChange: setPage }} rowActions={paymentActions.rowActions} onRowOpen={paymentActions.open} getRowLabel={(row) => `Open payment from ${row.customerName}`} />
+        <DataTable isRowUnread={isPaymentUnread} data={visible} columns={columns} getRowId={(row) => row.id} selection={canSelectRows ? { selected, onChange: setSelected } : undefined} emptyText={term !== "" ? "No receipts match the search." : show === "all" ? "No payments yet." : show === "exceptions" ? "No receipt exceptions need review." : "Nothing is waiting for verification."} caption={show === "all" ? "All payments" : show === "exceptions" ? "Receipt exceptions" : "Verification queue"} loading={payments.isPlaceholderData} serverPagination={{ page, pageSize: TABLE_PAGE_SIZE, total: payments.data?.total ?? 0, onPageChange: setPage }} rowActions={paymentActions.rowActions} onRowOpen={paymentActions.open} getRowLabel={(row) => `Open payment from ${row.customerName}`} />
         {show === "exceptions" ? (
           <section aria-label="Unmatched receipts" className="tw:mt-6">
             <div className="tw:mb-3 tw:flex tw:items-center tw:justify-between tw:gap-3">
               <h2 className="tw:text-lg tw:font-semibold">Unmatched Receipts</h2>
               {unmatchedActions.canRecord ? <Button type="button" variant="outline" onClick={unmatchedActions.openIntake}>Add Receipt</Button> : null}
             </div>
-            <DataTable data={visibleUnmatched} columns={unmatchedColumns} getRowId={(row) => row.id} emptyText={openUnmatched.length > 0 ? "No unmatched receipts match the search." : "No unmatched receipts waiting for Finance review."} caption="Unmatched receipts" rowActions={unmatchedActions.rowActions} getRowLabel={(row) => `Unmatched receipt ${row.orNumber}`} />
+            <DataTable isRowUnread={isUnmatchedUnread} onRowOpen={unmatchedActions.open} data={visibleUnmatched} columns={unmatchedColumns} getRowId={(row) => row.id} emptyText={openUnmatched.length > 0 ? "No unmatched receipts match the search." : "No unmatched receipts waiting for Finance review."} caption="Unmatched receipts" rowActions={unmatchedActions.rowActions} getRowLabel={(row) => `Unmatched receipt ${row.orNumber}`} />
           </section>
         ) : null}
       </QueryState>

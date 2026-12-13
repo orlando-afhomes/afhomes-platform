@@ -1,5 +1,5 @@
 // @vitest-environment node
-// F3: customer lifecycle, duplicate IDs, import/export and private ID images on the local emulators.
+// F3: customer lifecycle, duplicate IDs, export and private ID images on the local emulators.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { configureEmulatorEnv, emulatorsUp, sessionCookieFor } from "@/server/testing/emulator";
 
@@ -24,7 +24,6 @@ describe.skipIf(!up)("customer applications and record access (emulators)", () =
   const createdCustomerIds: string[] = [];
   const createdMemberIds: string[] = [];
   const createdAccreditationIds: string[] = [];
-  let importJobId: string | null = null;
   const suffix = Date.now();
 
   const fullInput = async () => {
@@ -94,10 +93,6 @@ describe.skipIf(!up)("customer applications and record access (emulators)", () =
       const row = await db.dbRead<{ customer: { profile: Record<string, unknown> | null } | null }>(`query($id: UUID!) { customer(id: $id) { profile } }`, { id }).catch(() => ({ customer: null }));
       if (row.customer?.profile) await storage.deleteCustomerIdentityFile(row.customer.profile);
       await db.dbWrite(`mutation($id: UUID!) { customer_delete(id: $id) }`, { id }).catch(() => undefined);
-    }
-    if (importJobId) {
-      await db.dbWrite(`mutation($id: UUID!) { customerImportRow_deleteMany(where: { jobId: { eq: $id } }) }`, { id: importJobId }).catch(() => undefined);
-      await db.dbWrite(`mutation($id: UUID!) { customerImportJob_delete(id: $id) }`, { id: importJobId }).catch(() => undefined);
     }
     for (const accreditationId of createdAccreditationIds) {
       await db.dbWrite(`mutation($id: UUID!) { accreditationNumber_deleteMany(where: { accreditationId: { eq: $id } }) }`, { id: accreditationId }).catch(() => undefined);
@@ -205,31 +200,6 @@ describe.skipIf(!up)("customer applications and record access (emulators)", () =
     const { draft: submitted } = await createAndSubmit(94);
     await expect(guardedDelete(submitted.id)).rejects.toThrow(/NOT_REJECTED/);
     expect(await records.loadCustomer(submitted.id)).not.toBeNull();
-  }, 60_000);
-
-  it("imports only ready rows, flags duplicates and keeps personal data out of the audit payload", async () => {
-    const schemes = await catalog.loadPaymentSchemes();
-    const scheme = schemes[0];
-    const readyEmail = `import-ready-${suffix}@example.com`;
-    const records = [
-      { "Customer ID": "", "First name": "Import", "Middle name": "", "Last name": "Ready", "Suffix": "", "Birth date": "1991-03-03", "Gender": "Female", "Civil status": "Single", "Mobile number": "09172220001", "Email": readyEmail, "Address line 1": "2 Import Street", Province: "Laguna", "City / Municipality": "Calamba", Barangay: "Banlic", "Postal code": "4027", "VIP tier": "B1", "Payment scheme": scheme.label, "Contract classification": "Standard", "Acquisition channel": "Walk-In" },
-      { "First name": "Import", "Last name": "Ready", "Birth date": "1991-03-03", "Email": readyEmail, "Mobile number": "09172220002", "VIP tier": "B1", "Payment scheme": scheme.label, "Contract classification": "Standard" },
-      { "First name": "Bad", "Last name": "Tier", "Birth date": "1991-03-03", "Email": `import-bad-${suffix}@example.com`, "Mobile number": "09172220003", "VIP tier": "NOT-A-TIER", "Payment scheme": scheme.label, "Contract classification": "Standard" },
-    ];
-    const job = await customers.importCustomers(admin, { fileName: "f3-import.csv", records: records as never, declaration: true });
-    importJobId = job.id;
-    expect(job.createdCount).toBe(1);
-    expect(job.needsReviewCount).toBe(1);
-    expect(job.invalidCount).toBe(1);
-    createdCustomerIds.push(...job.createdCustomerIds);
-    const jobs = await customers.listCustomerImportJobs(admin);
-    expect(jobs.some((item) => item.id === job.id)).toBe(true);
-    const audits = await db.dbRead<{ auditEvents: Array<{ details: Record<string, unknown> }> }>(
-      `query($id: String!) { auditEvents(where: { action: { eq: "CUSTOMER_IMPORT_COMPLETED" }, entityId: { eq: $id } }) { details } }`,
-      { id: job.id },
-    );
-    expect(audits.auditEvents.length).toBe(1);
-    expect(JSON.stringify(audits.auditEvents[0].details)).not.toContain(readyEmail);
   }, 60_000);
 
   it("exports visible rows and audits the count only", async () => {

@@ -1,6 +1,23 @@
 import { describe, expect, it } from "vitest";
 import type { AuditEventView } from "@/modules/audit/types";
-import { formatBadgeCount, isUnreadEvent, unreadEvents } from "./unread";
+import { formatBadgeCount, isUnreadEvent, unreadEvents, unreadByRecord, recordKey, retainReadIds } from "./unread";
+
+it("groups all unread events by exact type and ID, including those past the bell preview", () => {
+  const rows = Array.from({ length: 31 }, (_, index) => ({ id: `e${index}`, entityType: "customer" as const, entityId: "same" }));
+  const grouped = unreadByRecord([...rows, { id: "other", entityType: "contract", entityId: "same" }, { id: "missing", entityType: "customer", entityId: "" }]);
+  expect(grouped.get(recordKey("customer", "same"))).toHaveLength(31);
+  expect(grouped.get(recordKey("contract", "same"))).toEqual(["other"]);
+  expect(grouped.size).toBe(2);
+});
+
+it("keeps every loaded read event across refresh, ahead of out-of-feed markers", () => {
+  const feed = Array.from({ length: 2000 }, (_, index) => ({ id: `loaded-${index}` }));
+  const read = new Set([...feed.map(({ id }) => id), "outside-feed"]);
+  const restored = new Set(JSON.parse(JSON.stringify(retainReadIds(read, feed))));
+  expect(restored.size).toBe(2000);
+  expect(restored.has("loaded-0")).toBe(true);
+  expect(restored.has("outside-feed")).toBe(false);
+});
 
 const event = (id: string, actorId = "other"): Pick<AuditEventView, "id" | "actorId"> => ({ id, actorId });
 

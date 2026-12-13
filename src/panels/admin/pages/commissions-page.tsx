@@ -22,6 +22,7 @@ import { MoneyField, TextField } from "@/shared/forms/modern";
 import { formatPeso, parsePesoToCentavos } from "@/shared/lib/money";
 import { formatDate } from "@/shared/lib/format-date";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
+import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
 import { humanize } from "@/shared/lib/humanize";
 import { matchesSearch, optionsFrom } from "@/shared/lib/search";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
@@ -51,6 +52,7 @@ export function CommissionsPanel() {
   const canPayout = useOperation("commission.payout");
   const canPayEarly = useOperation("commission.payout.early");
   const commissions = useCommissions();
+  const isRowUnread = useUnreadRows<CommissionView>("commission");
   const action = useCommissionAction();
   const { confirmRun, dialog } = useConfirmRun();
   const [state, setState] = useState<DialogState>(null);
@@ -77,7 +79,7 @@ export function CommissionsPanel() {
     if ((item.status === "approved" || item.status === "on_hold") && !(item.payout && !item.payout.confirmedAt)) items.push({ key: "cancel", label: "Cancel Commission", tone: "danger", icon: X, onClick: () => setState({ kind: "cancel", commission: item }) });
     return items;
   };
-  const detail = detailId ? all.find((item) => item.id === detailId) ?? null : null;
+  const detail = detailId && !commissions.isLoading && !commissions.error ? all.find((item) => item.id === detailId) ?? null : null;
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [productFilter, setProductFilter] = useState("all");
@@ -120,6 +122,7 @@ export function CommissionsPanel() {
           data={visible}
           columns={COMMISSION_COLUMNS}
           getRowId={(row) => row.id}
+          isRowUnread={isRowUnread}
           emptyText={all.length === 0 ? "No commissions yet." : "No commissions match the filters."}
           caption="Commissions"
           orderBy={COMMISSION_ORDER}
@@ -128,6 +131,7 @@ export function CommissionsPanel() {
           rowActions={(row) => <RowActionsMenu itemName={`commission for ${row.recipientName}`} extraItems={itemsFor(row)} />}
         />
       </QueryState>
+      {detail ? <ReadOpenedRecord type="commission" id={detail.id} /> : null}
       <CommissionDetailsSheet detail={detail} onClose={() => setDetailId(null)} items={detail ? itemsFor(detail) : []} />
       {state?.kind === "adjust" ? <AdjustDialog commission={state.commission} onClose={() => setState(null)} /> : null}
       <ReasonDialog open={state?.kind === "cancel"} title="Cancel Commission" description="A cancelled commission can no longer be paid. This is recorded in the audit history." confirmText="Cancel Commission" danger successText="Commission cancelled." onClose={() => setState(null)} onSubmit={(reason) => (state?.kind === "cancel" ? action.mutateAsync({ id: state.commission.id, action: "cancel", reason }) : Promise.resolve())} />

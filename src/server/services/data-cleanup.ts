@@ -379,7 +379,6 @@ type CustomerPlan = PurgePreview & {
   customerProfile: Record<string, unknown> | null;
   paymentDetails: Array<Record<string, unknown> | null>;
   payoutLists: Array<{ id: string; month: string; entries: Array<Record<string, unknown>>; approvedCommissionIds: string[]; offsets: Array<Record<string, unknown>>; paid: boolean }>;
-  importJobs: Array<{ id: string; createdCustomerIds: string[] }>;
   ledgerKeys: Array<{ membershipId: string; tranche: number; bucket: string; type: string }>;
   tables: Record<string, string[]>;
 };
@@ -440,10 +439,6 @@ async function planCustomer(customerId: string): Promise<CustomerPlan> {
     };
   }).filter((row) => row.changed);
 
-  const importJobs = (await listAll<{ id: string; createdCustomerIds: string[] | null }>("customerImportJobs", "id createdCustomerIds"))
-    .filter((row) => (row.createdCustomerIds ?? []).includes(customerId))
-    .map((row) => ({ id: row.id, createdCustomerIds: (row.createdCustomerIds ?? []).filter((id) => id !== customerId) }));
-
   const allIds = [customerId, ...contractIds, ...sales, ...paymentIds, ...memberships, ...igpSales, ...igpBuyerMemberships, ...paymentAdjustments, ...saleAdjustments, ...commissions, ...clawbacks, ...resortSpends, ...waivers, ...unmatched];
   const auditIds = await auditIdsFor(allIds);
   const closedMonths = (await listAll<{ month: string }>("closedMonths", "month")).map((row) => row.month);
@@ -482,7 +477,6 @@ async function planCustomer(customerId: string): Promise<CustomerPlan> {
     customerProfile: customer.profile,
     paymentDetails: payments.map((payment) => payment.details),
     payoutLists,
-    importJobs,
     ledgerKeys,
     counts,
     files: ["primary", "supplementary"].filter((holder) => customerIdentityFileOf(customer.profile, holder as "primary" | "supplementary")).length
@@ -558,12 +552,6 @@ export async function purgeCustomer(actor: Actor, input: { customerId: string; c
     variables[`listEntries${index}`] = list.entries;
     variables[`listApproved${index}`] = list.approvedCommissionIds;
     variables[`listOffsets${index}`] = list.offsets;
-  }
-  for (const [index, job] of plan.importJobs.entries()) {
-    definitions.push(`$jobId${index}: UUID!`, `$jobIds${index}: Any!`);
-    fields.push(`importJob${index}: customerImportJob_update(id: $jobId${index}, data: { createdCustomerIds: $jobIds${index} })`);
-    variables[`jobId${index}`] = job.id;
-    variables[`jobIds${index}`] = job.createdCustomerIds;
   }
   // Owner instruction 2026-12-10: a cleanup is not written to the audit log. Closing a month stays audited below.
   const audits = [

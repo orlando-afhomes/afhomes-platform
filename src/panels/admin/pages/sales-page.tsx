@@ -1,5 +1,7 @@
 "use client";
 
+import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
+
 import { useDeferredValue, useMemo, useState } from "react";
 import { BadgeCheck, CalendarCheck, Clock, Receipt, SlidersHorizontal } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -90,6 +92,7 @@ const NO_TOTALS: SalesTotals = { confirmed: 0, pending: 0, overall: 0, confirmed
 /** Sales tab of the Sales area (the area page checks the `sales` grant). The server searches, scopes, orders (newest first, pending and defaulted ahead) and pages the list, and adds up the cards. */
 
 export function SalesTab() {
+  const isRowUnread = useUnreadRows("sale");
   const router = useRouter();
   const tierName = useTierDisplayName();
   const approveDeal = useApproveDeal();
@@ -160,6 +163,7 @@ export function SalesTab() {
         <DataTable
           data={rows}
           columns={columns}
+          isRowUnread={isRowUnread}
           getRowId={(row) => row.id}
           selection={canSelectRows ? { selected, onChange: setSelected } : undefined}
           emptyText="No sales match."
@@ -177,6 +181,7 @@ export function SalesTab() {
           }}
         />
       </QueryState>
+      <ReadOpenedRecord type="sale" id={sales.isSuccess && !sales.isPlaceholderData ? detail?.id : null} />
       <RecordDetailsSheet
         open={detail !== null}
         onClose={() => setDetailId(null)}

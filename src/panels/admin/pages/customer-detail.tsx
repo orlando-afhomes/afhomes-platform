@@ -1,5 +1,7 @@
 "use client";
 
+import { ReadOpenedRecord } from "../notifications/record-read";
+
 import { EMPTY } from "@/shared/lib/empty-value";
 import { customerRecordName } from "@/modules/customers/rules";
 import { humanize } from "@/shared/lib/humanize";
@@ -247,6 +249,7 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
         </>
       }
     >
+      <ReadOpenedRecord type="customer" id={customers.isSuccess ? customer.id : null} />
       {customer.status === "draft" && ownRecord && !canManage ? <InfoNote title="Draft with the Office">The office Clerk completes and submits this draft. You can keep editing it until then.</InfoNote> : null}
       {customer.status === "sent_back" && customer.reviewReason ? <InfoNote title="Sent Back to the Clerk">{customer.reviewReason}</InfoNote> : null}
       {customer.status === "rejected" && customer.reviewReason ? <InfoNote title="Rejected">{customer.reviewReason}</InfoNote> : null}

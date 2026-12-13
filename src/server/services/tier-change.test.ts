@@ -23,6 +23,7 @@ describe.skipIf(!up)("card level change (emulators)", () => {
   let admin: Awaited<ReturnType<typeof import("@/server/auth/actor").requireActor>>;
   let clerk: typeof admin;
   let finance: typeof admin;
+  let superAdmin: typeof admin;
 
   const suffix = Date.now();
   const contractIds: string[] = [];
@@ -54,6 +55,7 @@ describe.skipIf(!up)("card level change (emulators)", () => {
     admin = await cookie("sample-admin");
     clerk = await cookie("sample-clerk");
     finance = await cookie("sample-finance");
+    superAdmin = await cookie("sample-super-orlando");
 
     await db.dbWrite(`mutation($d: Member_Data!) { member_insert(data: $d) }`, { d: { displayName: `Tier Seller ${suffix}`, designation: "OST", branchId: "branch-a", status: "active" } });
     await db.dbWrite(`mutation($d: Member_Data!) { member_insert(data: $d) }`, { d: { displayName: `Tier Referrer ${suffix}`, designation: "SM", branchId: "branch-a", status: "active" } });
@@ -117,15 +119,21 @@ describe.skipIf(!up)("card level change (emulators)", () => {
     return (await buyers.create()).id;
   }
 
-  async function openContract(productCode: string, schemeId: string) {
+  async function openContract(productCode: string, schemeId: string, nonStandard = false) {
     const contract = await contracts.prepareContract(clerk, {
-      customerId: await freshCustomerId(), schemeId, productCode, classification: "S", customerAccepted: true,
+      customerId: await freshCustomerId(), schemeId, productCode, classification: nonStandard ? "N" : "S", customerAccepted: true,
       sellerMemberId, referrerMemberId,
+      ...(nonStandard ? { nonStandardTerms: { priceCentavos: 7_200_000, months: 4, justification: "Original agreed terms." } } : {}),
     });
     contractIds.push(contract.id);
     const submitted = await contracts.submitContract(clerk, contract.id);
     if (!submitted.sale) throw new Error("The sale was not recorded.");
     saleIds.push(submitted.sale.id);
+    if (nonStandard) {
+      await contracts.approveNonStandard(admin, contract.id, "Original signed approval");
+      await contracts.confirmNonStandard(finance, contract.id);
+      await contracts.finalizeContract(admin, contract.id);
+    }
     await sales.approveSale(admin, submitted.sale.id);
     return { contractId: contract.id, saleId: submitted.sale.id };
   }
@@ -149,6 +157,129 @@ describe.skipIf(!up)("card level change (emulators)", () => {
     if (rest > 0) await pay(contractId, "installment", rest, `${month}-05`);
     await pay(contractId, "installment", installmentCentavos, `${month}-10`);
   }
+
+  async function contractAudit(id: string) {
+    return (await db.dbRead<{ auditEvents: { action: string; actor: { id: string }; details: unknown }[] }>(
+      `query($id: String!) { auditEvents(where: { entityId: { eq: $id } }) { action actor { id } details } }`, { id },
+    )).auditEvents;
+  }
+
+  it("requires special approval for Non-Standard changes before issuance", async () => {
+    const { contractId, saleId } = await openContract("B1", "scheme-installment-4m", true);
+    const seller = { ...clerk, identity: { ...clerk.identity, roles: ["ost"] as const, roleAssignments: undefined, memberId: sellerMemberId } } satisfies typeof clerk;
+    const outsideSeller = { ...seller, identity: { ...seller.identity, memberId: "outside-team" } };
+    const input = {
+      productCode: "G1", priceCentavos: 7_200_000, months: 6, schemeId: "scheme-installment-4m",
+      reason: "New level at the same agreed price.", signedReference: "SIGNED-AMENDMENT",
+    };
+    await expect(contracts.proposeTermsAmendment(outsideSeller, contractId, input)).rejects.toMatchObject({ status: 404 });
+    await contracts.proposeTermsAmendment(seller, contractId, input);
+    await expect(contracts.approveTermsAmendment(admin, contractId)).rejects.toMatchObject({ status: 403 });
+    await expect(contracts.confirmTermsAmendment(finance, contractId)).rejects.toMatchObject({ status: 409 });
+    await expect(contracts.approveTermsAmendment(superAdmin, contractId, "SIGNED-AMENDMENT")).rejects.toMatchObject({ status: 422 });
+    await contracts.approveTermsAmendment(superAdmin, contractId, "FIRST-APPROVAL");
+    await expect(contracts.confirmTermsAmendment(admin, contractId)).rejects.toMatchObject({ status: 403 });
+    const returned = await tierChange.returnNonStandardLevelChange(finance, contractId, "Correct the signed reference.");
+    expect(returned.termsAmendment).toMatchObject({ status: "returned", returnReason: "Correct the signed reference." });
+    const corrected = await contracts.proposeTermsAmendment(clerk, contractId, {
+      productCode: "G1", priceCentavos: 7_200_000, months: 6, schemeId: "scheme-installment-4m",
+      reason: "Corrected the reference.", signedReference: "CORRECTED-AMENDMENT",
+    });
+    expect(corrected.termsAmendment?.approvalReference).toBeUndefined();
+    await expect(contracts.confirmTermsAmendment(finance, contractId)).rejects.toMatchObject({ status: 409 });
+    await contracts.approveTermsAmendment(superAdmin, contractId, "SIGNED-APPROVAL");
+    const changed = await contracts.confirmTermsAmendment(finance, contractId);
+    expect(changed).toMatchObject({ id: contractId, classification: "N", productCode: "G1", paymentCode: "T06", nonStandard: { approvalReference: "SIGNED-APPROVAL" } });
+    expect(await records.loadSale(saleId)).toMatchObject({ productCode: "G1" });
+    const events = await contractAudit(contractId);
+    expect(events.filter(({ action }) => action === "CONTRACT_TERMS_AMENDMENT_PROPOSED")).toHaveLength(2);
+    expect(events).toEqual(expect.arrayContaining([
+      expect.objectContaining({ action: "NON_STANDARD_LEVEL_CHANGE_RETURNED", actor: { id: finance.userId }, details: expect.objectContaining({ reason: "Correct the signed reference." }) }),
+      expect.objectContaining({ action: "CONTRACT_TERMS_AMENDMENT_APPROVED", actor: { id: superAdmin.userId }, details: expect.objectContaining({ approvalReference: "FIRST-APPROVAL" }) }),
+      expect.objectContaining({ action: "CONTRACT_TERMS_AMENDMENT_APPROVED", actor: { id: superAdmin.userId }, details: expect.objectContaining({ approvalReference: "SIGNED-APPROVAL" }) }),
+      expect.objectContaining({ action: "CONTRACT_TERMS_AMENDMENT_CONFIRMED", actor: { id: finance.userId } }),
+    ]));
+  }, 120_000);
+
+  it("leaves pre-issuance excess on the original contract for Finance review", async () => {
+    const { contractId, saleId } = await openContract("B1", "scheme-installment-4m", true);
+    const receiptId = await pay(contractId, "installment", 4_000_000, `${pastMonth}-05`);
+    expect((await records.loadContract(contractId))!.contract.vipNumber).toBeFalsy();
+    await contracts.proposeTermsAmendment(clerk, contractId, {
+      productCode: "G1", priceCentavos: 3_000_000, months: 6, schemeId: "scheme-installment-4m",
+      reason: "Buyer signed revised Gold terms.", signedReference: "EXCESS-AMENDMENT",
+    });
+    await contracts.approveTermsAmendment(superAdmin, contractId, "EXCESS-APPROVAL");
+    const changed = await contracts.confirmTermsAmendment(superAdmin, contractId);
+    expect(changed.vipNumber).toBeFalsy();
+    expect(changed.termsAmendment).toMatchObject({ financeReviewRequired: true, financeReviewNote: expect.stringContaining("1000000 centavos") });
+    expect(await records.loadPaymentsOfContract(contractId, saleId)).toMatchObject([{ id: receiptId, status: "verified", amountCentavos: 4_000_000, adjustments: [] }]);
+    expect(await contractAudit(contractId)).toContainEqual(expect.objectContaining({
+      action: "CONTRACT_TERMS_AMENDMENT_CONFIRMED", actor: { id: superAdmin.userId },
+      details: expect.objectContaining({ reason: expect.stringContaining("Same Super Administrator approved and confirmed.") }),
+    }));
+  }, 120_000);
+
+  it("requires special approval for a Non-Standard replacement at a lower signed price", async () => {
+    const { contractId, saleId } = await openContract("B1", "scheme-installment-4m", true);
+    await payToRelease(contractId, 2_550_000, 1_550_000, pastMonth);
+    const original = (await records.loadContract(contractId))!.contract;
+    expect(original.vipNumber).toBeTruthy();
+    const input = {
+      productCode: "G1", schemeId: "scheme-installment-4m", signedReference: "REPLACEMENT-RA",
+      reason: "Agreed Gold terms.", priceCentavos: 3_000_000, months: 6,
+    };
+    await tierChange.requestTierChange(clerk, contractId, input);
+    await expect(tierChange.approveTierChange(admin, contractId)).rejects.toMatchObject({ status: 403 });
+    await expect(tierChange.returnNonStandardLevelChange(finance, contractId, "Correction needed.")).rejects.toMatchObject({ status: 403 });
+    await tierChange.returnNonStandardLevelChange(superAdmin, contractId, "Correct the signed agreement reference.");
+    await expect(tierChange.approveTierChange(superAdmin, contractId, "REPLACEMENT-APPROVAL")).rejects.toMatchObject({ status: 409 });
+    await tierChange.requestTierChange(clerk, contractId, { ...input, signedReference: "CORRECTED-REPLACEMENT-RA" });
+    await expect(tierChange.confirmTierChange(finance, contractId)).rejects.toMatchObject({ status: 409 });
+    await tierChange.approveTierChange(superAdmin, contractId, "REPLACEMENT-APPROVAL");
+    const changed = await tierChange.confirmTierChange(superAdmin, contractId);
+    const replacement = (await records.loadContract(changed.replacedByContractId!))!.contract;
+    contractIds.push(replacement.id);
+    const sale = await records.loadSaleForContract(replacement.id);
+    if (sale) saleIds.push(sale.sale.id);
+    expect(replacement).toMatchObject({ classification: "N", productCode: "G1", priceCentavos: 3_000_000, paymentCode: "T06", replacesContractId: contractId, nonStandard: { approvalReference: "REPLACEMENT-APPROVAL" } });
+    expect(replacement.vipNumber).toMatch(/N$/);
+    expect(replacement.vipNumber).not.toBe(original.vipNumber);
+    expect(changed.vipNumber).toBe(original.vipNumber);
+    expect(await records.loadSale(saleId)).toMatchObject({ status: "upgraded" });
+    expect(changed.tierChange?.financeReviewRequired).toBe(true);
+    const receipts = await records.loadPaymentsOfContract(replacement.id, sale!.sale.id);
+    expect(receipts).toMatchObject([{ purpose: "credit_transfer", amountCentavos: 3_000_000 }]);
+    const oldReceipts = await records.loadPaymentsOfContract(contractId, saleId);
+    expect(oldReceipts.flatMap((entry) => entry.adjustments).every((entry) => entry.kind === "transfer_out")).toBe(true);
+    const events = await contractAudit(contractId);
+    expect(events.filter(({ action }) => action === "SALE_TIER_CHANGE_REQUESTED")).toHaveLength(2);
+    expect(events).toEqual(expect.arrayContaining([
+      expect.objectContaining({ action: "NON_STANDARD_LEVEL_CHANGE_RETURNED", actor: { id: superAdmin.userId }, details: expect.objectContaining({ reason: "Correct the signed agreement reference." }) }),
+      expect.objectContaining({ action: "SALE_TIER_CHANGE_APPROVED", details: expect.objectContaining({ approvalReference: "REPLACEMENT-APPROVAL" }) }),
+      expect.objectContaining({ action: "SALE_TIER_CHANGE_CONFIRMED", details: expect.objectContaining({ reason: expect.stringContaining("Same Super Administrator approved and confirmed.") }) }),
+    ]));
+  }, 120_000);
+
+  it("raises and recovers paid commission only when a same-level amendment lowers the agreed price", async () => {
+    const { contractId, saleId } = await openContract("B1", "scheme-installment-4m");
+    await payToRelease(contractId, 2_550_000, 1_550_000, pastMonth);
+    const commissions = await import("@/server/services/commissions");
+    const paid = (await records.loadCommissionsOfSale(saleId)).find((entry) => entry.role === "DSC")!;
+    await commissions.payEarly(finance, paid.id, { payoutDate: manilaToday(), method: "Cash", reference: `TC-PRICE-${suffix}`, reason: "Sample commission disbursement." });
+    const priceBefore = (await records.loadContract(contractId))!.contract.priceCentavos;
+    for (const [priceCentavos, signedReference] of [[priceBefore, "SAME-PRICE"], [priceBefore - 500_000, "LOWER-PRICE"]] as const) {
+      await contracts.proposeTermsAmendment(clerk, contractId, { priceCentavos, schemeId: "scheme-installment-4m", reason: "Signed terms confirmed by the buyer.", signedReference });
+      await contracts.approveTermsAmendment(admin, contractId);
+      await contracts.confirmTermsAmendment(finance, contractId);
+      if (priceCentavos === priceBefore) expect((await records.loadCommissionClawbacks()).filter((entry) => entry.saleId === saleId)).toHaveLength(0);
+    }
+    const [owed] = (await records.loadCommissionClawbacks()).filter((entry) => entry.saleId === saleId);
+    expect(owed).toMatchObject({ commissionId: paid.id, amountCentavos: paid.amountCentavos, trigger: "downgrade" });
+    await commissions.recordRecovery(finance, owed.id, { amountCentavos: paid.amountCentavos, reference: `TC-RECOVERY-${suffix}` });
+    expect((await records.loadCommissionClawbacks()).find((entry) => entry.id === owed.id)?.recoveries).toMatchObject([{ amountCentavos: paid.amountCentavos }]);
+    expect(await records.loadSale(saleId)).toMatchObject({ status: "confirmed", productCode: "B1", valueCentavos: priceBefore - 500_000 });
+  }, 120_000);
 
   it("changes the level on the same contract and sale before a VIP Number exists (Path A)", async () => {
     const { contractId, saleId } = await openContract("B1", "scheme-installment-4m");

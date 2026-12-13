@@ -9,6 +9,7 @@ import { useRecordReportExport } from "@/data/business-queries";
 import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
+import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
 import { downloadCsv, downloadXlsx } from "@/shared/lib/spreadsheet";
 import { formatDate } from "@/shared/lib/format-date";
 import { Button, actionMenuClass } from "@/shared/ui/button";
@@ -212,9 +213,11 @@ function usePrinting(): boolean {
  * The table shows the `screen` columns; opening a row shows every column, and the Excel and CSV files always hold
  * every column. `filters` receives the Export button, so a report places it inside its own filter bar.
  */
-export function ReportTable<T>({ report, fileName, range, metadata, columns, rows, getRowId, getRowTitle, filters, loading, error, emptyText, exportExtraItems }: { report: string; fileName: string; range: { from: string; to: string } | null; metadata?: readonly string[]; columns: ReportColumn<T>[]; rows: T[]; getRowId: (row: T) => string; /** Names a row in its details panel; defaults to the first column's value. */ getRowTitle?: (row: T) => string; filters?: (exportButton: ReactNode) => ReactNode; loading?: boolean; error?: unknown; emptyText: string; /** Extra Export menu items, e.g. a full-data download. */ exportExtraItems?: ReactNode }) {
+export function ReportTable<T>({ report, fileName, range, metadata, columns, rows, getRowId, getRowTitle, filters, loading, error, emptyText, exportExtraItems, unreadRecordType, getUnreadRecordId = getRowId }: { report: string; fileName: string; range: { from: string; to: string } | null; metadata?: readonly string[]; columns: ReportColumn<T>[]; rows: T[]; getRowId: (row: T) => string; /** Names a row in its details panel; defaults to the first column's value. */ getRowTitle?: (row: T) => string; filters?: (exportButton: ReactNode) => ReactNode; loading?: boolean; error?: unknown; emptyText: string; /** Extra Export menu items, e.g. a full-data download. */ exportExtraItems?: ReactNode; unreadRecordType?: "customer" | "sale" | "payment" | "commission" | "membership"; /** Override when the table key differs from the audit record ID. */ getUnreadRecordId?: (row: T) => string }) {
   const printing = usePrinting();
-  const [detail, setDetail] = useState<T | null>(null);
+  const isRowUnread = useUnreadRows<T>(unreadRecordType ?? "", getUnreadRecordId);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const detail = detailId !== null && !loading && !error ? rows.find((row) => getRowId(row) === detailId) : undefined;
   const tableColumns = useMemo<ColumnDef<T, unknown>[]>(
     () => {
       const shown = columns.filter((column) => column.screen !== false);
@@ -237,16 +240,18 @@ export function ReportTable<T>({ report, fileName, range, metadata, columns, row
           data={rows}
           columns={tableColumns}
           getRowId={getRowId}
+          isRowUnread={unreadRecordType && !printing ? isRowUnread : undefined}
           emptyText={emptyText}
           caption={report}
           showAllRows={printing}
-          onRowOpen={setDetail}
+          onRowOpen={(row) => setDetailId(getRowId(row))}
           getRowLabel={(row) => `Open details of ${titleOf(row)}`}
         />
       </QueryState>
+      {detail && unreadRecordType ? <ReadOpenedRecord type={unreadRecordType} id={getUnreadRecordId(detail)} /> : null}
       <RecordDetailsSheet
-        open={detail !== null}
-        onClose={() => setDetail(null)}
+        open={detail !== undefined}
+        onClose={() => setDetailId(null)}
         title={detail ? titleOf(detail) : report}
         subtitle={report}
         sections={detail ? [{ rows: columns.map((column) => ({ label: column.header, value: displayValue(column.value(detail)) })) }] : []}

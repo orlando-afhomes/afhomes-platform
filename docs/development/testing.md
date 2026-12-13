@@ -317,7 +317,7 @@ Verify only authorized fields are displayed. The public result shows no validity
 
 ## 24. Customer Lifecycle Testing
 
-Use document 04. Test customer creation, blank or partial Draft saving where approved, draft update, draft submission, required submission validation, canonical Customer ID, duplicate identity detection, contact validation, authorized profile changes, application lifecycle, public lookup, customer import/export.
+Use document 04. Test customer creation, blank or partial Draft saving where approved, draft update, draft submission, required submission validation, canonical Customer ID, duplicate identity detection, contact validation, authorized profile changes, application lifecycle, public lookup, customer export.
 
 ### 24.1 Draft versus submission
 
@@ -587,7 +587,7 @@ Current hierarchy changes must not rewrite historical sale snapshots.
 
 ### 37.3 Import reconciliation
 
-Historical imports must not fabricate missing financial evidence or activation dates.
+Historical record entry must not fabricate missing financial evidence or activation dates.
 
 ### 37.4 Corrections
 
@@ -595,21 +595,21 @@ Authorized corrections should preserve the original event and record the adjustm
 
 ---
 
-## 38. Customer Import Testing
+## 38. Staff History Entry Testing
 
-The platform supports future authorized customer and historical data imports. Document testing for workbook parsing, required sheets/columns where applicable, template identification, metadata validation, field types, invalid dates, invalid amounts, missing references, duplicate customers, duplicate sales, duplicate payments, incorrect payment balances, contract classification, activation eligibility, points eligibility, preview, rejection/Hold, authorized confirmation, retry, audit.
+The platform records legacy records through a separately authorized in-app staff history-entry workflow with one approval per batch. Workbook upload is retired (owner, 2026-12-13). Document testing for required fields, identifier preservation, invalid dates, invalid amounts, missing references, duplicate customers, duplicate sales, duplicate payments, incorrect payment balances, contract classification, activation eligibility, points eligibility, batch preview, rejection/Hold, authorized confirmation, retry, audit.
 
-### 38.1 XLSX
+### 38.1 Approved entry workflow
 
-Test workbook parsing, field mapping, authorization, validation, and duplicate protection through the approved application workflow. A raw database import cannot substitute for these checks.
+Test staff entry, field mapping, authorization, validation, and duplicate protection through the approved workflow. A raw database write cannot substitute for these checks.
 
-### 38.2 Formula and external link safety
+### 38.2 Identifier preservation
 
-Where applicable, validate the workbook security requirements established by the current import specification.
+Previously issued VIP Numbers, AA numbers and IGP Series Numbers must keep their exact values and stay reserved after cancellation, replacement or batch cleanup. They are never renumbered or reused.
 
 ### 38.3 Idempotency
 
-Repeating an imported batch must not duplicate certified financial settlements or spendable points.
+Repeating an approved history batch must not duplicate certified financial settlements or spendable points.
 
 ### 38.4 Contradictory source data
 
@@ -617,13 +617,13 @@ Do not silently convert contradictory historical records into Active memberships
 
 ---
 
-## 39. Schema Promotion and Approved Import Testing
+## 39. Schema Promotion and Approved History Entry Testing
 
-Rehearse reviewed SQL Connect schema changes, connector compatibility, backup creation, and restore. Test approved imports with isolated test inputs. Confirm row counts, identifiers, relationships, indexes, financial and membership totals, points, and audit history.
+Rehearse reviewed SQL Connect schema changes, connector compatibility, backup creation, and restore. Test approved history-entry batches with isolated test inputs. Confirm row counts, identifiers, relationships, indexes, financial and membership totals, points, and audit history.
 
 ### 39.1 Staging rehearsal
 
-Rehearse approved imports locally. Verify cloud recovery in isolation with owner approval before production cutover.
+Rehearse approved history-entry batches locally. Verify cloud recovery in isolation with owner approval before production cutover.
 
 ### 39.2 Synthetic data protection
 

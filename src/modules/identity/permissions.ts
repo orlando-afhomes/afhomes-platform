@@ -58,10 +58,8 @@ export type AdminOperation =
   | "finance.reports.view"
   /** Compare platform source totals with the workbook, sign off or explain differences (docs 11 and 12; Administrator, Super Administrator, Finance). */
   | "reconciliation.manage"
-  /** Prepare a historical receipt import batch and reject it (Administrator, Super Administrator). */
-  | "history-import.manage"
-  /** Sign off a historical import batch so its receipts count (Administrator, Super Administrator; doc 07 section 20). */
-  | "history-import.signoff"
+  /** Approve a staff history-entry batch before its records are saved (Administrator, Super Administrator; never the person who entered it). Owner decision 2026-12-13. */
+  | "history.approve"
   | "commission.approve"
   | "commission.payout"
   | "commission.payout.prepare"
@@ -78,8 +76,8 @@ export type AdminOperation =
   | "customers.draft"
   /** Approve, send back or reject a submitted customer registration (Administrator, Super Administrator; doc 04 section 5). */
   | "customers.approve"
-  /** Customer import and export (personal data in bulk): Admin and Super Administrator only. */
-  | "customers.import"
+  /** Customer export (personal data in bulk): Admin and Super Administrator only. */
+  | "customers.export"
   /** Staff Customer Search of active VIP cards (Super Administrator, Administrator, Clerk, Finance; UI21). Never public (R11). */
   | "customers.lookup"
   | "contracts.prepare"
@@ -254,7 +252,7 @@ export const SPECIAL_PERMISSION_GROUPS: ReadonlyArray<SpecialPermissionGroup> = 
       { operation: "finance.verify", label: "Verify receipts", description: "Verify, reject or return receipts and resolve unmatched receipts." },
       { operation: "finance.refund", label: "Refunds and reversals", description: "Reverse or refund verified money and decide contract cancellations." },
       { operation: "customers.approve", label: "Customer approvals", description: "Approve, send back, reject or correct customer registrations." },
-      { operation: "customers.import", label: "Customer import and export", description: "Bulk import and export of customer personal data." },
+      { operation: "customers.export", label: "Customer export", description: "Export the full customer list and personal data." },
       { operation: "customers.lookup", label: "Customer search", description: "Staff search of active VIP cards." },
       { operation: "igp.manage", label: "IGP management", description: "Approve or cancel IGP sales, thresholds, grant rules and JAD accreditation." },
       { operation: "vip-products.approve", label: "Product approval", description: "Approve and activate a Draft product, or change approved economic terms. Super Administrator only." },
@@ -266,13 +264,12 @@ export const SPECIAL_PERMISSION_GROUPS: ReadonlyArray<SpecialPermissionGroup> = 
       { operation: "finance.reconcile", label: "Finance reconciliation shortcut", description: "Show the reconciliation shortcut on the Finance dashboard." },
       { operation: "finance.reports.view", label: "Collections report", description: "View the Finance-only Payments Received report." },
       { operation: "reconciliation.manage", label: "Monthly Check", description: "Compare source totals, sign off or explain differences and switch the month." },
+      { operation: "history.approve", label: "History approval", description: "Approve a staff history-entry batch before its records are saved. Administrator and Super Administrator only; never the person who entered it." },
       { operation: "commission.approve", label: "Commission approval", description: "Approve, cancel, adjust or hold commissions, and save allowance reviews." },
       { operation: "commission.payout", label: "Commission payouts", description: "Record, confirm, bulk and void commission payouts." },
       { operation: "commission.payout.early", label: "Payout Early", description: "Pay an already-released commission outside the month-end list." },
       { operation: "commission.clawback.collect", label: "Collect clawbacks", description: "Record recovery against a clawback." },
       { operation: "commission.clawback.writeOff", label: "Write off clawbacks", description: "Close an unrecoverable clawback balance." },
-      { operation: "history-import.manage", label: "Receipt history import", description: "Create or reject historical receipt import batches." },
-      { operation: "history-import.signoff", label: "Receipt history sign-off", description: "Sign off an import batch once so its receipts count." },
     ],
   },
   {
@@ -509,8 +506,7 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
     "finance.reconcile",
     "finance.reports.view",
     "reconciliation.manage",
-    "history-import.manage",
-    "history-import.signoff",
+    "history.approve",
     "commission.approve",
     "commission.payout",
     "commission.payout.prepare",
@@ -525,7 +521,7 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
     "customers.manage",
     "customers.draft",
     "customers.approve",
-    "customers.import",
+    "customers.export",
     "customers.lookup",
     "contracts.prepare",
     "payments.submit",
@@ -567,8 +563,7 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
     // (the Super Administrator holds every operation). Doc 11 section 7: the Admin may view all management reporting.
     "finance.reports.view",
     "reconciliation.manage",
-    "history-import.manage",
-    "history-import.signoff",
+    "history.approve",
     "sales-network.create",
     "sales-network.manage",
     "sales-network.transfer",
@@ -576,7 +571,7 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
     "customers.manage",
     "customers.draft",
     "customers.approve",
-    "customers.import",
+    "customers.export",
     "customers.lookup",
     "contracts.prepare",
     "payments.submit",

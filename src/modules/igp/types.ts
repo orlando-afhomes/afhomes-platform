@@ -52,34 +52,6 @@ export type IgpBuyerMembership = {
   stayPoints: "none";
 };
 
-export type IgpHistoryBatchStatus = "imported";
-
-/** Validated IGP history rows kept for reference. They never become live sales, receipts or commissions. */
-export type IgpHistoryRow = {
-  rowNumber: number;
-  seriesNumber: string;
-  date: string;
-  priceCentavos: number;
-  scheme: IgpScheme;
-  termMonths: number;
-  clauses: IgpClauses;
-  buyerLabel: string;
-  status: "active" | "cancelled" | "replaced";
-  /** The replacing Series Number. Present only on replaced rows. */
-  replaces: string | null;
-};
-
-export type IgpHistoryBatch = {
-  id: string;
-  fileName: string;
-  createdAt: string;
-  createdBy: string;
-  status: IgpHistoryBatchStatus;
-  totalRows: number;
-  rows: IgpHistoryRow[];
-  skipped: Array<{ rowNumber: number; reason: string }>;
-};
-
 export type IgpCatalogStatus = "active" | "inactive";
 
 /** A property project the sales team sells units or lots from (admin-managed list). */
@@ -144,8 +116,6 @@ export type IgpState = {
   units: IgpUnit[];
   /** IGP buyer memberships, created when each Formal VIP Grant is first signed (owner ruling 2026-11-23). */
   buyerMemberships: IgpBuyerMembership[];
-  /** Imported IGP history batches (IGP-2). Their Series Numbers are reserved and never reused. */
-  historyBatches: IgpHistoryBatch[];
 };
 
 /** Synthetic sample catalog for the mock phase. */
@@ -169,5 +139,5 @@ export function seedIgpCatalog(): { projects: IgpProject[]; units: IgpUnit[] } {
 }
 
 export function createIgpState(): IgpState {
-  return { sales: [], accreditations: [], thresholdBp: 1_000, grantTierRules: DEFAULT_IGP_GRANT_TIER_RULES.map((rule) => ({ ...rule })), ...seedIgpCatalog(), buyerMemberships: [], historyBatches: [] };
+  return { sales: [], accreditations: [], thresholdBp: 1_000, grantTierRules: DEFAULT_IGP_GRANT_TIER_RULES.map((rule) => ({ ...rule })), ...seedIgpCatalog(), buyerMemberships: [] };
 }

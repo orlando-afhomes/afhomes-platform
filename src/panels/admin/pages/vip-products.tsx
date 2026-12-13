@@ -22,6 +22,7 @@ import { RowActionsMenu } from "@/shared/components/modern/row-menu";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { TableSkeleton } from "@/shared/components/modern/skeletons";
 import { ProductDialog } from "../components/vip-dialogs";
+import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
 import { ADMIN_AREA_TABS } from "../navigation";
 import { useAdminAreaTabAccess } from "../use-navigation";
 import { LIST_TABS, ListsPage, type ListTabId } from "./lists-page";
@@ -32,7 +33,6 @@ function SettingsPanelLoading() {
 }
 
 const PaymentSchemesTab = dynamic(() => import("./payment-schemes").then((module) => module.PaymentSchemesTab), { loading: SettingsPanelLoading });
-const HistoryImportPanel = dynamic(() => import("./history-import").then((module) => module.HistoryImportPanel), { loading: SettingsPanelLoading });
 const ExperiencesPanel = dynamic(() => import("./experiences-page").then((module) => module.ExperiencesPanel), { loading: SettingsPanelLoading });
 const VerifyLimitPanel = dynamic(() => import("./verify-panel").then((module) => module.VerifyLimitPanel), { loading: SettingsPanelLoading });
 const IgpProjectsTab = dynamic(() => import("./igp-projects").then((module) => module.IgpProjectsTab), { loading: SettingsPanelLoading });
@@ -98,7 +98,6 @@ export function VipProductsAreaPage() {
             case "tier-codes": return <TierLevelsPanel adding={Boolean(canCreate["tier-codes"]) && open(value)} onCloseAdd={close} />;
             case "lists": return <ListsPage embedded list={list} onListChange={setList} adding={addingListItem} onAddingChange={setAddingListItem} />;
             case "verify-limit": return <VerifyLimitPanel />;
-            case "historical-import": return <HistoryImportPanel />;
             case "data-cleanup": return <DataCleanupPanel />;
             case "igp-projects": return <IgpProjectsTab adding={open(value)} onAddingClose={close} />;
             case "experiences": return <ExperiencesPanel creating={Boolean(canCreate.experiences) && open(value)} onCloseCreate={close} />;
@@ -115,6 +114,7 @@ export function VipProductsAreaPage() {
  */
 export function VipProductsTab({ creating, onCloseCreate }: { creating: boolean; onCloseCreate: () => void }) {
   const products = useVipProducts();
+  const isRowUnread = useUnreadRows<VipProduct>("product", (row) => row.code);
   const canManage = useAccessSnapshot().can("vip-products", "edit");
   const canApprove = useOperation("vip-products.approve");
   const blockers = useProductDeleteBlockers();
@@ -164,7 +164,7 @@ export function VipProductsTab({ creating, onCloseCreate }: { creating: boolean;
             { label: "Approval filter", value: approvalFilter, onChange: setApprovalFilter, options: [{ value: "all", label: "All approvals" }, { value: "draft", label: "Draft" }, { value: "approved", label: "Approved" }] },
             { label: "Card level filter", value: tierFilter, onChange: setTierFilter, options: [{ value: "all", label: "All card levels" }, ...tierNameOptions] },
           ]} />
-          <DataTable data={visibleProducts} columns={productColumns} getRowId={(row) => row.code} emptyText={(products.data ?? []).length === 0 ? "No products." : "No products match the filters."} caption="VIP Product Catalog" onRowOpen={(row) => setProductCode(row.code)} getRowLabel={(row) => `Open ${row.name}`} rowActions={(row) => <RowActionsMenu itemName={row.name} onEdit={canManage ? () => setEditing(row) : undefined} extraItems={canApprove && row.approvalStatus === "draft" ? [{ key: "approve", label: "Approve product", tone: "success", icon: ShieldCheck, onClick: () => setApprovalTarget(row) }] : []} onDelete={canManage && blockers.data && blockers.data[row.code] === null ? () => deleteProduct.mutateAsync({ code: row.code, reason: "Unused product removed from the catalog." }) : undefined} deleteDisabledReason={canManage ? blockers.data?.[row.code] : undefined} deleteDescription="This removes the product from the catalog. It has not been used, and the removal is recorded in the audit log." />} />
+          <DataTable data={visibleProducts} columns={productColumns} isRowUnread={isRowUnread} getRowId={(row) => row.code} emptyText={(products.data ?? []).length === 0 ? "No products." : "No products match the filters."} caption="VIP Product Catalog" onRowOpen={(row) => setProductCode(row.code)} getRowLabel={(row) => `Open ${row.name}`} rowActions={(row) => <RowActionsMenu itemName={row.name} onEdit={canManage ? () => setEditing(row) : undefined} extraItems={canApprove && row.approvalStatus === "draft" ? [{ key: "approve", label: "Approve product", tone: "success", icon: ShieldCheck, onClick: () => setApprovalTarget(row) }] : []} onDelete={canManage && blockers.data && blockers.data[row.code] === null ? () => deleteProduct.mutateAsync({ code: row.code, reason: "Unused product removed from the catalog." }) : undefined} deleteDisabledReason={canManage ? blockers.data?.[row.code] : undefined} deleteDescription="This removes the product from the catalog. It has not been used, and the removal is recorded in the audit log." />} />
         </QueryState>
       <RecordDetailsSheet
         open={productDetail !== null}
@@ -182,6 +182,7 @@ export function VipProductsTab({ creating, onCloseCreate }: { creating: boolean;
             ? [
                 {
                   title: "Terms",
+                  content: <ReadOpenedRecord type="product" id={productDetail.code} />,
                   rows: [
                     ...(productDetail.imageUrl
                       ? [{ label: "Product image", wide: true, value: (
@@ -240,6 +241,7 @@ export function VipProductsTab({ creating, onCloseCreate }: { creating: boolean;
         onClose={() => setApprovalTarget(null)}
         onSubmit={(reason) => (approvalTarget ? approveProduct.mutateAsync({ code: approvalTarget.code, reason }) : Promise.resolve())}
       />
+      {canManage && !creating && editing ? <ReadOpenedRecord type="product" id={editing.code} /> : null}
       <ProductDialog product={editing} creating={creating} onClose={() => { setEditing(null); onCloseCreate(); }} />
     </>
   );

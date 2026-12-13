@@ -1,4 +1,4 @@
-import { buildIssuedNumberReservations } from "@/modules/identity/issued-reservations";
+import { buildIssuedNumberReservations, type IssuedNumberReservation } from "@/modules/identity/issued-reservations";
 import { dbWrite, listAll } from "@/server/db";
 
 const LOCAL_PROJECT = "demo-afhomes";
@@ -15,18 +15,31 @@ function assertTarget() {
 
 assertTarget();
 
-const [contracts, numberRows, members, saved] = await Promise.all([
+/** The retired IGP history table may already be gone after its approved migration; every row was reserved first. */
+async function legacyIgpSeriesNumbers(): Promise<string[]> {
+  try {
+    const batches = await listAll<{ rows: Array<{ seriesNumber?: unknown }> | null }>("igpHistoryBatches", "rows");
+    return batches.flatMap((batch) => batch.rows ?? []).map((row) => row.seriesNumber)
+      .filter((number): number is string => typeof number === "string");
+  } catch (error) {
+    if (/Cannot query field "igpHistoryBatches"/.test(error instanceof Error ? error.message : String(error))) return [];
+    throw error;
+  }
+}
+
+const [contracts, numberRows, members, saved, igpSales, legacyIgp] = await Promise.all([
   listAll<{ vipNumber: string | null }>("contracts", "vipNumber"),
   listAll<{ aaNumber: string }>("accreditationNumbers", "aaNumber"),
   listAll<{ aaNumber: string | null }>("members", "aaNumber"),
-  listAll<{ numberType: "AA" | "VIP"; number: string; month: string; sequence: number }>(
-    "issuedNumberReservations", "numberType number month sequence",
-  ),
+  listAll<IssuedNumberReservation>("issuedNumberReservations", "numberType number month sequence"),
+  listAll<{ seriesNumber: string }>("igpSales", "seriesNumber"),
+  legacyIgpSeriesNumbers(),
 ]);
 
 const reservations = buildIssuedNumberReservations(
   [...numberRows.map((row) => row.aaNumber), ...members.map((member) => member.aaNumber).filter((number): number is string => Boolean(number))],
   contracts.map((contract) => contract.vipNumber).filter((number): number is string => Boolean(number)),
+  [...igpSales.map((sale) => sale.seriesNumber), ...legacyIgp],
 );
 const existingByNumber = new Map(saved.map((reservation) => [`${reservation.numberType}:${reservation.number}`, reservation]));
 for (const existing of saved) {
@@ -54,7 +67,7 @@ for (const reservation of missing) {
   );
 }
 
-const verified = await listAll<{ numberType: "AA" | "VIP"; number: string; month: string; sequence: number }>(
+const verified = await listAll<IssuedNumberReservation>(
   "issuedNumberReservations", "numberType number month sequence",
 );
 const verifiedByNumber = new Map(verified.map((reservation) => [`${reservation.numberType}:${reservation.number}`, reservation]));

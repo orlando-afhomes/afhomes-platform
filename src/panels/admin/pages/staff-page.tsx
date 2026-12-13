@@ -49,14 +49,26 @@ import {
 } from "./staff-rows";
 import { LINKED_ACCOUNT_ACTION_LABELS, confirmLinkedAccountStatus, linkedAccountActions } from "./staff-actions";
 import { PurgeBulkButton, usePurgeSelection } from "../components/purge-button";
+import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
 
-const StaffDialogs = dynamic(() => import("./staff-dialogs").then((mod) => mod.StaffDialogs), {
-  loading: () => null,
-});
+const StaffDialogs = dynamic(() => import("./staff-dialogs").then(({ StaffDialogs }) =>
+  function StaffRecordDialogs(props: React.ComponentProps<typeof StaffDialogs>) {
+    return <>
+      <StaffDialogs {...props} />
+      {props.profileStaff ? <ReadOpenedRecord type="staff" id={props.profileStaff.id} /> : null}
+      {props.open && props.editStaff ? <ReadOpenedRecord type="staff" id={props.editStaff.id} /> : null}
+    </>;
+  },
+), { loading: () => null });
 
-const AccountDialogs = dynamic(() => import("./account-dialogs").then((mod) => mod.AccountDialogs), {
-  loading: () => null,
-});
+const AccountDialogs = dynamic(() => import("./account-dialogs").then(({ AccountDialogs }) =>
+  function AccountRecordDialogs(props: React.ComponentProps<typeof AccountDialogs>) {
+    return <>
+      <AccountDialogs {...props} />
+      {props.mode && props.selected ? <ReadOpenedRecord type="account" id={props.selected.id} /> : null}
+    </>;
+  },
+), { loading: () => null });
 
 // Narrow screens keep name, account status, and actions. Position, email,
 // record type, and system roles stay in the employee profile and account dialogs.
@@ -93,6 +105,7 @@ export function StaffPage({
   // Role names for display and filtering; Staff holders see them without Roles management.
   const rolesQuery = useRoleOptions();
   const staffQuery = useStaff();
+  const isRowUnread = useUnreadRows<AccessRow>((row) => row.kind === "employee" ? "staff" : "account");
   const staffPoliciesQuery = useStaffPolicies();
   const accountsQuery = useAccounts();
   const accountPoliciesQuery = useAccountPolicies();
@@ -469,6 +482,7 @@ export function StaffPage({
         caption="Staff and Access"
         data={filtered}
         columns={columns}
+        isRowUnread={isRowUnread}
         getRowId={(row) => row.id}
         selection={canSelectRows ? { selected, onChange: setSelected, selectable: (row) => row.kind === "employee" } : undefined}
         emptyText={chip === "pending" && canManageAccounts ? "No pending accounts." : "No staff or accounts found."}

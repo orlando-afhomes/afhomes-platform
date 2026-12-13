@@ -12,6 +12,7 @@ import { useConfirmRun } from "@/shared/components/modern/use-confirm";
 import { EMPTY } from "@/shared/lib/empty-value";
 import { DetailActions } from "@/shared/components/modern/detail-actions";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
+import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
 import { RowActionsMenu, type RowActionItem } from "@/shared/components/modern/row-menu";
 import { BizBadge } from "@/shared/components/business/biz-badge";
 import { formatDate } from "@/shared/lib/format-date";
@@ -37,6 +38,7 @@ function MembershipStatusBadge({ item }: { item: MembershipView }) {
 /** Membership table with its details sheet and the Activate action (gated by membership.activate). Shared by Memberships and Activation Queue. */
 export function MembershipTable({ data, caption, emptyText }: { data: MembershipView[]; caption: string; emptyText: string }) {
   const memberships = useMemberships();
+  const isRowUnread = useUnreadRows<MembershipView>("membership");
   const activate = useActivateMembership();
   const claim = useRecordCardClaim();
   const canActivate = useOperation("membership.activate");
@@ -90,7 +92,7 @@ export function MembershipTable({ data, caption, emptyText }: { data: Membership
       ...(canActivate && item.fullSettlementDate && !item.cardClaimDate ? [{ key: "claim", label: "Card Picked Up", tone: "success" as const, icon: PackageCheck, onClick: () => confirmRun({ title: "Did the member pick up their VIP card today?", description: "This saves today as the pickup date and starts the validity period for the card.", confirmText: "Record Pickup", tone: "success", action: () => claim.mutateAsync(item.id), successTitle: "Card pickup recorded.", errorTitle: "Could not record card pickup" }) }] : []),
     ];
   };
-  const detail = detailId ? all.find((item) => item.id === detailId) ?? null : null;
+  const detail = detailId && !memberships.isLoading && !memberships.error ? all.find((item) => item.id === detailId) ?? null : null;
   const tableProps = {
     onRowOpen: (row: MembershipView) => setDetailId(row.id),
     getRowLabel: (row: MembershipView) => `Open membership of ${row.customerName}`,
@@ -106,7 +108,8 @@ export function MembershipTable({ data, caption, emptyText }: { data: Membership
         { label: "Plan filter", value: planFilter, onChange: setPlanFilter, options: planOptions },
         { label: "Status filter", value: statusFilter, onChange: setStatusFilter, options: statusOptions },
       ]} />
-      <DataTable data={visible} columns={columns} getRowId={(row) => row.id} emptyText={data.length === 0 ? emptyText : "No memberships match the filters."} caption={caption} orderBy={MEMBERSHIP_ORDER} {...tableProps} />
+      <DataTable data={visible} columns={columns} getRowId={(row) => row.id} isRowUnread={isRowUnread} emptyText={data.length === 0 ? emptyText : "No memberships match the filters."} caption={caption} orderBy={MEMBERSHIP_ORDER} {...tableProps} />
+      {detail ? <ReadOpenedRecord type="membership" id={detail.id} /> : null}
       <RecordDetailsSheet
         open={detail !== null}
         onClose={() => { setDetailId(null); }}

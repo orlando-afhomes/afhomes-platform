@@ -27,6 +27,7 @@ export function FinanceCancellationDetailPage({ contractId }: { contractId: stri
     <ContractPageFrame
       contractId={contractId}
       anyOf={["finance"]}
+      requiresCancellation
       parentCrumbs={CRUMBS}
       actions={({ contract }) => {
         const pending = contract.cancellation?.status === "requested" ? contract.cancellation : null;

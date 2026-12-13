@@ -2516,365 +2516,6 @@ extend type Customer {
   """
   _id: ID! @fdc_generated(from: "Customer.id", purpose: ENTITY_ID)
 }
-extend type CustomerImportJob {
-  """
-  ✨ List `CustomerImportRow` objects in a one-to-many relationship (where `CustomerImportRow`.`job` is this object).
-  """
-  customerImportRows_on_job(
-    """
-    Filter condition to narrow down the query results.
-    """
-    where: CustomerImportRow_Filter
-
-    """
-    Order the query results by specific fields.
-    """
-    orderBy: [CustomerImportRow_Order!]
-
-    """
-    Number of rows to skip before starting to return the results.
-    """
-    offset: Int
-
-    """
-    Maximum number of rows to return (defaults to 100 rows).
-    """
-    limit: Int = 100
-
-    """
-    Set to true to return distinct results.
-    """
-    distinct: Boolean = false
-
-    """
-    Filter condition to apply to the groups of aggregate queries.
-    """
-    having: CustomerImportRow_Having
-  ): [CustomerImportRow!]! @fdc_generated(from: "CustomerImportRow.job", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
-  """
-  Implicit metadata field that cannot be written. It provides extra information about query results.
-  """
-  _metadata: _Metadata @fdc_generated(from: "CustomerImportJob", purpose: METADATA_FIELD)
-  """
-  ✨ Count the number of rows in the `CustomerImportJob` table.
-  """
-  _count: Int! @fdc_generated(from: "CustomerImportJob.", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `CustomerImportJob` table where the `actorId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  actorId_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "CustomerImportJob.actorId", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `CustomerImportJob` table where the `createdAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  createdAt_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "CustomerImportJob.createdAt", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `CustomerImportJob` table where the `createdCount` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  createdCount_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "CustomerImportJob.createdCount", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `CustomerImportJob` table where the `createdCustomerIds` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  createdCustomerIds_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "CustomerImportJob.createdCustomerIds", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `CustomerImportJob` table where the `fileName` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  fileName_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "CustomerImportJob.fileName", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `CustomerImportJob` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  id_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "CustomerImportJob.id", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `CustomerImportJob` table where the `invalidCount` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  invalidCount_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "CustomerImportJob.invalidCount", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `CustomerImportJob` table where the `needsReviewCount` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  needsReviewCount_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "CustomerImportJob.needsReviewCount", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `CustomerImportJob` table where the `totalRows` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  totalRows_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "CustomerImportJob.totalRows", purpose: QUERY_COUNT)
-  """
-  ✨ Sum the `createdCount` field in the `CustomerImportJob` table.
-  """
-  createdCount_sum(
-    """
-    Set to true to sum the distinct values.
-    """
-    distinct: Boolean = false
-  ): Int @fdc_generated(from: "CustomerImportJob.createdCount", purpose: QUERY_SUM)
-  """
-  ✨ Sum the `invalidCount` field in the `CustomerImportJob` table.
-  """
-  invalidCount_sum(
-    """
-    Set to true to sum the distinct values.
-    """
-    distinct: Boolean = false
-  ): Int @fdc_generated(from: "CustomerImportJob.invalidCount", purpose: QUERY_SUM)
-  """
-  ✨ Sum the `needsReviewCount` field in the `CustomerImportJob` table.
-  """
-  needsReviewCount_sum(
-    """
-    Set to true to sum the distinct values.
-    """
-    distinct: Boolean = false
-  ): Int @fdc_generated(from: "CustomerImportJob.needsReviewCount", purpose: QUERY_SUM)
-  """
-  ✨ Sum the `totalRows` field in the `CustomerImportJob` table.
-  """
-  totalRows_sum(
-    """
-    Set to true to sum the distinct values.
-    """
-    distinct: Boolean = false
-  ): Int @fdc_generated(from: "CustomerImportJob.totalRows", purpose: QUERY_SUM)
-  """
-  ✨ Average the `createdCount` field in the `CustomerImportJob` table.
-  """
-  createdCount_avg(
-    """
-    Set to true to average the distinct values.
-    """
-    distinct: Boolean = false
-  ): Float @fdc_generated(from: "CustomerImportJob.createdCount", purpose: QUERY_AVG)
-  """
-  ✨ Average the `invalidCount` field in the `CustomerImportJob` table.
-  """
-  invalidCount_avg(
-    """
-    Set to true to average the distinct values.
-    """
-    distinct: Boolean = false
-  ): Float @fdc_generated(from: "CustomerImportJob.invalidCount", purpose: QUERY_AVG)
-  """
-  ✨ Average the `needsReviewCount` field in the `CustomerImportJob` table.
-  """
-  needsReviewCount_avg(
-    """
-    Set to true to average the distinct values.
-    """
-    distinct: Boolean = false
-  ): Float @fdc_generated(from: "CustomerImportJob.needsReviewCount", purpose: QUERY_AVG)
-  """
-  ✨ Average the `totalRows` field in the `CustomerImportJob` table.
-  """
-  totalRows_avg(
-    """
-    Set to true to average the distinct values.
-    """
-    distinct: Boolean = false
-  ): Float @fdc_generated(from: "CustomerImportJob.totalRows", purpose: QUERY_AVG)
-  """
-  ✨ Minimum of the `createdAt` field in the `CustomerImportJob` table.
-  """
-  createdAt_min: Timestamp @fdc_generated(from: "CustomerImportJob.createdAt", purpose: QUERY_MIN)
-  """
-  ✨ Minimum of the `createdCount` field in the `CustomerImportJob` table.
-  """
-  createdCount_min: Int @fdc_generated(from: "CustomerImportJob.createdCount", purpose: QUERY_MIN)
-  """
-  ✨ Minimum of the `createdCustomerIds` field in the `CustomerImportJob` table.
-  """
-  createdCustomerIds_min: Any @fdc_generated(from: "CustomerImportJob.createdCustomerIds", purpose: QUERY_MIN)
-  """
-  ✨ Minimum of the `invalidCount` field in the `CustomerImportJob` table.
-  """
-  invalidCount_min: Int @fdc_generated(from: "CustomerImportJob.invalidCount", purpose: QUERY_MIN)
-  """
-  ✨ Minimum of the `needsReviewCount` field in the `CustomerImportJob` table.
-  """
-  needsReviewCount_min: Int @fdc_generated(from: "CustomerImportJob.needsReviewCount", purpose: QUERY_MIN)
-  """
-  ✨ Minimum of the `totalRows` field in the `CustomerImportJob` table.
-  """
-  totalRows_min: Int @fdc_generated(from: "CustomerImportJob.totalRows", purpose: QUERY_MIN)
-  """
-  ✨ Maximum of the `createdAt` field in the `CustomerImportJob` table.
-  """
-  createdAt_max: Timestamp @fdc_generated(from: "CustomerImportJob.createdAt", purpose: QUERY_MAX)
-  """
-  ✨ Maximum of the `createdCount` field in the `CustomerImportJob` table.
-  """
-  createdCount_max: Int @fdc_generated(from: "CustomerImportJob.createdCount", purpose: QUERY_MAX)
-  """
-  ✨ Maximum of the `createdCustomerIds` field in the `CustomerImportJob` table.
-  """
-  createdCustomerIds_max: Any @fdc_generated(from: "CustomerImportJob.createdCustomerIds", purpose: QUERY_MAX)
-  """
-  ✨ Maximum of the `invalidCount` field in the `CustomerImportJob` table.
-  """
-  invalidCount_max: Int @fdc_generated(from: "CustomerImportJob.invalidCount", purpose: QUERY_MAX)
-  """
-  ✨ Maximum of the `needsReviewCount` field in the `CustomerImportJob` table.
-  """
-  needsReviewCount_max: Int @fdc_generated(from: "CustomerImportJob.needsReviewCount", purpose: QUERY_MAX)
-  """
-  ✨ Maximum of the `totalRows` field in the `CustomerImportJob` table.
-  """
-  totalRows_max: Int @fdc_generated(from: "CustomerImportJob.totalRows", purpose: QUERY_MAX)
-  """
-  A generated field that is used for caching results in SDKs.
-  """
-  _id: ID! @fdc_generated(from: "CustomerImportJob.id", purpose: ENTITY_ID)
-}
-extend type CustomerImportRow {
-  """
-  Implicit metadata field that cannot be written. It provides extra information about query results.
-  """
-  _metadata: _Metadata @fdc_generated(from: "CustomerImportRow", purpose: METADATA_FIELD)
-  """
-  ✨ Count the number of rows in the `CustomerImportRow` table.
-  """
-  _count: Int! @fdc_generated(from: "CustomerImportRow.", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `CustomerImportRow` table where the `errors` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  errors_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "CustomerImportRow.errors", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `CustomerImportRow` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  id_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "CustomerImportRow.id", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `CustomerImportRow` table where the `jobId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  jobId_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "CustomerImportRow.jobId", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `CustomerImportRow` table where the `rowNumber` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  rowNumber_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "CustomerImportRow.rowNumber", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `CustomerImportRow` table where the `status` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  status_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "CustomerImportRow.status", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `CustomerImportRow` table where the `warnings` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  warnings_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "CustomerImportRow.warnings", purpose: QUERY_COUNT)
-  """
-  ✨ Sum the `rowNumber` field in the `CustomerImportRow` table.
-  """
-  rowNumber_sum(
-    """
-    Set to true to sum the distinct values.
-    """
-    distinct: Boolean = false
-  ): Int @fdc_generated(from: "CustomerImportRow.rowNumber", purpose: QUERY_SUM)
-  """
-  ✨ Average the `rowNumber` field in the `CustomerImportRow` table.
-  """
-  rowNumber_avg(
-    """
-    Set to true to average the distinct values.
-    """
-    distinct: Boolean = false
-  ): Float @fdc_generated(from: "CustomerImportRow.rowNumber", purpose: QUERY_AVG)
-  """
-  ✨ Minimum of the `errors` field in the `CustomerImportRow` table.
-  """
-  errors_min: Any @fdc_generated(from: "CustomerImportRow.errors", purpose: QUERY_MIN)
-  """
-  ✨ Minimum of the `rowNumber` field in the `CustomerImportRow` table.
-  """
-  rowNumber_min: Int @fdc_generated(from: "CustomerImportRow.rowNumber", purpose: QUERY_MIN)
-  """
-  ✨ Minimum of the `warnings` field in the `CustomerImportRow` table.
-  """
-  warnings_min: Any @fdc_generated(from: "CustomerImportRow.warnings", purpose: QUERY_MIN)
-  """
-  ✨ Maximum of the `errors` field in the `CustomerImportRow` table.
-  """
-  errors_max: Any @fdc_generated(from: "CustomerImportRow.errors", purpose: QUERY_MAX)
-  """
-  ✨ Maximum of the `rowNumber` field in the `CustomerImportRow` table.
-  """
-  rowNumber_max: Int @fdc_generated(from: "CustomerImportRow.rowNumber", purpose: QUERY_MAX)
-  """
-  ✨ Maximum of the `warnings` field in the `CustomerImportRow` table.
-  """
-  warnings_max: Any @fdc_generated(from: "CustomerImportRow.warnings", purpose: QUERY_MAX)
-  """
-  A generated field that is used for caching results in SDKs.
-  """
-  _id: ID! @fdc_generated(from: "CustomerImportRow.id", purpose: ENTITY_ID)
-}
 extend type Department {
   """
   ✨ List `DepartmentRole` objects in a one-to-many relationship (where `DepartmentRole`.`department` is this object).
@@ -3303,6 +2944,418 @@ extend type Experience {
   """
   _id: ID! @fdc_generated(from: "Experience.id", purpose: ENTITY_ID)
 }
+extend type HistoryBatch {
+  """
+  ✨ List `HistoryBatchRow` objects in a one-to-many relationship (where `HistoryBatchRow`.`batch` is this object).
+  """
+  historyBatchRows_on_batch(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: HistoryBatchRow_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [HistoryBatchRow_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: HistoryBatchRow_Having
+  ): [HistoryBatchRow!]! @fdc_generated(from: "HistoryBatchRow.batch", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "HistoryBatch", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `HistoryBatch` table.
+  """
+  _count: Int! @fdc_generated(from: "HistoryBatch.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `HistoryBatch` table where the `approvedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  approvedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "HistoryBatch.approvedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `HistoryBatch` table where the `approvedById` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  approvedById_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "HistoryBatch.approvedById", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `HistoryBatch` table where the `decisionReason` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  decisionReason_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "HistoryBatch.decisionReason", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `HistoryBatch` table where the `details` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  details_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "HistoryBatch.details", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `HistoryBatch` table where the `enteredAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  enteredAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "HistoryBatch.enteredAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `HistoryBatch` table where the `enteredById` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  enteredById_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "HistoryBatch.enteredById", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `HistoryBatch` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  id_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "HistoryBatch.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `HistoryBatch` table where the `rowCount` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  rowCount_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "HistoryBatch.rowCount", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `HistoryBatch` table where the `status` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  status_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "HistoryBatch.status", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `HistoryBatch` table where the `title` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  title_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "HistoryBatch.title", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `HistoryBatch` table where the `version` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  version_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "HistoryBatch.version", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `rowCount` field in the `HistoryBatch` table.
+  """
+  rowCount_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "HistoryBatch.rowCount", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `version` field in the `HistoryBatch` table.
+  """
+  version_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "HistoryBatch.version", purpose: QUERY_SUM)
+  """
+  ✨ Average the `rowCount` field in the `HistoryBatch` table.
+  """
+  rowCount_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "HistoryBatch.rowCount", purpose: QUERY_AVG)
+  """
+  ✨ Average the `version` field in the `HistoryBatch` table.
+  """
+  version_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "HistoryBatch.version", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `approvedAt` field in the `HistoryBatch` table.
+  """
+  approvedAt_min: Timestamp @fdc_generated(from: "HistoryBatch.approvedAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `details` field in the `HistoryBatch` table.
+  """
+  details_min: Any @fdc_generated(from: "HistoryBatch.details", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `enteredAt` field in the `HistoryBatch` table.
+  """
+  enteredAt_min: Timestamp @fdc_generated(from: "HistoryBatch.enteredAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `rowCount` field in the `HistoryBatch` table.
+  """
+  rowCount_min: Int @fdc_generated(from: "HistoryBatch.rowCount", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `version` field in the `HistoryBatch` table.
+  """
+  version_min: Int @fdc_generated(from: "HistoryBatch.version", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `approvedAt` field in the `HistoryBatch` table.
+  """
+  approvedAt_max: Timestamp @fdc_generated(from: "HistoryBatch.approvedAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `details` field in the `HistoryBatch` table.
+  """
+  details_max: Any @fdc_generated(from: "HistoryBatch.details", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `enteredAt` field in the `HistoryBatch` table.
+  """
+  enteredAt_max: Timestamp @fdc_generated(from: "HistoryBatch.enteredAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `rowCount` field in the `HistoryBatch` table.
+  """
+  rowCount_max: Int @fdc_generated(from: "HistoryBatch.rowCount", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `version` field in the `HistoryBatch` table.
+  """
+  version_max: Int @fdc_generated(from: "HistoryBatch.version", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "HistoryBatch.id", purpose: ENTITY_ID)
+}
+extend type HistoryBatchRow {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "HistoryBatchRow", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `HistoryBatchRow` table.
+  """
+  _count: Int! @fdc_generated(from: "HistoryBatchRow.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `HistoryBatchRow` table where the `batchId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  batchId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "HistoryBatchRow.batchId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `HistoryBatchRow` table where the `createdAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  createdAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "HistoryBatchRow.createdAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `HistoryBatchRow` table where the `customerName` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  customerName_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "HistoryBatchRow.customerName", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `HistoryBatchRow` table where the `date` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  date_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "HistoryBatchRow.date", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `HistoryBatchRow` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  id_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "HistoryBatchRow.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `HistoryBatchRow` table where the `kind` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  kind_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "HistoryBatchRow.kind", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `HistoryBatchRow` table where the `officialNumber` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  officialNumber_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "HistoryBatchRow.officialNumber", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `HistoryBatchRow` table where the `payload` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  payload_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "HistoryBatchRow.payload", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `HistoryBatchRow` table where the `priceCentavos` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  priceCentavos_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "HistoryBatchRow.priceCentavos", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `HistoryBatchRow` table where the `savedRecordId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  savedRecordId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "HistoryBatchRow.savedRecordId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `HistoryBatchRow` table where the `totalPaidCentavos` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  totalPaidCentavos_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "HistoryBatchRow.totalPaidCentavos", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `priceCentavos` field in the `HistoryBatchRow` table.
+  """
+  priceCentavos_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int64 @fdc_generated(from: "HistoryBatchRow.priceCentavos", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `totalPaidCentavos` field in the `HistoryBatchRow` table.
+  """
+  totalPaidCentavos_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int64 @fdc_generated(from: "HistoryBatchRow.totalPaidCentavos", purpose: QUERY_SUM)
+  """
+  ✨ Average the `priceCentavos` field in the `HistoryBatchRow` table.
+  """
+  priceCentavos_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "HistoryBatchRow.priceCentavos", purpose: QUERY_AVG)
+  """
+  ✨ Average the `totalPaidCentavos` field in the `HistoryBatchRow` table.
+  """
+  totalPaidCentavos_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "HistoryBatchRow.totalPaidCentavos", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `createdAt` field in the `HistoryBatchRow` table.
+  """
+  createdAt_min: Timestamp @fdc_generated(from: "HistoryBatchRow.createdAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `date` field in the `HistoryBatchRow` table.
+  """
+  date_min: Date @fdc_generated(from: "HistoryBatchRow.date", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `payload` field in the `HistoryBatchRow` table.
+  """
+  payload_min: Any @fdc_generated(from: "HistoryBatchRow.payload", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `priceCentavos` field in the `HistoryBatchRow` table.
+  """
+  priceCentavos_min: Int64 @fdc_generated(from: "HistoryBatchRow.priceCentavos", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `totalPaidCentavos` field in the `HistoryBatchRow` table.
+  """
+  totalPaidCentavos_min: Int64 @fdc_generated(from: "HistoryBatchRow.totalPaidCentavos", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `createdAt` field in the `HistoryBatchRow` table.
+  """
+  createdAt_max: Timestamp @fdc_generated(from: "HistoryBatchRow.createdAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `date` field in the `HistoryBatchRow` table.
+  """
+  date_max: Date @fdc_generated(from: "HistoryBatchRow.date", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `payload` field in the `HistoryBatchRow` table.
+  """
+  payload_max: Any @fdc_generated(from: "HistoryBatchRow.payload", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `priceCentavos` field in the `HistoryBatchRow` table.
+  """
+  priceCentavos_max: Int64 @fdc_generated(from: "HistoryBatchRow.priceCentavos", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `totalPaidCentavos` field in the `HistoryBatchRow` table.
+  """
+  totalPaidCentavos_max: Int64 @fdc_generated(from: "HistoryBatchRow.totalPaidCentavos", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "HistoryBatchRow.id", purpose: ENTITY_ID)
+}
 extend type IdempotencyRecord {
   """
   Implicit metadata field that cannot be written. It provides extra information about query results.
@@ -3599,133 +3652,6 @@ extend type IgpBuyerMembership {
   A generated field that is used for caching results in SDKs.
   """
   _id: ID! @fdc_generated(from: "IgpBuyerMembership.id", purpose: ENTITY_ID)
-}
-extend type IgpHistoryBatch {
-  """
-  Implicit metadata field that cannot be written. It provides extra information about query results.
-  """
-  _metadata: _Metadata @fdc_generated(from: "IgpHistoryBatch", purpose: METADATA_FIELD)
-  """
-  ✨ Count the number of rows in the `IgpHistoryBatch` table.
-  """
-  _count: Int! @fdc_generated(from: "IgpHistoryBatch.", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `IgpHistoryBatch` table where the `createdAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  createdAt_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "IgpHistoryBatch.createdAt", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `IgpHistoryBatch` table where the `createdById` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  createdById_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "IgpHistoryBatch.createdById", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `IgpHistoryBatch` table where the `fileName` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  fileName_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "IgpHistoryBatch.fileName", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `IgpHistoryBatch` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  id_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "IgpHistoryBatch.id", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `IgpHistoryBatch` table where the `rows` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  rows_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "IgpHistoryBatch.rows", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `IgpHistoryBatch` table where the `skipped` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  skipped_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "IgpHistoryBatch.skipped", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `IgpHistoryBatch` table where the `totalRows` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  totalRows_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "IgpHistoryBatch.totalRows", purpose: QUERY_COUNT)
-  """
-  ✨ Sum the `totalRows` field in the `IgpHistoryBatch` table.
-  """
-  totalRows_sum(
-    """
-    Set to true to sum the distinct values.
-    """
-    distinct: Boolean = false
-  ): Int @fdc_generated(from: "IgpHistoryBatch.totalRows", purpose: QUERY_SUM)
-  """
-  ✨ Average the `totalRows` field in the `IgpHistoryBatch` table.
-  """
-  totalRows_avg(
-    """
-    Set to true to average the distinct values.
-    """
-    distinct: Boolean = false
-  ): Float @fdc_generated(from: "IgpHistoryBatch.totalRows", purpose: QUERY_AVG)
-  """
-  ✨ Minimum of the `createdAt` field in the `IgpHistoryBatch` table.
-  """
-  createdAt_min: Timestamp @fdc_generated(from: "IgpHistoryBatch.createdAt", purpose: QUERY_MIN)
-  """
-  ✨ Minimum of the `rows` field in the `IgpHistoryBatch` table.
-  """
-  rows_min: Any @fdc_generated(from: "IgpHistoryBatch.rows", purpose: QUERY_MIN)
-  """
-  ✨ Minimum of the `skipped` field in the `IgpHistoryBatch` table.
-  """
-  skipped_min: Any @fdc_generated(from: "IgpHistoryBatch.skipped", purpose: QUERY_MIN)
-  """
-  ✨ Minimum of the `totalRows` field in the `IgpHistoryBatch` table.
-  """
-  totalRows_min: Int @fdc_generated(from: "IgpHistoryBatch.totalRows", purpose: QUERY_MIN)
-  """
-  ✨ Maximum of the `createdAt` field in the `IgpHistoryBatch` table.
-  """
-  createdAt_max: Timestamp @fdc_generated(from: "IgpHistoryBatch.createdAt", purpose: QUERY_MAX)
-  """
-  ✨ Maximum of the `rows` field in the `IgpHistoryBatch` table.
-  """
-  rows_max: Any @fdc_generated(from: "IgpHistoryBatch.rows", purpose: QUERY_MAX)
-  """
-  ✨ Maximum of the `skipped` field in the `IgpHistoryBatch` table.
-  """
-  skipped_max: Any @fdc_generated(from: "IgpHistoryBatch.skipped", purpose: QUERY_MAX)
-  """
-  ✨ Maximum of the `totalRows` field in the `IgpHistoryBatch` table.
-  """
-  totalRows_max: Int @fdc_generated(from: "IgpHistoryBatch.totalRows", purpose: QUERY_MAX)
-  """
-  A generated field that is used for caching results in SDKs.
-  """
-  _id: ID! @fdc_generated(from: "IgpHistoryBatch.id", purpose: ENTITY_ID)
 }
 extend type IgpProject {
   """
@@ -8139,194 +8065,6 @@ extend type PurgeSettings {
   """
   _id: ID! @fdc_generated(from: "PurgeSettings.id", purpose: ENTITY_ID)
 }
-extend type ReceiptImportBatch {
-  """
-  Implicit metadata field that cannot be written. It provides extra information about query results.
-  """
-  _metadata: _Metadata @fdc_generated(from: "ReceiptImportBatch", purpose: METADATA_FIELD)
-  """
-  ✨ Count the number of rows in the `ReceiptImportBatch` table.
-  """
-  _count: Int! @fdc_generated(from: "ReceiptImportBatch.", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `ReceiptImportBatch` table where the `createdAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  createdAt_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "ReceiptImportBatch.createdAt", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `ReceiptImportBatch` table where the `createdById` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  createdById_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "ReceiptImportBatch.createdById", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `ReceiptImportBatch` table where the `decidedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  decidedAt_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "ReceiptImportBatch.decidedAt", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `ReceiptImportBatch` table where the `decidedById` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  decidedById_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "ReceiptImportBatch.decidedById", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `ReceiptImportBatch` table where the `decisionReason` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  decisionReason_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "ReceiptImportBatch.decisionReason", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `ReceiptImportBatch` table where the `details` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  details_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "ReceiptImportBatch.details", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `ReceiptImportBatch` table where the `fileName` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  fileName_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "ReceiptImportBatch.fileName", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `ReceiptImportBatch` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  id_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "ReceiptImportBatch.id", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `ReceiptImportBatch` table where the `receipts` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  receipts_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "ReceiptImportBatch.receipts", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `ReceiptImportBatch` table where the `skipped` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  skipped_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "ReceiptImportBatch.skipped", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `ReceiptImportBatch` table where the `status` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  status_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "ReceiptImportBatch.status", purpose: QUERY_COUNT)
-  """
-  ✨ Count the number of rows in the `ReceiptImportBatch` table where the `totalRows` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
-  """
-  totalRows_count(
-    """
-    Set to true to count the number of distinct values.
-    """
-    distinct: Boolean = false
-  ): Int! @fdc_generated(from: "ReceiptImportBatch.totalRows", purpose: QUERY_COUNT)
-  """
-  ✨ Sum the `totalRows` field in the `ReceiptImportBatch` table.
-  """
-  totalRows_sum(
-    """
-    Set to true to sum the distinct values.
-    """
-    distinct: Boolean = false
-  ): Int @fdc_generated(from: "ReceiptImportBatch.totalRows", purpose: QUERY_SUM)
-  """
-  ✨ Average the `totalRows` field in the `ReceiptImportBatch` table.
-  """
-  totalRows_avg(
-    """
-    Set to true to average the distinct values.
-    """
-    distinct: Boolean = false
-  ): Float @fdc_generated(from: "ReceiptImportBatch.totalRows", purpose: QUERY_AVG)
-  """
-  ✨ Minimum of the `createdAt` field in the `ReceiptImportBatch` table.
-  """
-  createdAt_min: Timestamp @fdc_generated(from: "ReceiptImportBatch.createdAt", purpose: QUERY_MIN)
-  """
-  ✨ Minimum of the `decidedAt` field in the `ReceiptImportBatch` table.
-  """
-  decidedAt_min: Timestamp @fdc_generated(from: "ReceiptImportBatch.decidedAt", purpose: QUERY_MIN)
-  """
-  ✨ Minimum of the `details` field in the `ReceiptImportBatch` table.
-  """
-  details_min: Any @fdc_generated(from: "ReceiptImportBatch.details", purpose: QUERY_MIN)
-  """
-  ✨ Minimum of the `receipts` field in the `ReceiptImportBatch` table.
-  """
-  receipts_min: Any @fdc_generated(from: "ReceiptImportBatch.receipts", purpose: QUERY_MIN)
-  """
-  ✨ Minimum of the `skipped` field in the `ReceiptImportBatch` table.
-  """
-  skipped_min: Any @fdc_generated(from: "ReceiptImportBatch.skipped", purpose: QUERY_MIN)
-  """
-  ✨ Minimum of the `totalRows` field in the `ReceiptImportBatch` table.
-  """
-  totalRows_min: Int @fdc_generated(from: "ReceiptImportBatch.totalRows", purpose: QUERY_MIN)
-  """
-  ✨ Maximum of the `createdAt` field in the `ReceiptImportBatch` table.
-  """
-  createdAt_max: Timestamp @fdc_generated(from: "ReceiptImportBatch.createdAt", purpose: QUERY_MAX)
-  """
-  ✨ Maximum of the `decidedAt` field in the `ReceiptImportBatch` table.
-  """
-  decidedAt_max: Timestamp @fdc_generated(from: "ReceiptImportBatch.decidedAt", purpose: QUERY_MAX)
-  """
-  ✨ Maximum of the `details` field in the `ReceiptImportBatch` table.
-  """
-  details_max: Any @fdc_generated(from: "ReceiptImportBatch.details", purpose: QUERY_MAX)
-  """
-  ✨ Maximum of the `receipts` field in the `ReceiptImportBatch` table.
-  """
-  receipts_max: Any @fdc_generated(from: "ReceiptImportBatch.receipts", purpose: QUERY_MAX)
-  """
-  ✨ Maximum of the `skipped` field in the `ReceiptImportBatch` table.
-  """
-  skipped_max: Any @fdc_generated(from: "ReceiptImportBatch.skipped", purpose: QUERY_MAX)
-  """
-  ✨ Maximum of the `totalRows` field in the `ReceiptImportBatch` table.
-  """
-  totalRows_max: Int @fdc_generated(from: "ReceiptImportBatch.totalRows", purpose: QUERY_MAX)
-  """
-  A generated field that is used for caching results in SDKs.
-  """
-  _id: ID! @fdc_generated(from: "ReceiptImportBatch.id", purpose: ENTITY_ID)
-}
 extend type ReconciliationEntry {
   """
   Implicit metadata field that cannot be written. It provides extra information about query results.
@@ -11188,18 +10926,18 @@ extend type UserAccount {
     having: CommissionPayoutList_Having
   ): [CommissionPayoutList!]! @fdc_generated(from: "CommissionPayoutList.preparedBy", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
   """
-  ✨ List `CustomerImportJob` objects in a one-to-many relationship (where `CustomerImportJob`.`actor` is this object).
+  ✨ List `HistoryBatch` objects in a one-to-many relationship (where `HistoryBatch`.`approvedBy` is this object).
   """
-  customerImportJobs_on_actor(
+  historyBatches_on_approvedBy(
     """
     Filter condition to narrow down the query results.
     """
-    where: CustomerImportJob_Filter
+    where: HistoryBatch_Filter
 
     """
     Order the query results by specific fields.
     """
-    orderBy: [CustomerImportJob_Order!]
+    orderBy: [HistoryBatch_Order!]
 
     """
     Number of rows to skip before starting to return the results.
@@ -11219,8 +10957,42 @@ extend type UserAccount {
     """
     Filter condition to apply to the groups of aggregate queries.
     """
-    having: CustomerImportJob_Having
-  ): [CustomerImportJob!]! @fdc_generated(from: "CustomerImportJob.actor", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
+    having: HistoryBatch_Having
+  ): [HistoryBatch!]! @fdc_generated(from: "HistoryBatch.approvedBy", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
+  """
+  ✨ List `HistoryBatch` objects in a one-to-many relationship (where `HistoryBatch`.`enteredBy` is this object).
+  """
+  historyBatches_on_enteredBy(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: HistoryBatch_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [HistoryBatch_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: HistoryBatch_Having
+  ): [HistoryBatch!]! @fdc_generated(from: "HistoryBatch.enteredBy", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
   """
   ✨ List `IdempotencyRecord` objects in a one-to-many relationship (where `IdempotencyRecord`.`user` is this object).
   """
@@ -11255,40 +11027,6 @@ extend type UserAccount {
     """
     having: IdempotencyRecord_Having
   ): [IdempotencyRecord!]! @fdc_generated(from: "IdempotencyRecord.user", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
-  """
-  ✨ List `IgpHistoryBatch` objects in a one-to-many relationship (where `IgpHistoryBatch`.`createdBy` is this object).
-  """
-  igpHistoryBatches_on_createdBy(
-    """
-    Filter condition to narrow down the query results.
-    """
-    where: IgpHistoryBatch_Filter
-
-    """
-    Order the query results by specific fields.
-    """
-    orderBy: [IgpHistoryBatch_Order!]
-
-    """
-    Number of rows to skip before starting to return the results.
-    """
-    offset: Int
-
-    """
-    Maximum number of rows to return (defaults to 100 rows).
-    """
-    limit: Int = 100
-
-    """
-    Set to true to return distinct results.
-    """
-    distinct: Boolean = false
-
-    """
-    Filter condition to apply to the groups of aggregate queries.
-    """
-    having: IgpHistoryBatch_Having
-  ): [IgpHistoryBatch!]! @fdc_generated(from: "IgpHistoryBatch.createdBy", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
   """
   ✨ List `IgpSale` objects in a one-to-many relationship (where `IgpSale`.`approvedBy` is this object).
   """
@@ -11561,74 +11299,6 @@ extend type UserAccount {
     """
     having: PurgeSettings_Having
   ): [PurgeSettings!]! @fdc_generated(from: "PurgeSettings.updatedBy", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
-  """
-  ✨ List `ReceiptImportBatch` objects in a one-to-many relationship (where `ReceiptImportBatch`.`createdBy` is this object).
-  """
-  receiptImportBatches_on_createdBy(
-    """
-    Filter condition to narrow down the query results.
-    """
-    where: ReceiptImportBatch_Filter
-
-    """
-    Order the query results by specific fields.
-    """
-    orderBy: [ReceiptImportBatch_Order!]
-
-    """
-    Number of rows to skip before starting to return the results.
-    """
-    offset: Int
-
-    """
-    Maximum number of rows to return (defaults to 100 rows).
-    """
-    limit: Int = 100
-
-    """
-    Set to true to return distinct results.
-    """
-    distinct: Boolean = false
-
-    """
-    Filter condition to apply to the groups of aggregate queries.
-    """
-    having: ReceiptImportBatch_Having
-  ): [ReceiptImportBatch!]! @fdc_generated(from: "ReceiptImportBatch.createdBy", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
-  """
-  ✨ List `ReceiptImportBatch` objects in a one-to-many relationship (where `ReceiptImportBatch`.`decidedBy` is this object).
-  """
-  receiptImportBatches_on_decidedBy(
-    """
-    Filter condition to narrow down the query results.
-    """
-    where: ReceiptImportBatch_Filter
-
-    """
-    Order the query results by specific fields.
-    """
-    orderBy: [ReceiptImportBatch_Order!]
-
-    """
-    Number of rows to skip before starting to return the results.
-    """
-    offset: Int
-
-    """
-    Maximum number of rows to return (defaults to 100 rows).
-    """
-    limit: Int = 100
-
-    """
-    Set to true to return distinct results.
-    """
-    distinct: Boolean = false
-
-    """
-    Filter condition to apply to the groups of aggregate queries.
-    """
-    having: ReceiptImportBatch_Having
-  ): [ReceiptImportBatch!]! @fdc_generated(from: "ReceiptImportBatch.decidedBy", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
   """
   ✨ List `ReconciliationEntry` objects in a one-to-many relationship (where `ReconciliationEntry`.`actor` is this object).
   """

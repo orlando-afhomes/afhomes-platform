@@ -59,7 +59,7 @@ export function CommissionReportPanel() {
         <AdminStatCard loading={commissions.isLoading} error={commissions.error} label="Paid" value={<Money value={paidInPeriod} />} icon={Banknote} tone="success" />
         <AdminStatCard loading={commissions.isLoading} error={commissions.error} label="Approved, Unpaid" value={<Money value={approvedUnpaid} />} icon={Clock} tone="accent" />
       </AdminStatGrid>
-      <ReportTable report="Commission Report" fileName="commissions" range={range} metadata={metadata} columns={COLUMNS} rows={rows} getRowId={(row) => row.id} loading={commissions.isLoading} error={commissions.error} emptyText="No commissions match."
+      <ReportTable report="Commission Report" fileName="commissions" range={range} metadata={metadata} columns={COLUMNS} rows={rows} getRowId={(row) => row.id} unreadRecordType="commission" loading={commissions.isLoading} error={commissions.error} emptyText="No commissions match."
         filters={(exportButton) => <FilterBar search={search} onSearch={setSearch} searchLabel="Search commissions" filters={[
           { label: "Commission status filter", value: status, onChange: setStatus, options: optionsFrom("All statuses", inPeriod.map((item) => item.status), humanize) },
           { label: "Commission role filter", value: role, onChange: setRole, options: optionsFrom("All roles", inPeriod.map((item) => item.role), commissionRoleLabel) },

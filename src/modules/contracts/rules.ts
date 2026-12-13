@@ -24,6 +24,18 @@ export function vipNumberStatus(
 
 export type TierChangeDirection = "upgrade" | "downgrade";
 
+export function nonStandardTierDirection(from: string, to: string): TierChangeDirection | null {
+  const levels = ["B1", "S1", "G1"];
+  const oldLevel = levels.indexOf(from);
+  const newLevel = levels.indexOf(to);
+  if (oldLevel < 0 || newLevel < 0 || oldLevel === newLevel) return null;
+  return newLevel > oldLevel ? "upgrade" : "downgrade";
+}
+
+export function isPendingChange(change: { status: string } | null | undefined): boolean {
+  return change?.status === "pending_admin" || change?.status === "pending_finance";
+}
+
 /**
  * Direction of a card level change by package price (doc 06 §9.3). A same level, or two
  * different levels at the same price, has no direction and is refused by the caller.

@@ -136,30 +136,6 @@ export async function loadCustomersByNumbers(numbers: readonly string[]): Promis
   return (await listAll<CustomerRow>("customers", CUSTOMER_FIELDS, { where: "{ customerNumber: { in: $numbers } }", variableDefinitions: "$numbers: [String!]!", variables: { numbers: wanted } })).map(toCustomer);
 }
 
-/**
- * Customers that may be the same person as an import row, found through the indexed identity
- * columns (doc 04 section 14). Only candidates are returned; the import classifier makes the
- * final flag, so a shared name with a different birth date is harmless.
- */
-export async function loadCustomerDuplicateCandidates(input: { emails: readonly string[]; mobiles: readonly string[]; names: readonly string[] }): Promise<Customer[]> {
-  const conditions: string[] = [];
-  const variables: Record<string, unknown> = {};
-  if (input.emails.length > 0) { conditions.push("normalizedEmail: { in: $emails }"); variables.emails = [...input.emails]; }
-  if (input.mobiles.length > 0) { conditions.push("normalizedMobile: { in: $mobiles }"); variables.mobiles = [...input.mobiles]; }
-  if (input.names.length > 0) { conditions.push("normalizedName: { in: $names }"); variables.names = [...input.names]; }
-  if (conditions.length === 0) return [];
-  const definitions = [
-    input.emails.length > 0 ? "$emails: [String!]!" : "",
-    input.mobiles.length > 0 ? "$mobiles: [String!]!" : "",
-    input.names.length > 0 ? "$names: [String!]!" : "",
-  ].filter(Boolean).join(", ");
-  return (await listAll<CustomerRow>("customers", CUSTOMER_FIELDS, {
-    where: `{ _or: [${conditions.map((condition) => `{ ${condition} }`).join(", ")}] }`,
-    variableDefinitions: definitions,
-    variables,
-  })).map(toCustomer);
-}
-
 /** Highest official Customer ID already issued for a year, as text (`YYYY-NNNN`). */
 export async function highestCustomerNumberForYear(year: string): Promise<string | null> {
   const result = await dbRead<{ customers: Array<{ customerNumber: string | null }> }>(

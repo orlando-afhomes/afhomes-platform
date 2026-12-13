@@ -73,6 +73,7 @@ export function DataTable<T>({
   caption,
   rowActions,
   getRowLabel,
+  isRowUnread,
   showAllRows = false,
   orderBy,
   selection,
@@ -97,6 +98,8 @@ export function DataTable<T>({
   rowActions?: (row: T) => ReactNode;
   /** Names a row for assistive tech, e.g. "Open Maria Santos". */
   getRowLabel?: (row: T) => string;
+  /** Adds an accessible unread indicator without changing the row's behavior. */
+  isRowUnread?: (row: T) => boolean;
   /** Shows every row on one page with no pager (used while printing a report). */
   showAllRows?: boolean;
   /** Newest record first, with attention rows ahead on the same date. Keep the object module-level so memoization holds. */
@@ -209,15 +212,20 @@ export function DataTable<T>({
                 </TableCell>
               </TableRow>
             ) : (
-              rows.map((row, index) => (
+              rows.map((row, index) => {
+                const unread = isRowUnread?.(row.original);
+                return (
                 <TableRow
                   key={row.id}
                   data-row-key={row.id}
                   tabIndex={onRowOpen ? 0 : undefined}
                   aria-label={onRowOpen ? getRowLabel?.(row.original) : undefined}
+                  aria-description={unread ? "Unread" : undefined}
+                  data-unread={unread || undefined}
                   className={cn(
                     // Hover tint is the brand-soft green, clearly different from the even-row stripe.
                     "tw:even:bg-(--color-bg-subtle) tw:hover:bg-(--color-brand-soft) tw:[&_a:hover]:no-underline",
+                    unread && "tw:bg-(--color-bg-unread) tw:even:bg-(--color-bg-unread) tw:hover:bg-(--color-bg-unread)",
                     onRowOpen ? "tw:cursor-pointer tw:outline-none tw:focus-visible:bg-(--color-brand-soft) tw:focus-visible:ring-2 tw:focus-visible:ring-inset tw:focus-visible:ring-ring/50" : undefined,
                   )}
                   onClick={
@@ -250,14 +258,20 @@ export function DataTable<T>({
                       ) : null}
                     </TableCell>
                   ) : null}
-                  {row.getVisibleCells().map((cell) => (
+                  {row.getVisibleCells().map((cell, cellIndex) => (
                     <TableCell key={cell.id} className={cn("tw:px-3 tw:py-2", columnClass(cell.column.columnDef.meta))}>
-                      <CellContent cell={cell} />
+                      {isRowUnread && cellIndex === 0 ? (
+                        <div className="tw:relative tw:pl-5">
+                          {unread ? <span data-unread-dot aria-hidden="true" className="tw:absolute tw:top-1/2 tw:left-0 tw:size-2.5 tw:-translate-y-1/2 tw:rounded-full tw:bg-destructive" /> : null}
+                          <CellContent cell={cell} />
+                        </div>
+                      ) : <CellContent cell={cell} /> }
                     </TableCell>
                   ))}
                   {rowActions ? <TableCell className="tw:px-3 tw:py-2 tw:text-right">{rowActions(row.original)}</TableCell> : null}
                 </TableRow>
-              ))
+                );
+              })
             )}
           </TableBody>
         </Table>

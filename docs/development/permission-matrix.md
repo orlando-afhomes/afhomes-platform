@@ -61,7 +61,7 @@ Recorded in `docs/business-rules/01-roles.md` §3.1, §3.7 and §3.8. They take 
 
 ## 3. Active and Disabled Module Inventory
 
-Active areas: Dashboard (neutral landing), Organization Management (Departments, Staff/Employees, Roles & Permissions), Sales Network, IST/OST Accreditation, Customer Management, Customer Import/Export, VIP Products, Payment Schemes & Contracts, Sales Management, Finance & Payments, Commission Management, VIP Membership, VIP Card Issuance, Stay Points, Reports & Analytics, Sales Performance, Audit Logs & Governance, Public IST/OST Verification. The Public Website CMS is deferred (owner ruling R11, 2026-11-12). Public Customer Lookup is removed from scope (owner ruling R11, 2026-11-12; doc 11 §21).
+Active areas: Dashboard (neutral landing), Organization Management (Departments, Staff/Employees, Roles & Permissions), Sales Network, IST/OST Accreditation, Customer Management, Customer Export, VIP Products, Payment Schemes & Contracts, Sales Management, Finance & Payments, Commission Management, VIP Membership, VIP Card Issuance, Stay Points, Reports & Analytics, Sales Performance, Audit Logs & Governance, Public IST/OST Verification. The Public Website CMS is deferred (owner ruling R11, 2026-11-12). Public Customer Lookup is removed from scope (owner ruling R11, 2026-11-12; doc 11 §21).
 
 Redemption: staff QR/Stay Points prototype retired (2026-11-26); live use separately unauthorized. Services: disabled (`10` §17, `09` §21).
 
@@ -90,7 +90,7 @@ Runtime behavior must fail closed for U.
 | IST Accreditation | A | A | D | D | U | D | D | D | D | D |
 | OST Accreditation | A | A | D | D | U | D | D | D | D | D |
 | Customer Management | A | A | D | U | U | A | A | A | A | A |
-| Customer Import/Export | A | A | D | U | U | D | D | D | D | D |
+| Customer Export | A | A | D | U | U | D | D | D | D | D |
 | VIP Products | A | A | D | U | U | D | D | D | D | D |
 | Payment Schemes & Contracts | A | A | D | U | U | D | D | D | D | D |
 | Sales Management | A | A | D | U | U | A | A | A | A | A |
@@ -130,7 +130,7 @@ Every operation below is also allowed to the Administrator and the Super Adminis
 - Upload/replace payment proof: submitting actor (U).
 - Review submitted payments: Finance (A).
 - Verify (approve) a receipt: Finance, Administrator, Super Administrator (A, `07` §5.2).
-- Sign off a history import batch (receipts marked "Approved (imported)"): Admin or Super Admin, once per batch (A, `07` §20).
+- ~~Sign off a history import batch (receipts marked "Approved (imported)"): Admin or Super Admin, once per batch (A, `07` §20).~~ Superseded on 2026-12-13: spreadsheet receipt import and batch sign-off are retired; a separately authorized staff history-entry workflow will define its own single approval per batch.
 - Reject/return for correction: Finance (A).
 - Approve/execute refunds: Finance (A, `07` §5.3).
 - Execute reversals: Finance (A).
@@ -428,7 +428,7 @@ These rulings take precedence over earlier text in this proposal where they diff
 2. **Seller payment slip.** Sellers may upload a payment slip photo for their own customer. It is proof only and counts only after a Clerk enters the receipt and Finance, Admin or Super Admin approves it (section 6; `07` §5.1).
 3. **Contracts.** Sellers do not prepare contracts; the Clerk prepares and the Admin approves (section 6; `05` §11).
 4. **Non-Standard.** The Admin approves and Finance confirms; only the Super Admin may do both steps alone (section 6; `05` §10.2).
-5. **Imported receipts.** Marked "Approved (imported)"; the Admin signs off each import batch once (section 6; `07` §20).
+5. **Imported receipts.** Marked "Approved (imported)"; the Admin signs off each import batch once (section 6; `07` §20). **Superseded on 2026-12-13: spreadsheet import and batch sign-off are retired.**
 6. **Resort bills.** Clerk-entered resort bills are approved by Finance, Admin or Super Admin (section 6; `09` §11).
 18. **Bookings.** Front-desk or office staff with the Bookings operation permission make room bookings with points; no separate approval step; every booking audited; Admins can cancel or correct any booking (`10` §9.2).
 24. **HR (D3).** HR creates, activates and reactivates office staff accounts (reactivation confirmed by owner answer A4, 2026-11-12); cannot give the Admin or Super Admin role; cannot manage seller accounts (`01` §3.8, §6.2).

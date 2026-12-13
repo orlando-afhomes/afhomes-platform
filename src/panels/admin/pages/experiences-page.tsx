@@ -18,6 +18,7 @@ import { useConfirmRun } from "@/shared/components/modern/use-confirm";
 import { SelectField, TextAreaField, TextField } from "@/shared/forms/modern";
 import { useAccessSnapshot } from "@/data/access-snapshot";
 import { experienceDialogDescription, experiencePublicationAction, experienceSaveMessage, experienceStateLabel } from "./experience-publication";
+import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
 import { formatDate } from "@/shared/lib/format-date";
 import { matchesSearch } from "@/shared/lib/search";
 import { Button } from "@/shared/ui/button";
@@ -33,6 +34,7 @@ const toneLabel = (tone: ExperienceStatusTone) => TONE_OPTIONS.find((item) => it
 /** Public website Experiences editor. A new record is a draft; Publish puts it live and Archive hides it without deleting. */
 export function ExperiencesPanel({ creating, onCloseCreate }: { creating: boolean; onCloseCreate: () => void }) {
   const experiences = useExperiences();
+  const isRowUnread = useUnreadRows("experience");
   const canManage = useAccessSnapshot().can("experiences", "edit");
   const setPublished = useSetExperiencePublished();
   const { confirmRun, dialog } = useConfirmRun();
@@ -95,6 +97,7 @@ export function ExperiencesPanel({ creating, onCloseCreate }: { creating: boolea
         <DataTable
           data={visible}
           columns={columns}
+          isRowUnread={isRowUnread}
           getRowId={(row) => row.id}
           emptyText={(experiences.data ?? []).length === 0 ? "No experiences." : "No experiences match the filters."}
           caption="Public Experiences"
@@ -125,6 +128,7 @@ export function ExperiencesPanel({ creating, onCloseCreate }: { creating: boolea
         sections={detail ? [
           {
             title: "Public content",
+            content: <ReadOpenedRecord type="experience" id={detail.id} />,
             rows: [
               { label: "Category", value: detail.category },
               { label: "Status", value: `${detail.status} · ${toneLabel(detail.statusTone)}` },
@@ -202,6 +206,7 @@ function ExperienceDialog({ experience, onClose }: { experience: Experience | nu
       onClose={onClose}
       onSubmit={() => void submit()}
     >
+      {experience ? <ReadOpenedRecord type="experience" id={experience.id} /> : null}
       <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:sm:grid-cols-2">
         <TextField label="Title" required value={title} onChange={(value) => { setTitle(value); setError(undefined); }} />
         <TextField

@@ -28,6 +28,7 @@ import { useConfirmRun } from "@/shared/components/modern/use-confirm";
 import { TextField } from "@/shared/forms/modern";
 import { matchesSearch } from "@/shared/lib/search";
 import { Button } from "@/shared/ui/button";
+import { ReadOpenedRecord, unreadRowProps, useUnreadRows } from "../notifications/record-read";
 
 const COLUMNS: ColumnDef<IgpProjectView, unknown>[] = [
   { id: "name", header: "Project", cell: ({ row }) => <span className="tw:font-semibold">{row.original.name}</span> },
@@ -45,6 +46,8 @@ export function IgpProjectsActions({ onAdd }: { onAdd: () => void }) {
 export function IgpProjectsTab({ adding, onAddingClose }: { adding: boolean; onAddingClose: () => void }) {
   const canManage = useOperation("igp.manage");
   const catalogQuery = useIgpCatalog();
+  const isProjectUnread = useUnreadRows("igp-project");
+  const isUnitUnread = useUnreadRows("igp-unit");
   const updateProject = useUpdateIgpProject();
   const deleteProject = useDeleteIgpProject();
   const updateUnit = useUpdateIgpUnit();
@@ -88,39 +91,43 @@ export function IgpProjectsTab({ adding, onAddingClose }: { adding: boolean; onA
 
   const unitRows = project ? (units.length === 0
     ? [{ label: "Units", value: "No units yet. Add one so sales can pick it." }]
-    : units.map((unit) => ({
-      label: unit.unitOrLot,
-      value: <span className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2">
-        <span className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-          <span>{unit.propertyOwner}</span>
-          <StatusBadge status={unit.status} />
-        </span>
-        <RowActionsMenu itemName={unit.unitOrLot}
-          onEdit={() => setUnitDialog({ unit })}
-          extraItems={[unit.status === "active"
-            ? { key: "deactivate", label: "Deactivate", tone: "warning", icon: Ban, onClick: () => setUnitStatus(unit, "inactive") }
-            : { key: "reactivate", label: "Reactivate", tone: "success", icon: RotateCcw, onClick: () => setUnitStatus(unit, "active") }]}
-          onDelete={unit.inUse ? undefined : () => deleteUnit.mutateAsync(unit.id)}
-          deleteDisabledReason={unit.inUse ? "A sale uses this unit or lot. Deactivate it instead." : null}
-          deleteTitle={`Delete ${unit.unitOrLot}?`}
-          deleteDescription="This removes the unit or lot. Only units that no sale uses can be deleted." />
-      </span>,
-      wide: true,
-    }))) : [];
+    : units.map((unit) => {
+      const unread = isUnitUnread(unit);
+      return {
+        label: unit.unitOrLot,
+        value: <span {...unreadRowProps(unread)} className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2 tw:data-[unread]:rounded-md tw:data-[unread]:bg-(--color-brand-soft)/70">
+          <span className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+            {unread ? <span className="tw:inline-block tw:size-2 tw:rounded-full tw:bg-destructive"><span className="tw:sr-only">Unread</span></span> : null}
+            <span>{unit.propertyOwner}</span>
+            <StatusBadge status={unit.status} />
+          </span>
+          <RowActionsMenu itemName={unit.unitOrLot}
+            onEdit={() => setUnitDialog({ unit })}
+            extraItems={[unit.status === "active"
+              ? { key: "deactivate", label: "Deactivate", tone: "warning", icon: Ban, onClick: () => setUnitStatus(unit, "inactive") }
+              : { key: "reactivate", label: "Reactivate", tone: "success", icon: RotateCcw, onClick: () => setUnitStatus(unit, "active") }]}
+            onDelete={unit.inUse ? undefined : () => deleteUnit.mutateAsync(unit.id)}
+            deleteDisabledReason={unit.inUse ? "A sale uses this unit or lot. Deactivate it instead." : null}
+            deleteTitle={`Delete ${unit.unitOrLot}?`}
+            deleteDescription="This removes the unit or lot. Only units that no sale uses can be deleted." />
+        </span>,
+        wide: true,
+      };
+    })) : [];
 
   return (
     <AdminPage anyOf={["sales", "finance"]} allowed={canManage} title="Projects" crumbs={[{ label: "Sales" }, { label: "Projects" }]} embedded>
       <QueryState isLoading={catalogQuery.isLoading} error={catalogQuery.error}>
         {catalog && <>
           <FilterBar search={search} onSearch={setSearch} searchLabel="Search projects" />
-          <DataTable data={projects} columns={COLUMNS} getRowId={({ id }) => id} caption="Projects"
+          <DataTable data={projects} columns={COLUMNS} getRowId={({ id }) => id} isRowUnread={isProjectUnread} caption="Projects"
             emptyText={catalog.projects.length === 0 ? "No projects yet. Add one so sales can pick it." : "No projects match the search."}
             onRowOpen={(row) => setSelectedId(row.id)} getRowLabel={(row) => `Open project ${row.name}`} />
           <RecordDetailsSheet open={project !== undefined} onClose={() => setSelectedId(null)} size="lg"
             title={project?.name ?? "Project"} subtitle={project?.location ?? undefined}
             badge={project ? <StatusBadge status={project.status} /> : undefined}
             sections={project ? [
-              { title: "Project", rows: [
+              { title: "Project", content: <ReadOpenedRecord type="igp-project" id={project.id} />, rows: [
                 { label: "Project", value: project.name },
                 { label: "Location", value: project.location },
                 { label: "Units", value: project.unitCount },
@@ -196,6 +203,7 @@ function IgpUnitDialog({ project, unit, onClose }: { project: IgpProjectView; un
   return (
     <FormDialog open title={unit ? "Edit Unit or Lot" : "Add Unit or Lot"} description={`In ${project.name}.`} submitText={unit ? "Save" : "Add"}
       pending={create.isPending || update.isPending} error={error} onClose={onClose} onSubmit={() => void submit()}>
+      {unit ? <ReadOpenedRecord type="igp-unit" id={unit.id} /> : null}
       <TextField label="Unit or lot" required value={unitOrLot} maxLength={IGP_UNIT_MAX} onChange={(value) => { setUnitOrLot(value); setError(undefined); }} />
       <TextField label="Property owner" required value={propertyOwner} maxLength={IGP_OWNER_MAX} onChange={setPropertyOwner} />
     </FormDialog>

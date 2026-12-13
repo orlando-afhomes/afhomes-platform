@@ -5,7 +5,7 @@ import { selfApprovalNote } from "@/modules/audit/self-approval";
 import { applyCustomerInput } from "@/modules/customers/apply-input";
 import { customerAttributionErrors, pendingAttributionMemberIds } from "@/modules/customers/attribution";
 import { currentManilaYear, nextCustomerId } from "@/modules/customers/customer-number";
-import { buildImportRows, MAX_EXPORT_ROWS, MAX_IMPORT_ROWS, type CustomerImportJob, type CustomerImportRecord } from "@/modules/customers/import";
+import { MAX_EXPORT_ROWS } from "@/modules/customers/export";
 import { approvalErrors, canReviewRegistration, isEditableRegistration } from "@/modules/customers/review";
 import { composeCustomerName, customerRecordName, restrictCustomer, validateCustomerForSubmit } from "@/modules/customers/rules";
 import { preferOpenContract } from "@/modules/contracts/rules";
@@ -16,14 +16,13 @@ import { BROAD_ROLES, activeIdentityRoles, canSeeContractRecord, getVisibleCusto
 import { isSellableProduct } from "@/modules/vip/tier-options";
 import type { Actor } from "@/server/auth/actor";
 import { loadScopeMembers, loadScopeMembersByIds, requireModule, requireModuleAction, requireOperation } from "@/server/auth/authorize";
-import { listAll, uniqueViolation } from "@/server/db";
+import { uniqueViolation } from "@/server/db";
 import {
   customerColumns,
   highestCustomerNumberForYear,
   loadContractsOfCustomer,
   loadContractsOfCustomers,
   loadCustomer,
-  loadCustomerDuplicateCandidates,
   loadCustomerListPage,
   loadCustomers,
   loadCustomersByNumbers,
@@ -35,7 +34,6 @@ import { type IdentityHolder, attachCustomerIdentityImage, customerIdentityFileO
 import { manilaDateOf } from "@/shared/lib/dates";
 import { conflict, invalid, newId, notFound, nowIso, today, transact } from "@/server/services/common";
 import { listPage, type ListConfig, type ListQuery } from "@/server/services/list-page";
-import { normalizePhilippineMobile } from "@/shared/utils/input-sanitizers";
 import type { OrgMember } from "@/modules/organization/types";
 
 const isBroad = (actor: Actor) => activeIdentityRoles(actor.identity).some((role) => BROAD_ROLES.has(role));
@@ -427,111 +425,9 @@ export async function correctCustomer(actor: Actor, id: string, input: CustomerD
   return clientCustomer(customer);
 }
 
-// ---------------------------------------------------------------- import and export
-function importCandidates(records: readonly CustomerImportRecord[]) {
-  const emails = new Set<string>();
-  const mobiles = new Set<string>();
-  const names = new Set<string>();
-  const numbers = new Set<string>();
-  for (const record of records) {
-    const email = record["Email"]?.trim().toLowerCase();
-    if (email) emails.add(email);
-    const mobile = record["Mobile number"]?.trim();
-    if (mobile) mobiles.add(normalizePhilippineMobile(mobile));
-    const first = record["First name"]?.trim().toLowerCase();
-    const last = record["Last name"]?.trim().toLowerCase();
-    if (first && last) names.add(`${first}|${last}`);
-    const number = record["Customer ID"]?.trim();
-    if (number) numbers.add(number);
-  }
-  return { emails: [...emails], mobiles: [...mobiles], names: [...names], numbers: [...numbers] };
-}
-
-function importedDraft(actor: Actor, input: CustomerDraftInput): Customer {
-  const ownerMemberId = input.ownerMemberId ?? null;
-  const customer: Customer = {
-    id: newId(),
-    displayName: (composeCustomerName(input) || input.displayName).trim(),
-    branchId: input.branchId ?? actor.identity.branchId ?? "branch-a",
-    ownerMemberId,
-    status: "draft",
-    createdAt: today(),
-    submittedAt: null,
-  };
-  applyCustomerInput(customer, input);
-  return customer;
-}
-
-export async function importCustomers(actor: Actor, input: { fileName: string; records: CustomerImportRecord[]; declaration: boolean }): Promise<CustomerImportJob> {
-  requireOperation(actor, "customers.import");
-  if (!input.declaration) throw invalid("Confirm that the rows come from official company records.");
-  if (input.records.length === 0) throw invalid("The file has no rows to import.");
-  if (input.records.length > MAX_IMPORT_ROWS) throw invalid(`A file may contain at most ${MAX_IMPORT_ROWS} rows.`);
-  const [products, schemes] = await Promise.all([loadProducts(), loadPaymentSchemes()]);
-  const candidates = importCandidates(input.records);
-  const [byIdentity, byNumber] = await Promise.all([
-    loadCustomerDuplicateCandidates(candidates),
-    loadCustomersByNumbers(candidates.numbers),
-  ]);
-  const existing = [...new Map([...byIdentity, ...byNumber].map((customer) => [customer.id, customer])).values()];
-  const rows = buildImportRows(input.records, { existing, products, schemes });
-  const jobId = newId();
-  const ready = rows.filter((row) => row.status === "ready");
-  const drafts = ready.map((row) => importedDraft(actor, row.input));
-  const createdCustomerIds = drafts.map((customer) => customer.id);
-  const job = {
-    id: jobId,
-    fileName: input.fileName.trim().slice(0, 200) || "upload",
-    createdAt: nowIso(),
-    actorId: actor.userId,
-    totalRows: rows.length,
-    createdCount: drafts.length,
-    needsReviewCount: rows.filter((row) => row.status === "needs_review").length,
-    invalidCount: rows.filter((row) => row.status === "invalid").length,
-    createdCustomerIds,
-  } satisfies CustomerImportJob;
-  const definitions = ["$job: CustomerImportJob_Data!", "$rows: [CustomerImportRow_Data!]!", ...(drafts.length > 0 ? ["$customers: [Customer_Data!]!"] : [])];
-  const fields = ["job: customerImportJob_insert(data: $job)", "rows: customerImportRow_insertMany(data: $rows)", ...(drafts.length > 0 ? ["customers: customer_insertMany(data: $customers)"] : [])];
-  await transact(actor, {
-    variableDefinitions: definitions.join(", "),
-    fields: fields.join("\n"),
-    variables: {
-      job: { id: jobId, actorId: actor.userId, fileName: job.fileName, totalRows: job.totalRows, createdCount: job.createdCount, needsReviewCount: job.needsReviewCount, invalidCount: job.invalidCount, createdCustomerIds },
-      rows: rows.map((row) => ({ jobId, rowNumber: row.rowNumber, status: row.status, errors: row.errors, warnings: row.warnings })),
-      ...(drafts.length > 0
-        ? { customers: drafts.map((customer) => { const { columns, profile } = customerColumns(customer); return { id: customer.id, ...columns, profile }; }) }
-        : {}),
-    },
-    audit: [
-      ...drafts.map((customer) => ({ action: BUSINESS_AUDIT_ACTIONS.CUSTOMER_DRAFT_CREATED, entityType: "customer" as const, entityId: customer.id, details: { module: "customers", newValue: "draft", reason: `Imported in ${jobId}` } })),
-      { action: BUSINESS_AUDIT_ACTIONS.CUSTOMER_IMPORT_COMPLETED, entityType: "customer-import", entityId: jobId, details: { module: "customers", newValue: `created:${job.createdCount}/review:${job.needsReviewCount}/invalid:${job.invalidCount}` } },
-    ],
-  });
-  return job;
-}
-
-export async function listCustomerImportJobs(actor: Actor): Promise<CustomerImportJob[]> {
-  if (!hasOperationPermission(actor.identity, "customers.import")) return [];
-  const rows = await listAll<{ id: string; fileName: string; actor: { id: string } | null; totalRows: number; createdCount: number; needsReviewCount: number; invalidCount: number; createdCustomerIds: string[] | null; createdAt: string }>(
-    "customerImportJobs",
-    "id fileName actor { id } totalRows createdCount needsReviewCount invalidCount createdCustomerIds createdAt",
-    { orderBy: "[{ createdAt: DESC }]" },
-  );
-  return rows.map((row) => ({
-    id: row.id,
-    fileName: row.fileName,
-    createdAt: row.createdAt,
-    actorId: row.actor?.id ?? "",
-    totalRows: row.totalRows,
-    createdCount: row.createdCount,
-    needsReviewCount: row.needsReviewCount,
-    invalidCount: row.invalidCount,
-    createdCustomerIds: row.createdCustomerIds ?? [],
-  }));
-}
-
+// ---------------------------------------------------------------- export
 export async function exportCustomers(actor: Actor, input: { format: "xlsx" | "csv" | "pdf"; count: number; ids?: string[] }): Promise<Customer[]> {
-  requireOperation(actor, "customers.import");
+  requireOperation(actor, "customers.export");
   // When the page names the customers it shows, choose them first and cap afterwards, so a long list is never cut before the filter.
   const wanted = input.ids ? new Set(input.ids) : null;
   const visible = visibleTo(actor, await loadCustomers(), await loadScopeMembers())

@@ -1,5 +1,7 @@
 "use client";
 
+import { useUnreadRows } from "../notifications/record-read";
+
 import { EMPTY } from "@/shared/lib/empty-value";
 import { customerRecordName } from "@/modules/customers/rules";
 
@@ -49,6 +51,7 @@ export function CustomersActions() {
 }
 
 export function CustomersTab() {
+  const isRowUnread = useUnreadRows("customer");
   const router = useRouter();
   const contractHref = useContractHref();
   // IR-4B0E: the server searches, filters, orders (newest first, sent-back and submitted ahead) and pages the directory.
@@ -125,6 +128,7 @@ export function CustomersTab() {
       <QueryState isLoading={customers.isLoading} error={customers.error} onRetry={() => void customers.refetch()}>
         <DataTable
           data={rows}
+          isRowUnread={isRowUnread}
           columns={columns}
           getRowId={(row) => row.id}
           selection={canSelectRows ? { selected, onChange: setSelected } : undefined}

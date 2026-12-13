@@ -1,4 +1,3 @@
-import type { CustomerImportJob } from "@/modules/customers/import";
 import type { Customer } from "@/modules/customers/types";
 import type { OrgMember, Department, DepartmentRole, StaffMember } from "@/modules/organization/types";
 import type { AccreditationRecord, RegistrationApplication } from "@/modules/accreditation/types";
@@ -22,7 +21,6 @@ import type { Experience } from "@/modules/experiences/types";
 import type { RestaurantReservation } from "@/modules/reservations/types";
 import { seedExperiences } from "@/modules/experiences/sample-seed";
 import type { AuditEvent } from "@/modules/audit/types";
-import type { ReceiptImportBatch } from "@/modules/imports/receipt-import";
 import type { ReconciliationEntry } from "@/modules/reconciliation/rules";
 import type { MonthSwitchSignOff } from "@/modules/reconciliation/switch-signoff";
 import { buildSeed } from "./index";
@@ -68,8 +66,6 @@ export type SeedStore = {
   roles: DepartmentRole[];
   staff: StaffMember[];
   auditEvents: AuditEvent[];
-  customerImportJobs: CustomerImportJob[];
-  receiptImportBatches: ReceiptImportBatch[];
   reconciliationEntries: ReconciliationEntry[];
   monthSwitchSignOffs: MonthSwitchSignOff[];
   customerSequence: number;
@@ -135,8 +131,6 @@ export function createSeedStore(seed: SeedStore = buildStore()): SeedStore {
     roles: seed.roles.map((item) => ({ ...item, moduleIds: [...item.moduleIds] })),
     staff: seed.staff.map((item) => ({ ...item })),
     auditEvents: seed.auditEvents.map((item) => ({ ...item, relatedRecordIds: item.relatedRecordIds ? [...item.relatedRecordIds] : undefined })),
-    customerImportJobs: seed.customerImportJobs.map((item) => ({ ...item, createdCustomerIds: [...item.createdCustomerIds] })),
-    receiptImportBatches: clone(seed.receiptImportBatches),
     reconciliationEntries: clone(seed.reconciliationEntries),
     monthSwitchSignOffs: clone(seed.monthSwitchSignOffs),
     customerSequence: seed.customerSequence,
@@ -191,8 +185,6 @@ function buildStore(today?: string): SeedStore {
     roles: seed.roles,
     staff: seed.staff,
     auditEvents: seed.auditEvents,
-    customerImportJobs: seed.customerImportJobs,
-    receiptImportBatches: seed.receiptImportBatches,
     reconciliationEntries: seed.reconciliationEntries,
     monthSwitchSignOffs: seed.monthSwitchSignOffs,
     customerSequence: seed.customers.length + 1,

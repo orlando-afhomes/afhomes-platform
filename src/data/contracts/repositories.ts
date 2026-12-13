@@ -16,7 +16,6 @@ import type { StayPointsRepository } from "@/data/contracts/stay-points";
 import type { RedemptionRepository } from "@/data/contracts/redemption-repository";
 import type { ReservationRepository } from "@/data/contracts/reservation-repository";
 import type { ReconciliationRepository } from "@/data/contracts/reconciliation-repository";
-import type { HistoryImportRepository } from "@/data/contracts/history-import";
 import type { IgpRepository } from "@/data/contracts/igp-repository";
 import type { IgpCatalogRepository } from "@/data/contracts/igp-catalog";
 import type { ReportRepository } from "@/data/contracts/report-repository";
@@ -60,7 +59,6 @@ export type Repositories = {
   promos: PromoRepository;
   experiences: ExperienceRepository;
   reconciliation: ReconciliationRepository;
-  historyImports: HistoryImportRepository;
   igp: IgpRepository;
   igpCatalog: IgpCatalogRepository;
   reports: ReportRepository;

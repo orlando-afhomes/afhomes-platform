@@ -71,18 +71,6 @@ It has the same format as `Customer_Key`, but is only used as mutation return va
 """
 scalar Customer_KeyOutput
 """
-✨ `CustomerImportJob_KeyOutput` returns the primary key fields of table type `CustomerImportJob`.
-
-It has the same format as `CustomerImportJob_Key`, but is only used as mutation return value.
-"""
-scalar CustomerImportJob_KeyOutput
-"""
-✨ `CustomerImportRow_KeyOutput` returns the primary key fields of table type `CustomerImportRow`.
-
-It has the same format as `CustomerImportRow_Key`, but is only used as mutation return value.
-"""
-scalar CustomerImportRow_KeyOutput
-"""
 ✨ `Department_KeyOutput` returns the primary key fields of table type `Department`.
 
 It has the same format as `Department_Key`, but is only used as mutation return value.
@@ -101,6 +89,18 @@ It has the same format as `Experience_Key`, but is only used as mutation return 
 """
 scalar Experience_KeyOutput
 """
+✨ `HistoryBatch_KeyOutput` returns the primary key fields of table type `HistoryBatch`.
+
+It has the same format as `HistoryBatch_Key`, but is only used as mutation return value.
+"""
+scalar HistoryBatch_KeyOutput
+"""
+✨ `HistoryBatchRow_KeyOutput` returns the primary key fields of table type `HistoryBatchRow`.
+
+It has the same format as `HistoryBatchRow_Key`, but is only used as mutation return value.
+"""
+scalar HistoryBatchRow_KeyOutput
+"""
 ✨ `IdempotencyRecord_KeyOutput` returns the primary key fields of table type `IdempotencyRecord`.
 
 It has the same format as `IdempotencyRecord_Key`, but is only used as mutation return value.
@@ -118,12 +118,6 @@ scalar IgpAccreditation_KeyOutput
 It has the same format as `IgpBuyerMembership_Key`, but is only used as mutation return value.
 """
 scalar IgpBuyerMembership_KeyOutput
-"""
-✨ `IgpHistoryBatch_KeyOutput` returns the primary key fields of table type `IgpHistoryBatch`.
-
-It has the same format as `IgpHistoryBatch_Key`, but is only used as mutation return value.
-"""
-scalar IgpHistoryBatch_KeyOutput
 """
 ✨ `IgpProject_KeyOutput` returns the primary key fields of table type `IgpProject`.
 
@@ -238,12 +232,6 @@ scalar PurgeRecord_KeyOutput
 It has the same format as `PurgeSettings_Key`, but is only used as mutation return value.
 """
 scalar PurgeSettings_KeyOutput
-"""
-✨ `ReceiptImportBatch_KeyOutput` returns the primary key fields of table type `ReceiptImportBatch`.
-
-It has the same format as `ReceiptImportBatch_Key`, but is only used as mutation return value.
-"""
-scalar ReceiptImportBatch_KeyOutput
 """
 ✨ `ReconciliationEntry_KeyOutput` returns the primary key fields of table type `ReconciliationEntry`.
 
@@ -6733,840 +6721,6 @@ input Customer_Order {
   profile_max: OrderDirection
 }
 """
-✨ Generated data input type for table 'CustomerImportJob'. It includes all necessary fields for creating or upserting rows into table.
-"""
-input CustomerImportJob_Data {
-  """
-  ✨ Generated from Field `CustomerImportJob`.`id` of type `UUID!`
-  """
-  id: UUID
-  """
-  ✨ `_expr` server value variant of `id` (✨ Generated from Field `CustomerImportJob`.`id` of type `UUID!`)
-  """
-  id_expr: UUID_Expr @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `CustomerImportJob`.`actorId` of type `UUID`
-  """
-  actorId: UUID
-  """
-  ✨ `_expr` server value variant of `actorId` (✨ Generated from Field `CustomerImportJob`.`actorId` of type `UUID`)
-  """
-  actorId_expr: UUID_Expr @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `CustomerImportJob`.`actor` of type `UserAccount`
-  """
-  actor: UserAccount_Key @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdAt` of type `Timestamp!`
-  """
-  createdAt: Timestamp
-  """
-  ✨ `_expr` server value variant of `createdAt` (✨ Generated from Field `CustomerImportJob`.`createdAt` of type `Timestamp!`)
-  """
-  createdAt_expr: Timestamp_Expr @fdc_forbiddenInVariables
-  """
-  ✨ `_time` server value variant of `createdAt` (✨ Generated from Field `CustomerImportJob`.`createdAt` of type `Timestamp!`)
-  """
-  createdAt_time: Timestamp_Relative @fdc_forbiddenInVariables
-  """
-  ✨ `_update` server value variant of `createdAt` (✨ Generated from Field `CustomerImportJob`.`createdAt` of type `Timestamp!`)
-  """
-  createdAt_update: [Timestamp_Update!] @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdCount` of type `Int!`
-  """
-  createdCount: Int
-  """
-  ✨ `_expr` server value variant of `createdCount` (✨ Generated from Field `CustomerImportJob`.`createdCount` of type `Int!`)
-  """
-  createdCount_expr: Int_Expr @fdc_forbiddenInVariables
-  """
-  ✨ `_update` server value variant of `createdCount` (✨ Generated from Field `CustomerImportJob`.`createdCount` of type `Int!`)
-  """
-  createdCount_update: [Int_Update!] @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdCustomerIds` of type `Any`
-  """
-  createdCustomerIds: Any
-  """
-  ✨ `_expr` server value variant of `createdCustomerIds` (✨ Generated from Field `CustomerImportJob`.`createdCustomerIds` of type `Any`)
-  """
-  createdCustomerIds_expr: Any_Expr @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `CustomerImportJob`.`fileName` of type `String!`
-  """
-  fileName: String
-  """
-  ✨ `_expr` server value variant of `fileName` (✨ Generated from Field `CustomerImportJob`.`fileName` of type `String!`)
-  """
-  fileName_expr: String_Expr @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `CustomerImportJob`.`invalidCount` of type `Int!`
-  """
-  invalidCount: Int
-  """
-  ✨ `_expr` server value variant of `invalidCount` (✨ Generated from Field `CustomerImportJob`.`invalidCount` of type `Int!`)
-  """
-  invalidCount_expr: Int_Expr @fdc_forbiddenInVariables
-  """
-  ✨ `_update` server value variant of `invalidCount` (✨ Generated from Field `CustomerImportJob`.`invalidCount` of type `Int!`)
-  """
-  invalidCount_update: [Int_Update!] @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `CustomerImportJob`.`needsReviewCount` of type `Int!`
-  """
-  needsReviewCount: Int
-  """
-  ✨ `_expr` server value variant of `needsReviewCount` (✨ Generated from Field `CustomerImportJob`.`needsReviewCount` of type `Int!`)
-  """
-  needsReviewCount_expr: Int_Expr @fdc_forbiddenInVariables
-  """
-  ✨ `_update` server value variant of `needsReviewCount` (✨ Generated from Field `CustomerImportJob`.`needsReviewCount` of type `Int!`)
-  """
-  needsReviewCount_update: [Int_Update!] @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `CustomerImportJob`.`totalRows` of type `Int!`
-  """
-  totalRows: Int
-  """
-  ✨ `_expr` server value variant of `totalRows` (✨ Generated from Field `CustomerImportJob`.`totalRows` of type `Int!`)
-  """
-  totalRows_expr: Int_Expr @fdc_forbiddenInVariables
-  """
-  ✨ `_update` server value variant of `totalRows` (✨ Generated from Field `CustomerImportJob`.`totalRows` of type `Int!`)
-  """
-  totalRows_update: [Int_Update!] @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `CustomerImportJob`.`customerImportRows_on_job` of type `[CustomerImportRow!]!`
-  """
-  customerImportRows_on_job: [CustomerImportRow_Data!]
-}
-"""
-✨ Generated filter input type for table 'CustomerImportJob'. This input allows filtering objects using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
-"""
-input CustomerImportJob_Filter {
-  """
-  Apply multiple filter conditions using `AND` logic.
-  """
-  _and: [CustomerImportJob_Filter!]
-  """
-  Negate the result of the provided filter condition.
-  """
-  _not: CustomerImportJob_Filter
-  """
-  Apply multiple filter conditions using `OR` logic.
-  """
-  _or: [CustomerImportJob_Filter!]
-  """
-  ✨ Generated from Field `CustomerImportJob`.`id` of type `UUID!`
-  """
-  id: UUID_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`actorId` of type `UUID`
-  """
-  actorId: UUID_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`actor` of type `UserAccount`
-  """
-  actor: UserAccount_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdAt` of type `Timestamp!`
-  """
-  createdAt: Timestamp_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdCount` of type `Int!`
-  """
-  createdCount: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdCustomerIds` of type `Any`
-  """
-  createdCustomerIds: Any_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`fileName` of type `String!`
-  """
-  fileName: String_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`invalidCount` of type `Int!`
-  """
-  invalidCount: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`needsReviewCount` of type `Int!`
-  """
-  needsReviewCount: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`totalRows` of type `Int!`
-  """
-  totalRows: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`customerImportRows_on_job` of type `[CustomerImportRow!]!`
-  """
-  customerImportRows_on_job: CustomerImportRow_ListFilter
-}
-"""
-✨ Generated first-row input type for table 'CustomerImportJob'. This input selects the first row matching the filter criteria, ordered according to the specified conditions.
-"""
-input CustomerImportJob_FirstRow {
-  """
-  Order the result by the specified fields.
-  """
-  orderBy: [CustomerImportJob_Order!]
-  """
-  Filters rows based on the specified conditions.
-  """
-  where: CustomerImportJob_Filter
-}
-"""
-✨ Generated having input type for table 'CustomerImportJob'. This input allows you to filter groups during aggregate queries using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
-"""
-input CustomerImportJob_Having {
-  """
-  Apply multiple Having conditions using `AND` logic.
-  """
-  _and: [CustomerImportJob_Having!]
-  """
-  Whether to apply DISTINCT to the aggregate function.
-  """
-  _distinct: Boolean
-  """
-  Negate the result of the provided Having condition.
-  """
-  _not: CustomerImportJob_Having
-  """
-  Apply multiple Having conditions using `OR` logic.
-  """
-  _or: [CustomerImportJob_Having!]
-  """
-  ✨ Generated from Field `CustomerImportJob`.`_count` of type `Int!`
-  """
-  _count: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`actorId_count` of type `Int!`
-  """
-  actorId_count: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdAt_count` of type `Int!`
-  """
-  createdAt_count: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdCount_count` of type `Int!`
-  """
-  createdCount_count: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdCustomerIds_count` of type `Int!`
-  """
-  createdCustomerIds_count: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`fileName_count` of type `Int!`
-  """
-  fileName_count: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`id_count` of type `Int!`
-  """
-  id_count: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`invalidCount_count` of type `Int!`
-  """
-  invalidCount_count: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`needsReviewCount_count` of type `Int!`
-  """
-  needsReviewCount_count: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`totalRows_count` of type `Int!`
-  """
-  totalRows_count: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdCount_sum` of type `Int`
-  """
-  createdCount_sum: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`invalidCount_sum` of type `Int`
-  """
-  invalidCount_sum: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`needsReviewCount_sum` of type `Int`
-  """
-  needsReviewCount_sum: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`totalRows_sum` of type `Int`
-  """
-  totalRows_sum: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdCount_avg` of type `Float`
-  """
-  createdCount_avg: Float_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`invalidCount_avg` of type `Float`
-  """
-  invalidCount_avg: Float_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`needsReviewCount_avg` of type `Float`
-  """
-  needsReviewCount_avg: Float_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`totalRows_avg` of type `Float`
-  """
-  totalRows_avg: Float_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdAt_min` of type `Timestamp`
-  """
-  createdAt_min: Timestamp_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdCount_min` of type `Int`
-  """
-  createdCount_min: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdCustomerIds_min` of type `Any`
-  """
-  createdCustomerIds_min: Any_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`invalidCount_min` of type `Int`
-  """
-  invalidCount_min: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`needsReviewCount_min` of type `Int`
-  """
-  needsReviewCount_min: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`totalRows_min` of type `Int`
-  """
-  totalRows_min: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdAt_max` of type `Timestamp`
-  """
-  createdAt_max: Timestamp_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdCount_max` of type `Int`
-  """
-  createdCount_max: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdCustomerIds_max` of type `Any`
-  """
-  createdCustomerIds_max: Any_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`invalidCount_max` of type `Int`
-  """
-  invalidCount_max: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`needsReviewCount_max` of type `Int`
-  """
-  needsReviewCount_max: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportJob`.`totalRows_max` of type `Int`
-  """
-  totalRows_max: Int_Filter
-}
-"""
-✨ Generated key input type for table 'CustomerImportJob'. It represents the primary key fields used to uniquely identify a row in the table.
-"""
-input CustomerImportJob_Key {
-  """
-  ✨ Generated from Field `CustomerImportJob`.`id` of type `UUID!`
-  """
-  id: UUID
-  """
-  ✨ `_expr` server value variant of `id` (✨ Generated from Field `CustomerImportJob`.`id` of type `UUID!`)
-  """
-  id_expr: UUID_Expr @fdc_forbiddenInVariables
-}
-"""
-✨ Generated list filter input type for table 'CustomerImportJob'. This input applies filtering logic based on the count or existence of related objects that matches certain criteria.
-"""
-input CustomerImportJob_ListFilter {
-  """
-  The desired number of objects that match the condition (defaults to at least one).
-  """
-  count: Int_Filter = {gt:0}
-  """
-  Condition of the related objects to filter for.
-  """
-  exist: CustomerImportJob_Filter
-}
-"""
-✨ Generated order input type for table 'CustomerImportJob'. This input defines the sorting order of rows in query results based on one or more fields.
-"""
-input CustomerImportJob_Order {
-  """
-  ✨ Generated from Field `CustomerImportJob`.`id` of type `UUID!`
-  """
-  id: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`actorId` of type `UUID`
-  """
-  actorId: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`actor` of type `UserAccount`
-  """
-  actor: UserAccount_Order
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdAt` of type `Timestamp!`
-  """
-  createdAt: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdCount` of type `Int!`
-  """
-  createdCount: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdCustomerIds` of type `Any`
-  """
-  createdCustomerIds: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`fileName` of type `String!`
-  """
-  fileName: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`invalidCount` of type `Int!`
-  """
-  invalidCount: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`needsReviewCount` of type `Int!`
-  """
-  needsReviewCount: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`totalRows` of type `Int!`
-  """
-  totalRows: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`_count` of type `Int!`
-  """
-  _count: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`actorId_count` of type `Int!`
-  """
-  actorId_count: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdAt_count` of type `Int!`
-  """
-  createdAt_count: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdCount_count` of type `Int!`
-  """
-  createdCount_count: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdCustomerIds_count` of type `Int!`
-  """
-  createdCustomerIds_count: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`fileName_count` of type `Int!`
-  """
-  fileName_count: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`id_count` of type `Int!`
-  """
-  id_count: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`invalidCount_count` of type `Int!`
-  """
-  invalidCount_count: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`needsReviewCount_count` of type `Int!`
-  """
-  needsReviewCount_count: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`totalRows_count` of type `Int!`
-  """
-  totalRows_count: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdCount_sum` of type `Int`
-  """
-  createdCount_sum: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`invalidCount_sum` of type `Int`
-  """
-  invalidCount_sum: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`needsReviewCount_sum` of type `Int`
-  """
-  needsReviewCount_sum: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`totalRows_sum` of type `Int`
-  """
-  totalRows_sum: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdCount_avg` of type `Float`
-  """
-  createdCount_avg: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`invalidCount_avg` of type `Float`
-  """
-  invalidCount_avg: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`needsReviewCount_avg` of type `Float`
-  """
-  needsReviewCount_avg: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`totalRows_avg` of type `Float`
-  """
-  totalRows_avg: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdAt_min` of type `Timestamp`
-  """
-  createdAt_min: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdCount_min` of type `Int`
-  """
-  createdCount_min: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdCustomerIds_min` of type `Any`
-  """
-  createdCustomerIds_min: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`invalidCount_min` of type `Int`
-  """
-  invalidCount_min: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`needsReviewCount_min` of type `Int`
-  """
-  needsReviewCount_min: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`totalRows_min` of type `Int`
-  """
-  totalRows_min: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdAt_max` of type `Timestamp`
-  """
-  createdAt_max: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdCount_max` of type `Int`
-  """
-  createdCount_max: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`createdCustomerIds_max` of type `Any`
-  """
-  createdCustomerIds_max: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`invalidCount_max` of type `Int`
-  """
-  invalidCount_max: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`needsReviewCount_max` of type `Int`
-  """
-  needsReviewCount_max: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportJob`.`totalRows_max` of type `Int`
-  """
-  totalRows_max: OrderDirection
-}
-"""
-✨ Generated data input type for table 'CustomerImportRow'. It includes all necessary fields for creating or upserting rows into table.
-"""
-input CustomerImportRow_Data {
-  """
-  ✨ Generated from Field `CustomerImportRow`.`id` of type `UUID!`
-  """
-  id: UUID
-  """
-  ✨ `_expr` server value variant of `id` (✨ Generated from Field `CustomerImportRow`.`id` of type `UUID!`)
-  """
-  id_expr: UUID_Expr @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `CustomerImportRow`.`jobId` of type `UUID!`
-  """
-  jobId: UUID
-  """
-  ✨ `_expr` server value variant of `jobId` (✨ Generated from Field `CustomerImportRow`.`jobId` of type `UUID!`)
-  """
-  jobId_expr: UUID_Expr @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `CustomerImportRow`.`job` of type `CustomerImportJob!`
-  """
-  job: CustomerImportJob_Key @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `CustomerImportRow`.`errors` of type `Any`
-  """
-  errors: Any
-  """
-  ✨ `_expr` server value variant of `errors` (✨ Generated from Field `CustomerImportRow`.`errors` of type `Any`)
-  """
-  errors_expr: Any_Expr @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `CustomerImportRow`.`rowNumber` of type `Int!`
-  """
-  rowNumber: Int
-  """
-  ✨ `_expr` server value variant of `rowNumber` (✨ Generated from Field `CustomerImportRow`.`rowNumber` of type `Int!`)
-  """
-  rowNumber_expr: Int_Expr @fdc_forbiddenInVariables
-  """
-  ✨ `_update` server value variant of `rowNumber` (✨ Generated from Field `CustomerImportRow`.`rowNumber` of type `Int!`)
-  """
-  rowNumber_update: [Int_Update!] @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `CustomerImportRow`.`status` of type `String!`
-  """
-  status: String
-  """
-  ✨ `_expr` server value variant of `status` (✨ Generated from Field `CustomerImportRow`.`status` of type `String!`)
-  """
-  status_expr: String_Expr @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `CustomerImportRow`.`warnings` of type `Any`
-  """
-  warnings: Any
-  """
-  ✨ `_expr` server value variant of `warnings` (✨ Generated from Field `CustomerImportRow`.`warnings` of type `Any`)
-  """
-  warnings_expr: Any_Expr @fdc_forbiddenInVariables
-}
-"""
-✨ Generated filter input type for table 'CustomerImportRow'. This input allows filtering objects using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
-"""
-input CustomerImportRow_Filter {
-  """
-  Apply multiple filter conditions using `AND` logic.
-  """
-  _and: [CustomerImportRow_Filter!]
-  """
-  Negate the result of the provided filter condition.
-  """
-  _not: CustomerImportRow_Filter
-  """
-  Apply multiple filter conditions using `OR` logic.
-  """
-  _or: [CustomerImportRow_Filter!]
-  """
-  ✨ Generated from Field `CustomerImportRow`.`id` of type `UUID!`
-  """
-  id: UUID_Filter
-  """
-  ✨ Generated from Field `CustomerImportRow`.`jobId` of type `UUID!`
-  """
-  jobId: UUID_Filter
-  """
-  ✨ Generated from Field `CustomerImportRow`.`job` of type `CustomerImportJob!`
-  """
-  job: CustomerImportJob_Filter
-  """
-  ✨ Generated from Field `CustomerImportRow`.`errors` of type `Any`
-  """
-  errors: Any_Filter
-  """
-  ✨ Generated from Field `CustomerImportRow`.`rowNumber` of type `Int!`
-  """
-  rowNumber: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportRow`.`status` of type `String!`
-  """
-  status: String_Filter
-  """
-  ✨ Generated from Field `CustomerImportRow`.`warnings` of type `Any`
-  """
-  warnings: Any_Filter
-}
-"""
-✨ Generated first-row input type for table 'CustomerImportRow'. This input selects the first row matching the filter criteria, ordered according to the specified conditions.
-"""
-input CustomerImportRow_FirstRow {
-  """
-  Order the result by the specified fields.
-  """
-  orderBy: [CustomerImportRow_Order!]
-  """
-  Filters rows based on the specified conditions.
-  """
-  where: CustomerImportRow_Filter
-}
-"""
-✨ Generated having input type for table 'CustomerImportRow'. This input allows you to filter groups during aggregate queries using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
-"""
-input CustomerImportRow_Having {
-  """
-  Apply multiple Having conditions using `AND` logic.
-  """
-  _and: [CustomerImportRow_Having!]
-  """
-  Whether to apply DISTINCT to the aggregate function.
-  """
-  _distinct: Boolean
-  """
-  Negate the result of the provided Having condition.
-  """
-  _not: CustomerImportRow_Having
-  """
-  Apply multiple Having conditions using `OR` logic.
-  """
-  _or: [CustomerImportRow_Having!]
-  """
-  ✨ Generated from Field `CustomerImportRow`.`_count` of type `Int!`
-  """
-  _count: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportRow`.`errors_count` of type `Int!`
-  """
-  errors_count: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportRow`.`id_count` of type `Int!`
-  """
-  id_count: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportRow`.`jobId_count` of type `Int!`
-  """
-  jobId_count: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportRow`.`rowNumber_count` of type `Int!`
-  """
-  rowNumber_count: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportRow`.`status_count` of type `Int!`
-  """
-  status_count: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportRow`.`warnings_count` of type `Int!`
-  """
-  warnings_count: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportRow`.`rowNumber_sum` of type `Int`
-  """
-  rowNumber_sum: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportRow`.`rowNumber_avg` of type `Float`
-  """
-  rowNumber_avg: Float_Filter
-  """
-  ✨ Generated from Field `CustomerImportRow`.`errors_min` of type `Any`
-  """
-  errors_min: Any_Filter
-  """
-  ✨ Generated from Field `CustomerImportRow`.`rowNumber_min` of type `Int`
-  """
-  rowNumber_min: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportRow`.`warnings_min` of type `Any`
-  """
-  warnings_min: Any_Filter
-  """
-  ✨ Generated from Field `CustomerImportRow`.`errors_max` of type `Any`
-  """
-  errors_max: Any_Filter
-  """
-  ✨ Generated from Field `CustomerImportRow`.`rowNumber_max` of type `Int`
-  """
-  rowNumber_max: Int_Filter
-  """
-  ✨ Generated from Field `CustomerImportRow`.`warnings_max` of type `Any`
-  """
-  warnings_max: Any_Filter
-}
-"""
-✨ Generated key input type for table 'CustomerImportRow'. It represents the primary key fields used to uniquely identify a row in the table.
-"""
-input CustomerImportRow_Key {
-  """
-  ✨ Generated from Field `CustomerImportRow`.`id` of type `UUID!`
-  """
-  id: UUID
-  """
-  ✨ `_expr` server value variant of `id` (✨ Generated from Field `CustomerImportRow`.`id` of type `UUID!`)
-  """
-  id_expr: UUID_Expr @fdc_forbiddenInVariables
-}
-"""
-✨ Generated list filter input type for table 'CustomerImportRow'. This input applies filtering logic based on the count or existence of related objects that matches certain criteria.
-"""
-input CustomerImportRow_ListFilter {
-  """
-  The desired number of objects that match the condition (defaults to at least one).
-  """
-  count: Int_Filter = {gt:0}
-  """
-  Condition of the related objects to filter for.
-  """
-  exist: CustomerImportRow_Filter
-}
-"""
-✨ Generated order input type for table 'CustomerImportRow'. This input defines the sorting order of rows in query results based on one or more fields.
-"""
-input CustomerImportRow_Order {
-  """
-  ✨ Generated from Field `CustomerImportRow`.`id` of type `UUID!`
-  """
-  id: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportRow`.`jobId` of type `UUID!`
-  """
-  jobId: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportRow`.`job` of type `CustomerImportJob!`
-  """
-  job: CustomerImportJob_Order
-  """
-  ✨ Generated from Field `CustomerImportRow`.`errors` of type `Any`
-  """
-  errors: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportRow`.`rowNumber` of type `Int!`
-  """
-  rowNumber: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportRow`.`status` of type `String!`
-  """
-  status: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportRow`.`warnings` of type `Any`
-  """
-  warnings: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportRow`.`_count` of type `Int!`
-  """
-  _count: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportRow`.`errors_count` of type `Int!`
-  """
-  errors_count: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportRow`.`id_count` of type `Int!`
-  """
-  id_count: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportRow`.`jobId_count` of type `Int!`
-  """
-  jobId_count: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportRow`.`rowNumber_count` of type `Int!`
-  """
-  rowNumber_count: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportRow`.`status_count` of type `Int!`
-  """
-  status_count: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportRow`.`warnings_count` of type `Int!`
-  """
-  warnings_count: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportRow`.`rowNumber_sum` of type `Int`
-  """
-  rowNumber_sum: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportRow`.`rowNumber_avg` of type `Float`
-  """
-  rowNumber_avg: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportRow`.`errors_min` of type `Any`
-  """
-  errors_min: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportRow`.`rowNumber_min` of type `Int`
-  """
-  rowNumber_min: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportRow`.`warnings_min` of type `Any`
-  """
-  warnings_min: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportRow`.`errors_max` of type `Any`
-  """
-  errors_max: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportRow`.`rowNumber_max` of type `Int`
-  """
-  rowNumber_max: OrderDirection
-  """
-  ✨ Generated from Field `CustomerImportRow`.`warnings_max` of type `Any`
-  """
-  warnings_max: OrderDirection
-}
-"""
 ✨ Generated data input type for table 'Department'. It includes all necessary fields for creating or upserting rows into table.
 """
 input Department_Data {
@@ -8632,6 +7786,1040 @@ input Experience_Order {
   image_max: OrderDirection
 }
 """
+✨ Generated data input type for table 'HistoryBatch'. It includes all necessary fields for creating or upserting rows into table.
+"""
+input HistoryBatch_Data {
+  """
+  ✨ Generated from Field `HistoryBatch`.`id` of type `UUID!`
+  """
+  id: UUID
+  """
+  ✨ `_expr` server value variant of `id` (✨ Generated from Field `HistoryBatch`.`id` of type `UUID!`)
+  """
+  id_expr: UUID_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `HistoryBatch`.`approvedById` of type `UUID`
+  """
+  approvedById: UUID
+  """
+  ✨ `_expr` server value variant of `approvedById` (✨ Generated from Field `HistoryBatch`.`approvedById` of type `UUID`)
+  """
+  approvedById_expr: UUID_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `HistoryBatch`.`enteredById` of type `UUID!`
+  """
+  enteredById: UUID
+  """
+  ✨ `_expr` server value variant of `enteredById` (✨ Generated from Field `HistoryBatch`.`enteredById` of type `UUID!`)
+  """
+  enteredById_expr: UUID_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `HistoryBatch`.`approvedBy` of type `UserAccount`
+  """
+  approvedBy: UserAccount_Key @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `HistoryBatch`.`enteredBy` of type `UserAccount!`
+  """
+  enteredBy: UserAccount_Key @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `HistoryBatch`.`approvedAt` of type `Timestamp`
+  """
+  approvedAt: Timestamp
+  """
+  ✨ `_expr` server value variant of `approvedAt` (✨ Generated from Field `HistoryBatch`.`approvedAt` of type `Timestamp`)
+  """
+  approvedAt_expr: Timestamp_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_time` server value variant of `approvedAt` (✨ Generated from Field `HistoryBatch`.`approvedAt` of type `Timestamp`)
+  """
+  approvedAt_time: Timestamp_Relative @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `approvedAt` (✨ Generated from Field `HistoryBatch`.`approvedAt` of type `Timestamp`)
+  """
+  approvedAt_update: [Timestamp_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `HistoryBatch`.`decisionReason` of type `String`
+  """
+  decisionReason: String
+  """
+  ✨ `_expr` server value variant of `decisionReason` (✨ Generated from Field `HistoryBatch`.`decisionReason` of type `String`)
+  """
+  decisionReason_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `HistoryBatch`.`details` of type `Any`
+  """
+  details: Any
+  """
+  ✨ `_expr` server value variant of `details` (✨ Generated from Field `HistoryBatch`.`details` of type `Any`)
+  """
+  details_expr: Any_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `HistoryBatch`.`enteredAt` of type `Timestamp!`
+  """
+  enteredAt: Timestamp
+  """
+  ✨ `_expr` server value variant of `enteredAt` (✨ Generated from Field `HistoryBatch`.`enteredAt` of type `Timestamp!`)
+  """
+  enteredAt_expr: Timestamp_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_time` server value variant of `enteredAt` (✨ Generated from Field `HistoryBatch`.`enteredAt` of type `Timestamp!`)
+  """
+  enteredAt_time: Timestamp_Relative @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `enteredAt` (✨ Generated from Field `HistoryBatch`.`enteredAt` of type `Timestamp!`)
+  """
+  enteredAt_update: [Timestamp_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `HistoryBatch`.`rowCount` of type `Int!`
+  """
+  rowCount: Int
+  """
+  ✨ `_expr` server value variant of `rowCount` (✨ Generated from Field `HistoryBatch`.`rowCount` of type `Int!`)
+  """
+  rowCount_expr: Int_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `rowCount` (✨ Generated from Field `HistoryBatch`.`rowCount` of type `Int!`)
+  """
+  rowCount_update: [Int_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `HistoryBatch`.`status` of type `String!`
+  """
+  status: String
+  """
+  ✨ `_expr` server value variant of `status` (✨ Generated from Field `HistoryBatch`.`status` of type `String!`)
+  """
+  status_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `HistoryBatch`.`title` of type `String!`
+  """
+  title: String
+  """
+  ✨ `_expr` server value variant of `title` (✨ Generated from Field `HistoryBatch`.`title` of type `String!`)
+  """
+  title_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `HistoryBatch`.`version` of type `Int!`
+  """
+  version: Int
+  """
+  ✨ `_expr` server value variant of `version` (✨ Generated from Field `HistoryBatch`.`version` of type `Int!`)
+  """
+  version_expr: Int_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `version` (✨ Generated from Field `HistoryBatch`.`version` of type `Int!`)
+  """
+  version_update: [Int_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `HistoryBatch`.`historyBatchRows_on_batch` of type `[HistoryBatchRow!]!`
+  """
+  historyBatchRows_on_batch: [HistoryBatchRow_Data!]
+}
+"""
+✨ Generated filter input type for table 'HistoryBatch'. This input allows filtering objects using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
+"""
+input HistoryBatch_Filter {
+  """
+  Apply multiple filter conditions using `AND` logic.
+  """
+  _and: [HistoryBatch_Filter!]
+  """
+  Negate the result of the provided filter condition.
+  """
+  _not: HistoryBatch_Filter
+  """
+  Apply multiple filter conditions using `OR` logic.
+  """
+  _or: [HistoryBatch_Filter!]
+  """
+  ✨ Generated from Field `HistoryBatch`.`id` of type `UUID!`
+  """
+  id: UUID_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`approvedById` of type `UUID`
+  """
+  approvedById: UUID_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`enteredById` of type `UUID!`
+  """
+  enteredById: UUID_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`approvedBy` of type `UserAccount`
+  """
+  approvedBy: UserAccount_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`enteredBy` of type `UserAccount!`
+  """
+  enteredBy: UserAccount_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`approvedAt` of type `Timestamp`
+  """
+  approvedAt: Timestamp_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`decisionReason` of type `String`
+  """
+  decisionReason: String_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`details` of type `Any`
+  """
+  details: Any_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`enteredAt` of type `Timestamp!`
+  """
+  enteredAt: Timestamp_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`rowCount` of type `Int!`
+  """
+  rowCount: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`status` of type `String!`
+  """
+  status: String_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`title` of type `String!`
+  """
+  title: String_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`version` of type `Int!`
+  """
+  version: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`historyBatchRows_on_batch` of type `[HistoryBatchRow!]!`
+  """
+  historyBatchRows_on_batch: HistoryBatchRow_ListFilter
+}
+"""
+✨ Generated first-row input type for table 'HistoryBatch'. This input selects the first row matching the filter criteria, ordered according to the specified conditions.
+"""
+input HistoryBatch_FirstRow {
+  """
+  Order the result by the specified fields.
+  """
+  orderBy: [HistoryBatch_Order!]
+  """
+  Filters rows based on the specified conditions.
+  """
+  where: HistoryBatch_Filter
+}
+"""
+✨ Generated having input type for table 'HistoryBatch'. This input allows you to filter groups during aggregate queries using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
+"""
+input HistoryBatch_Having {
+  """
+  Apply multiple Having conditions using `AND` logic.
+  """
+  _and: [HistoryBatch_Having!]
+  """
+  Whether to apply DISTINCT to the aggregate function.
+  """
+  _distinct: Boolean
+  """
+  Negate the result of the provided Having condition.
+  """
+  _not: HistoryBatch_Having
+  """
+  Apply multiple Having conditions using `OR` logic.
+  """
+  _or: [HistoryBatch_Having!]
+  """
+  ✨ Generated from Field `HistoryBatch`.`_count` of type `Int!`
+  """
+  _count: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`approvedAt_count` of type `Int!`
+  """
+  approvedAt_count: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`approvedById_count` of type `Int!`
+  """
+  approvedById_count: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`decisionReason_count` of type `Int!`
+  """
+  decisionReason_count: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`details_count` of type `Int!`
+  """
+  details_count: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`enteredAt_count` of type `Int!`
+  """
+  enteredAt_count: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`enteredById_count` of type `Int!`
+  """
+  enteredById_count: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`id_count` of type `Int!`
+  """
+  id_count: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`rowCount_count` of type `Int!`
+  """
+  rowCount_count: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`status_count` of type `Int!`
+  """
+  status_count: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`title_count` of type `Int!`
+  """
+  title_count: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`version_count` of type `Int!`
+  """
+  version_count: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`rowCount_sum` of type `Int`
+  """
+  rowCount_sum: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`version_sum` of type `Int`
+  """
+  version_sum: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`rowCount_avg` of type `Float`
+  """
+  rowCount_avg: Float_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`version_avg` of type `Float`
+  """
+  version_avg: Float_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`approvedAt_min` of type `Timestamp`
+  """
+  approvedAt_min: Timestamp_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`details_min` of type `Any`
+  """
+  details_min: Any_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`enteredAt_min` of type `Timestamp`
+  """
+  enteredAt_min: Timestamp_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`rowCount_min` of type `Int`
+  """
+  rowCount_min: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`version_min` of type `Int`
+  """
+  version_min: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`approvedAt_max` of type `Timestamp`
+  """
+  approvedAt_max: Timestamp_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`details_max` of type `Any`
+  """
+  details_max: Any_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`enteredAt_max` of type `Timestamp`
+  """
+  enteredAt_max: Timestamp_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`rowCount_max` of type `Int`
+  """
+  rowCount_max: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatch`.`version_max` of type `Int`
+  """
+  version_max: Int_Filter
+}
+"""
+✨ Generated key input type for table 'HistoryBatch'. It represents the primary key fields used to uniquely identify a row in the table.
+"""
+input HistoryBatch_Key {
+  """
+  ✨ Generated from Field `HistoryBatch`.`id` of type `UUID!`
+  """
+  id: UUID
+  """
+  ✨ `_expr` server value variant of `id` (✨ Generated from Field `HistoryBatch`.`id` of type `UUID!`)
+  """
+  id_expr: UUID_Expr @fdc_forbiddenInVariables
+}
+"""
+✨ Generated list filter input type for table 'HistoryBatch'. This input applies filtering logic based on the count or existence of related objects that matches certain criteria.
+"""
+input HistoryBatch_ListFilter {
+  """
+  The desired number of objects that match the condition (defaults to at least one).
+  """
+  count: Int_Filter = {gt:0}
+  """
+  Condition of the related objects to filter for.
+  """
+  exist: HistoryBatch_Filter
+}
+"""
+✨ Generated order input type for table 'HistoryBatch'. This input defines the sorting order of rows in query results based on one or more fields.
+"""
+input HistoryBatch_Order {
+  """
+  ✨ Generated from Field `HistoryBatch`.`id` of type `UUID!`
+  """
+  id: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`approvedById` of type `UUID`
+  """
+  approvedById: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`enteredById` of type `UUID!`
+  """
+  enteredById: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`approvedBy` of type `UserAccount`
+  """
+  approvedBy: UserAccount_Order
+  """
+  ✨ Generated from Field `HistoryBatch`.`enteredBy` of type `UserAccount!`
+  """
+  enteredBy: UserAccount_Order
+  """
+  ✨ Generated from Field `HistoryBatch`.`approvedAt` of type `Timestamp`
+  """
+  approvedAt: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`decisionReason` of type `String`
+  """
+  decisionReason: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`details` of type `Any`
+  """
+  details: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`enteredAt` of type `Timestamp!`
+  """
+  enteredAt: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`rowCount` of type `Int!`
+  """
+  rowCount: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`status` of type `String!`
+  """
+  status: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`title` of type `String!`
+  """
+  title: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`version` of type `Int!`
+  """
+  version: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`_count` of type `Int!`
+  """
+  _count: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`approvedAt_count` of type `Int!`
+  """
+  approvedAt_count: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`approvedById_count` of type `Int!`
+  """
+  approvedById_count: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`decisionReason_count` of type `Int!`
+  """
+  decisionReason_count: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`details_count` of type `Int!`
+  """
+  details_count: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`enteredAt_count` of type `Int!`
+  """
+  enteredAt_count: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`enteredById_count` of type `Int!`
+  """
+  enteredById_count: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`id_count` of type `Int!`
+  """
+  id_count: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`rowCount_count` of type `Int!`
+  """
+  rowCount_count: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`status_count` of type `Int!`
+  """
+  status_count: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`title_count` of type `Int!`
+  """
+  title_count: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`version_count` of type `Int!`
+  """
+  version_count: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`rowCount_sum` of type `Int`
+  """
+  rowCount_sum: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`version_sum` of type `Int`
+  """
+  version_sum: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`rowCount_avg` of type `Float`
+  """
+  rowCount_avg: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`version_avg` of type `Float`
+  """
+  version_avg: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`approvedAt_min` of type `Timestamp`
+  """
+  approvedAt_min: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`details_min` of type `Any`
+  """
+  details_min: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`enteredAt_min` of type `Timestamp`
+  """
+  enteredAt_min: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`rowCount_min` of type `Int`
+  """
+  rowCount_min: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`version_min` of type `Int`
+  """
+  version_min: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`approvedAt_max` of type `Timestamp`
+  """
+  approvedAt_max: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`details_max` of type `Any`
+  """
+  details_max: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`enteredAt_max` of type `Timestamp`
+  """
+  enteredAt_max: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`rowCount_max` of type `Int`
+  """
+  rowCount_max: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatch`.`version_max` of type `Int`
+  """
+  version_max: OrderDirection
+}
+"""
+✨ Generated data input type for table 'HistoryBatchRow'. It includes all necessary fields for creating or upserting rows into table.
+"""
+input HistoryBatchRow_Data {
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`id` of type `UUID!`
+  """
+  id: UUID
+  """
+  ✨ `_expr` server value variant of `id` (✨ Generated from Field `HistoryBatchRow`.`id` of type `UUID!`)
+  """
+  id_expr: UUID_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`batchId` of type `UUID!`
+  """
+  batchId: UUID
+  """
+  ✨ `_expr` server value variant of `batchId` (✨ Generated from Field `HistoryBatchRow`.`batchId` of type `UUID!`)
+  """
+  batchId_expr: UUID_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`batch` of type `HistoryBatch!`
+  """
+  batch: HistoryBatch_Key @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`createdAt` of type `Timestamp!`
+  """
+  createdAt: Timestamp
+  """
+  ✨ `_expr` server value variant of `createdAt` (✨ Generated from Field `HistoryBatchRow`.`createdAt` of type `Timestamp!`)
+  """
+  createdAt_expr: Timestamp_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_time` server value variant of `createdAt` (✨ Generated from Field `HistoryBatchRow`.`createdAt` of type `Timestamp!`)
+  """
+  createdAt_time: Timestamp_Relative @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `createdAt` (✨ Generated from Field `HistoryBatchRow`.`createdAt` of type `Timestamp!`)
+  """
+  createdAt_update: [Timestamp_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`customerName` of type `String!`
+  """
+  customerName: String
+  """
+  ✨ `_expr` server value variant of `customerName` (✨ Generated from Field `HistoryBatchRow`.`customerName` of type `String!`)
+  """
+  customerName_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`date` of type `Date!`
+  """
+  date: Date
+  """
+  ✨ `_date` server value variant of `date` (✨ Generated from Field `HistoryBatchRow`.`date` of type `Date!`)
+  """
+  date_date: Date_Relative @fdc_forbiddenInVariables
+  """
+  ✨ `_expr` server value variant of `date` (✨ Generated from Field `HistoryBatchRow`.`date` of type `Date!`)
+  """
+  date_expr: Date_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `date` (✨ Generated from Field `HistoryBatchRow`.`date` of type `Date!`)
+  """
+  date_update: [Date_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`kind` of type `String!`
+  """
+  kind: String
+  """
+  ✨ `_expr` server value variant of `kind` (✨ Generated from Field `HistoryBatchRow`.`kind` of type `String!`)
+  """
+  kind_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`officialNumber` of type `String!`
+  """
+  officialNumber: String
+  """
+  ✨ `_expr` server value variant of `officialNumber` (✨ Generated from Field `HistoryBatchRow`.`officialNumber` of type `String!`)
+  """
+  officialNumber_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`payload` of type `Any`
+  """
+  payload: Any
+  """
+  ✨ `_expr` server value variant of `payload` (✨ Generated from Field `HistoryBatchRow`.`payload` of type `Any`)
+  """
+  payload_expr: Any_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`priceCentavos` of type `Int64!`
+  """
+  priceCentavos: Int64
+  """
+  ✨ `_expr` server value variant of `priceCentavos` (✨ Generated from Field `HistoryBatchRow`.`priceCentavos` of type `Int64!`)
+  """
+  priceCentavos_expr: Int64_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `priceCentavos` (✨ Generated from Field `HistoryBatchRow`.`priceCentavos` of type `Int64!`)
+  """
+  priceCentavos_update: [Int64_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`savedRecordId` of type `String`
+  """
+  savedRecordId: String
+  """
+  ✨ `_expr` server value variant of `savedRecordId` (✨ Generated from Field `HistoryBatchRow`.`savedRecordId` of type `String`)
+  """
+  savedRecordId_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`totalPaidCentavos` of type `Int64!`
+  """
+  totalPaidCentavos: Int64
+  """
+  ✨ `_expr` server value variant of `totalPaidCentavos` (✨ Generated from Field `HistoryBatchRow`.`totalPaidCentavos` of type `Int64!`)
+  """
+  totalPaidCentavos_expr: Int64_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `totalPaidCentavos` (✨ Generated from Field `HistoryBatchRow`.`totalPaidCentavos` of type `Int64!`)
+  """
+  totalPaidCentavos_update: [Int64_Update!] @fdc_forbiddenInVariables
+}
+"""
+✨ Generated filter input type for table 'HistoryBatchRow'. This input allows filtering objects using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
+"""
+input HistoryBatchRow_Filter {
+  """
+  Apply multiple filter conditions using `AND` logic.
+  """
+  _and: [HistoryBatchRow_Filter!]
+  """
+  Negate the result of the provided filter condition.
+  """
+  _not: HistoryBatchRow_Filter
+  """
+  Apply multiple filter conditions using `OR` logic.
+  """
+  _or: [HistoryBatchRow_Filter!]
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`id` of type `UUID!`
+  """
+  id: UUID_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`batchId` of type `UUID!`
+  """
+  batchId: UUID_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`batch` of type `HistoryBatch!`
+  """
+  batch: HistoryBatch_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`createdAt` of type `Timestamp!`
+  """
+  createdAt: Timestamp_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`customerName` of type `String!`
+  """
+  customerName: String_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`date` of type `Date!`
+  """
+  date: Date_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`kind` of type `String!`
+  """
+  kind: String_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`officialNumber` of type `String!`
+  """
+  officialNumber: String_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`payload` of type `Any`
+  """
+  payload: Any_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`priceCentavos` of type `Int64!`
+  """
+  priceCentavos: Int64_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`savedRecordId` of type `String`
+  """
+  savedRecordId: String_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`totalPaidCentavos` of type `Int64!`
+  """
+  totalPaidCentavos: Int64_Filter
+}
+"""
+✨ Generated first-row input type for table 'HistoryBatchRow'. This input selects the first row matching the filter criteria, ordered according to the specified conditions.
+"""
+input HistoryBatchRow_FirstRow {
+  """
+  Order the result by the specified fields.
+  """
+  orderBy: [HistoryBatchRow_Order!]
+  """
+  Filters rows based on the specified conditions.
+  """
+  where: HistoryBatchRow_Filter
+}
+"""
+✨ Generated having input type for table 'HistoryBatchRow'. This input allows you to filter groups during aggregate queries using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
+"""
+input HistoryBatchRow_Having {
+  """
+  Apply multiple Having conditions using `AND` logic.
+  """
+  _and: [HistoryBatchRow_Having!]
+  """
+  Whether to apply DISTINCT to the aggregate function.
+  """
+  _distinct: Boolean
+  """
+  Negate the result of the provided Having condition.
+  """
+  _not: HistoryBatchRow_Having
+  """
+  Apply multiple Having conditions using `OR` logic.
+  """
+  _or: [HistoryBatchRow_Having!]
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`_count` of type `Int!`
+  """
+  _count: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`batchId_count` of type `Int!`
+  """
+  batchId_count: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`createdAt_count` of type `Int!`
+  """
+  createdAt_count: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`customerName_count` of type `Int!`
+  """
+  customerName_count: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`date_count` of type `Int!`
+  """
+  date_count: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`id_count` of type `Int!`
+  """
+  id_count: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`kind_count` of type `Int!`
+  """
+  kind_count: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`officialNumber_count` of type `Int!`
+  """
+  officialNumber_count: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`payload_count` of type `Int!`
+  """
+  payload_count: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`priceCentavos_count` of type `Int!`
+  """
+  priceCentavos_count: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`savedRecordId_count` of type `Int!`
+  """
+  savedRecordId_count: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`totalPaidCentavos_count` of type `Int!`
+  """
+  totalPaidCentavos_count: Int_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`priceCentavos_sum` of type `Int64`
+  """
+  priceCentavos_sum: Int64_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`totalPaidCentavos_sum` of type `Int64`
+  """
+  totalPaidCentavos_sum: Int64_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`priceCentavos_avg` of type `Float`
+  """
+  priceCentavos_avg: Float_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`totalPaidCentavos_avg` of type `Float`
+  """
+  totalPaidCentavos_avg: Float_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`createdAt_min` of type `Timestamp`
+  """
+  createdAt_min: Timestamp_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`date_min` of type `Date`
+  """
+  date_min: Date_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`payload_min` of type `Any`
+  """
+  payload_min: Any_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`priceCentavos_min` of type `Int64`
+  """
+  priceCentavos_min: Int64_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`totalPaidCentavos_min` of type `Int64`
+  """
+  totalPaidCentavos_min: Int64_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`createdAt_max` of type `Timestamp`
+  """
+  createdAt_max: Timestamp_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`date_max` of type `Date`
+  """
+  date_max: Date_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`payload_max` of type `Any`
+  """
+  payload_max: Any_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`priceCentavos_max` of type `Int64`
+  """
+  priceCentavos_max: Int64_Filter
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`totalPaidCentavos_max` of type `Int64`
+  """
+  totalPaidCentavos_max: Int64_Filter
+}
+"""
+✨ Generated key input type for table 'HistoryBatchRow'. It represents the primary key fields used to uniquely identify a row in the table.
+"""
+input HistoryBatchRow_Key {
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`id` of type `UUID!`
+  """
+  id: UUID
+  """
+  ✨ `_expr` server value variant of `id` (✨ Generated from Field `HistoryBatchRow`.`id` of type `UUID!`)
+  """
+  id_expr: UUID_Expr @fdc_forbiddenInVariables
+}
+"""
+✨ Generated list filter input type for table 'HistoryBatchRow'. This input applies filtering logic based on the count or existence of related objects that matches certain criteria.
+"""
+input HistoryBatchRow_ListFilter {
+  """
+  The desired number of objects that match the condition (defaults to at least one).
+  """
+  count: Int_Filter = {gt:0}
+  """
+  Condition of the related objects to filter for.
+  """
+  exist: HistoryBatchRow_Filter
+}
+"""
+✨ Generated order input type for table 'HistoryBatchRow'. This input defines the sorting order of rows in query results based on one or more fields.
+"""
+input HistoryBatchRow_Order {
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`id` of type `UUID!`
+  """
+  id: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`batchId` of type `UUID!`
+  """
+  batchId: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`batch` of type `HistoryBatch!`
+  """
+  batch: HistoryBatch_Order
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`createdAt` of type `Timestamp!`
+  """
+  createdAt: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`customerName` of type `String!`
+  """
+  customerName: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`date` of type `Date!`
+  """
+  date: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`kind` of type `String!`
+  """
+  kind: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`officialNumber` of type `String!`
+  """
+  officialNumber: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`payload` of type `Any`
+  """
+  payload: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`priceCentavos` of type `Int64!`
+  """
+  priceCentavos: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`savedRecordId` of type `String`
+  """
+  savedRecordId: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`totalPaidCentavos` of type `Int64!`
+  """
+  totalPaidCentavos: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`_count` of type `Int!`
+  """
+  _count: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`batchId_count` of type `Int!`
+  """
+  batchId_count: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`createdAt_count` of type `Int!`
+  """
+  createdAt_count: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`customerName_count` of type `Int!`
+  """
+  customerName_count: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`date_count` of type `Int!`
+  """
+  date_count: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`id_count` of type `Int!`
+  """
+  id_count: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`kind_count` of type `Int!`
+  """
+  kind_count: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`officialNumber_count` of type `Int!`
+  """
+  officialNumber_count: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`payload_count` of type `Int!`
+  """
+  payload_count: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`priceCentavos_count` of type `Int!`
+  """
+  priceCentavos_count: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`savedRecordId_count` of type `Int!`
+  """
+  savedRecordId_count: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`totalPaidCentavos_count` of type `Int!`
+  """
+  totalPaidCentavos_count: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`priceCentavos_sum` of type `Int64`
+  """
+  priceCentavos_sum: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`totalPaidCentavos_sum` of type `Int64`
+  """
+  totalPaidCentavos_sum: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`priceCentavos_avg` of type `Float`
+  """
+  priceCentavos_avg: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`totalPaidCentavos_avg` of type `Float`
+  """
+  totalPaidCentavos_avg: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`createdAt_min` of type `Timestamp`
+  """
+  createdAt_min: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`date_min` of type `Date`
+  """
+  date_min: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`payload_min` of type `Any`
+  """
+  payload_min: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`priceCentavos_min` of type `Int64`
+  """
+  priceCentavos_min: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`totalPaidCentavos_min` of type `Int64`
+  """
+  totalPaidCentavos_min: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`createdAt_max` of type `Timestamp`
+  """
+  createdAt_max: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`date_max` of type `Date`
+  """
+  date_max: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`payload_max` of type `Any`
+  """
+  payload_max: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`priceCentavos_max` of type `Int64`
+  """
+  priceCentavos_max: OrderDirection
+  """
+  ✨ Generated from Field `HistoryBatchRow`.`totalPaidCentavos_max` of type `Int64`
+  """
+  totalPaidCentavos_max: OrderDirection
+}
+"""
 ✨ Generated data input type for table 'IdempotencyRecord'. It includes all necessary fields for creating or upserting rows into table.
 """
 input IdempotencyRecord_Data {
@@ -9631,373 +9819,6 @@ input IgpBuyerMembership_Order {
   ✨ Generated from Field `IgpBuyerMembership`.`grantSignedDate_max` of type `Date`
   """
   grantSignedDate_max: OrderDirection
-}
-"""
-✨ Generated data input type for table 'IgpHistoryBatch'. It includes all necessary fields for creating or upserting rows into table.
-"""
-input IgpHistoryBatch_Data {
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`id` of type `UUID!`
-  """
-  id: UUID
-  """
-  ✨ `_expr` server value variant of `id` (✨ Generated from Field `IgpHistoryBatch`.`id` of type `UUID!`)
-  """
-  id_expr: UUID_Expr @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`createdById` of type `UUID`
-  """
-  createdById: UUID
-  """
-  ✨ `_expr` server value variant of `createdById` (✨ Generated from Field `IgpHistoryBatch`.`createdById` of type `UUID`)
-  """
-  createdById_expr: UUID_Expr @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`createdBy` of type `UserAccount`
-  """
-  createdBy: UserAccount_Key @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`createdAt` of type `Timestamp!`
-  """
-  createdAt: Timestamp
-  """
-  ✨ `_expr` server value variant of `createdAt` (✨ Generated from Field `IgpHistoryBatch`.`createdAt` of type `Timestamp!`)
-  """
-  createdAt_expr: Timestamp_Expr @fdc_forbiddenInVariables
-  """
-  ✨ `_time` server value variant of `createdAt` (✨ Generated from Field `IgpHistoryBatch`.`createdAt` of type `Timestamp!`)
-  """
-  createdAt_time: Timestamp_Relative @fdc_forbiddenInVariables
-  """
-  ✨ `_update` server value variant of `createdAt` (✨ Generated from Field `IgpHistoryBatch`.`createdAt` of type `Timestamp!`)
-  """
-  createdAt_update: [Timestamp_Update!] @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`fileName` of type `String!`
-  """
-  fileName: String
-  """
-  ✨ `_expr` server value variant of `fileName` (✨ Generated from Field `IgpHistoryBatch`.`fileName` of type `String!`)
-  """
-  fileName_expr: String_Expr @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`rows` of type `Any`
-  """
-  rows: Any
-  """
-  ✨ `_expr` server value variant of `rows` (✨ Generated from Field `IgpHistoryBatch`.`rows` of type `Any`)
-  """
-  rows_expr: Any_Expr @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`skipped` of type `Any`
-  """
-  skipped: Any
-  """
-  ✨ `_expr` server value variant of `skipped` (✨ Generated from Field `IgpHistoryBatch`.`skipped` of type `Any`)
-  """
-  skipped_expr: Any_Expr @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`totalRows` of type `Int!`
-  """
-  totalRows: Int
-  """
-  ✨ `_expr` server value variant of `totalRows` (✨ Generated from Field `IgpHistoryBatch`.`totalRows` of type `Int!`)
-  """
-  totalRows_expr: Int_Expr @fdc_forbiddenInVariables
-  """
-  ✨ `_update` server value variant of `totalRows` (✨ Generated from Field `IgpHistoryBatch`.`totalRows` of type `Int!`)
-  """
-  totalRows_update: [Int_Update!] @fdc_forbiddenInVariables
-}
-"""
-✨ Generated filter input type for table 'IgpHistoryBatch'. This input allows filtering objects using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
-"""
-input IgpHistoryBatch_Filter {
-  """
-  Apply multiple filter conditions using `AND` logic.
-  """
-  _and: [IgpHistoryBatch_Filter!]
-  """
-  Negate the result of the provided filter condition.
-  """
-  _not: IgpHistoryBatch_Filter
-  """
-  Apply multiple filter conditions using `OR` logic.
-  """
-  _or: [IgpHistoryBatch_Filter!]
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`id` of type `UUID!`
-  """
-  id: UUID_Filter
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`createdById` of type `UUID`
-  """
-  createdById: UUID_Filter
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`createdBy` of type `UserAccount`
-  """
-  createdBy: UserAccount_Filter
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`createdAt` of type `Timestamp!`
-  """
-  createdAt: Timestamp_Filter
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`fileName` of type `String!`
-  """
-  fileName: String_Filter
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`rows` of type `Any`
-  """
-  rows: Any_Filter
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`skipped` of type `Any`
-  """
-  skipped: Any_Filter
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`totalRows` of type `Int!`
-  """
-  totalRows: Int_Filter
-}
-"""
-✨ Generated first-row input type for table 'IgpHistoryBatch'. This input selects the first row matching the filter criteria, ordered according to the specified conditions.
-"""
-input IgpHistoryBatch_FirstRow {
-  """
-  Order the result by the specified fields.
-  """
-  orderBy: [IgpHistoryBatch_Order!]
-  """
-  Filters rows based on the specified conditions.
-  """
-  where: IgpHistoryBatch_Filter
-}
-"""
-✨ Generated having input type for table 'IgpHistoryBatch'. This input allows you to filter groups during aggregate queries using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
-"""
-input IgpHistoryBatch_Having {
-  """
-  Apply multiple Having conditions using `AND` logic.
-  """
-  _and: [IgpHistoryBatch_Having!]
-  """
-  Whether to apply DISTINCT to the aggregate function.
-  """
-  _distinct: Boolean
-  """
-  Negate the result of the provided Having condition.
-  """
-  _not: IgpHistoryBatch_Having
-  """
-  Apply multiple Having conditions using `OR` logic.
-  """
-  _or: [IgpHistoryBatch_Having!]
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`_count` of type `Int!`
-  """
-  _count: Int_Filter
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`createdAt_count` of type `Int!`
-  """
-  createdAt_count: Int_Filter
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`createdById_count` of type `Int!`
-  """
-  createdById_count: Int_Filter
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`fileName_count` of type `Int!`
-  """
-  fileName_count: Int_Filter
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`id_count` of type `Int!`
-  """
-  id_count: Int_Filter
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`rows_count` of type `Int!`
-  """
-  rows_count: Int_Filter
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`skipped_count` of type `Int!`
-  """
-  skipped_count: Int_Filter
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`totalRows_count` of type `Int!`
-  """
-  totalRows_count: Int_Filter
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`totalRows_sum` of type `Int`
-  """
-  totalRows_sum: Int_Filter
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`totalRows_avg` of type `Float`
-  """
-  totalRows_avg: Float_Filter
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`createdAt_min` of type `Timestamp`
-  """
-  createdAt_min: Timestamp_Filter
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`rows_min` of type `Any`
-  """
-  rows_min: Any_Filter
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`skipped_min` of type `Any`
-  """
-  skipped_min: Any_Filter
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`totalRows_min` of type `Int`
-  """
-  totalRows_min: Int_Filter
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`createdAt_max` of type `Timestamp`
-  """
-  createdAt_max: Timestamp_Filter
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`rows_max` of type `Any`
-  """
-  rows_max: Any_Filter
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`skipped_max` of type `Any`
-  """
-  skipped_max: Any_Filter
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`totalRows_max` of type `Int`
-  """
-  totalRows_max: Int_Filter
-}
-"""
-✨ Generated key input type for table 'IgpHistoryBatch'. It represents the primary key fields used to uniquely identify a row in the table.
-"""
-input IgpHistoryBatch_Key {
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`id` of type `UUID!`
-  """
-  id: UUID
-  """
-  ✨ `_expr` server value variant of `id` (✨ Generated from Field `IgpHistoryBatch`.`id` of type `UUID!`)
-  """
-  id_expr: UUID_Expr @fdc_forbiddenInVariables
-}
-"""
-✨ Generated list filter input type for table 'IgpHistoryBatch'. This input applies filtering logic based on the count or existence of related objects that matches certain criteria.
-"""
-input IgpHistoryBatch_ListFilter {
-  """
-  The desired number of objects that match the condition (defaults to at least one).
-  """
-  count: Int_Filter = {gt:0}
-  """
-  Condition of the related objects to filter for.
-  """
-  exist: IgpHistoryBatch_Filter
-}
-"""
-✨ Generated order input type for table 'IgpHistoryBatch'. This input defines the sorting order of rows in query results based on one or more fields.
-"""
-input IgpHistoryBatch_Order {
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`id` of type `UUID!`
-  """
-  id: OrderDirection
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`createdById` of type `UUID`
-  """
-  createdById: OrderDirection
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`createdBy` of type `UserAccount`
-  """
-  createdBy: UserAccount_Order
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`createdAt` of type `Timestamp!`
-  """
-  createdAt: OrderDirection
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`fileName` of type `String!`
-  """
-  fileName: OrderDirection
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`rows` of type `Any`
-  """
-  rows: OrderDirection
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`skipped` of type `Any`
-  """
-  skipped: OrderDirection
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`totalRows` of type `Int!`
-  """
-  totalRows: OrderDirection
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`_count` of type `Int!`
-  """
-  _count: OrderDirection
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`createdAt_count` of type `Int!`
-  """
-  createdAt_count: OrderDirection
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`createdById_count` of type `Int!`
-  """
-  createdById_count: OrderDirection
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`fileName_count` of type `Int!`
-  """
-  fileName_count: OrderDirection
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`id_count` of type `Int!`
-  """
-  id_count: OrderDirection
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`rows_count` of type `Int!`
-  """
-  rows_count: OrderDirection
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`skipped_count` of type `Int!`
-  """
-  skipped_count: OrderDirection
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`totalRows_count` of type `Int!`
-  """
-  totalRows_count: OrderDirection
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`totalRows_sum` of type `Int`
-  """
-  totalRows_sum: OrderDirection
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`totalRows_avg` of type `Float`
-  """
-  totalRows_avg: OrderDirection
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`createdAt_min` of type `Timestamp`
-  """
-  createdAt_min: OrderDirection
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`rows_min` of type `Any`
-  """
-  rows_min: OrderDirection
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`skipped_min` of type `Any`
-  """
-  skipped_min: OrderDirection
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`totalRows_min` of type `Int`
-  """
-  totalRows_min: OrderDirection
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`createdAt_max` of type `Timestamp`
-  """
-  createdAt_max: OrderDirection
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`rows_max` of type `Any`
-  """
-  rows_max: OrderDirection
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`skipped_max` of type `Any`
-  """
-  skipped_max: OrderDirection
-  """
-  ✨ Generated from Field `IgpHistoryBatch`.`totalRows_max` of type `Int`
-  """
-  totalRows_max: OrderDirection
 }
 """
 ✨ Generated data input type for table 'IgpProject'. It includes all necessary fields for creating or upserting rows into table.
@@ -19405,545 +19226,6 @@ input PurgeSettings_Order {
   updatedAt_max: OrderDirection
 }
 """
-✨ Generated data input type for table 'ReceiptImportBatch'. It includes all necessary fields for creating or upserting rows into table.
-"""
-input ReceiptImportBatch_Data {
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`id` of type `UUID!`
-  """
-  id: UUID
-  """
-  ✨ `_expr` server value variant of `id` (✨ Generated from Field `ReceiptImportBatch`.`id` of type `UUID!`)
-  """
-  id_expr: UUID_Expr @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`createdById` of type `UUID`
-  """
-  createdById: UUID
-  """
-  ✨ `_expr` server value variant of `createdById` (✨ Generated from Field `ReceiptImportBatch`.`createdById` of type `UUID`)
-  """
-  createdById_expr: UUID_Expr @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`decidedById` of type `UUID`
-  """
-  decidedById: UUID
-  """
-  ✨ `_expr` server value variant of `decidedById` (✨ Generated from Field `ReceiptImportBatch`.`decidedById` of type `UUID`)
-  """
-  decidedById_expr: UUID_Expr @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`createdBy` of type `UserAccount`
-  """
-  createdBy: UserAccount_Key @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`decidedBy` of type `UserAccount`
-  """
-  decidedBy: UserAccount_Key @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`createdAt` of type `Timestamp!`
-  """
-  createdAt: Timestamp
-  """
-  ✨ `_expr` server value variant of `createdAt` (✨ Generated from Field `ReceiptImportBatch`.`createdAt` of type `Timestamp!`)
-  """
-  createdAt_expr: Timestamp_Expr @fdc_forbiddenInVariables
-  """
-  ✨ `_time` server value variant of `createdAt` (✨ Generated from Field `ReceiptImportBatch`.`createdAt` of type `Timestamp!`)
-  """
-  createdAt_time: Timestamp_Relative @fdc_forbiddenInVariables
-  """
-  ✨ `_update` server value variant of `createdAt` (✨ Generated from Field `ReceiptImportBatch`.`createdAt` of type `Timestamp!`)
-  """
-  createdAt_update: [Timestamp_Update!] @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`decidedAt` of type `Timestamp`
-  """
-  decidedAt: Timestamp
-  """
-  ✨ `_expr` server value variant of `decidedAt` (✨ Generated from Field `ReceiptImportBatch`.`decidedAt` of type `Timestamp`)
-  """
-  decidedAt_expr: Timestamp_Expr @fdc_forbiddenInVariables
-  """
-  ✨ `_time` server value variant of `decidedAt` (✨ Generated from Field `ReceiptImportBatch`.`decidedAt` of type `Timestamp`)
-  """
-  decidedAt_time: Timestamp_Relative @fdc_forbiddenInVariables
-  """
-  ✨ `_update` server value variant of `decidedAt` (✨ Generated from Field `ReceiptImportBatch`.`decidedAt` of type `Timestamp`)
-  """
-  decidedAt_update: [Timestamp_Update!] @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`decisionReason` of type `String`
-  """
-  decisionReason: String
-  """
-  ✨ `_expr` server value variant of `decisionReason` (✨ Generated from Field `ReceiptImportBatch`.`decisionReason` of type `String`)
-  """
-  decisionReason_expr: String_Expr @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`details` of type `Any`
-  """
-  details: Any
-  """
-  ✨ `_expr` server value variant of `details` (✨ Generated from Field `ReceiptImportBatch`.`details` of type `Any`)
-  """
-  details_expr: Any_Expr @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`fileName` of type `String!`
-  """
-  fileName: String
-  """
-  ✨ `_expr` server value variant of `fileName` (✨ Generated from Field `ReceiptImportBatch`.`fileName` of type `String!`)
-  """
-  fileName_expr: String_Expr @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`receipts` of type `Any`
-  """
-  receipts: Any
-  """
-  ✨ `_expr` server value variant of `receipts` (✨ Generated from Field `ReceiptImportBatch`.`receipts` of type `Any`)
-  """
-  receipts_expr: Any_Expr @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`skipped` of type `Any`
-  """
-  skipped: Any
-  """
-  ✨ `_expr` server value variant of `skipped` (✨ Generated from Field `ReceiptImportBatch`.`skipped` of type `Any`)
-  """
-  skipped_expr: Any_Expr @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`status` of type `String!`
-  """
-  status: String
-  """
-  ✨ `_expr` server value variant of `status` (✨ Generated from Field `ReceiptImportBatch`.`status` of type `String!`)
-  """
-  status_expr: String_Expr @fdc_forbiddenInVariables
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`totalRows` of type `Int!`
-  """
-  totalRows: Int
-  """
-  ✨ `_expr` server value variant of `totalRows` (✨ Generated from Field `ReceiptImportBatch`.`totalRows` of type `Int!`)
-  """
-  totalRows_expr: Int_Expr @fdc_forbiddenInVariables
-  """
-  ✨ `_update` server value variant of `totalRows` (✨ Generated from Field `ReceiptImportBatch`.`totalRows` of type `Int!`)
-  """
-  totalRows_update: [Int_Update!] @fdc_forbiddenInVariables
-}
-"""
-✨ Generated filter input type for table 'ReceiptImportBatch'. This input allows filtering objects using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
-"""
-input ReceiptImportBatch_Filter {
-  """
-  Apply multiple filter conditions using `AND` logic.
-  """
-  _and: [ReceiptImportBatch_Filter!]
-  """
-  Negate the result of the provided filter condition.
-  """
-  _not: ReceiptImportBatch_Filter
-  """
-  Apply multiple filter conditions using `OR` logic.
-  """
-  _or: [ReceiptImportBatch_Filter!]
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`id` of type `UUID!`
-  """
-  id: UUID_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`createdById` of type `UUID`
-  """
-  createdById: UUID_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`decidedById` of type `UUID`
-  """
-  decidedById: UUID_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`createdBy` of type `UserAccount`
-  """
-  createdBy: UserAccount_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`decidedBy` of type `UserAccount`
-  """
-  decidedBy: UserAccount_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`createdAt` of type `Timestamp!`
-  """
-  createdAt: Timestamp_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`decidedAt` of type `Timestamp`
-  """
-  decidedAt: Timestamp_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`decisionReason` of type `String`
-  """
-  decisionReason: String_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`details` of type `Any`
-  """
-  details: Any_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`fileName` of type `String!`
-  """
-  fileName: String_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`receipts` of type `Any`
-  """
-  receipts: Any_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`skipped` of type `Any`
-  """
-  skipped: Any_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`status` of type `String!`
-  """
-  status: String_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`totalRows` of type `Int!`
-  """
-  totalRows: Int_Filter
-}
-"""
-✨ Generated first-row input type for table 'ReceiptImportBatch'. This input selects the first row matching the filter criteria, ordered according to the specified conditions.
-"""
-input ReceiptImportBatch_FirstRow {
-  """
-  Order the result by the specified fields.
-  """
-  orderBy: [ReceiptImportBatch_Order!]
-  """
-  Filters rows based on the specified conditions.
-  """
-  where: ReceiptImportBatch_Filter
-}
-"""
-✨ Generated having input type for table 'ReceiptImportBatch'. This input allows you to filter groups during aggregate queries using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
-"""
-input ReceiptImportBatch_Having {
-  """
-  Apply multiple Having conditions using `AND` logic.
-  """
-  _and: [ReceiptImportBatch_Having!]
-  """
-  Whether to apply DISTINCT to the aggregate function.
-  """
-  _distinct: Boolean
-  """
-  Negate the result of the provided Having condition.
-  """
-  _not: ReceiptImportBatch_Having
-  """
-  Apply multiple Having conditions using `OR` logic.
-  """
-  _or: [ReceiptImportBatch_Having!]
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`_count` of type `Int!`
-  """
-  _count: Int_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`createdAt_count` of type `Int!`
-  """
-  createdAt_count: Int_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`createdById_count` of type `Int!`
-  """
-  createdById_count: Int_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`decidedAt_count` of type `Int!`
-  """
-  decidedAt_count: Int_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`decidedById_count` of type `Int!`
-  """
-  decidedById_count: Int_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`decisionReason_count` of type `Int!`
-  """
-  decisionReason_count: Int_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`details_count` of type `Int!`
-  """
-  details_count: Int_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`fileName_count` of type `Int!`
-  """
-  fileName_count: Int_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`id_count` of type `Int!`
-  """
-  id_count: Int_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`receipts_count` of type `Int!`
-  """
-  receipts_count: Int_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`skipped_count` of type `Int!`
-  """
-  skipped_count: Int_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`status_count` of type `Int!`
-  """
-  status_count: Int_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`totalRows_count` of type `Int!`
-  """
-  totalRows_count: Int_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`totalRows_sum` of type `Int`
-  """
-  totalRows_sum: Int_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`totalRows_avg` of type `Float`
-  """
-  totalRows_avg: Float_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`createdAt_min` of type `Timestamp`
-  """
-  createdAt_min: Timestamp_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`decidedAt_min` of type `Timestamp`
-  """
-  decidedAt_min: Timestamp_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`details_min` of type `Any`
-  """
-  details_min: Any_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`receipts_min` of type `Any`
-  """
-  receipts_min: Any_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`skipped_min` of type `Any`
-  """
-  skipped_min: Any_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`totalRows_min` of type `Int`
-  """
-  totalRows_min: Int_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`createdAt_max` of type `Timestamp`
-  """
-  createdAt_max: Timestamp_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`decidedAt_max` of type `Timestamp`
-  """
-  decidedAt_max: Timestamp_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`details_max` of type `Any`
-  """
-  details_max: Any_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`receipts_max` of type `Any`
-  """
-  receipts_max: Any_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`skipped_max` of type `Any`
-  """
-  skipped_max: Any_Filter
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`totalRows_max` of type `Int`
-  """
-  totalRows_max: Int_Filter
-}
-"""
-✨ Generated key input type for table 'ReceiptImportBatch'. It represents the primary key fields used to uniquely identify a row in the table.
-"""
-input ReceiptImportBatch_Key {
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`id` of type `UUID!`
-  """
-  id: UUID
-  """
-  ✨ `_expr` server value variant of `id` (✨ Generated from Field `ReceiptImportBatch`.`id` of type `UUID!`)
-  """
-  id_expr: UUID_Expr @fdc_forbiddenInVariables
-}
-"""
-✨ Generated list filter input type for table 'ReceiptImportBatch'. This input applies filtering logic based on the count or existence of related objects that matches certain criteria.
-"""
-input ReceiptImportBatch_ListFilter {
-  """
-  The desired number of objects that match the condition (defaults to at least one).
-  """
-  count: Int_Filter = {gt:0}
-  """
-  Condition of the related objects to filter for.
-  """
-  exist: ReceiptImportBatch_Filter
-}
-"""
-✨ Generated order input type for table 'ReceiptImportBatch'. This input defines the sorting order of rows in query results based on one or more fields.
-"""
-input ReceiptImportBatch_Order {
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`id` of type `UUID!`
-  """
-  id: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`createdById` of type `UUID`
-  """
-  createdById: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`decidedById` of type `UUID`
-  """
-  decidedById: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`createdBy` of type `UserAccount`
-  """
-  createdBy: UserAccount_Order
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`decidedBy` of type `UserAccount`
-  """
-  decidedBy: UserAccount_Order
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`createdAt` of type `Timestamp!`
-  """
-  createdAt: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`decidedAt` of type `Timestamp`
-  """
-  decidedAt: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`decisionReason` of type `String`
-  """
-  decisionReason: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`details` of type `Any`
-  """
-  details: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`fileName` of type `String!`
-  """
-  fileName: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`receipts` of type `Any`
-  """
-  receipts: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`skipped` of type `Any`
-  """
-  skipped: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`status` of type `String!`
-  """
-  status: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`totalRows` of type `Int!`
-  """
-  totalRows: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`_count` of type `Int!`
-  """
-  _count: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`createdAt_count` of type `Int!`
-  """
-  createdAt_count: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`createdById_count` of type `Int!`
-  """
-  createdById_count: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`decidedAt_count` of type `Int!`
-  """
-  decidedAt_count: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`decidedById_count` of type `Int!`
-  """
-  decidedById_count: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`decisionReason_count` of type `Int!`
-  """
-  decisionReason_count: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`details_count` of type `Int!`
-  """
-  details_count: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`fileName_count` of type `Int!`
-  """
-  fileName_count: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`id_count` of type `Int!`
-  """
-  id_count: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`receipts_count` of type `Int!`
-  """
-  receipts_count: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`skipped_count` of type `Int!`
-  """
-  skipped_count: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`status_count` of type `Int!`
-  """
-  status_count: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`totalRows_count` of type `Int!`
-  """
-  totalRows_count: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`totalRows_sum` of type `Int`
-  """
-  totalRows_sum: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`totalRows_avg` of type `Float`
-  """
-  totalRows_avg: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`createdAt_min` of type `Timestamp`
-  """
-  createdAt_min: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`decidedAt_min` of type `Timestamp`
-  """
-  decidedAt_min: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`details_min` of type `Any`
-  """
-  details_min: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`receipts_min` of type `Any`
-  """
-  receipts_min: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`skipped_min` of type `Any`
-  """
-  skipped_min: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`totalRows_min` of type `Int`
-  """
-  totalRows_min: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`createdAt_max` of type `Timestamp`
-  """
-  createdAt_max: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`decidedAt_max` of type `Timestamp`
-  """
-  decidedAt_max: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`details_max` of type `Any`
-  """
-  details_max: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`receipts_max` of type `Any`
-  """
-  receipts_max: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`skipped_max` of type `Any`
-  """
-  skipped_max: OrderDirection
-  """
-  ✨ Generated from Field `ReceiptImportBatch`.`totalRows_max` of type `Int`
-  """
-  totalRows_max: OrderDirection
-}
-"""
 ✨ Generated data input type for table 'ReconciliationEntry'. It includes all necessary fields for creating or upserting rows into table.
 """
 input ReconciliationEntry_Data {
@@ -27101,17 +26383,17 @@ input UserAccount_Data {
   """
   commissionPayoutLists_on_preparedBy: [CommissionPayoutList_Data!]
   """
-  ✨ Generated from Field `UserAccount`.`customerImportJobs_on_actor` of type `[CustomerImportJob!]!`
+  ✨ Generated from Field `UserAccount`.`historyBatches_on_approvedBy` of type `[HistoryBatch!]!`
   """
-  customerImportJobs_on_actor: [CustomerImportJob_Data!]
+  historyBatches_on_approvedBy: [HistoryBatch_Data!]
+  """
+  ✨ Generated from Field `UserAccount`.`historyBatches_on_enteredBy` of type `[HistoryBatch!]!`
+  """
+  historyBatches_on_enteredBy: [HistoryBatch_Data!]
   """
   ✨ Generated from Field `UserAccount`.`idempotencyRecords_on_user` of type `[IdempotencyRecord!]!`
   """
   idempotencyRecords_on_user: [IdempotencyRecord_Data!]
-  """
-  ✨ Generated from Field `UserAccount`.`igpHistoryBatches_on_createdBy` of type `[IgpHistoryBatch!]!`
-  """
-  igpHistoryBatches_on_createdBy: [IgpHistoryBatch_Data!]
   """
   ✨ Generated from Field `UserAccount`.`igpSales_on_approvedBy` of type `[IgpSale!]!`
   """
@@ -27144,14 +26426,6 @@ input UserAccount_Data {
   ✨ Generated from Field `UserAccount`.`purgeSettingss_on_updatedBy` of type `[PurgeSettings!]!`
   """
   purgeSettingss_on_updatedBy: [PurgeSettings_Data!]
-  """
-  ✨ Generated from Field `UserAccount`.`receiptImportBatches_on_createdBy` of type `[ReceiptImportBatch!]!`
-  """
-  receiptImportBatches_on_createdBy: [ReceiptImportBatch_Data!]
-  """
-  ✨ Generated from Field `UserAccount`.`receiptImportBatches_on_decidedBy` of type `[ReceiptImportBatch!]!`
-  """
-  receiptImportBatches_on_decidedBy: [ReceiptImportBatch_Data!]
   """
   ✨ Generated from Field `UserAccount`.`reconciliationEntries_on_actor` of type `[ReconciliationEntry!]!`
   """
@@ -27314,17 +26588,17 @@ input UserAccount_Filter {
   """
   commissionPayoutLists_on_preparedBy: CommissionPayoutList_ListFilter
   """
-  ✨ Generated from Field `UserAccount`.`customerImportJobs_on_actor` of type `[CustomerImportJob!]!`
+  ✨ Generated from Field `UserAccount`.`historyBatches_on_approvedBy` of type `[HistoryBatch!]!`
   """
-  customerImportJobs_on_actor: CustomerImportJob_ListFilter
+  historyBatches_on_approvedBy: HistoryBatch_ListFilter
+  """
+  ✨ Generated from Field `UserAccount`.`historyBatches_on_enteredBy` of type `[HistoryBatch!]!`
+  """
+  historyBatches_on_enteredBy: HistoryBatch_ListFilter
   """
   ✨ Generated from Field `UserAccount`.`idempotencyRecords_on_user` of type `[IdempotencyRecord!]!`
   """
   idempotencyRecords_on_user: IdempotencyRecord_ListFilter
-  """
-  ✨ Generated from Field `UserAccount`.`igpHistoryBatches_on_createdBy` of type `[IgpHistoryBatch!]!`
-  """
-  igpHistoryBatches_on_createdBy: IgpHistoryBatch_ListFilter
   """
   ✨ Generated from Field `UserAccount`.`igpSales_on_approvedBy` of type `[IgpSale!]!`
   """
@@ -27357,14 +26631,6 @@ input UserAccount_Filter {
   ✨ Generated from Field `UserAccount`.`purgeSettingss_on_updatedBy` of type `[PurgeSettings!]!`
   """
   purgeSettingss_on_updatedBy: PurgeSettings_ListFilter
-  """
-  ✨ Generated from Field `UserAccount`.`receiptImportBatches_on_createdBy` of type `[ReceiptImportBatch!]!`
-  """
-  receiptImportBatches_on_createdBy: ReceiptImportBatch_ListFilter
-  """
-  ✨ Generated from Field `UserAccount`.`receiptImportBatches_on_decidedBy` of type `[ReceiptImportBatch!]!`
-  """
-  receiptImportBatches_on_decidedBy: ReceiptImportBatch_ListFilter
   """
   ✨ Generated from Field `UserAccount`.`reconciliationEntries_on_actor` of type `[ReconciliationEntry!]!`
   """

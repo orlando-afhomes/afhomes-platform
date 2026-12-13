@@ -20,6 +20,7 @@ import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table
 import { QueryState } from "@/shared/components/modern/query-state";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
 import { FormDialog } from "@/shared/components/modern/form-dialog";
+import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
 import { RowActionsMenu } from "@/shared/components/modern/row-menu";
 import { StatusBadge } from "@/shared/components/modern/status-badge";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm";
@@ -43,6 +44,8 @@ const STATUS_FILTER_ITEMS = [
 /** One row for every tab: a list entry or an outlet. */
 type ListRow = { id: string; name: string; detail: string; status: ListEntryStatus; inUse: boolean; sample: boolean; type?: OutletType };
 
+const listRecordType = (row: ListRow) => row.type === undefined ? "reference-entry" : "outlet";
+
 const typeLabel = (type: OutletType) => OUTLET_TYPES.find((item) => item.value === type)?.label ?? humanize(type);
 
 /**
@@ -64,6 +67,7 @@ export function ListsPage({
   onAddingChange?: (adding: boolean) => void;
 } = {}) {
   const canManage = useOperation("settings.lists.manage");
+  const isRowUnread = useUnreadRows(listRecordType);
   const entriesQuery = useReferenceEntries();
   const outletsQuery = useOutlets();
   const createEntry = useCreateReferenceEntry();
@@ -215,6 +219,7 @@ export function ListsPage({
         data={filtered}
         columns={columns}
         getRowId={(row) => row.id}
+        isRowUnread={isRowUnread}
         emptyText={`No ${current.label.toLowerCase()} found.`}
       />
       </QueryState>
@@ -288,6 +293,7 @@ function ListEntryDialog({
       onClose={onClose}
       onSubmit={() => void submit()}
     >
+      {editing ? <ReadOpenedRecord type={listRecordType(editing)} id={editing.id} /> : null}
       <TextField label="Name" required value={name} maxLength={80} onChange={(value) => { setName(value); setError(undefined); }} />
       {tab === "outlet" ? <SelectField label="Type" required value={type} options={OUTLET_TYPES.map((item) => ({ value: item.value, label: item.label }))} onChange={(value) => setType(value || "other")} /> : null}
     </FormDialog>

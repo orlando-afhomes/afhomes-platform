@@ -47,11 +47,14 @@ export function buildSampleSeed(today?: string) {
   const effectiveDate = clock.ago(180);
   const expiryDate = clock.addYears(effectiveDate, 1);
   const accreditations: AccreditationRecord[] = [];
+  let aaSequence = 0;
   const members: OrgMember[] = team.map(([role, designation, firstName, lastName, gender, dateOfBirth], index) => {
     const id = `mem-sample-${role}`;
     const displayName = `${firstName} Sample ${lastName}`;
     const email = sampleEmail(firstName, lastName);
-    const aaNumber = buildAaNumber(role === "ost" ? "AAO" : "AAI", vipMonthPrefix(effectiveDate), role === "ost" ? 1 : index + 1);
+    // One monthly AA sequence is shared by AAI and AAO (doc 03 section 7).
+    aaSequence += 1;
+    const aaNumber = buildAaNumber(role === "ost" ? "AAO" : "AAI", vipMonthPrefix(effectiveDate), aaSequence);
     const classification = role === "ost" ? "OST" : "IST";
     accreditations.push({ id: `acc-sample-${role}`, classification, memberId: id, aaNumber, adminStatus: "active", originalAccreditationDate: effectiveDate, effectiveDate, expiryDate, endDate: null, history: [{ operation: "created", newValue: aaNumber, actorId: "sample-admin", changedAt: clock.at(effectiveDate, "09:30") }] });
     account(`sample-${role}`, displayName, email, role, "sales", id, designation);

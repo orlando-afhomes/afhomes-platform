@@ -3,7 +3,7 @@ import { commissionStageAmounts } from "@/modules/commissions/rules";
 import type { Payment, PaymentMethod, PaymentPurpose } from "@/modules/finance/types";
 import { nextOfficialReceiptNo, nextPaymentReference } from "@/modules/finance/payment-reference";
 import { formatIgpSeriesNumber, igpChecklist, igpMilestones } from "@/modules/igp/rules";
-import type { IgpBuyerMembership, IgpDocumentKey, IgpHistoryBatch, IgpSale, IgpScheme, JadAccreditation } from "@/modules/igp/types";
+import type { IgpBuyerMembership, IgpDocumentKey, IgpSale, IgpScheme, JadAccreditation } from "@/modules/igp/types";
 import { DEFAULT_IGP_GRANT_TIER_RULES, seedIgpCatalog } from "@/modules/igp/types";
 import type { OrgMember } from "@/modules/organization/types";
 import type { SeedClock } from "./anchor";
@@ -82,7 +82,6 @@ export type IgpSeed = {
   accreditations: JadAccreditation[];
   sales: IgpSale[];
   buyerMemberships: IgpBuyerMembership[];
-  historyBatches: IgpHistoryBatch[];
   payments: Payment[];
   commissions: Commission[];
 };
@@ -192,35 +191,5 @@ export function buildIgp(clock: SeedClock, members: readonly OrgMember[], existi
     grantSignedDate: grantDoc.signedDate!, status: "recorded", stayPoints: "none",
   }] : [];
 
-  // Historical IGP register imported from the company workbook (older than the platform records).
-  const historyRows: IgpHistoryBatch["rows"] = [];
-  const historySpecs: ReadonlyArray<{ months: number; day: number; price: number; scheme: IgpScheme; term: number; clauses: "S" | "N"; buyer: string; status: "active" | "cancelled" | "replaced"; replacementIndex?: number }> = [
-    { months: 10, day: 4, price: 3.25, scheme: "T", term: 24, clauses: "S", buyer: "Hernani Bacani", status: "active" },
-    { months: 10, day: 17, price: 6.1, scheme: "C", term: 1, clauses: "S", buyer: "Leticia Manzano", status: "active" },
-    { months: 9, day: 8, price: 2.4, scheme: "T", term: 18, clauses: "S", buyer: "Rogelio Sumulong", status: "replaced", replacementIndex: 3 },
-    { months: 9, day: 22, price: 2.4, scheme: "T", term: 12, clauses: "S", buyer: "Rogelio Sumulong", status: "active" },
-    { months: 8, day: 11, price: 1.95, scheme: "T", term: 36, clauses: "N", buyer: "Amparo Liwanag", status: "cancelled" },
-  ];
-  const historyMonthSequence = new Map<string, number>();
-  historySpecs.forEach((row, index) => {
-    const date = clock.inMonth(row.months, row.day);
-    const month = date.slice(0, 7);
-    const sequence = (historyMonthSequence.get(month) ?? 0) + 1;
-    historyMonthSequence.set(month, sequence);
-    const seriesNumber = formatIgpSeriesNumber({ date, sequence, priceCentavos: million(row.price), scheme: row.scheme, termMonths: row.term, clauses: row.clauses });
-    historyRows.push({
-      rowNumber: index + 2, seriesNumber, date, priceCentavos: million(row.price), scheme: row.scheme, termMonths: row.term, clauses: row.clauses,
-      buyerLabel: row.buyer, status: row.status, replaces: null,
-    });
-  });
-  historySpecs.forEach(({ replacementIndex }, index) => {
-    if (replacementIndex !== undefined) historyRows[index].replaces = historyRows[replacementIndex].seriesNumber;
-  });
-  const importedOn = clock.ago(150);
-  const historyBatches: IgpHistoryBatch[] = [{
-    id: "igp-hist-1", fileName: "igp-register-2026.xlsx", createdAt: clock.at(importedOn, "15:40"), createdBy: "dev-admin", status: "imported",
-    totalRows: historyRows.length + 1, rows: historyRows, skipped: [{ rowNumber: historyRows.length + 2, reason: "The Series Number date does not match the sale date." }],
-  }];
-
-  return { accreditations, sales, buyerMemberships, historyBatches, payments, commissions };
+  return { accreditations, sales, buyerMemberships, payments, commissions };
 }

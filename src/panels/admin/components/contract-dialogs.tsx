@@ -11,6 +11,7 @@ import { creditTransferSplit } from "@/modules/contracts/rules";
 import { totalVerifiedCentavos } from "@/modules/finance/rules";
 import { schemePriceCentavos } from "@/modules/vip/rules";
 import { CheckboxField, SelectField, StandardDateField, TextAreaField, TextField } from "@/shared/forms/modern";
+import { parsePesoToCentavos } from "@/shared/lib/money";
 import { FormDialog, ReasonDialog } from "@/shared/components/modern/form-dialog";
 import { reportHeldDeal } from "../actions/sales-contract";
 import { NonStandardTermsList } from "./contract-sections";
@@ -83,17 +84,24 @@ export function TierChangeDialog({ contract, payments, onClose }: DialogProps & 
   const action = useContractAction();
   const products = (useVipProducts().data ?? []).filter((product) => product.status === "active" && product.approvalStatus === "approved" && product.code !== contract.productCode);
   const schemes = usePaymentSchemes().data ?? [];
-  const [productCode, setProductCode] = useState(products[0]?.code ?? "");
+  const beforeNumber = !contract.vipNumber;
+  const previousRequest = beforeNumber ? contract.termsAmendment : contract.tierChange;
+  const returned = previousRequest?.status === "returned" && previousRequest.productCode ? previousRequest : null;
+  const [selectedProduct, setProductCode] = useState(returned?.productCode ?? "");
+  const productCode = selectedProduct || products[0]?.code || "";
   const target = products.find((product) => product.code === productCode);
   const availableSchemes = schemes.filter((scheme) => scheme.availability === "available" && scheme.applicableTiers.includes(productCode));
-  const [schemeId, setSchemeId] = useState(availableSchemes[0]?.id ?? contract.schemeId);
+  const [schemeId, setSchemeId] = useState(returned?.schemeId ?? availableSchemes[0]?.id ?? contract.schemeId);
   const scheme = availableSchemes.find((item) => item.id === schemeId) ?? availableSchemes[0];
-  const priceCentavos = target && scheme ? schemePriceCentavos(target, scheme) : 0;
+  const special = contract.classification === "N";
+  const [price, setPrice] = useState(String((returned?.priceCentavos ?? contract.priceCentavos) / 100));
+  const [months, setMonths] = useState(String((returned?.schedule ?? contract.schedule).filter((line) => line.purpose === "installment").length));
+  const priceCentavos = special ? parsePesoToCentavos(price) ?? 0 : target && scheme ? schemePriceCentavos(target, scheme) : 0;
   const paidCentavos = totalVerifiedCentavos(payments);
   const split = priceCentavos > 0 ? creditTransferSplit(paidCentavos, priceCentavos) : { creditCentavos: 0, excessCentavos: 0 };
-  const beforeNumber = !contract.vipNumber;
-  const [signedReference, setSignedReference] = useState("");
-  const [reason, setReason] = useState("");
+  const [signedReference, setSignedReference] = useState(returned?.signedReference ?? "");
+  const [reason, setReason] = useState(returned?.reason ?? "");
+  const needsReference = special || !beforeNumber || Boolean(contract.signedAgreementRecordedDate);
   const [error, setError] = useState<string | undefined>();
 
   const chooseProduct = (value: string) => {
@@ -104,16 +112,18 @@ export function TierChangeDialog({ contract, payments, onClose }: DialogProps & 
 
   const send = async () => {
     if (!target || !scheme) return setError("Choose a card level and payment plan.");
-    if (beforeNumber ? contract.signedAgreementRecordedDate && !signedReference.trim() : !signedReference.trim()) return setError("Enter the signed Reservation Agreement or Grant reference.");
+    if (needsReference && !signedReference.trim()) return setError(beforeNumber ? "Enter the signed amendment reference." : "Enter the signed Reservation Agreement or Grant reference.");
     if (!reason.trim()) return setError("Enter the reason for the card level change.");
-    if (priceCentavos <= 0) return setError("Choose a card level and plan with a price.");
+    if (priceCentavos <= 0) return setError(special ? "Enter the agreed price in pesos, with up to two decimal places." : "Choose a card level and plan with a price.");
+    const count = Number(months);
+    if (special && (!Number.isInteger(count) || count < 1 || count > 12)) return setError("Enter between 1 and 12 monthly payments.");
     try {
       if (beforeNumber) {
-        await action.mutateAsync({ id: contract.id, action: "proposeTermsAmendment", productCode: target.code, priceCentavos, schemeId: scheme.id, reason: reason.trim(), ...(signedReference.trim() ? { signedReference: signedReference.trim() } : {}) });
+        await action.mutateAsync({ id: contract.id, action: "proposeTermsAmendment", productCode: target.code, priceCentavos, schemeId: scheme.id, reason: reason.trim(), ...(special ? { months: count } : {}), ...(signedReference.trim() ? { signedReference: signedReference.trim() } : {}) });
         toast.success("Level change submitted for approval.");
       } else {
-        await action.mutateAsync({ id: contract.id, action: "requestTierChange", productCode: target.code, schemeId: scheme.id, signedReference: signedReference.trim(), reason: reason.trim() });
-        toast.success("Card level change requested. The Administrator approves it, then a different Finance user confirms it.");
+        await action.mutateAsync({ id: contract.id, action: "requestTierChange", productCode: target.code, schemeId: scheme.id, signedReference: signedReference.trim(), reason: reason.trim(), ...(special ? { priceCentavos, months: count } : {}) });
+        toast.success(special ? "Card level change sent to the Super Administrator." : "Card level change requested. The Administrator approves it, then a different Finance user confirms it.");
       }
       onClose();
     } catch (failure) {
@@ -126,7 +136,11 @@ export function TierChangeDialog({ contract, payments, onClose }: DialogProps & 
     <FormDialog open title="Change Card Level" description={beforeNumber ? "No VIP Number is issued yet, so the level changes on this same contract and sale. Approved payments stay on the contract." : "A new VIP Number and a replacement sale are created. All verified money is credited to the new level; any excess goes to Finance refund review."} submitText={beforeNumber ? "Submit Level Change" : "Request Level Change"} pending={action.isPending} error={error} onClose={onClose} onSubmit={() => void send()}>
       <SelectField label="New card level" required value={productCode} options={products.map((product) => ({ value: product.code, label: product.name || product.tier }))} onChange={chooseProduct} />
       <SelectField label="Payment plan" required value={scheme?.id ?? ""} options={availableSchemes.map((item) => ({ value: item.id, label: item.label }))} onChange={setSchemeId} />
-      {target && scheme ? (
+      {special ? <>
+        <TextField label="Agreed total price (₱)" required value={price} onChange={setPrice} inputMode="decimal" />
+        <TextField label="Monthly payments (1 to 12)" required value={months} onChange={setMonths} inputMode="numeric" />
+      </> : null}
+      {target && scheme && priceCentavos > 0 ? (
         <div className="tw:rounded-md tw:border tw:border-border tw:p-3 tw:text-sm">
           <div className="tw:grid tw:grid-cols-2 tw:gap-2">
             <span className="tw:text-muted-foreground">New price</span><span className="tw:text-right tw:font-medium">{money(priceCentavos)}</span>
@@ -136,10 +150,31 @@ export function TierChangeDialog({ contract, payments, onClose }: DialogProps & 
           <p className="tw:mt-2 tw:text-muted-foreground">{beforeNumber ? "The Terms Amendment rebuilds the schedule, benefits, validity and payment code. Any excess is flagged for Finance refund review." : "The old sale closes as Upgraded or Downgraded under OCT R32: released unpaid commissions are held and paid commissions are clawed back. The new sale earns at its own level from zero."}</p>
         </div>
       ) : null}
-      <TextField label={beforeNumber ? "Signed amendment reference" : "Signed Reservation Agreement or Grant reference"} required={beforeNumber ? Boolean(contract.signedAgreementRecordedDate) : true} value={signedReference} onChange={setSignedReference} />
+      <TextField label={beforeNumber ? "Signed amendment reference" : "Signed Reservation Agreement or Grant reference"} required={needsReference} value={signedReference} onChange={setSignedReference} />
       <TextAreaField label="Reason" required value={reason} onChange={setReason} />
     </FormDialog>
   );
+}
+
+export function ApproveLevelChangeDialog({ contract, onClose }: DialogProps) {
+  const action = useContractAction();
+  const [reference, setReference] = useState("");
+  const [error, setError] = useState<string>();
+  const change = contract.vipNumber ? contract.tierChange : contract.termsAmendment;
+  const send = async () => {
+    const signedApproval = reference.trim();
+    if (!signedApproval || signedApproval === change?.signedReference) return setError("Enter a separate signed approval reference.");
+    try {
+      await action.mutateAsync({ id: contract.id, action: contract.vipNumber ? "approveTierChange" : "approveTermsAmendment", reference: signedApproval });
+      toast.success("Level change approved and awaiting confirmation.");
+      onClose();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not approve the level change.");
+    }
+  };
+  return <FormDialog open title="Approve Non-Standard Level Change" description={`Signed agreement or amendment reference: ${change?.signedReference ?? "Not recorded"}. Enter the separate signed approval reference.`} submitText="Approve Level Change" pending={action.isPending} error={error} onClose={onClose} onSubmit={() => void send()}>
+    <TextField label="Signed approval reference" required value={reference} onChange={setReference} />
+  </FormDialog>;
 }
 
 export function RequestCancellationDialog({ contract, onClose }: DialogProps) {  const action = useContractAction();

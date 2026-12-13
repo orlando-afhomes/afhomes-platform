@@ -63,7 +63,6 @@ describe("notificationDestination", () => {
 
   it("sends moved setup events to Settings and financial holds to Collections", () => {
     expect(notificationDestination({ module: "organization", action: "OUTLET_CREATED" })).toEqual({ area: "vip-products", tab: "lists" });
-    expect(notificationDestination({ module: "finance", action: "RECEIPT_IMPORT_CREATED" })).toEqual({ area: "vip-products", tab: "historical-import" });
     expect(notificationDestination({ module: "sales", action: "IGP_PROJECT_CREATED" })).toEqual({ area: "vip-products", tab: "igp-projects" });
     // The redemption prototype is retired (2026-11-26); its events fall back to the Stay Points area.
     expect(notificationDestination({ module: "stay-points", action: "REDEMPTION_HOLIDAY_ADDED" })).toEqual({ area: "stay-points", tab: "welcome-gift" });

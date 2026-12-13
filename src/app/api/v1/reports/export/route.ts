@@ -22,7 +22,6 @@ export const POST = route({ write: true, template: "POST /reports/export" }, asy
     entityId: input.report,
     correlationId: crypto.randomUUID(),
     details: {
-      module: "organization",
       format: input.format,
       range: input.range ? `${input.range.from}..${input.range.to}` : "none",
       rowCount: input.rowCount,

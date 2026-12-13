@@ -15,6 +15,7 @@ import { RowActionsMenu } from "@/shared/components/modern/row-menu";
 import { StatusBadge } from "@/shared/components/modern/status-badge";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
+import { ReadOpenedRecord, unreadRowProps, useUnreadRows } from "../notifications/record-read";
 
 const STATUS_FILTER_ITEMS = [
   { value: "all", label: "All statuses" },
@@ -27,12 +28,23 @@ const STATUS_FILTER_ITEMS = [
 const HIDE_BELOW_SM: DataTableColumnMeta = { className: "tw:hidden tw:sm:table-cell" };
 const HIDE_BELOW_LG: DataTableColumnMeta = { className: "tw:hidden tw:lg:table-cell" };
 
-const RoleDialogs = dynamic(() => import("./role-dialogs").then((mod) => mod.RoleDialogs), {
-  loading: () => null,
-});
-const BuiltInRoleAccessDialog = dynamic(() => import("./role-dialogs").then((mod) => mod.BuiltInRoleAccessDialog), {
-  loading: () => null,
-});
+const RoleDialogs = dynamic(() => import("./role-dialogs").then(({ RoleDialogs }) =>
+  function DepartmentRoleRecordDialogs(props: React.ComponentProps<typeof RoleDialogs>) {
+    return <>
+      <RoleDialogs {...props} />
+      {props.viewRole ? <ReadOpenedRecord type="department-role" id={props.viewRole.id} /> : null}
+      {props.open && props.editRole ? <ReadOpenedRecord type="department-role" id={props.editRole.id} /> : null}
+    </>;
+  },
+), { loading: () => null });
+const BuiltInRoleAccessDialog = dynamic(() => import("./role-dialogs").then(({ BuiltInRoleAccessDialog }) =>
+  function BuiltInRoleRecordDialog(props: React.ComponentProps<typeof BuiltInRoleAccessDialog>) {
+    return <>
+      <BuiltInRoleAccessDialog {...props} />
+      {props.role ? <ReadOpenedRecord type="system-role" id={props.role.role} /> : null}
+    </>;
+  },
+), { loading: () => null });
 
 /** The area page owns "Create role" in the page header and passes `creating` down. */
 export function RolesPage({
@@ -46,6 +58,8 @@ export function RolesPage({
   const staffQuery = useStaff();
   const deleteRole = useDeleteDepartmentRole();
   const builtInQuery = useBuiltInRoleAccess();
+  const isRowUnread = useUnreadRows("department-role");
+  const isBuiltInUnread = useUnreadRows<BuiltInRoleAccess>("system-role", (role) => role.role);
 
   const [search, setSearch] = useState("");
   const [accessRole, setAccessRole] = useState<BuiltInRoleAccess | null>(null);
@@ -184,19 +198,25 @@ export function RolesPage({
             <p className="tw:text-xs tw:text-muted-foreground">View, Create, Edit and Delete per module. The Super Administrator is locked.</p>
           </div>
           <div className="tw:grid tw:grid-cols-1 tw:gap-2 tw:sm:grid-cols-2 tw:xl:grid-cols-3">
-            {builtInQuery.data.roles.map((role) => (
-              <div key={role.role} className="tw:flex tw:items-center tw:justify-between tw:gap-2 tw:rounded-xl tw:border tw:border-border tw:bg-card tw:p-3">
-                <div className="tw:flex tw:flex-col">
-                  <span className="tw:text-sm tw:font-medium">{role.label}</span>
-                  <span className="tw:text-xs tw:text-muted-foreground">
-                    {role.locked ? "Full access, locked" : role.saved ? "Saved access" : "Day-one defaults"}
-                  </span>
+            {builtInQuery.data.roles.map((role) => {
+              const unread = isBuiltInUnread(role);
+              return (
+                <div key={role.role} className="tw:flex tw:items-center tw:justify-between tw:gap-2 tw:rounded-xl tw:border tw:border-border tw:bg-card tw:p-3 tw:data-[unread]:bg-(--color-brand-soft)/70" data-unread={unread || undefined}>
+                  <div className="tw:flex tw:flex-col">
+                    <span className="tw:text-sm tw:font-medium">
+                      {unread ? <span aria-hidden="true" className="tw:mr-2 tw:inline-block tw:size-2 tw:rounded-full tw:bg-destructive tw:align-middle" /> : null}
+                      {role.label}
+                    </span>
+                    <span className="tw:text-xs tw:text-muted-foreground">
+                      {role.locked ? "Full access, locked" : role.saved ? "Saved access" : "Day-one defaults"}
+                    </span>
+                  </div>
+                  <Button type="button" variant="outline" size="sm" className="tw:min-h-11 tw:sm:min-h-8" {...unreadRowProps(unread)} onClick={() => setAccessRole(role)}>
+                    {role.locked || !role.editable ? "View access" : "Edit access"}
+                  </Button>
                 </div>
-                <Button type="button" variant="outline" size="sm" className="tw:min-h-11 tw:sm:min-h-8" onClick={() => setAccessRole(role)}>
-                  {role.locked || !role.editable ? "View access" : "Edit access"}
-                </Button>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       ) : null}
@@ -209,6 +229,7 @@ export function RolesPage({
         caption="Roles"
         data={filtered}
         columns={columns}
+        isRowUnread={isRowUnread}
         getRowId={(role) => role.id}
         emptyText="No roles found."
         onRowOpen={(role) => setViewRole(role)}

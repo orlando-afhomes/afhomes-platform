@@ -11,6 +11,8 @@ import { awaitingConfirmation, bulkSummary, PayoutDialog, readyToPay } from "../
 import { Button } from "@/shared/ui/button";
 import { formatPeso } from "@/shared/lib/money";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
+import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
+import { cn } from "@/shared/lib/utils";
 import type { CommissionPayoutList } from "@/modules/commissions/types";
 
 /** "2026-10" as "October 2026". */
@@ -33,13 +35,14 @@ export function CommissionPayoutBar({ commissions }: { commissions: CommissionVi
   const canPrepare = useOperation("commission.payout.prepare");
   const canApprove = useOperation("commission.approve");
   const lists = useCommissionPayoutLists(canPrepare);
+  const isRowUnread = useUnreadRows<CommissionPayoutList>("commission");
   const listAction = useCommissionPayoutListAction();
   const bulk = useBulkCommissionPayout();
   const { confirmRun, dialog } = useConfirmRun();
   const [recording, setRecording] = useState(false);
   const [listId, setListId] = useState<string | null>(null);
 
-  const pending = (lists.data ?? []).filter((list) => !list.approvedAt);
+  const pending = canPrepare && !lists.error ? (lists.data ?? []).filter((list) => !list.approvedAt) : [];
   const ready = canPayout ? commissions.filter(readyToPay) : [];
   const toConfirm = canPayout ? commissions.filter((item) => item.status === "approved" && awaitingConfirmation(item)) : [];
   const selectedList = pending.find(({ id }) => id === listId);
@@ -71,17 +74,21 @@ export function CommissionPayoutBar({ commissions }: { commissions: CommissionVi
       {dialog}
       {pending.length || ready.length || toConfirm.length ? (
         <section aria-label="Month-end payout" className="tw:mb-5 tw:grid tw:gap-3 tw:rounded-lg tw:border tw:bg-card tw:p-4">
-          {pending.map((list) => (
-            <div key={list.id} className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3">
-              <p className="tw:font-semibold">
-                List for {monthLabel(list.month)}: {plural(list.entries.length, "commission")}, <Money value={listTotal(list)} />
-              </p>
-              <div className="tw:flex tw:flex-wrap tw:gap-2">
-                <Button type="button" variant="outline" onClick={() => setListId(list.id)}>Review List</Button>
-                {canApprove ? <Button type="button" variant="success" onClick={() => approve(list)}>Approve List</Button> : null}
+          {pending.map((list) => {
+            const unread = isRowUnread(list);
+            return (
+              <div key={list.id} className={cn("tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3", unread && "tw:rounded-md tw:bg-(--color-brand-soft)/70")}>
+                <p className="tw:font-semibold">
+                  {unread ? <span aria-hidden="true" className="tw:mr-2 tw:inline-block tw:size-2 tw:rounded-full tw:bg-destructive tw:align-middle" /> : null}
+                  List for {monthLabel(list.month)}: {plural(list.entries.length, "commission")}, <Money value={listTotal(list)} />
+                </p>
+                <div className="tw:flex tw:flex-wrap tw:gap-2">
+                  <Button type="button" variant="outline" aria-description={unread ? "Unread" : undefined} onClick={() => setListId(list.id)}>Review List</Button>
+                  {canApprove ? <Button type="button" variant="success" onClick={() => approve(list)}>Approve List</Button> : null}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
           {ready.length || toConfirm.length ? (
             <div className="tw:flex tw:flex-wrap tw:gap-2">
               {ready.length ? <Button type="button" onClick={() => setRecording(true)}>Record Payouts ({ready.length})</Button> : null}
@@ -90,6 +97,7 @@ export function CommissionPayoutBar({ commissions }: { commissions: CommissionVi
           ) : null}
         </section>
       ) : null}
+      {selectedList ? <ReadOpenedRecord type="commission" id={selectedList.id} /> : null}
       <RecordDetailsSheet open={Boolean(selectedList)} title={selectedList ? `List for ${monthLabel(selectedList.month)}` : "Payout List"} onClose={() => setListId(null)}
         subtitle="Waiting for approval" icon={<ListChecks />}
         sections={selectedList ? [{

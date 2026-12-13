@@ -1,7 +1,7 @@
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CUSTOMER_IMPORT_COLUMNS } from "@/modules/customers/import";
+import { CUSTOMER_EXPORT_COLUMNS } from "@/modules/customers/export";
 import { downloadXlsx } from "@/shared/lib/spreadsheet";
 import { json, renderWithApi } from "@/test/api-harness";
 import { CustomerGrowthReportPanel } from "./customer-report";
@@ -92,7 +92,7 @@ describe("Customer Growth full customer export", () => {
     const [fileName, sheets] = vi.mocked(downloadXlsx).mock.calls[0];
     expect(fileName).toMatch(/^customers-full-\d{4}-\d{2}-\d{2}\.xlsx$/);
     const rows = (sheets as Array<{ rows: string[][] }>)[0].rows;
-    expect(rows[0]).toEqual([...CUSTOMER_IMPORT_COLUMNS, "Status"]);
+    expect(rows[0]).toEqual([...CUSTOMER_EXPORT_COLUMNS, "Status"]);
     expect(rows.slice(1).map((row) => row.slice(0, 4))).toEqual([["C-001", "Ana", "Reyes", "Santos"], ["C-003", "Old", "Record", "Customer"]]);
   });
 });

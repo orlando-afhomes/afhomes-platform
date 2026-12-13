@@ -60,7 +60,7 @@ describe.skipIf(!up)("department-role access (emulators)", () => {
     const body = await modules();
     expect(body.modules).toContain("customers");
     expect(body.modules).not.toContain("sales-group"); // parent navigation scopes are never granted
-    expect(body.operations).not.toContain("customers.import"); // modules do not grant operations
+    expect(body.operations).not.toContain("customers.export"); // modules do not grant operations
 
     await db.dbWrite(`mutation($id: UUID!) { departmentRole_update(id: $id, data: { status: "deactivated" }) }`, { id: roleId });
     expect((await modules()).modules).not.toContain("customers");

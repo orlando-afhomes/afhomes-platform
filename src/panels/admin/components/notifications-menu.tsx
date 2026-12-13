@@ -12,7 +12,7 @@ import { useNotifications } from "@/shared/providers/notifications-provider";
 import { humanize } from "@/shared/lib/humanize";
 import { formatNotificationAction } from "@/modules/notifications/format-action";
 import { formatBadgeCount } from "@/modules/notifications/unread";
-import { Button } from "@/shared/ui/button";
+import { Button, buttonVariants } from "@/shared/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,7 +43,7 @@ export function notificationHref(
 }
 
 export function NotificationsMenu() {
-  const { unreadTotal, unreadIds, events, denied, markRead, markAllRead } = useNotifications();
+  const { unreadTotal, unreadIds, events, denied, markAllRead } = useNotifications();
   const modules = useEffectiveModuleIds();
   const { operations } = useAccessSnapshot();
   const visible = useMemo(
@@ -87,7 +87,7 @@ export function NotificationsMenu() {
                 return (
                   <DropdownMenuItem
                     key={event.id}
-                    render={<Link href={href} onClick={() => markRead(event.id)} />}
+                    render={<Link href={href} />}
                     className={
                       unread
                         ? "tw:min-h-11 tw:items-start tw:bg-accent/60 tw:py-2"
@@ -95,7 +95,7 @@ export function NotificationsMenu() {
                     }
                   >
                     {unread ? (
-                      <span aria-hidden="true" className="tw:mt-2 tw:size-1.5 tw:shrink-0 tw:rounded-full tw:bg-primary" />
+                      <span aria-hidden="true" className="tw:mt-2 tw:size-1.5 tw:shrink-0 tw:rounded-full tw:bg-destructive" />
                     ) : null}
                     <span className="tw:min-w-0 tw:flex-1">
                       <span className="tw:block tw:truncate tw:text-sm tw:font-medium tw:text-foreground">
@@ -126,15 +126,9 @@ export function NotificationsMenu() {
               >
                 Mark all read
               </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                render={<Link href={ACTIVITY_HREF} />}
-                className="tw:w-full"
-              >
+              <Link href={ACTIVITY_HREF} className={buttonVariants({ variant: "ghost", size: "sm", className: "tw:w-full" })}>
                 View all activity
-              </Button>
+              </Link>
             </div>
           </>
         )}

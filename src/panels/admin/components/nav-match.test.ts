@@ -25,7 +25,6 @@ describe("admin navigation matching", () => {
     // Former Reports pages that moved to Finance (or Settings) highlight their new area, not Reports.
     expect(findSelectedKeys(items, "/admin/reports/period-close")).toEqual(["finance"]);
     expect(findSelectedKeys(items, "/admin/reports/reconciliation")).toEqual(["finance"]);
-    expect(findSelectedKeys(items, "/admin/reports/historical-import")).toEqual(["vip-products"]);
     expect(findSelectedKeys(items, "/admin/sales-network/members/m1")).toEqual(["sales-network"]);
     expect(findSelectedKeys(items, "/admin/audit-logs")).toEqual(["audit-logs"]);
     expect(findOpenKeys(items, "/admin/customers")).toEqual([]);

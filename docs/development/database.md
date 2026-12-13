@@ -311,7 +311,7 @@ Re-importing same source must not duplicate customers, sales, payments, commissi
 
 ### 33.3 Financial import safety
 
-A historical payment should not be invented from missing evidence. A certified historical import must follow applicable authorization, validation and reconciliation rules.
+A historical payment should not be invented from missing evidence. Certified historical record entry must follow applicable authorization, validation and reconciliation rules.
 
 ---
 
@@ -322,13 +322,13 @@ A historical payment should not be invented from missing evidence. A certified h
 - **Scenario A (Local development):** only the local emulator is used. The documented seed procedure recreates state, and records survive browser refreshes.
 - **Scenario B (Transactional rollback):** hosted staging demonstrates concurrent requests and forced rollback without duplicate or partial financial or audit effects.
 - **Scenario C (Backup):** an authorized test backup preserves records and metadata, with restricted access.
-- **Scenario D (Staging rehearsal):** apply the reviewed schema and rehearse approved imports with test data. Verify identifiers, links, and totals.
-- **Scenario E (Production import):** require separate authorization, recovery point, validation, reconciliation, and rollback criteria. Load only approved records.
-- **Scenario F (CSV import):** correct field mapping; type validation; duplicate detection; no bypass of business authorization.
-- **Scenario G (XLSX customer import):** application-level parsing; business validation; preview and confirmation; referential integrity; reconciliation; audit history.
+- **Scenario D (Staging rehearsal):** apply the reviewed schema and rehearse approved history-entry batches with test data. Verify identifiers, links, and totals.
+- **Scenario E (Production history entry):** require separate authorization, recovery point, validation, reconciliation, and rollback criteria. Record only approved batches.
+- **Scenario F (Staff history-entry batch):** required field mapping; type validation; duplicate detection; no bypass of business authorization; one approval per batch.
+- **Scenario G (History-entry preview):** preview and confirmation; referential integrity; reconciliation; audit history.
 - **Scenario H (Duplicate VIP Number):** conflict detected; original valid identifier preserved; no silent automatic renumbering.
-- **Scenario I (Duplicate financial import):** no duplicate monetary collection; existing authoritative transaction preserved.
-- **Scenario J (Historical customer import):** invalid lifecycle states held for review; no fabricated activation or payment verification.
+- **Scenario I (Duplicate financial history entry):** no duplicate monetary collection; existing authoritative transaction preserved.
+- **Scenario J (Historical lifecycle states):** invalid lifecycle states held for review; no fabricated activation or payment verification.
 - **Scenario K (Unapproved Supabase migration):** no automatic migration; separate authorization required.
 - **Scenario L (Database outage):** backend handles DB errors safely; frontend receives appropriate non-sensitive errors; no false success or duplicate transaction claims.
 - **Scenario M (Schema change):** existing historical documents remain valid where appropriate; migration compatibility considered; no destructive update without approval.
@@ -377,7 +377,7 @@ Follow the [technical phase mapping](implementation.md) and the [Full-stack road
 26. Production business data must not be replaced with synthetic local test records.
 27. Promote reviewed schemas and connectors. Import real production data using approved procedures only.
 28. Import/export requires validation and authorization.
-29. Excel workbook imports use an appropriate application-level parser.
+29. Legacy records enter only through the approved in-app staff history-entry workflow; spreadsheet uploads are retired (owner, 2026-12-13).
 30. Direct raw imports must not bypass business invariants.
 31. Legacy Supabase production data is not automatically migrated.
 32. Schema changes require controlled migration.
@@ -446,15 +446,14 @@ Keep the development guides and [Full-stack roadmap](../implementation/02-full-s
 - [ ] Rollback.
 - [ ] No unauthorized execution.
 
-### Import and Export
-- [ ] JSON import.
-- [ ] CSV import.
-- [ ] XLSX application import.
+### Staff history entry and export
+- [ ] Staff history-entry batches with one approval per batch.
 - [ ] Duplicate prevention.
 - [ ] Business validation.
 - [ ] Historical data handling.
-- [ ] Import preview.
+- [ ] Batch preview.
 - [ ] Reconciliation.
+- [ ] JSON, CSV, XLSX and PDF exports with formula-injection protection.
 - [ ] No automatic Supabase migration.
 
 ### Safety and Consistency

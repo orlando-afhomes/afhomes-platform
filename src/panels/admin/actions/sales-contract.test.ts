@@ -106,6 +106,10 @@ describe("buildContractMenuProps", () => {
     hasCard: false,
   };
 
+  it("lets an authorized requester change a Non-Standard card level", () => {
+    expect(keysOf(buildContractMenuProps(contractFixture({ classification: "N" }), { ...reviewerPerms, canRequestNonStandardLevelChange: true }, allContractCallbacks()))).toContain("change-card-level");
+  });
+
   it("exposes the review action set for a submitted contract", () => {
     const contract = contractFixture({ arrangement: { schemeLabel: "Move A", status: "pending", approvedBy: null, approvedAt: null, approvalReference: null } });
     const menu = buildContractMenuProps(contract, reviewerPerms, allContractCallbacks());

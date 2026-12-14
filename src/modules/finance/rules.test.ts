@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Contract } from "@/modules/contracts/types";
-import { buildCollectionLedger, buildScheduleState, collectionStateFor, daysPastDue, exceedsContractPrice, findDocumentConflict, findDuplicatePayment, findReferenceConflict, findSuggestedMatch,periodCollections, isFullySettled, meetsRequiredInitial, netVerifiedCentavos, outstandingBalanceCentavos, totalVerifiedCentavos } from "./rules";
+import { buildCollectionLedger, buildScheduleState, collectionStateFor, customerCollections, daysPastDue, exceedsContractPrice, findDocumentConflict, findDuplicatePayment, findReferenceConflict, findSuggestedMatch,periodCollections, isFullySettled, meetsRequiredInitial, netVerifiedCentavos, outstandingBalanceCentavos, totalVerifiedCentavos } from "./rules";
 import type { Payment } from "./types";
 
 const payment = (over: Partial<Payment> = {}): Payment => ({
@@ -81,6 +81,17 @@ describe("collection helpers", () => {
     expect(state).toEqual({ verified: 400_000, balance: 2_600_000, overdue: 600_000, nextDue: "2026-11-01", daysPastDue: 9, percent: 13, state: "overdue" });
     expect(collectionStateFor(dated, [payment({ amountCentavos: 3_000_000 })], "2026-11-10").state).toBe("settled");
     expect(collectionStateFor(dated, [payment({ amountCentavos: 1_000_000 })], "2026-11-10").state).toBe("outstanding");
+  });
+
+  it("counts customer cash only, leaving internal credit transfers out of both sides", () => {
+    const credit = payment({ id: "pc", purpose: "credit_transfer", amountCentavos: 1_920_000, paidDate: "2026-11-05" });
+    const original = payment({ id: "po", amountCentavos: 3_120_000, paidDate: "2026-11-05", adjustments: [
+      { id: "t", kind: "transfer_out", amountCentavos: 1_920_000, date: "2026-11-05", reason: "moved", actorId: "u" },
+      { id: "r", kind: "refund", amountCentavos: 1_200_000, date: "2026-12-02", reason: "excess", actorId: "u" },
+    ] });
+    expect(customerCollections([original, credit], "2026-11-01", "2026-11-30")).toEqual({ received: 3_120_000, refunded: 0, net: 3_120_000 });
+    // A refund after the receipt's period shows as money back in its own period, never a second receipt.
+    expect(customerCollections([original, credit], "2026-12-01", "2026-12-31")).toEqual({ received: 0, refunded: 1_200_000, net: -1_200_000 });
   });
 
   it("totals a period by counted receipt date and adjustment date", () => {

@@ -89,6 +89,10 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
   const contract = purchases.find((item) => item.id === selectedContractId) ?? currentPurchase ?? purchases[0];
   const { sale } = useSaleOfContract(contract?.id);
   const membership = memberships.data?.find((item) => item.contractId === contract?.id);
+  // The customer's current plan is the plan of the purchase in force today, not the original application.
+  const currentMembership = memberships.data?.find((item) => item.customerId === customerId && item.status === "active")
+    ?? memberships.data?.find((item) => item.customerId === customerId && item.status === "pending");
+  const currentPlanCode = currentPurchase?.productCode ?? currentMembership?.productCode ?? customer?.vipPlan ?? null;
   const owner = members.data?.find((item) => item.id === customer?.ownerMemberId);
   const recommender = members.data?.find((item) => item.id === (customer?.referrerMemberId || customer?.recommenderMemberId));
   const audit = useAuditEvents(
@@ -256,19 +260,20 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
       <CustomerDetailHero
         displayName={customerRecordName(customer)}
         status={customer.status}
-        vipPlan={tierName(customer.vipPlan)}
+        vipPlan={tierName(currentPlanCode)}
+        originalPlan={currentPlanCode !== customer.vipPlan ? tierName(customer.vipPlan) : null}
         customerNumber={ownRecord ? (customer.customerNumber ?? null) : null}
         submittedAt={customer.submittedAt ?? null}
         classification={customer.contractClassification ?? null}
         schemeLabel={schemeLabel}
       />
-      {purchases.length > 1 ? <SelectField label="VIP purchase" value={contract?.id} options={purchases.map((item) => ({ value: item.id, label: recordLabel(item.vipNumber ?? EMPTY, tierName(item.productCode), humanize(item.status)) }))} onChange={(value) => setSelectedContractId(value ?? "")} /> : null}
+      {purchases.length > 1 ? <SelectField label="VIP purchase" value={contract?.id} options={purchases.map((item) => ({ value: item.id, label: recordLabel(item.vipNumber ?? EMPTY, tierName(item.productCode), item.replacedByContractId ? "Replaced" : humanize(item.status)) }))} onChange={(value) => setSelectedContractId(value ?? "")} /> : null}
       <CustomerDetailTabs value={tab} onChange={setTab} />
       {tab === "overview" ? (
         <div className="tw:flex tw:flex-col tw:gap-6">
           <CustomerInfoCard
             customer={viewCustomer}
-            vipPlanName={tierName(viewCustomer.vipPlan)}
+            vipPlanName={tierName(currentPlanCode)}
             ownerName={ownerName}
             recommenderName={recommenderName}
             referralReference={ownRecord ? customer.referralReference : null}

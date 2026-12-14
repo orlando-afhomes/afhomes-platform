@@ -316,6 +316,29 @@ describe.skipIf(!up)("customer applications and record access (emulators)", () =
     createdCustomerIds.push(draft.id);
   });
 
+  it("issues a yearly RF referral number on submit when the seller is also the referrer", async () => {
+    const members = await network.listMembers(admin);
+    const seller = members.find((member) => member.designation === "SM")!;
+    const fields = await fullInput();
+    const same = { recommenderMemberId: seller.id, referrerMemberId: seller.id };
+    const first = await customers.createCustomerDraft(clerk, draftInput(80, seller.id, same) as never);
+    const second = await customers.createCustomerDraft(clerk, draftInput(81, seller.id, same) as never);
+    createdCustomerIds.push(first.id, second.id);
+    await expect(customers.submitCustomer(clerk, first.id, { ...draftInput(80, seller.id, same), ...fields } as never))
+      .rejects.toMatchObject({ status: 422, fields: { referralDate: expect.stringContaining("date") } });
+    await expect(customers.submitCustomer(clerk, first.id, { ...draftInput(80, seller.id, same), ...fields, referralDate: "2999-01-01" } as never))
+      .rejects.toMatchObject({ status: 422, fields: { referralDate: expect.stringContaining("later than today") } });
+    // Two Clerks submitting at once still get different numbers.
+    const [a, b] = await Promise.all([
+      customers.submitCustomer(clerk, first.id, { ...draftInput(80, seller.id, same), ...fields, referralDate: "2026-12-01", referralReference: "typed by client" } as never),
+      customers.submitCustomer(clerk, second.id, { ...draftInput(81, seller.id, same), ...fields, referralDate: "2026-12-02" } as never),
+    ]);
+    const year = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" }).slice(0, 4);
+    expect(a.referralReference).toMatch(new RegExp(`^RF-${year}-\\d{4} · dated 2026-12-01$`));
+    expect(b.referralReference).toMatch(new RegExp(`^RF-${year}-\\d{4} · dated 2026-12-02$`));
+    expect(a.referralReference!.slice(0, 12)).not.toBe(b.referralReference!.slice(0, 12));
+  }, 60_000);
+
   it("refuses a recommender whose accreditation is pending", async () => {
     const members = await network.listMembers(admin);
     const seller = members.find((member) => member.designation === "SM")!;

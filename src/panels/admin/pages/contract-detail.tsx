@@ -3,6 +3,8 @@
 import { activeRoles } from "@/modules/identity/active-roles";
 import { isPendingChange } from "@/modules/contracts/rules";
 import { Pencil } from "lucide-react";
+import Link from "next/link";
+import { useContractHref } from "../components/use-href";
 import { useState } from "react";
 import { useApproveDeal, useContractAction, useMarkSaleDefaulted, useOperation, useSaleOfContract } from "@/data/business-queries";
 import { useAccessSnapshot } from "@/data/access-snapshot";
@@ -31,6 +33,7 @@ const BUTTON = "tw:min-h-11 tw:sm:min-h-8";
 /** Contract terms, schedule, submitted payments, and actions allowed for the viewer. */
 export function SalesContractDetailPage({ contractId }: { contractId: string }) {
   const action = useContractAction();
+  const contractHref = useContractHref();
   const unmatchedReceipts = useUnmatchedReceiptActions();
   const { identity } = useDevIdentity();
   const { confirmRun, dialog } = useConfirmRun();
@@ -56,6 +59,7 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
       anyOf={["sales", "vip-products", "finance"]}
       parentCrumbs={CRUMBS}
       actions={({ contract, payments, membership }) => {
+        if (contract.replacedByContractId) return null;
         const editable = contract.status === "draft" || contract.status === "returned";
         const moneyLocked = totalVerifiedCentavos(payments) > 0 || contract.sale?.status === "confirmed";
         const sale = saleOfContract ?? null;
@@ -140,7 +144,7 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
               {mayReturn && change === contract.tierChange ? <Button type="button" variant="outline" onClick={() => setDialogKind("returnLevelChange")}>Return Level Change</Button> : null}
             </div>
           </InfoNote> : null}
-          {contract.replacedByContractId ? <InfoNote title="Replaced by a Card Level Change">This contract&apos;s number is marked {contract.sale?.status === "upgraded" ? "Upgraded" : "Downgraded"}. Open the replacement contract from the Replaced by row in Contract Terms. Verified money above the new price stays here for Finance refund review.</InfoNote> : null}
+          {contract.replacedByContractId ? <InfoNote title="Replaced by a Card Level Change">No payment is due on this contract. Any excess that has not been refunded stays here for Finance review. <Link href={contractHref(contract.replacedByContractId)} className="tw:font-semibold tw:underline">Open replacement contract</Link>.</InfoNote> : null}
           {canApprove && inReview && contract.holds.length > 0 ? (
             <InfoNote tone="warning" title="Finalization Is on Hold">
               <ul className="tw:list-disc tw:pl-5">{contract.holds.map((hold) => <li key={hold}>{hold}</li>)}</ul>
@@ -183,11 +187,11 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
                     )
                   }
                 />
-                <ContractSummaryCard
+                {!contract.replacedByContractId ? <ContractSummaryCard
                   priceCentavos={record.contract.priceCentavos}
                   verifiedCentavos={totalVerifiedCentavos(record.payments)}
                   outstandingCentavos={outstandingBalanceCentavos(record.contract, record.payments)}
-                />
+                /> : null}
               </div>
             </div>
           ) : null}

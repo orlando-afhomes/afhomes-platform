@@ -22,9 +22,9 @@ export type IgpRegister = {
 
 /** The project, unit and owner names are copied from the catalog when the sale is saved. */
 type CatalogCopy = "project" | "unit" | "propertyOwner";
-export type RecordIgpSale = Omit<IgpIntake, CatalogCopy> & { payment: Omit<SubmitPaymentInput, "contractId" | "purpose"> };
+export type RecordIgpSale = Omit<IgpIntake, CatalogCopy | "referralReference"> & { payment: Omit<SubmitPaymentInput, "contractId" | "purpose"> };
 export type ReissueIgpSale = Pick<IgpIntake, "projectId" | "unitId" | "priceCentavos" | "scheme" | "termMonths" | "clauses" | "date"> & { reason: string };
-export type CorrectIgpSale = Pick<IgpIntake, "priceCentavos" | "referrerMemberId" | "referralReference"> & { reason: string };
+export type CorrectIgpSale = Pick<IgpIntake, "priceCentavos" | "referrerMemberId" | "referralDate"> & { reason: string };
 /** A later IGP receipt: down payment, installment or full payment (docs 07, 14 §7). */
 export type SubmitIgpReceipt = {
   saleId: string;

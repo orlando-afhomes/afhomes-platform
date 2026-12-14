@@ -73,9 +73,9 @@ export function isEditableContractStatus(status: Contract["status"]): boolean {
   return status === "draft" || status === "returned";
 }
 
-/** Resume editable purchases first, otherwise show the latest non-cancelled purchase. */
-export function preferOpenContract<T extends Pick<Contract, "status" | "createdAt">>(current: T | undefined, candidate: T): T | undefined {
-  if (candidate.status === "cancelled") return current;
+/** Resume editable purchases first, otherwise show the latest current purchase; a replaced or cancelled one is history. */
+export function preferOpenContract<T extends Pick<Contract, "status" | "createdAt"> & { replacedByContractId?: string | null }>(current: T | undefined, candidate: T): T | undefined {
+  if (candidate.status === "cancelled" || candidate.replacedByContractId) return current;
   if (!current) return candidate;
   const editable = isEditableContractStatus(candidate.status);
   if (editable !== isEditableContractStatus(current.status)) return editable ? candidate : current;

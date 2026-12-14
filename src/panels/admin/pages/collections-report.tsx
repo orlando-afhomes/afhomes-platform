@@ -35,8 +35,8 @@ export function useCollectionsFigures(range: { from: string; to: string }) {
   const allowed = useOperation("finance.reports.view");
   // IR-4B0E: the server adds up the period; the report's rows below are only the period's payments.
   const payments = useReceiptsSummary(range, { enabled: allowed && range.from <= range.to });
-  const collected = payments.data?.verified ?? 0;
-  const adjusted = payments.data?.adjusted ?? 0;
+  const collected = payments.data?.received ?? 0;
+  const adjusted = payments.data?.refunded ?? 0;
   return { payments, allowed, collected, adjusted, net: collected - adjusted };
 }
 

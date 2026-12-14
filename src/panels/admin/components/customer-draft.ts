@@ -1,5 +1,6 @@
 import type { AcquisitionChannel, Customer, CustomerDraftInput, SupplementaryHolder } from "@/modules/customers/types";
 import { CITIZENSHIPS, citizenshipLabels } from "@/modules/customers/citizenship";
+import { referralDateOf } from "@/modules/customers/referral-number";
 import { composeCustomerName } from "@/modules/customers/rules";
 import type { AddressValue, OfficeAddressValue } from "@/shared/forms/types";
 import { normalizePhilippineMobile } from "@/shared/utils/input-sanitizers";
@@ -68,8 +69,10 @@ export type CustomerDraft = {
   recommenderMemberId: string;
   /** Optional referrer, IST or OST; may be a different person from the closing seller. */
   referrerMemberId: string;
-  /** Short reference to an existing dated referral, needed when the closing seller is also the referrer. */
+  /** Stored reference (read-only here): `RF-YYYY-NNNN · dated …`, or older typed text. */
   referralReference: string;
+  /** Referral form date the Clerk enters when the closing seller is also the referrer; the server issues the RF number. */
+  referralDate: string;
   acquisitionChannel: string;
   /** Automatic IDs are assigned on submit; manual IDs are entered and fixed. */
   customerIdMode: "auto" | "manual";
@@ -153,6 +156,7 @@ export function toDraft(customer?: Customer): CustomerDraft {
     recommenderMemberId: customer?.referrerMemberId ?? customer?.recommenderMemberId ?? "",
     referrerMemberId: customer?.referrerMemberId ?? customer?.recommenderMemberId ?? "",
     referralReference: customer?.referralReference ?? "",
+    referralDate: customer?.referralDate ?? referralDateOf(customer?.referralReference) ?? "",
     acquisitionChannel: customer?.acquisitionChannel ?? "",
     // Saved numbers are fixed: editing them reopens the manual path.
     customerIdMode: customer?.status === "draft" && customer.customerIdMode
@@ -228,7 +232,7 @@ export function toInput(draft: CustomerDraft, { saveAsDraft = false } = {}): Cus
     contractClassification: (draft.contractClassification || null) as CustomerDraftInput["contractClassification"],
     recommenderMemberId: draft.referrerMemberId || draft.recommenderMemberId || null,
     referrerMemberId: draft.referrerMemberId || draft.recommenderMemberId || null,
-    referralReference: draft.referralReference.trim() || null,
+    referralDate: draft.referralDate || null,
     acquisitionChannel: (draft.acquisitionChannel || null) as AcquisitionChannel | null,
     customerIdMode: draft.customerIdMode,
     customerNumber: draft.customerIdMode === "manual" ? draft.customerNumber.trim() || null : null,

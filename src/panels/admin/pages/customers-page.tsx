@@ -96,7 +96,7 @@ export function CustomersTab() {
         header: "Customer",
         cell: ({ row }) => <span className="tw:font-semibold">{customerRecordName(row.original)}</span>,
       },
-      { id: "plan", header: "VIP Plan", cell: ({ row }) => tierName(row.original.vipPlan) },
+      { id: "plan", header: "VIP Plan", cell: ({ row }) => tierName(contractLinks?.[row.id]?.currentPlanCode ?? row.original.vipPlan) },
       { id: "status", header: "Status", cell: ({ row }) => <BizBadge status={row.original.status} /> },
       {
         id: "owner",
@@ -105,7 +105,7 @@ export function CustomersTab() {
         cell: ({ row }) => (row.original.ownerMemberId ? (memberName.get(row.original.ownerMemberId) ?? EMPTY) : "Company"),
       },
     ],
-    [memberName, tierName],
+    [contractLinks, memberName, tierName],
   );
 
   return (

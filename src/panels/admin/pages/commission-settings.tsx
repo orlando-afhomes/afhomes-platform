@@ -9,6 +9,8 @@ import type { Designation } from "@/modules/organization/types";
 import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table";
 import { FormDialog } from "@/shared/components/modern/form-dialog";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
+import { DetailActions } from "@/shared/components/modern/detail-actions";
+import { Pencil } from "lucide-react";
 import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
 import { SelectField, TextField } from "@/shared/forms/modern";
 import { formatBasisPoints } from "@/shared/lib/money";
@@ -27,7 +29,8 @@ const columns: ColumnDef<VipPositionRate, unknown>[] = [
 const positionRateId = (row: VipPositionRate) => `VIP-${row.designation}-${row.role}`;
 
 export function CommissionPositionRateSettings({ rates }: { rates: VipPositionRate[] }) {
-  const [editing, setEditing] = useState(false);
+  // true: a new standard; a row: edit that standard.
+  const [editing, setEditing] = useState<boolean | VipPositionRate>(false);
   const [detailId, setDetailId] = useState<string | null>(null);
   const detail = rates.find((row) => positionRateId(row) === detailId);
   const isRowUnread = useUnreadRows("commission-position-rate", positionRateId);
@@ -47,6 +50,7 @@ export function CommissionPositionRateSettings({ rates }: { rates: VipPositionRa
         isRowUnread={isRowUnread} onRowOpen={(row) => setDetailId(positionRateId(row))}
         getRowLabel={(row) => `Open ${designationLabel(row.designation)} ${COMMISSION_ROLE_LABELS[row.role]} rate`} />
       <RecordDetailsSheet open={detail !== undefined} onClose={() => setDetailId(null)} title="VIP Position Rate"
+        footer={detail ? <DetailActions actions={[{ key: "edit", label: "Edit Standard", variant: "default", next: true, icon: Pencil, onClick: () => { setEditing(detail); setDetailId(null); } }]} /> : undefined}
         sections={detail ? [{
           content: <ReadOpenedRecord type="commission-position-rate" id={positionRateId(detail)} />,
           rows: [
@@ -56,22 +60,23 @@ export function CommissionPositionRateSettings({ rates }: { rates: VipPositionRa
             { label: "Approval reference", value: detail.approvalReference, wide: true },
           ],
         }] : []} />
-      {editing ? <SetPositionRateDialog rates={rates} onClose={() => setEditing(false)} /> : null}
+      {editing ? <SetPositionRateDialog rates={rates} initial={editing === true ? undefined : editing} onClose={() => setEditing(false)} /> : null}
     </section>
   );
 }
 
-function SetPositionRateDialog({ rates, onClose }: { rates: VipPositionRate[]; onClose: () => void }) {
+function SetPositionRateDialog({ rates, initial, onClose }: { rates: VipPositionRate[]; initial?: VipPositionRate; onClose: () => void }) {
   const save = useSaveVipPositionRate();
-  const [designation, setDesignation] = useState<Designation | "">("");
-  const [role, setRole] = useState<CommissionRole>("DSC");
-  const [rate, setRate] = useState("");
+  const [designation, setDesignation] = useState<Designation | "">(initial?.designation ?? "");
+  const [role, setRole] = useState<CommissionRole>(initial?.role ?? "DSC");
+  const [rate, setRate] = useState(initial ? String(initial.rateBp / 100) : "");
+  // A changed standard needs its own approval reference, so the old one is not carried over.
   const [approvalReference, setApprovalReference] = useState("");
   const [error, setError] = useState<string>();
   const current = rates.find((item) => item.designation === designation && item.role === role);
 
   return (
-    <FormDialog open title="Set Approved VIP Standard" submitText="Save Standard" pending={save.isPending} error={error} onClose={onClose}
+    <FormDialog open title={initial ? "Edit Approved VIP Standard" : "Set Approved VIP Standard"} submitText="Save Standard" pending={save.isPending} error={error} onClose={onClose}
       onSubmit={() => {
         const rateBp = parseCommissionRate(rate);
         if (!designation || rateBp === null || !approvalReference.trim()) {
@@ -83,12 +88,12 @@ function SetPositionRateDialog({ rates, onClose }: { rates: VipPositionRate[]; o
           onClose();
         }).catch((failure: Error) => setError(failure.message));
       }}>
-      <SelectField label="Seller position" required value={designation} onChange={(value) => setDesignation(value as Designation)}
+      <SelectField label="Seller position" required disabled={Boolean(initial)} value={designation} onChange={(value) => setDesignation(value as Designation)}
         options={POSITIONS.map((position) => ({ value: position, label: designationLabel(position) }))} />
-      <SelectField label="Commission type" required value={role} onChange={(value) => setRole(value as CommissionRole)} options={COMMISSION_TYPES} />
-      {current ? <p className="tw:text-sm tw:text-muted-foreground">Current standard {formatBasisPoints(current.rateBp)}. Changes apply to later adoptions.</p> : null}
+      <SelectField label="Commission type" required disabled={Boolean(initial)} value={role} onChange={(value) => setRole(value as CommissionRole)} options={COMMISSION_TYPES} />
+      {current ? <p className="tw:text-sm tw:text-muted-foreground">Current standard {formatBasisPoints(current.rateBp)} ({current.approvalReference}). Changes apply to later adoptions; sellers already on a rate keep it.</p> : null}
       <TextField label="Approved standard (%)" required inputMode="decimal" value={rate} onChange={setRate} />
-      <TextField label="Approval reference" required value={approvalReference} onChange={setApprovalReference} />
+      <TextField label="Approval reference" required value={approvalReference} onChange={setApprovalReference} hint={initial ? "Enter the reference that approves this change." : undefined} />
     </FormDialog>
   );
 }

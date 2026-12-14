@@ -42,7 +42,7 @@ const customerFields = {
   vipPlan: z.string().max(20).nullable().optional(), paymentSchemeId: optText, contractClassification: z.enum(["S", "N"]).nullable().optional(),
   supplementaryHolder: flatObject.nullable().optional(),
   recommenderMemberId: idField.nullable().optional(), referrerMemberId: idField.nullable().optional(),
-  referralReference: optText, acquisitionChannel: optText, consentDataPrivacy: z.boolean().optional(), idReceivedCertified: z.boolean().optional(),
+  referralReference: optText, referralDate: dateOnly.nullable().optional(), acquisitionChannel: optText, consentDataPrivacy: z.boolean().optional(), idReceivedCertified: z.boolean().optional(),
 };
 
 export const CustomerBody = z.strictObject(customerFields).transform((value) => value as unknown as CustomerDraftInput);
@@ -614,7 +614,7 @@ const igpIntake = {
   clauses: z.enum(["S", "N"]),
   sellerMemberId: idField,
   referrerMemberId: idField.nullable(),
-  referralReference: z.string().max(200).optional(),
+  referralDate: dateOnly.nullable().optional(),
   entry: z.enum(["reservation", "cts"]),
   date: dateOnly,
 };
@@ -639,7 +639,7 @@ const IgpReissueBody = z.strictObject({
 const IgpCorrectBody = z.strictObject({
   priceCentavos: positiveMoney,
   referrerMemberId: idField.nullable(),
-  referralReference: z.string().max(200).optional(),
+  referralDate: dateOnly.nullable().optional(),
   reason: z.string().min(1).max(500),
 });
 

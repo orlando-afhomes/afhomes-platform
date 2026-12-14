@@ -178,11 +178,11 @@ describe("payment-actions parity: row menu vs detail-sheet footer", () => {
 
   it("adds the permanent Delete to the row menu only while data.purge unlocks it", () => {
     const source = readSource();
-    // The gate is the shared data.purge check (owner decision, 2026-12-13: no Testing-mode switch); the details sheet keeps its own PurgeRecordButton.
+    // The gate is the shared data.purge check (owner decision, 2026-12-13: no Testing-mode switch); the details sheet lists it in the More actions menu.
     expect(source).toContain("const canPurge = usePurgeSelection();");
     expect(source).toContain("if (canPurge) items.push(");
     expect(source).toContain('<PurgeDialog type="receipt"');
-    expect(source).toContain("<PurgeRecordButton type=\"receipt\"");
+    expect(source).toContain('canPurge && { key: "purge", label: "Delete permanently", variant: "destructive" as const, icon: Trash2, menu: true');
   });
 
   it("resets the Verify spinner on a chain that handles a rejected request", () => {
@@ -201,7 +201,7 @@ describe("payment-actions parity: row menu vs detail-sheet footer", () => {
     expect(source).toContain("extraItems={items}");
     expect(source).not.toContain("Start review");
     // … and the detail footer maps the same helper over the open detail record …
-    expect(source).toContain("<DetailActions inline actions={itemsFor(detail).map((item) => ({ ...item,");
+    expect(source).toContain("...itemsFor(detail).map((item) => ({ ...item,");
     // … preserving key, label, danger styling, and the gate outcome (onClick) with no filtering.
   });
 });

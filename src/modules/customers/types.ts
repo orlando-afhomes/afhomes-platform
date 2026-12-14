@@ -130,8 +130,13 @@ export type Customer = {
   recommenderMemberId?: string | null;
   /** Same person as `recommenderMemberId`; the sale copies this one. Keep both consistent. */
   referrerMemberId?: string | null;
-  /** Short reference to an existing dated referral, recorded by the Clerk when the closing seller is also the referrer (04 section 7.8). */
+  /**
+   * Reference to the existing dated referral when the closing seller is also the referrer (04 section 7.8). Set by the
+   * server only: `RF-YYYY-NNNN · dated YYYY-MM-DD` (owner decision 2026-12-14); older records may hold typed text.
+   */
   referralReference?: string | null;
+  /** Date on the referral form, entered by the Clerk; the server builds `referralReference` from it. */
+  referralDate?: string | null;
   acquisitionChannel?: AcquisitionChannel | null;
   /** RA 10173 consent certification; never pre-checked (04 section 7.10). */
   consentDataPrivacy?: boolean;

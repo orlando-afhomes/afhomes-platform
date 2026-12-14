@@ -21,6 +21,7 @@ import { centavosToInt64, int64ToCentavos } from "@/server/money";
 import { conflict, invalid, newId, notFound, nowIso, today, transact, type AuditSpec } from "@/server/services/common";
 import { nextFreeCashDocumentNo, paperNumberTaken } from "@/server/services/payments";
 import { PAPER_CLAIM_DEFINITION, PAPER_CLAIM_FIELD, paperNumberClaim, paperNumberConflict, paperNumberSequenceConflict, type PaperNumberClaim } from "@/server/services/paper-numbers";
+import { REFERRAL_CLAIM, referralConflict, settleReferralReference, type ReferralIssue } from "@/server/services/referral-numbers";
 
 /**
  * Property sales (IGP; doc 14). F4 connects entry, approval, documents, cancellation,
@@ -289,7 +290,9 @@ async function monthlySequence(date: string): Promise<number> {
 
 type PrepareInput = {
   customerId: string; projectId: string; unitId: string; priceCentavos: number; scheme: IgpScheme; termMonths: number;
-  clauses: "S" | "N"; sellerMemberId: string; referrerMemberId: string | null; referralReference?: string;
+  clauses: "S" | "N"; sellerMemberId: string; referrerMemberId: string | null;
+  /** Kept from the replaced sale on reissue; a new sale gets its RF reference from `referralDate` in recordSale. */
+  referralReference?: string;
   entry: "reservation" | "cts"; date: string;
 };
 
@@ -335,14 +338,14 @@ async function prepareSale(actor: Actor, input: PrepareInput, replaced?: IgpSale
   }
   if (input.referrerMemberId === input.sellerMemberId) {
     requireManage(actor);
-    if (!text(input.referralReference ?? "")) throw invalid("Enter the verified referral reference for the closing seller.");
+    if (replaced && !text(input.referralReference ?? "")) throw invalid("Enter the verified referral reference for the closing seller.");
   }
   const settings = await loadSettings();
   const id = newId();
   return {
     ...copy, id, customerId: input.customerId, projectId: input.projectId, unitId: input.unitId, priceCentavos: input.priceCentavos,
     scheme: input.scheme, termMonths: input.termMonths, clauses: input.clauses, sellerMemberId: seller.id,
-    referrerMemberId: input.referrerMemberId, ...(input.referralReference?.trim() ? { referralReference: input.referralReference.trim() } : {}),
+    referrerMemberId: input.referrerMemberId, ...(replaced && input.referralReference?.trim() ? { referralReference: input.referralReference.trim() } : {}),
     entry: input.entry, date: issueDate, sequence, seriesNumber, status: "pending", createdBy: actor.userId, approvedBy: null,
     thresholdBp: settings.thresholdBp, adjustments: [], sellerJadNumber: jad.number,
     expiryReminders: [...(jad.validUntil < issueDate ? [{ party: "Closing seller" as const, validUntil: jad.validUntil }] : []), ...(referrerJad && referrerJad.validUntil < issueDate ? [{ party: "Referrer" as const, validUntil: referrerJad.validUntil }] : [])],
@@ -360,11 +363,11 @@ function saleData(sale: IgpSaleRecord): Record<string, unknown> {
   return { id, customerId, projectId: projectId || null, unitId: unitId || null, priceCentavos: centavosToInt64(priceCentavos), scheme, termMonths, clauses, date, sellerMemberId, referrerMemberId: referrerMemberId || null, seriesNumber, sequence, status, createdById: createdBy, details: { ...details, receipts } };
 }
 
-async function insertSale(actor: Actor, sale: IgpSaleRecord, audits: AuditSpec[], claim: PaperNumberClaim | null): Promise<void> {
+async function insertSale(actor: Actor, sale: IgpSaleRecord, audits: AuditSpec[], claim: PaperNumberClaim | null, referral: ReferralIssue | null = null): Promise<void> {
   await transact(actor, {
-    variableDefinitions: `$d: IgpSale_Data!, $reservation: IssuedNumberReservation_Data!${claim ? `, ${PAPER_CLAIM_DEFINITION}` : ""}`,
-    fields: `sale: igpSale_insert(data: $d)\nreservation: issuedNumberReservation_insert(data: $reservation)${claim ? `\n${PAPER_CLAIM_FIELD}` : ""}`,
-    variables: { d: saleData(sale), reservation: igpReservation(sale.seriesNumber, sale.date, sale.sequence), ...(claim ? { claim: claim.data } : {}) },
+    variableDefinitions: `$d: IgpSale_Data!, $reservation: IssuedNumberReservation_Data!${claim ? `, ${PAPER_CLAIM_DEFINITION}` : ""}${referral ? `, ${REFERRAL_CLAIM.definitions}` : ""}`,
+    fields: `sale: igpSale_insert(data: $d)\nreservation: issuedNumberReservation_insert(data: $reservation)${claim ? `\n${PAPER_CLAIM_FIELD}` : ""}${referral ? `\n${REFERRAL_CLAIM.fields}` : ""}`,
+    variables: { d: saleData(sale), reservation: igpReservation(sale.seriesNumber, sale.date, sale.sequence), ...(claim ? { claim: claim.data } : {}), ...(referral ? { referral: referral.claim } : {}) },
     audit: audits,
   });
 }
@@ -569,17 +572,21 @@ async function recordSale(actor: Actor, input: RecordIgpSale): Promise<IgpSaleRe
   // The unique Series Number index is the final guard; a simultaneous entry retries with the next monthly sequence.
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const sale = await prepareSale(actor, input);
+    const same = Boolean(input.referrerMemberId) && input.referrerMemberId === input.sellerMemberId;
+    const { reference, issue } = await settleReferralReference({ same, date: input.referralDate, field: "referralDate" });
+    if (reference) sale.referralReference = reference;
     const documentNo = input.payment.documentNo?.trim() || (input.payment.method === "Cash" ? await nextFreeCashDocumentNo(input.payment.paidDate) : null);
     if (!documentNo) throw invalid("Enter the OR or bank reference number.");
     const receipt = receiptFor(actor, input, documentNo);
     sale.receipts = [receipt];
     try {
       await insertSale(actor, sale, [
-        auditOf(sale, BUSINESS_AUDIT_ACTIONS.IGP_SERIES_ISSUED, { newValue: sale.seriesNumber, relatedRecordIds: [receipt.id] }),
+        auditOf(sale, BUSINESS_AUDIT_ACTIONS.IGP_SERIES_ISSUED, { newValue: sale.seriesNumber, relatedRecordIds: [receipt.id], ...(issue ? { reason: `referral:${issue.number}` } : {}) }),
         { action: BUSINESS_AUDIT_ACTIONS.PAYMENT_SUBMITTED, entityType: "igp-receipt", entityId: receipt.id, details: { module: "finance", newValue: "submitted", relatedRecordIds: [sale.id] } },
-      ], paperNumberClaim(documentNo, input.payment.paidDate, attempt));
+      ], paperNumberClaim(documentNo, input.payment.paidDate, attempt), issue);
       return sale;
     } catch (error) {
+      if (issue && referralConflict(error)) continue;
       const index = uniqueViolation(error);
       // A number already held by a VIP payment or another receipt is a duplicate, never a retry.
       if (paperNumberConflict(error)) {
@@ -633,10 +640,7 @@ async function correctSale(actor: Actor, sale: IgpSaleRecord, input: CorrectIgpS
   if (igpPriceBand(input.priceCentavos) !== igpPriceBand(sale.priceCentavos)) throw invalid("A different price band requires reissue.");
   if (input.priceCentavos < totalVerifiedCentavos(payments)) throw invalid("The corrected price is below approved collections.");
   const nextReferrerId = input.referrerMemberId;
-  if (nextReferrerId === sale.sellerMemberId) {
-    requireManage(actor);
-    if (!text(input.referralReference ?? "")) throw invalid("Enter the verified referral reference for the closing seller.");
-  }
+  if (nextReferrerId === sale.sellerMemberId) requireManage(actor);
   if (nextReferrerId) {
     const referrer = (await loadScopeMembers()).find((member) => member.id === nextReferrerId);
     if (!referrer) throw invalid("Choose a valid referrer.");
@@ -648,17 +652,19 @@ async function correctSale(actor: Actor, sale: IgpSaleRecord, input: CorrectIgpS
       if (jad.validUntil < sale.date) sale.expiryReminders.push({ party: "Referrer", validUntil: jad.validUntil });
     }
   }
-  const referrerChanged = nextReferrerId !== sale.referrerMemberId;
-  const previous = `${sale.priceCentavos} / ${sale.referrerMemberId ?? "None"}`;
+  const same = Boolean(nextReferrerId) && nextReferrerId === sale.sellerMemberId;
+  // A referrer change away from the seller drops the old reference; a typed legacy one is never carried to a new person.
+  const current = nextReferrerId === sale.referrerMemberId ? sale.referralReference : null;
+  const { reference, issue } = await settleReferralReference({ same, current, date: input.referralDate, field: "referralDate" });
+  if (same && !reference) throw invalid("Enter the date on the referral form.", { referralDate: "Enter the date on the referral form." });
+  const previous = `${sale.priceCentavos} / ${sale.referrerMemberId ?? "None"} / ${sale.referralReference ?? "no referral"}`;
   sale.priceCentavos = input.priceCentavos;
   sale.referrerMemberId = nextReferrerId;
-  if (referrerChanged || input.referralReference !== undefined) {
-    const reference = input.referralReference?.trim();
-    if (reference) sale.referralReference = reference;
-    else delete sale.referralReference;
-  }
+  if (reference) sale.referralReference = reference;
+  else delete sale.referralReference;
   if (!nextReferrerId) sale.expiryReminders = sale.expiryReminders.filter(({ party }) => party !== "Referrer");
-  await saveDetails(actor, sale, sale.status, [auditOf(sale, BUSINESS_AUDIT_ACTIONS.IGP_SALE_CORRECTED, { previousValue: previous, newValue: `${sale.priceCentavos} / ${sale.referrerMemberId ?? "None"}`, reason })]);
+  await saveDetails(actor, sale, sale.status, [auditOf(sale, BUSINESS_AUDIT_ACTIONS.IGP_SALE_CORRECTED, { previousValue: previous, newValue: `${sale.priceCentavos} / ${sale.referrerMemberId ?? "None"} / ${sale.referralReference ?? "no referral"}`, reason })],
+    issue ? { definitions: REFERRAL_CLAIM.definitions, fields: REFERRAL_CLAIM.fields, variables: { referral: issue.claim } } : undefined);
   return sale;
 }
 

@@ -16,6 +16,7 @@ import { BizBadge } from "@/shared/components/business/biz-badge";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
 import { Money } from "@/shared/components/modern/money";
 import { QueryState } from "@/shared/components/modern/query-state";
+import { EMPTY } from "@/shared/lib/empty-value";
 import { formatDate } from "@/shared/lib/format-date";
 import { useContractHref } from "../components/use-href";
 import { humanize } from "@/shared/lib/humanize";
@@ -52,12 +53,14 @@ export function FinanceCollectionsPanel() {
   const columns = useMemo<ColumnDef<CollectionRow, unknown>[]>(
     () => [
       { id: "customer", header: "Customer", cell: ({ row }) => <span className="tw:font-semibold">{row.original.contract.customerName}</span> },
+      { id: "plan", header: "Plan", meta: { className: "tw:hidden tw:md:table-cell" }, cell: ({ row }) => tierName(row.original.contract.productCode) },
+      { id: "vip", header: "VIP Number", meta: { className: "tw:hidden tw:lg:table-cell" }, cell: ({ row }) => <span className="tw:font-mono">{row.original.contract.vipNumber ?? EMPTY}</span> },
       { id: "balance", header: "Balance", cell: ({ row }) => <Money value={row.original.balance} /> },
       { id: "overdue", header: "Overdue", meta: { className: "tw:hidden tw:sm:table-cell" }, cell: ({ row }) => (row.original.overdue > 0 ? <Money value={row.original.overdue} /> : "—") },
       { id: "state", header: "Status", cell: ({ row }) => <CollectionBadge state={row.original.state} /> },
       { id: "next", header: "Next Due", meta: { className: "tw:hidden tw:md:table-cell" }, cell: ({ row }) => formatDate(row.original.nextDue) },
     ],
-    [],
+    [tierName],
   );
   const detail = detailId ? collections.find((row) => row.contract.id === detailId) ?? null : null;
   const openContract = (row: CollectionRow) => router.push(contractHref(row.contract.id));
@@ -65,7 +68,7 @@ export function FinanceCollectionsPanel() {
   return (
     <>
       <AdminStatGrid>
-        <AdminStatCard loading={query.isLoading} error={query.error} label="Receivables" value={<Money value={receivables} />} icon={Wallet} tone="accent" />
+        <AdminStatCard loading={query.isLoading} error={query.error} label="Receivables" value={<Money value={receivables} />} description="What customers still owe; excludes refunds Finance owes them." icon={Wallet} tone="accent" />
       </AdminStatGrid>
       <FilterBar search={search} onSearch={(value) => { setSearch(value); setPage(1); }} searchLabel="Search customers" filters={[{ label: "Status filter", value: collectionState, onChange: (value) => { setCollectionState(value); setPage(1); }, options: COLLECTION_FILTERS }]} />
       <QueryState isLoading={query.isLoading} error={query.error}>

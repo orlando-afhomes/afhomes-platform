@@ -12,6 +12,7 @@ export function CustomerDetailHero({
   displayName,
   status,
   vipPlan,
+  originalPlan,
   customerNumber,
   submittedAt,
   classification,
@@ -20,6 +21,8 @@ export function CustomerDetailHero({
   displayName: string;
   status: CustomerDetailStatus;
   vipPlan: string | null;
+  /** The original application plan, shown only when the current plan differs (card level change). */
+  originalPlan?: string | null;
   customerNumber: string | null;
   submittedAt: string | null;
   classification: "S" | "N" | null | undefined;
@@ -59,6 +62,7 @@ export function CustomerDetailHero({
           </p>
           <p className="customer-detail-hero__id tw:mt-1.5 tw:text-sm tw:text-(--color-text-secondary)">
             Customer ID: {customerNumber ?? "—"}
+            {originalPlan ? ` · Original application plan: ${originalPlan}` : ""}
           </p>
         </div>
       </div>

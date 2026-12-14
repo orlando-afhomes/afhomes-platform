@@ -33,7 +33,7 @@ describe("example placeholders", () => {
     ["Note", "Customer asked for a receipt copy"],
     ["Reason for withholding", "Customer asked for a correction"],
     ["Invoice / Receipt number", "OR-2026-001234"],
-    ["Dated referral reference", "Referral form dated 2026-12-01"],
+    ["Dated referral reference", "RF-2026-0001 · dated 2026-12-01"],
   ])("gives %s an example", (label, example) => {
     expect(exampleFor(label)).toBe(example);
   });

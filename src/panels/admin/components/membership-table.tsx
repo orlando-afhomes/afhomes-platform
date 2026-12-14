@@ -32,6 +32,9 @@ const MEMBERSHIP_ORDER: TableOrder<MembershipView> = {
 const statusKey = (item: MembershipView) => (item.financialHold ? "financial_hold" : item.status);
 const statusLabel = (key: string) => (key === "financial_hold" ? "Payment Hold" : humanize(key));
 function MembershipStatusBadge({ item }: { item: MembershipView }) {
+  if (item.status === "cancelled" && item.replacementPlanName) {
+    return <BizBadge status="cancelled" label={`Cancelled · Replaced by ${item.replacementPlanName}`} />;
+  }
   return item.financialHold ? <BizBadge status="on_hold" label="Payment Hold" /> : <BizBadge status={item.status} />;
 }
 

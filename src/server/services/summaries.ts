@@ -3,7 +3,7 @@ import type { ContractView } from "@/data/contracts/contract-repository";
 import type { DashboardOverview, SalesFigures } from "@/data/contracts/summary-repository";
 import type { SaleView } from "@/data/contracts/sale-repository";
 import { nonStandardStage } from "@/modules/contracts/rules";
-import { collectionStateFor, periodCollections, type CollectionState } from "@/modules/finance/rules";
+import { collectionStateFor, customerCollections, periodCollections, type CollectionState } from "@/modules/finance/rules";
 import { hasOperationPermission } from "@/modules/identity/permissions";
 import { requireAnyModule, requireModuleAction } from "@/server/auth/authorize";
 import { previousPeriod } from "@/modules/reports/kpi-comparison";
@@ -42,11 +42,11 @@ export async function salesSummary(actor: Actor, query: { scope?: ListQuery["sco
 }
 
 /** Receipts page cards: the waiting queue and the verified, adjusted and net amounts of the chosen period. */
-export async function receiptsSummary(actor: Actor, query: { from: string; to: string }): Promise<{ awaiting: number; verified: number; adjusted: number }> {
+export async function receiptsSummary(actor: Actor, query: { from: string; to: string }): Promise<{ awaiting: number; received: number; refunded: number; net: number }> {
   requireModuleAction(actor, "finance", "view");
   const payments = (await visiblePaymentViews(actor)).map(paymentWithoutScope);
-  const { gross, adjusted } = periodCollections(payments, query.from, query.to);
-  return { awaiting: payments.filter((payment) => payment.status === "submitted" || payment.status === "under_review").length, verified: gross, adjusted };
+  const { received, refunded, net } = customerCollections(payments, query.from, query.to);
+  return { awaiting: payments.filter((payment) => payment.status === "submitted" || payment.status === "under_review").length, received, refunded, net };
 }
 
 export type CollectionRow = CollectionState & { contract: ContractView };

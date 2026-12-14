@@ -13,6 +13,13 @@ it("opens the purchase still being prepared even when the customer has a newer f
   expect([finalized, cancelled, draft].reduce<typeof finalized | typeof draft | typeof cancelled | undefined>(preferOpenContract, undefined)).toBe(draft);
 });
 
+it("never opens a purchase that a card level change replaced, even when it is newer", () => {
+  const silver = { status: "finalized", createdAt: "2026-12-01" } as const;
+  const replacedGold = { status: "finalized", createdAt: "2026-12-14", replacedByContractId: "silver" } as const;
+  expect([silver, replacedGold].reduce<{ status: "finalized"; createdAt: string; replacedByContractId?: string } | undefined>(preferOpenContract, undefined)).toBe(silver);
+  expect([replacedGold].reduce<{ status: "finalized"; createdAt: string; replacedByContractId?: string } | undefined>(preferOpenContract, undefined)).toBeUndefined();
+});
+
 const t04: PaymentScheme = {
   id: "scheme-t04",
   label: "4-Month Installment",

@@ -47,6 +47,7 @@ describe("registration review rules (doc 04 sections 5 and 10)", () => {
     expect(approvalErrors(same, [], "2026-11-13")).toHaveProperty("referralReference");
     expect(approvalErrors({ ...same, referralReference: "  " }, [], "2026-11-13")).toHaveProperty("referralReference");
     expect(approvalErrors({ ...same, referralReference: "FB lead 2026-10-30" }, [], "2026-11-13")).toEqual({});
+    expect(approvalErrors({ ...same, referralReference: "RF-2026-0001 · dated 2026-11-01" }, [], "2026-11-13")).toEqual({});
     expect(approvalErrors({ ownerMemberId: "mem-1", referrerMemberId: "mem-2" }, [], "2026-11-13")).toEqual({});
   });
 });

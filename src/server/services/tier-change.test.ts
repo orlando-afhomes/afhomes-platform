@@ -423,6 +423,15 @@ describe.skipIf(!up)("card level change (emulators)", () => {
     await payments.adjustPayment(finance, goldPaymentId, { kind: "refund", amountCentavos: 12_000_000, reason: "Card level downgrade excess refund." });
     const refunded = await records.loadPaymentsOfContract(contractId, saleId);
     expect(refunded.flatMap((item) => item.adjustments).some((item) => item.kind === "refund" && item.amountCentavos === 12_000_000)).toBe(true);
+    expect(await records.loadMembershipForContract(contractId)).toMatchObject({ status: "cancelled", financialHold: false });
+    expect(await records.loadMembershipForContract(replacementId)).toMatchObject({ status: "pending", financialHold: false });
+
+    // A historical false hold can exist from before the fix. The list must not expose it as a current hold.
+    await db.dbWrite('mutation($id: UUID!) { membership_update(id: $id, data: { financialHold: true }) }', { id: oldMembership!.id });
+    const membershipService = await import("./membership");
+    const listed = (await membershipService.list(superAdmin)).find((item) => item.id === oldMembership!.id);
+    expect(listed).toMatchObject({ status: "cancelled", financialHold: false, replacementPlanName: "Silver VIP" });
+    expect(await records.loadMembershipForContract(contractId)).toMatchObject({ financialHold: true });
 
     // Reports and Closed Deal counts: the old sale is excluded, the replacement is counted once, and the money is not lost.
     const { snapshotCounts, confirmedValueInPeriod } = await import("@/modules/sales/rules");

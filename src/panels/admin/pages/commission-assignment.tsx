@@ -16,7 +16,8 @@ import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table
 import { FormDialog } from "@/shared/components/modern/form-dialog";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
-import { Percent } from "lucide-react";
+import { Pencil, Percent } from "lucide-react";
+import { DetailActions } from "@/shared/components/modern/detail-actions";
 import { CheckboxField, SelectField, TextField } from "@/shared/forms/modern";
 import { Button } from "@/shared/ui/button";
 import { CommissionPositionRateSettings } from "./commission-settings";
@@ -58,6 +59,7 @@ export function CommissionRatesPanel({ editing, onEditingChange, saleContext }: 
   const [product, setProduct] = useState("all");
   const [role, setRole] = useState("all");
   const [detailKey, setDetailKey] = useState<string | null>(null);
+  const [editingRow, setEditingRow] = useState<RateRow | null>(null);
   const detail = detailKey ? (query.data?.rates ?? []).find((item) => rateKey(item) === detailKey) ?? null : null;
   const rates = useMemo(
     () => (query.data?.rates ?? []).filter((item) => (product === "all" || item.product === product) && (role === "all" || item.role === role) && matchesSearch(search, item.memberName)),
@@ -77,6 +79,7 @@ export function CommissionRatesPanel({ editing, onEditingChange, saleContext }: 
       {allowed && query.data ? <CommissionPositionRateSettings rates={query.data.positionRates} /> : null}
       <RecordDetailsSheet open={detail !== null} onClose={() => setDetailKey(null)} title={detail ? detail.memberName : "Commission Rate"}
         icon={<Percent />}
+        footer={detail && allowed ? <DetailActions actions={[{ key: "edit", label: "Edit Rate", variant: "default", next: true, icon: Pencil, onClick: () => { setEditingRow(detail); setDetailKey(null); } }]} /> : undefined}
         sections={detail ? [
           {
             title: "Commission",
@@ -98,23 +101,28 @@ export function CommissionRatesPanel({ editing, onEditingChange, saleContext }: 
         <RateDialog key={saleContext ? `${saleContext.saleId}:${saleContext.role}` : "direct"}
           directory={query.data} onClose={() => onEditingChange(false)} saleContext={saleContext} />
       ) : null}
+      {allowed && editingRow && query.data ? (
+        <RateDialog key={`edit:${rateKey(editingRow)}`} directory={query.data} onClose={() => setEditingRow(null)} initial={editingRow} />
+      ) : null}
     </>
   );
 }
 
-function RateDialog({ directory, onClose, saleContext }: {
+function RateDialog({ directory, onClose, saleContext, initial }: {
   directory: CommissionRateDirectory;
   onClose: () => void;
   saleContext?: RateSaleContext;
+  /** Editing an existing rate: the seller, product and type are fixed and the current values are filled in. */
+  initial?: RateRow;
 }) {
   const vip = useSales();
   const tierName = useTierDisplayName();
   const igp = useIgpRegister(true);
   const [customerChoice, setCustomerChoice] = useState<string>();
   const [saleChoice, setSaleChoice] = useState<string>();
-  const [directSeller, setDirectSeller] = useState("");
-  const [directProduct, setDirectProduct] = useState<CommissionProduct>("VIP");
-  const [role, setRole] = useState<CommissionRole>(saleContext?.role ?? "DSC");
+  const [directSeller, setDirectSeller] = useState(initial?.memberId ?? "");
+  const [directProduct, setDirectProduct] = useState<CommissionProduct>(initial?.product ?? "VIP");
+  const [role, setRole] = useState<CommissionRole>(initial?.role ?? saleContext?.role ?? "DSC");
   const [reason, setReason] = useState("");
   const [draft, setDraft] = useState<{ key: string; rate: string; standard: string }>();
   const [error, setError] = useState<string>();
@@ -179,7 +187,7 @@ function RateDialog({ directory, onClose, saleContext }: {
     standard: current?.standardRateBp != null ? String(current.standardRateBp / 100) : "",
   };
   return (
-    <FormDialog open title="Set Approved Commission Rate"
+    <FormDialog open title={initial ? "Edit Approved Commission Rate" : "Set Approved Commission Rate"}
       description="Saving updates this seller’s rate for future number issuances."
       submitText="Save Rate" error={error} pending={save.isPending || apply.isPending}
       onClose={onClose} onSubmit={() => {
@@ -214,7 +222,7 @@ function RateDialog({ directory, onClose, saleContext }: {
           onClose();
         }).catch((failure: Error) => setError(failure.message));
       }}>
-      <SelectField label="Customer" value={customerId} options={customers} allowClear clearLabel="Set rate directly for a seller"
+      {initial ? null : <SelectField label="Customer" value={customerId} options={customers} allowClear clearLabel="Set rate directly for a seller"
         loading={loadingSales} placeholder="Search by customer name"
         hint="Optional. Select a customer to find the seller on an existing sale."
         error={readingLink && !linkedSale && !loadingSales ? "This sale could not be opened. Select a customer or set the rate directly." : undefined}
@@ -223,7 +231,7 @@ function RateDialog({ directory, onClose, saleContext }: {
           setSaleChoice(undefined);
           setRole("DSC");
           resetRateFields();
-        }} />
+        }} />}
       {customerId ? (
         <SelectField label="Sale" required value={selectedSale?.id ?? ""} disabled={customerSales.length === 1}
           options={customerSales.map((sale) => ({ value: sale.id, label: sale.label }))}
@@ -234,16 +242,16 @@ function RateDialog({ directory, onClose, saleContext }: {
             resetRateFields();
           }} />
       ) : null}
-      <SelectField label="Seller" required value={memberId} disabled={fromSale} onChange={(value) => {
+      <SelectField label="Seller" required value={memberId} disabled={fromSale || Boolean(initial)} onChange={(value) => {
         setDirectSeller(value);
         resetRateFields();
       }}
         options={directory.members.map(({ id, name }) => ({ value: id, label: name }))} />
-      <SelectField label="Product" required value={product} disabled={fromSale} onChange={(value) => {
+      <SelectField label="Product" required value={product} disabled={fromSale || Boolean(initial)} onChange={(value) => {
         setDirectProduct(value);
         resetRateFields();
       }} options={[{ value: "VIP", label: "VIP" }, { value: "IGP", label: "Property (IGP)" }]} />
-      <SelectField label="Commission type" required value={role} onChange={(value) => {
+      <SelectField label="Commission type" required value={role} disabled={Boolean(initial)} onChange={(value) => {
         setRole(value);
         resetRateFields();
       }} options={[{ value: "DSC", label: COMMISSION_ROLE_LABELS.DSC }, { value: "DRI", label: COMMISSION_ROLE_LABELS.DRI, disabled: fromSale && !selectedSale?.referrerMemberId }]} />

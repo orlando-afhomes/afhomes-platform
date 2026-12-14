@@ -21,6 +21,7 @@ const muted = rgb(64 / 255, 80 / 255, 95 / 255);
 const pale = rgb(232 / 255, 241 / 255, 236 / 255);
 const alternate = rgb(0.977, 0.975, 0.964);
 const line = rgb(0.87, 0.86, 0.83);
+const cardFill = rgb(0.972, 0.984, 0.977);
 const margin = 36;
 const padding = 6;
 const lineHeight = 12;
@@ -124,28 +125,41 @@ export async function buildReportPdf(data: ReportPdfData, assets?: Assets): Prom
   const contentWidth = width - margin * 2;
   const bands = columnBands(data.columns.length, Math.floor(contentWidth / 72));
 
+  /** A heading with a short brand underline, used for "Summary" and "Records". */
+  function sectionHeading(page: PDFPage, top: number, text: string): number {
+    bold.draw(page, text, margin, top - 11, 11, brand);
+    page.drawRectangle({ x: margin, y: top - 17, width: 24, height: 2, color: brand });
+    return top - 27;
+  }
+
+  /** The headline totals as a grid of summary cards: label, large value, then the detail line. */
   function drawTotals(page: PDFPage, top: number, totals: readonly ReportPdfTotal[]): number {
-    let y = top;
-    bold.draw(page, "Totals", margin, y - fontSize, fontSize + 2, brand);
-    y -= lineHeight + 4;
-    const widths = [contentWidth * 0.36, contentWidth * 0.22, contentWidth * 0.42];
-    const xs = [margin, margin + widths[0], margin + widths[0] + widths[1]];
-    const headerHeight = lineHeight + padding * 2;
-    page.drawRectangle({ x: margin, y: y - headerHeight, width: contentWidth, height: headerHeight, color: pale });
-    ["Measure", "Value", "Detail"].forEach((text, index) =>
-      bold.draw(page, text, xs[index] + padding, y - padding - fontSize, fontSize, brand));
-    y -= headerHeight;
-    for (const total of totals) {
-      const cells = [total.label, total.value, total.detail ?? ""].map((text, index) =>
-        regular.wrap(text, widths[index] - padding * 2, fontSize));
-      const height = Math.max(1, ...cells.map((cell) => cell.length)) * lineHeight + padding * 2;
-      if (y - height < margin) throw new Error("The report totals do not fit on this page.");
-      cells.forEach((cell, index) => cell.forEach((text, row) =>
-        regular.draw(page, text, xs[index] + padding, y - padding - fontSize - row * lineHeight, fontSize)));
-      y -= height;
-      page.drawLine({ start: { x: margin, y }, end: { x: width - margin, y }, color: line, thickness: 0.45 });
+    let y = sectionHeading(page, top, "Summary");
+    const gap = 10;
+    const perRow = Math.min(totals.length, landscape ? 4 : 3);
+    const cardWidth = (contentWidth - gap * (perRow - 1)) / perRow;
+    const inner = cardWidth - 14 - 12;
+    for (let start = 0; start < totals.length; start += perRow) {
+      const cards = totals.slice(start, start + perRow).map((total) => ({
+        label: regular.wrap(total.label.toUpperCase(), inner, 7.5),
+        value: bold.wrap(total.value, inner, 15),
+        detail: total.detail ? regular.wrap(total.detail, inner, 8) : [],
+      }));
+      const cardHeight = Math.max(...cards.map((card) => card.label.length * 10 + card.value.length * 18 + card.detail.length * 11)) + 24;
+      if (y - cardHeight < margin) throw new Error("The report totals do not fit on this page.");
+      cards.forEach((card, index) => {
+        const x = margin + index * (cardWidth + gap);
+        page.drawRectangle({ x, y: y - cardHeight, width: cardWidth, height: cardHeight, color: cardFill, borderColor: line, borderWidth: 0.6 });
+        page.drawRectangle({ x, y: y - cardHeight, width: 3.5, height: cardHeight, color: brand });
+        let textY = y - 16;
+        for (const text of card.label) { regular.draw(page, text, x + 14, textY, 7.5, muted); textY -= 10; }
+        textY -= 8;
+        for (const text of card.value) { bold.draw(page, text, x + 14, textY, 15, brand); textY -= 18; }
+        for (const text of card.detail) { regular.draw(page, text, x + 14, textY, 8, muted); textY -= 11; }
+      });
+      y -= cardHeight + gap;
     }
-    return y;
+    return y + gap;
   }
 
   for (const [bandIndex, band] of bands.entries()) {
@@ -178,11 +192,15 @@ export async function buildReportPdf(data: ReportPdfData, assets?: Assets): Prom
           y -= lineHeight;
         }
       }
-      y -= 5;
+      y -= 8;
+      page.drawLine({ start: { x: margin, y }, end: { x: width - margin, y }, color: line, thickness: 0.6 });
+      y -= 14;
       if (totalsPending) {
         totalsPending = false;
         y = drawTotals(page, y, data.totals!);
-        y -= 8;
+        // Clear space between the summary cards and the records table.
+        y -= 22;
+        y = sectionHeading(page, y, "Records");
       }
       if (y - headingHeight < margin + lineHeight + padding * 2) throw new Error("The report header is too long for this page.");
       page.drawRectangle({ x: margin, y: y - headingHeight, width: contentWidth, height: headingHeight, color: pale });

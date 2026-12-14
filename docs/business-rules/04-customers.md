@@ -186,6 +186,8 @@ Acknowledged At is the recorded acknowledgment information. Do not assume a part
 
 **Owner follow-up (2026-11-12).** A blank draft may omit the closing seller. Approval requires the actual eligible closing seller, even for a walk-in. If the closing seller is also the referrer, the Clerk records a short reference to an existing dated referral and the approving Administrator or Super Administrator verifies it. The original evidence stays in its existing location. Finding and closing one's own lead without a separate referral earns closing commission only. Keep prior submitted attributions as recorded and refer unclear legacy assignments for review before calculating new commission.
 
+**Owner decision (2026-12-14), referral number.** The Clerk no longer types the referral reference. The Clerk enters the date on the referral form, which cannot be later than today, and the system issues a referral number `RF-YYYY-NNNN` on Submit; the sequence restarts each Manila year. The stored reference reads `RF-2026-0003 · dated 2026-12-01`, and the Clerk writes the number on the paper form. Issued numbers are never reused or renumbered; if the referrer later changes to someone else, the number is dropped and the gap stays. References typed before this change stay as recorded. The approving Administrator or Super Administrator still verifies the referral before approval. IGP sales use the same RF sequence (doc 14).
+
 ### 7.9 Section I — Acquisition Channel
 
 Acquisition Channel dropdown options (exact approved labels):

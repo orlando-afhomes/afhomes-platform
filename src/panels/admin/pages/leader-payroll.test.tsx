@@ -44,12 +44,24 @@ describe("leader payroll register", () => {
     expect(within(row).getByText("Released")).toBeInTheDocument();
     expect(within(row).queryByText(/^paid$/i)).not.toBeInTheDocument();
     expect(within(row).getAllByText(/1,234\.50/)).toHaveLength(2);
-    fireEvent.click(within(row).getByRole("button", { name: /rosa cruz/i }));
+    fireEvent.click(row);
     const details = await screen.findByRole("dialog", { name: "Rosa Cruz" });
     expect(within(details).getByRole("link", { name: "Print" })).toHaveAttribute("href", expect.stringMatching(/&memberId=leader-1$/));
     expect(within(details).getByText("Awaiting confirmation")).toBeInTheDocument();
     expect(within(details).queryByRole("group", { name: "Payment receipt exports" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /approve payroll|confirm payment/i })).not.toBeInTheDocument();
+  });
+
+  it("opens the leader details from the keyboard on a focused row", async () => {
+    renderWithApi(<LeaderPayrollPanel />, "dev-admin", withSettings((url) => {
+      if (url.pathname === path) return json(register(url.searchParams.get("month")!, [leader]));
+    }));
+
+    const row = await screen.findByRole("row", { name: /rosa cruz/i });
+    row.focus();
+    expect(row).toHaveFocus();
+    fireEvent.keyDown(row, { key: "Enter" });
+    expect(await screen.findByRole("dialog", { name: "Rosa Cruz" })).toBeInTheDocument();
   });
 
   it("switches months without showing the previous month's rows or exporting them", async () => {
@@ -108,7 +120,7 @@ describe("leader payroll register", () => {
     expect(await screen.findByRole("dialog", { name: "Position terms · SM" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
-    fireEvent.click(await screen.findByRole("button", { name: "Rosa Cruz" }));
+    fireEvent.click(await screen.findByRole("row", { name: /rosa cruz/i }));
     const details = await screen.findByRole("dialog", { name: "Rosa Cruz" });
     fireEvent.click(within(details).getByRole("button", { name: "Payroll settings" }));
     expect(await screen.findByRole("dialog", { name: "Payroll settings · Rosa Cruz" })).toBeInTheDocument();
@@ -122,7 +134,7 @@ describe("leader payroll register", () => {
       const row = { ...leader, payments: commands.length ? leader.payments : [] };
       return json(register(url.searchParams.get("month") ?? (commands[0] as { month: string }).month, [row], { liveEnabled: true, canRecordPayment: true }));
     }));
-    fireEvent.click(await screen.findByRole("button", { name: "Rosa Cruz" }));
+    fireEvent.click(await screen.findByRole("row", { name: /rosa cruz/i }));
     fireEvent.click(await screen.findByRole("button", { name: "Record payment" }));
     const form = await screen.findByRole("dialog", { name: "Record payment" });
     fireEvent.change(within(form).getByLabelText(/amount/i), { target: { value: "1,234.50" } });
@@ -140,7 +152,7 @@ describe("leader payroll register", () => {
       if (request?.method === "POST") commands.push(JSON.parse(String(request.body)));
       return json(register(url.searchParams.get("month")!, [leader], { lifecycle: "closed", liveEnabled: true, canCorrect: true }));
     }));
-    fireEvent.click(await screen.findByRole("button", { name: "Rosa Cruz" }));
+    fireEvent.click(await screen.findByRole("row", { name: /rosa cruz/i }));
     fireEvent.click(await screen.findByRole("button", { name: "Correct payroll" }));
     const form = await screen.findByRole("dialog", { name: "Correct closed payroll" });
     fireEvent.change(within(form).getByLabelText(/ba adjustment/i), { target: { value: "1,234.50" } });
@@ -155,7 +167,7 @@ describe("leader payroll register", () => {
     renderWithApi(<LeaderPayrollPanel />, "dev-admin", withSettings((url) => {
       if (url.pathname === path) return json(register(url.searchParams.get("month")!, [confirmed], { liveEnabled: true, canConfirmPayment: true }));
     }));
-    fireEvent.click(await screen.findByRole("button", { name: "Rosa Cruz" }));
+    fireEvent.click(await screen.findByRole("row", { name: /rosa cruz/i }));
     const receipt = within(await screen.findByRole("dialog")).getByRole("group", { name: "Payment receipt exports" });
     expect(within(receipt).getByRole("link", { name: "PDF" })).toHaveAttribute("href", expect.stringMatching(/&format=pdf&memberId=leader-1&paymentId=payment-1$/));
     expect(screen.queryByRole("button", { name: "Confirm payment" })).not.toBeInTheDocument();
@@ -168,7 +180,7 @@ describe("leader payroll register", () => {
 
     expect(await screen.findByRole("row", { name: /rosa cruz/i })).toBeInTheDocument();
     expect(screen.queryByText("Position terms")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Rosa Cruz" }));
+    fireEvent.click(screen.getByRole("row", { name: /rosa cruz/i }));
     const details = await screen.findByRole("dialog", { name: "Rosa Cruz" });
     expect(within(details).queryByRole("button", { name: "Payroll settings" })).not.toBeInTheDocument();
   });

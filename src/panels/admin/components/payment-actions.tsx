@@ -19,12 +19,13 @@ import { MoneyField, SelectField, StandardDateField, TakePictureButton, TextArea
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { ImagePreview } from "@/shared/components/modern/image-preview";
+import { Money } from "@/shared/components/modern/money";
 import { toast } from "sonner";
 import { FormDialog, ReasonDialog } from "@/shared/components/modern/form-dialog";
 import { RowActionsMenu, type RowActionTone } from "@/shared/components/modern/row-menu";
 import { DetailActions } from "@/shared/components/modern/detail-actions";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
-import { PurgeDialog, PurgeRecordButton, usePurgeSelection } from "./purge-button";
+import { PurgeDialog, usePurgeSelection } from "./purge-button";
 import { BizBadge } from "@/shared/components/business/biz-badge";
 import { formatDate } from "@/shared/lib/format-date";
 import { humanize } from "@/shared/lib/humanize";
@@ -351,7 +352,7 @@ function AdjustDialog({ payment, onClose }: { payment: PaymentView | null; onClo
     }
   };
   return (
-    <FormDialog open title="Refund Payment" description={`The original payment stays on record. Up to ${formatPeso(adjustableCentavos(payment))} can still be adjusted.`} submitText="Record" submitVariant="warning" pending={action.isPending} error={error} onClose={onClose} onSubmit={() => void send()}>
+    <FormDialog open title="Refund Payment" description={`The original payment stays on record. Up to ${formatPeso(adjustableCentavos(payment))} can still be adjusted. This records the refund for Finance; it does not send the money.`} submitText="Record" submitVariant="warning" pending={action.isPending} error={error} onClose={onClose} onSubmit={() => void send()}>
       <SelectField
         label="Type"
         required
@@ -371,7 +372,13 @@ type PaymentItem = { key: string; label: string; tone?: RowActionTone; icon: Luc
 /** Footer button color for each row-menu tone: success green, warning amber, danger red, otherwise neutral. */
 const TONE_VARIANT = { success: "success", warning: "warning", danger: "destructive", info: "info", default: "outline" } as const;
 
-const PURPOSE_TEXT = (value: string) => humanize(value);
+const PURPOSE_TEXT = (value: string) => (value === "credit_transfer" ? "Internal transfer" : humanize(value));
+
+/** One receipt's adjustments, split: money moved to a replacement contract vs money refunded or reversed. */
+function adjustmentKinds(payment: Pick<PaymentView, "adjustments">) {
+  const sum = (kinds: readonly string[]) => payment.adjustments.filter((item) => kinds.includes(item.kind)).reduce((total, item) => total + item.amountCentavos, 0);
+  return { transferred: sum(["transfer_out"]), refunded: sum(["refund", "reversal"]) };
+}
 
 /**
  * Finance row actions for payments (verify, return, reject, reverse
@@ -435,14 +442,12 @@ export function usePaymentActions({ readOnly = false }: { readOnly?: boolean } =
     return <RowActionsMenu itemName={`payment for ${payment.customerName}`} onOpen={() => markRead(payment.id)} extraItems={items} />;
   };
 
+  // At most two buttons; the permanent delete always sits in the "More actions" menu.
   const detailFooter = detail && !readOnly ? (
-    <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-      <DetailActions inline actions={itemsFor(detail).map((item) => ({ ...item, next: item.key === "verify" || item.key === "resend", variant: TONE_VARIANT[item.tone ?? "default"] }))} />
-      {/* Permanent delete sits at the far right of the footer, apart from the workflow actions. */}
-      <div className="tw:ml-auto">
-        <PurgeRecordButton type="receipt" recordId={detail.id} onDone={() => setDetailId(null)} />
-      </div>
-    </div>
+    <DetailActions actions={[
+      ...itemsFor(detail).map((item) => ({ ...item, next: item.key === "verify" || item.key === "resend", variant: TONE_VARIANT[item.tone ?? "default"] })),
+      canPurge && { key: "purge", label: "Delete permanently", variant: "destructive" as const, icon: Trash2, menu: true, onClick: () => setPurging(detail) },
+    ]} />
   ) : undefined;
 
   const dialogs = (
@@ -463,7 +468,7 @@ export function usePaymentActions({ readOnly = false }: { readOnly?: boolean } =
         }}
       />
       <AdjustDialog payment={adjusting} onClose={() => setAdjusting(null)} />
-      {purging ? <PurgeDialog type="receipt" recordId={purging.id} open onClose={() => setPurging(null)} onDone={() => setPurging(null)} /> : null}
+      {purging ? <PurgeDialog type="receipt" recordId={purging.id} open onClose={() => setPurging(null)} onDone={() => { setPurging(null); setDetailId(null); }} /> : null}
       {resending ? <PaymentResubmitDialog key={resending.id} payment={resending} onClose={() => setResending(null)} /> : null}
       <ReadOpenedRecord type="payment" id={detailQuery.isSuccess && detail?.id === detailId ? detail.id : null} />
       <RecordDetailsSheet
@@ -478,6 +483,8 @@ export function usePaymentActions({ readOnly = false }: { readOnly?: boolean } =
                 {
                   title: "Payment",
                   rows: [
+                    { label: "Type", value: PURPOSE_TEXT(detail.purpose) },
+                    ...(detail.purpose === "credit_transfer" ? [{ label: "Note", value: "Money moved from the replaced contract. It is not a new customer payment." }] : []),
                     { label: "Method", value: detail.method },
                     { label: "Date on receipt", value: formatDate(detail.paidDate) },
                     { label: "Payment reference", value: detail.referenceNo },
@@ -494,7 +501,9 @@ export function usePaymentActions({ readOnly = false }: { readOnly?: boolean } =
                     { label: "Decision note", value: detail.decisionReason },
                     { label: "Possible match", value: suggestedMatchReference !== undefined && suggestedMatchReference !== null ? `Another open payment on this contract has the same amount and date (${suggestedMatchReference || EMPTY}). Check it before verifying.` : null },
                     { label: "Exception", value: detail.referenceConflict ? "This reference is already in use." : detail.approvalBlocked ? "The sale is awaiting approval or closed." : null },
-                    { label: "Adjusted", value: detail.adjustments.length > 0 ? `${detail.adjustments.length} adjustment(s), ${formatPeso(adjustmentTotalCentavos(detail.adjustments))}` : null },
+                    ...(adjustmentKinds(detail).transferred > 0 ? [{ label: "Transferred to replacement", value: <Money value={adjustmentKinds(detail).transferred} /> }] : []),
+                    ...(adjustmentKinds(detail).refunded > 0 ? [{ label: "Refunded or reversed", value: <Money value={adjustmentKinds(detail).refunded} /> }] : []),
+                    ...(detail.adjustments.length > 0 ? [{ label: "Remaining on this receipt", value: <Money value={detail.amountCentavos - adjustmentTotalCentavos(detail.adjustments)} /> }] : []),
                   ],
                 },
               ]

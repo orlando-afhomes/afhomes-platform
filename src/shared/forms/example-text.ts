@@ -36,7 +36,7 @@ const RULES: ReadonlyArray<readonly [RegExp, string]> = [
   [/type of business|industry/i, "Retail"],
   [/occupation|^business$/i, "Sari-sari store owner"],
   [/citizenship/i, "Filipino"],
-  [/referral reference/i, "Referral form dated 2026-12-01"],
+  [/referral reference/i, "RF-2026-0001 · dated 2026-12-01"],
   [/reference|receipt number|invoice|official receipt|\bor\b/i, "OR-2026-001234"],
   [/payment code/i, "T04"],
   [/product code/i, "G1"],

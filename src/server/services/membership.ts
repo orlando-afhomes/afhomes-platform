@@ -36,8 +36,12 @@ export async function list(actor: Actor): Promise<MembershipView[]> {
     if (!contract || !canSeeContractRecord(actor.identity, contract.contract)) continue;
     const payments = membership.status === "pending" ? await loadPaymentsOfContract(membership.contractId, null) : [];
     const check = membership.status === "pending" ? checkActivationEligibility(contract.contract, payments) : { eligible: false, reasons: [] as string[] };
+    const replacementCode = contract.contract.replacedByContractId ? contract.contract.tierChange?.productCode : undefined;
     views.push({
       ...membership,
+      // A historical hold flag does not apply to a cancelled membership.
+      financialHold: membership.status !== "cancelled" && !contract.contract.replacedByContractId && membership.financialHold,
+      replacementPlanName: replacementCode ? products.find((item) => item.code === replacementCode)?.name ?? replacementCode : undefined,
       customerName: customers.find((item) => item.id === membership.customerId)?.displayName ?? "Unknown customer",
       productName: products.find((item) => item.code === membership.productCode)?.name ?? membership.productCode,
       schemeLabel: (contract.contract.schemeLabel as string | undefined) ?? "",

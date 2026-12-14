@@ -7,6 +7,7 @@ import { customerAttributionErrors, pendingAttributionMemberIds } from "@/module
 import { currentManilaYear, nextCustomerId } from "@/modules/customers/customer-number";
 import { MAX_EXPORT_ROWS } from "@/modules/customers/export";
 import { approvalErrors, canReviewRegistration, isEditableRegistration } from "@/modules/customers/review";
+import { sellerIsReferrer } from "@/modules/customers/referral-number";
 import { composeCustomerName, customerRecordName, restrictCustomer, validateCustomerForSubmit } from "@/modules/customers/rules";
 import { preferOpenContract } from "@/modules/contracts/rules";
 import type { Contract } from "@/modules/contracts/types";
@@ -34,6 +35,7 @@ import { type IdentityHolder, attachCustomerIdentityImage, customerIdentityFileO
 import { manilaDateOf } from "@/shared/lib/dates";
 import { conflict, invalid, newId, notFound, nowIso, today, transact } from "@/server/services/common";
 import { listPage, type ListConfig, type ListQuery } from "@/server/services/list-page";
+import { REFERRAL_CLAIM, referralConflict, settleReferralReference, type ReferralIssue } from "@/server/services/referral-numbers";
 import type { OrgMember } from "@/modules/organization/types";
 
 const isBroad = (actor: Actor) => activeIdentityRoles(actor.identity).some((role) => BROAD_ROLES.has(role));
@@ -107,7 +109,7 @@ export async function visibleCustomerList(actor: Actor): Promise<Customer[] | nu
   return visibleTo(actor, await loadCustomers(), await loadScopeMembers());
 }
 
-export type CustomerContractLink = { openContractId: string | null; hasContract: boolean };
+export type CustomerContractLink = { openContractId: string | null; hasContract: boolean; currentPlanCode?: string | null };
 
 /** The stored statuses a list status filter stands for (the same grouping as CUSTOMER_LIST.status). */
 function storedStatuses(status: string | undefined): string[] | undefined {
@@ -150,7 +152,7 @@ export async function listCustomers(actor: Actor, query: ListQuery) {
   const links = items.map((customer): [string, CustomerContractLink] => {
     const contracts = contractsByCustomer.get(customer.id) ?? [];
     const open = contracts.filter((contract) => canSeeContractRecord(actor.identity, contract)).reduce<Contract | undefined>((current, contract) => preferOpenContract(current, contract), undefined);
-    return [customer.id, { openContractId: open?.id ?? null, hasContract: contracts.length > 0 }];
+    return [customer.id, { openContractId: open?.id ?? null, hasContract: contracts.length > 0, currentPlanCode: open?.productCode ?? null }];
   });
   return { ...result, items, contractLinks: Object.fromEntries(links) as Record<string, CustomerContractLink> };
 }
@@ -236,14 +238,28 @@ export async function createCustomerDraft(actor: Actor, input: CustomerDraftInpu
   return clientCustomer(customer);
 }
 
+/**
+ * Owner decision 2026-12-14: when the closing seller is also the referrer, the Clerk enters the referral form date and
+ * the system issues `RF-YYYY-NNNN`, stored as `RF-2026-0003 · dated 2026-12-01`. An issued number is kept (only its date
+ * may change); a legacy typed reference is kept until a date is entered. Returns the new number to reserve, if any.
+ */
+async function settleReferral(customer: Customer): Promise<ReferralIssue | null> {
+  const same = sellerIsReferrer(customer);
+  const { reference, issue } = await settleReferralReference({ same, current: customer.referralReference, date: customer.referralDate, field: "referralDate" });
+  customer.referralReference = reference;
+  if (!same) customer.referralDate = null;
+  return issue;
+}
+
 /** Writes the record back only while it is still in one of the expected states (a concurrent change makes this fail with 409). */
-async function saveCustomer(actor: Actor, customer: Customer, fromStatuses: string[], audit: { action: string; details: Record<string, unknown> }): Promise<void> {
+async function saveCustomer(actor: Actor, customer: Customer, fromStatuses: string[], audit: { action: string; details: Record<string, unknown> }, referral: ReferralIssue | null = null): Promise<void> {
   const { columns, profile } = customerColumns(customer);
   await transact(actor, {
-    variableDefinitions: "$id: UUID!, $from: [String!]!, $displayName: String!, $owner: UUID, $branch: String, $status: String!, $number: String, $createdOn: Date!, $rank: Int!, $profile: Any!",
+    variableDefinitions: `$id: UUID!, $from: [String!]!, $displayName: String!, $owner: UUID, $branch: String, $status: String!, $number: String, $createdOn: Date!, $rank: Int!, $profile: Any!${referral ? `, ${REFERRAL_CLAIM.definitions}` : ""}`,
     fields: `upd: customer_updateMany(where: { id: { eq: $id }, status: { in: $from } }, data: { displayName: $displayName, ownerMemberId: $owner, branchId: $branch, status: $status, customerNumber: $number, createdOn: $createdOn, listRank: $rank, profile: $profile })
+${referral ? REFERRAL_CLAIM.fields : ""}
 query @redact { customer(id: $id) @check(expr: "response.upd == 1", message: "STALE_CUSTOMER") { id } }`,
-    variables: { id: customer.id, from: fromStatuses, displayName: columns.displayName, owner: columns.ownerMemberId ?? null, branch: customer.branchId, status: columns.status, number: columns.customerNumber ?? null, createdOn: columns.createdOn, rank: columns.listRank, profile },
+    variables: { id: customer.id, from: fromStatuses, displayName: columns.displayName, owner: columns.ownerMemberId ?? null, branch: customer.branchId, status: columns.status, number: columns.customerNumber ?? null, createdOn: columns.createdOn, rank: columns.listRank, profile, ...(referral ? { referral: referral.claim } : {}) },
     audit: [{ action: audit.action, entityType: "customer", entityId: customer.id, details: { module: "customers", ...audit.details } }],
     markers: { STALE_CUSTOMER: conflict("customer_changed", "This customer changed while you were working. Reload and try again.") },
   });
@@ -347,21 +363,24 @@ export async function submitCustomer(actor: Actor, id: string, input: CustomerDr
     assertReferences(members, merged, products, schemes);
     assignClosingSeller(members, customer, input);
     applyCustomerInput(customer, input);
+    const referral = await settleReferral(customer);
     if (assignsNumber) customer.customerNumber = merged.customerNumber;
     customer.status = "submitted";
     customer.submittedAt = today();
     customer.reviewReason = null;
     step(customer, actor, "submitted");
+    const notes = [assignsNumber ? `customerNumber:${customer.customerNumber}` : null, referral ? `referral:${referral.number}` : null].filter(Boolean);
     try {
-      await saveCustomer(actor, customer, ["draft", "sent_back"], { action: BUSINESS_AUDIT_ACTIONS.CUSTOMER_SUBMITTED, details: { previousValue: previousStatus, newValue: assignsNumber ? `submitted; customerNumber:${customer.customerNumber}` : "submitted" } });
+      await saveCustomer(actor, customer, ["draft", "sent_back"], { action: BUSINESS_AUDIT_ACTIONS.CUSTOMER_SUBMITTED, details: { previousValue: previousStatus, newValue: ["submitted", ...notes].join("; ") } }, referral);
       return clientCustomer(customer);
     } catch (error) {
       if (assignsNumber && uniqueViolation(error) === "customer_customerNumber_uidx") continue;
+      if (referral && referralConflict(error)) continue;
       if (uniqueViolation(error) === "customer_customerNumber_uidx") failValidation({ customerNumber: "This Customer ID is already used by another customer." });
       throw error;
     }
   }
-  throw conflict("number_busy", "Could not assign a Customer ID. Try again.");
+  throw conflict("number_busy", "Could not assign the Customer ID or referral number. Try again.");
 }
 
 export async function approveCustomer(actor: Actor, id: string): Promise<Customer> {
@@ -403,26 +422,41 @@ export async function correctCustomer(actor: Actor, id: string, input: CustomerD
   requireOperation(actor, "customers.manage");
   requireModuleAction(actor, "customers", "edit");
   if (!reason.trim()) throw invalid("A reason is required for a data correction.");
-  const customer = await ownRecord(actor, id);
-  if (isEditableRegistration(customer.status)) throw conflict("edit_directly", "Draft customers are edited directly.");
-  if (customer.status === "rejected") throw conflict("rejected", "A rejected registration cannot be corrected.");
-  const members = await loadScopeMembers();
-  const [products, schemes] = await Promise.all([loadProducts(), loadPaymentSchemes()]);
-  const merged = { ...customer, ...input, displayName: input.displayName || customer.displayName } as CustomerDraftInput;
-  const requestedNumber = typeof merged.customerNumber === "string" ? merged.customerNumber.trim() : "";
-  const numberCandidates = requestedNumber ? await loadCustomersByNumbers([requestedNumber]) : [];
-  const errors = validateCustomerForSubmit(merged, numberCandidates, customer.id, supplementaryAllowed(merged.vipPlan, products));
-  if (Object.keys(errors).length > 0) failValidation(errors as Record<string, string>);
-  assertReferences(members, merged, products, schemes);
-  const previousNumber = customer.customerNumber ?? null;
-  assignClosingSeller(members, customer, input);
-  applyCustomerInput(customer, input);
-  const nextNumber = customer.customerNumber ?? null;
-  const numberChange = nextNumber !== previousNumber
-    ? { previousValue: `customerNumber:${previousNumber ?? "none"}`, newValue: `customerNumber:${nextNumber ?? "none"}` }
-    : { newValue: customer.status };
-  await saveCustomer(actor, customer, [customer.status], { action: BUSINESS_AUDIT_ACTIONS.CUSTOMER_CORRECTED, details: { ...numberChange, reason: reason.trim() } });
-  return clientCustomer(customer);
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const customer = await ownRecord(actor, id);
+    if (isEditableRegistration(customer.status)) throw conflict("edit_directly", "Draft customers are edited directly.");
+    if (customer.status === "rejected") throw conflict("rejected", "A rejected registration cannot be corrected.");
+    const members = await loadScopeMembers();
+    const [products, schemes] = await Promise.all([loadProducts(), loadPaymentSchemes()]);
+    const merged = { ...customer, ...input, displayName: input.displayName || customer.displayName } as CustomerDraftInput;
+    const requestedNumber = typeof merged.customerNumber === "string" ? merged.customerNumber.trim() : "";
+    const numberCandidates = requestedNumber ? await loadCustomersByNumbers([requestedNumber]) : [];
+    const errors = validateCustomerForSubmit(merged, numberCandidates, customer.id, supplementaryAllowed(merged.vipPlan, products));
+    if (Object.keys(errors).length > 0) failValidation(errors as Record<string, string>);
+    assertReferences(members, merged, products, schemes);
+    const previousNumber = customer.customerNumber ?? null;
+    const previousReferral = customer.referralReference ?? null;
+    assignClosingSeller(members, customer, input);
+    applyCustomerInput(customer, input);
+    const referral = await settleReferral(customer);
+    const nextNumber = customer.customerNumber ?? null;
+    const nextReferral = customer.referralReference ?? null;
+    const changes = [
+      nextNumber !== previousNumber ? [`customerNumber:${previousNumber ?? "none"}`, `customerNumber:${nextNumber ?? "none"}`] : null,
+      nextReferral !== previousReferral ? [`referral:${previousReferral ?? "none"}`, `referral:${nextReferral ?? "none"}`] : null,
+    ].filter((change): change is string[] => change !== null);
+    const details = changes.length > 0
+      ? { previousValue: changes.map(([before]) => before).join("; "), newValue: changes.map(([, after]) => after).join("; ") }
+      : { newValue: customer.status };
+    try {
+      await saveCustomer(actor, customer, [customer.status], { action: BUSINESS_AUDIT_ACTIONS.CUSTOMER_CORRECTED, details: { ...details, reason: reason.trim() } }, referral);
+      return clientCustomer(customer);
+    } catch (error) {
+      if (referral && referralConflict(error)) continue;
+      throw error;
+    }
+  }
+  throw conflict("number_busy", "Could not assign a referral number. Try again.");
 }
 
 // ---------------------------------------------------------------- export

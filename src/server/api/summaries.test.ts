@@ -3,7 +3,7 @@
 // (the disposable test emulators for `npm run test:emulators`, loaded with `npm run db:seed:test`).
 import { beforeAll, describe, expect, it } from "vitest";
 import { confirmedCountInPeriod, confirmedValueInPeriod, snapshotCounts, totalsFor } from "@/modules/sales/rules";
-import { periodCollections } from "@/modules/finance/rules";
+import { customerCollections } from "@/modules/finance/rules";
 import { call, configureEmulatorEnv, emulatorsUp, sessionCookieFor } from "@/server/testing/emulator";
 import { manilaToday } from "@/shared/lib/dates";
 
@@ -69,9 +69,10 @@ describe.skipIf(!up)("server-side totals, lists and filters (emulators)", () => 
   it("adds up the receipts cards and filters the receipts list the way the page does", async () => {
     const payments = await all(routes.payments.GET, "sample-finance", "/api/v1/payments");
     const result = await summary("receipts", "sample-finance", `from=${from}&to=${to}`);
-    const expected = periodCollections(payments as never, from, to);
-    expect(result.verified).toBe(expected.gross);
-    expect(result.adjusted).toBe(expected.adjusted);
+    const expected = customerCollections(payments as never, from, to);
+    expect(result.received).toBe(expected.received);
+    expect(result.refunded).toBe(expected.refunded);
+    expect(result.net).toBe(expected.net);
     expect(result.awaiting).toBe(payments.filter((payment) => payment.status === "submitted" || payment.status === "under_review").length);
     const waiting: Json = (await get(routes.payments.GET, "sample-finance", "/api/v1/payments?limit=100&page=1&status=waiting")).body;
     expect(waiting.total).toBe(result.awaiting);

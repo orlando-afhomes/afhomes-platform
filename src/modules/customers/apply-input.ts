@@ -2,11 +2,14 @@ import { isEditableRegistration } from "./review";
 import { composeCustomerName } from "./rules";
 import type { Customer, CustomerDraftInput } from "./types";
 
-/** Fields a submitted or approved record may still change through Submit and Correct. */
+/**
+ * Fields a submitted or approved record may still change through Submit and Correct. `referralReference` is not here:
+ * the server builds it from `referralDate` and the issued RF number, so a client can never type one in.
+ */
 export const COPY_KEYS = [
   "customerNumber", "firstName", "middleName", "lastName", "suffix", "gender", "civilStatus", "dateOfBirth", "mobileNumber",
   "email", "address", "governmentIdType", "governmentIdNumber", "vipPlan", "supplementaryHolder", "paymentSchemeId", "contractClassification",
-  "recommenderMemberId", "referralReference", "acquisitionChannel", "consentDataPrivacy", "idReceivedCertified",
+  "recommenderMemberId", "referralDate", "acquisitionChannel", "consentDataPrivacy", "idReceivedCertified",
 ] as const;
 
 /** Extra fields a draft or sent-back record may change. */

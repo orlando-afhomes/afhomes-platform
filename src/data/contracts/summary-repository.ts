@@ -9,7 +9,8 @@ import type { DashboardActivityItem, ReceivablesBreakdown, TeamContribution } fr
 export type SummaryRange = { from: string; to: string };
 
 export type SalesSummary = { totals: SalesTotals; inPeriod: number; periodCount: number };
-export type ReceiptsSummary = { awaiting: number; verified: number; adjusted: number };
+/** Receipts cards: customer cash only; a card level change's internal transfer is not counted on either side. */
+export type ReceiptsSummary = { awaiting: number; received: number; refunded: number; net: number };
 export type CollectionRow = CollectionState & { contract: ContractView };
 export type CollectionPage = ListPageResult<CollectionRow> & { receivablesCentavos: number };
 

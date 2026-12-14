@@ -64,7 +64,7 @@ export function ContractsTable({ initialStatus = "all" }: { initialStatus?: stri
       { id: "customer", header: "Customer", cell: ({ row }) => <span className="tw:font-semibold">{row.original.customerName}</span> },
       { id: "plan", header: "Plan", meta: { className: "tw:hidden tw:md:table-cell" }, cell: ({ row }) => tierName(row.original.productCode) },
       { id: "price", header: "Price", meta: { className: "tw:hidden tw:sm:table-cell" }, cell: ({ row }) => <Money value={row.original.priceCentavos} /> },
-      { id: "status", header: "Status", cell: ({ row }) => <BizBadge status={row.original.status} /> },
+      { id: "status", header: "Status", cell: ({ row }) => row.original.replacedByContractId ? <BizBadge status="replaced" label="Replaced" /> : <BizBadge status={row.original.status} /> },
       { id: "holds", header: "Holds", meta: { className: "tw:hidden tw:lg:table-cell" }, cell: ({ row }) => (["submitted", "under_review"].includes(row.original.status) && row.original.holds.length > 0 ? <StatusPill tone="warning" icon={Hourglass}>{`${row.original.holds.length} hold${row.original.holds.length > 1 ? "s" : ""}`}</StatusPill> : "—") },
     ],
     [tierName],

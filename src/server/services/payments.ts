@@ -423,8 +423,8 @@ export async function adjustPayment(actor: Actor, id: string, input: { kind: "re
     }
     // F7: any reversal or refund that leaves the total price outstanding holds the membership (doc 09 §17.2);
     // verified money that settles the contract again releases it.
-    const membership = sale ? await loadMembershipForContract(contract.id) : null;
-    if (membership && state && !state.settled && !membership.financialHold) {
+    const membership = sale && !contract.replacedByContractId ? await loadMembershipForContract(contract.id) : null;
+    if (membership && membership.status !== "cancelled" && state && !state.settled && !membership.financialHold) {
       fx.definitions.push("$memId: UUID!");
       fx.variables["memId"] = membership.id;
       fx.fields.push("membership: membership_updateMany(where: { id: { eq: $memId } }, data: { financialHold: true })");

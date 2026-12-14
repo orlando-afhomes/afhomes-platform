@@ -42,6 +42,19 @@ it("keeps the next step visible and runs a destructive action from the menu when
   expect(cancel).toHaveBeenCalledOnce();
 });
 
+it("shows at most two buttons and always puts a menu-only action in the menu", async () => {
+  render(<DetailActions actions={[
+    { key: "fix", label: "Request Fix", variant: "warning", icon: Check },
+    { key: "reject", label: "Reject", variant: "destructive", icon: X },
+    { key: "purge", label: "Delete permanently", variant: "destructive", icon: X, menu: true },
+  ]} />);
+  expect(screen.getByRole("button", { name: "Request Fix" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Reject" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Delete permanently" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "More actions" }));
+  expect(await screen.findByRole("menuitem", { name: "Delete permanently" })).toBeInTheDocument();
+});
+
 it("keeps a purpose color when a desktop action is shown in the overflow menu", async () => {
   render(<DetailActions actions={[
     { key: "print", label: "Print", next: true, variant: "info", icon: Printer },

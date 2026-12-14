@@ -6,6 +6,7 @@ import type { IgpAction, IgpRegister, IgpSaleView } from "@/data/contracts/igp-r
 import { useIgpCatalog } from "@/data/igp-catalog";
 import { useIgpAction } from "@/data/igp-queries";
 import { PAYMENT_METHODS, type PaymentMethod } from "@/modules/finance/types";
+import { referralDateOf, referralNumberOf } from "@/modules/customers/referral-number";
 import { IGP_DOCUMENT_LABELS, JAD_PREFIXES, buildJadNumber, defaultJadPrefix, jadNumberProblem, jadYearMonth, type JadPrefix } from "@/modules/igp/rules";
 import type { IgpClauses, IgpDocumentKey, IgpEntry, IgpScheme } from "@/modules/igp/types";
 import type { ConfirmTone } from "@/shared/components/modern/app-alert";
@@ -50,7 +51,7 @@ export function IgpSaleDialog({ register, sale, mode, onClose }: {
   const [date, setDate] = useState(manilaToday);
   const [seller, setSeller] = useState(sale?.sellerMemberId ?? "");
   const [referrer, setReferrer] = useState(sale?.referrerMemberId ?? "");
-  const [referralReference, setReferralReference] = useState(sale?.referralReference ?? "");
+  const [referralDate, setReferralDate] = useState(referralDateOf(sale?.referralReference) ?? "");
   const [paidDate, setPaidDate] = useState(manilaToday);
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<PaymentMethod>("Cash");
@@ -84,13 +85,13 @@ export function IgpSaleDialog({ register, sale, mode, onClose }: {
   const propertyOwner = unitRecords.find(({ value }) => value === unitId)?.propertyOwner ?? "";
   const build = (): IgpAction => {
     const priceCentavos = parsePesoToCentavos(price) ?? 0;
-    if (mode === "correct" && sale) return { type: "correct", id: sale.id, input: { priceCentavos, referrerMemberId: referrer || null, referralReference, reason } };
+    if (mode === "correct" && sale) return { type: "correct", id: sale.id, input: { priceCentavos, referrerMemberId: referrer || null, referralDate: referralDate || null, reason } };
     const terms = { projectId, unitId, priceCentavos, scheme, termMonths: scheme === "C" ? 1 : Number(term), clauses, date };
     if (mode === "reissue" && sale) return { type: "reissue", id: sale.id, input: { ...terms, reason } };
     return {
       type: "record",
       input: {
-        ...terms, customerId: buyer, sellerMemberId: seller, referrerMemberId: referrer || null, referralReference, entry,
+        ...terms, customerId: buyer, sellerMemberId: seller, referrerMemberId: referrer || null, referralDate: referralDate || null, entry,
         payment: { amountCentavos: parsePesoToCentavos(amount) ?? 0, method, paidDate: receiptDate, documentNo: method === "Cash" ? null : documentNo.trim() || null },
       },
     };
@@ -111,7 +112,10 @@ export function IgpSaleDialog({ register, sale, mode, onClose }: {
       </>}
       {mode === "record" && <SelectField label="Closing seller" value={seller} options={closingOptions} required onChange={(value) => { setSeller(value); if (referrer && referrerOptions.length > 0 && !referrerOptions.some((option) => option.value === referrer)) setReferrer(""); }} />}
       {mode !== "reissue" && <SelectField label="Referrer" value={referrer} options={referrerOptions} allowClear onChange={(value) => { setReferrer(value); if (seller && value && closingOptions.length > 0 && !closingOptions.some((option) => option.value === seller)) setSeller(""); }} />}
-      {mode !== "reissue" && seller && seller === referrer && <TextField label="Verified referral reference" value={referralReference} required onChange={setReferralReference} />}
+      {mode !== "reissue" && seller && seller === referrer && <>
+        <TextField label="Referral number" value={referralNumberOf(sale?.referralReference) ?? "Assigned when you save (RF-YYYY-NNNN)"} disabled onChange={() => undefined} hint={sale?.referralReference && !referralNumberOf(sale.referralReference) ? `Earlier reference: ${sale.referralReference}` : undefined} />
+        <StandardDateField label="Referral form date" value={referralDate} required onChange={setReferralDate} hint="The date on the separate referral. The approver checks the form." />
+      </>}
       {mode === "record" && scheme === "T" && <SelectField label="Issue at" value={entry} options={[{ value: "reservation", label: "Reservation fee payment" }, { value: "cts", label: "Contract to Sell signing" }]} onChange={setEntry} />}
       {mode !== "correct" && <StandardDateField label={mode === "reissue" ? "New issue date" : entry === "cts" ? "Contract to Sell signing date" : "Reservation payment date"} value={date} required onChange={setDate} />}
       {mode === "record" && <>

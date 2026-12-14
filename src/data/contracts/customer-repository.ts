@@ -5,7 +5,9 @@ import type { Customer, CustomerDraftInput } from "@/modules/customers/types";
 /** Stable ID ordering; cursors belong to the current identity's visible collection. */
 export type CustomerPageQuery = ListPageQuery;
 /** With `page`, the server also sends the status counts and, per customer, the open contract and whether any contract exists. */
-export type CustomerPage = ListPageResult<Customer> & { contractLinks?: Record<string, { openContractId: string | null; hasContract: boolean }> };
+export type CustomerPage = ListPageResult<Customer> & {
+  contractLinks?: Record<string, { openContractId: string | null; hasContract: boolean; currentPlanCode?: string | null }>;
+};
 
 export interface CustomerRepository {
   list(options?: MockAsyncOptions): Promise<Customer[]>;

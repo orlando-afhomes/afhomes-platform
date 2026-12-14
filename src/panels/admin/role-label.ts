@@ -3,7 +3,7 @@ import { humanize } from "@/shared/lib/humanize";
 export function getSystemRoleLabel(role: string): string {
   switch (role) {
     case "super_admin":
-      return "Super Admin";
+      return "Super Administrator";
     case "admin":
       return "Administrator";
     case "hr":

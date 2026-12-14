@@ -166,7 +166,7 @@ export function ContractPageFrame({
     );
   }
   const full: ContractRecord = { ...record, contract };
-  const title = recordLabel("Contract", contract.customerName, record.planName);
+  const title = recordLabel(contract.replacedByContractId ? "Replaced Contract" : "Contract", contract.customerName, record.planName);
   return (
     <AdminPage anyOf={anyOf} title={title} crumbs={[...parentCrumbs, { label: title }]} actions={actions?.(full)}>
       <ReadOpenedRecord type="contract" id={record.contractError || (requiresCancellation && !contract.cancellation) ? null : contract.id} />
@@ -216,13 +216,14 @@ function ContractCard({ icon: Icon, title, description, children }: { icon: Luci
 }
 
 export function ContractTiles({ contract, payments }: { contract: ContractView; payments: PaymentView[] }) {
+  const replaced = Boolean(contract.replacedByContractId);
   return (
     <div role="group" aria-label="Contract summary">
       <AdminStatGrid columns={4}>
-        <AdminStatCard label="Contract Price" value={<Money value={contract.priceCentavos} />} icon={Layers} tone="brand" description={contract.priceStatus === "conflict" ? "Source conflict" : "Snapshot"} />
-        <AdminStatCard label="Verified Payments" value={<Money value={totalVerifiedCentavos(payments)} />} icon={CreditCard} tone="success" />
-        <AdminStatCard label="Outstanding Balance" value={<Money value={outstandingBalanceCentavos(contract, payments)} />} icon={Clock} tone="warning" />
-        <AdminStatCard label="Status" value={<BizBadge status={contract.status} />} icon={Tag} tone="neutral" />
+        <AdminStatCard label={replaced ? "Original Contract Price" : "Contract Price"} value={<Money value={contract.priceCentavos} />} icon={Layers} tone="brand" description={contract.priceStatus === "conflict" ? "Source conflict" : "Snapshot"} />
+        <AdminStatCard label={replaced ? "Remaining for Refund Review" : "Verified Payments"} value={<Money value={totalVerifiedCentavos(payments)} />} icon={CreditCard} tone="success" />
+        <AdminStatCard label={replaced ? "Amount Due" : "Outstanding Balance"} value={<Money value={replaced ? 0 : outstandingBalanceCentavos(contract, payments)} />} icon={Clock} tone={replaced ? "neutral" : "warning"} description={replaced ? "No payment due" : undefined} />
+        <AdminStatCard label="Status" value={replaced ? "Replaced" : <BizBadge status={contract.status} />} icon={Tag} tone="neutral" />
       </AdminStatGrid>
     </div>
   );

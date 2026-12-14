@@ -202,6 +202,8 @@ export function buildContractMenuProps(contract: ContractMenuContract, perms: Co
   const cancellable = contract.status !== "cancelled" && !perms.hasActiveMembership;
   const pendingCancel = contract.cancellation?.status === "requested";
   const moneyLocked = perms.hasVerifiedMoney;
+  // A replaced contract is history: its money and work moved to the replacement (doc 06 §9.3).
+  if (contract.replacedByContractId) return { itemName: recordLabel("contract", contract.customerName, contract.productCode), extraItems: [] };
   const sale = contract.saleView ?? null;
   // A signed deal awaiting its first approved payment needs no additional approval here.
   const saleUnapproved = sale?.status === "pending" && !sale.approval;

@@ -40,4 +40,11 @@ it("reads only the approved position rate whose details are opened", async () =>
   await user.click(row);
   expect(screen.getByRole("dialog", { name: "VIP Position Rate" })).toHaveTextContent("Approved SM rate");
   expect(markRecordsRead.mock.calls).toEqual([[["rate-sm"]]]);
+
+  // Edit opens the form for that standard, with the position and type fixed and the rate filled in.
+  await user.click(screen.getByRole("button", { name: "Edit Standard" }));
+  const dialog = await screen.findByRole("dialog", { name: "Edit Approved VIP Standard" });
+  expect(dialog).toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: /Approved standard/ })).toHaveValue("4");
+  expect(screen.getByRole("textbox", { name: /Approval reference/ })).toHaveValue("");
 });

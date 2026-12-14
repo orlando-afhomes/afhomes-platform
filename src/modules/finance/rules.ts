@@ -123,6 +123,20 @@ export function periodCollections(payments: readonly Payment[], from: string, to
   return { gross, adjusted, net: gross - adjusted };
 }
 
+/**
+ * Customer cash for the Receipts cards: money received from clients and money refunded or reversed.
+ * A card level change moves verified money between contracts (credit_transfer payment, transfer_out adjustment);
+ * that is the same money, so neither side counts here (doc 06 §9.3). The ledger still shows both entries.
+ */
+export function customerCollections(payments: readonly Payment[], from: string, to: string): { received: number; refunded: number; net: number } {
+  const inRange = (date: string | null | undefined) => Boolean(date) && manilaDateOf(date as string) >= from && manilaDateOf(date as string) <= to;
+  const received = payments
+    .filter((payment) => payment.purpose !== "credit_transfer" && inRange(paymentCountedDate(payment)))
+    .reduce((sum, payment) => sum + payment.amountCentavos, 0);
+  const refunded = adjustmentTotalCentavos(payments.flatMap((payment) => payment.adjustments).filter((adjustment) => adjustment.kind !== "transfer_out" && inRange(adjustment.date)));
+  return { received, refunded, net: received - refunded };
+}
+
 /** Whether adding this amount to the contract's verified payments would exceed its price (overpayment is blocked, D17). */
 export function exceedsContractPrice(contract: Pick<Contract, "priceCentavos">, verifiedPayments: readonly Payment[], amountCentavos: number): boolean {
   return totalVerifiedCentavos(verifiedPayments) + amountCentavos > contract.priceCentavos;

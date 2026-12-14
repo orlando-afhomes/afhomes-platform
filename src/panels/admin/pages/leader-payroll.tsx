@@ -26,9 +26,19 @@ import { Button, buttonVariants } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
+import { AdminStatCard, AdminStatGrid } from "@/shared/components/admin";
+import { initialsOf } from "@/shared/forms/formatting/text";
+import { CalendarDays, ChevronRight, Scale, Settings2, TriangleAlert, Users, Wallet } from "lucide-react";
 
 const path = "/commissions/payroll";
 const formats = [["csv", "CSV"], ["xlsx", "XLSX"], ["pdf", "PDF"], ["print", "Print"]] as const;
+
+/** Month-state pill: draft waits, closed is ready for approval, released is approved for payment. */
+const LIFECYCLE_CLASS = {
+  draft: "tw:border-warning/40 tw:bg-warning/10 tw:text-[var(--color-warning-strong)]",
+  closed: "tw:border-info/40 tw:bg-info/10 tw:text-info",
+  released: "tw:border-success/40 tw:bg-success/10 tw:text-[var(--color-success-strong)]",
+} as const;
 
 export function PayrollExports({ month, memberId, paymentId }: { month: string; memberId?: string; paymentId?: string }) {
   return <div role="group" aria-label={paymentId ? "Payment receipt exports" : memberId ? "Leader exports" : "Register exports"} className="tw:flex tw:flex-wrap tw:gap-2">
@@ -202,6 +212,11 @@ export function LeaderPayrollPanel() {
   const detail = register?.rows.find((row) => row.memberId === memberId);
   const busy = command.isPending || query.isFetching;
   const hasIssues = register?.issues.length || register?.rows.some((row) => row.issues.length);
+  const rowsWithIssues = register?.rows.filter((row) => row.issues.length).length ?? 0;
+  // Rows needing review show no amounts, so the cards add up only the payable rows to match the table.
+  const payableRows = register?.rows.filter((row) => !row.issues.length) ?? [];
+  const netTotal = payableRows.reduce((sum, row) => sum + row.netCentavos, 0);
+  const balanceTotal = payableRows.reduce((sum, row) => sum + row.balanceCentavos, 0);
   const paymentLimit = detail ? detail.balanceCentavos - detail.payments.reduce((sum, payment) => sum + (payment.confirmed ? 0 : payment.amountCentavos), 0) : 0;
   const sections: DetailSection[] = detail && register ? [
     { title: "Payroll breakdown", rows: [
@@ -256,58 +271,87 @@ export function LeaderPayrollPanel() {
 
   return <section aria-label="Leader payroll" className="tw:grid tw:min-w-0 tw:gap-4">
     {dialog}
-    <div className="tw:flex tw:flex-wrap tw:items-end tw:justify-between tw:gap-3">
-      <div className="tw:grid tw:gap-2">
-        <Label htmlFor={monthId}>Payroll month</Label>
-        <Input id={monthId} type="month" value={month} disabled={command.isPending} onChange={(event) => {
-          setMonth(event.currentTarget.value);
-          setMemberId(null);
-        }} />
+    <div className="tw:flex tw:flex-col tw:gap-4 tw:rounded-2xl tw:border tw:border-border tw:bg-card tw:p-4 tw:shadow-(--shadow-soft) tw:sm:p-5">
+      <div className="tw:flex tw:flex-wrap tw:items-end tw:justify-between tw:gap-4">
+        <div className="tw:grid tw:gap-2">
+          <Label htmlFor={monthId} className="tw:flex tw:items-center tw:gap-1.5 tw:text-muted-foreground"><CalendarDays aria-hidden="true" className="tw:size-4" />Payroll month</Label>
+          <Input id={monthId} type="month" value={month} disabled={command.isPending} className="tw:h-10 tw:w-52" onChange={(event) => {
+            setMonth(event.currentTarget.value);
+            setMemberId(null);
+          }} />
+        </div>
+        <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+          {canManageSettings ? <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:rounded-xl tw:border tw:border-border tw:bg-muted/40 tw:px-3 tw:py-2">
+            <span className="tw:flex tw:items-center tw:gap-1.5 tw:text-sm tw:font-medium"><Settings2 aria-hidden="true" className="tw:size-4 tw:text-muted-foreground" />Position terms</span>
+            {positions.map((position) => <div key={position} role="group" aria-label={`${position} position terms`} className="tw:flex tw:items-center tw:gap-1">
+              <span className="tw:text-xs tw:font-semibold tw:text-muted-foreground">{position}</span>
+              <PositionTermsButton position={position} />
+            </div>)}
+          </div> : null}
+          {register ? <PayrollExports month={register.month} /> : null}
+        </div>
       </div>
-      <div className="tw:flex tw:flex-wrap tw:items-end tw:gap-3">
-        {canManageSettings ? <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-          <span className="tw:text-sm tw:font-medium">Position terms</span>
-          {positions.map((position) => <div key={position} role="group" aria-label={`${position} position terms`} className="tw:flex tw:items-center tw:gap-1">
-            <span className="tw:text-xs tw:font-semibold tw:text-muted-foreground">{position}</span>
-            <PositionTermsButton position={position} />
-          </div>)}
-        </div> : null}
-        {register ? <PayrollExports month={register.month} /> : null}
+      <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-x-3 tw:gap-y-2 tw:border-t tw:border-border tw:pt-4 tw:text-sm">
+        <span className="tw:font-medium">Month status</span>
+        <Badge variant="outline" className={register && LIFECYCLE_CLASS[register.lifecycle]}>{register ? humanize(register.lifecycle) || EMPTY : EMPTY}</Badge>
+        {register && !register.liveEnabled ? <span className="tw:text-muted-foreground">Payment actions are unavailable.</span> : null}
+        {register?.canPrepare && register.lifecycle === "draft" ? <Button type="button" size="sm" disabled={busy || !register.liveEnabled || Boolean(hasIssues) || !register.rows.length}
+          onClick={() => confirm({ action: "prepare", month }, "Prepare payroll", `Prepare the ${month} register for approval. This does not record a payment.`, "Payroll prepared.")}>Prepare payroll</Button> : null}
+        {register?.liveEnabled && register.canApprove && register.lifecycle === "closed" ? <Button type="button" size="sm" variant="success" disabled={command.isPending || query.isFetching}
+          onClick={() => confirm({ action: "approve", month }, "Approve payroll", `Approve the ${month} register for payment. This does not record a payment.`, "Payroll approved.")}>Approve payroll</Button> : null}
       </div>
     </div>
     {validMonth ? <QueryState isLoading={status === "loading" || query.isLoading} error={query.error} onRetry={() => void query.refetch()}>
       {register ? <>
-        <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-x-3 tw:gap-y-1 tw:text-sm">
-          <span className="tw:font-medium">Month status</span>
-          <Badge variant="outline">{humanize(register.lifecycle) || EMPTY}</Badge>
-          {!register.liveEnabled ? <span className="tw:text-muted-foreground">Payment actions are unavailable.</span> : null}
-          {register.canPrepare && register.lifecycle === "draft" ? <Button type="button" size="sm" disabled={busy || !register.liveEnabled || Boolean(hasIssues) || !register.rows.length}
-            onClick={() => confirm({ action: "prepare", month }, "Prepare payroll", `Prepare the ${month} register for approval. This does not record a payment.`, "Payroll prepared.")}>Prepare payroll</Button> : null}
-          {register.liveEnabled && register.canApprove && register.lifecycle === "closed" ? <Button type="button" size="sm" variant="success" disabled={command.isPending || query.isFetching}
-            onClick={() => confirm({ action: "approve", month }, "Approve payroll", `Approve the ${month} register for payment. This does not record a payment.`, "Payroll approved.")}>Approve payroll</Button> : null}
-        </div>
-        {register.issues.length ? <div role="alert" className="tw:rounded-lg tw:border tw:border-border tw:p-3 tw:text-sm">
-          <p className="tw:font-semibold">Resolve these issues before preparing payroll</p>
-          <ul className="tw:list-disc tw:pl-5">{register.issues.map((issue, index) => <li key={index}>{issue}</li>)}</ul>
+        <AdminStatGrid>
+          <AdminStatCard label="Leaders" description="In this register" value={register.rows.length} icon={Users} tone="brand" />
+          <AdminStatCard label="Needs review" description="Rows with issues" value={rowsWithIssues} icon={TriangleAlert} tone={rowsWithIssues ? "warning" : "neutral"} />
+          <AdminStatCard label="Net payroll" description="Review rows excluded" value={<Money value={netTotal} />} icon={Wallet} tone="success" />
+          <AdminStatCard label="Balance" description="After confirmed payments" value={<Money value={balanceTotal} />} icon={Scale} tone="info" />
+        </AdminStatGrid>
+        {register.issues.length ? <div role="alert" className="tw:rounded-xl tw:border tw:border-warning/40 tw:bg-warning/10 tw:p-3 tw:text-sm">
+          <p className="tw:flex tw:items-center tw:gap-1.5 tw:font-semibold"><TriangleAlert aria-hidden="true" className="tw:size-4 tw:text-[var(--color-warning-strong)]" />Resolve these issues before preparing payroll</p>
+          <ul className="tw:my-0 tw:list-disc tw:pl-5">{register.issues.map((issue, index) => <li key={index}>{issue}</li>)}</ul>
         </div> : null}
-        <div className="tw:min-w-0 tw:rounded-lg tw:border tw:border-border tw:bg-card">
+        <div className="tw:min-w-0 tw:overflow-hidden tw:rounded-2xl tw:border tw:border-border tw:bg-card tw:shadow-(--shadow-soft)">
           <Table aria-label="Monthly leader payroll register">
-            <TableHeader><TableRow>
-              <TableHead scope="col">Leader</TableHead>
-              <TableHead scope="col">Status</TableHead>
-              <TableHead scope="col" className="tw:text-right">Net payroll</TableHead>
-              <TableHead scope="col" className="tw:text-right">Balance</TableHead>
+            <TableHeader><TableRow className="tw:bg-muted/40 tw:hover:bg-muted/40">
+              <TableHead scope="col" className="tw:text-xs tw:font-semibold tw:text-muted-foreground">Leader</TableHead>
+              <TableHead scope="col" className="tw:text-xs tw:font-semibold tw:text-muted-foreground">Status</TableHead>
+              <TableHead scope="col" className="tw:text-right tw:text-xs tw:font-semibold tw:text-muted-foreground">Net payroll</TableHead>
+              <TableHead scope="col" className="tw:text-right tw:text-xs tw:font-semibold tw:text-muted-foreground">Balance</TableHead>
+              <TableHead scope="col" className="tw:w-10"><span className="tw:sr-only">Open details</span></TableHead>
             </TableRow></TableHeader>
-            <TableBody>{register.rows.length ? register.rows.map((row) => <TableRow key={row.memberId}>
+            <TableBody>{register.rows.length ? register.rows.map((row) => <TableRow key={row.memberId} tabIndex={0}
+              aria-haspopup="dialog"
+              className="tw:cursor-pointer tw:hover:bg-muted/40 tw:focus-visible:outline-2 tw:focus-visible:outline-offset-[-2px] tw:focus-visible:outline-[var(--color-brand-primary)]"
+              onClick={() => setMemberId(row.memberId)}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" && event.key !== " ") return;
+                event.preventDefault();
+                setMemberId(row.memberId);
+              }}>
               <TableCell>
-                <Button type="button" variant="link" size="sm" aria-haspopup="dialog" className="tw:px-0" onClick={() => setMemberId(row.memberId)}>{row.memberName}</Button>
-                {row.position ? <span className="tw:block tw:text-xs tw:text-muted-foreground">{humanize(row.position)}</span> : null}
+                <span className="tw:flex tw:items-center tw:gap-3">
+                  <span aria-hidden="true" className="tw:flex tw:size-9 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-full tw:bg-[var(--color-brand-soft)] tw:text-xs tw:font-bold tw:text-primary">{initialsOf(row.memberName)}</span>
+                  <span className="tw:min-w-0">
+                    <span className="tw:block tw:truncate tw:font-semibold">{row.memberName}</span>
+                    {row.position ? <span className="tw:block tw:text-xs tw:text-muted-foreground">{humanize(row.position)}</span> : null}
+                  </span>
+                </span>
               </TableCell>
-              <TableCell><Badge variant="outline">{row.status}</Badge>{row.issues.length ? <span className="tw:block tw:text-xs tw:text-destructive">Needs review</span> : null}</TableCell>
-              <TableCell className="tw:text-right">{row.issues.length ? EMPTY : <Money value={row.netCentavos} />}</TableCell>
-              <TableCell className="tw:text-right">{row.issues.length ? EMPTY : <Money value={row.balanceCentavos} />}</TableCell>
+              <TableCell>
+                <Badge variant="outline">{row.status}</Badge>
+                {row.issues.length ? <span className="tw:mt-1 tw:flex tw:items-center tw:gap-1 tw:text-xs tw:font-medium tw:text-[var(--color-warning-strong)]"><TriangleAlert aria-hidden="true" className="tw:size-3.5" />Needs review</span> : null}
+              </TableCell>
+              <TableCell className="tw:text-right tw:font-medium tw:tabular-nums">{row.issues.length ? EMPTY : <Money value={row.netCentavos} />}</TableCell>
+              <TableCell className="tw:text-right tw:tabular-nums">{row.issues.length ? EMPTY : <Money value={row.balanceCentavos} />}</TableCell>
+              <TableCell className="tw:w-10"><ChevronRight aria-hidden="true" className="tw:ml-auto tw:size-4 tw:text-muted-foreground" /></TableCell>
             </TableRow>) : <TableRow>
-              <TableCell colSpan={4} className="tw:whitespace-normal tw:py-6 tw:text-center tw:text-muted-foreground">No payroll rows for this month.</TableCell>
+              <TableCell colSpan={5} className="tw:whitespace-normal tw:py-10 tw:text-center tw:text-muted-foreground">
+                <Users aria-hidden="true" className="tw:mx-auto tw:mb-2 tw:size-6 tw:text-muted-foreground/60" />
+                No payroll rows for this month.
+              </TableCell>
             </TableRow>}</TableBody>
           </Table>
         </div>

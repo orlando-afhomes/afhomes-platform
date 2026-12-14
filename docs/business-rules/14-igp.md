@@ -120,6 +120,7 @@ Length check: 1 + 6 + 4 + 1 + 1 + 2 + 1 = 16.
 4. A JA&D number is never linked to a VIP Number; it belongs only to IGP documents (NUM §9).
 5. A seller or referrer who is suspended, or resigned or terminated with an end date before the sale date, cannot be on a new IGP sale (OCT R28). An expired accreditation does not bar a sale; it is accepted with a reminder (JAD Rev 7 §10; OCT R37).
 6. A seller without a JA&D accreditation number cannot be the closing seller or the referrer on an IGP sale (owner follow-up ruling, 2026-11-12).
+7. When the closing seller is also the referrer, the Administrator or Super Administrator enters the referral form date and the system issues an `RF-YYYY-NNNN` referral number from the same yearly sequence as customers (doc 04 §7.8; owner decision, 2026-12-14). References typed on earlier sales stay as recorded and carry over on reissue.
 
 ---
 

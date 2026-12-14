@@ -17,6 +17,8 @@ export type DetailAction = {
   loading?: boolean;
   href?: string;
   onClick?: () => void;
+  /** Always listed in the "More actions" menu, never as a button (for example a permanent delete). */
+  menu?: boolean;
 };
 
 const buttonClass = "tw:min-h-11 tw:min-w-0 tw:shrink tw:sm:min-h-8";
@@ -41,7 +43,10 @@ export function DetailActions({ actions, header = false, inline = false }: {
   inline?: boolean;
 }) {
   const items = actions.filter((item): item is DetailAction => Boolean(item));
-  const primary = items.filter(({ next, variant }) => next && !isDestructiveAction(variant)).slice(0, 2);
+  const buttons = items.filter(({ menu }) => !menu);
+  // At most two buttons: with a menu-only action and up to two others, the others stay buttons and the rest goes in the menu.
+  const menuOnly = buttons.length < items.length && buttons.length <= 2;
+  const primary = menuOnly ? buttons : buttons.filter(({ next, variant }) => next && !isDestructiveAction(variant)).slice(0, 2);
   const [showSecond, setShowSecond] = useState(false);
   const row = useRef<HTMLDivElement>(null);
   const sizing = useRef<HTMLDivElement>(null);
@@ -63,14 +68,14 @@ export function DetailActions({ actions, header = false, inline = false }: {
 
   if (!items.length) return null;
   // One or two actions are shown right away as buttons; only a longer list needs the "More actions" menu.
-  if (items.length <= 2) {
+  if (items.length <= 2 && buttons.length === items.length) {
     return (
       <div data-actions-managed className={`tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-2 ${rowWidth}`}>
         {items.map((action) => <ActionButton key={action.key} action={action} />)}
       </div>
     );
   }
-  const visible = primary.slice(0, showSecond ? 2 : 1);
+  const visible = primary.slice(0, showSecond || primary.length < 2 ? 2 : 1);
   const secondary = items.filter((item) => !visible.includes(item));
   const normal = secondary.filter(({ variant }) => !isDestructiveAction(variant));
   const danger = secondary.filter(({ variant }) => isDestructiveAction(variant));

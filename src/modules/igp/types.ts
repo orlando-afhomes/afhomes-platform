@@ -103,7 +103,10 @@ export type IgpIntake = {
   clauses: IgpClauses;
   sellerMemberId: string;
   referrerMemberId: string | null;
+  /** Set by the server: `RF-YYYY-NNNN · dated YYYY-MM-DD` when the closing seller is also the referrer (older sales may hold typed text). */
   referralReference?: string;
+  /** Referral form date sent with a record or correction; the server issues the RF number from it. */
+  referralDate?: string | null;
   entry: IgpEntry;
   date: string;
 };

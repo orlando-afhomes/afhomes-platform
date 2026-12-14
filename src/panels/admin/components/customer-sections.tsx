@@ -12,6 +12,7 @@ import { computeAge } from "@/shared/lib/dates";
 import { dialingPrefixFor } from "@/shared/data/philippine-locations";
 import { currentManilaYear } from "@/modules/customers/customer-number";
 import { customerAttributionErrors, sellerUpline } from "@/modules/customers/attribution";
+import { referralNumberOf } from "@/modules/customers/referral-number";
 import { CustomerIdImagePreview, type CustomerIdImagePreviewState } from "./customer-preview";
 import { CheckboxField, EmailField, GovernmentIdFields, MiddleNameField, PersonNameField, PhilippineAddressFields, PhilippineLandlineField, PhilippineMobileField, RadioCardField, SelectField, StandardDateField, SuffixField, TextField, TIN_DISPLAY_LENGTH, TinField } from "@/shared/forms/modern";
 import { OfficeAddressFields } from "@/shared/forms/modern/structured-fields";
@@ -619,14 +620,23 @@ export function AttributionSection({ draft, set, errors, members, nextCustomerNu
           hint={accreditationHint ?? "Optional. Only teammates of the closing seller are listed; may be the same person, verified with a dated referral."}
         />
         {office && sameSeller ? (
-          <TextField
-            label="Dated referral reference"
-            value={draft.referralReference}
-            onChange={(value) => set("referralReference", value)}
-            error={errors.referralReference}
-            maxLength={120}
-            hint="The closing seller is also the referrer. Note the existing dated referral; the approver verifies it."
-          />
+          <>
+            <TextField
+              label="Referral number"
+              value={referralNumberOf(draft.referralReference) ?? "Assigned on submit (RF-YYYY-NNNN)"}
+              onChange={() => {}}
+              disabled
+              error={errors.referralReference}
+              hint={draft.referralReference && !referralNumberOf(draft.referralReference) ? `Earlier reference: ${draft.referralReference}` : "The closing seller is also the referrer. Write this number on the referral form."}
+            />
+            <StandardDateField
+              label="Referral form date"
+              value={draft.referralDate}
+              onChange={(value) => set("referralDate", value)}
+              error={errors.referralDate}
+              hint="The date on the separate referral. The approver checks the form."
+            />
+          </>
         ) : null}
         <TextField label="Sales Manager" value={derivedAttributionValue(upline.sm)} onChange={() => {}} disabled />
         <TextField label="Senior Sales Manager" value={derivedAttributionValue(upline.ssm)} onChange={() => {}} disabled />

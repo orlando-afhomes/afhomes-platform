@@ -5,6 +5,7 @@ export type MembershipView = Membership & {
   customerName: string;
   productName: string;
   schemeLabel: string;
+  replacementPlanName?: string;
   eligible: boolean;
   blockers: string[];
 };

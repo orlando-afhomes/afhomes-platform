@@ -106,6 +106,11 @@ describe("buildContractMenuProps", () => {
     hasCard: false,
   };
 
+  it("offers no sale or contract actions on a contract replaced by a card level change", () => {
+    const replaced = contractFixture({ status: "finalized", vipNumber: "26121400005G1C01S", replacedByContractId: "silver" });
+    expect(keysOf(buildContractMenuProps(replaced, { ...reviewerPerms, canPrepare: true, canSubmitPayment: true, hasVerifiedMoney: true }, allContractCallbacks()))).toEqual([]);
+  });
+
   it("lets an authorized requester change a Non-Standard card level", () => {
     expect(keysOf(buildContractMenuProps(contractFixture({ classification: "N" }), { ...reviewerPerms, canRequestNonStandardLevelChange: true }, allContractCallbacks()))).toContain("change-card-level");
   });

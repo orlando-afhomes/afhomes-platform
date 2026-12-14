@@ -32,7 +32,16 @@ export function usePaymentColumns() {
   return useMemo<ColumnDef<PaymentView, unknown>[]>(
     () => [
       { id: "customer", header: "Customer", cell: ({ row }) => <span className="tw:font-semibold">{row.original.customerName}</span> },
-      { id: "amount", header: "Amount", cell: ({ row }) => <Money value={row.original.amountCentavos} /> },
+      {
+        id: "amount",
+        header: "Amount",
+        cell: ({ row }) => (
+          <span className="tw:flex tw:flex-col">
+            <Money value={row.original.amountCentavos} />
+            {row.original.purpose === "credit_transfer" ? <span className="tw:text-xs tw:text-muted-foreground">Internal transfer</span> : null}
+          </span>
+        ),
+      },
       { id: "method", header: "Method", meta: { className: "tw:hidden tw:md:table-cell" }, cell: ({ row }) => row.original.method },
       { id: "date", header: "Date", meta: { className: "tw:hidden tw:sm:table-cell" }, cell: ({ row }) => formatDate(row.original.paidDate) },
       { id: "status", header: "Status", cell: ({ row }) => <BizBadge status={row.original.status} /> },
@@ -84,8 +93,8 @@ function ReceiptsPanel({ initialShow }: { initialShow: string }) {
   const payments = usePaymentsPage({ limit: TABLE_PAGE_SIZE, page, q: term || undefined, status: show === "all" ? undefined : show });
   const summary = useReceiptsSummary({ from, to });
   const visible = useMemo(() => payments.data?.items ?? [], [payments.data]);
-  const verifiedInPeriod = summary.data?.verified ?? 0;
-  const adjustedInPeriod = summary.data?.adjusted ?? 0;
+  const receivedInPeriod = summary.data?.received ?? 0;
+  const refundedInPeriod = summary.data?.refunded ?? 0;
   const visibleUnmatched = useMemo(() => openUnmatched.filter((item) => matchesSearch(search, item.orNumber, item.reason, item.submitterName)), [openUnmatched, search]);
 
   return (
@@ -95,9 +104,9 @@ function ReceiptsPanel({ initialShow }: { initialShow: string }) {
       <AdminStatGrid>
         {show === "all" ? (
           <>
-            <AdminStatCard loading={summary.isLoading} error={summary.error} label="Verified" value={<Money value={verifiedInPeriod} />} icon={BadgeCheck} tone="success" />
-            <AdminStatCard loading={summary.isLoading} error={summary.error} label="Reversals and Refunds" value={<Money value={adjustedInPeriod} />} icon={Undo2} tone="danger" />
-            <AdminStatCard loading={summary.isLoading} error={summary.error} label="Total Received" description="After refunds and reversals" value={<Money value={verifiedInPeriod - adjustedInPeriod} />} icon={Scale} tone="info" />
+            <AdminStatCard loading={summary.isLoading} error={summary.error} label="Customer Payments" description="Verified customer receipts in the period" value={<Money value={receivedInPeriod} />} icon={BadgeCheck} tone="success" />
+            <AdminStatCard loading={summary.isLoading} error={summary.error} label="Refunds and Reversals" description="Money returned to customers" value={<Money value={refundedInPeriod} />} icon={Undo2} tone="danger" />
+            <AdminStatCard loading={summary.isLoading} error={summary.error} label="Net Received" description="Customer cash only; transfers between contracts are excluded" value={<Money value={receivedInPeriod - refundedInPeriod} />} icon={Scale} tone="info" />
           </>
         ) : (
           <AdminStatCard loading={summary.isLoading} error={summary.error} label="Awaiting Verification" value={summary.data?.awaiting ?? 0} icon={Hourglass} tone="warning" />

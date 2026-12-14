@@ -5,7 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Collapsible } from "@base-ui/react/collapsible";
-import { ArrowLeft, ArrowRight, ArrowLeftRight, Banknote, CalendarClock, CircleCheck, CreditCard, FileText, FileUp, Handshake, Landmark, Layers, Pencil, Plus, Receipt, Save, ShieldCheck, Smartphone, TriangleAlert, UserRound, WalletCards, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowLeftRight, Banknote, CalendarClock, CalendarDays, CircleCheck, CreditCard, FileText, FileUp, Fingerprint, Handshake, HeartHandshake, Landmark, Layers, Mail, MapPin, Megaphone, MessageSquare, Paperclip, Pencil, Plus, Receipt, Save, Share2, ShieldCheck, Smartphone, Tag, TriangleAlert, UserCheck, UserPlus, UserRound, Users, WalletCards, X, type LucideIcon } from "lucide-react";
 import { CustomerImageUploadError, CustomerValidationError } from "@/data/contracts/customer-repository";
 import { useAccreditations, useCreateCustomerDraft, useCustomerNumberPreview, useMembers } from "@/data/queries";
 import type { Customer } from "@/modules/customers/types";
@@ -13,6 +13,7 @@ import { useCorrectCustomer, useOperation, usePaymentSchemes, useRegisterCustome
 import { customerAttributionErrors, pendingAttributionMemberIds } from "@/modules/customers/attribution";
 import { validateCustomerForSubmit } from "@/modules/customers/rules";
 import { isEditableRegistration } from "@/modules/customers/review";
+import { referralDateError, referralSummary } from "@/modules/customers/referral-number";
 import { PAYMENT_METHODS, type PaymentMethod } from "@/modules/finance/types";
 import { applicablePriceStatus, displayPriceFor } from "@/modules/vip/pricing";
 import { buildSchedule } from "@/modules/contracts/rules";
@@ -96,7 +97,7 @@ const STEP_KEYS: Record<number, string[]> = {
   [STEP_CARD]: ["vipPlan"],
   [STEP_PLAN]: ["paymentSchemeId", "contractClassification", "nonStandardPrice", "nonStandardMonths", "nonStandardReason"],
   [STEP_CUSTOMER]: ["firstName", "lastName", "dateOfBirth", "gender", "civilStatus", "mobileNumber", "address", "email", "citizenship", "tinNumber", "landline", "governmentIdNumber", "supplementaryHolder"],
-  [STEP_SALES]: ["recommenderMemberId", "referrerMemberId", "ownerMemberId", "customerNumber", "consentDataPrivacy", "idReceivedCertified"],
+  [STEP_SALES]: ["recommenderMemberId", "referrerMemberId", "referralDate", "referralReference", "ownerMemberId", "customerNumber", "consentDataPrivacy", "idReceivedCertified"],
 };
 
 const LEGACY_WIZARD_STORAGE_KEY = "afhomes.customer-wizard.v1";
@@ -146,11 +147,12 @@ const TONE_CLASSES = {
 } as const;
 
 /** One labelled answer in the review. `big` lifts money and other key figures; `status` shows the value as a colored badge. */
-function Row({ label, value, icon: Icon, big, status }: { label: string; value: ReactNode; icon?: LucideIcon; big?: boolean; status?: "good" | "bad" | "info" }) {
+/** One review fact; the icon is required so every label keeps the same cue. */
+function Row({ label, value, icon: Icon, big, status }: { label: string; value: ReactNode; icon: LucideIcon; big?: boolean; status?: "good" | "bad" | "info" }) {
   const statusClass = status === "good" ? "tw:bg-success/10 tw:text-success" : status === "bad" ? "tw:bg-destructive/10 tw:text-destructive" : "tw:bg-info/10 tw:text-info";
   return (
     <div className="tw:flex tw:min-w-0 tw:gap-3 tw:rounded-lg tw:bg-muted/40 tw:px-3 tw:py-2.5">
-      {Icon ? <Icon aria-hidden="true" className="tw:mt-0.5 tw:size-4 tw:shrink-0 tw:text-muted-foreground" /> : null}
+      <Icon aria-hidden="true" className="tw:mt-0.5 tw:size-4 tw:shrink-0 tw:text-muted-foreground" />
       <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-0.5">
         <dt className="tw:text-xs tw:font-medium tw:tracking-wide tw:text-muted-foreground tw:uppercase">{label}</dt>
         {value ? (
@@ -332,6 +334,11 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
     ...validateCustomerForSubmit(toInput(draft), numbering.data?.taken && draft.customerNumber?.trim() ? [{ id: "another-customer", customerNumber: draft.customerNumber.trim() } as Customer] : [], existing?.id, supplementaryAllowed),
     ...stalePlanErrors(),
     ...(saveAsDraft ? {} : attributionErrors),
+    ...(() => {
+      if (saveAsDraft || !canManage || !draft.ownerMemberId || draft.ownerMemberId !== (draft.referrerMemberId || draft.recommenderMemberId)) return {};
+      const problem = referralDateError(draft.referralDate, manilaToday(), draft.referralReference);
+      return problem ? { referralDate: problem } : {};
+    })(),
     ...(saveAsDraft ? {} : nonStandardErrors()),
   });
 
@@ -792,38 +799,40 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
             <Row label="Price" value={product ? formatPeso(displayPriceFor(product, scheme)) : ""} icon={Banknote} big />
             <Row label="Payment plan" value={scheme?.label} icon={WalletCards} />
             <Row label="Contract type" icon={FileText} status={draft.contractClassification === "N" ? "bad" : "info"} value={draft.contractClassification === "N" ? "Non-Standard (N), needs Administrator approval and Finance confirmation" : draft.contractClassification === "S" ? "Standard (S)" : ""} />
-            {asksNonStandard ? <Row label="Non-Standard price" value={nonStandardText.price ? `₱${nonStandardText.price}` : ""} /> : null}
-            {asksNonStandard ? <Row label="Monthly payments" value={nonStandardText.months} /> : null}
-            {asksNonStandard ? <Row label="Reason" value={nonStandardText.reason} /> : null}
+            {asksNonStandard ? <Row label="Non-Standard price" value={nonStandardText.price ? `₱${nonStandardText.price}` : ""} icon={Tag} /> : null}
+            {asksNonStandard ? <Row label="Monthly payments" value={nonStandardText.months} icon={CalendarDays} /> : null}
+            {asksNonStandard ? <Row label="Reason" value={nonStandardText.reason} icon={MessageSquare} /> : null}
           </ReviewBlock>
           {priceConflict ? <PriceConflictNote /> : null}
           <ReviewBlock title="Customer" icon={UserRound} tone="info" onEdit={() => setStep(STEP_CUSTOMER)}>
             <Row label="Name" icon={UserRound} value={[draft.firstName, draft.noMiddleName ? "" : draft.middleName, draft.lastName, draft.suffix].filter(Boolean).join(" ")} />
             <Row label="Gender" value={draft.gender} icon={UserRound} />
-            <Row label="Civil status" value={draft.civilStatus} />
+            <Row label="Civil status" value={draft.civilStatus} icon={HeartHandshake} />
             <Row label="Date of birth" value={draft.dateOfBirth} icon={CalendarClock} />
             <Row label="Mobile number" value={draft.mobileNumber} icon={Smartphone} />
-            <Row label="Email" value={draft.email} />
-            <Row label="Address" value={addressLine(draft)} />
+            <Row label="Email" value={draft.email} icon={Mail} />
+            <Row label="Address" value={addressLine(draft)} icon={MapPin} />
             <Row label="Government ID" icon={ShieldCheck} value={[draft.governmentIdType, draft.governmentIdNumber ? maskGovIdNumber(draft.governmentIdNumber) : null].filter(Boolean).join(" · ")} />
           </ReviewBlock>
           <ReviewBlock title="Sales and Consent" icon={Handshake} tone="success" onEdit={() => setStep(STEP_SALES)}>
-            {supplementaryAllowed ? <Row label="Extra cardholder" value={[draft.secFirstName, draft.secNoMiddleName ? "" : draft.secMiddleName, draft.secLastName, draft.secSuffix].filter(Boolean).join(" ")} /> : null}
-            <Row label="Closing seller" value={sellers.find((item) => item.value === draft.ownerMemberId)?.label} />
-            <Row label="Referrer / VIP Recommender" value={sellers.find((item) => item.value === (draft.referrerMemberId || draft.recommenderMemberId))?.label} />
-            {draft.referralReference ? <Row label="Dated referral reference" value={draft.referralReference} /> : null}
-            <Row label="Acquisition channel" value={draft.acquisitionChannel} />
-            <Row label="Customer ID" value={draft.customerNumber} />
+            {supplementaryAllowed ? <Row label="Extra cardholder" value={[draft.secFirstName, draft.secNoMiddleName ? "" : draft.secMiddleName, draft.secLastName, draft.secSuffix].filter(Boolean).join(" ")} icon={Users} /> : null}
+            <Row label="Closing seller" value={sellers.find((item) => item.value === draft.ownerMemberId)?.label} icon={UserCheck} />
+            <Row label="Referrer / VIP Recommender" value={sellers.find((item) => item.value === (draft.referrerMemberId || draft.recommenderMemberId))?.label} icon={UserPlus} />
+            {draft.ownerMemberId && draft.ownerMemberId === (draft.referrerMemberId || draft.recommenderMemberId)
+              ? <Row label="Referral" value={referralSummary(draft.referralReference, draft.referralDate)} icon={Share2} />
+              : null}
+            <Row label="Acquisition channel" value={draft.acquisitionChannel} icon={Megaphone} />
+            <Row label="Customer ID" value={draft.customerNumber} icon={Fingerprint} />
             <Row label="Data privacy consent" status={draft.consentDataPrivacy ? "good" : "bad"} value={draft.consentDataPrivacy ? "Certified" : "Not certified"} icon={ShieldCheck} />
             <Row label="Government ID received" status={draft.idReceivedCertified ? "good" : "bad"} value={draft.idReceivedCertified ? "Certified" : "Not certified"} icon={ShieldCheck} />
           </ReviewBlock>
           <ReviewBlock title="Reservation and Acceptance" icon={Receipt} tone="warning" onEdit={() => setStep(STEP_RESERVATION)}>
-            <Row label="Payment plan" value={scheme?.label} />
+            <Row label="Payment plan" value={scheme?.label} icon={WalletCards} />
             <Row label="Reservation fee" value={reservationCentavos ? formatPeso(reservationCentavos) : "None for this payment plan"} icon={Banknote} big={Boolean(reservationCentavos)} />
             <Row label="Payment method" value={reservationCentavos && canPay ? method : "—"} icon={Landmark} />
             <Row label="Date on receipt" value={paidDate || "—"} icon={CalendarClock} />
-            <Row label="Invoice / Receipt no." value={method === "Cash" && reservationCentavos && canPay ? "Assigned on submission" : documentNo || "—"} />
-            <Row label="Proof" value={proofName || "—"} />
+            <Row label="Invoice / Receipt no." value={method === "Cash" && reservationCentavos && canPay ? "Assigned on submission" : documentNo || "—"} icon={FileText} />
+            <Row label="Proof" value={proofName || "—"} icon={Paperclip} />
             <div className="tw:sm:col-span-2">
               <CheckboxField variant="card" label="The customer reviewed and accepted the payment schedule." checked={accepted} onChange={(value) => { setAccepted(value); setReservationErrors((current) => ({ ...current, accepted: undefined })); }} error={reservationErrors.accepted} />
             </div>

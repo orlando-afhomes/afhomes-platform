@@ -88,7 +88,8 @@ export function PeriodClosePanel() {
                   rows: [
                     { label: "Month", value: detail.month },
                     { label: "Recognized sales", value: <Money value={detail.recognizedSalesCentavos} /> },
-                    { label: "Net collections", value: <Money value={detail.grossCollectionsCentavos - detail.adjustedCollectionsCentavos} /> },
+                    { label: "VIP net collections", value: <Money value={detail.grossCollectionsCentavos - detail.adjustedCollectionsCentavos} /> },
+                    ...(detail.igpGrossCollectionsCentavos === undefined ? [] : [{ label: "IGP gross collections", value: <Money value={detail.igpGrossCollectionsCentavos} /> }]),
                     { label: "Commission ready to pay", value: <Money value={detail.releasedCommissionCentavos} /> },
                     { label: "Reviewed allowances", value: allowanceTotal(detail) },
                     { label: "Closed on", value: formatDate(detail.closedAt) },

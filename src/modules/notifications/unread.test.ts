@@ -19,19 +19,19 @@ it("keeps every loaded read event across refresh, ahead of out-of-feed markers",
   expect(restored.has("outside-feed")).toBe(false);
 });
 
-const event = (id: string, actorId = "other"): Pick<AuditEventView, "id" | "actorId"> => ({ id, actorId });
+const event = (id: string): Pick<AuditEventView, "id"> => ({ id });
 
 describe("notification unread state", () => {
-  it("never marks the viewer's own action or an already read event as unread", () => {
+  it("marks an event unread until it is read, including the viewer's own action", () => {
     const read = new Set(["read-1"]);
-    expect(isUnreadEvent(event("e1", "me"), "me", read)).toBe(false);
-    expect(isUnreadEvent(event("read-1"), "me", read)).toBe(false);
-    expect(isUnreadEvent(event("e2"), "me", read)).toBe(true);
+    expect(isUnreadEvent(event("own-action"), read)).toBe(true);
+    expect(isUnreadEvent(event("read-1"), read)).toBe(false);
+    expect(isUnreadEvent(event("e2"), read)).toBe(true);
   });
 
   it("keeps every unread event instead of capping the underlying count", () => {
     const events = Array.from({ length: 150 }, (_, index) => event(`e-${index}`));
-    expect(unreadEvents(events, "me", new Set())).toHaveLength(150);
+    expect(unreadEvents(events, new Set())).toHaveLength(150);
   });
 
   it("shows exact counts through 99 and 99+ from 100", () => {

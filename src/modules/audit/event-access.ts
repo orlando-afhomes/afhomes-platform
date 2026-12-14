@@ -30,12 +30,17 @@ export const NON_ACTIVITY_ACTIONS = [...SECURITY_ACTIONS, "DATA_CLEANUP_PURGED"]
 const SECURITY = new Set<string>(SECURITY_ACTIONS);
 const NON_ACTIVITY = new Set<string>(NON_ACTIVITY_ACTIONS);
 
+/** Some writers store dotted lower-case names (`session.sign_in`); match them to the upper-case list. */
+function normalizeAction(action: string): string {
+  return action.toUpperCase().replace(/[.\-\s]+/g, "_");
+}
+
 export function isSecurityAction(action: string): boolean {
-  return SECURITY.has(action);
+  return SECURITY.has(normalizeAction(action));
 }
 
 export function isActivityAction(action: string): boolean {
-  return !NON_ACTIVITY.has(action);
+  return !NON_ACTIVITY.has(normalizeAction(action));
 }
 
 /** The admin modules whose View box covers one audit module. Unknown modules fail closed. */
@@ -154,7 +159,7 @@ export function canSeeAuditEvent(viewer: AuditViewer, event: AuditSubject, surfa
   }
 }
 
-/** An event is unread only when it is eligible activity performed by someone else. */
-export function isUnreadActivity(viewer: Pick<AuditViewer, "id">, event: AuditSubject): boolean {
-  return isActivityAction(event.action) && event.actorId !== viewer.id;
+/** Eligible activity can be unread, including the viewer's own action (owner decision, 2026-12-13). */
+export function isUnreadActivity(_viewer: Pick<AuditViewer, "id">, event: AuditSubject): boolean {
+  return isActivityAction(event.action);
 }

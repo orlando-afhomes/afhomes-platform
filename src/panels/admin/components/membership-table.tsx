@@ -89,7 +89,7 @@ export function MembershipTable({ data, caption, emptyText }: { data: Membership
     if (item.status !== "active") return [];
     return [
       ...(canService && item.cardId ? [{ key: "service", label: "Manage Card", tone: "default" as const, icon: CreditCard, onClick: () => setServicing(item) }] : []),
-      ...(canActivate && item.fullSettlementDate && !item.cardClaimDate ? [{ key: "claim", label: "Card Picked Up", tone: "success" as const, icon: PackageCheck, onClick: () => confirmRun({ title: "Did the member pick up their VIP card today?", description: "This saves today as the pickup date and starts the validity period for the card.", confirmText: "Record Pickup", tone: "success", action: () => claim.mutateAsync(item.id), successTitle: "Card pickup recorded.", errorTitle: "Could not record card pickup" }) }] : []),
+      ...(canActivate && item.fullSettlementDate && !item.cardClaimDate ? [{ key: "claim", label: "Card Picked Up", tone: "success" as const, icon: PackageCheck, onClick: () => confirmRun({ title: "Did the member pick up their VIP card today?", description: "This saves today as the pickup date. Validity already started at activation.", confirmText: "Record Pickup", tone: "success", action: () => claim.mutateAsync(item.id), successTitle: "Card pickup recorded.", errorTitle: "Could not record card pickup" }) }] : []),
     ];
   };
   const detail = detailId && !memberships.isLoading && !memberships.error ? all.find((item) => item.id === detailId) ?? null : null;

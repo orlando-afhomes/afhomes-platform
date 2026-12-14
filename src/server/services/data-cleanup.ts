@@ -10,44 +10,21 @@ import { newId, nowIso, transact } from "@/server/services/common";
 import { adjustPayment } from "@/server/services/payments";
 import type { PurgePreview, PurgeRecordView, PurgeSettings, PurgeType } from "@/modules/data-cleanup/types";
 
-const SETTINGS_KEY = "data-cleanup";
 const BULK_CAP = 50;
 const isSuperAdmin = (actor: Actor) => activeRoles(actor.identity).includes("super_admin");
 const requireSuperAdmin = (actor: Actor) => {
   if (!isSuperAdmin(actor)) throw new ApiError(403, "forbidden", "Permanent delete is available only to the Super Administrator.");
 };
 
-async function settingsRow(): Promise<{ id: string; testingMode: boolean; updatedAt: string | null } | null> {
-  const result = await dbRead<{ purgeSettingss: Array<{ id: string; testingMode: boolean; updatedAt: string | null }> }>(
-    `query { purgeSettingss(where: { key: { eq: "${SETTINGS_KEY}" } }, limit: 1) { id testingMode updatedAt } }`,
-  );
-  return result.purgeSettingss[0] ?? null;
-}
-
+/** Permanent delete is always available to the Super Administrator (owner decision, 2026-12-13). The Testing-mode switch is removed. */
 export async function getPurgeSettings(actor: Actor): Promise<PurgeSettings> {
   requireSuperAdmin(actor);
   await resumePendingPurgeJobs(actor).catch(() => undefined);
-  const row = await settingsRow();
-  return { testingMode: row?.testingMode ?? false, updatedAt: row?.updatedAt ?? null };
+  return { updatedAt: null };
 }
 
-export async function setTestingMode(actor: Actor, testingMode: boolean): Promise<PurgeSettings> {
+async function requirePermanentDelete(actor: Actor): Promise<void> {
   requireSuperAdmin(actor);
-  const row = await settingsRow();
-  const data = { testingMode, updatedById: actor.userId, updatedAt: nowIso() };
-  await transact(actor, {
-    variableDefinitions: row ? "$id: UUID!, $d: PurgeSettings_Data!" : "$d: PurgeSettings_Data!",
-    fields: row ? "settings: purgeSettings_update(id: $id, data: $d)" : "settings: purgeSettings_insert(data: $d)",
-    variables: row ? { id: row.id, d: data } : { d: { id: newId(), key: SETTINGS_KEY, ...data } },
-    audit: [],
-  });
-  return { testingMode, updatedAt: data.updatedAt };
-}
-
-async function requireTestingMode(actor: Actor): Promise<void> {
-  requireSuperAdmin(actor);
-  const row = await settingsRow();
-  if (!row?.testingMode) throw new ApiError(403, "testing_mode_off", "Permanent delete is off. Turn on Testing mode in Settings first.");
 }
 
 type PurgeJobPayload = {
@@ -498,12 +475,12 @@ async function planCustomer(customerId: string): Promise<CustomerPlan> {
 }
 
 export async function previewCustomer(actor: Actor, customerId: string): Promise<PurgePreview> {
-  await requireTestingMode(actor);
+  await requirePermanentDelete(actor);
   return planCustomer(customerId);
 }
 
 export async function purgeCustomer(actor: Actor, input: { customerId: string; confirmation: string; reason: string }): Promise<PurgeRecordView> {
-  await requireTestingMode(actor);
+  await requirePermanentDelete(actor);
   const reason = input.reason.trim();
   if (!reason) throw new ApiError(422, "validation_failed", "A reason is required.");
   const plan = await planCustomer(input.customerId);
@@ -661,12 +638,12 @@ async function planSale(saleId: string): Promise<SalePlan> {
 }
 
 export async function previewSale(actor: Actor, saleId: string): Promise<PurgePreview> {
-  await requireTestingMode(actor);
+  await requirePermanentDelete(actor);
   return planSale(saleId);
 }
 
 export async function purgeSale(actor: Actor, input: { saleId: string; confirmation: string; reason: string }): Promise<PurgeRecordView> {
-  await requireTestingMode(actor);
+  await requirePermanentDelete(actor);
   const reason = input.reason.trim();
   if (!reason) throw new ApiError(422, "validation_failed", "A reason is required.");
   const plan = await planSale(input.saleId);
@@ -835,12 +812,12 @@ async function deletedMemberId(): Promise<string> {
 }
 
 export async function previewMember(actor: Actor, memberId: string): Promise<PurgePreview> {
-  await requireTestingMode(actor);
+  await requirePermanentDelete(actor);
   return planMember(memberId);
 }
 
 export async function purgeMember(actor: Actor, input: { memberId: string; confirmation: string; reason: string }): Promise<PurgeRecordView> {
-  await requireTestingMode(actor);
+  await requirePermanentDelete(actor);
   const reason = input.reason.trim();
   if (!reason) throw new ApiError(422, "validation_failed", "A reason is required.");
   const plan = await planMember(input.memberId);
@@ -981,12 +958,12 @@ async function planStaff(staffId: string): Promise<StaffPlan> {
 }
 
 export async function previewStaff(actor: Actor, staffId: string): Promise<PurgePreview> {
-  await requireTestingMode(actor);
+  await requirePermanentDelete(actor);
   return planStaff(staffId);
 }
 
 export async function purgeStaff(actor: Actor, input: { staffId: string; confirmation: string; reason: string }): Promise<PurgeRecordView> {
-  await requireTestingMode(actor);
+  await requirePermanentDelete(actor);
   const reason = input.reason.trim();
   if (!reason) throw new ApiError(422, "validation_failed", "A reason is required.");
   const plan = await planStaff(input.staffId);
@@ -1097,7 +1074,7 @@ async function planReceipt(paymentId: string): Promise<ReceiptPlan> {
 }
 
 export async function previewReceipt(actor: Actor, paymentId: string): Promise<PurgePreview> {
-  await requireTestingMode(actor);
+  await requirePermanentDelete(actor);
   return planReceipt(paymentId);
 }
 
@@ -1175,7 +1152,7 @@ async function resumeReceiptPurge(job: PurgeJobRow, actor?: Actor): Promise<Purg
 }
 
 export async function purgeReceipt(actor: Actor, input: { paymentId: string; confirmation: string; reason: string }): Promise<PurgeRecordView> {
-  await requireTestingMode(actor);
+  await requirePermanentDelete(actor);
   const reason = input.reason.trim();
   if (!reason) throw new ApiError(422, "validation_failed", "A reason is required.");
   const plan = await planReceipt(input.paymentId);
@@ -1218,18 +1195,636 @@ const BULK_LABELS: Record<Exclude<PurgeType, "audit">, string> = {
   sale: "sales",
   member: "members",
   staff: "staff",
+  department: "departments",
+  role: "roles",
+  account: "accounts",
+  tierLevel: "card levels",
+  product: "products",
+  outlet: "outlets",
+  referenceEntry: "list entries",
+  igpUnit: "units or lots",
+  igpProject: "IGP projects",
 };
+
+type DepartmentPlan = PurgePreview & {
+  departmentId: string;
+  roleIds: string[];
+  staffIds: string[];
+};
+
+/** A department's own roles go with it; staff stay and only lose the department link (owner decision, 2026-12-13). */
+async function planDepartment(departmentId: string): Promise<DepartmentPlan> {
+  const department = (await dbRead<{ department: { id: string; name: string } | null }>(
+    `query($id: UUID!) { department(id: $id) { id name } }`, { id: departmentId },
+  )).department;
+  if (!department) throw new ApiError(404, "not_found", "Department not found.");
+  const roleIds = await listIds("departmentRoles", "{ department: { id: { eq: $id } } }", "$id: UUID!", { id: departmentId });
+  const staffIds = await listIds("staffMembers", "{ department: { id: { eq: $id } } }", "$id: UUID!", { id: departmentId });
+  const head = (await dbRead<{ department: { headStaffId: string | null } | null }>(
+    `query($id: UUID!) { department(id: $id) { headStaffId } }`, { id: departmentId },
+  )).department?.headStaffId ?? null;
+  const auditIds = await auditIdsFor([departmentId, ...roleIds]);
+  return {
+    type: "department",
+    recordIds: [departmentId],
+    recordLabel: department.name,
+    departmentId,
+    roleIds,
+    staffIds,
+    counts: {
+      departments: 1,
+      departmentRoles: roleIds.length,
+      staffMembersUnlinked: staffIds.length,
+      auditEvents: auditIds.length,
+    },
+    files: 0,
+    moneyCentavos: 0,
+    vipNumbers: [],
+    closedMonths: [],
+    warnings: [
+      ...(roleIds.length ? [`${roleIds.length} department role(s) will be deleted. Any staff using them lose that role.`] : []),
+      ...(staffIds.length ? [`${staffIds.length} staff member(s) will be left without a department.`] : []),
+      ...(head ? ["The department head link is cleared."] : []),
+    ],
+  };
+}
 
 async function planOne(type: Exclude<PurgeType, "audit">, id: string): Promise<PurgePreview> {
   if (type === "customer") return planCustomer(id);
   if (type === "receipt") return planReceipt(id);
   if (type === "sale") return planSale(id);
   if (type === "member") return planMember(id);
+  if (type === "department") return planDepartment(id);
+  if (type === "role") return planRole(id);
+  if (type === "account") return planAccount(id);
+  if (type === "tierLevel") return planTierLevel(id);
+  if (type === "product") return planProduct(id);
+  if (type === "igpProject") return planIgpProject(id);
   return planStaff(id);
 }
 
+type RolePlan = PurgePreview & {
+  roleId: string;
+  staffIds: string[];
+};
+
+/** A role is removed; staff who held it keep their employee record and department, and lose only the role link (owner decision, 2026-12-13). */
+async function planRole(roleId: string): Promise<RolePlan> {
+  const role = (await dbRead<{ departmentRole: { id: string; name: string } | null }>(
+    `query($id: UUID!) { departmentRole(id: $id) { id name } }`, { id: roleId },
+  )).departmentRole;
+  if (!role) throw new ApiError(404, "not_found", "Role not found.");
+  const staffIds = await listIds("staffMembers", "{ departmentRole: { id: { eq: $id } } }", "$id: UUID!", { id: roleId });
+  const auditIds = await auditIdsFor([roleId]);
+  return {
+    type: "role",
+    recordIds: [roleId],
+    recordLabel: role.name,
+    roleId,
+    staffIds,
+    counts: {
+      departmentRoles: 1,
+      staffMembersUnlinked: staffIds.length,
+      auditEvents: auditIds.length,
+    },
+    files: 0,
+    moneyCentavos: 0,
+    vipNumbers: [],
+    closedMonths: [],
+    warnings: [
+      ...(staffIds.length ? [`${staffIds.length} staff member(s) lose this role. They keep their department.`] : []),
+    ],
+  };
+}
+
+export async function previewRole(actor: Actor, roleId: string): Promise<PurgePreview> {
+  await requirePermanentDelete(actor);
+  return planRole(roleId);
+}
+
+export async function purgeRole(actor: Actor, input: { roleId: string; confirmation: string; reason: string }): Promise<PurgeRecordView> {
+  await requirePermanentDelete(actor);
+  const reason = input.reason.trim();
+  if (!reason) throw new ApiError(422, "validation_failed", "A reason is required.");
+  const plan = await planRole(input.roleId);
+  if (input.confirmation.trim() !== plan.recordLabel) throw new ApiError(422, "confirmation_mismatch", `Type the role name exactly: ${plan.recordLabel}`);
+  const rowsRemoved: Record<string, number> = { departmentRoles: 1 };
+  if (plan.staffIds.length) rowsRemoved.staffMembersUnlinked = plan.staffIds.length;
+  const auditIds = await auditIdsFor([input.roleId]);
+  if (auditIds.length) rowsRemoved.auditEvents = auditIds.length;
+  const noteId = newId();
+  const occurredAt = nowIso();
+  const definitions: string[] = ["$purgeJob: PurgeJob_Data!", "$roleId: UUID!"];
+  const fields: string[] = [
+    "purgeJob: purgeJob_insert(data: $purgeJob)",
+    "role: departmentRole_deleteMany(where: { id: { eq: $roleId } })",
+  ];
+  const variables: Record<string, unknown> = {
+    purgeJob: purgeJobData({ noteId, actor, occurredAt, recordType: "role", recordIds: plan.recordIds, reason, rowsRemoved, payload: {} }),
+    roleId: input.roleId,
+  };
+  // Staff keep their row. The role link is cleared through the id field, the form the department purge uses.
+  plan.staffIds.forEach((staffId, index) => {
+    definitions.push(`$staff${index}: UUID!`);
+    fields.push(`staff${index}: staffMember_update(id: $staff${index}, data: { departmentRoleId: null })`);
+    variables[`staff${index}`] = staffId;
+  });
+  if (auditIds.length) {
+    definitions.push("$auditIds: [UUID!]!");
+    fields.push("audits: auditEvent_deleteMany(where: { id: { in: $auditIds } })");
+    variables.auditIds = auditIds;
+  }
+  await transact(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [] });
+  return finishOrPending({ noteId, occurredAt, recordType: "role", recordIds: plan.recordIds, reason, rowsRemoved });
+}
+
+type AccountPlan = PurgePreview & {
+  accountId: string;
+  accountIds: string[];
+  firebaseUids: string[];
+  statusEventIds: string[];
+  reviewIds: string[];
+  waiverIds: string[];
+};
+
+/**
+ * A standalone sign-in account (one not linked to an employee). Its role links and status history are removed with it.
+ * Allowance reviews and waiver requests it made are reassigned to the actor, as the staff purge does.
+ */
+async function planAccount(accountId: string): Promise<AccountPlan> {
+  const account = (await dbRead<{ userAccount: { id: string; displayName: string; firebaseUid: string | null; staff: { id: string } | null } | null }>(
+    `query($id: UUID!) { userAccount(id: $id) { id displayName firebaseUid staff { id } } }`, { id: accountId },
+  )).userAccount;
+  if (!account) throw new ApiError(404, "not_found", "Account not found.");
+  if (account.staff) throw new ApiError(409, "linked_to_staff", "This account belongs to an employee. Delete the employee record to remove it.");
+  const statusEventIds = await listIds("accountStatusEvents", "{ account: { id: { eq: $id } } }", "$id: UUID!", { id: accountId });
+  const reviewIds = await listIds("allowanceReviews", "{ reviewedBy: { id: { eq: $id } } }", "$id: UUID!", { id: accountId });
+  const waiverIds = await listIds("stayPointsWaivers", "{ requestedBy: { id: { eq: $id } } }", "$id: UUID!", { id: accountId });
+  const auditIds = await auditIdsFor([accountId, ...statusEventIds]);
+  return {
+    type: "account",
+    recordIds: [accountId],
+    recordLabel: account.displayName,
+    accountId,
+    accountIds: [accountId],
+    firebaseUids: account.firebaseUid ? [account.firebaseUid] : [],
+    statusEventIds,
+    reviewIds,
+    waiverIds,
+    counts: {
+      userAccounts: 1,
+      accountStatusEvents: statusEventIds.length,
+      auditEvents: auditIds.length,
+      reassigned: reviewIds.length + waiverIds.length,
+    },
+    files: 0,
+    moneyCentavos: 0,
+    vipNumbers: [],
+    closedMonths: [],
+    warnings: [
+      ...(account.firebaseUid ? ["The sign-in is removed from Firebase too."] : []),
+      ...(reviewIds.length + waiverIds.length ? ["Allowance reviews and waiver requests this account made are reassigned to you so they are not erased."] : []),
+    ],
+  };
+}
+
+export async function previewAccount(actor: Actor, accountId: string): Promise<PurgePreview> {
+  await requirePermanentDelete(actor);
+  return planAccount(accountId);
+}
+
+export async function purgeAccount(actor: Actor, input: { accountId: string; confirmation: string; reason: string }): Promise<PurgeRecordView> {
+  await requirePermanentDelete(actor);
+  const reason = input.reason.trim();
+  if (!reason) throw new ApiError(422, "validation_failed", "A reason is required.");
+  const plan = await planAccount(input.accountId);
+  await assertSafeAccountTargets(actor, plan.accountIds);
+  if (input.confirmation.trim() !== plan.recordLabel) throw new ApiError(422, "confirmation_mismatch", `Type the account name exactly: ${plan.recordLabel}`);
+  const rowsRemoved: Record<string, number> = { userAccounts: 1 };
+  if (plan.statusEventIds.length) rowsRemoved.accountStatusEvents = plan.statusEventIds.length;
+  if (plan.reviewIds.length + plan.waiverIds.length) rowsRemoved.reassigned = plan.reviewIds.length + plan.waiverIds.length;
+  const auditIds = await auditIdsFor([input.accountId, ...plan.statusEventIds]);
+  if (auditIds.length) rowsRemoved.auditEvents = auditIds.length;
+  const noteId = newId();
+  const occurredAt = nowIso();
+  const definitions: string[] = ["$purgeJob: PurgeJob_Data!", "$accountId: UUID!", "$statusEventIds: [UUID!]!"];
+  const fields: string[] = [
+    "purgeJob: purgeJob_insert(data: $purgeJob)",
+    "statusEvents: accountStatusEvent_deleteMany(where: { id: { in: $statusEventIds } })",
+    "account: userAccount_deleteMany(where: { id: { eq: $accountId } })",
+  ];
+  const variables: Record<string, unknown> = {
+    purgeJob: purgeJobData({ noteId, actor, occurredAt, recordType: "account", recordIds: plan.recordIds, reason, rowsRemoved, payload: { firebaseUids: plan.firebaseUids, expectedFiles: 0 } }),
+    accountId: input.accountId,
+    statusEventIds: plan.statusEventIds,
+  };
+  if (plan.reviewIds.length) {
+    definitions.push("$reviewIds: [UUID!]!", "$reviewer: UUID!");
+    fields.push("reviews: allowanceReview_updateMany(where: { id: { in: $reviewIds } }, data: { reviewedById: $reviewer })");
+    variables.reviewIds = plan.reviewIds;
+    variables.reviewer = actor.userId;
+  }
+  if (plan.waiverIds.length) {
+    definitions.push("$waiverIds: [UUID!]!", "$requester: UUID!");
+    fields.push("waivers: stayPointsWaiver_updateMany(where: { id: { in: $waiverIds } }, data: { requestedById: $requester })");
+    variables.waiverIds = plan.waiverIds;
+    variables.requester = actor.userId;
+  }
+  if (auditIds.length) {
+    definitions.push("$auditIds: [UUID!]!");
+    fields.push("audits: auditEvent_deleteMany(where: { id: { in: $auditIds } })");
+    variables.auditIds = auditIds;
+  }
+  await transact(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [] });
+  return finishOrPending({ noteId, occurredAt, recordType: "account", recordIds: plan.recordIds, reason, rowsRemoved });
+}
+
+/** Products that have a contract or sale cannot be removed (owner decision, 2026-12-13): finalized records must not break. */
+async function productsInUse(codes: readonly string[]): Promise<string[]> {
+  if (codes.length === 0) return [];
+  const contracts = await listAll<{ productCode: string }>("contracts", "productCode", { where: "{ productCode: { in: $codes } }", variableDefinitions: "$codes: [String!]!", variables: { codes: [...codes] } });
+  const sales = await listAll<{ productCode: string }>("sales", "productCode", { where: "{ productCode: { in: $codes } }", variableDefinitions: "$codes: [String!]!", variables: { codes: [...codes] } });
+  return [...new Set([...contracts, ...sales].map((row) => row.productCode))];
+}
+
+type ProductPlan = PurgePreview & {
+  productCode: string;
+};
+
+async function planProduct(productCode: string): Promise<ProductPlan> {
+  const product = (await dbRead<{ products: Array<{ code: string; name: string }> }>(
+    `query($c: String!) { products(where: { code: { eq: $c } }, limit: 1) { code name } }`, { c: productCode },
+  )).products[0] ?? null;
+  if (!product) throw new ApiError(404, "not_found", "Product not found.");
+  const inUse = await productsInUse([productCode]);
+  return {
+    type: "product",
+    recordIds: [productCode],
+    recordLabel: product.name,
+    productCode,
+    counts: { products: 1 },
+    files: 0,
+    moneyCentavos: 0,
+    vipNumbers: [],
+    closedMonths: [],
+    warnings: inUse.length ? [`${product.name} is used by a contract or sale. It cannot be deleted.`] : [],
+  };
+}
+
+export async function previewProduct(actor: Actor, productCode: string): Promise<PurgePreview> {
+  await requirePermanentDelete(actor);
+  return planProduct(productCode);
+}
+
+export async function purgeProduct(actor: Actor, input: { productCode: string; confirmation: string; reason: string }): Promise<PurgeRecordView> {
+  await requirePermanentDelete(actor);
+  const reason = input.reason.trim();
+  if (!reason) throw new ApiError(422, "validation_failed", "A reason is required.");
+  const plan = await planProduct(input.productCode);
+  if (await productsInUse([input.productCode]).then((rows) => rows.length > 0)) {
+    throw new ApiError(409, "product_in_use", `${plan.recordLabel} is used by a contract or sale and cannot be deleted.`);
+  }
+  if (input.confirmation.trim() !== plan.recordLabel) throw new ApiError(422, "confirmation_mismatch", `Type the product name exactly: ${plan.recordLabel}`);
+  const noteId = newId();
+  const occurredAt = nowIso();
+  const rowsRemoved: Record<string, number> = { products: 1 };
+  const auditIds = await auditIdsFor([input.productCode]);
+  if (auditIds.length) rowsRemoved.auditEvents = auditIds.length;
+  const definitions: string[] = ["$purgeJob: PurgeJob_Data!", "$code: String!"];
+  const fields: string[] = [
+    "purgeJob: purgeJob_insert(data: $purgeJob)",
+    "product: product_deleteMany(where: { code: { eq: $code } })",
+  ];
+  const variables: Record<string, unknown> = {
+    purgeJob: purgeJobData({ noteId, actor, occurredAt, recordType: "product", recordIds: plan.recordIds, reason, rowsRemoved, payload: {} }),
+    code: input.productCode,
+  };
+  if (auditIds.length) {
+    definitions.push("$auditIds: [UUID!]!");
+    fields.push("audits: auditEvent_deleteMany(where: { id: { in: $auditIds } })");
+    variables.auditIds = auditIds;
+  }
+  await transact(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [] });
+  return finishOrPending({ noteId, occurredAt, recordType: "product", recordIds: plan.recordIds, reason, rowsRemoved });
+}
+
+type TierPlan = PurgePreview & {
+  tierLevelId: string;
+  productCodes: string[];
+};
+
+/** A card level goes with its products. Blocked when any of those products has a contract or sale. */
+async function planTierLevel(tierLevelId: string): Promise<TierPlan> {
+  const tier = (await dbRead<{ tierLevels: Array<{ id: string; key: string; name: string }> }>(
+    `query($key: String!) { tierLevels(where: { key: { eq: $key } }, limit: 1) { id key name } }`, { key: tierLevelId },
+  )).tierLevels[0] ?? null;
+  if (!tier) throw new ApiError(404, "not_found", "Card level not found.");
+  const products = await listAll<{ code: string }>("products", "code", { where: "{ tierLevel: { key: { eq: $key } } }", variableDefinitions: "$key: String!", variables: { key: tier.key } });
+  const productCodes = products.map((row) => row.code);
+  const inUse = await productsInUse(productCodes);
+  return {
+    type: "tierLevel",
+    recordIds: [tierLevelId],
+    recordLabel: tier.name,
+    tierLevelId,
+    productCodes,
+    counts: { tierLevels: 1, products: productCodes.length },
+    files: 0,
+    moneyCentavos: 0,
+    vipNumbers: [],
+    closedMonths: [],
+    warnings: [
+      ...(productCodes.length ? [`${productCodes.length} product(s) under this card level will be deleted.`] : []),
+      ...(inUse.length ? [`These products are used by a contract or sale and block the delete: ${inUse.join(", ")}.`] : []),
+    ],
+  };
+}
+
+export async function previewTierLevel(actor: Actor, tierLevelId: string): Promise<PurgePreview> {
+  await requirePermanentDelete(actor);
+  return planTierLevel(tierLevelId);
+}
+
+export async function purgeTierLevel(actor: Actor, input: { tierLevelId: string; confirmation: string; reason: string }): Promise<PurgeRecordView> {
+  await requirePermanentDelete(actor);
+  const reason = input.reason.trim();
+  if (!reason) throw new ApiError(422, "validation_failed", "A reason is required.");
+  const plan = await planTierLevel(input.tierLevelId);
+  if (plan.warnings.some((line) => line.startsWith("These products are used"))) {
+    throw new ApiError(409, "product_in_use", "A product under this card level is used by a contract or sale. Remove it from the catalog first, or deactivate this level.");
+  }
+  if (input.confirmation.trim() !== plan.recordLabel) throw new ApiError(422, "confirmation_mismatch", `Type the card level name exactly: ${plan.recordLabel}`);
+  const noteId = newId();
+  const occurredAt = nowIso();
+  const rowsRemoved: Record<string, number> = { tierLevels: 1 };
+  if (plan.productCodes.length) rowsRemoved.products = plan.productCodes.length;
+  const auditIds = await auditIdsFor([input.tierLevelId, ...plan.productCodes]);
+  if (auditIds.length) rowsRemoved.auditEvents = auditIds.length;
+  const definitions: string[] = ["$purgeJob: PurgeJob_Data!", "$tierId: String!", "$codes: [String!]!"];
+  const fields: string[] = [
+    "purgeJob: purgeJob_insert(data: $purgeJob)",
+    "products: product_deleteMany(where: { code: { in: $codes } })",
+    "tier: tierLevel_deleteMany(where: { key: { eq: $tierId } })",
+  ];
+  const variables: Record<string, unknown> = {
+    purgeJob: purgeJobData({ noteId, actor, occurredAt, recordType: "tierLevel", recordIds: plan.recordIds, reason, rowsRemoved, payload: {} }),
+    tierId: input.tierLevelId,
+    codes: plan.productCodes,
+  };
+  if (auditIds.length) {
+    definitions.push("$auditIds: [UUID!]!");
+    fields.push("audits: auditEvent_deleteMany(where: { id: { in: $auditIds } })");
+    variables.auditIds = auditIds;
+  }
+  await transact(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [] });
+  return finishOrPending({ noteId, occurredAt, recordType: "tierLevel", recordIds: plan.recordIds, reason, rowsRemoved });
+}
+
+type ListRowPlan = PurgePreview & {
+  rowId: string;
+  table: "outlet" | "referenceEntry";
+};
+
+/**
+ * An outlet or reference-list entry. Its row goes; nothing is kept that points at it, and the Lists page blocks
+ * the delete while records use it (owner decision, 2026-12-13).
+ */
+async function planListRow(table: "outlet" | "referenceEntry", rowId: string): Promise<ListRowPlan> {
+  const query = table === "outlet"
+    ? `query($key: String!) { outlets(where: { key: { eq: $key } }, limit: 1) { id name } }`
+    : `query($key: String!) { referenceEntries(where: { key: { eq: $key } }, limit: 1) { id label } }`;
+  const found = (await dbRead<Record<string, Array<{ id: string; name?: string; label?: string }>>>(query, { key: rowId }));
+  const row = (table === "outlet" ? found.outlets : found.referenceEntries)?.[0] ?? null;
+  if (!row) throw new ApiError(404, "not_found", table === "outlet" ? "Outlet not found." : "List entry not found.");
+  return {
+    type: table,
+    recordIds: [rowId],
+    recordLabel: (row.name ?? row.label ?? rowId) as string,
+    rowId,
+    table,
+    counts: { [table === "outlet" ? "outlets" : "referenceEntries"]: 1 },
+    files: 0,
+    moneyCentavos: 0,
+    vipNumbers: [],
+    closedMonths: [],
+    warnings: [],
+  };
+}
+
+export async function previewListRow(actor: Actor, table: "outlet" | "referenceEntry", rowId: string): Promise<PurgePreview> {
+  await requirePermanentDelete(actor);
+  return planListRow(table, rowId);
+}
+
+export async function purgeListRow(actor: Actor, input: { table: "outlet" | "referenceEntry"; rowId: string; confirmation: string; reason: string }): Promise<PurgeRecordView> {
+  await requirePermanentDelete(actor);
+  const reason = input.reason.trim();
+  if (!reason) throw new ApiError(422, "validation_failed", "A reason is required.");
+  const plan = await planListRow(input.table, input.rowId);
+  if (input.confirmation.trim() !== plan.recordLabel) throw new ApiError(422, "confirmation_mismatch", `Type the name exactly: ${plan.recordLabel}`);
+  const noteId = newId();
+  const occurredAt = nowIso();
+  const rowsRemoved: Record<string, number> = { [input.table === "outlet" ? "outlets" : "referenceEntries"]: 1 };
+  const auditIds = await auditIdsFor([input.rowId]);
+  if (auditIds.length) rowsRemoved.auditEvents = auditIds.length;
+  const definitions: string[] = ["$purgeJob: PurgeJob_Data!", "$rowId: String!"];
+  const fields: string[] = [
+    "purgeJob: purgeJob_insert(data: $purgeJob)",
+    `row: ${input.table}_deleteMany(where: { key: { eq: $rowId } })`,
+  ];
+  const variables: Record<string, unknown> = {
+    purgeJob: purgeJobData({ noteId, actor, occurredAt, recordType: input.table, recordIds: plan.recordIds, reason, rowsRemoved, payload: {} }),
+    rowId: input.rowId,
+  };
+  if (auditIds.length) {
+    definitions.push("$auditIds: [UUID!]!");
+    fields.push("audits: auditEvent_deleteMany(where: { id: { in: $auditIds } })");
+    variables.auditIds = auditIds;
+  }
+  await transact(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [] });
+  return finishOrPending({ noteId, occurredAt, recordType: input.table, recordIds: plan.recordIds, reason, rowsRemoved });
+}
+
+type IgpProjectPlan = PurgePreview & {
+  projectId: string;
+  unitIds: string[];
+};
+
+/** An IGP project goes with its units. Blocked while any IGP sale uses the project or one of its units (owner decision, 2026-12-14). */
+async function planIgpProject(projectId: string): Promise<IgpProjectPlan> {
+  const project = (await dbRead<{ igpProject: { id: string; name: string } | null }>(
+    `query($id: UUID!) { igpProject(id: $id) { id name } }`, { id: projectId },
+  )).igpProject;
+  if (!project) throw new ApiError(404, "not_found", "Project not found.");
+  const unitIds = await listIds("igpUnits", "{ project: { id: { eq: $id } } }", "$id: UUID!", { id: projectId });
+  const projectSales = await listIds("igpSales", "{ project: { id: { eq: $id } } }", "$id: UUID!", { id: projectId });
+  const unitSales = unitIds.length ? await listIds("igpSales", "{ unit: { id: { in: $ids } } }", "$ids: [UUID!]!", { ids: unitIds }) : [];
+  const sales = new Set([...projectSales, ...unitSales]).size;
+  return {
+    type: "igpProject",
+    recordIds: [projectId],
+    recordLabel: project.name,
+    projectId,
+    unitIds,
+    counts: { igpProjects: 1, igpUnits: unitIds.length, igpSales: sales },
+    files: 0,
+    moneyCentavos: 0,
+    vipNumbers: [],
+    closedMonths: [],
+    warnings: [
+      ...(unitIds.length ? [`${unitIds.length} unit(s) or lot(s) in this project will be deleted.`] : []),
+      ...(sales ? [`${sales} IGP sale(s) use this project. It cannot be deleted.`] : []),
+    ],
+  };
+}
+
+export async function previewIgpProject(actor: Actor, projectId: string): Promise<PurgePreview> {
+  await requirePermanentDelete(actor);
+  return planIgpProject(projectId);
+}
+
+export async function purgeIgpProject(actor: Actor, input: { projectId: string; confirmation: string; reason: string }): Promise<PurgeRecordView> {
+  await requirePermanentDelete(actor);
+  const reason = input.reason.trim();
+  if (!reason) throw new ApiError(422, "validation_failed", "A reason is required.");
+  const plan = await planIgpProject(input.projectId);
+  if (plan.counts.igpSales > 0) throw new ApiError(409, "project_in_use", `${plan.recordLabel} is used by an IGP sale and cannot be deleted.`);
+  if (input.confirmation.trim() !== plan.recordLabel) throw new ApiError(422, "confirmation_mismatch", `Type the project name exactly: ${plan.recordLabel}`);
+  const noteId = newId();
+  const occurredAt = nowIso();
+  const rowsRemoved: Record<string, number> = { igpProjects: 1 };
+  if (plan.unitIds.length) rowsRemoved.igpUnits = plan.unitIds.length;
+  const auditIds = await auditIdsFor([input.projectId, ...plan.unitIds]);
+  if (auditIds.length) rowsRemoved.auditEvents = auditIds.length;
+  const definitions: string[] = ["$purgeJob: PurgeJob_Data!", "$projectId: UUID!", "$unitIds: [UUID!]!"];
+  const fields: string[] = [
+    "purgeJob: purgeJob_insert(data: $purgeJob)",
+    "units: igpUnit_deleteMany(where: { id: { in: $unitIds } })",
+    "project: igpProject_deleteMany(where: { id: { eq: $projectId } })",
+  ];
+  const variables: Record<string, unknown> = {
+    purgeJob: purgeJobData({ noteId, actor, occurredAt, recordType: "igpProject", recordIds: plan.recordIds, reason, rowsRemoved, payload: {} }),
+    projectId: input.projectId,
+    unitIds: plan.unitIds,
+  };
+  if (auditIds.length) {
+    definitions.push("$auditIds: [UUID!]!");
+    fields.push("audits: auditEvent_deleteMany(where: { id: { in: $auditIds } })");
+    variables.auditIds = auditIds;
+  }
+  await transact(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [] });
+  return finishOrPending({ noteId, occurredAt, recordType: "igpProject", recordIds: plan.recordIds, reason, rowsRemoved });
+}
+
+type IgpUnitPlan = PurgePreview & {
+  unitId: string;
+};
+
+/** An IGP unit used by an IGP sale cannot be removed (owner decision, 2026-12-13): the sale is a finalized record. */
+async function planIgpUnit(unitId: string): Promise<IgpUnitPlan> {
+  const unit = (await dbRead<{ igpUnit: { id: string; unitOrLot: string } | null }>(
+    `query($id: UUID!) { igpUnit(id: $id) { id unitOrLot } }`, { id: unitId },
+  )).igpUnit;
+  if (!unit) throw new ApiError(404, "not_found", "Unit or lot not found.");
+  const sales = await listIds("igpSales", "{ unit: { id: { eq: $id } } }", "$id: UUID!", { id: unitId });
+  return {
+    type: "igpUnit",
+    recordIds: [unitId],
+    recordLabel: unit.unitOrLot,
+    unitId,
+    counts: { igpUnits: 1, igpSales: sales.length },
+    files: 0,
+    moneyCentavos: 0,
+    vipNumbers: [],
+    closedMonths: [],
+    warnings: sales.length ? [`${sales.length} IGP sale(s) use this unit. It cannot be deleted.`] : [],
+  };
+}
+
+export async function previewIgpUnit(actor: Actor, unitId: string): Promise<PurgePreview> {
+  await requirePermanentDelete(actor);
+  return planIgpUnit(unitId);
+}
+
+export async function purgeIgpUnit(actor: Actor, input: { unitId: string; confirmation: string; reason: string }): Promise<PurgeRecordView> {
+  await requirePermanentDelete(actor);
+  const reason = input.reason.trim();
+  if (!reason) throw new ApiError(422, "validation_failed", "A reason is required.");
+  const plan = await planIgpUnit(input.unitId);
+  if (plan.counts.igpSales > 0) throw new ApiError(409, "unit_in_use", `${plan.recordLabel} is used by an IGP sale and cannot be deleted.`);
+  if (input.confirmation.trim() !== plan.recordLabel) throw new ApiError(422, "confirmation_mismatch", `Type the unit or lot exactly: ${plan.recordLabel}`);
+  const noteId = newId();
+  const occurredAt = nowIso();
+  const rowsRemoved: Record<string, number> = { igpUnits: 1 };
+  const auditIds = await auditIdsFor([input.unitId]);
+  if (auditIds.length) rowsRemoved.auditEvents = auditIds.length;
+  const definitions: string[] = ["$purgeJob: PurgeJob_Data!", "$unitId: UUID!"];
+  const fields: string[] = [
+    "purgeJob: purgeJob_insert(data: $purgeJob)",
+    "unit: igpUnit_deleteMany(where: { id: { eq: $unitId } })",
+  ];
+  const variables: Record<string, unknown> = {
+    purgeJob: purgeJobData({ noteId, actor, occurredAt, recordType: "igpUnit", recordIds: plan.recordIds, reason, rowsRemoved, payload: {} }),
+    unitId: input.unitId,
+  };
+  if (auditIds.length) {
+    definitions.push("$auditIds: [UUID!]!");
+    fields.push("audits: auditEvent_deleteMany(where: { id: { in: $auditIds } })");
+    variables.auditIds = auditIds;
+  }
+  await transact(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [] });
+  return finishOrPending({ noteId, occurredAt, recordType: "igpUnit", recordIds: plan.recordIds, reason, rowsRemoved });
+}
+
+export async function previewDepartment(actor: Actor, departmentId: string): Promise<PurgePreview> {
+  await requirePermanentDelete(actor);
+  return planDepartment(departmentId);
+}
+
+export async function purgeDepartment(actor: Actor, input: { departmentId: string; confirmation: string; reason: string }): Promise<PurgeRecordView> {
+  await requirePermanentDelete(actor);
+  const reason = input.reason.trim();
+  if (!reason) throw new ApiError(422, "validation_failed", "A reason is required.");
+  const plan = await planDepartment(input.departmentId);
+  if (input.confirmation.trim() !== plan.recordLabel) throw new ApiError(422, "confirmation_mismatch", `Type the department name exactly: ${plan.recordLabel}`);
+  const rowsRemoved: Record<string, number> = { departments: 1 };
+  if (plan.roleIds.length) rowsRemoved.departmentRoles = plan.roleIds.length;
+  if (plan.staffIds.length) rowsRemoved.staffMembersUnlinked = plan.staffIds.length;
+  const auditIds = await auditIdsFor([input.departmentId, ...plan.roleIds]);
+  if (auditIds.length) rowsRemoved.auditEvents = auditIds.length;
+  const noteId = newId();
+  const occurredAt = nowIso();
+  // headStaffId is plain text (no foreign key), so the head filter takes a String, not a UUID.
+  const definitions: string[] = ["$purgeJob: PurgeJob_Data!", "$deptId: UUID!", "$deptIdText: String!", "$roleIds: [UUID!]!"];
+  const fields: string[] = [
+    "purgeJob: purgeJob_insert(data: $purgeJob)",
+    "heads: department_updateMany(where: { headStaffId: { eq: $deptIdText } }, data: { headStaffId: null })",
+    "roles: departmentRole_deleteMany(where: { id: { in: $roleIds } })",
+    "department: department_deleteMany(where: { id: { eq: $deptId } })",
+  ];
+  const variables: Record<string, unknown> = {
+    purgeJob: purgeJobData({ noteId, actor, occurredAt, recordType: "department", recordIds: plan.recordIds, reason, rowsRemoved, payload: {} }),
+    deptId: input.departmentId,
+    deptIdText: input.departmentId,
+    roleIds: plan.roleIds,
+  };
+  // Staff keep their row. The link is cleared through the id fields (the form the staff code uses); a relation null is rejected by the database.
+  plan.staffIds.forEach((staffId, index) => {
+    definitions.push(`$staff${index}: UUID!`);
+    fields.push(`staff${index}: staffMember_update(id: $staff${index}, data: { departmentId: null, departmentRoleId: null })`);
+    variables[`staff${index}`] = staffId;
+  });
+  if (auditIds.length) {
+    definitions.push("$auditIds: [UUID!]!");
+    fields.push("audits: auditEvent_deleteMany(where: { id: { in: $auditIds } })");
+    variables.auditIds = auditIds;
+  }
+  await transact(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [] });
+  return finishOrPending({ noteId, occurredAt, recordType: "department", recordIds: plan.recordIds, reason, rowsRemoved });
+}
+
 export async function previewBulk(actor: Actor, input: { type: Exclude<PurgeType, "audit">; ids: string[] }): Promise<PurgePreview> {
-  await requireTestingMode(actor);
+  await requirePermanentDelete(actor);
   const ids = [...new Set(input.ids)];
   if (ids.length === 0) throw new ApiError(422, "validation_failed", "Select at least one record.");
   if (ids.length > BULK_CAP) throw new ApiError(409, "bulk_cap", `Select ${BULK_CAP} records or fewer in one delete.`);
@@ -1265,7 +1860,7 @@ function planAccountIds(plan: PurgePreview): string[] {
 }
 
 export async function purgeBulk(actor: Actor, input: { type: Exclude<PurgeType, "audit">; ids: string[]; confirmation: string; reason: string }): Promise<PurgeRecordView> {
-  await requireTestingMode(actor);
+  await requirePermanentDelete(actor);
   const reason = input.reason.trim();
   if (!reason) throw new ApiError(422, "validation_failed", "A reason is required.");
   if (input.confirmation.trim() !== "DELETE") throw new ApiError(422, "confirmation_mismatch", "Type DELETE to confirm a bulk delete.");
@@ -1296,6 +1891,10 @@ export async function purgeBulk(actor: Actor, input: { type: Exclude<PurgeType, 
       else if (input.type === "receipt") notes.push(await purgeReceipt(actor, { paymentId: id, confirmation: plan.recordLabel, reason }));
       else if (input.type === "sale") notes.push(await purgeSale(actor, { saleId: id, confirmation: plan.recordLabel, reason }));
       else if (input.type === "member") notes.push(await purgeMember(actor, { memberId: id, confirmation: plan.recordLabel, reason }));
+      else if (input.type === "department") notes.push(await purgeDepartment(actor, { departmentId: id, confirmation: plan.recordLabel, reason }));
+      else if (input.type === "role") notes.push(await purgeRole(actor, { roleId: id, confirmation: plan.recordLabel, reason }));
+      else if (input.type === "igpProject") notes.push(await purgeIgpProject(actor, { projectId: id, confirmation: plan.recordLabel, reason }));
+      else if (input.type === "account") notes.push(await purgeAccount(actor, { accountId: id, confirmation: plan.recordLabel, reason }));
       else notes.push(await purgeStaff(actor, { staffId: id, confirmation: plan.recordLabel, reason }));
     } catch (error) {
       const completed = notes.map((note) => note.recordIds[0]).filter(Boolean);
@@ -1337,7 +1936,7 @@ async function existingAuditIds(ids: readonly string[]): Promise<{ existing: str
 }
 
 export async function previewAuditBulk(actor: Actor, idsInput: readonly string[]): Promise<PurgePreview> {
-  await requireTestingMode(actor);
+  await requirePermanentDelete(actor);
   const ids = [...new Set(idsInput)];
   if (ids.length === 0) throw new ApiError(422, "validation_failed", "Select at least one audit event.");
   if (ids.length > BULK_CAP) throw new ApiError(409, "bulk_cap", `Select ${BULK_CAP} records or fewer in one delete.`);
@@ -1357,7 +1956,7 @@ export async function previewAuditBulk(actor: Actor, idsInput: readonly string[]
 }
 
 export async function purgeAuditBulk(actor: Actor, input: { ids: readonly string[]; confirmation: string; reason: string }): Promise<PurgeRecordView> {
-  await requireTestingMode(actor);
+  await requirePermanentDelete(actor);
   const reason = input.reason.trim();
   if (!reason) throw new ApiError(422, "validation_failed", "A reason is required.");
   if (input.confirmation.trim() !== "DELETE") throw new ApiError(422, "confirmation_mismatch", "Type DELETE to confirm a bulk delete.");
@@ -1402,11 +2001,20 @@ export async function purgeAuditBulk(actor: Actor, input: { ids: readonly string
   };
 }
 
-export async function previewPurge(actor: Actor, input: { type: PurgeType; customerId?: string; paymentId?: string; saleId?: string; memberId?: string; staffId?: string; ids?: string[] }): Promise<PurgePreview> {
+export async function previewPurge(actor: Actor, input: { type: PurgeType; customerId?: string; paymentId?: string; saleId?: string; memberId?: string; staffId?: string; departmentId?: string; roleId?: string; accountId?: string; tierLevelId?: string; productCode?: string; outletId?: string; referenceEntryId?: string; igpUnitId?: string; igpProjectId?: string; ids?: string[] }): Promise<PurgePreview> {
   if (input.type === "audit") {
     if (input.ids?.length) return previewAuditBulk(actor, input.ids);
     throw new ApiError(422, "validation_failed", "Select the audit events to delete.");
   }
+  if (input.type === "department" && input.departmentId) return previewDepartment(actor, input.departmentId);
+  if (input.type === "role" && input.roleId) return previewRole(actor, input.roleId);
+  if (input.type === "account" && input.accountId) return previewAccount(actor, input.accountId);
+  if (input.type === "tierLevel" && input.tierLevelId) return previewTierLevel(actor, input.tierLevelId);
+  if (input.type === "product" && input.productCode) return previewProduct(actor, input.productCode);
+  if (input.type === "outlet" && input.outletId) return previewListRow(actor, "outlet", input.outletId);
+  if (input.type === "referenceEntry" && input.referenceEntryId) return previewListRow(actor, "referenceEntry", input.referenceEntryId);
+  if (input.type === "igpUnit" && input.igpUnitId) return previewIgpUnit(actor, input.igpUnitId);
+  if (input.type === "igpProject" && input.igpProjectId) return previewIgpProject(actor, input.igpProjectId);
   if (input.type === "customer" && input.customerId) return previewCustomer(actor, input.customerId);
   if (input.type === "receipt" && input.paymentId) return previewReceipt(actor, input.paymentId);
   if (input.type === "sale" && input.saleId) return previewSale(actor, input.saleId);
@@ -1418,12 +2026,21 @@ export async function previewPurge(actor: Actor, input: { type: PurgeType; custo
 
 export async function purge(
   actor: Actor,
-  input: { type: PurgeType; customerId?: string; paymentId?: string; saleId?: string; memberId?: string; staffId?: string; ids?: string[]; confirmation: string; reason: string },
+  input: { type: PurgeType; customerId?: string; paymentId?: string; saleId?: string; memberId?: string; staffId?: string; departmentId?: string; roleId?: string; accountId?: string; tierLevelId?: string; productCode?: string; outletId?: string; referenceEntryId?: string; igpUnitId?: string; igpProjectId?: string; ids?: string[]; confirmation: string; reason: string },
 ): Promise<PurgeRecordView> {
   if (input.type === "audit") {
     if (input.ids?.length) return purgeAuditBulk(actor, { ids: input.ids, confirmation: input.confirmation, reason: input.reason });
     throw new ApiError(422, "validation_failed", "Select the audit events to delete.");
   }
+  if (input.type === "department" && input.departmentId) return purgeDepartment(actor, { departmentId: input.departmentId, confirmation: input.confirmation, reason: input.reason });
+  if (input.type === "role" && input.roleId) return purgeRole(actor, { roleId: input.roleId, confirmation: input.confirmation, reason: input.reason });
+  if (input.type === "account" && input.accountId) return purgeAccount(actor, { accountId: input.accountId, confirmation: input.confirmation, reason: input.reason });
+  if (input.type === "tierLevel" && input.tierLevelId) return purgeTierLevel(actor, { tierLevelId: input.tierLevelId, confirmation: input.confirmation, reason: input.reason });
+  if (input.type === "product" && input.productCode) return purgeProduct(actor, { productCode: input.productCode, confirmation: input.confirmation, reason: input.reason });
+  if (input.type === "outlet" && input.outletId) return purgeListRow(actor, { table: "outlet", rowId: input.outletId, confirmation: input.confirmation, reason: input.reason });
+  if (input.type === "referenceEntry" && input.referenceEntryId) return purgeListRow(actor, { table: "referenceEntry", rowId: input.referenceEntryId, confirmation: input.confirmation, reason: input.reason });
+  if (input.type === "igpUnit" && input.igpUnitId) return purgeIgpUnit(actor, { unitId: input.igpUnitId, confirmation: input.confirmation, reason: input.reason });
+  if (input.type === "igpProject" && input.igpProjectId) return purgeIgpProject(actor, { projectId: input.igpProjectId, confirmation: input.confirmation, reason: input.reason });
   if (input.type === "customer" && input.customerId) return purgeCustomer(actor, { customerId: input.customerId, confirmation: input.confirmation, reason: input.reason });
   if (input.type === "receipt" && input.paymentId) return purgeReceipt(actor, { paymentId: input.paymentId, confirmation: input.confirmation, reason: input.reason });
   if (input.type === "sale" && input.saleId) return purgeSale(actor, { saleId: input.saleId, confirmation: input.confirmation, reason: input.reason });
@@ -1444,10 +2061,10 @@ export async function listPurgeRecords(actor: Actor): Promise<PurgeRecordView[]>
 
 /**
  * Deletes delete notes themselves (owner instruction 2026-12-10). The removal leaves no audit entry and no new note:
- * a cleanup can be forgotten completely. Super Administrator only, and only while Testing mode is on.
+ * a cleanup can be forgotten completely. Super Administrator only.
  */
 export async function deletePurgeRecords(actor: Actor, input: { ids?: string[]; all?: boolean }): Promise<{ deleted: number }> {
-  await requireTestingMode(actor);
+  await requirePermanentDelete(actor);
   const ids = input.all ? (await listAll<{ id: string }>("purgeRecords", "id")).map((row) => row.id) : (input.ids ?? []);
   if (!ids.length) throw new ApiError(422, "validation_failed", "Choose the delete notes to remove.");
   try {

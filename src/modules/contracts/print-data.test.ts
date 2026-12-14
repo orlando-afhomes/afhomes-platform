@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canPrintGrant, firstPaymentSummary, reservationVerifierName, supportedPrintTier, templateKeyFor } from "./print-data";
+import { canPrintGrant, firstPaymentSummary, printCustomerData, raNumberOf, reservationVerifierName, supportedPrintTier, templateKeyFor } from "./print-data";
 import { createSeedStore } from "@/data/seed/store";
 import { displayPriceFor } from "@/modules/vip/pricing";
 import type { Contract } from "./types";
@@ -59,5 +59,20 @@ describe("printable VIP documents", () => {
     expect(reservationVerifierName([{ ...reservation, status: "submitted" }] as never)).toBe("");
     expect(reservationVerifierName([{ ...reservation, adjustments: [{ amountCentavos: 1_000_000 }] }] as never)).toBe("");
     expect(reservationVerifierName([{ ...reservation, verifierName: null }] as never)).toBe("");
+  });
+});
+
+describe("RA No. on the reservation", () => {
+  it("prints the NNNN part of the customer ID (YYYY-NNNN)", () => {
+    expect(raNumberOf("2026-0001")).toBe("RA No. 0001");
+    expect(raNumberOf(" 2026-0042 ")).toBe("RA No. 0042");
+  });
+  it("prints nothing when the customer ID is missing or malformed", () => {
+    expect(raNumberOf(null)).toBeNull();
+    expect(raNumberOf("0001")).toBeNull();
+  });
+  it("keeps the customer ID in the print snapshot, so the RA No. reaches the PDF", () => {
+    const snapshot = printCustomerData({ displayName: "Sample", firstName: "Sample", lastName: "Customer", customerNumber: "2026-0002" } as never);
+    expect(raNumberOf(snapshot.customerNumber)).toBe("RA No. 0002");
   });
 });

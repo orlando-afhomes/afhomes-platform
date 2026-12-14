@@ -26,6 +26,15 @@ describe("ImagePreview", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("widens the viewer past the default small dialog and fills it with the image", async () => {
+    const user = userEvent.setup();
+    render(<ImagePreview src={PNG} fileName="id.png" label="Government ID image" />);
+    await user.click(screen.getByRole("button", { name: "View Government ID image full size" }));
+    const dialog = await screen.findByRole("dialog", { name: "Government ID image" });
+    expect(dialog.className).toContain("tw:sm:max-w-[min(64rem,calc(100%-2rem))]");
+    expect(screen.getByRole("img", { name: "Government ID image" }).className).toContain("tw:w-full");
+  });
+
   it("opens a stored PDF evidence file through a blob link", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(new Blob(["pdf"], { type: "application/pdf" }))));
     Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:receipt.pdf") });

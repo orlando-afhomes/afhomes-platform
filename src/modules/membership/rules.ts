@@ -4,7 +4,7 @@ import { isFullySettled } from "@/modules/finance/rules";
 import { isValidTierCode } from "@/modules/vip/types";
 import { addYearsToDate, parseManilaDateOnly } from "@/shared/lib/dates";
 
-/** Validity end date: activation date plus the contract validity years (boundary convention pending, D12). */
+/** Validity end date: activation date plus the contract validity years (owner decision 2026-12-13; boundary convention pending, D12). */
 export function computeValidityEnd(activationDate: string, validityYears: number): string | null {
   return addYearsToDate(activationDate, validityYears);
 }

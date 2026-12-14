@@ -1,7 +1,7 @@
 import fontkit from "@pdf-lib/fontkit";
 import { LineCapStyle, PDFDocument, rgb, type PDFEmbeddedPage, type PDFFont, type PDFPage } from "pdf-lib";
 import { buildCollectionLedger } from "@/modules/finance/rules";
-import { firstPaymentSummary, printHolderName, reservationVerifierName, printHomeAddress, supportedPrintTier, templateKeyFor, canPrintGrant, type PrintCustomer, type PrintDocumentInput, type TemplateKey } from "@/modules/contracts/print-data";
+import { firstPaymentSummary, raNumberOf, printHolderName, reservationVerifierName, printHomeAddress, supportedPrintTier, templateKeyFor, canPrintGrant, type PrintCustomer, type PrintDocumentInput, type TemplateKey } from "@/modules/contracts/print-data";
 import { TEMPLATE_REVISIONS } from "@/modules/contracts/print-templates";
 
 export { TEMPLATE_REVISIONS };
@@ -17,10 +17,12 @@ const muted = rgb(0.36, 0.4, 0.45);
 const money = (centavos: number) => new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format(centavos / 100);
 const displayDate = (date: string | null | undefined) => date ? date.replace(/^(\d{4})-(\d\d)-(\d\d)$/, "$2/$3/$1") : "";
 const showDate = (date: string | null | undefined) => displayDate(date) || "—";
-type Sources = { template(key: TemplateKey): Promise<ArrayBuffer>; fonts(): Promise<ArrayBuffer[]> };
+/** `boldFonts` prints the cardholder names on signature lines; without it those names use the regular font. */
+type Sources = { template(key: TemplateKey): Promise<ArrayBuffer>; fonts(): Promise<ArrayBuffer[]>; boldFonts?(): Promise<ArrayBuffer[]> };
 
 async function loadAsset(url: string | URL) {
-  const response = await fetch(url);
+  // Fetch by address, not a URL object: some browsers hand back altered bytes for a URL object, which breaks the fonts.
+  const response = await fetch(typeof url === "string" ? url : url.href);
   if (!response.ok) throw new Error("The print assets are unavailable. Try again.");
   return response.arrayBuffer();
 }
@@ -30,6 +32,10 @@ const browserSources: Sources = {
   fonts: () => Promise.all([
     loadAsset(new URL("../../../../node_modules/@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff", import.meta.url)),
     loadAsset(new URL("../../../../node_modules/@fontsource/noto-sans/files/noto-sans-latin-ext-400-normal.woff", import.meta.url)),
+  ]),
+  boldFonts: () => Promise.all([
+    loadAsset(new URL("../../../../node_modules/@fontsource/noto-sans/files/noto-sans-latin-700-normal.woff", import.meta.url)),
+    loadAsset(new URL("../../../../node_modules/@fontsource/noto-sans/files/noto-sans-latin-ext-700-normal.woff", import.meta.url)),
   ]),
 };
 
@@ -45,16 +51,18 @@ function fontRuns(text: string, fonts: { font: PDFFont; characters: Set<number> 
   return runs;
 }
 
-function pageWriter(fonts: PDFFont[]) {
-  const typefaces = fonts.map((font) => ({ font, characters: new Set(font.getCharacterSet()) }));
-  const widthOf = (text: string, size: number, label: string) =>
-    fontRuns(text, typefaces, label).reduce((total, run) => total + run.font.widthOfTextAtSize(run.text, size), 0);
+function pageWriter(fonts: PDFFont[], boldFonts: PDFFont[] = fonts) {
+  const toTypefaces = (set: PDFFont[]) => set.map((font) => ({ font, characters: new Set(font.getCharacterSet()) }));
+  const regular = toTypefaces(fonts);
+  const heavy = boldFonts === fonts ? regular : toTypefaces(boldFonts);
+  const widthOf = (text: string, size: number, label: string, bold = false) =>
+    fontRuns(text, bold ? heavy : regular, label).reduce((total, run) => total + run.font.widthOfTextAtSize(run.text, size), 0);
 
   return {
-    put(page: PDFPage, x: number, bottom: number, width: number, value: string | null | undefined, label: string, size = 8, color = ink) {
+    put(page: PDFPage, x: number, bottom: number, width: number, value: string | null | undefined, label: string, size = 8, color = ink, bold = false) {
       const text = (value ?? "").replace(/\s+/g, " ").trim();
-      const runs = fontRuns(text, typefaces, label);
-      const widthAtSize = widthOf(text, size, label);
+      const runs = fontRuns(text, bold ? heavy : regular, label);
+      const widthAtSize = widthOf(text, size, label, bold);
       const fitted = widthAtSize > width ? size * width / widthAtSize : size;
       if (fitted < 6) throw new Error(`${label} is too long for its space on the form. Review the source record before printing.`);
       let left = x;
@@ -80,14 +88,15 @@ function pageWriter(fonts: PDFFont[]) {
     },
     /**
      * Prints a value centered on `center`, for printed names under a signature line. `knockout` first blanks the
-     * template's own line behind the name, so a dashed cut line does not strike through the letters.
+     * template's own line behind the name, so a dashed cut line does not strike through the letters. `bold` uses
+     * the bold font.
      */
-    putCentered(page: PDFPage, center: number, bottom: number, width: number, value: string | null | undefined, label: string, size = 8, knockout = false) {
+    putCentered(page: PDFPage, center: number, bottom: number, width: number, value: string | null | undefined, label: string, size = 8, knockout = false, bold = false) {
       const text = (value ?? "").replace(/\s+/g, " ").trim();
-      const fitted = Math.min(size, size * width / Math.max(widthOf(text, size, label), width));
-      const textWidth = widthOf(text, fitted, label);
+      const fitted = Math.min(size, size * width / Math.max(widthOf(text, size, label, bold), width));
+      const textWidth = widthOf(text, fitted, label, bold);
       if (knockout && text) this.cover(page, center - textWidth / 2 - 3, bottom - fitted - 0.5, textWidth + 6, fitted + 4);
-      this.put(page, center - textWidth / 2, bottom, width, text, label, fitted);
+      this.put(page, center - textWidth / 2, bottom, width, text, label, fitted, ink, bold);
     },
     /** Prints a value that ends at `right`, for money columns. */
     putRight(page: PDFPage, right: number, bottom: number, width: number, value: string | null | undefined, label: string, size = 8, color = ink) {
@@ -190,10 +199,10 @@ function fillApplication(writer: Writer, pages: PDFPage[], input: Extract<PrintD
   const mark = channel ? marks[channel] : null;
   if (mark) writer.check(page, ...mark, 9);
   if (channel === "GDP") writer.put(page, 454, 576, 130, "Channel: GDP", "Acquisition channel");
-  // Printed names are centered in the template's signature boxes (above the signature line on page 2).
+  // Printed names are centered in bold in the template's signature boxes (above the signature line on page 2).
   for (const [signaturePage, baseline, size, primaryCenter, secondaryCenter, knockout] of [[page, 745, 8, 160, 449, false], [pages[1], 586, 8, 157, 447, false]] as const) {
-    writer.putCentered(signaturePage, primaryCenter, baseline, 240, printHolderName(customer), "Primary printed name", size, knockout);
-    if (secondary) writer.putCentered(signaturePage, secondaryCenter, baseline, 240, printHolderName(secondary), "Supplementary printed name", size, knockout);
+    writer.putCentered(signaturePage, primaryCenter, baseline, 240, printHolderName(customer), "Primary printed name", size, knockout, true);
+    if (secondary) writer.putCentered(signaturePage, secondaryCenter, baseline, 240, printHolderName(secondary), "Supplementary printed name", size, knockout, true);
   }
 }
 
@@ -213,7 +222,16 @@ function fillReservation(pdf: PDFDocument, writer: Writer, { contract, customer,
   const consistentDay = installments.every((line) => line.dueDate?.slice(-2) === first?.dueDate?.slice(-2));
   fill(525, 140, 52, displayDate(date), "Prepared date", 7);
   fill(163, 154, 157, displayDate(reservation?.dueDate ?? contract.createdAt), "Reservation date");
-  fill(440, 155, 125, contract.vipNumber ?? "Pending issuance", "VIP Number");
+  const ra = raNumberOf(customer.customerNumber);
+  const vip = contract.vipNumber ?? "Pending issuance";
+  if (ra) {
+    // Replace the template's inline VIP label so the RA number sits next to Reservation No.
+    writer.cover(page, 378, 146, 187, 14);
+    fill(380, 155, 185, ra, "RA No.");
+    fill(380, 166, 185, `VIP Number: ${vip}`, "VIP Number");
+  } else {
+    fill(440, 155, 125, vip, "VIP Number");
+  }
   putMoney(162, 202, 108, summary.reservationReceived, "Approved reservation amount");
   putMoney(162, 214, 108, summary.downPaymentReceived, "Approved down payment");
   putMoney(162, 226, 108, summary.received, "Total approved payment");
@@ -224,7 +242,11 @@ function fillReservation(pdf: PDFDocument, writer: Writer, { contract, customer,
     fill(399, 226, 112, receipt.method, "Payment method");
     fill(399, 237, 112, receipt.documentNo ?? receipt.referenceNo, "Receipt reference");
   } else if (summary.approved.length > 1) {
-    fill(399, 237, 140, "See Finance payment summary", "Receipt reference");
+    // Several receipts: print the reference of the latest approved one, with its date and method (owner decision, 2026-12-13).
+    const latest = [...summary.approved].sort((a, b) => (a.paidDate < b.paidDate ? 1 : a.paidDate > b.paidDate ? -1 : 0))[0];
+    fill(399, 202, 112, displayDate(latest.paidDate), "Payment date");
+    fill(399, 226, 112, latest.method, "Payment method");
+    fill(399, 237, 140, latest.documentNo ?? latest.referenceNo, "Receipt reference");
   }
   const supplementary = contract.productCode === "G1" ? customer.supplementaryHolder : null;
   const fillHolder = (holder: PrintCustomer | NonNullable<PrintCustomer["supplementaryHolder"]>, offset: number) => {
@@ -428,10 +450,16 @@ export async function renderVipDocument(input: PrintDocumentInput, sources: Sour
   const key = input.kind === "application" ? "application" : input.kind === "finance" ? null : templateKeyFor(input.kind, input.contract);
   if (input.kind === "grant" && !canPrintGrant(input.contract)) throw new Error("A finalized, numbered contract with a matching Grant template is required.");
   if (input.kind !== "finance" && !key) throw new Error("No template matches this contract.");
-  const [pdf, fonts] = await Promise.all([key ? sources.template(key).then((bytes) => PDFDocument.load(bytes)) : PDFDocument.create(), sources.fonts()]);
+  const wantsBold = input.kind === "application" && sources.boldFonts;
+  const [pdf, fonts, boldFonts] = await Promise.all([
+    key ? sources.template(key).then((bytes) => PDFDocument.load(bytes)) : PDFDocument.create(),
+    sources.fonts(),
+    wantsBold ? sources.boldFonts!() : Promise.resolve([]),
+  ]);
   pdf.registerFontkit(fontkit);
-  const embedded = await Promise.all(fonts.map((font) => pdf.embedFont(font, { subset: true })));
-  const writer = pageWriter(embedded);
+  const embed = (set: ArrayBuffer[]) => Promise.all(set.map((font) => pdf.embedFont(font, { subset: true })));
+  const [embedded, embeddedBold] = await Promise.all([embed(fonts), embed(boldFonts)]);
+  const writer = pageWriter(embedded, embeddedBold.length ? embeddedBold : embedded);
   if (input.kind === "application") fillApplication(writer, pdf.getPages(), input);
   else if (input.kind === "reservation") fillReservation(pdf, writer, input);
   else if (input.kind === "grant") fillGrant(writer, pdf.getPages(), input);

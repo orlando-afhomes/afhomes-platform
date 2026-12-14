@@ -22,6 +22,8 @@ export type NotificationsValue = {
   markRead: (eventId: string) => void;
   /** Mark every currently known unread item as read; later arrivals stay unread. */
   markAllRead: () => void;
+  /** A table reports the record keys it shows with an action; the bell and dots count only those (owner decision, 2026-12-13). */
+  setActionableRecords?: (type: string, keys: readonly string[]) => void;
 };
 
 /** Named export for tests. Null outside the provider; useNotifications() falls back to EMPTY_NOTIFICATIONS. */

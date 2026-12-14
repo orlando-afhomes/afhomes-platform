@@ -3,10 +3,11 @@
 import { EMPTY } from "@/shared/lib/empty-value";
 import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { ArrowDownAZ, ArrowUpAZ } from "lucide-react";
+import { ArrowDownAZ, ArrowUpAZ, Trash2 } from "lucide-react";
+import { PurgeDialog } from "../components/purge-button";
 import type { DepartmentRole } from "@/modules/organization/types";
 import type { BuiltInRoleAccess } from "@/data/contracts/role-access";
-import { useBuiltInRoleAccess, useDeleteDepartmentRole, useDepartments, useDepartmentRoles, useRoleOptions, useStaff } from "@/data/queries";
+import { useBuiltInRoleAccess, useDepartments, useDepartmentRoles, useRoleOptions, useStaff } from "@/data/queries";
 import { DataTable, type ColumnDef, type DataTableColumnMeta } from "@/shared/components/modern/data-table";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
@@ -15,7 +16,7 @@ import { RowActionsMenu } from "@/shared/components/modern/row-menu";
 import { StatusBadge } from "@/shared/components/modern/status-badge";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
-import { ReadOpenedRecord, unreadRowProps, useUnreadRows } from "../notifications/record-read";
+import { ReadOpenedRecord, unreadRowProps, useMarkRecordRead, useUnreadRows } from "../notifications/record-read";
 
 const STATUS_FILTER_ITEMS = [
   { value: "all", label: "All statuses" },
@@ -56,9 +57,10 @@ export function RolesPage({
   const roleOptionsQuery = useRoleOptions();
   const departmentsQuery = useDepartments();
   const staffQuery = useStaff();
-  const deleteRole = useDeleteDepartmentRole();
   const builtInQuery = useBuiltInRoleAccess();
+  const [purging, setPurging] = useState<DepartmentRole | null>(null);
   const isRowUnread = useUnreadRows("department-role");
+  const markRead = useMarkRecordRead("department-role");
   const isBuiltInUnread = useUnreadRows<BuiltInRoleAccess>("system-role", (role) => role.role);
 
   const [search, setSearch] = useState("");
@@ -99,7 +101,6 @@ export function RolesPage({
 
   // Memoized: TanStack renders cell functions as components, so a new columns
   // array on every render would remount every cell (and its open dialogs).
-  const { mutateAsync: removeRole } = deleteRole;
   const columns = useMemo<ColumnDef<DepartmentRole, unknown>[]>(() => {
     const departmentName = (departmentId: string) =>
       departments.find((item) => item.id === departmentId)?.name ?? EMPTY;
@@ -143,19 +144,18 @@ export function RolesPage({
           return (
             <RowActionsMenu
               itemName={record.name}
+              onOpen={() => markRead(record.id)}
               onEdit={() => {
                 setEditRole(record);
                 setEditDialog(true);
               }}
-              onDelete={() => removeRole(record.id)}
-              deleteTitle={`Delete ${record.name}?`}
-              deleteDescription="Assigned roles cannot be deleted. Reassign or remove all staff from this role first. This action cannot be undone."
+              extraItems={[{ key: "purge", label: "Delete", tone: "danger", icon: Trash2, onClick: () => setPurging(record) }]}
             />
           );
         },
       },
     ];
-  }, [departments, staff, manageable, removeRole]);
+  }, [departments, staff, manageable, markRead]);
 
   const sortLabel = sortAsc ? "Sort A-Z" : "Sort Z-A";
 
@@ -232,7 +232,7 @@ export function RolesPage({
         isRowUnread={isRowUnread}
         getRowId={(role) => role.id}
         emptyText="No roles found."
-        onRowOpen={(role) => setViewRole(role)}
+        onRowOpen={(role) => { markRead(role.id); setViewRole(role); }}
       />
       </QueryState>
       <RoleDialogs
@@ -247,6 +247,18 @@ export function RolesPage({
         onCloseView={() => setViewRole(null)}
       />
       <BuiltInRoleAccessDialog role={accessRole} onClose={() => setAccessRole(null)} />
+      {purging ? (
+        <PurgeDialog
+          type="role"
+          recordId={purging.id}
+          open
+          onClose={() => setPurging(null)}
+          onDone={() => {
+            setPurging(null);
+            void rolesQuery.refetch();
+          }}
+        />
+      ) : null}
     </AdminPage>
   );
 }

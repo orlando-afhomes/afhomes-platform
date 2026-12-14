@@ -12,6 +12,7 @@ describe.skipIf(!up)("permanent data cleanup (emulators)", () => {
   let auth: typeof import("@/server/auth/actor");
   let db: typeof import("@/server/db");
   let newId: typeof import("@/server/services/common").newId;
+  let nowIso: typeof import("@/server/services/common").nowIso;
   let superAdmin: Awaited<ReturnType<typeof import("@/server/auth/actor").requireActor>>;
   let admin: typeof superAdmin;
   const suffix = Date.now();
@@ -21,28 +22,359 @@ describe.skipIf(!up)("permanent data cleanup (emulators)", () => {
     auth = await import("@/server/auth/actor");
     db = await import("@/server/db");
     newId = (await import("@/server/services/common")).newId;
+    nowIso = (await import("@/server/services/common")).nowIso;
     const session = await import("@/app/api/v1/session/route");
     const cookie = async (identityId: string) => (await auth.resolveActorFromSessionCookie(await sessionCookieFor(session.POST, account(identityId).email, account(identityId).password)))!;
     superAdmin = await cookie("sample-super-orlando");
     admin = await cookie("sample-admin");
-    await cleanup.setTestingMode(superAdmin, true);
   }, 60_000);
 
   afterAll(async () => {
-    await db.dbWrite(`mutation { purgeSettings_deleteMany(where: { key: { eq: "data-cleanup" } }) }`).catch(() => undefined);
     // The disposable test database is reset on emulator restart; notes are removed by the note tests.
-    await db.dbWrite(`mutation { auditEvent_deleteMany(where: { action: { in: ["TEST_PURGE", "DATA_CLEANUP_PURGED", "DATA_CLEANUP_TESTING_MODE_CHANGED", "CLOSED_MONTH_CHANGED_AFTER_CLOSE"] } }) }`).catch(() => undefined);
+    await db.dbWrite(`mutation { auditEvent_deleteMany(where: { action: { in: ["TEST_PURGE", "DATA_CLEANUP_PURGED", "CLOSED_MONTH_CHANGED_AFTER_CLOSE"] } }) }`).catch(() => undefined);
   });
 
-  it("is Super Administrator only and refuses everything while Testing mode is off", async () => {
+  it("is Super Administrator only, with no Testing-mode switch (owner decision, 2026-12-13)", async () => {
     await expect(cleanup.getPurgeSettings(admin)).rejects.toMatchObject({ status: 403 });
     await expect(cleanup.previewPurge(admin, { type: "customer", customerId: newId() })).rejects.toMatchObject({ status: 403 });
-    await cleanup.setTestingMode(superAdmin, false);
-    await expect(cleanup.previewPurge(superAdmin, { type: "customer", customerId: newId() })).rejects.toMatchObject({ status: 403, code: "testing_mode_off" });
-    await cleanup.setTestingMode(superAdmin, true);
-    // Owner instruction 2026-12-10: turning Testing mode on or off is not written to the audit log.
-    const audits = await db.dbRead<{ auditEvents: Array<{ id: string }> }>(`query { auditEvents(where: { action: { eq: "DATA_CLEANUP_TESTING_MODE_CHANGED" } }) { id } }`);
-    expect(audits.auditEvents).toHaveLength(0);
+    // The Super Administrator can preview without any toggle; a missing customer is a 404, not a Testing-mode refusal.
+    await expect(cleanup.previewPurge(superAdmin, { type: "customer", customerId: newId() })).rejects.toMatchObject({ status: 404 });
+  }, 60_000);
+
+  it("permanently deletes a department: its roles go, its staff stay unlinked, and a note is kept", async () => {
+    const db2 = db;
+    const departmentId = newId();
+    const roleId = newId();
+    const staffId = newId();
+    const name = `Purge Test Department ${suffix}`;
+    await db2.dbWrite(
+      `mutation($d: Department_Data!, $r: DepartmentRole_Data!, $s: StaffMember_Data!) {
+        department: department_insert(data: $d)
+        role: departmentRole_insert(data: $r)
+        staff: staffMember_insert(data: $s)
+      }`,
+      {
+        d: { id: departmentId, name, code: `DEPT-DEL-${suffix}`.slice(0, 40), description: "", status: "active" },
+        r: { id: roleId, name: "Purge role", departmentId, moduleIds: [], status: "active", isProtected: false, createdAt: nowIso() },
+        s: { id: staffId, displayName: "Purge Staff", position: "Clerk", departmentId, departmentRoleId: roleId, status: "active", email: `purge-staff-${suffix}@sample.afhomes.test`, createdAt: nowIso() },
+      },
+    );
+
+    const preview = await cleanup.previewPurge(superAdmin, { type: "department", departmentId });
+    expect(preview.recordLabel).toBe(name);
+    expect(preview.counts.departmentRoles).toBe(1);
+    expect(preview.counts.staffMembersUnlinked).toBe(1);
+
+    const note = await cleanup.purge(superAdmin, { type: "department", departmentId, confirmation: name, reason: "Emulator test cleanup" });
+    expect(note.recordType).toBe("department");
+    expect(note.recordIds).toEqual([departmentId]);
+
+    const left = await db2.dbRead<{ department: { id: string } | null; departmentRole: { id: string } | null; staffMember: { id: string; department: { id: string } | null } | null }>(
+      `query($d: UUID!, $r: UUID!, $s: UUID!) {
+        department(id: $d) { id }
+        departmentRole(id: $r) { id }
+        staffMember(id: $s) { id department { id } }
+      }`,
+      { d: departmentId, r: roleId, s: staffId },
+    );
+    expect(left.department).toBeNull();
+    expect(left.departmentRole).toBeNull();
+    expect(left.staffMember?.id).toBe(staffId);
+    expect(left.staffMember?.department).toBeNull();
+  }, 60_000);
+
+  it("permanently deletes a role: staff keep their department and lose only the role", async () => {
+    const departmentId = newId();
+    const roleId = newId();
+    const staffId = newId();
+    const roleName = `Purge Role ${suffix}`;
+    await db.dbWrite(
+      `mutation($d: Department_Data!, $r: DepartmentRole_Data!, $s: StaffMember_Data!) {
+        department: department_insert(data: $d)
+        role: departmentRole_insert(data: $r)
+        staff: staffMember_insert(data: $s)
+      }`,
+      {
+        d: { id: departmentId, name: `Role Test Dept ${suffix}`, code: `ROLE-DEPT-${suffix}`.slice(0, 40), description: "", status: "active" },
+        r: { id: roleId, name: roleName, departmentId, moduleIds: [], status: "active", isProtected: false, createdAt: nowIso() },
+        s: { id: staffId, displayName: "Role Staff", position: "Clerk", departmentId, departmentRoleId: roleId, status: "active", email: `role-staff-${suffix}@sample.afhomes.test`, createdAt: nowIso() },
+      },
+    );
+
+    const preview = await cleanup.previewPurge(superAdmin, { type: "role", roleId });
+    expect(preview.recordLabel).toBe(roleName);
+    expect(preview.counts.staffMembersUnlinked).toBe(1);
+
+    const note = await cleanup.purge(superAdmin, { type: "role", roleId, confirmation: roleName, reason: "Emulator test cleanup" });
+    expect(note.recordType).toBe("role");
+
+    const left = await db.dbRead<{ departmentRole: { id: string } | null; staffMember: { id: string; department: { id: string } | null; departmentRole: { id: string } | null } | null }>(
+      `query($r: UUID!, $s: UUID!) {
+        departmentRole(id: $r) { id }
+        staffMember(id: $s) { id department { id } departmentRole { id } }
+      }`,
+      { r: roleId, s: staffId },
+    );
+    expect(left.departmentRole).toBeNull();
+    expect(left.staffMember?.id).toBe(staffId);
+    expect(left.staffMember?.department?.id).toBe(departmentId);
+    expect(left.staffMember?.departmentRole).toBeNull();
+  }, 60_000);
+
+  it("permanently deletes a standalone account and its status history", async () => {
+    const accountId = newId();
+    const eventId = newId();
+    const accountName = `Purge Account ${suffix}`;
+    await db.dbWrite(
+      `mutation($a: UserAccount_Data!, $e: AccountStatusEvent_Data!) {
+        account: userAccount_insert(data: $a)
+        event: accountStatusEvent_insert(data: $e)
+      }`,
+      {
+        a: { id: accountId, email: `purge-account-${suffix}@sample.afhomes.test`, displayName: accountName, status: "pending", portal: "admin" },
+        e: { id: eventId, accountId, previousStatus: null, newStatus: "pending", reason: "Emulator test", actorId: superAdmin.userId, occurredAt: nowIso() },
+      },
+    );
+
+    const preview = await cleanup.previewPurge(superAdmin, { type: "account", accountId });
+    expect(preview.recordLabel).toBe(accountName);
+    expect(preview.counts.accountStatusEvents).toBe(1);
+
+    const note = await cleanup.purge(superAdmin, { type: "account", accountId, confirmation: accountName, reason: "Emulator test cleanup" });
+    expect(note.recordType).toBe("account");
+
+    const left = await db.dbRead<{ userAccount: { id: string } | null; accountStatusEvent: { id: string } | null }>(
+      `query($a: UUID!, $e: UUID!) { userAccount(id: $a) { id } accountStatusEvent(id: $e) { id } }`,
+      { a: accountId, e: eventId },
+    );
+    expect(left.userAccount).toBeNull();
+    expect(left.accountStatusEvent).toBeNull();
+  }, 60_000);
+
+  it("refuses to delete your own login, which belongs to an employee", async () => {
+    // The sample Super Administrator is linked to an employee, so the account purge refuses it before any delete.
+    await expect(cleanup.purge(superAdmin, { type: "account", accountId: superAdmin.userId, confirmation: "x", reason: "self" })).rejects.toMatchObject({ status: 409, code: "linked_to_staff" });
+  }, 60_000);
+
+  it("permanently deletes a card level together with its products", async () => {
+    const tierId = newId();
+    const tierKey = `purge-tier-${suffix}`;
+    const code = `P${String(suffix % 10)}`;
+    const tierName = `Purge Tier ${suffix}`;
+    await db.dbWrite(
+      `mutation($t: TierLevel_Data!, $p: Product_Data!) {
+        tier: tierLevel_insert(data: $t)
+        product: product_insert(data: $p)
+      }`,
+      {
+        t: { id: tierId, key: tierKey, name: tierName, colorKey: "neutral", sortOrder: 99, status: "active", configVersion: 1 },
+        p: { code, name: `Purge Product ${suffix}`, tierLevelId: tierId, priceCentavos: "0", priceStatus: "conflict", validityYears: 1, earningCycles: 1, vipDiscountPercent: 0, lifetimePoints: 0, pointsPerCycle: 0, weekdayPointsPerCycle: 0, weekendPointsPerCycle: 0, minSpendPerCycleCentavos: "0", supplementaryHolders: 0, status: "retired", approvalStatus: "draft", publiclyListed: false, configVersion: 1 },
+      },
+    );
+
+    const preview = await cleanup.previewPurge(superAdmin, { type: "tierLevel", tierLevelId: tierKey });
+    expect(preview.recordLabel).toBe(tierName);
+    expect(preview.counts.products).toBe(1);
+
+    const note = await cleanup.purge(superAdmin, { type: "tierLevel", tierLevelId: tierKey, confirmation: tierName, reason: "Emulator test cleanup" });
+    expect(note.recordType).toBe("tierLevel");
+
+    const left = await db.dbRead<{ tierLevel: { id: string } | null; products: Array<{ code: string }> }>(
+      `query($t: UUID!, $c: String!) { tierLevel(id: $t) { id } products(where: { code: { eq: $c } }, limit: 1) { code } }`,
+      { t: tierId, c: code },
+    );
+    expect(left.tierLevel).toBeNull();
+    expect(left.products).toHaveLength(0);
+  }, 60_000);
+
+  it("blocks a card level whose product is used by a contract or sale", async () => {
+    const tierId = newId();
+    const tierKey = `purge-used-tier-${suffix}`;
+    const code = `U${String(suffix % 10)}`;
+    const tierName = `Used Tier ${suffix}`;
+    await db.dbWrite(
+      `mutation($t: TierLevel_Data!, $p: Product_Data!) {
+        tier: tierLevel_insert(data: $t)
+        product: product_insert(data: $p)
+      }`,
+      {
+        t: { id: tierId, key: tierKey, name: tierName, colorKey: "neutral", sortOrder: 98, status: "active", configVersion: 1 },
+        p: { code, name: `Used Product ${suffix}`, tierLevelId: tierId, priceCentavos: "0", priceStatus: "conflict", validityYears: 1, earningCycles: 1, vipDiscountPercent: 0, lifetimePoints: 0, pointsPerCycle: 0, weekdayPointsPerCycle: 0, weekendPointsPerCycle: 0, minSpendPerCycleCentavos: "0", supplementaryHolders: 0, status: "retired", approvalStatus: "draft", publiclyListed: false, configVersion: 1 },
+      },
+    );
+    // The product is used by a seeded contract. Its own card level is moved onto this test level, checked, then put back exactly.
+    const used = await db.dbRead<{ contracts: Array<{ productCode: string }> }>(`query { contracts(limit: 1) { productCode } }`);
+    const usedCode = used.contracts[0]?.productCode;
+    const original = usedCode
+      ? await db.dbRead<{ products: Array<{ tierLevelId: string }> }>(`query($c: String!) { products(where: { code: { eq: $c } }, limit: 1) { tierLevelId } }`, { c: usedCode })
+      : null;
+    const originalTier = original?.products[0]?.tierLevelId;
+    try {
+      if (!usedCode || !originalTier) throw new Error("The seeded contract's product is needed for this check.");
+      await db.dbWrite(`mutation($c: String!, $tier: UUID!) { product_updateMany(where: { code: { eq: $c } }, data: { tierLevelId: $tier }) }`, { c: usedCode, tier: tierId });
+
+      await expect(cleanup.purge(superAdmin, { type: "tierLevel", tierLevelId: tierKey, confirmation: tierName, reason: "Emulator test cleanup" }))
+        .rejects.toMatchObject({ status: 409, code: "product_in_use" });
+      const still = await db.dbRead<{ tierLevel: { id: string } | null }>(`query($t: UUID!) { tierLevel(id: $t) { id } }`, { t: tierId });
+      expect(still.tierLevel?.id).toBe(tierId);
+    } finally {
+      // Put the seeded product back on its own card level, and remove this test's card level.
+      await db.dbWrite(`mutation($c: String!, $tier: UUID!) { product_updateMany(where: { code: { eq: $c } }, data: { tierLevelId: $tier }) }`, { c: usedCode, tier: originalTier });
+      await db.dbWrite(`mutation($c: String!) { product_deleteMany(where: { code: { eq: $c } }) }`, { c: code }).catch(() => undefined);
+      await db.dbWrite(`mutation($t: UUID!) { tierLevel_deleteMany(where: { id: { eq: $t } }) }`, { t: tierId }).catch(() => undefined);
+    }
+  }, 60_000);
+
+  it("permanently deletes an unused list entry and an outlet", async () => {
+    const entryId = newId();
+    const outletId = newId();
+    const entryLabel = `Purge Entry ${suffix}`;
+    const outletName = `Purge Outlet ${suffix}`;
+    await db.dbWrite(
+      `mutation($e: ReferenceEntry_Data!, $o: Outlet_Data!) {
+        entry: referenceEntry_insert(data: $e)
+        outlet: outlet_insert(data: $o)
+      }`,
+      {
+        e: { id: entryId, key: `purge-entry-${suffix}`, list: "bank", value: `PE${suffix}`, label: entryLabel, status: "active", sortOrder: 999 },
+        o: { id: outletId, key: `purge-outlet-${suffix}`, name: outletName, type: "other", status: "active", sample: true },
+      },
+    );
+
+    // The page sends each row's key; the test passes the key it created.
+    const entryNote = await cleanup.purge(superAdmin, { type: "referenceEntry", referenceEntryId: `purge-entry-${suffix}`, confirmation: entryLabel, reason: "Emulator test cleanup" });
+    expect(entryNote.recordType).toBe("referenceEntry");
+    const outletNote = await cleanup.purge(superAdmin, { type: "outlet", outletId: `purge-outlet-${suffix}`, confirmation: outletName, reason: "Emulator test cleanup" });
+    expect(outletNote.recordType).toBe("outlet");
+
+    const left = await db.dbRead<{ referenceEntries: Array<{ id: string }>; outlets: Array<{ id: string }> }>(
+      `query($e: String!, $o: String!) { referenceEntries(where: { key: { eq: $e } }, limit: 1) { id } outlets(where: { key: { eq: $o } }, limit: 1) { id } }`,
+      { e: `purge-entry-${suffix}`, o: `purge-outlet-${suffix}` },
+    );
+    expect(left.referenceEntries).toHaveLength(0);
+    expect(left.outlets).toHaveLength(0);
+  }, 60_000);
+
+  it("permanently deletes an unused IGP unit", async () => {
+    const projectId = newId();
+    const unitId = newId();
+    const unitLabel = `Purge Lot ${suffix}`;
+    await db.dbWrite(
+      `mutation($p: IgpProject_Data!, $u: IgpUnit_Data!) {
+        project: igpProject_insert(data: $p)
+        unit: igpUnit_insert(data: $u)
+      }`,
+      {
+        p: { id: projectId, name: `Purge Project ${suffix}`, location: "Test", status: "active", createdAt: nowIso() },
+        u: { id: unitId, projectId, unitOrLot: unitLabel, propertyOwner: "Test Owner", status: "active", createdAt: nowIso() },
+      },
+    );
+
+    const preview = await cleanup.previewPurge(superAdmin, { type: "igpUnit", igpUnitId: unitId });
+    expect(preview.recordLabel).toBe(unitLabel);
+    expect(preview.counts.igpSales).toBe(0);
+
+    const note = await cleanup.purge(superAdmin, { type: "igpUnit", igpUnitId: unitId, confirmation: unitLabel, reason: "Emulator test cleanup" });
+    expect(note.recordType).toBe("igpUnit");
+
+    const left = await db.dbRead<{ igpUnit: { id: string } | null }>(`query($u: UUID!) { igpUnit(id: $u) { id } }`, { u: unitId });
+    expect(left.igpUnit).toBeNull();
+  }, 60_000);
+
+  it("permanently deletes an unused IGP project together with its units", async () => {
+    const projectId = newId();
+    const unitIds = [newId(), newId()];
+    const projectName = `Purge Whole Project ${suffix}`;
+    await db.dbWrite(
+      `mutation($p: IgpProject_Data!, $a: IgpUnit_Data!, $b: IgpUnit_Data!) {
+        project: igpProject_insert(data: $p)
+        a: igpUnit_insert(data: $a)
+        b: igpUnit_insert(data: $b)
+      }`,
+      {
+        p: { id: projectId, name: projectName, location: "Test", status: "active", createdAt: nowIso() },
+        a: { id: unitIds[0], projectId, unitOrLot: `Lot A ${suffix}`, propertyOwner: "Test Owner", status: "active", createdAt: nowIso() },
+        b: { id: unitIds[1], projectId, unitOrLot: `Lot B ${suffix}`, propertyOwner: "Test Owner", status: "active", createdAt: nowIso() },
+      },
+    );
+
+    const preview = await cleanup.previewPurge(superAdmin, { type: "igpProject", igpProjectId: projectId });
+    expect(preview.recordLabel).toBe(projectName);
+    expect(preview.counts.igpUnits).toBe(2);
+    expect(preview.counts.igpSales).toBe(0);
+
+    await expect(cleanup.purge(superAdmin, { type: "igpProject", igpProjectId: projectId, confirmation: "wrong name", reason: "Emulator test cleanup" }))
+      .rejects.toMatchObject({ status: 422 });
+
+    const note = await cleanup.purge(superAdmin, { type: "igpProject", igpProjectId: projectId, confirmation: projectName, reason: "Emulator test cleanup" });
+    expect(note.recordType).toBe("igpProject");
+
+    const left = await db.dbRead<{ igpProject: { id: string } | null; igpUnits: Array<{ id: string }> }>(
+      `query($p: UUID!, $u: [UUID!]!) { igpProject(id: $p) { id } igpUnits(where: { id: { in: $u } }) { id } }`,
+      { p: projectId, u: unitIds },
+    );
+    expect(left.igpProject).toBeNull();
+    expect(left.igpUnits).toHaveLength(0);
+  }, 60_000);
+
+  it("previews and purges a card level and an outlet that use readable ids, as the seed does", async () => {
+    const tierId = `purge-readable-tier-${suffix}`;
+    const outletId = `purge-readable-outlet-${suffix}`;
+    await db.dbWrite(
+      `mutation($t: TierLevel_Data!, $o: Outlet_Data!) {
+        tier: tierLevel_insert(data: $t)
+        outlet: outlet_insert(data: $o)
+      }`,
+      {
+        t: { id: newId(), key: tierId, name: `Readable Tier ${suffix}`, colorKey: "neutral", sortOrder: 97, status: "active", configVersion: 1 },
+        o: { id: newId(), key: outletId, name: `Readable Outlet ${suffix}`, type: "other", status: "active", sample: true },
+      },
+    );
+
+    const tierPreview = await cleanup.previewPurge(superAdmin, { type: "tierLevel", tierLevelId: tierId });
+    expect(tierPreview.recordLabel).toBe(`Readable Tier ${suffix}`);
+    await cleanup.purge(superAdmin, { type: "tierLevel", tierLevelId: tierId, confirmation: `Readable Tier ${suffix}`, reason: "Readable id test" });
+
+    const outletPreview = await cleanup.previewPurge(superAdmin, { type: "outlet", outletId });
+    expect(outletPreview.recordLabel).toBe(`Readable Outlet ${suffix}`);
+    await cleanup.purge(superAdmin, { type: "outlet", outletId, confirmation: `Readable Outlet ${suffix}`, reason: "Readable id test" });
+
+    const left = await db.dbRead<{ tierLevels: Array<{ id: string }>; outlets: Array<{ id: string }> }>(
+      `query($t: String!, $o: String!) { tierLevels(where: { key: { eq: $t } }, limit: 1) { id } outlets(where: { key: { eq: $o } }, limit: 1) { id } }`,
+      { t: tierId, o: outletId },
+    );
+    expect(left.tierLevels).toHaveLength(0);
+    expect(left.outlets).toHaveLength(0);
+  }, 60_000);
+
+  it("previews and purges a role through the real HTTP routes (the browser path)", async () => {
+    const { call } = await import("@/server/testing/emulator");
+    const preview = await import("@/app/api/v1/data-cleanup/preview/route");
+    const purge = await import("@/app/api/v1/data-cleanup/purge/route");
+    const cookie = await sessionCookieFor((await import("@/app/api/v1/session/route")).POST, account("sample-super-orlando").email, account("sample-super-orlando").password);
+    const roleId = newId();
+    const roleName = `Route Role ${suffix}`;
+    const departmentId = newId();
+    await db.dbWrite(
+      `mutation($d: Department_Data!, $r: DepartmentRole_Data!) {
+        department: department_insert(data: $d)
+        role: departmentRole_insert(data: $r)
+      }`,
+      {
+        d: { id: departmentId, name: `Route Dept ${suffix}`, code: `ROUTE-${suffix}`.slice(0, 40), description: "", status: "active" },
+        r: { id: roleId, name: roleName, departmentId, moduleIds: [], status: "active", isProtected: false, createdAt: nowIso() },
+      },
+    );
+
+    const previewed = await call(preview.POST as never, { method: "POST", path: "/api/v1/data-cleanup/preview", body: { type: "role", roleId }, cookie });
+    expect(previewed.status).toBe(200);
+    expect((previewed.body as { recordLabel: string }).recordLabel).toBe(roleName);
+
+    const purged = await call(purge.POST as never, { method: "POST", path: "/api/v1/data-cleanup/purge", body: { type: "role", roleId, confirmation: roleName, reason: "Route test" }, cookie });
+    expect(purged.status).toBe(200);
+    const left = await db.dbRead<{ departmentRole: { id: string } | null }>(`query($r: UUID!) { departmentRole(id: $r) { id } }`, { r: roleId });
+    expect(left.departmentRole).toBeNull();
+    await db.dbWrite(`mutation($d: UUID!) { department_deleteMany(where: { id: { eq: $d } }) }`, { d: departmentId }).catch(() => undefined);
   }, 60_000);
 
   it("deletes a customer with no linked rows", async () => {

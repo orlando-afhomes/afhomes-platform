@@ -10,12 +10,9 @@ const mocks = vi.hoisted(() => ({
   preview: vi.fn(),
   run: vi.fn(),
   canPurge: true,
-  // null models the settings query still loading.
-  testingMode: true as boolean | null,
 }));
 
 vi.mock("@/data/queries", () => ({
-  usePurgeSettings: () => ({ data: mocks.testingMode === null ? undefined : { testingMode: mocks.testingMode } }),
   usePurgePreview: () => ({ mutateAsync: mocks.preview, isPending: false }),
   useRunPurge: () => ({ mutateAsync: mocks.run, isPending: false }),
 }));
@@ -30,29 +27,16 @@ afterEach(() => {
 
 beforeEach(() => {
   mocks.canPurge = true;
-  mocks.testingMode = true;
 });
 
 describe("bulk selection gate", () => {
-  it("shows the tick column for the Super Administrator while Testing mode is on", () => {
+  it("shows the tick column for the Super Administrator (no Testing-mode switch, owner decision 2026-12-13)", () => {
     const { result } = renderHook(() => usePurgeSelection());
     expect(result.current).toBe(true);
   });
 
-  it("hides it when Testing mode is off", () => {
-    mocks.testingMode = false;
-    const { result } = renderHook(() => usePurgeSelection());
-    expect(result.current).toBe(false);
-  });
-
-  it("hides it for every other role even while Testing mode is on", () => {
+  it("hides it for every other role", () => {
     mocks.canPurge = false;
-    const { result } = renderHook(() => usePurgeSelection());
-    expect(result.current).toBe(false);
-  });
-
-  it("stays hidden while the settings are still loading", () => {
-    mocks.testingMode = null;
     const { result } = renderHook(() => usePurgeSelection());
     expect(result.current).toBe(false);
   });
@@ -87,7 +71,7 @@ describe("bulk purge retry selection", () => {
     const user = userEvent.setup();
     const { rerender, onDone, client } = renderButton(["a"]);
 
-    await user.click(await screen.findByRole("button", { name: /delete selected \(1\)/i }));
+    await user.click(await screen.findByRole("button", { name: /^delete \(1\)$/i }));
     await user.click(await screen.findByRole("button", { name: "Preview delete" }));
     await user.type(await screen.findByLabelText(/type delete to confirm/i), "DELETE");
     await user.type(screen.getByLabelText(/reason/i), "Test");
@@ -109,7 +93,7 @@ describe("bulk purge retry selection", () => {
         <PurgeBulkButton type="customer" ids={["b"]} onDone={onDone} />
       </QueryClientProvider>,
     );
-    await user.click(await screen.findByRole("button", { name: /delete selected \(1\)/i }));
+    await user.click(await screen.findByRole("button", { name: /^delete \(1\)$/i }));
     await user.click(await screen.findByRole("button", { name: "Preview delete" }));
     await waitFor(() => expect(mocks.preview).toHaveBeenCalledTimes(2));
     expect(mocks.preview.mock.calls[1][0]).toMatchObject({ type: "customer", ids: ["b"] });
@@ -120,7 +104,7 @@ describe("bulk purge retry selection", () => {
     const user = userEvent.setup();
     const { rerender, client } = renderButton(["a"]);
 
-    await user.click(await screen.findByRole("button", { name: /delete selected \(1\)/i }));
+    await user.click(await screen.findByRole("button", { name: /^delete \(1\)$/i }));
     await user.click(await screen.findByRole("button", { name: "Preview delete" }));
     expect(await screen.findByRole("button", { name: "Delete permanently" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Cancel" }));
@@ -130,7 +114,7 @@ describe("bulk purge retry selection", () => {
         <PurgeBulkButton type="customer" ids={["b"]} onDone={vi.fn()} />
       </QueryClientProvider>,
     );
-    await user.click(await screen.findByRole("button", { name: /delete selected \(1\)/i }));
+    await user.click(await screen.findByRole("button", { name: /^delete \(1\)$/i }));
     expect(await screen.findByRole("button", { name: "Preview delete" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Delete permanently" })).toBeNull();
   });
@@ -140,12 +124,12 @@ describe("bulk purge retry selection", () => {
     const user = userEvent.setup();
     const { onDone } = renderButton(["a"]);
 
-    await user.click(await screen.findByRole("button", { name: /delete selected \(1\)/i }));
+    await user.click(await screen.findByRole("button", { name: /^delete \(1\)$/i }));
     await user.click(await screen.findByRole("button", { name: "Preview delete" }));
     await waitFor(() => expect(notify.warning).toHaveBeenCalledWith("Nothing left to delete.", expect.stringContaining("already removed")));
     expect(onDone).toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByRole("button", { name: "Preview delete" })).toBeNull());
-    expect(screen.getByRole("button", { name: /delete selected \(1\)/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^delete \(1\)$/i })).toBeInTheDocument();
   });
 
   it("deletes ticked audit events through the same preview", async () => {
@@ -168,7 +152,7 @@ describe("bulk purge retry selection", () => {
       </QueryClientProvider>,
     );
 
-    await user.click(await screen.findByRole("button", { name: /delete selected \(1\)/i }));
+    await user.click(await screen.findByRole("button", { name: /^delete \(1\)$/i }));
     await user.click(await screen.findByRole("button", { name: "Preview delete" }));
     await waitFor(() => expect(mocks.preview).toHaveBeenCalledWith({ type: "audit", ids: ["e1"] }));
     expect(await screen.findByRole("button", { name: "Delete permanently" })).toBeInTheDocument();

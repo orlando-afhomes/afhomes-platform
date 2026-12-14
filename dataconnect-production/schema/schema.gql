@@ -237,6 +237,39 @@ type ClosedMonth @table {
   snapshot: Any
 }
 
+# IST leader settings are current inputs for open payroll periods, not payroll totals.
+type PayrollProfile @table(key: ["member"]) {
+  member: Member!
+  position: String!
+  appointmentDate: Date
+  engagementEndDate: Date
+  suspensionPeriods: Any!
+  baOverride: Int64
+  paOverride: Int64
+  pbRateBpOverride: Int
+  version: Int!
+  updatedAt: Timestamp!
+}
+
+type PayrollPositionTerms @table(key: ["position"], singular: "payrollPositionTerm", plural: "payrollPositionTerms") {
+  position: String!
+  baTarget: Int64!
+  paTarget: Int64!
+  pbTarget: Int64!
+  ba: Int64!
+  pa: Int64!
+  pbRateBp: Int!
+  version: Int!
+  updatedAt: Timestamp!
+}
+
+# Leader Payroll is independent from DSC/DRI payout lists. The version protects all commands for a month.
+type LeaderPayroll @table(key: ["month"]) {
+  month: String!
+  version: Int! @default(value: 0)
+  state: Any!
+}
+
 # Receipt with no matching contract; waits in the Finance exceptions queue (doc 07 section 11).
 type UnmatchedReceipt @table {
   amountCentavos: Int64!
@@ -568,7 +601,7 @@ type TierLevel @table {
   # bronze | silver | gold | neutral
   colorKey: String!
   sortOrder: Int!
-  # active | inactive. A level used by a product is deactivated, never deleted.
+  # active | inactive. Permanent delete (owner decision 2026-12-13) removes the level and its products, and is blocked while any of those products is used by a contract or sale; such a level is deactivated instead.
   status: String!
   # Bumped by every configuration change; finalized contracts keep their own snapshot.
   configVersion: Int! @default(value: 1)

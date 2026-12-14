@@ -38,12 +38,10 @@ describe.skipIf(!up)("receipt purge failure recovery (emulators)", () => {
     const session = await import("@/app/api/v1/session/route");
     const cookie = await sessionCookieFor(session.POST, account("sample-super-orlando").email, account("sample-super-orlando").password);
     superAdmin = (await auth.resolveActorFromSessionCookie(cookie))!;
-    await cleanup.setTestingMode(superAdmin, true);
   }, 60_000);
 
   afterAll(async () => {
-    await db.dbWrite(`mutation { purgeSettings_deleteMany(where: { key: { eq: "data-cleanup" } }) }`).catch(() => undefined);
-    await db.dbWrite(`mutation { auditEvent_deleteMany(where: { action: { in: ["DATA_CLEANUP_PURGED", "DATA_CLEANUP_TESTING_MODE_CHANGED", "CLOSED_MONTH_CHANGED_AFTER_CLOSE"] } }) }`).catch(() => undefined);
+    await db.dbWrite(`mutation { auditEvent_deleteMany(where: { action: { in: ["DATA_CLEANUP_PURGED", "CLOSED_MONTH_CHANGED_AFTER_CLOSE"] } }) }`).catch(() => undefined);
   });
 
   it("keeps the job and resumes after the audit lookup fails", async () => {

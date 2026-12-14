@@ -44,6 +44,47 @@ export const MODULE_PRIMARY_TAB: Readonly<Record<AuditModule, string>> = {
 
 type NotificationDestination = { area: AdminAreaKey; tab: string };
 
+// Only record types with a live row view or action belong here. Activity also includes audit-only events.
+const RECORD_TABS: Readonly<Record<string, NotificationDestination>> = {
+  customer: { area: "customers", tab: "customers" },
+  contract: { area: "sales", tab: "contracts" },
+  sale: { area: "sales", tab: "sales" },
+  payment: { area: "finance", tab: "verification" },
+  "unmatched-receipt": { area: "finance", tab: "verification" },
+  member: { area: "sales-network", tab: "members" },
+  registration: { area: "sales-network", tab: "registrations" },
+  staff: { area: "organization", tab: "staff" },
+  account: { area: "organization", tab: "staff" },
+  department: { area: "organization", tab: "departments" },
+  "department-role": { area: "organization", tab: "roles" },
+  "system-role": { area: "organization", tab: "roles" },
+  commission: { area: "commissions", tab: "commissions" },
+  "commission-position-rate": { area: "commissions", tab: "rates" },
+  membership: { area: "membership", tab: "memberships" },
+  "resort-spend": { area: "stay-points", tab: "resort-bills" },
+  product: { area: "vip-products", tab: "products" },
+  "payment-scheme": { area: "vip-products", tab: "schemes" },
+  "tier-level": { area: "vip-products", tab: "tier-codes" },
+  "reference-entry": { area: "vip-products", tab: "lists" },
+  outlet: { area: "vip-products", tab: "lists" },
+  experience: { area: "vip-products", tab: "experiences" },
+  "closed-month": { area: "finance", tab: "month-end-close" },
+  reconciliation: { area: "finance", tab: "reconciliation" },
+  "igp-project": { area: "vip-products", tab: "igp-projects" },
+  "igp-unit": { area: "vip-products", tab: "igp-projects" },
+};
+
+export function notificationRowDestination(event: Pick<AuditEventView, "entityType" | "entityId" | "module" | "action">): NotificationDestination | undefined {
+  if (!event.entityId || !Object.hasOwn(RECORD_TABS, event.entityType)) return;
+  const destination = notificationDestination(event);
+  const row = RECORD_TABS[event.entityType];
+  // Preserve specific workflow destinations only where the same record has a row there.
+  if ((event.entityType === "membership" && destination.tab === "activation")
+    || (event.entityType === "contract" && destination.tab === "collections")) return destination;
+  if (event.entityType === "sale" && event.action.startsWith("IGP_")) return { area: "sales", tab: "igp" };
+  return row;
+}
+
 /** Events owned by a more specific tab than the audit module's default view. */
 const ACTION_TABS: Partial<Record<AuditModule, Readonly<Record<string, string>>>> = {
   organization: {

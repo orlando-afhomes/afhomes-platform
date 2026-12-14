@@ -8,8 +8,6 @@ import type { IgpProjectView, IgpUnitView } from "@/data/contracts/igp-catalog";
 import {
   useCreateIgpProject,
   useCreateIgpUnit,
-  useDeleteIgpProject,
-  useDeleteIgpUnit,
   useIgpCatalog,
   useUpdateIgpProject,
   useUpdateIgpUnit,
@@ -29,6 +27,7 @@ import { TextField } from "@/shared/forms/modern";
 import { matchesSearch } from "@/shared/lib/search";
 import { Button } from "@/shared/ui/button";
 import { ReadOpenedRecord, unreadRowProps, useUnreadRows } from "../notifications/record-read";
+import { PurgeDialog } from "../components/purge-button";
 
 const COLUMNS: ColumnDef<IgpProjectView, unknown>[] = [
   { id: "name", header: "Project", cell: ({ row }) => <span className="tw:font-semibold">{row.original.name}</span> },
@@ -49,9 +48,9 @@ export function IgpProjectsTab({ adding, onAddingClose }: { adding: boolean; onA
   const isProjectUnread = useUnreadRows("igp-project");
   const isUnitUnread = useUnreadRows("igp-unit");
   const updateProject = useUpdateIgpProject();
-  const deleteProject = useDeleteIgpProject();
+  const [purgingProject, setPurgingProject] = useState<string | null>(null);
   const updateUnit = useUpdateIgpUnit();
-  const deleteUnit = useDeleteIgpUnit();
+  const [purgingUnit, setPurgingUnit] = useState<string | null>(null);
   const { confirmRun, dialog: confirmation } = useConfirmRun();
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -103,13 +102,13 @@ export function IgpProjectsTab({ adding, onAddingClose }: { adding: boolean; onA
           </span>
           <RowActionsMenu itemName={unit.unitOrLot}
             onEdit={() => setUnitDialog({ unit })}
-            extraItems={[unit.status === "active"
-              ? { key: "deactivate", label: "Deactivate", tone: "warning", icon: Ban, onClick: () => setUnitStatus(unit, "inactive") }
-              : { key: "reactivate", label: "Reactivate", tone: "success", icon: RotateCcw, onClick: () => setUnitStatus(unit, "active") }]}
-            onDelete={unit.inUse ? undefined : () => deleteUnit.mutateAsync(unit.id)}
-            deleteDisabledReason={unit.inUse ? "A sale uses this unit or lot. Deactivate it instead." : null}
-            deleteTitle={`Delete ${unit.unitOrLot}?`}
-            deleteDescription="This removes the unit or lot. Only units that no sale uses can be deleted." />
+            extraItems={[
+              unit.status === "active"
+                ? { key: "deactivate", label: "Deactivate", tone: "warning", icon: Ban, onClick: () => setUnitStatus(unit, "inactive") }
+                : { key: "reactivate", label: "Reactivate", tone: "success", icon: RotateCcw, onClick: () => setUnitStatus(unit, "active") },
+              ...(unit.inUse ? [] : [{ key: "purge", label: "Delete", tone: "danger" as const, icon: Trash2, onClick: () => setPurgingUnit(unit.id) }]),
+            ]}
+            deleteDisabledReason={unit.inUse ? "A sale uses this unit or lot. Deactivate it instead." : null} />
         </span>,
         wide: true,
       };
@@ -141,11 +140,7 @@ export function IgpProjectsTab({ adding, onAddingClose }: { adding: boolean; onA
               project.status === "active"
                 ? { key: "deactivate", label: "Deactivate Project", variant: "orange", icon: Ban, onClick: () => setProjectStatus(project, "inactive") }
                 : { key: "reactivate", label: "Reactivate", variant: "success", icon: RotateCcw, onClick: () => setProjectStatus(project, "active") },
-              !project.inUse && { key: "delete", label: "Delete Project", variant: "destructive", icon: Trash2, onClick: () => confirmRun({
-                title: `Delete ${project.name}?`, description: "This removes the project and its units. Only projects that no sale uses can be deleted.",
-                confirmText: "Delete Project", danger: true, action: async () => { await deleteProject.mutateAsync(project.id); setSelectedId(null); },
-                successTitle: `${project.name} deleted.`, errorTitle: "Could not delete the project.",
-              }) },
+              !project.inUse && { key: "delete", label: "Delete Project", variant: "destructive", icon: Trash2, onClick: () => setPurgingProject(project.id) },
             ]} /> : undefined} />
           {(adding || (editingProject && project)) && (
             <IgpProjectDialog key={adding ? "new" : project?.id} project={adding ? null : project ?? null}
@@ -155,6 +150,24 @@ export function IgpProjectsTab({ adding, onAddingClose }: { adding: boolean; onA
         </>}
       </QueryState>
       {confirmation}
+      {purgingProject ? (
+        <PurgeDialog
+          type="igpProject"
+          recordId={purgingProject}
+          open
+          onClose={() => setPurgingProject(null)}
+          onDone={() => { setPurgingProject(null); setSelectedId(null); }}
+        />
+      ) : null}
+      {purgingUnit ? (
+        <PurgeDialog
+          type="igpUnit"
+          recordId={purgingUnit}
+          open
+          onClose={() => setPurgingUnit(null)}
+          onDone={() => setPurgingUnit(null)}
+        />
+      ) : null}
     </AdminPage>
   );
 }

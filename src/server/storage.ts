@@ -447,3 +447,71 @@ export async function deleteSellerAvatarFile(profile: Record<string, unknown> | 
 export async function deleteSellerAvatar(profile: Record<string, unknown> | null | undefined): Promise<void> {
   await deleteSellerAvatarFile(profile);
 }
+
+// ---------------------------------------------------------------- leader payroll proofs
+export const MAX_PAYROLL_EVIDENCE_BYTES = MAX_UPLOAD_BYTES;
+
+/** Server-only binding of one payroll proof to its month, leader and uploader. The browser never sees the path. */
+export type PayrollEvidenceFile = { proofId: string; month: string; memberId: string; uploaderId: string; fileName: string; size: number; contentType: EvidenceType; uploadedAt: string };
+
+const payrollEvidencePath = (month: string, memberId: string, proofId: string) => `payroll-evidence/${month}/${memberId}/${proofId}`;
+
+/** Reads the binding back from the object's custom metadata; null when the object lacks a complete binding. */
+function payrollEvidenceOf(custom: Record<string, string | undefined> | undefined, contentType: string | undefined): PayrollEvidenceFile | null {
+  const fields = custom ?? {};
+  if (!fields.proofId || !fields.month || !fields.memberId || !fields.uploaderId || !contentType || !(contentType in TYPES)) return null;
+  const { proofId, month, memberId, uploaderId } = fields;
+  return {
+    proofId, month, memberId, uploaderId, fileName: fields.fileName ?? "proof", size: Number(fields.size ?? 0),
+    contentType: contentType as EvidenceType, uploadedAt: fields.uploadedAt ?? "",
+  };
+}
+
+/**
+ * Stores one payroll proof in the private bucket. The caller has checked staff permission and the binding
+ * values. `ifGenerationMatch: 0` means an existing object is never overwritten.
+ */
+export async function savePayrollEvidence(actor: Actor, month: string, memberId: string, proofId: string, bytes: Buffer, originalName: string | null): Promise<PayrollEvidenceFile> {
+  if (bytes.length === 0) throw invalid("The file is empty.");
+  if (bytes.length > MAX_PAYROLL_EVIDENCE_BYTES) throw new ApiError(413, "file_too_large", `Attach a file of ${MAX_UPLOAD_LABEL} or less.`);
+  const contentType = detectEvidenceType(bytes);
+  if (!contentType) throw invalid("Attach a JPEG, PNG or PDF file.");
+  const meta: PayrollEvidenceFile = {
+    proofId, month, memberId, uploaderId: actor.userId, fileName: displayName(originalName, TYPES[contentType]), size: bytes.length, contentType, uploadedAt: nowIso(),
+  };
+  await bucket().file(payrollEvidencePath(month, memberId, proofId)).save(bytes, {
+    contentType, resumable: false, preconditionOpts: { ifGenerationMatch: 0 },
+    metadata: { metadata: { proofId, month, memberId, uploaderId: actor.userId, fileName: meta.fileName, size: String(meta.size), uploadedAt: meta.uploadedAt } },
+  });
+  return meta;
+}
+
+/** Looks up one payroll proof's binding without downloading it. Null when no such proof exists at that month and leader. */
+export async function statPayrollEvidence(month: string, memberId: string, proofId: string): Promise<PayrollEvidenceFile | null> {
+  try {
+    const [raw] = await bucket().file(payrollEvidencePath(month, memberId, proofId)).getMetadata();
+    const meta = payrollEvidenceOf(raw.metadata as Record<string, string | undefined> | undefined, raw.contentType);
+    return meta && meta.proofId === proofId && meta.month === month && meta.memberId === memberId ? meta : null;
+  } catch (error) {
+    if ((error as { code?: number }).code === 404) return null;
+    throw error;
+  }
+}
+
+/** Streams one payroll proof after the caller has checked permission and binding. */
+export async function downloadPayrollEvidence(month: string, memberId: string, proofId: string): Promise<{ bytes: Buffer; meta: PayrollEvidenceFile }> {
+  const meta = await statPayrollEvidence(month, memberId, proofId);
+  if (!meta) throw notFound("Payroll proof");
+  try {
+    const [bytes] = await bucket().file(payrollEvidencePath(month, memberId, proofId)).download();
+    return { bytes, meta };
+  } catch (error) {
+    if ((error as { code?: number }).code === 404) throw notFound("Payroll proof");
+    throw error;
+  }
+}
+
+/** Removes a payroll proof object, used only to undo an upload whose audit entry failed. */
+export async function deletePayrollEvidence(month: string, memberId: string, proofId: string): Promise<void> {
+  await bucket().file(payrollEvidencePath(month, memberId, proofId)).delete().catch(() => undefined);
+}

@@ -2,8 +2,9 @@
 
 import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { CircleCheck, CircleOff, Pencil, Plus, ShieldCheck } from "lucide-react";
-import { useApproveProduct, useDeleteProduct, useOperation, useProductDeleteBlockers, useUpdateProduct, useVipProducts } from "@/data/business-queries";
+import { CircleCheck, CircleOff, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { PurgeDialog } from "../components/purge-button";
+import { useApproveProduct, useOperation, useUpdateProduct, useVipProducts } from "@/data/business-queries";
 import { useAccessSnapshot } from "@/data/access-snapshot";
 import type { VipProduct } from "@/modules/vip/types";
 import { AreaPage } from "@/shared/components/admin";
@@ -117,9 +118,8 @@ export function VipProductsTab({ creating, onCloseCreate }: { creating: boolean;
   const isRowUnread = useUnreadRows<VipProduct>("product", (row) => row.code);
   const canManage = useAccessSnapshot().can("vip-products", "edit");
   const canApprove = useOperation("vip-products.approve");
-  const blockers = useProductDeleteBlockers();
-  const deleteProduct = useDeleteProduct();
   const updateProduct = useUpdateProduct();
+  const [purgingProduct, setPurgingProduct] = useState<VipProduct | null>(null);
   const approveProduct = useApproveProduct();
   const [statusTarget, setStatusTarget] = useState<VipProduct | null>(null);
   const [approvalTarget, setApprovalTarget] = useState<VipProduct | null>(null);
@@ -164,7 +164,10 @@ export function VipProductsTab({ creating, onCloseCreate }: { creating: boolean;
             { label: "Approval filter", value: approvalFilter, onChange: setApprovalFilter, options: [{ value: "all", label: "All approvals" }, { value: "draft", label: "Draft" }, { value: "approved", label: "Approved" }] },
             { label: "Card level filter", value: tierFilter, onChange: setTierFilter, options: [{ value: "all", label: "All card levels" }, ...tierNameOptions] },
           ]} />
-          <DataTable data={visibleProducts} columns={productColumns} isRowUnread={isRowUnread} getRowId={(row) => row.code} emptyText={(products.data ?? []).length === 0 ? "No products." : "No products match the filters."} caption="VIP Product Catalog" onRowOpen={(row) => setProductCode(row.code)} getRowLabel={(row) => `Open ${row.name}`} rowActions={(row) => <RowActionsMenu itemName={row.name} onEdit={canManage ? () => setEditing(row) : undefined} extraItems={canApprove && row.approvalStatus === "draft" ? [{ key: "approve", label: "Approve product", tone: "success", icon: ShieldCheck, onClick: () => setApprovalTarget(row) }] : []} onDelete={canManage && blockers.data && blockers.data[row.code] === null ? () => deleteProduct.mutateAsync({ code: row.code, reason: "Unused product removed from the catalog." }) : undefined} deleteDisabledReason={canManage ? blockers.data?.[row.code] : undefined} deleteDescription="This removes the product from the catalog. It has not been used, and the removal is recorded in the audit log." />} />
+          <DataTable data={visibleProducts} columns={productColumns} isRowUnread={isRowUnread} getRowId={(row) => row.code} emptyText={(products.data ?? []).length === 0 ? "No products." : "No products match the filters."} caption="VIP Product Catalog" onRowOpen={(row) => setProductCode(row.code)} getRowLabel={(row) => `Open ${row.name}`} rowActions={(row) => <RowActionsMenu itemName={row.name} onEdit={canManage ? () => setEditing(row) : undefined} extraItems={[
+              ...(canApprove && row.approvalStatus === "draft" ? [{ key: "approve", label: "Approve product", tone: "success" as const, icon: ShieldCheck, onClick: () => setApprovalTarget(row) }] : []),
+              ...(canManage ? [{ key: "purge", label: "Delete", tone: "danger" as const, icon: Trash2, onClick: () => setPurgingProduct(row) }] : []),
+            ]} />} />
         </QueryState>
       <RecordDetailsSheet
         open={productDetail !== null}
@@ -243,6 +246,15 @@ export function VipProductsTab({ creating, onCloseCreate }: { creating: boolean;
       />
       {canManage && !creating && editing ? <ReadOpenedRecord type="product" id={editing.code} /> : null}
       <ProductDialog product={editing} creating={creating} onClose={() => { setEditing(null); onCloseCreate(); }} />
+      {purgingProduct ? (
+        <PurgeDialog
+          type="product"
+          recordId={purgingProduct.code}
+          open
+          onClose={() => setPurgingProduct(null)}
+          onDone={() => setPurgingProduct(null)}
+        />
+      ) : null}
     </>
   );
 }

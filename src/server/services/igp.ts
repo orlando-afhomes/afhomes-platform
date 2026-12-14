@@ -1,38 +1,34 @@
 import "server-only";
-import type { CorrectIgpSale, IgpAction, IgpRegister, RecordIgpSale, ReissueIgpSale } from "@/data/contracts/igp-repository";
+import type { CorrectIgpSale, IgpAction, IgpRegister, RecordIgpSale, ReissueIgpSale, SubmitIgpReceipt } from "@/data/contracts/igp-repository";
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import { getCurrentAccreditationRecord, getSellerStanding } from "@/modules/accreditation/eligibility";
 import type { AccreditationRecord } from "@/modules/accreditation/types";
 import type { GenealogyEntry } from "@/modules/contracts/types";
-import type { Payment } from "@/modules/finance/types";
+import { firstOpenDate } from "@/modules/finance/month-close";
+import { PAYMENT_METHODS, type Payment } from "@/modules/finance/types";
 import { totalVerifiedCentavos } from "@/modules/finance/rules";
 import { hasOperationPermission } from "@/modules/identity/permissions";
 import { BROAD_BUSINESS_ROLES, canSeeContractRecord } from "@/modules/identity/record-scope";
 import { activeRoles } from "@/modules/identity/active-roles";
 import type { OrgMember } from "@/modules/organization/types";
-import { DEFAULT_IGP_GRANT_TIER_RULES, type IgpBuyerMembership, type IgpGrantTierRule, type IgpProject, type IgpSale, type IgpScheme, type IgpUnit, type JadAccreditation } from "@/modules/igp/types";
-import { formatIgpSeriesNumber, grantTierRulesProblem, igpChecklist, igpGrantTier, igpMilestones, igpPriceBand, isIgpDefaultReviewDue, jadAccreditationOn, jadNumberProblem } from "@/modules/igp/rules";
+import { DEFAULT_IGP_GRANT_TIER_RULES, type IgpBuyerMembership, type IgpGrantTierRule, type IgpProject, type IgpReceipt, type IgpSale, type IgpScheme, type IgpUnit, type JadAccreditation } from "@/modules/igp/types";
+import { formatIgpSeriesNumber, grantTierRulesProblem, igpChecklist, igpCountedPayments, igpGrantTier, igpMilestones, igpPriceBand, igpReceiptPayment, isIgpDefaultReviewDue, jadAccreditationOn, jadNumberProblem } from "@/modules/igp/rules";
 import { addYearsToDate, parseManilaDateOnly } from "@/shared/lib/dates";
 import type { Actor } from "@/server/auth/actor";
-import { loadScopeMembers, requireModuleAction, requireOperation } from "@/server/auth/authorize";
+import { loadScopeMembers, requireAnyModule, requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import { dbRead, listAll, uniqueViolation } from "@/server/db";
 import { centavosToInt64, int64ToCentavos } from "@/server/money";
 import { conflict, invalid, newId, notFound, nowIso, today, transact, type AuditSpec } from "@/server/services/common";
-import { paperNumberTaken } from "@/server/services/payments";
+import { nextFreeCashDocumentNo, paperNumberTaken } from "@/server/services/payments";
+import { PAPER_CLAIM_DEFINITION, PAPER_CLAIM_FIELD, paperNumberClaim, paperNumberConflict, paperNumberSequenceConflict, type PaperNumberClaim } from "@/server/services/paper-numbers";
 
 /**
  * Property sales (IGP; doc 14). F4 connects entry, approval, documents, cancellation,
  * reissue, correction, the JA&D register, the collection threshold and the history
- * import. Commissions, receipt verification and month-close stay in F5/F6; receipts
- * are kept on the sale until then (recorded shortcut).
+ * import. Receipt decisions feed payroll and month close; receipts stay embedded on the sale.
  */
 
-type Receipt = {
-  id: string; purpose: string; amountCentavos: number; method: string; paidDate: string;
-  referenceNo: string | null; documentNo: string | null; status: "submitted" | "verified";
-  submittedAt: string; verifiedAt: string | null; verifiedDate: string | null;
-  history: Array<{ at: string; actorId: string; event: string; note: string | null }>;
-};
+type Receipt = IgpReceipt;
 
 type IgpSaleRecord = IgpSale & { receipts: Receipt[] };
 
@@ -70,17 +66,22 @@ function businessDate(value: string, label: string): string {
   return value;
 }
 
-function asPayments(sale: IgpSaleRecord): Payment[] {
-  return (sale.receipts ?? []).map((receipt) => ({
-    id: receipt.id, contractId: sale.id, customerId: sale.customerId, saleId: sale.id, purpose: receipt.purpose,
-    amountCentavos: receipt.amountCentavos, method: receipt.method, paidDate: receipt.paidDate, countedDate: receipt.paidDate,
-    referenceNo: receipt.referenceNo, documentNo: receipt.documentNo, status: receipt.status, submittedBy: "", submittedAt: receipt.submittedAt,
-    verifiedBy: null, verifiedAt: receipt.verifiedAt, verifiedDate: receipt.verifiedDate, decisionReason: null,
-    evidenceFileName: null, history: [], adjustments: [],
-  } as unknown as Payment));
+function asPayments(sale: Pick<IgpSale, "id" | "customerId">, receipts: readonly Receipt[]): Payment[] {
+  return receipts.map((receipt) => igpReceiptPayment(sale, receipt, receipt.countedDate ?? receipt.paidDate));
 }
 
-function toIgpSale(row: IgpRow): IgpSaleRecord {
+/** The `details` JSON exactly as read, so a receipt write commits only if no other write changed it meanwhile. */
+const readDetails = new WeakMap<IgpSaleRecord, Record<string, unknown> | null>();
+
+function expectedDetailsFilter(sale: IgpSaleRecord) {
+  const details = readDetails.get(sale);
+  if (details === undefined) throw new Error("IGP sale details were not loaded before the write.");
+  return details === null
+    ? { definition: "", filter: "{ isNull: true }", variables: {} }
+    : { definition: "$expectedDetails: Any!", filter: "{ eq: $expectedDetails }", variables: { expectedDetails: details } };
+}
+
+function toIgpSale(row: IgpRow, computeRegisterMilestones = true): IgpSaleRecord {
   const details = (row.details ?? {}) as Record<string, unknown>;
   const sale: IgpSaleRecord = {
     ...(details as object),
@@ -102,8 +103,10 @@ function toIgpSale(row: IgpRow): IgpSaleRecord {
     closedDealDate: null, stage1Date: null, fullPaymentDate: null,
     receipts: (details.receipts as Receipt[] | undefined) ?? [],
   } as unknown as IgpSaleRecord;
-  if (sale.status === "approved" || sale.status === "defaulted") {
-    const milestones = igpMilestones(sale.priceCentavos, sale.thresholdBp, asPayments(sale));
+  readDetails.set(sale, structuredClone(row.details));
+  readStatus.set(sale, sale.status);
+  if (computeRegisterMilestones && (sale.status === "approved" || sale.status === "defaulted")) {
+    const milestones = igpMilestones(sale.priceCentavos, sale.thresholdBp, asPayments(sale, sale.receipts));
     sale.closedDealDate = milestones.closedDealDate; sale.stage1Date = milestones.stage1Date; sale.fullPaymentDate = milestones.fullPaymentDate;
   }
   return sale;
@@ -120,8 +123,33 @@ function canSeeSale(actor: Actor, sale: Pick<IgpSale, "sellerMemberId" | "referr
 
 async function loadIgpSales(): Promise<IgpSaleRecord[]> {
   const rows = await listAll<IgpRow>("igpSales", IGP_SALE_FIELDS);
-  return rows.map(toIgpSale);
+  return rows.map((row) => toIgpSale(row));
 }
+
+/**
+ * Internal payroll input. Only approved receipts count, at their stored counted date. A waiting or rejected receipt
+ * does not count and does not block payroll; a sale is flagged only when an approved receipt has inconsistent data
+ * (never posted using the receipt date as a fallback).
+ */
+export async function listIgpPayrollSources(): Promise<{ sales: IgpSale[]; payments: Payment[]; unverifiedSaleIds: string[] }> {
+  const rows = await listAll<IgpRow>("igpSales", IGP_SALE_FIELDS);
+  const payments: Payment[] = [];
+  const unverifiedSaleIds: string[] = [];
+  const sales = rows.map((row) => {
+    const { receipts, ...sale } = toIgpSale(row, false);
+    if (sale.status !== "approved" && sale.status !== "defaulted") return sale;
+    const counted = igpCountedPayments(sale, receipts);
+    if (!counted) {
+      unverifiedSaleIds.push(sale.id);
+      return sale;
+    }
+    payments.push(...counted);
+    return { ...sale, ...igpMilestones(sale.priceCentavos, sale.thresholdBp, counted) };
+  });
+  return { sales, payments, unverifiedSaleIds };
+}
+
+
 
 async function loadIgpSale(id: string): Promise<IgpSaleRecord | null> {
   const result = await dbRead<{ igpSale: IgpRow | null }>(`query($id: UUID!) { igpSale(id: $id) { ${IGP_SALE_FIELDS} } }`, { id });
@@ -207,7 +235,8 @@ async function loadSellerOptions(): Promise<IgpRegister["sellers"]> {
 }
 
 export async function igpRegister(actor: Actor): Promise<IgpRegister> {
-  requireModuleAction(actor, "sales", "view");
+  if (hasOperationPermission(actor.identity, "finance.verify")) requireAnyModule(actor, ["sales", "finance"]);
+  else requireModuleAction(actor, "sales", "view");
   const canEnter = hasOperationPermission(actor.identity, "igp.enter");
   const [sales, accreditations, memberships, settings] = await Promise.all([
     loadIgpSales(), loadAccreditations(), loadMemberships(), loadSettings(),
@@ -216,9 +245,9 @@ export async function igpRegister(actor: Actor): Promise<IgpRegister> {
   const [buyers, sellers] = canEnter ? await Promise.all([loadApprovedBuyers(), loadSellerOptions()]) : [[], []];
   return {
     sales: visible.reverse().map((sale) => {
-      const payments = asPayments(sale);
+      const payments = asPayments(sale, sale.receipts);
       const view = sale as IgpSaleRecord & { buyerName?: string; referrerName?: string | null };
-      return { ...sale, buyerName: view.buyerName ?? "", referrerName: view.referrerName ?? null, collectedCentavos: totalVerifiedCentavos(payments), defaultReviewDue: isIgpDefaultReviewDue(sale, payments, today()) } as IgpRegister["sales"][number];
+      return { ...sale, receipts: sale.receipts, buyerName: view.buyerName ?? "", referrerName: view.referrerName ?? null, collectedCentavos: totalVerifiedCentavos(payments), defaultReviewDue: isIgpDefaultReviewDue(sale, payments, today()) } as IgpRegister["sales"][number];
     }),
     buyers,
     sellers,
@@ -331,11 +360,11 @@ function saleData(sale: IgpSaleRecord): Record<string, unknown> {
   return { id, customerId, projectId: projectId || null, unitId: unitId || null, priceCentavos: centavosToInt64(priceCentavos), scheme, termMonths, clauses, date, sellerMemberId, referrerMemberId: referrerMemberId || null, seriesNumber, sequence, status, createdById: createdBy, details: { ...details, receipts } };
 }
 
-async function insertSale(actor: Actor, sale: IgpSaleRecord, audits: AuditSpec[]): Promise<void> {
+async function insertSale(actor: Actor, sale: IgpSaleRecord, audits: AuditSpec[], claim: PaperNumberClaim | null): Promise<void> {
   await transact(actor, {
-    variableDefinitions: "$d: IgpSale_Data!, $reservation: IssuedNumberReservation_Data!",
-    fields: "sale: igpSale_insert(data: $d)\nreservation: issuedNumberReservation_insert(data: $reservation)",
-    variables: { d: saleData(sale), reservation: igpReservation(sale.seriesNumber, sale.date, sale.sequence) },
+    variableDefinitions: `$d: IgpSale_Data!, $reservation: IssuedNumberReservation_Data!${claim ? `, ${PAPER_CLAIM_DEFINITION}` : ""}`,
+    fields: `sale: igpSale_insert(data: $d)\nreservation: issuedNumberReservation_insert(data: $reservation)${claim ? `\n${PAPER_CLAIM_FIELD}` : ""}`,
+    variables: { d: saleData(sale), reservation: igpReservation(sale.seriesNumber, sale.date, sale.sequence), ...(claim ? { claim: claim.data } : {}) },
     audit: audits,
   });
 }
@@ -345,12 +374,13 @@ async function saveDetails(actor: Actor, sale: IgpSaleRecord, status: string, au
   // `referrerMemberId`, and the reader prefers the columns over `details`.
   const expected = readStatus.get(sale);
   if (!expected) throw new Error("An IGP sale must be read through findSale before it is saved.");
+  const details = expectedDetailsFilter(sale);
   const { id: _id, ...columns } = saleData(sale);
   void _id;
   await transact(actor, {
-    variableDefinitions: ["$id: UUID!", "$expected: String!", "$data: IgpSale_Data!", extra?.definitions].filter(Boolean).join(", "),
-    fields: `sale: igpSale_updateMany(where: { id: { eq: $id }, status: { eq: $expected } }, data: $data)\n${extra?.fields ?? ""}\n${igpGuard("$id", "sale")}`,
-    variables: { id: sale.id, expected, data: { ...columns, status }, ...extra?.variables },
+    variableDefinitions: ["$id: UUID!", "$expected: String!", details.definition, "$data: IgpSale_Data!", extra?.definitions].filter(Boolean).join(", "),
+    fields: `sale: igpSale_updateMany(where: { id: { eq: $id }, status: { eq: $expected }, details: ${details.filter} }, data: $data)\n${extra?.fields ?? ""}\n${igpGuard("$id", "sale")}`,
+    variables: { id: sale.id, expected, ...details.variables, data: { ...columns, status }, ...extra?.variables },
     markers: IGP_MARKERS,
     audit: audits,
   });
@@ -368,10 +398,38 @@ function saleDetails(sale: IgpSaleRecord): Record<string, unknown> {
 
 // IGP writes apply only while the sale still has the status it was read with. A second simultaneous request then fails
 // the row-count check and rolls back its status change, details and audit events (IR igp-writes finding).
-// shortcut: this guards status changes; two actions on a sale in the same status can still overwrite each other's details until a version column exists.
+// A receipt write also compares the whole stored `details` JSON, so two receipt actions on the same sale can never
+// overwrite each other even though the sale keeps its status.
 const readStatus = new WeakMap<IgpSaleRecord, string>();
 const igpGuard = (idVariable: string, alias: string) => `query @redact { s: igpSale(id: ${idVariable}) @check(expr: "response.${alias} == 1", message: "STALE_IGP_SALE") { id } }`;
 const IGP_MARKERS = { STALE_IGP_SALE: conflict("igp_sale_changed", "This property sale changed while you were working. Reload and try again.") };
+
+/** A receipt write commits only if the sale's stored details are still exactly what was read. */
+async function saveReceipts(actor: Actor, sale: IgpSaleRecord, audits: AuditSpec[], options: { countedMonth?: string; claim?: PaperNumberClaim } = {}): Promise<void> {
+  const { countedMonth, claim } = options;
+  const expected = readStatus.get(sale);
+  const expectedDetails = expectedDetailsFilter(sale);
+  if (!expected) throw new Error("IGP sale status was not loaded before the write.");
+  const { id: _id, ...data } = saleData(sale);
+  void _id;
+  // The counted month's lock row is changed first, so an approval and a month close commit one after the other.
+  await transact(actor, {
+    variableDefinitions: ["$id: UUID!", "$expected: String!", "$data: IgpSale_Data!", expectedDetails.definition, countedMonth ? "$countedMonth: String!" : "", claim ? PAPER_CLAIM_DEFINITION : ""].filter(Boolean).join(", "),
+    fields: [
+      countedMonth ? "monthLock: monthLock_upsert(data: { month: $countedMonth })" : "",
+      countedMonth ? 'monthBump: monthLock_updateMany(where: { month: { eq: $countedMonth }, closedAt: { isNull: true } }, data: { version_update: { inc: 1 } })' : "",
+      `sale: igpSale_updateMany(where: { id: { eq: $id }, status: { eq: $expected }, details: ${expectedDetails.filter} }, data: $data)`,
+      claim ? PAPER_CLAIM_FIELD : "",
+      `query @redact {
+        ${countedMonth ? 'm: monthLock(key: { month: $countedMonth }) @check(expr: "response.monthBump == 1", message: "MONTH_CLOSED") { month }' : ""}
+        s: igpSale(id: $id) @check(expr: "response.sale == 1", message: "STALE_IGP_SALE") { id }
+      }`,
+    ].filter(Boolean).join("\n"),
+    variables: { id: sale.id, expected, data, ...expectedDetails.variables, ...(countedMonth ? { countedMonth } : {}), ...(claim ? { claim: claim.data } : {}) },
+    markers: { ...IGP_MARKERS, MONTH_CLOSED: conflict("retry", "The month closed while this receipt was being approved.") },
+    audit: audits,
+  });
+}
 
 function findSale(actor: Actor, sales: IgpSaleRecord[], id: string): IgpSaleRecord {
   const sale = sales.find((item) => item.id === id);
@@ -380,34 +438,155 @@ function findSale(actor: Actor, sales: IgpSaleRecord[], id: string): IgpSaleReco
   return sale;
 }
 
-function receiptFor(actor: Actor, input: RecordIgpSale): Receipt {
+const receiptAudit = (action: string, receiptId: string, saleId: string, details: Record<string, unknown>) => ({
+  action, entityType: "igp-receipt", entityId: receiptId, details: { module: "finance", relatedRecordIds: [saleId], ...details },
+});
+
+function receiptFor(actor: Actor, input: RecordIgpSale, documentNo: string | null): Receipt {
+  const submittedAt = nowIso();
   return {
     id: newId(), purpose: input.entry === "reservation" ? "reservation" : "down_payment", amountCentavos: input.payment.amountCentavos,
-    method: input.payment.method, paidDate: input.payment.paidDate, referenceNo: null, documentNo: input.payment.documentNo?.trim() || null,
-    status: "submitted", submittedAt: nowIso(), verifiedAt: null, verifiedDate: null,
-    history: [{ at: nowIso(), actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.PAYMENT_SUBMITTED, note: null }],
+    method: input.payment.method, paidDate: input.payment.paidDate, referenceNo: null, documentNo,
+    status: "submitted", submittedBy: actor.userId, submittedAt, verifiedBy: null, verifiedAt: null, verifiedDate: null, decisionReason: null,
+    history: [{ at: submittedAt, actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.PAYMENT_SUBMITTED, note: null }],
   };
+}
+
+/** A Clerk enters a later IGP receipt (down payment, installment or full payment). Doc 14 §7, doc 07 §9.2. */
+async function submitReceipt(actor: Actor, sale: IgpSaleRecord, input: SubmitIgpReceipt): Promise<IgpSale | null> {
+  requireOperation(actor, "payments.submit");
+  if (!["down_payment", "installment", "full"].includes(input.purpose)) throw invalid("Select a valid payment purpose.", { purpose: "Select a valid payment purpose." });
+  if (!(PAYMENT_METHODS as readonly string[]).includes(input.method)) throw invalid("Select a valid payment method.", { method: "Select a valid payment method." });
+  if (!Number.isSafeInteger(input.amountCentavos) || input.amountCentavos <= 0) throw invalid("Enter an amount greater than zero.", { amountCentavos: "Enter an amount greater than zero." });
+  const paidDate = businessDate(input.paidDate, "receipt date");
+  if (totalVerifiedCentavos(asPayments(sale, sale.receipts)) + input.amountCentavos > sale.priceCentavos) {
+    throw conflict("exceeds_balance", "This amount exceeds the outstanding balance of the property sale (IGP).");
+  }
+  const typed = input.documentNo?.trim() || null;
+  if (typed && (await paperNumberTaken(typed))) throw conflict("duplicate_number", "This OR or reference number is already used by another payment. A duplicate is not accepted.");
+  const existing = sale.receipts;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const documentNo = typed ?? (input.method === "Cash" ? await nextFreeCashDocumentNo(paidDate) : null);
+    if (!documentNo) throw invalid("Enter the OR or bank reference number.", { documentNo: "Enter the OR or bank reference number." });
+    const submittedAt = nowIso();
+    const receipt: Receipt = {
+      id: newId(), purpose: input.purpose, amountCentavos: input.amountCentavos, method: input.method as Payment["method"], paidDate,
+      referenceNo: null, documentNo, status: "submitted", submittedBy: actor.userId, submittedAt,
+      verifiedBy: null, verifiedAt: null, verifiedDate: null, countedDate: null, decisionReason: null, adjustments: [],
+      history: [{ at: submittedAt, actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.PAYMENT_SUBMITTED, note: null }],
+    };
+    // Each attempt starts from the receipts as read, so a retried claim never leaves a ghost receipt behind.
+    sale.receipts = [...existing, receipt];
+    try {
+      // The claim commits with the receipt, so a VIP payment can never take the same OR or bank reference number.
+      await saveReceipts(actor, sale, [receiptAudit(BUSINESS_AUDIT_ACTIONS.PAYMENT_SUBMITTED, receipt.id, sale.id, { newValue: "submitted", displayReference: documentNo })], { claim: paperNumberClaim(documentNo, paidDate, attempt) });
+      return loadIgpSale(sale.id);
+    } catch (error) {
+      if (paperNumberConflict(error) && typed) throw conflict("duplicate_number", "This OR or reference number is already used by another payment. A duplicate is not accepted.");
+      if (paperNumberConflict(error) || paperNumberSequenceConflict(error)) continue;
+      throw error;
+    }
+  }
+  throw conflict("number_busy", "Could not assign a receipt number. Try again.");
+}
+
+/** Finance approves a receipt. The counted date is the first open month, and the month lock serializes with month close. */
+async function verifyReceipt(actor: Actor, initial: IgpSaleRecord, receiptId: string): Promise<IgpSale | null> {
+  requireOperation(actor, "finance.verify");
+  let current = initial;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const sale = current;
+    const receipt = sale.receipts.find((item) => item.id === receiptId);
+    if (!receipt) throw notFound("Receipt");
+    if (receipt.status !== "submitted") throw conflict("not_verifiable", "Only a submitted receipt can be approved.");
+    if (sale.status !== "approved" && sale.status !== "defaulted") throw conflict("sale_not_approved", "The property sale (IGP) must be approved before its receipts can be approved.");
+    if (receipt.documentNo && (await paperNumberTaken(receipt.documentNo, { igpReceiptId: receipt.id }))) {
+      throw conflict("duplicate_number", "This receipt or reference number is already used by another payment. A duplicate is never approved.");
+    }
+    const others = sale.receipts.filter((item) => item.id !== receipt.id && item.status === "verified");
+    if (totalVerifiedCentavos(asPayments(sale, others)) + receipt.amountCentavos > sale.priceCentavos) {
+      throw conflict("exceeds_price", "Approving this receipt would exceed the property price.");
+    }
+    const closed = await listAll<{ month: string }>("closedMonths", "month");
+    const verifiedAt = nowIso();
+    const verifiedDate = today();
+    const countedDate = firstOpenDate(closed, receipt.paidDate);
+    // Finance, the Administrator or the Super Administrator may approve a receipt they entered; the history flags it (doc 07 §5).
+    const submittedBy = receipt.submittedBy ?? receipt.history.find(({ event }) => event === BUSINESS_AUDIT_ACTIONS.PAYMENT_SUBMITTED)?.actorId;
+    const selfNote = submittedBy === actor.userId ? "Self-approved: the approver also submitted this receipt." : null;
+    const verified: Receipt = {
+      ...receipt, status: "verified", verifiedBy: actor.userId, verifiedAt, verifiedDate, countedDate, decisionReason: null,
+      history: [...receipt.history, { at: verifiedAt, actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.PAYMENT_VERIFIED, note: selfNote }],
+    };
+    sale.receipts = sale.receipts.map((item) => item.id === receipt.id ? verified : item);
+    try {
+      await saveReceipts(actor, sale, [receiptAudit(BUSINESS_AUDIT_ACTIONS.PAYMENT_VERIFIED, receipt.id, sale.id, {
+        previousValue: receipt.status, newValue: String(receipt.amountCentavos), ...(selfNote ? { reason: selfNote } : {}),
+      })], { countedMonth: countedDate.slice(0, 7) });
+      return loadIgpSale(sale.id);
+    } catch (error) {
+      if (error instanceof Error && "code" in error && (error as { code: string }).code === "retry" && attempt < 2) {
+        const reloaded = await loadIgpSale(sale.id);
+        if (!reloaded || !canSeeSale(actor, reloaded)) throw notFound("Property sale (IGP)");
+        current = reloaded;
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw conflict("busy", "Receipts are being approved at the same time. Try again in a moment.");
+}
+
+/** Rejection is a dated decision in history; the receipt is never deleted (doc 07 §14). */
+async function rejectReceipt(actor: Actor, sale: IgpSaleRecord, receiptId: string, reason: string): Promise<IgpSale | null> {
+  requireOperation(actor, "finance.verify");
+  const decision = text(reason);
+  if (!decision) throw invalid("A reason is required.", { reason: "A reason is required." });
+  const receipt = sale.receipts.find((item) => item.id === receiptId);
+  if (!receipt) throw notFound("Receipt");
+  if (receipt.status !== "submitted") throw conflict("not_decidable", "Only a submitted receipt can be rejected.");
+  const at = nowIso();
+  sale.receipts = sale.receipts.map((item) => item.id === receipt.id ? {
+    ...item, status: "rejected", decisionReason: decision,
+    history: [...item.history, { at, actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.PAYMENT_REJECTED, note: decision }],
+  } : item);
+  await saveReceipts(actor, sale, [receiptAudit(BUSINESS_AUDIT_ACTIONS.PAYMENT_REJECTED, receipt.id, sale.id, {
+    previousValue: receipt.status, newValue: "rejected", reason: decision,
+  })]);
+  return loadIgpSale(sale.id);
 }
 
 async function recordSale(actor: Actor, input: RecordIgpSale): Promise<IgpSaleRecord> {
   requireOperation(actor, "igp.enter");
   requireOperation(actor, "payments.submit");
+  businessDate(input.payment.paidDate, "receipt date");
+  if (!Number.isSafeInteger(input.payment.amountCentavos) || input.payment.amountCentavos <= 0 || input.payment.amountCentavos > input.priceCentavos) {
+    throw invalid("Enter a receipt amount greater than zero and no more than the property price.");
+  }
   if (input.entry === "reservation" && input.payment.paidDate !== input.date) throw invalid("Use the reservation receipt date as the issue date.");
   if (input.entry === "cts" && input.payment.paidDate > input.date) throw invalid("The down payment must be recorded on or before the Contract to Sell date.");
   if (input.payment.documentNo?.trim() && (await paperNumberTaken(input.payment.documentNo))) throw conflict("duplicate_number", "This OR or reference number is already used by another payment. A duplicate is not accepted.");
   // The unique Series Number index is the final guard; a simultaneous entry retries with the next monthly sequence.
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const sale = await prepareSale(actor, input);
-    const receipt = receiptFor(actor, input);
+    const documentNo = input.payment.documentNo?.trim() || (input.payment.method === "Cash" ? await nextFreeCashDocumentNo(input.payment.paidDate) : null);
+    if (!documentNo) throw invalid("Enter the OR or bank reference number.");
+    const receipt = receiptFor(actor, input, documentNo);
     sale.receipts = [receipt];
     try {
       await insertSale(actor, sale, [
         auditOf(sale, BUSINESS_AUDIT_ACTIONS.IGP_SERIES_ISSUED, { newValue: sale.seriesNumber, relatedRecordIds: [receipt.id] }),
         { action: BUSINESS_AUDIT_ACTIONS.PAYMENT_SUBMITTED, entityType: "igp-receipt", entityId: receipt.id, details: { module: "finance", newValue: "submitted", relatedRecordIds: [sale.id] } },
-      ]);
+      ], paperNumberClaim(documentNo, input.payment.paidDate, attempt));
       return sale;
     } catch (error) {
       const index = uniqueViolation(error);
+      // A number already held by a VIP payment or another receipt is a duplicate, never a retry.
+      if (paperNumberConflict(error)) {
+        if (input.payment.documentNo?.trim()) throw conflict("duplicate_number", "This OR or reference number is already used by another payment. A duplicate is not accepted.");
+        continue;
+      }
+      if (paperNumberSequenceConflict(error)) continue;
       // A simultaneous entry can take either the sale's seriesNumber row or its reservation row.
       if (index && /number|sequence/i.test(index)) continue;
       throw error;
@@ -431,10 +610,11 @@ async function reissueSale(actor: Actor, sale: IgpSaleRecord, input: ReissueIgpS
   sale.replacedById = next.id;
   sale.receipts = [];
   // The replacement, the old number's closing and both audit entries commit together.
+  const details = expectedDetailsFilter(sale);
   await transact(actor, {
-    variableDefinitions: "$new: IgpSale_Data!, $reservation: IssuedNumberReservation_Data!, $oldId: UUID!, $oldExpected: String!, $oldStatus: String!, $oldDetails: Any!",
-    fields: `created: igpSale_insert(data: $new)\nreservation: issuedNumberReservation_insert(data: $reservation)\nreplaced: igpSale_updateMany(where: { id: { eq: $oldId }, status: { eq: $oldExpected } }, data: { status: $oldStatus, details: $oldDetails })\n${igpGuard("$oldId", "replaced")}`,
-    variables: { new: saleData(next), reservation: igpReservation(next.seriesNumber, next.date, next.sequence), oldId: sale.id, oldExpected: readStatus.get(sale)!, oldStatus: sale.status, oldDetails: saleDetails(sale) },
+    variableDefinitions: ["$new: IgpSale_Data!, $reservation: IssuedNumberReservation_Data!, $oldId: UUID!, $oldExpected: String!, $oldStatus: String!, $oldDetails: Any!", details.definition].filter(Boolean).join(", "),
+    fields: `created: igpSale_insert(data: $new)\nreservation: issuedNumberReservation_insert(data: $reservation)\nreplaced: igpSale_updateMany(where: { id: { eq: $oldId }, status: { eq: $oldExpected }, details: ${details.filter} }, data: { status: $oldStatus, details: $oldDetails })\n${igpGuard("$oldId", "replaced")}`,
+    variables: { new: saleData(next), reservation: igpReservation(next.seriesNumber, next.date, next.sequence), oldId: sale.id, oldExpected: readStatus.get(sale)!, ...details.variables, oldStatus: sale.status, oldDetails: saleDetails(sale) },
     markers: IGP_MARKERS,
     audit: [
       auditOf(next, BUSINESS_AUDIT_ACTIONS.IGP_SERIES_ISSUED, { previousValue: sale.seriesNumber, newValue: next.seriesNumber, reason, relatedRecordIds: [sale.id] }),
@@ -447,7 +627,7 @@ async function reissueSale(actor: Actor, sale: IgpSaleRecord, input: ReissueIgpS
 async function correctSale(actor: Actor, sale: IgpSaleRecord, input: CorrectIgpSale): Promise<IgpSaleRecord> {
   const reason = text(input.reason);
   if (!reason) throw invalid("Enter the correction reason.");
-  const payments = asPayments(sale);
+  const payments = asPayments(sale, sale.receipts);
   if (payments.some((item) => item.status === "verified")) requireManage(actor);
   if (sale.stage1Date) throw invalid("A sale cannot be corrected after its commission is ready to pay.");
   if (igpPriceBand(input.priceCentavos) !== igpPriceBand(sale.priceCentavos)) throw invalid("A different price band requires reissue.");
@@ -483,9 +663,16 @@ async function correctSale(actor: Actor, sale: IgpSaleRecord, input: CorrectIgpS
 }
 
 export async function actIgp(actor: Actor, action: IgpAction): Promise<IgpSale | null> {
-  requireOperation(actor, "igp.enter");
-  // Recording a sale is Create; corrections and status/service changes are Edit.
-  requireModuleAction(actor, "sales", action.type === "record" ? "create" : "edit");
+  // Receipt operations follow the same permission gates as VIP receipts.
+  if (action.type === "verifyReceipt" || action.type === "rejectReceipt") {
+    requireOperation(actor, "finance.verify");
+  } else if (action.type === "submitReceipt") {
+    requireOperation(actor, "payments.submit");
+  } else {
+    requireOperation(actor, "igp.enter");
+    // Recording a sale is Create; corrections and status/service changes are Edit.
+    requireModuleAction(actor, "sales", action.type === "record" ? "create" : "edit");
+  }
   if (action.type === "threshold") {
     requireManage(actor);
     const reason = text(action.reason);
@@ -562,21 +749,27 @@ export async function actIgp(actor: Actor, action: IgpAction): Promise<IgpSale |
   if (action.type === "record") return recordSale(actor, action.input);
 
   const sales = await loadIgpSales();
-  const sale = findSale(actor, sales, action.id);
+  const sale = findSale(actor, sales, "saleId" in action ? action.saleId : action.id);
   if (sale.status === "cancelled" || sale.status === "replaced" || sale.status === "pending_review") throw conflict("sale_closed", "This Series Number is closed.");
 
   if (action.type === "reissue") return reissueSale(actor, sale, action.input);
   if (action.type === "correct") return correctSale(actor, sale, action.input);
+
+  // IGP receipts (doc 14 §7): a Clerk submits, Finance approves or rejects; nothing activates automatically.
+  if (action.type === "submitReceipt") return submitReceipt(actor, sale, action);
+  if (action.type === "verifyReceipt") return verifyReceipt(actor, sale, action.receiptId);
+  if (action.type === "rejectReceipt") return rejectReceipt(actor, sale, action.receiptId, action.reason);
 
   if (action.type === "approve") {
     requireManage(actor);
     if (sale.status !== "pending") throw conflict("not_pending", "Only a pending property sale (IGP) can be approved.");
     sale.status = "approved";
     const note = sale.createdBy === actor.userId ? "Self-approved." : null;
+    const details = expectedDetailsFilter(sale);
     await transact(actor, {
-      variableDefinitions: "$id: UUID!, $by: UUID!, $status: String!, $d: Any!",
-      fields: `sale: igpSale_updateMany(where: { id: { eq: $id }, status: { eq: "pending" } }, data: { status: $status, approvedById: $by, details: $d })\n${igpGuard("$id", "sale")}`,
-      variables: { id: sale.id, by: actor.userId, status: sale.status, d: saleDetails(sale) },
+      variableDefinitions: ["$id: UUID!, $by: UUID!, $status: String!, $d: Any!", details.definition].filter(Boolean).join(", "),
+      fields: `sale: igpSale_updateMany(where: { id: { eq: $id }, status: { eq: "pending" }, details: ${details.filter} }, data: { status: $status, approvedById: $by, details: $d })\n${igpGuard("$id", "sale")}`,
+      variables: { id: sale.id, by: actor.userId, status: sale.status, d: saleDetails(sale), ...details.variables },
       markers: IGP_MARKERS,
       audit: [auditOf(sale, BUSINESS_AUDIT_ACTIONS.IGP_SALE_APPROVED, { previousValue: "pending", newValue: "approved", ...(note ? { reason: note } : {}) })],
     });
@@ -586,7 +779,7 @@ export async function actIgp(actor: Actor, action: IgpAction): Promise<IgpSale |
     requireManage(actor);
     const reason = text(action.reason);
     if (!reason) throw invalid("Enter the reason.");
-    if (!isIgpDefaultReviewDue(sale, asPayments(sale), today())) throw invalid("This sale is not due for a stopped-paying review.");
+    if (!isIgpDefaultReviewDue(sale, asPayments(sale, sale.receipts), today())) throw invalid("This sale is not due for a stopped-paying review.");
     sale.status = "defaulted";
     await saveDetails(actor, sale, sale.status, [auditOf(sale, BUSINESS_AUDIT_ACTIONS.IGP_SALE_DEFAULTED, { previousValue: "approved", newValue: "defaulted", reason })]);
     return (await loadIgpSale(sale.id))!;
@@ -611,7 +804,7 @@ export async function actIgp(actor: Actor, action: IgpAction): Promise<IgpSale |
   const signedDate = businessDate(action.signedDate, "signature date");
   const signers = text(action.signers);
   if (!signers) throw invalid("Enter the signers.");
-  const payments = asPayments(sale);
+  const payments = asPayments(sale, sale.receipts);
   if (document.key === "deed" || document.key === "formal_grant" || document.key === "lease" || document.key === "spa") {
     if (!sale.fullPaymentDate) throw invalid("Record full approved payment before completing this document.");
   }

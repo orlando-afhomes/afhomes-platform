@@ -14,12 +14,14 @@ export type ClosedMonth = {
   recognizedSalesCentavos: number;
   grossCollectionsCentavos: number;
   adjustedCollectionsCentavos: number;
+  /** Approved IGP receipts counted in the month, kept apart from the VIP collections (owner decision 2026-12-14). */
+  igpGrossCollectionsCentavos?: number;
   releasedCommissionCentavos: number;
   paidCommissionCentavos: number;
   allowanceReviewCentavos: { baCentavos: number; paCentavos: number; pbCentavos: number } | null;
   allowanceReviewCount: number;
   calculationPolicy: "approved-receipt-date-v1";
-  /** True once a Testing-mode delete touched this closed month; the frozen totals no longer match the data. */
+  /** True once a permanent delete touched this closed month; the frozen totals no longer match the data. */
   changedAfterClose?: boolean;
 };
 
@@ -27,12 +29,15 @@ export type ClosedMonth = {
 export function closedMonthSnapshot(data: {
   sales: readonly Pick<Sale, "adjustments">[];
   payments: readonly Payment[];
+  /** Approved IGP receipts as payments; totalled on their own so the VIP figures never change. */
+  igpPayments?: readonly Payment[];
   commissions: readonly Commission[];
   allowanceReviews: readonly { month: string; memberId: string; result: AllowanceTotals }[];
 }, month: string, closedAt: string, closedBy: string): ClosedMonth {
   const range = periodRange(month);
   if (!range) throw new Error("Select a month that has ended.");
   const collections = periodCollections(data.payments, range.from, range.to);
+  const igp = data.igpPayments ? periodCollections(data.igpPayments, range.from, range.to) : null;
   const released = data.commissions.filter((item) => item.releaseDate?.startsWith(month));
   const paid = data.commissions.filter((item) => item.payout?.confirmedAt && (item.payout.countedDate ?? item.payout.payoutDate).startsWith(month));
   const reviews = new Map(data.allowanceReviews.filter((item) => item.month === month).map((item) => [item.memberId, item.result]));
@@ -45,6 +50,7 @@ export function closedMonthSnapshot(data: {
     month, closedAt, closedBy,
     recognizedSalesCentavos: confirmedValueInPeriod(data.sales, range.from, range.to),
     grossCollectionsCentavos: collections.gross, adjustedCollectionsCentavos: collections.adjusted,
+    ...(igp ? { igpGrossCollectionsCentavos: igp.gross } : {}),
     releasedCommissionCentavos: released.reduce((total, item) => total + item.amountCentavos, 0),
     paidCommissionCentavos: paid.reduce((total, item) => total + item.amountCentavos, 0),
     allowanceReviewCentavos, allowanceReviewCount: reviews.size,

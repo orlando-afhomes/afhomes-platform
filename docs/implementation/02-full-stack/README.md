@@ -2,6 +2,8 @@
 
 The local full-stack build is complete (F0–F9). Production is live on Firebase App Hosting (`afhomes-platform`) since 2026-12-08. Each build, database, billing, import, and deployment milestone needs separate owner authorization. [Agent operating rules](../../../AGENTS.md)
 
+Leader Payroll (BA, PA, PB) is built locally and its live flags are off. Its go-live work is Phase 3 of [`docs/tasks/todo.md`](../../tasks/todo.md); the calculation and workflow decisions are recorded in the [decision register](../decision-register.md).
+
 ## Read in order
 
 | Step | Start here | What it produces |

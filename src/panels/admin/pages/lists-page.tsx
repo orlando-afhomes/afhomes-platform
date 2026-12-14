@@ -2,13 +2,12 @@
 
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Ban, Power } from "lucide-react";
+import { Ban, Power, Trash2 } from "lucide-react";
+import { PurgeDialog } from "../components/purge-button";
 import { useOperation } from "@/data/business-queries";
 import {
   useCreateOutlet,
   useCreateReferenceEntry,
-  useDeleteOutlet,
-  useDeleteReferenceEntry,
   useOutlets,
   useReferenceEntries,
   useUpdateOutlet,
@@ -72,10 +71,9 @@ export function ListsPage({
   const outletsQuery = useOutlets();
   const createEntry = useCreateReferenceEntry();
   const updateEntry = useUpdateReferenceEntry();
-  const deleteEntry = useDeleteReferenceEntry();
+  const [purging, setPurging] = useState<{ kind: "outlet" | "entry"; id: string } | null>(null);
   const createOutlet = useCreateOutlet();
   const updateOutlet = useUpdateOutlet();
-  const deleteOutlet = useDeleteOutlet();
   const { confirmRun, dialog: confirmDialog } = useConfirmRun();
 
   const [localTab, setLocalTab] = useState<TabId>("program-category");
@@ -111,8 +109,6 @@ export function ListsPage({
     });
   }, [rowsByTab, tab, search, statusFilter]);
 
-  const { mutateAsync: removeEntry } = deleteEntry;
-  const { mutateAsync: removeOutlet } = deleteOutlet;
   const { mutateAsync: changeEntry } = updateEntry;
   const { mutateAsync: changeOutlet } = updateOutlet;
 
@@ -168,11 +164,9 @@ export function ListsPage({
                 item.status === "active"
                   ? { key: "deactivate", label: "Deactivate", tone: "warning" as const, icon: Ban, onClick: () => setStatus(item, "inactive") }
                   : { key: "activate", label: "Activate", tone: "success" as const, icon: Power, onClick: () => setStatus(item, "active") },
+                ...(item.inUse ? [] : [{ key: "purge", label: "Delete", tone: "danger" as const, icon: Trash2, onClick: () => setPurging({ kind: isOutlet ? "outlet" : "entry", id: item.id }) }]),
               ]}
-              onDelete={item.inUse ? undefined : () => (isOutlet ? removeOutlet(item.id) : removeEntry(item.id))}
               deleteDisabledReason={item.inUse ? "Existing records use this entry. Deactivate it instead." : null}
-              deleteTitle={`Delete ${item.name}?`}
-              deleteDescription="This removes the entry. Only entries that no record uses can be deleted."
             />
           );
         },
@@ -180,7 +174,7 @@ export function ListsPage({
     ],
     // setStatus only closes over stable mutation functions and the tab.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [tab, isOutlet, canManage, removeEntry, removeOutlet, changeEntry, changeOutlet, confirmRun],
+    [tab, isOutlet, canManage, changeEntry, changeOutlet, confirmRun],
   );
 
   return (
@@ -244,6 +238,15 @@ export function ListsPage({
         />
       ) : null}
       {confirmDialog}
+      {purging ? (
+        <PurgeDialog
+          type={purging.kind === "outlet" ? "outlet" : "referenceEntry"}
+          recordId={purging.id}
+          open
+          onClose={() => setPurging(null)}
+          onDone={() => setPurging(null)}
+        />
+      ) : null}
     </AdminPage>
   );
 }

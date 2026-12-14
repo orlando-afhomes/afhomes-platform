@@ -160,8 +160,10 @@ describe.skipIf(!up)("membership and Stay Points end to end (emulators)", () => 
     expect(activated.status).toBe("active");
     expect(activated.cardId).toBe(contract.vipNumber);
     expect(activated.fullSettlementDate).toBe(manilaToday());
+    // Validity starts on the activation date (owner decision 2026-12-13), so Valid Until is set at activation.
+    expect(activated.validityEndDate).toBe(addYearsToDate(manilaToday(), 7));
 
-    // The Card Claim Date starts validity; a claim after one year is deemed at the settlement anniversary.
+    // The Card Claim Date anchors the points schedule and leaves the validity dates unchanged.
     const claimed = await membership.recordCardClaim(admin, pending.id);
     expect(claimed.cardClaimKind).toBe("actual");
     expect(claimed.validityEndDate).toBe(addYearsToDate(manilaToday(), 7));

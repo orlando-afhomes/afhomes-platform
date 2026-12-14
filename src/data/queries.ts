@@ -29,16 +29,6 @@ export function useRepositories() {
   return repositories;
 }
 
-export function usePurgeSettings(enabled = true) {
-  const repositories = useRepositories();
-  const { identity } = useDevIdentity();
-  return useQuery({
-    queryKey: ["data-cleanup-settings", identity.id],
-    queryFn: () => repositories.dataCleanup.getSettings(),
-    enabled,
-  });
-}
-
 export function usePurgeRecords() {
   const repositories = useRepositories();
   const { identity } = useDevIdentity();
@@ -48,24 +38,10 @@ export function usePurgeRecords() {
   });
 }
 
-export function useSetTestingMode() {
-  const repositories = useRepositories();
-  const queryClient = useQueryClient();
-  const { identity } = useDevIdentity();
-  return useMutation({
-    meta: { affectsAccess: true },
-    mutationFn: (testingMode: boolean) => repositories.dataCleanup.setTestingMode(testingMode),
-    onSuccess: () => {
-      invalidateAudit(queryClient);
-      queryClient.invalidateQueries({ queryKey: ["data-cleanup-settings", identity.id] });
-    },
-  });
-}
-
 export function usePurgePreview() {
   const repositories = useRepositories();
   return useMutation({
-    mutationFn: (input: { type: PurgeType; customerId?: string; paymentId?: string; saleId?: string; memberId?: string; staffId?: string; ids?: string[] }) =>
+    mutationFn: (input: { type: PurgeType; customerId?: string; paymentId?: string; saleId?: string; memberId?: string; staffId?: string; departmentId?: string; roleId?: string; accountId?: string; tierLevelId?: string; productCode?: string; outletId?: string; referenceEntryId?: string; igpUnitId?: string; igpProjectId?: string; ids?: string[] }) =>
       repositories.dataCleanup.preview(input),
   });
 }
@@ -76,7 +52,7 @@ export function useRunPurge() {
   const { identity } = useDevIdentity();
   return useMutation({
     meta: { affectsAccess: true },
-    mutationFn: (input: { type: PurgeType; customerId?: string; paymentId?: string; saleId?: string; memberId?: string; staffId?: string; ids?: string[]; confirmation: string; reason: string }) =>
+    mutationFn: (input: { type: PurgeType; customerId?: string; paymentId?: string; saleId?: string; memberId?: string; staffId?: string; departmentId?: string; roleId?: string; accountId?: string; tierLevelId?: string; productCode?: string; outletId?: string; referenceEntryId?: string; igpUnitId?: string; igpProjectId?: string; ids?: string[]; confirmation: string; reason: string }) =>
       repositories.dataCleanup.purge(input),
     onSuccess: () => {
       invalidateAudit(queryClient);

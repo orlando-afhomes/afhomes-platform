@@ -100,7 +100,7 @@ export type AdminOperation =
   | "audit.read"
   /** Security and Compliance history (owner-approved activity plan). Explicitly granted to an Administrator; never exposes Super Administrator actions. */
   | "audit.oversight"
-  /** Super Administrator only: permanent delete while Testing mode is on (owner decisions, 2026-12-09). */
+  /** Super Administrator only: permanent delete (owner decisions, 2026-12-09; Testing-mode gate removed 2026-12-13). */
   | "data.purge"
   | "sales.viewOwn"
   | "sales.viewTeam"

@@ -2,18 +2,19 @@
 
 import { useCallback, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { ArrowDownAZ, ArrowUpAZ } from "lucide-react";
-import { useDepartments, useDeleteDepartment, useDepartmentRoles, useStaff } from "@/data/queries";
+import { ArrowDownAZ, ArrowUpAZ, Trash2 } from "lucide-react";
+import { useDepartments, useDepartmentRoles, useStaff } from "@/data/queries";
 import { useAccessSnapshot } from "@/data/access-snapshot";
 import { DataTable, type ColumnDef, type DataTableColumnMeta } from "@/shared/components/modern/data-table";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
 import { AdminPage } from "@/shared/components/admin";
 import { RowActionsMenu } from "@/shared/components/modern/row-menu";
+import { PurgeDialog } from "../components/purge-button";
 import { StatusBadge } from "@/shared/components/modern/status-badge";
 import { Button } from "@/shared/ui/button";
 import type { Department } from "@/modules/organization/types";
-import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
+import { ReadOpenedRecord, useMarkRecordRead, useUnreadRows } from "../notifications/record-read";
 
 const STATUS_FILTER_ITEMS = [
   { value: "all", label: "All statuses" },
@@ -43,12 +44,13 @@ export function DepartmentsPage({
 }: { embedded?: boolean; creating?: boolean; onCreatingChange?: (creating: boolean) => void } = {}) {
   const departmentsQuery = useDepartments();
   const isRowUnread = useUnreadRows("department");
+  const markRead = useMarkRecordRead("department");
   const rolesQuery = useDepartmentRoles();
   const staffQuery = useStaff();
-  const deleteDepartment = useDeleteDepartment();
   const access = useAccessSnapshot();
   const canEdit = access.can("departments", "edit");
-  const canDelete = access.can("departments", "delete");
+  const canDelete = access.can("departments", "delete") && access.operations.has("data.purge");
+  const [purging, setPurging] = useState<Department | null>(null);
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -79,7 +81,6 @@ export function DepartmentsPage({
 
   // Memoized: TanStack renders cell functions as components, so a new columns
   // array on every render would remount every cell (and its open dialogs).
-  const { mutateAsync: removeDepartment } = deleteDepartment;
   const columns = useMemo<ColumnDef<Department, unknown>[]>(
     () => [
     {
@@ -98,18 +99,17 @@ export function DepartmentsPage({
       cell: ({ row }) => (
         <RowActionsMenu
           itemName={row.original.name}
+          onOpen={() => markRead(row.original.id)}
           onEdit={canEdit ? () => {
             setEditDept(row.original);
             setEditDialog(true);
           } : undefined}
-          onDelete={canDelete ? () => removeDepartment(row.original.id) : undefined}
-          deleteTitle={`Archive ${row.original.name}?`}
-          deleteDescription="This deactivates the department and stops its roles granting access. Its history and staff records stay."
+          extraItems={canDelete ? [{ key: "purge", label: "Delete", tone: "danger", icon: Trash2, onClick: () => setPurging(row.original) }] : []}
         />
       ),
     },
     ],
-    [roleCountByDept, staffCountByDept, removeDepartment, canEdit, canDelete],
+    [roleCountByDept, staffCountByDept, canEdit, canDelete, markRead],
   );
 
   const sortLabel = sortAsc ? "Sort A-Z" : "Sort Z-A";
@@ -152,7 +152,7 @@ export function DepartmentsPage({
         isRowUnread={isRowUnread}
         getRowId={(dept) => dept.id}
         emptyText="No departments found."
-        onRowOpen={(dept) => setViewDept(dept)}
+        onRowOpen={(dept) => { markRead(dept.id); setViewDept(dept); }}
       />
       </QueryState>
       <DepartmentDialogs
@@ -168,6 +168,18 @@ export function DepartmentsPage({
         }}
         onCloseView={() => setViewDept(null)}
       />
+      {purging ? (
+        <PurgeDialog
+          type="department"
+          recordId={purging.id}
+          open
+          onClose={() => setPurging(null)}
+          onDone={() => {
+            setPurging(null);
+            void departmentsQuery.refetch();
+          }}
+        />
+      ) : null}
     </AdminPage>
   );
 }

@@ -22,23 +22,21 @@ afterEach(() => {
 });
 
 describe("data cleanup panel", () => {
-  it("keeps the notes and shows no records table (records are deleted from their own lists)", async () => {
+  it("shows the delete notes with no Testing-mode switch and no records table", async () => {
     renderWithApi(<DataCleanupPanel />, "dev-super-admin", async (url) => {
-      if (url.pathname === "/api/v1/data-cleanup/settings") return json({ testingMode: false, updatedAt: null });
       if (url.pathname === "/api/v1/data-cleanup/records") return json({ items: [note] });
       return undefined;
     });
 
     expect(await screen.findByText("Delete notes")).toBeInTheDocument();
     expect(await screen.findByText("Sample cleanup")).toBeInTheDocument();
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.queryByText(/testing mode/i)).toBeNull();
     expect(screen.queryByText("Records")).toBeNull();
-    expect(screen.queryByText("Choose a record type, then tick the records to remove.")).toBeNull();
-    expect(screen.queryByRole("button", { name: /clear all notes/i })).toBeNull();
   }, 30_000);
 
-  it("offers Clear all notes while Testing mode is on", async () => {
+  it("offers Clear all notes to the Super Administrator without any toggle", async () => {
     renderWithApi(<DataCleanupPanel />, "dev-super-admin", async (url) => {
-      if (url.pathname === "/api/v1/data-cleanup/settings") return json({ testingMode: true, updatedAt: null });
       if (url.pathname === "/api/v1/data-cleanup/records") return json({ items: [note] });
       return undefined;
     });

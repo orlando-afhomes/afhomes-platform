@@ -7,7 +7,7 @@ import { ArrowLeft, BadgeCheck, Ban, Check, Crown, FileSignature, FileText, Gift
 import { DetailActions } from "@/shared/components/modern/detail-actions";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
 import { matchesSearch } from "@/shared/lib/search";
-import { useContractPayments, useOperation } from "@/data/business-queries";
+import { useOperation } from "@/data/business-queries";
 import { useAccessSnapshot } from "@/data/access-snapshot";
 import type { IgpSaleView } from "@/data/contracts/igp-repository";
 import type { TableOrder } from "@/shared/lib/table-order";
@@ -25,8 +25,9 @@ import { useConfirmRun } from "@/shared/components/modern/use-confirm";
 import { EMPTY, displayValue } from "@/shared/lib/empty-value";
 import { formatDate } from "@/shared/lib/format-date";
 import { Button } from "@/shared/ui/button";
-import { IgpRecordDetailDialog, IgpSaleDialog, IgpSettingsDialog } from "../components/igp-dialogs";
-import { PaymentSubmitDialog, usePaymentActions } from "../components/payment-actions";
+import { ReasonDialog } from "@/shared/components/modern/form-dialog";
+import { IgpReceiptDialog, IgpRecordDetailDialog, IgpSaleDialog, IgpSettingsDialog } from "../components/igp-dialogs";
+
 
 const STATUS_LABELS: Record<IgpStatus, string> = {
   pending: "Pending approval", approved: "Approved", defaulted: "Stopped Paying",
@@ -96,14 +97,15 @@ export function IgpTab({ headerDialog, onHeaderDialogClose, historyOpen, onHisto
   const canEnter = useOperation("igp.enter");
   const canManage = useOperation("igp.manage");
   const canSubmit = useOperation("payments.submit");
+  const canVerify = useOperation("finance.verify");
   const isRowUnread = useUnreadRows("sale");
   const registerQuery = useIgpRegister(modules.has("sales") || modules.has("finance"));
   const [selected, setSelected] = useState<string | null>(null);
-  const paymentActions = usePaymentActions();
   const { confirmRun, dialog: confirmation } = useConfirmRun();
   const action = useIgpAction();
   const [dialog, setDialog] = useState<IgpDialog | null>(null);
   const [document, setDocument] = useState<IgpDocumentKey>();
+  const [rejectingReceipt, setRejectingReceipt] = useState<string | null>(null);
   const register = registerQuery.data;
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -115,9 +117,7 @@ export function IgpTab({ headerDialog, onHeaderDialogClose, historyOpen, onHisto
   const sale = register?.sales.find(({ id }) => id === selected);
   const closed = sale?.status === "cancelled" || sale?.status === "replaced" || sale?.status === "pending_review";
   const close = () => setDialog(null);
-  // Only the receipts of the open sale come from the server (an IGP receipt carries its sale in `contractId`).
-  const paymentQuery = useContractPayments(sale?.id);
-  const receipts = sale ? paymentQuery.data?.items ?? [] : [];
+  const receipts = sale?.receipts ?? [];
   const sellerAccreditations = canManage && sale ? (register?.accreditations ?? []).filter(({ memberId }) => memberId === sale.sellerMemberId) : [];
   const sellerName = (memberId: string) => register?.sellers.find(({ value }) => value === memberId)?.label ?? "Former seller";
   const membership = sale ? register?.buyerMemberships.find(({ saleId }) => saleId === sale.id) : undefined;
@@ -127,7 +127,7 @@ export function IgpTab({ headerDialog, onHeaderDialogClose, historyOpen, onHisto
       title: "Approve Property Sale (IGP)?", description: "Finance can approve receipts after the sale is approved.", confirmText: "Approve Sale", tone: "success",
       action: () => action.mutateAsync({ type: "approve", id: sale.id }), successTitle: "Property sale (IGP) approved.", errorTitle: "Could not approve the property sale (IGP).",
     }) },
-    !closed && canSubmit && { key: "receipt", label: "Enter Receipt", next: true, icon: ReceiptText, onClick: () => setDialog("receipt") },
+    !closed && canSubmit && { key: "receipt", label: "Add Receipt", next: true, icon: ReceiptText, onClick: () => setDialog("receipt") },
     !closed && canEnter && !sale.stage1Date && (canManage || sale.collectedCentavos === 0) && { key: "correct", label: "Correct Sale", variant: "warning", icon: Wrench, onClick: () => setDialog("correct") },
     !closed && canManage && { key: "reissue", label: "Reissue Number", variant: "rose", icon: RefreshCw, onClick: () => setDialog("reissue") },
     sale.replacesId ? { key: "previous", label: "Previous Number", variant: "indigo", icon: ArrowLeft, onClick: () => setSelected(sale.replacesId) } : null,
@@ -204,16 +204,24 @@ export function IgpTab({ headerDialog, onHeaderDialogClose, historyOpen, onHisto
               }] : []),
               {
                 title: "Receipts",
-                rows: paymentQuery.isLoading ? [{ label: "Receipts", value: "Loading receipts…" }]
-                  : paymentQuery.error ? [{ label: "Receipts", value: "Receipts could not be loaded." }]
-                  : receipts.length === 0 ? [{ label: "Receipts", value: "No receipts are linked to this Series Number." }]
+                layout: "list",
+                rows: receipts.length === 0 ? [{ label: "Receipts", value: "No receipts are linked to this Series Number." }]
                   : receipts.map((receipt) => ({
-                    label: formatDate(receipt.paidDate),
+                    label: receipt.documentNo ?? receipt.referenceNo ?? "Receipt",
                     value: <span className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-                      <Button variant="link" className="tw:h-auto tw:p-0" onClick={() => paymentActions.open(receipt)}>{receipt.referenceNo ?? "View receipt"}</Button>
+                      {formatDate(receipt.paidDate)} · {receipt.method}
                       <Money value={receipt.amountCentavos} />
                       <BizBadge status={receipt.status} label={receipt.status === "verified" ? "Approved" : undefined} />
-                      {paymentActions.rowActions(receipt)}
+                      {receipt.countedDate && <span>Counted {formatDate(receipt.countedDate)}</span>}
+                      {receipt.decisionReason && <span>{receipt.decisionReason}</span>}
+                      {!closed && canVerify && receipt.status === "submitted" && <>
+                        {sale.status !== "pending" && <Button size="sm" variant="success" disabled={action.isPending} onClick={() => confirmRun({
+                          title: "Verify IGP receipt?", description: "This receipt will count toward approved collections.", confirmText: "Verify", tone: "success",
+                          action: () => action.mutateAsync({ type: "verifyReceipt", saleId: sale.id, receiptId: receipt.id }),
+                          successTitle: "Receipt verified.", errorTitle: "Could not verify the receipt.",
+                        })}>Verify</Button>}
+                        <Button size="sm" variant="destructive" disabled={action.isPending} onClick={() => setRejectingReceipt(receipt.id)}>Reject</Button>
+                      </>}
                     </span>,
                   })),
               },
@@ -237,10 +245,12 @@ export function IgpTab({ headerDialog, onHeaderDialogClose, historyOpen, onHisto
           {(headerDialog === "accredit" || headerDialog === "threshold" || headerDialog === "grant-tiers") && <IgpSettingsDialog mode={headerDialog} register={register} onClose={onHeaderDialogClose} />}
           {sale && (dialog === "cancel" || dialog === "default" || dialog === "document") &&
             <IgpRecordDetailDialog sale={sale} mode={dialog} documentKey={document} onClose={close} />}
-          {sale && dialog === "receipt" && <PaymentSubmitDialog contractId={sale.id} open onClose={close} />}
+          {sale && dialog === "receipt" && <IgpReceiptDialog sale={sale} onClose={close} />}
+          {sale && rejectingReceipt && <ReasonDialog open title="Reject IGP receipt" description="A rejected receipt stays in history and never counts toward collections."
+            confirmText="Reject" successText="Receipt rejected." danger onClose={() => setRejectingReceipt(null)}
+            onSubmit={(reason) => action.mutateAsync({ type: "rejectReceipt", saleId: sale.id, receiptId: rejectingReceipt, reason })} />}
         </>}
       </QueryState>
-      {paymentActions.dialogs}
       {confirmation}
     </AdminPage>
   );

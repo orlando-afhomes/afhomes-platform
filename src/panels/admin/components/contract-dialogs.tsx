@@ -10,8 +10,8 @@ import { CANCELLATION_GROUNDS, CANCELLATION_GROUND_LABELS, type ContractCancella
 import { creditTransferSplit } from "@/modules/contracts/rules";
 import { totalVerifiedCentavos } from "@/modules/finance/rules";
 import { schemePriceCentavos } from "@/modules/vip/rules";
-import { CheckboxField, SelectField, StandardDateField, TextAreaField, TextField } from "@/shared/forms/modern";
-import { parsePesoToCentavos } from "@/shared/lib/money";
+import { CheckboxField, MoneyField, SelectField, StandardDateField, TextAreaField, TextField } from "@/shared/forms/modern";
+import { centavosToInputText, parsePesoToCentavos } from "@/shared/lib/money";
 import { FormDialog, ReasonDialog } from "@/shared/components/modern/form-dialog";
 import { reportHeldDeal } from "../actions/sales-contract";
 import { NonStandardTermsList } from "./contract-sections";
@@ -46,7 +46,7 @@ export function EditContractDialog({ contract, onClose }: DialogProps) {
 export function ProposeTermsAmendmentDialog({ contract, onClose }: DialogProps) {
   const action = useContractAction();
   const schemes = usePaymentSchemes();
-  const [price, setPrice] = useState(String(contract.priceCentavos / 100));
+  const [price, setPrice] = useState(centavosToInputText(contract.priceCentavos));
   const [schemeId, setSchemeId] = useState(contract.schemeId);
   const [reason, setReason] = useState("");
   const [signedReference, setSignedReference] = useState("");
@@ -67,7 +67,7 @@ export function ProposeTermsAmendmentDialog({ contract, onClose }: DialogProps) 
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Could not submit the amendment."); }
   };
   return <FormDialog open title="Amend Contract Terms" description="The current price, payment plan, and payment history will be reviewed before any change takes effect." submitText="Submit Amendment" pending={action.isPending} error={error} onClose={onClose} onSubmit={() => void send()}>
-    <TextField label="New total price (₱)" required value={price} onChange={setPrice} inputMode="decimal" />
+    <MoneyField label="New total price" required value={price} onChange={setPrice} />
     <SelectField label="Payment plan" required value={schemeId} options={(schemes.data ?? []).filter((item) => item.availability === "available" && item.applicableTiers.includes(contract.productCode)).map((item) => ({ value: item.id, label: item.label }))} onChange={setSchemeId} />
     {contract.classification === "N" ? <TextField label="Monthly payments (1 to 12)" required value={months} onChange={setMonths} inputMode="numeric" /> : null}
     {contract.schedule.map((line) => <StandardDateField key={line.seq} label={`Payment ${line.seq} due date`} value={dates[line.seq] ?? ""} onChange={(value) => setDates((current) => ({ ...current, [line.seq]: value }))} />)}
@@ -94,7 +94,7 @@ export function TierChangeDialog({ contract, payments, onClose }: DialogProps & 
   const [schemeId, setSchemeId] = useState(returned?.schemeId ?? availableSchemes[0]?.id ?? contract.schemeId);
   const scheme = availableSchemes.find((item) => item.id === schemeId) ?? availableSchemes[0];
   const special = contract.classification === "N";
-  const [price, setPrice] = useState(String((returned?.priceCentavos ?? contract.priceCentavos) / 100));
+  const [price, setPrice] = useState(centavosToInputText(returned?.priceCentavos ?? contract.priceCentavos));
   const [months, setMonths] = useState(String((returned?.schedule ?? contract.schedule).filter((line) => line.purpose === "installment").length));
   const priceCentavos = special ? parsePesoToCentavos(price) ?? 0 : target && scheme ? schemePriceCentavos(target, scheme) : 0;
   const paidCentavos = totalVerifiedCentavos(payments);
@@ -137,7 +137,7 @@ export function TierChangeDialog({ contract, payments, onClose }: DialogProps & 
       <SelectField label="New card level" required value={productCode} options={products.map((product) => ({ value: product.code, label: product.name || product.tier }))} onChange={chooseProduct} />
       <SelectField label="Payment plan" required value={scheme?.id ?? ""} options={availableSchemes.map((item) => ({ value: item.id, label: item.label }))} onChange={setSchemeId} />
       {special ? <>
-        <TextField label="Agreed total price (₱)" required value={price} onChange={setPrice} inputMode="decimal" />
+        <MoneyField label="Agreed total price" required value={price} onChange={setPrice} />
         <TextField label="Monthly payments (1 to 12)" required value={months} onChange={setMonths} inputMode="numeric" />
       </> : null}
       {target && scheme && priceCentavos > 0 ? (

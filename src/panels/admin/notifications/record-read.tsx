@@ -26,6 +26,34 @@ export function ReadOpenedRecord({ type, id }: { type: string; id: string | null
   return null;
 }
 
+/**
+ * Records a table shows with a view or action control. The bell and the red dots count only events of these
+ * records (owner decision, 2026-12-13). A table registers its rows while it is on screen.
+ */
+export function useActionableRecords(type: string, rows: readonly { id: string }[] | undefined, hasAction: (row: never) => boolean) {
+  const { setActionableRecords } = useNotifications();
+  // An effect event reads the latest predicate, so an inline function does not re-run the registration on every render.
+  const isActionable = useEffectEvent((row: { id: string }) => hasAction(row as never));
+  useEffect(() => {
+    if (!rows || !setActionableRecords) return;
+    const keys = rows.filter((row) => isActionable(row)).map((row) => recordKey(type, row.id));
+    setActionableRecords(type, keys);
+    return () => setActionableRecords(type, []);
+  }, [rows, type, setActionableRecords]);
+}
+
+/**
+ * Clears the unread state of one record. Used when a row is opened or its three-dot menu is opened
+ * (owner decision, 2026-12-13): the badge and the row tint go at once.
+ */
+export function useMarkRecordRead(type: string) {
+  const { unreadRecords, markRecordsRead } = useNotifications();
+  return (id: string) => {
+    const ids = unreadRecords?.get(recordKey(type, id));
+    if (ids?.length) markRecordsRead?.(ids);
+  };
+}
+
 export const unreadRowProps = (unread: boolean) => ({
   "aria-description": unread ? "Unread" : undefined,
   "data-unread": unread || undefined,

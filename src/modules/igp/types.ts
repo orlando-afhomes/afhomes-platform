@@ -1,4 +1,5 @@
 import type { GenealogyEntry } from "@/modules/contracts/types";
+import type { PaymentAdjustment, PaymentEvent, PaymentMethod, PaymentPurpose } from "@/modules/finance/types";
 import type { SaleAdjustment } from "@/modules/sales/types";
 import type { VipTierCode } from "@/modules/vip/types";
 
@@ -50,6 +51,34 @@ export type IgpBuyerMembership = {
   status: "recorded";
   /** Always "none": IGP buyer memberships are never credited Stay Points. */
   stayPoints: "none";
+};
+
+/**
+ * One IGP receipt, kept in the sale's `details.receipts` (recorded shortcut until a receipt table exists).
+ * A Clerk submits it; Finance, the Administrator or the Super Administrator approves or rejects it (docs 07, 14 §7).
+ * A rejected receipt is kept for history and never counts.
+ */
+export type IgpReceiptStatus = "submitted" | "verified" | "rejected";
+export type IgpReceipt = {
+  id: string;
+  purpose: PaymentPurpose;
+  amountCentavos: number;
+  method: PaymentMethod;
+  paidDate: string;
+  referenceNo: string | null;
+  documentNo: string | null;
+  status: IgpReceiptStatus;
+  submittedBy?: string | null;
+  submittedAt: string;
+  verifiedBy?: string | null;
+  verifiedAt: string | null;
+  /** Manila business date of the approval. */
+  verifiedDate: string | null;
+  /** Accounting date: the receipt date, moved to the first open month when its own month is closed. */
+  countedDate?: string | null;
+  decisionReason?: string | null;
+  adjustments?: PaymentAdjustment[];
+  history: PaymentEvent[];
 };
 
 export type IgpCatalogStatus = "active" | "inactive";

@@ -450,7 +450,7 @@ function buildDeal(ctx: Ctx, deal: DealSpec, paymentSerial: { value: number }): 
       membership.cardId = vipNumber;
       membership.cardClaimDate = claim;
       membership.cardClaimKind = "actual";
-      membership.validityEndDate = computeValidityEnd(claim, product.validityYears);
+      membership.validityEndDate = computeValidityEnd(activation, product.validityYears);
       membership.financialHold = deal.financialHold ?? false;
       membership.history = [
         { at: clock.at(activation, "10:20"), actorId: "dev-admin", event: "MEMBERSHIP_ACTIVATED", note: null },

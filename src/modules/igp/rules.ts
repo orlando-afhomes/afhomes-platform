@@ -1,8 +1,9 @@
+import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import { approvedCollectionMilestone, netVerifiedCentavos } from "@/modules/finance/rules";
 import type { Payment } from "@/modules/finance/types";
 import { diffCalendarDays, parseManilaDateOnly } from "@/shared/lib/dates";
 import type { VipTierCode } from "@/modules/vip/types";
-import type { IgpClauses, IgpDocument, IgpDocumentKey, IgpEntry, IgpGrantTierRule, IgpMilestones, IgpSale, IgpScheme, JadAccreditation } from "./types";
+import type { IgpClauses, IgpDocument, IgpDocumentKey, IgpEntry, IgpGrantTierRule, IgpMilestones, IgpReceipt, IgpSale, IgpScheme, JadAccreditation } from "./types";
 
 const MILLION_CENTAVOS = 100_000_000;
 
@@ -106,6 +107,48 @@ export function igpChecklist(scheme: IgpScheme, entry: IgpEntry): IgpDocument[] 
 export function jadAccreditationOn(records: readonly JadAccreditation[], memberId: string, date: string): JadAccreditation | undefined {
   return records.filter((record) => record.memberId === memberId && record.approvedDate <= date)
     .sort((a, b) => b.approvedDate.localeCompare(a.approvedDate))[0];
+}
+
+/** One IGP receipt in the shared payment shape; the sale id stands in for the contract (doc 14 §7). */
+export function igpReceiptPayment(sale: { id: string; customerId: string }, receipt: IgpReceipt, countedDate: string): Payment {
+  return {
+    id: receipt.id, contractId: sale.id, customerId: sale.customerId, saleId: sale.id, purpose: receipt.purpose,
+    amountCentavos: receipt.amountCentavos, method: receipt.method, paidDate: receipt.paidDate, countedDate,
+    referenceNo: receipt.referenceNo, documentNo: receipt.documentNo, status: receipt.status, submittedBy: receipt.submittedBy ?? "",
+    submittedAt: receipt.submittedAt, verifiedBy: receipt.verifiedBy ?? null, verifiedAt: receipt.verifiedAt, verifiedDate: receipt.verifiedDate,
+    decisionReason: receipt.decisionReason ?? null, evidenceFileName: null, history: receipt.history ?? [], adjustments: receipt.adjustments ?? [],
+  };
+}
+
+const RECORDED_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const isRecordedDate = (value: unknown): value is string => typeof value === "string" && RECORDED_DATE.test(value) && Boolean(parseManilaDateOnly(value));
+
+export function hasIgpAccountingDates(receipt: IgpReceipt): receipt is IgpReceipt & { countedDate: string; verifiedDate: string } {
+  return isRecordedDate(receipt.countedDate) && isRecordedDate(receipt.verifiedDate);
+}
+
+/**
+ * How payroll and month totals treat one IGP receipt. A waiting or rejected receipt does not count and never blocks
+ * anything. An approved receipt counts only with its stored approval and counted dates. An approved receipt missing
+ * those dates, or one moved from a reissued number (not new money on the replacement), needs review.
+ */
+export function igpReceiptStanding(receipt: IgpReceipt): "counted" | "not_counted" | "needs_review" {
+  if (receipt.status === "submitted" || receipt.status === "rejected") return "not_counted";
+  if (receipt.status !== "verified" || !hasIgpAccountingDates(receipt)) return "needs_review";
+  const lastDecision = (receipt.history ?? []).filter(({ event }) => event === BUSINESS_AUDIT_ACTIONS.IGP_PAYMENT_MOVED || event === BUSINESS_AUDIT_ACTIONS.PAYMENT_VERIFIED).at(-1);
+  if (lastDecision?.event === BUSINESS_AUDIT_ACTIONS.IGP_PAYMENT_MOVED) return "needs_review";
+  return "counted";
+}
+
+/** The counted receipts of one sale as shared payments. Null when any approved receipt needs review, so the whole sale is held back. */
+export function igpCountedPayments(sale: { id: string; customerId: string }, receipts: readonly IgpReceipt[]): Payment[] | null {
+  const payments: Payment[] = [];
+  for (const receipt of receipts) {
+    const standing = igpReceiptStanding(receipt);
+    if (standing === "needs_review") return null;
+    if (standing === "counted" && hasIgpAccountingDates(receipt)) payments.push(igpReceiptPayment(sale, receipt, receipt.countedDate));
+  }
+  return payments;
 }
 
 export function igpMilestones(

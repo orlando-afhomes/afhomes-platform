@@ -42,7 +42,7 @@ This document does not define how points are used (bookings, points per night, h
 - **VIP Membership** — lifecycle separate from customer identity: status, validity, benefits.
 - **Full Settlement** — the date of the payment that completes the total purchase price, once Finance has verified it (doc 06 §4.3).
 - **Card Claim Date** — the date the cardholder actually claims the card, or the first anniversary of Full Settlement if the card is not claimed within one year (Grant §I-B(a); doc 06 §4.3).
-- **Validity Period** — Bronze 7, Silver 12, Gold 22 years from the Card Claim Date.
+- **Validity Period** — Bronze 7, Silver 12, Gold 22 years from the Membership Activation Date (owner decision, 2026-12-13; the signed Grant says Card Claim Date, see doc 06 §4.3).
 - **Points Activation Date (PAD)** — the earlier of (i) the date of the cardholder's first Stay Points redemption, or (ii) the second anniversary of the Card Claim Date (Grant §I-B(c)). The PAD anchors the release schedule and the measurement periods.
 - **Annual Welcome Gift / Tranche** — one fixed annual allotment of Stay Points for the tier, split into a weekday/non-holiday part and a weekend/holiday part (Grant §I).
 - **Measurement Period** — the period in which Qualifying Spend is counted for one tranche (section 9).
@@ -81,7 +81,7 @@ A customer whose membership expires remains a customer. Preserve the customer re
 
 ### 5.1 Membership Activation Requirements
 
-Preserve existing rules: (1) VIP contract finalized by authorized Admin; (2) full contractual payment completed; (3) the settling receipts are approved by Finance, the Administrator or the Super Administrator (doc 07 §5.2); (4) official membership activation occurs. A Confirmed Sale does not automatically mean Active VIP Membership. A Fully Paid contract does not automatically mean the official activation event occurred. Membership validity begins on the Card Claim Date, or on the first anniversary of full settlement if the card is not claimed within one year (signed Grant §I-B(a); owner ruling R2, 2026-11-12; doc 06 §4.3).
+Preserve existing rules: (1) VIP contract finalized by authorized Admin; (2) full contractual payment completed; (3) the settling receipts are approved by Finance, the Administrator or the Super Administrator (doc 07 §5.2); (4) official membership activation occurs. A Confirmed Sale does not automatically mean Active VIP Membership. A Fully Paid contract does not automatically mean the official activation event occurred. Membership validity begins on the Membership Activation Date (owner decision, 2026-12-13, amending owner ruling R2; the signed Grant §I-B(a) says Card Claim Date; doc 06 §4.3). The Card Claim Date, or the first anniversary of full settlement if the card is not claimed within one year, still anchors the Stay Points schedule.
 
 ---
 
@@ -111,7 +111,7 @@ Gold contract source contains a previously identified pricing inconsistency (₱
 
 ## 7. Membership Validity
 
-Membership validity begins on the Card Claim Date (doc 06 §4.3, owner ruling R2, 2026-11-12). Duration follows the finalized contract's approved terms: Bronze 7 years, Silver 12 years, Gold 22 years.
+Membership validity begins on the Membership Activation Date (doc 06 §4.3, owner decision 2026-12-13, amending owner ruling R2). Duration follows the finalized contract's approved terms: Bronze 7 years, Silver 12 years, Gold 22 years.
 
 Do not confuse membership validity, the Points Activation Date, measurement periods, released balances, and redemption eligibility.
 
@@ -357,7 +357,7 @@ These are documentation acceptance examples, not executed tests.
 
 1. Customer creation does not activate VIP Membership.
 2. Fully Paid is not automatically official activation.
-3. Validity starts on the Card Claim Date.
+3. Validity starts on the Membership Activation Date (owner decision, 2026-12-13).
 4. The PAD is the earlier of the first redemption or the second anniversary of the Card Claim Date, and never changes once set.
 5. Tranche count, size and bucket split are fixed by tier and the signed Grant.
 6. A tranche is released only when the period's Qualifying Spend reaches the tier minimum, or by waiver.
@@ -395,7 +395,7 @@ Resolved: Non-Standard contracts keep Standard tier benefits (doc 05 §10.2). Se
 
 ### Membership
 - [ ] Activation prerequisites enforced.
-- [ ] Validity from the Card Claim Date (actual or deemed).
+- [ ] Validity from the Membership Activation Date; the Card Claim Date (actual or deemed) anchors the Stay Points schedule.
 - [ ] Separate customer, sale, contract and membership identities.
 - [ ] Historical signed contract protection.
 

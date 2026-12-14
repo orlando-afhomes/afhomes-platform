@@ -17,6 +17,7 @@ Revision to deploy: the one that passed the [rehearsal](../02-staging/05-rehears
 | Opening access, and deleting any pilot bucket, project or credential | Each needs its own yes at that moment. | Owner |
 | Commit and push of the release revision | Git writes need a direct command. | Owner |
 | Legal confirmation of the clawback addendum | Needed before real payouts. | Legal, via owner |
+| Leader Payroll live release (BA, PA, PB) | Built locally; live flags default off. | Owner calculation sign-off, production schema, flags and deployment command (`docs/tasks/todo.md` Phase 3) |
 
 ## Phase 3 · Database ([guide 01](01-database.md))
 

@@ -465,6 +465,20 @@ extend type Query {
     first: IssuedNumberReservation_FirstRow
   ): IssuedNumberReservation @fdc_generated(from: "IssuedNumberReservation", purpose: QUERY_SINGLE)
   """
+  ✨ Look up a single `LeaderPayroll` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  leaderPayroll(
+    """
+    The key used to identify the object.
+    """
+    key: LeaderPayroll_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: LeaderPayroll_FirstRow
+  ): LeaderPayroll @fdc_generated(from: "LeaderPayroll", purpose: QUERY_SINGLE)
+  """
   ✨ Look up a single `Member` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
   """
   member(
@@ -611,6 +625,34 @@ extend type Query {
     """
     first: PaymentScheme_FirstRow
   ): PaymentScheme @fdc_generated(from: "PaymentScheme", purpose: QUERY_SINGLE)
+  """
+  ✨ Look up a single `PayrollPositionTerms` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  payrollPositionTerm(
+    """
+    The key used to identify the object.
+    """
+    key: PayrollPositionTerms_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PayrollPositionTerms_FirstRow
+  ): PayrollPositionTerms @fdc_generated(from: "PayrollPositionTerms", purpose: QUERY_SINGLE)
+  """
+  ✨ Look up a single `PayrollProfile` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  payrollProfile(
+    """
+    The key used to identify the object.
+    """
+    key: PayrollProfile_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PayrollProfile_FirstRow
+  ): PayrollProfile @fdc_generated(from: "PayrollProfile", purpose: QUERY_SINGLE)
   """
   ✨ Look up a single `PrintTemplate` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
   """
@@ -1903,6 +1945,40 @@ extend type Query {
     having: IssuedNumberReservation_Having
   ): [IssuedNumberReservation!]! @fdc_generated(from: "IssuedNumberReservation", purpose: QUERY_MULTIPLE)
   """
+  ✨ List `LeaderPayroll` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  leaderPayrolls(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: LeaderPayroll_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [LeaderPayroll_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: LeaderPayroll_Having
+  ): [LeaderPayroll!]! @fdc_generated(from: "LeaderPayroll", purpose: QUERY_MULTIPLE)
+  """
   ✨ List `Member` objects in the table and return selected fields, optionally filtered by `where` conditions
   """
   members(
@@ -2174,6 +2250,74 @@ extend type Query {
     """
     having: PaymentScheme_Having
   ): [PaymentScheme!]! @fdc_generated(from: "PaymentScheme", purpose: QUERY_MULTIPLE)
+  """
+  ✨ List `PayrollPositionTerms` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  payrollPositionTerms(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: PayrollPositionTerms_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [PayrollPositionTerms_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: PayrollPositionTerms_Having
+  ): [PayrollPositionTerms!]! @fdc_generated(from: "PayrollPositionTerms", purpose: QUERY_MULTIPLE)
+  """
+  ✨ List `PayrollProfile` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  payrollProfiles(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: PayrollProfile_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [PayrollProfile_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: PayrollProfile_Having
+  ): [PayrollProfile!]! @fdc_generated(from: "PayrollProfile", purpose: QUERY_MULTIPLE)
   """
   ✨ List `PrintTemplate` objects in the table and return selected fields, optionally filtered by `where` conditions
   """

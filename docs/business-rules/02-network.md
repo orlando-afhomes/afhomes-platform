@@ -433,4 +433,4 @@ A rights suspension of an accreditation is not an account suspension: the seller
 
 ## Owner decision amendment (2026-12-09, permanent member delete)
 
-The Super Administrator may permanently delete a Sales Network member only while Testing mode is on (doc 12 amendment, 2026-12-09). Their direct downline moves up to the deleted member's sponsor. Sales they closed or referred stay, with the seller shown as "Deleted member"; an IGP sale uses a single system "Deleted member" placeholder because its seller is required. Their commissions, clawbacks, accreditation, number history and login are deleted. The delete note records the rows removed.
+The Super Administrator may permanently delete a Sales Network member (doc 12 amendment, 2026-12-09; the Testing-mode gate was removed 2026-12-13). Their direct downline moves up to the deleted member's sponsor. Sales they closed or referred stay, with the seller shown as "Deleted member"; an IGP sale uses a single system "Deleted member" placeholder because its seller is required. Their commissions, clawbacks, accreditation, number history and login are deleted. The delete note records the rows removed.

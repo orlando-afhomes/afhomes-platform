@@ -219,7 +219,9 @@ A signed-in user may request a password-reset email from My Account. The link is
 
 ## 8. Archiving and Historical Integrity
 
-Use archival rather than destructive deletion for records with historical dependencies. This applies to departments, employees, and roles.
+> **Owner decision (2026-12-13):** every row Delete button is permanent, with a preview, type-to-confirm and a delete note, and it does not need a Testing-mode switch. This overrides the archive-only rule below for Departments, Roles, Staff and Accounts. A department deletes its own roles and leaves its staff unlinked from it. A staff member's login is deleted with the staff record. Your own login and the last active Super Administrator stay protected. Archive stays available only where a row offers it. The Data Cleanup notes keep a record without personal data.
+
+Use archival rather than destructive deletion for records with historical dependencies. This applies to departments, employees, and roles. (Superseded for the row Delete buttons by the owner decision above.)
 
 - Archiving a role must immediately disable permissions granted by that role.
 - Historical role assignments should remain recorded for traceability.
@@ -356,9 +358,9 @@ A department role normally confers modules only (section 3.1). The owner added o
 ## Owner decision amendment (2026-12-09, Super Administrator permanent delete)
 
 1. **Super Administrator only.** The permanent delete is a Super Administrator-only permission and can never be delegated to another role. The Administrator does not get it.
-2. **Testing mode.** The delete works only while the Testing mode switch in Settings is on. Only the Super Administrator flips the switch, and every change is audited.
-3. **Scope.** Customers, audit logs by filter, single receipts or sales, sales network members, and staff with their accounts. The delete note is append-only and is kept forever.
-4. **Safety.** A preview and a typed confirmation are required. The server refuses every delete while Testing mode is off, even for the Super Administrator.
+2. **No Testing-mode gate (owner decision, 2026-12-13).** The Testing-mode switch is removed. The permanent delete works without it. This replaces the earlier rule in this item, which required the switch to be on.
+3. **Scope.** Customers, audit logs by filter, single receipts or sales, sales network members, staff with their accounts, departments, roles, accounts, card levels with their products, products, outlets, list entries and IGP units or lots (owner decision, 2026-12-13). The delete note is append-only and is kept forever.
+4. **Safety.** A preview and a typed confirmation are required. Your own login and the last active Super Administrator stay protected. Where a record is in use (for example a product used by a contract or sale), the delete is refused and the record should be deactivated instead.
 
 ## Owner decision amendment (2026-12-09, role access by action)
 

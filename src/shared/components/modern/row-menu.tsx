@@ -63,14 +63,23 @@ export function RowActionsMenu({
   deleteDisabledReason,
   deleteTitle,
   deleteDescription,
+  deleteLabel = "Delete",
+  deleteSuccess,
+  onOpen,
 }: {
   itemName: string;
+  /** Runs when the three-dot menu opens; a record's unread badge clears here (owner decision, 2026-12-13). */
+  onOpen?: () => void;
   onEdit?: () => void;
   extraItems?: RowActionItem[];
   onDelete?: () => void | Promise<unknown>;
   deleteDisabledReason?: string | null;
   deleteTitle?: string;
   deleteDescription?: string;
+  /** Menu and confirm button text, for actions that archive instead of erasing (e.g. "Archive"). */
+  deleteLabel?: string;
+  /** Toast text after a successful delete; defaults to "<name> deleted successfully." */
+  deleteSuccess?: string;
 }) {
   const triggerId = useId();
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -121,7 +130,7 @@ export function RowActionsMenu({
     try {
       await onDelete();
       setConfirmOpen(false);
-      toast.success(`${itemName} deleted successfully.`);
+      toast.success(deleteSuccess ?? `${itemName} deleted successfully.`);
     } catch (error) {
       setConfirmOpen(false);
       notify.actionError(error, "Delete failed.");
@@ -132,7 +141,7 @@ export function RowActionsMenu({
 
   return (
     <div className="tw:flex tw:justify-end">
-      <DropdownMenu>
+      <DropdownMenu onOpenChange={(open) => { if (open) onOpen?.(); }}>
         <DropdownMenuTrigger
           render={
             <Button
@@ -171,7 +180,7 @@ export function RowActionsMenu({
           {hasDeleteEntry && hasLeadingItems ? <DropdownMenuSeparator /> : null}
           {onDelete ? (
             <DropdownMenuItem variant="destructive" onClick={() => setConfirmOpen(true)} className={itemClass}>
-              <Trash2 aria-hidden="true" /> Delete
+              <Trash2 aria-hidden="true" /> {deleteLabel}
             </DropdownMenuItem>
           ) : deleteDisabledReason ? (
             // The reason is not printed in the menu; choosing Delete explains it in a pop-up.
@@ -186,7 +195,7 @@ export function RowActionsMenu({
           open={confirmOpen}
           title={deleteTitle ?? `Delete ${itemName}?`}
           description={deleteDescription ?? "This action cannot be undone."}
-          confirmText="Delete"
+          confirmText={deleteLabel}
           danger
           tone="destructive"
           pending={pending}

@@ -3,7 +3,8 @@
 import { useMemo } from "react";
 import Link from "next/link";
 import { Bell } from "lucide-react";
-import { notificationDestination } from "@/panels/admin/notifications/module-nav";
+import { notificationDestination, notificationRowDestination } from "@/panels/admin/notifications/module-nav";
+import type { AuditEventView } from "@/modules/audit/types";
 import { formatNotificationTime } from "@/modules/notifications/format-time";
 import { useAccessSnapshot } from "@/data/access-snapshot";
 import { useEffectiveModuleIds } from "@/data/queries";
@@ -28,11 +29,12 @@ export const ACTIVITY_HREF = "/admin/activity";
 
 /** The event's own destination when the viewer can open it; otherwise Activity. */
 export function notificationHref(
-  event: Parameters<typeof notificationDestination>[0],
+  event: Pick<AuditEventView, "module" | "action"> & Partial<Pick<AuditEventView, "entityType" | "entityId">>,
   grantedModules: Parameters<typeof isNavRuleAllowed>[1],
   grantedOperations: Parameters<typeof isNavRuleAllowed>[2],
 ): string {
-  const { area, tab } = notificationDestination(event);
+  const row = event.entityType && event.entityId ? notificationRowDestination({ ...event, entityType: event.entityType, entityId: event.entityId }) : undefined;
+  const { area, tab } = row ?? notificationDestination(event);
   const tabs = ADMIN_AREA_TABS[area] as readonly AdminAreaTabRule[] | undefined;
   const index = tabs?.findIndex(({ value }) => value === tab) ?? -1;
   if (index >= 0 && tabs && isNavRuleAllowed(tabs[index].rule, grantedModules, grantedOperations)) {

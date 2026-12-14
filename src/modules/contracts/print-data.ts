@@ -72,7 +72,13 @@ export function reservationVerifierName(payments: readonly PrintPayment[]): stri
   return verified[0]?.verifierName?.trim() ?? "";
 }
 
-export type PrintCustomer = Pick<Customer, "displayName" | "firstName" | "middleName" | "lastName" | "noMiddleName" | "suffix" | "dateOfBirth" | "gender" | "citizenship" | "civilStatus" | "address" | "landline" | "mobileNumber" | "email" | "tinNumber" | "occupation" | "businessIndustry" | "employedPosition" | "officeAddress" | "supplementaryHolder" | "acquisitionChannel">;
+export type PrintCustomer = Pick<Customer, "displayName" | "firstName" | "middleName" | "lastName" | "noMiddleName" | "suffix" | "dateOfBirth" | "gender" | "citizenship" | "civilStatus" | "address" | "landline" | "mobileNumber" | "email" | "tinNumber" | "occupation" | "businessIndustry" | "employedPosition" | "officeAddress" | "supplementaryHolder" | "acquisitionChannel" | "customerNumber">;
+
+/** The RA No. printed on the Reservation Agreement is the NNNN part of the customer ID `YYYY-NNNN` (owner decision, 2026-12-13). */
+export function raNumberOf(customerNumber: string | null | undefined): string | null {
+  const match = /^(\d{4})-(\d{4})$/.exec((customerNumber ?? "").trim());
+  return match ? `RA No. ${match[2]}` : null;
+}
 type PrintHolder = Omit<PrintCustomer, "displayName" | "supplementaryHolder" | "acquisitionChannel"> & { displayName?: string };
 
 export function printCustomerData(customer: PrintCustomer): PrintCustomer {
@@ -82,7 +88,7 @@ export function printCustomerData(customer: PrintCustomer): PrintCustomer {
   };
   const secondary = customer.supplementaryHolder;
   return {
-    ...holder(customer), displayName: customer.displayName, acquisitionChannel: customer.acquisitionChannel,
+    ...holder(customer), displayName: customer.displayName, acquisitionChannel: customer.acquisitionChannel, customerNumber: customer.customerNumber,
     supplementaryHolder: secondary ? {
       ...holder(secondary), firstName: secondary.firstName, lastName: secondary.lastName,
       middleName: secondary.middleName, suffix: secondary.suffix, gender: secondary.gender, dateOfBirth: secondary.dateOfBirth,

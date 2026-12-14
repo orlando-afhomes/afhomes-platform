@@ -28,6 +28,7 @@ import { StepIndicator } from "@/shared/components/modern/step-indicator";
 import { InfoNote } from "@/shared/components/modern/detail-list";
 import { CardGridSkeleton } from "@/shared/components/modern/skeletons";
 import { maskGovIdNumber } from "@/shared/forms";
+import { receiptNumberExample } from "@/shared/forms/example-text";
 import { CheckboxField, FieldShell, RadioCardField, StandardDateField, TakePictureButton, TextField, describedBy, useFieldIds } from "@/shared/forms/modern";
 import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
@@ -855,6 +856,7 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
                       label="Invoice / Receipt number"
                       value={method === "Cash" ? "" : documentNo}
                       onChange={setDocumentNo}
+                      placeholder={receiptNumberExample(method)}
                       disabled={method === "Cash"}
                       maxLength={40}
                       hint={method === "Cash"

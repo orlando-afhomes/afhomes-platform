@@ -364,7 +364,7 @@ BA, PA and PB are monthly allowances for IST leaders (SM, SSM, SVD) under their 
 ### 15.2 What Counts
 
 - A sale counts toward allowances only once it is a Closed Deal: VIP at 25% collected, IGP at 10%, each at the threshold frozen on the sale (OPS §6.2; OCT R31).
-- A sale counts in a leader's own figures for both its seller and its referrer, and in Team Closed Deal TCP once for every leader above either of them (OCT I1).
+- A sale counts in a leader's own figures when the leader is the seller or referrer. For Leader Payroll, Team Closed Deal TCP includes a leader's own eligible direct and referred sales and eligible sales from their downline. Count a sale once per leader even if more than one path credits that leader (owner decision; IST service contracts v2.4 and Workbook 2 Rev Q).
 - A sale dated before a person's appointment to their present post is not their production (OCT I2).
 - Team credit follows the current upline chain when the month is built (AUG R23, OCT I4).
 - A vacant post earns no BA, PA or PB. Its downline TCP and collections roll up to the next active level. Where the vacant post is the top of the tree, the stream earns nothing for the vacancy period (AUG R1).
@@ -409,7 +409,16 @@ The platform does not take over pay at once. Following ROLL §8 and the owner's 
 2. During the parallel run, the company workbooks (Excel) pay DSC, DRI, BA, PA and PB. Each month-end, the platform's payout and allowance figures are compared with them, and every difference is listed and explained.
 3. The Super Administrator decides the switch only after a month closes with no unexplained difference. From the next month the platform's figures are paid, and the Excel process is no longer used.
 
-Platform figures produced before the switch are calculations for comparison only and must not be recorded as paid.
+Platform commission figures produced before the DSC/DRI switch are calculations for comparison only and must not be recorded as paid.
+
+### 16.1 Leader Payroll launch (BA, PA, PB only)
+
+- Leader Payroll calculates from verified platform records. No Excel input, comparison or practice month is required. Excel may be an export, not an input. Before real payroll, verify the calculation and workflow with automated tests against the written rules and obtain the project owner's separate sign-off. This does not change the DSC/DRI switch.
+- Finance prepares; a different Administrator or Super Administrator approves. Released means approved for payment. Only confirmed external payments reduce the balance, resulting in Partially Paid or Paid. The platform does not move money. Record the actual date, amount, method, reference and proof; issue a receipt only after confirmation.
+- An early BA installment may be prepared and approved separately and reduces the same month's final BA balance once confirmed. PA and PB wait for month-end. If confirmed early BA exceeds the month's final BA, the excess is deducted from the leader's BA in the next month only; it is never taken from PA or PB (owner decision, 2026-12-14).
+- The first month paid through Leader Payroll is January 2027. BA, PA and PB for earlier months stay with the present process (owner decision, 2026-12-14; company manual).
+- IGP collections count toward BA, PA and PB once the IGP receipt is verified by Finance; unverified IGP receipts are not counted (owner decision, 2026-12-14).
+- Closed figures stay locked. Approved corrections are dated, linked to the original record and applied in the next open month.
 
 ---
 
@@ -695,7 +704,7 @@ This ruling takes precedence over earlier text in this document where they diffe
 
 ## Owner decision amendment (2026-12-09, permanent delete of commissions)
 
-The Super Administrator may permanently delete commissions and clawbacks only through the Data Cleanup delete of their customer, sale or member, and only while Testing mode is on (doc 12 amendment, 2026-12-09). The delete note lists the rows removed. Payout-list entries, approved commission ids and offsets are rewritten so no deleted id remains. A paid payout list that is touched is flagged "changed after close" for Finance.
+The Super Administrator may permanently delete commissions and clawbacks only through the Data Cleanup delete of their customer, sale or member, (doc 12 amendment, 2026-12-09; the Testing-mode gate was removed 2026-12-13). The delete note lists the rows removed. Payout-list entries, approved commission ids and offsets are rewritten so no deleted id remains. A paid payout list that is touched is flagged "changed after close" for Finance.
 
 ## Owner decision amendment (2026-12-09, card level change commissions)
 

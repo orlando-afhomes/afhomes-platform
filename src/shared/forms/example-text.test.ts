@@ -1,5 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { exampleFor } from "./example-text";
+import { exampleFor, receiptNumberExample } from "./example-text";
+
+describe("receipt number example", () => {
+  it.each([
+    ["Cash", "Assigned when you submit"],
+    ["Bank Transfer", "Bank reference, e.g. FT26121301234"],
+    ["GCash", "GCash reference, e.g. 1023456789123"],
+    ["Maya", "Maya reference, e.g. 8F2A1B3C4D5E"],
+    ["Card", "Card slip approval no., e.g. 123456"],
+    ["Cheque", "Cheque number, e.g. 0001234567"],
+  ])("follows the %s payment method", (method, example) => {
+    expect(receiptNumberExample(method)).toBe(example);
+  });
+
+  it("falls back to an official receipt number", () => {
+    expect(receiptNumberExample("Other")).toBe("OR-2026-001234");
+  });
+});
 
 describe("example placeholders", () => {
   it.each([
@@ -16,6 +33,7 @@ describe("example placeholders", () => {
     ["Note", "Customer asked for a receipt copy"],
     ["Reason for withholding", "Customer asked for a correction"],
     ["Invoice / Receipt number", "OR-2026-001234"],
+    ["Dated referral reference", "Referral form dated 2026-12-01"],
   ])("gives %s an example", (label, example) => {
     expect(exampleFor(label)).toBe(example);
   });

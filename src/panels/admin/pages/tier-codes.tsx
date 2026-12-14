@@ -1,10 +1,11 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { Ban, Info, Layers, Pencil, Power } from "lucide-react";
+import { Ban, Info, Layers, Pencil, Power, Trash2 } from "lucide-react";
+import { PurgeDialog } from "../components/purge-button";
 import { toast } from "sonner";
 import { useOperation, useVipProducts } from "@/data/business-queries";
-import { useCreateTierLevel, useDeleteTierLevel, useTierLevels, useUpdateTierLevel } from "@/data/tier-queries";
+import { useCreateTierLevel, useTierLevels, useUpdateTierLevel } from "@/data/tier-queries";
 import type { TierLevelView } from "@/data/contracts/tier-level";
 import { isHexColor, readableTextColor, TIER_COLOR_CHOICES, TIER_COLOR_OPTIONS } from "@/modules/vip/tier-levels";
 import { NON_ACTIVE_TIER_CODES, type TierColorKey } from "@/modules/vip/types";
@@ -75,7 +76,7 @@ export function TierLevelsPanel({ adding, onCloseAdd }: { adding: boolean; onClo
   const products = useVipProducts();
   const canManage = useOperation("vip-products.manage");
   const updateLevel = useUpdateTierLevel();
-  const deleteLevel = useDeleteTierLevel();
+  const [purging, setPurging] = useState<{ type: "tierLevel"; id: string } | null>(null);
   const { confirmRun, dialog: confirmDialog } = useConfirmRun();
   const [editing, setEditing] = useState<TierLevelView | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -130,11 +131,8 @@ export function TierLevelsPanel({ adding, onCloseAdd }: { adding: boolean; onClo
                 row.status === "active"
                   ? { key: "deactivate", label: "Deactivate", tone: "warning", icon: Ban, onClick: () => setStatus(row, "inactive") }
                   : { key: "activate", label: "Activate", tone: "success", icon: Power, onClick: () => setStatus(row, "active") },
+                { key: "purge", label: "Delete", tone: "danger", icon: Trash2, onClick: () => setPurging({ type: "tierLevel", id: row.id }) },
               ]}
-              onDelete={row.inUse ? undefined : () => deleteLevel.mutateAsync(row.id)}
-              deleteDisabledReason={row.inUse ? "Products use this card level. Deactivate it instead." : null}
-              deleteTitle={`Delete ${row.name}?`}
-              deleteDescription="This removes the card level. Only a level that no product uses can be deleted."
             />
           ) : undefined}
         />
@@ -146,6 +144,15 @@ export function TierLevelsPanel({ adding, onCloseAdd }: { adding: boolean; onClo
         </p>
         <DataTable data={[...NON_ACTIVE_TIER_CODES]} columns={NON_ACTIVE_COLUMNS} getRowId={(row) => row.code} emptyText="No codes." caption="Card Level Codes That Are Not Available" showAllRows />
       </AdminSection>
+      {purging ? (
+        <PurgeDialog
+          type="tierLevel"
+          recordId={purging.id}
+          open
+          onClose={() => setPurging(null)}
+          onDone={() => setPurging(null)}
+        />
+      ) : null}
       <RecordDetailsSheet
         open={detail !== null}
         onClose={() => setDetailId(null)}

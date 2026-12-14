@@ -61,7 +61,7 @@ export type SalesMenuProps = {
 export function approveDealConfirm(approve: () => Promise<ApproveDealOutcome>): ConfirmRunInput {
   return {
     title: "Approve This Deal?",
-    description: "This confirms the signed Reservation Agreement is on file and approves the customer and sale. The VIP Number is issued once the first scheduled payment after the reservation fee is approved. The contract is finalized when nothing is on hold.",
+    description: "Confirms the signed Reservation Agreement is on file and approves the customer and sale. The VIP Number is issued after the first payment following the reservation fee is approved.",
     confirmText: "Approve Deal",
     tone: "success",
     action: async () => reportHeldDeal(await approve()),

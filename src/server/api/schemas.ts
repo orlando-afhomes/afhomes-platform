@@ -181,9 +181,8 @@ export const AuditQuerySchema = z.strictObject({
   surface: z.enum(["activity", "security"]).optional(),
 });
 
-export const DataCleanupSettingsBody = z.strictObject({ testingMode: z.boolean() });
 /** Preview and purge also accept ticked Audit Log rows. */
-const deletableType = z.enum(["customer", "receipt", "sale", "member", "staff", "audit"]);
+const deletableType = z.enum(["customer", "receipt", "sale", "member", "staff", "audit", "department", "role", "account", "tierLevel", "product", "outlet", "referenceEntry", "igpUnit", "igpProject"]);
 export const DataCleanupRecordsDeleteBody = z.strictObject({ ids: z.array(idField).max(500).optional(), all: z.boolean().optional() });
 export const DataCleanupPreviewBody = z.strictObject({
   type: deletableType,
@@ -192,6 +191,15 @@ export const DataCleanupPreviewBody = z.strictObject({
   saleId: idField.optional(),
   memberId: idField.optional(),
   staffId: idField.optional(),
+  departmentId: idField.optional(),
+  roleId: idField.optional(),
+  accountId: idField.optional(),
+  tierLevelId: z.string().min(1).max(120).optional(),
+  productCode: z.string().min(1).max(20).optional(),
+  outletId: z.string().min(1).max(120).optional(),
+  referenceEntryId: z.string().min(1).max(120).optional(),
+  igpUnitId: idField.optional(),
+  igpProjectId: idField.optional(),
   ids: z.array(idField).max(50).optional(),
 });
 export const DataCleanupPurgeBody = z.strictObject({
@@ -201,6 +209,15 @@ export const DataCleanupPurgeBody = z.strictObject({
   saleId: idField.optional(),
   memberId: idField.optional(),
   staffId: idField.optional(),
+  departmentId: idField.optional(),
+  roleId: idField.optional(),
+  accountId: idField.optional(),
+  tierLevelId: z.string().min(1).max(120).optional(),
+  productCode: z.string().min(1).max(20).optional(),
+  outletId: z.string().min(1).max(120).optional(),
+  referenceEntryId: z.string().min(1).max(120).optional(),
+  igpUnitId: idField.optional(),
+  igpProjectId: idField.optional(),
   ids: z.array(idField).max(50).optional(),
   confirmation: z.string().min(1).max(200),
   reason: z.string().min(1).max(500),
@@ -626,8 +643,20 @@ const IgpCorrectBody = z.strictObject({
   reason: z.string().min(1).max(500),
 });
 
+const IgpSubmitReceiptBody = z.strictObject({
+  saleId: idField,
+  purpose: z.enum(["down_payment", "installment", "full"]),
+  amountCentavos: positiveMoney,
+  method: z.enum(PAYMENT_METHODS as unknown as [string, ...string[]]),
+  paidDate: dateOnly,
+  documentNo: optText,
+});
+
 export const IgpActionBody = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("record"), input: IgpRecordBody }),
+  z.strictObject({ type: z.literal("submitReceipt"), ...IgpSubmitReceiptBody.shape }),
+  z.strictObject({ type: z.literal("verifyReceipt"), saleId: idField, receiptId: idField }),
+  z.strictObject({ type: z.literal("rejectReceipt"), saleId: idField, receiptId: idField, reason: z.string().min(1).max(500) }),
   z.strictObject({ type: z.literal("accredit"), memberId: idField, number: z.string().min(1).max(20), approvedDate: dateOnly }),
   z.strictObject({ type: z.literal("threshold"), basisPoints: z.number().int().positive().max(10_000), reason: z.string().min(1).max(500) }),
   z.strictObject({ type: z.literal("grantTierRules"), rules: z.array(z.strictObject({ tier: z.string().min(1).max(10), minPriceCentavos: positiveMoney })).min(1).max(20), reason: z.string().min(1).max(500) }),

@@ -225,6 +225,15 @@ extend type Mutation {
     data: IssuedNumberReservation_Data!
   ): IssuedNumberReservation_KeyOutput! @fdc_generated(from: "IssuedNumberReservation", purpose: INSERT_SINGLE)
   """
+  ✨ Insert a single `LeaderPayroll` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  leaderPayroll_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: LeaderPayroll_Data!
+  ): LeaderPayroll_KeyOutput! @fdc_generated(from: "LeaderPayroll", purpose: INSERT_SINGLE)
+  """
   ✨ Insert a single `Member` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
   member_insert(
@@ -296,6 +305,24 @@ extend type Mutation {
     """
     data: PaymentScheme_Data!
   ): PaymentScheme_KeyOutput! @fdc_generated(from: "PaymentScheme", purpose: INSERT_SINGLE)
+  """
+  ✨ Insert a single `PayrollPositionTerms` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  payrollPositionTerm_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: PayrollPositionTerms_Data!
+  ): PayrollPositionTerms_KeyOutput! @fdc_generated(from: "PayrollPositionTerms", purpose: INSERT_SINGLE)
+  """
+  ✨ Insert a single `PayrollProfile` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  payrollProfile_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: PayrollProfile_Data!
+  ): PayrollProfile_KeyOutput! @fdc_generated(from: "PayrollProfile", purpose: INSERT_SINGLE)
   """
   ✨ Insert a single `PrintTemplate` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
@@ -738,6 +765,15 @@ extend type Mutation {
     data: [IssuedNumberReservation_Data!]!
   ): [IssuedNumberReservation_KeyOutput!]! @fdc_generated(from: "IssuedNumberReservation", purpose: INSERT_MULTIPLE)
   """
+  ✨ Insert `LeaderPayroll` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  leaderPayroll_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [LeaderPayroll_Data!]!
+  ): [LeaderPayroll_KeyOutput!]! @fdc_generated(from: "LeaderPayroll", purpose: INSERT_MULTIPLE)
+  """
   ✨ Insert `Member` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
   member_insertMany(
@@ -809,6 +845,24 @@ extend type Mutation {
     """
     data: [PaymentScheme_Data!]!
   ): [PaymentScheme_KeyOutput!]! @fdc_generated(from: "PaymentScheme", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `PayrollPositionTerms` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  payrollPositionTerm_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [PayrollPositionTerms_Data!]!
+  ): [PayrollPositionTerms_KeyOutput!]! @fdc_generated(from: "PayrollPositionTerms", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `PayrollProfile` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  payrollProfile_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [PayrollProfile_Data!]!
+  ): [PayrollProfile_KeyOutput!]! @fdc_generated(from: "PayrollProfile", purpose: INSERT_MULTIPLE)
   """
   ✨ Insert `PrintTemplate` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
@@ -1251,6 +1305,15 @@ extend type Mutation {
     data: IssuedNumberReservation_Data!
   ): IssuedNumberReservation_KeyOutput! @fdc_generated(from: "IssuedNumberReservation", purpose: UPSERT_SINGLE)
   """
+  ✨ Insert or update a single `LeaderPayroll` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `LeaderPayroll`.
+  """
+  leaderPayroll_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: LeaderPayroll_Data!
+  ): LeaderPayroll_KeyOutput! @fdc_generated(from: "LeaderPayroll", purpose: UPSERT_SINGLE)
+  """
   ✨ Insert or update a single `Member` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `Member`.
   """
   member_upsert(
@@ -1322,6 +1385,24 @@ extend type Mutation {
     """
     data: PaymentScheme_Data!
   ): PaymentScheme_KeyOutput! @fdc_generated(from: "PaymentScheme", purpose: UPSERT_SINGLE)
+  """
+  ✨ Insert or update a single `PayrollPositionTerms` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PayrollPositionTerms`.
+  """
+  payrollPositionTerm_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: PayrollPositionTerms_Data!
+  ): PayrollPositionTerms_KeyOutput! @fdc_generated(from: "PayrollPositionTerms", purpose: UPSERT_SINGLE)
+  """
+  ✨ Insert or update a single `PayrollProfile` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PayrollProfile`.
+  """
+  payrollProfile_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: PayrollProfile_Data!
+  ): PayrollProfile_KeyOutput! @fdc_generated(from: "PayrollProfile", purpose: UPSERT_SINGLE)
   """
   ✨ Insert or update a single `PrintTemplate` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PrintTemplate`.
   """
@@ -1764,6 +1845,15 @@ extend type Mutation {
     data: [IssuedNumberReservation_Data!]!
   ): [IssuedNumberReservation_KeyOutput!]! @fdc_generated(from: "IssuedNumberReservation", purpose: UPSERT_MULTIPLE)
   """
+  ✨ Insert or update `LeaderPayroll` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `LeaderPayroll`.
+  """
+  leaderPayroll_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [LeaderPayroll_Data!]!
+  ): [LeaderPayroll_KeyOutput!]! @fdc_generated(from: "LeaderPayroll", purpose: UPSERT_MULTIPLE)
+  """
   ✨ Insert or update `Member` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `Member`.
   """
   member_upsertMany(
@@ -1835,6 +1925,24 @@ extend type Mutation {
     """
     data: [PaymentScheme_Data!]!
   ): [PaymentScheme_KeyOutput!]! @fdc_generated(from: "PaymentScheme", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `PayrollPositionTerms` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PayrollPositionTerms`.
+  """
+  payrollPositionTerm_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [PayrollPositionTerms_Data!]!
+  ): [PayrollPositionTerms_KeyOutput!]! @fdc_generated(from: "PayrollPositionTerms", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `PayrollProfile` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PayrollProfile`.
+  """
+  payrollProfile_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [PayrollProfile_Data!]!
+  ): [PayrollProfile_KeyOutput!]! @fdc_generated(from: "PayrollProfile", purpose: UPSERT_MULTIPLE)
   """
   ✨ Insert or update `PrintTemplate` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PrintTemplate`.
   """
@@ -2642,6 +2750,25 @@ extend type Mutation {
     data: IssuedNumberReservation_Data!
   ): IssuedNumberReservation_KeyOutput @fdc_generated(from: "IssuedNumberReservation", purpose: UPDATE_SINGLE)
   """
+  ✨ Update a single `LeaderPayroll` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `LeaderPayroll` or `null` if not found.
+  """
+  leaderPayroll_update(
+    """
+    The key used to identify the object.
+    """
+    key: LeaderPayroll_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: LeaderPayroll_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: LeaderPayroll_Data!
+  ): LeaderPayroll_KeyOutput @fdc_generated(from: "LeaderPayroll", purpose: UPDATE_SINGLE)
+  """
   ✨ Update a single `Member` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `Member` or `null` if not found.
   """
   member_update(
@@ -2828,6 +2955,44 @@ extend type Mutation {
     """
     data: PaymentScheme_Data!
   ): PaymentScheme_KeyOutput @fdc_generated(from: "PaymentScheme", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `PayrollPositionTerms` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `PayrollPositionTerms` or `null` if not found.
+  """
+  payrollPositionTerm_update(
+    """
+    The key used to identify the object.
+    """
+    key: PayrollPositionTerms_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PayrollPositionTerms_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: PayrollPositionTerms_Data!
+  ): PayrollPositionTerms_KeyOutput @fdc_generated(from: "PayrollPositionTerms", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `PayrollProfile` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `PayrollProfile` or `null` if not found.
+  """
+  payrollProfile_update(
+    """
+    The key used to identify the object.
+    """
+    key: PayrollProfile_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PayrollProfile_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: PayrollProfile_Data!
+  ): PayrollProfile_KeyOutput @fdc_generated(from: "PayrollProfile", purpose: UPDATE_SINGLE)
   """
   ✨ Update a single `PrintTemplate` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `PrintTemplate` or `null` if not found.
   """
@@ -3865,6 +4030,25 @@ extend type Mutation {
     data: IssuedNumberReservation_Data!
   ): Int! @fdc_generated(from: "IssuedNumberReservation", purpose: UPDATE_MULTIPLE)
   """
+  ✨ Update `LeaderPayroll` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  leaderPayroll_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: LeaderPayroll_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: LeaderPayroll_Data!
+  ): Int! @fdc_generated(from: "LeaderPayroll", purpose: UPDATE_MULTIPLE)
+  """
   ✨ Update `Member` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
   """
   member_updateMany(
@@ -4016,6 +4200,44 @@ extend type Mutation {
     """
     data: PaymentScheme_Data!
   ): Int! @fdc_generated(from: "PaymentScheme", purpose: UPDATE_MULTIPLE)
+  """
+  ✨ Update `PayrollPositionTerms` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  payrollPositionTerm_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: PayrollPositionTerms_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: PayrollPositionTerms_Data!
+  ): Int! @fdc_generated(from: "PayrollPositionTerms", purpose: UPDATE_MULTIPLE)
+  """
+  ✨ Update `PayrollProfile` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  payrollProfile_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: PayrollProfile_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: PayrollProfile_Data!
+  ): Int! @fdc_generated(from: "PayrollProfile", purpose: UPDATE_MULTIPLE)
   """
   ✨ Update `PrintTemplate` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
   """
@@ -4938,6 +5160,20 @@ extend type Mutation {
     first: IssuedNumberReservation_FirstRow
   ): IssuedNumberReservation_KeyOutput @fdc_generated(from: "IssuedNumberReservation", purpose: DELETE_SINGLE)
   """
+  ✨ Delete a single `LeaderPayroll` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  leaderPayroll_delete(
+    """
+    The key used to identify the object.
+    """
+    key: LeaderPayroll_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: LeaderPayroll_FirstRow
+  ): LeaderPayroll_KeyOutput @fdc_generated(from: "LeaderPayroll", purpose: DELETE_SINGLE)
+  """
   ✨ Delete a single `Member` based on `id`, `key` or `first` and return its key (or `null` if not found).
   """
   member_delete(
@@ -5084,6 +5320,34 @@ extend type Mutation {
     """
     first: PaymentScheme_FirstRow
   ): PaymentScheme_KeyOutput @fdc_generated(from: "PaymentScheme", purpose: DELETE_SINGLE)
+  """
+  ✨ Delete a single `PayrollPositionTerms` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  payrollPositionTerm_delete(
+    """
+    The key used to identify the object.
+    """
+    key: PayrollPositionTerms_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PayrollPositionTerms_FirstRow
+  ): PayrollPositionTerms_KeyOutput @fdc_generated(from: "PayrollPositionTerms", purpose: DELETE_SINGLE)
+  """
+  ✨ Delete a single `PayrollProfile` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  payrollProfile_delete(
+    """
+    The key used to identify the object.
+    """
+    key: PayrollProfile_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PayrollProfile_FirstRow
+  ): PayrollProfile_KeyOutput @fdc_generated(from: "PayrollProfile", purpose: DELETE_SINGLE)
   """
   ✨ Delete a single `PrintTemplate` based on `id`, `key` or `first` and return its key (or `null` if not found).
   """
@@ -5876,6 +6140,20 @@ extend type Mutation {
     all: Boolean = false
   ): Int! @fdc_generated(from: "IssuedNumberReservation", purpose: DELETE_MULTIPLE)
   """
+  ✨ Delete `LeaderPayroll` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  leaderPayroll_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: LeaderPayroll_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "LeaderPayroll", purpose: DELETE_MULTIPLE)
+  """
   ✨ Delete `Member` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
   """
   member_deleteMany(
@@ -5987,6 +6265,34 @@ extend type Mutation {
     """
     all: Boolean = false
   ): Int! @fdc_generated(from: "PaymentScheme", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `PayrollPositionTerms` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  payrollPositionTerm_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: PayrollPositionTerms_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "PayrollPositionTerms", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `PayrollProfile` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  payrollProfile_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: PayrollProfile_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "PayrollProfile", purpose: DELETE_MULTIPLE)
   """
   ✨ Delete `PrintTemplate` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
   """

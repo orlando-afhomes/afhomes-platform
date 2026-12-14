@@ -176,9 +176,9 @@ describe("payment-actions parity: row menu vs detail-sheet footer", () => {
     expect(source).toContain('variant: TONE_VARIANT[item.tone ?? "default"]');
   });
 
-  it("adds the permanent Delete to the row menu only while data.purge and Testing mode unlock it", () => {
+  it("adds the permanent Delete to the row menu only while data.purge unlocks it", () => {
     const source = readSource();
-    // The gate is the shared Testing-mode check; the details sheet keeps its own PurgeRecordButton.
+    // The gate is the shared data.purge check (owner decision, 2026-12-13: no Testing-mode switch); the details sheet keeps its own PurgeRecordButton.
     expect(source).toContain("const canPurge = usePurgeSelection();");
     expect(source).toContain("if (canPurge) items.push(");
     expect(source).toContain('<PurgeDialog type="receipt"');

@@ -96,12 +96,16 @@ export async function activate(actor: Actor, id: string): Promise<MembershipView
   const settlement = approvedCollectionMilestone(contract.priceCentavos, payments, 10_000);
   if (!contract.vipNumber || !settlement) throw conflict("settlement_missing", "A VIP Number and dated full settlement are required.");
   const activationDate = today();
+  // Validity starts on the activation date (owner decision, 2026-12-13; doc 06 §4.3), so Valid Until exists from activation.
+  const validityYears = (contract as Contract & { validityYears?: number }).validityYears;
+  const validityEndDate = validityYears ? computeValidityEnd(activationDate, validityYears) : null;
+  if (!validityEndDate) throw conflict("terms_missing", "The contract's validity years are missing.");
   const history = historyEvent(membership, actor.userId, BUSINESS_AUDIT_ACTIONS.MEMBERSHIP_ACTIVATED);
   // A replacement card inherits the unused points of the card it replaces (doc 09 §18); the new Welcome Gift still starts fresh.
   const carryIn = await carryInPoints(actor, contract, activationDate);
-  const definitions = ["$id: UUID!", "$d: Date!", "$settlement: Date!", "$card: String!", "$ra: String!", "$at: Date!", "$h: Any!", "$customer: UUID!"] as string[];
-  const variables: Record<string, unknown> = { id, d: activationDate, settlement: settlement.countedDate ?? settlement.date, card: contract.vipNumber, ra: contract.raNumber ?? contract.vipNumber, at: activationDate, h: history, customer: contract.customerId };
-  const fields = ['row: membership_updateMany(where: { id: { eq: $id }, status: { eq: "pending" }, cardId: { isNull: true } }, data: { status: "active", activationDate: $d, fullSettlementDate: $settlement, cardId: $card, raNumber: $ra, history: $h, restoredFromHoldOn: null })\ncustomer: customer_updateMany(where: { id: { eq: $customer } }, data: { status: "active_member", listRank: 0 })\nquery @redact { m: membership(id: $id) @check(expr: "response.row == 1", message: "NOT_PENDING") { id } }'];
+  const definitions = ["$id: UUID!", "$d: Date!", "$settlement: Date!", "$card: String!", "$ra: String!", "$at: Date!", "$h: Any!", "$customer: UUID!", "$end: Date!"] as string[];
+  const variables: Record<string, unknown> = { id, end: validityEndDate, d: activationDate, settlement: settlement.countedDate ?? settlement.date, card: contract.vipNumber, ra: contract.raNumber ?? contract.vipNumber, at: activationDate, h: history, customer: contract.customerId };
+  const fields = ['row: membership_updateMany(where: { id: { eq: $id }, status: { eq: "pending" }, cardId: { isNull: true } }, data: { status: "active", activationDate: $d, validityEndDate: $end, fullSettlementDate: $settlement, cardId: $card, raNumber: $ra, history: $h, restoredFromHoldOn: null })\ncustomer: customer_updateMany(where: { id: { eq: $customer } }, data: { status: "active_member", listRank: 0 })\nquery @redact { m: membership(id: $id) @check(expr: "response.row == 1", message: "NOT_PENDING") { id } }'];
   const audits: AuditSpec[] = [{ action: BUSINESS_AUDIT_ACTIONS.MEMBERSHIP_ACTIVATED, entityType: "membership", entityId: id, details: { module: "membership", previousValue: "pending", newValue: "active", relatedRecordIds: [contract.id] } }];
   if (carryIn) {
     carryIn.closures.forEach((entry, index) => {
@@ -173,7 +177,7 @@ async function viewOf(membership: Membership, name: string): Promise<MembershipV
   };
 }
 
-/** Records the Card Claim Date (actual, or deemed at the first settlement anniversary) and starts validity (doc 06 §4.3). */
+/** Records the Card Claim Date (actual, or deemed at the first settlement anniversary). Validity already started at activation; the claim date anchors the Stay Points schedule (doc 06 §4.3). */
 export async function recordCardClaim(actor: Actor, id: string): Promise<MembershipView> {
   requireOperation(actor, "membership.activate");
   requireModuleAction(actor, "membership", "edit");
@@ -187,15 +191,12 @@ export async function recordCardClaim(actor: Actor, id: string): Promise<Members
   const current = today();
   const deemed = current >= deadline;
   const claimDate = deemed ? deadline : current;
-  const validityYears = (contract as Contract & { validityYears?: number }).validityYears;
-  if (!validityYears) throw conflict("terms_missing", "The contract's validity years are missing.");
-  const validityEndDate = computeValidityEnd(claimDate, validityYears);
   const action = deemed ? BUSINESS_AUDIT_ACTIONS.CARD_CLAIM_DEEMED : BUSINESS_AUDIT_ACTIONS.CARD_CLAIM_RECORDED;
   const history = historyEvent(membership, actor.userId, action, claimDate);
   await transact(actor, {
-    variableDefinitions: "$id: UUID!, $claim: Date!, $kind: String!, $end: Date!, $h: Any!",
-    fields: 'row: membership_updateMany(where: { id: { eq: $id }, cardClaimDate: { isNull: true } }, data: { cardClaimDate: $claim, cardClaimKind: $kind, validityEndDate: $end, history: $h })\nquery @redact { m: membership(id: $id) @check(expr: "response.row == 1", message: "ALREADY_CLAIMED") { id } }',
-    variables: { id, claim: claimDate, kind: deemed ? "deemed" : "actual", end: validityEndDate ?? claimDate, h: history },
+    variableDefinitions: "$id: UUID!, $claim: Date!, $kind: String!, $h: Any!",
+    fields: 'row: membership_updateMany(where: { id: { eq: $id }, cardClaimDate: { isNull: true } }, data: { cardClaimDate: $claim, cardClaimKind: $kind, history: $h })\nquery @redact { m: membership(id: $id) @check(expr: "response.row == 1", message: "ALREADY_CLAIMED") { id } }',
+    variables: { id, claim: claimDate, kind: deemed ? "deemed" : "actual", h: history },
     audit: [{ action, entityType: "membership", entityId: id, details: { module: "membership", newValue: claimDate, relatedRecordIds: [contract.id] } }],
     markers: { ALREADY_CLAIMED: conflict("already_claimed", "The card claim was recorded by someone else.") },
   });

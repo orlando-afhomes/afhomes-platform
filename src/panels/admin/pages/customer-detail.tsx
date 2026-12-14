@@ -23,7 +23,7 @@ import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
 import { ReasonDialog } from "@/shared/components/modern/form-dialog";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
-import { useCustomer, useMembers, usePurgeSettings } from "@/data/queries";
+import { useCustomer, useMembers } from "@/data/queries";
 import { useAuditEvents } from "@/data/queries";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { PurgeCustomerDialog } from "../components/purge-customer";
@@ -55,7 +55,6 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
   const router = useRouter();
   const { identity } = useDevIdentity();
   const isSuperAdmin = identity.roles.includes("super_admin");
-  const purgeSettings = usePurgeSettings(isSuperAdmin);
   const [purging, setPurging] = useState(false);
   const customers = useCustomer(customerId);
   const tierName = useTierDisplayName();
@@ -241,9 +240,9 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
               <Trash2 aria-hidden="true" /> {customer.status === "rejected" ? "Delete Permanently" : "Discard Draft"}
             </Button>
           ) : null}
-          {isSuperAdmin && purgeSettings.data?.testingMode ? (
+          {isSuperAdmin ? (
             <Button variant="destructive" className="tw:min-h-11 tw:sm:min-h-8" onClick={() => setPurging(true)}>
-              <Trash2 aria-hidden="true" /> Permanent delete (Testing)
+              <Trash2 aria-hidden="true" /> Permanent delete
             </Button>
           ) : null}
         </>

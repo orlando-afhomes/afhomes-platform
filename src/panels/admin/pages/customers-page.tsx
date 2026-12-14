@@ -1,6 +1,6 @@
 "use client";
 
-import { useUnreadRows } from "../notifications/record-read";
+import { useMarkRecordRead, useUnreadRows } from "../notifications/record-read";
 
 import { EMPTY } from "@/shared/lib/empty-value";
 import { customerRecordName } from "@/modules/customers/rules";
@@ -52,6 +52,7 @@ export function CustomersActions() {
 
 export function CustomersTab() {
   const isRowUnread = useUnreadRows("customer");
+  const markRead = useMarkRecordRead("customer");
   const router = useRouter();
   const contractHref = useContractHref();
   // IR-4B0E: the server searches, filters, orders (newest first, sent-back and submitted ahead) and pages the directory.
@@ -136,7 +137,7 @@ export function CustomersTab() {
           caption="Customers"
           loading={customers.isPlaceholderData}
           serverPagination={{ page, pageSize: TABLE_PAGE_SIZE, total: totalCustomers, onPageChange: setPage }}
-          onRowOpen={(row) => router.push(`/admin/customers/${row.id}`)}
+          onRowOpen={(row) => { markRead(row.id); router.push(`/admin/customers/${row.id}`); }}
           getRowLabel={(row) => `Open ${customerRecordName(row)}`}
           rowActions={(row) => {
             const existingContractId = contractLinks?.[row.id]?.openContractId;
@@ -154,7 +155,7 @@ export function CustomersTab() {
                 onPrepare: contractLinks ? () => setPreparingCustomer(row) : undefined,
               },
             );
-            return <RowActionsMenu {...menu} />;
+            return <RowActionsMenu {...menu} onOpen={() => markRead(row.id)} />;
           }}
         />
       </QueryState>

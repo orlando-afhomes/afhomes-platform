@@ -36,6 +36,7 @@ const RULES: ReadonlyArray<readonly [RegExp, string]> = [
   [/type of business|industry/i, "Retail"],
   [/occupation|^business$/i, "Sari-sari store owner"],
   [/citizenship/i, "Filipino"],
+  [/referral reference/i, "Referral form dated 2026-12-01"],
   [/reference|receipt number|invoice|official receipt|\bor\b/i, "OR-2026-001234"],
   [/payment code/i, "T04"],
   [/product code/i, "G1"],
@@ -78,6 +79,20 @@ const RULES: ReadonlyArray<readonly [RegExp, string]> = [
   [/note|remarks?|comment/i, "Customer asked for a receipt copy"],
   [/search/i, "Juan Dela Cruz"],
 ];
+
+const RECEIPT_EXAMPLES: Readonly<Record<string, string>> = {
+  Cash: "Assigned when you submit",
+  "Bank Transfer": "Bank reference, e.g. FT26121301234",
+  GCash: "GCash reference, e.g. 1023456789123",
+  Maya: "Maya reference, e.g. 8F2A1B3C4D5E",
+  Card: "Card slip approval no., e.g. 123456",
+  Cheque: "Cheque number, e.g. 0001234567",
+};
+
+/** Example for the Invoice / Receipt number field, matching the chosen payment method. */
+export function receiptNumberExample(method: string): string {
+  return RECEIPT_EXAMPLES[method] ?? "OR-2026-001234";
+}
 
 /** An example for a field label, or undefined when no rule fits. */
 export function exampleFor(label: string | undefined): string | undefined {

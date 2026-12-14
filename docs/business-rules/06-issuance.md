@@ -64,22 +64,24 @@ The system creates the Pending Activation Membership record only once the contra
 
 Use the actual official Membership Activation Date, recorded in Philippine local time (Asia/Manila). Do not assume the activation date is always identical to the original payment date. Do not automatically backdate the official activation date to the date of the final installment if verification or actual activation occurred later.
 
-### 4.3 Membership Validity (signed Grant §I-B(a); owner ruling R2)
+### 4.3 Membership Validity (owner decision, 2026-12-13, amending owner ruling R2)
 
-The Validity Period starts on the **Card Claim Date**, the date the cardholder actually claims the card.
+> **Owner decision (2026-12-13):** the Validity Period starts on the **Membership Activation Date**, so every activated membership shows a Valid Until date. This replaces the earlier rule that validity starts on the Card Claim Date. It differs from the signed Grant §I-B(a), which still says the Validity Period commences on the Card Claim Date. The owner chose this deliberately. Legal should confirm it, and the signed Grant template wording is not changed by this document.
 
-- The card may be claimed at any time within one year after full settlement of the total purchase price, as evidenced by the company's official acknowledgment of receipt (approval of the settling receipt by Finance, an Administrator or the Super Administrator, doc 07 §5.2).
-- If the card is not claimed within that year, the Card Claim Date is deemed to occur on the first anniversary of full settlement, and validity starts on that date.
+The Validity Period starts on the **Membership Activation Date** (section 4.2).
+
+- Valid Until is the activation date plus the contract's validity years, set in the same step as activation.
+- The **Card Claim Date** is still recorded: the day the cardholder actually claims the card, or the first anniversary of full settlement if it is not claimed within one year (the deemed date). It no longer starts or changes validity. It still anchors the Points Activation Date and the Stay Points schedule (doc 09).
 - Full settlement means the date of the payment that completes the total price, once it has been approved (doc 07 §5.2).
-- Validity does not start at reservation, number issuance, contract finalization, an installment, unverified full payment or activation.
+- Validity does not start at reservation, number issuance, contract finalization, an installment or unverified full payment.
 
 Validity length follows the signed contract (Bronze 7, Silver 12, Gold 22 years).
 
-Example: Gold, full settlement verified for a payment dated 2027-03-20, card claimed 2027-05-02. Validity runs from 2027-05-02 for 22 years. If the card is never claimed, the deemed Card Claim Date is 2028-03-20.
+Example: Gold, full settlement verified for a payment dated 2027-03-20, activated 2027-03-25, card claimed 2027-05-02. Validity runs from 2027-03-25 for 22 years. The Card Claim Date of 2027-05-02 anchors the points schedule only. If the card is never claimed, the deemed Card Claim Date is 2028-03-20, and Valid Until is unchanged.
 
 ### 4.4 Contract Version
 
-Each contract keeps the validity clause of the template it was signed on. The Card Claim Date rule above is the clause of the current signed Grant templates. A future template with a different rule applies only to contracts signed on it.
+Each contract keeps the validity clause of the template it was signed on. The current signed Grant templates start validity on the Card Claim Date; the platform applies the owner decision of 2026-12-13 (validity from activation) instead, and the owner should have the Grant template reviewed. A future template with a different rule applies only to contracts signed on it.
 
 ---
 
@@ -148,13 +150,13 @@ A cancelled transaction keeps its number with status CANCELLED. The number is ne
 4. A Clerk enters receipts. Finance, the Administrator or the Super Administrator approves them (doc 07 §5.2).
 5. Once approved money covers the first scheduled payment after the reservation fee and the signed agreement is on file, issue the VIP Number once, with status ACTIVE. Its date and monthly sequence use the Manila issue date.
 6. Once the contract is finalized and fully paid with approved money, create the Pending Activation membership. Authorized staff then activate it separately (section 4.1).
-7. The card bearing the same number is claimed. The Card Claim Date is recorded and validity starts (section 4.3). If the card is not claimed within one year, the deemed Card Claim Date applies.
+7. The card bearing the same number is claimed. The Card Claim Date is recorded; validity already started at activation (section 4.3). If the card is not claimed within one year, the deemed Card Claim Date applies.
 
 ### 8.1 Integrity Requirement
 
 Issuance must not run twice for the same transaction. A repeated request returns the existing number. Activation and card claim never create another number.
 
-Owner decision amendment (2026-12-09, permanent delete): a deleted VIP Number stays used forever and is never reissued. `IssuedNumberReservation` rows are never deleted and survive the deletion of the contract. This applies even when the Super Administrator permanently deletes the customer or sale while Testing mode is on (doc 12 amendment, 2026-12-09).
+Owner decision amendment (2026-12-09, permanent delete): a deleted VIP Number stays used forever and is never reissued. `IssuedNumberReservation` rows are never deleted and survive the deletion of the contract. This applies even when the Super Administrator permanently deletes the customer or sale (doc 12 amendment, 2026-12-09; the Testing-mode gate was removed 2026-12-13).
 
 ### 8.2 Important Distinction
 
@@ -187,7 +189,7 @@ A card level change follows one of two paths. For a change to a different level,
 - The old card is recalled and voided, and a new card with the new number is issued when ready.
 - All verified money on the old level, the ₱10,000 reservation fee included, is credited to the new sale up to the new price (owner decision 2026-12-08). A `credit_transfer` payment is recorded on the new contract and a `transfer_out` adjustment on the old receipts. On a downgrade, the amount above the new price stays on the old contract as a Finance refund item.
 - The old sale closes as `Upgraded` or `Downgraded`; a confirmed old sale gets a dated reversal. DSC and DRI follow OCT R32: released unpaid commission is held and paid commission is clawed back. The new sale earns at its own level from zero and releases its own DSC and DRI at its own 40% mark.
-- The new card's validity starts on its own Card Claim Date.
+- The new card's validity starts on its own activation date.
 - Unused Stay Points carry over to the new card through a carry-in ledger entry; the new level's Annual Welcome Gift starts fresh (doc 09 §18).
 
 Standard approvals: a seller or Clerk requests the change, the Administrator approves it, and a different Finance user confirms it. Only the Super Administrator may perform both approval and confirmation. The old customer and seller attribution stay available for audit; the replacement sale records its own seller and referrer (defaulting to the old sale's).
@@ -257,7 +259,7 @@ The next transaction in March 2027 gets 00002. The first transaction in April 20
 
 ### Validity Example
 
-Gold, 22 years. Full settlement verified (final payment dated 2027-06-10), card claimed 2027-07-01: validity runs from 2027-07-01. If the card is never claimed: deemed Card Claim Date 2028-06-10.
+Gold, 22 years. Full settlement verified (final payment dated 2027-06-10), activated 2027-06-15, card claimed 2027-07-01: validity runs from 2027-06-15. If the card is never claimed: deemed Card Claim Date 2028-06-10, validity unchanged.
 
 ---
 
@@ -293,7 +295,7 @@ Given / When / Then for core scenarios. Key:
 26. Changing an issued number's segments requires recorded management approval.
 27. Spot Cash uses C01; installment codes use the actual approved months.
 28. Payment schedule changes after issuance do not change the number.
-29. Validity starts on the Card Claim Date, or on the first anniversary of full settlement if the card is not claimed within a year.
+29. Validity starts on the Membership Activation Date (owner decision, 2026-12-13). The Card Claim Date, or the first anniversary of full settlement if the card is not claimed within a year, anchors the Stay Points schedule only.
 30. Numbers already issued by the workbook are entered unchanged through the approved in-app staff history workflow; spreadsheet upload is retired (owner, 2026-12-13).
 31. An upgrade issues a new number, marks the old one UPGRADED and links them with "Replaces" (when the upgrade flow is built).
 32. Only the closing salesperson's accreditation number is linked to the VIP Number.
@@ -362,7 +364,7 @@ These rulings take precedence over earlier text in this document where they diff
 
 4. **Unified VIP Number adopted.** The platform follows NUM v6.2: one 17-character number for the Reservation Agreement, the Grant and the Card. The separate RA No. (`YYYY-NNNN`) and the activation-dated Card ID are withdrawn. This does not affect the Customer ID, which keeps the shape `YYYY-NNNN`, is assigned when the customer application is submitted, and identifies the person only (owner ruling A2, 2026-11-12; doc 04 §7.7); the Customer ID is never the VIP Number. The date segment is the transaction date — the Manila date the number is generated (NUM v6.2 §3.1) — and the sequence is monthly. The payment-code mapping in item 3 still applies to the P and MM segments.
 5. **Issuance trigger.** The number is issued when the signed Reservation Agreement is recorded (NUM §6). NUM §2 ("first valid payment or formal grant execution") is read together with §6; the platform uses the Reservation Agreement event.
-6. **Validity start.** Validity starts on the Card Claim Date under the signed Grant §I-B(a). If the card is not claimed within one year after full settlement, the claim is deemed to occur on the first anniversary of full settlement. Activation still requires full settlement verified by Finance.
+6. **Validity start.** Amended 2026-12-13: validity starts on the Membership Activation Date, not the Card Claim Date of the signed Grant §I-B(a). The Card Claim Date (actual, or deemed at the first anniversary of full settlement) is still recorded and anchors the Stay Points schedule. Activation still requires full settlement verified by Finance.
 7. **Upgrades.** The NUM §5 upgrade rule is adopted (new number, old number UPGRADED, "Replaces" link, old card voided). Building the flow is a later feature card.
 8. **Numbers are never reused.** A CANCELLED or UPGRADED number is kept and never issued again.
 9. **Missing-rate pause (follow-up, 2026-11-12).** Issuance pauses while the closing seller's approved DSC rate or a recorded referrer's approved DRI rate is missing; an explicitly approved zero is a rate (section 3; doc 08 §9.1).

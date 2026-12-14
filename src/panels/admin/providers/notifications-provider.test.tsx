@@ -20,6 +20,11 @@ const events = [
   { id: "contract", entityType: "contract", entityId: "one", actorId: "other", action: "CONTRACT_CREATED", module: "contracts" },
 ];
 const feed = (items: typeof events) => json({ items, total: items.length, page: 1, pageSize: 100 });
+function existingDetails(url: URL) {
+  if (url.pathname === "/api/v1/customers/one") return json({ customer: { id: "one" } });
+  if (url.pathname === "/api/v1/contracts/one") return json({ contract: { id: "one" } });
+  if (url.pathname === "/api/v1/departments") return json({ items: [{ id: "finance" }] });
+}
 
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); });
 
@@ -36,13 +41,61 @@ it("clears known create, update and approval events in both lists only after a s
     const queryClient = useQueryClient();
     return <NotificationsProvider><Probe /><Probe />{opened && <ReadOpenedRecord type="customer" id="one" />}<button onClick={() => setOpened(true)}>Open record</button><button onClick={() => void queryClient.invalidateQueries({ queryKey: queryKeys.audit.all })}>Refresh feed</button></NotificationsProvider>;
   }
-  renderWithApi(<UI />, "dev-admin", (url) => url.pathname.startsWith("/api/v1/audit") ? feed(items) : undefined);
+  renderWithApi(<UI />, "dev-admin", (url) => url.pathname.startsWith("/api/v1/audit") ? feed(items) : existingDetails(url));
   await waitFor(() => expect(screen.getAllByText("4:true")).toHaveLength(2));
   act(() => screen.getByRole("button", { name: "Open record" }).click());
   await waitFor(() => expect(screen.getAllByText("1:false")).toHaveLength(2));
   items = [{ ...events[1], id: "later" }, ...events];
   act(() => screen.getByRole("button", { name: "Refresh feed" }).click());
   await waitFor(() => expect(screen.getAllByText("2:true")).toHaveLength(2));
+});
+
+it("does not count payroll exports or paid commissions when another page is open", async () => {
+  const items = [events[0],
+    { ...events[0], id: "export", entityType: "leader-payroll-export", module: "commissions" },
+    { ...events[0], id: "paid", entityType: "commission", entityId: "paid-commission", module: "commissions" },
+    { ...events[0], id: "approved", entityType: "commission", entityId: "approved-commission", module: "commissions" },
+  ];
+  function wrapper({ children }: { children: ReactNode }) { return <ApiWrapper><NotificationsProvider>{children}</NotificationsProvider></ApiWrapper>; }
+  stubApi("dev-super-admin", (url) => {
+    if (url.pathname === "/api/v1/audit") return feed(items);
+    if (url.pathname === "/api/v1/commissions") return json({ items: [
+      { id: "paid-commission", status: "paid" }, { id: "approved-commission", status: "approved", payoutReleaseDate: null },
+    ] });
+    return existingDetails(url);
+  });
+  const { result } = renderHook(useNotifications, { wrapper });
+  await waitFor(() => expect([...result.current.unreadIds]).toEqual(["create", "approved"]));
+  expect(result.current.unreadTotal).toBe(2);
+  expect(result.current.unreadByNavKey).toEqual({ customers: 1, commissions: 1 });
+});
+
+it("counts only the existing department when an unopened table has two events of the same type", async () => {
+  const existing = { ...events[0], id: "present", entityType: "department", entityId: "finance", action: "DEPARTMENT_UPDATED", module: "organization" };
+  function wrapper({ children }: { children: ReactNode }) { return <ApiWrapper><NotificationsProvider>{children}</NotificationsProvider></ApiWrapper>; }
+  stubApi("dev-super-admin", (url) => {
+    if (url.pathname === "/api/v1/audit") return feed([existing, { ...existing, id: "gone", entityId: "removed" }]);
+    if (url.pathname === "/api/v1/departments") return json({ items: [{ id: "finance" }] });
+  });
+  const { result } = renderHook(useNotifications, { wrapper });
+  await waitFor(() => expect([...result.current.unreadIds]).toEqual(["present"]));
+  expect(result.current.unreadTotal).toBe(1);
+  expect(result.current.unreadByNavKey).toEqual({ organization: 1 });
+});
+
+it("counts a record with an unopened detail view but not an export or an event without a row ID", async () => {
+  const items = [
+    { ...events[0], id: "dept", entityType: "department", entityId: "finance", action: "DEPARTMENT_UPDATED", module: "organization" },
+    { ...events[0], id: "export", entityType: "customer-export", entityId: "csv", action: "CUSTOMERS_EXPORTED" },
+    { ...events[0], id: "missing", entityId: "" },
+  ];
+  function wrapper({ children }: { children: ReactNode }) { return <ApiWrapper><NotificationsProvider>{children}</NotificationsProvider></ApiWrapper>; }
+  stubApi("dev-super-admin", (url) => url.pathname === "/api/v1/audit" ? feed(items) : existingDetails(url));
+  const { result } = renderHook(useNotifications, { wrapper });
+  await waitFor(() => expect([...result.current.unreadIds]).toEqual(["dept"]));
+  expect(result.current.events).toHaveLength(3);
+  expect(result.current.unreadTotal).toBe(1);
+  expect(result.current.unreadByNavKey).toEqual({ organization: 1 });
 });
 
 it("does not mark a record when Activity is denied", async () => {
@@ -53,7 +106,7 @@ it("does not mark a record when Activity is denied", async () => {
 
 it("restores read marks on refresh without sharing them with another signed-in account", async () => {
   function wrapper({ children }: { children: ReactNode }) { return <ApiWrapper><NotificationsProvider>{children}</NotificationsProvider></ApiWrapper>; }
-  const handler = (url: URL) => url.pathname.startsWith("/api/v1/audit") ? feed(events) : undefined;
+  const handler = (url: URL) => url.pathname.startsWith("/api/v1/audit") ? feed(events) : existingDetails(url);
   stubApi("dev-admin", handler);
   const first = renderHook(useNotifications, { wrapper });
   await waitFor(() => expect(first.result.current.unreadTotal).toBe(4));

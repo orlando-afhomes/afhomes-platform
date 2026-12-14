@@ -1,6 +1,6 @@
 "use client";
 
-import { useUnreadRows } from "../notifications/record-read";
+import { useMarkRecordRead, useUnreadRows } from "../notifications/record-read";
 
 import { useDeferredValue, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -38,6 +38,7 @@ const STATUS_OPTIONS = [
 export function ContractsTable({ initialStatus = "all" }: { initialStatus?: string }) {
   const router = useRouter();
   const isRowUnread = useUnreadRows("contract");
+  const markRead = useMarkRecordRead("contract");
   // IR-4B0E: the server searches, filters, orders (newest first) and pages the list, and sends each row's menu flags.
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState(() => STATUS_OPTIONS.find((option) => option.value === initialStatus)?.value ?? "all");
@@ -82,7 +83,7 @@ export function ContractsTable({ initialStatus = "all" }: { initialStatus?: stri
           caption="Contracts"
           loading={contracts.isPlaceholderData}
           serverPagination={{ page, pageSize: TABLE_PAGE_SIZE, total: contracts.data?.total ?? 0, onPageChange: setPage }}
-          onRowOpen={(row) => router.push(contractHref(row.id))}
+          onRowOpen={(row) => { markRead(row.id); router.push(contractHref(row.id)); }}
           getRowLabel={(row) => recordLabel("Open contract", row.customerName, tierName(row.productCode))}
           rowActions={(row) => {
             const flags = contracts.data?.rowFlags?.[row.id];
@@ -104,7 +105,7 @@ export function ContractsTable({ initialStatus = "all" }: { initialStatus?: stri
               onCancel: () => setTarget({ contract: row, kind: "cancel" }),
               onRequestCancellation: () => setTarget({ contract: row, kind: "requestCancel" }),
             });
-            return <RowActionsMenu {...menu} itemName={recordLabel("contract", row.customerName, tierName(row.productCode))} />;
+            return <RowActionsMenu {...menu} itemName={recordLabel("contract", row.customerName, tierName(row.productCode))} onOpen={() => markRead(row.id)} />;
           }}
         />
       </QueryState>

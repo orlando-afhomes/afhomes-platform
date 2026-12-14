@@ -14,7 +14,7 @@ import { RowActionsMenu } from "@/shared/components/modern/row-menu";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { AdminStatGrid, AdminStatCard } from "@/shared/components/admin";
 import { Ban, BadgeCheck, Check, CircleCheck, CircleSlash, Clock, HandCoins, ReceiptText, RotateCcw, SlidersHorizontal, X } from "lucide-react";
-import { AdjustDialog, awaitingConfirmation, COMMISSION_COLUMNS, CommissionDetailsSheet, HoldDialog, menuItemButtons, PayEarlyDialog, PayoutDialog, readyToPay, type CommissionMenuItem } from "../components/commission-shared";
+import { AdjustDialog, awaitingConfirmation, canAdjustCommission, canCancelCommission, COMMISSION_COLUMNS, CommissionDetailsSheet, HoldDialog, menuItemButtons, PayEarlyDialog, PayoutDialog, readyToPay, type CommissionMenuItem } from "../components/commission-shared";
 import { CommissionPayoutBar } from "./commission-payouts";
 import { clawbackBalance } from "@/modules/commissions/rules";
 import type { CommissionClawback } from "@/modules/commissions/types";
@@ -22,7 +22,7 @@ import { MoneyField, TextField } from "@/shared/forms/modern";
 import { formatPeso, parsePesoToCentavos } from "@/shared/lib/money";
 import { formatDate } from "@/shared/lib/format-date";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
-import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
+import { ReadOpenedRecord, useMarkRecordRead, useUnreadRows } from "../notifications/record-read";
 import { humanize } from "@/shared/lib/humanize";
 import { matchesSearch, optionsFrom } from "@/shared/lib/search";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
@@ -53,6 +53,7 @@ export function CommissionsPanel() {
   const canPayEarly = useOperation("commission.payout.early");
   const commissions = useCommissions();
   const isRowUnread = useUnreadRows<CommissionView>("commission");
+  const markRead = useMarkRecordRead("commission");
   const action = useCommissionAction();
   const { confirmRun, dialog } = useConfirmRun();
   const [state, setState] = useState<DialogState>(null);
@@ -74,9 +75,9 @@ export function CommissionsPanel() {
       if (item.status === "on_hold") items.push({ key: "void", label: "Void Payout", tone: "danger", icon: Ban, onClick: () => setState({ kind: "void", commission: item }) });
     }
     if (!canApprove) return items;
-    if (item.status === "approved" && !item.payout && !item.releaseDate) items.push({ key: "adjust", label: "Adjust", tone: "warning", icon: SlidersHorizontal, onClick: () => setState({ kind: "adjust", commission: item }) });
+    if (canAdjustCommission(item)) items.push({ key: "adjust", label: "Adjust", tone: "warning", icon: SlidersHorizontal, onClick: () => setState({ kind: "adjust", commission: item }) });
     if (item.status === "on_hold") items.push({ key: "hold", label: "Resolve Hold", tone: "warning", icon: Clock, onClick: () => setState({ kind: "hold", commission: item }) });
-    if ((item.status === "approved" || item.status === "on_hold") && !(item.payout && !item.payout.confirmedAt)) items.push({ key: "cancel", label: "Cancel Commission", tone: "danger", icon: X, onClick: () => setState({ kind: "cancel", commission: item }) });
+    if (canCancelCommission(item)) items.push({ key: "cancel", label: "Cancel Commission", tone: "danger", icon: X, onClick: () => setState({ kind: "cancel", commission: item }) });
     return items;
   };
   const detail = detailId && !commissions.isLoading && !commissions.error ? all.find((item) => item.id === detailId) ?? null : null;
@@ -126,9 +127,10 @@ export function CommissionsPanel() {
           emptyText={all.length === 0 ? "No commissions yet." : "No commissions match the filters."}
           caption="Commissions"
           orderBy={COMMISSION_ORDER}
-          onRowOpen={(row) => setDetailId(row.id)}
+          onRowOpen={(row) => { markRead(row.id); setDetailId(row.id); }}
           getRowLabel={(row) => `Open commission for ${row.recipientName}`}
-          rowActions={(row) => <RowActionsMenu itemName={`commission for ${row.recipientName}`} extraItems={itemsFor(row)} />}
+          rowActions={(row) => <RowActionsMenu itemName={`commission for ${row.recipientName}`} onOpen={() => markRead(row.id)} extraItems={itemsFor(row)} />}
+          rowHasActions={(row) => itemsFor(row).length > 0}
         />
       </QueryState>
       {detail ? <ReadOpenedRecord type="commission" id={detail.id} /> : null}

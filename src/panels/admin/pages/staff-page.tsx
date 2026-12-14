@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { ArrowDownAZ, ArrowUpAZ, Ban, Clock, KeyRound, LayoutGrid, Power, ShieldCheck, SlidersHorizontal, UsersRound, type LucideIcon } from "lucide-react";
+import { ArrowDownAZ, ArrowUpAZ, Ban, Clock, KeyRound, LayoutGrid, Power, ShieldCheck, SlidersHorizontal, Trash2, UsersRound, type LucideIcon } from "lucide-react";
 import type { Account, AccountStatus } from "@/modules/accounts/types";
 import {
   useAccountPolicies,
@@ -12,8 +12,6 @@ import {
   useDepartments,
   useRevokeAccountRole,
   useRequestPasswordReset,
-  useDeleteStaff,
-  useDeleteAccount,
   useRoleOptions,
   useStaff,
   useStaffPolicies,
@@ -48,8 +46,8 @@ import {
   type AccessSort,
 } from "./staff-rows";
 import { LINKED_ACCOUNT_ACTION_LABELS, confirmLinkedAccountStatus, linkedAccountActions } from "./staff-actions";
-import { PurgeBulkButton, usePurgeSelection } from "../components/purge-button";
-import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
+import { PurgeBulkButton, PurgeDialog, usePurgeSelection } from "../components/purge-button";
+import { ReadOpenedRecord, useMarkRecordRead, useUnreadRows } from "../notifications/record-read";
 
 const StaffDialogs = dynamic(() => import("./staff-dialogs").then(({ StaffDialogs }) =>
   function StaffRecordDialogs(props: React.ComponentProps<typeof StaffDialogs>) {
@@ -106,6 +104,9 @@ export function StaffPage({
   const rolesQuery = useRoleOptions();
   const staffQuery = useStaff();
   const isRowUnread = useUnreadRows<AccessRow>((row) => row.kind === "employee" ? "staff" : "account");
+  const markStaffRead = useMarkRecordRead("staff");
+  const markAccountRead = useMarkRecordRead("account");
+  const markRowRead = (row: AccessRow) => (row.kind === "employee" ? markStaffRead(row.staff.id) : markAccountRead(row.account.id));
   const staffPoliciesQuery = useStaffPolicies();
   const accountsQuery = useAccounts();
   const accountPoliciesQuery = useAccountPolicies();
@@ -115,8 +116,7 @@ export function StaffPage({
   const revokeRole = useRevokeAccountRole();
   const updateAccountStatus = useUpdateAccountStatus();
   const requestPasswordReset = useRequestPasswordReset();
-  const deleteStaff = useDeleteStaff();
-  const deleteAccount = useDeleteAccount();
+  const [purging, setPurging] = useState<{ type: "staff" | "account"; id: string } | null>(null);
   const [resetNotice, setResetNotice] = useState<{ name: string; message: string } | null>(null);
   const { confirmRun, dialog: confirmDialog } = useConfirmRun();
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -261,25 +261,28 @@ export function StaffPage({
         menu = (
           <RowActionsMenu
             itemName={member.displayName}
+            onOpen={() => markStaffRead(member.id)}
             onEdit={canEditStaff ? () => {
               setEditStaffId(member.id);
               setEditDialog(true);
             } : undefined}
-            extraItems={items}
-            onDelete={canDeleteStaff && staffPolicy?.canDelete ? () => deleteStaff.mutateAsync(member.id) : undefined}
-            deleteDisabledReason={canDeleteStaff && staffPolicy?.canDelete ? null : staffPolicy?.deleteRestriction}
-            deleteDescription="This removes the employee and their account from the system. Past records keep their name."
+            extraItems={[
+              ...items,
+              ...(canDeleteStaff && staffPolicy?.canDelete ? [{ key: "purge", label: "Delete", tone: "danger" as const, icon: Trash2, onClick: () => setPurging({ type: "staff", id: member.id }) }] : []),
+            ]}
           />
         );
       } else if (policy) {
         menu = (
           <RowActionsMenu
             itemName={row.account.displayName}
+            onOpen={() => markAccountRead(row.account.id)}
             onEdit={canEditAccount && policy.canEdit ? () => openAccount("edit", row.account.id) : undefined}
-            extraItems={[...activateItems, ...accountItems(row.account)]}
-            onDelete={canDeleteAccount && policy.canDelete ? () => deleteAccount.mutateAsync(row.account.id) : undefined}
-            deleteDisabledReason={canDeleteAccount && policy.canDelete ? null : policy.deleteRestriction}
-            deleteDescription="This removes the account from the system. Past records keep its name."
+            extraItems={[
+              ...activateItems,
+              ...accountItems(row.account),
+              ...(canDeleteAccount && policy.canDelete ? [{ key: "purge", label: "Delete", tone: "danger" as const, icon: Trash2, onClick: () => setPurging({ type: "account", id: row.account.id }) }] : []),
+            ]}
           />
         );
       }
@@ -361,7 +364,7 @@ export function StaffPage({
     );
     return cols;
     // openAccount and the state setters are stable enough: they only call setState.
-  }, [accountPolicies, roles, departments, staffPolicies, identity.staffId, confirmRun, setAccountStatus, requestPasswordReset, setLinkedStatus, deleteStaff, deleteAccount, canEditStaff, canDeleteStaff, canEditAccount, canDeleteAccount]);
+  }, [accountPolicies, roles, departments, staffPolicies, identity.staffId, confirmRun, setAccountStatus, requestPasswordReset, setLinkedStatus, canEditStaff, canDeleteStaff, canEditAccount, canDeleteAccount, markStaffRead, markAccountRead]);
 
   const filtered = useMemo(
     () =>
@@ -486,7 +489,7 @@ export function StaffPage({
         getRowId={(row) => row.id}
         selection={canSelectRows ? { selected, onChange: setSelected, selectable: (row) => row.kind === "employee" } : undefined}
         emptyText={chip === "pending" && canManageAccounts ? "No pending accounts." : "No staff or accounts found."}
-        onRowOpen={(row) => (row.kind === "employee" ? setProfileStaffId(row.staff.id) : openAccount("view", row.account.id))}
+        onRowOpen={(row) => { markRowRead(row); if (row.kind === "employee") setProfileStaffId(row.staff.id); else openAccount("view", row.account.id); }}
         getRowLabel={(row) => `Open ${row.kind === "employee" ? row.staff.displayName : row.account.displayName}`}
       />
       </QueryState>
@@ -508,6 +511,18 @@ export function StaffPage({
         }}
         onCloseProfile={() => setProfileStaffId(null)}
       />
+      {purging ? (
+        <PurgeDialog
+          type={purging.type}
+          recordId={purging.id}
+          open
+          onClose={() => setPurging(null)}
+          onDone={() => {
+            setPurging(null);
+            void staffQuery.refetch();
+          }}
+        />
+      ) : null}
       {canManageAccounts ? (
         <AccountDialogs
           mode={accountMode}

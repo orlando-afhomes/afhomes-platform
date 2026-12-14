@@ -1,5 +1,6 @@
 // @vitest-environment node
 // F4: property sales (IGP) entry, approval, document signing, catalog and register.
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { configureEmulatorEnv, emulatorsUp, sessionCookieFor } from "@/server/testing/emulator";
 import { manilaToday } from "@/shared/lib/dates";
@@ -22,6 +23,9 @@ describe.skipIf(!up)("property sales (IGP) on the emulators", () => {
   let projectId: string | null = null;
   let unitId: string | null = null;
   let saleId: string | null = null;
+  const vipContractIds: string[] = [];
+  const testMonths = new Set<string>();
+  const reservedProbeNumbers: string[] = [];
   let saleSeriesNumber: string | null = null;
   let jadNumber: string | null = null;
   let referrerJadNumber: string | null = null;
@@ -44,6 +48,16 @@ describe.skipIf(!up)("property sales (IGP) on the emulators", () => {
     if (numbers.length) await db.dbWrite(`mutation($n: [String!]!) { igpAccreditation_deleteMany(where: { number: { in: $n } }) }`, { n: numbers });
     if (unitId) await db.dbWrite(`mutation($id: UUID!) { igpUnit_delete(id: $id) }`, { id: unitId }).catch(() => undefined);
     if (projectId) await db.dbWrite(`mutation($id: UUID!) { igpProject_delete(id: $id) }`, { id: projectId }).catch(() => undefined);
+    for (const vipContractId of vipContractIds) {
+      await db.dbWrite(`mutation($id: UUID!) { payment_deleteMany(where: { contract: { id: { eq: $id } } }) }`, { id: vipContractId });
+      await db.dbWrite(`mutation($id: UUID!) { contract_delete(id: $id) }`, { id: vipContractId });
+    }
+    if (reservedProbeNumbers.length) {
+      await db.dbWrite(`mutation($numbers: [String!]!) { issuedNumberReservation_deleteMany(where: { number: { in: $numbers } }) }`, { numbers: reservedProbeNumbers });
+    }
+    for (const month of testMonths) {
+      await db.dbWrite(`mutation($month: String!) { closedMonth_deleteMany(where: { month: { eq: $month } }) monthLock_deleteMany(where: { month: { eq: $month } }) }`, { month });
+    }
     await buyers.remove();
   });
 
@@ -119,6 +133,82 @@ describe.skipIf(!up)("property sales (IGP) on the emulators", () => {
     const register = await igp.igpRegister(ost!);
     expect(register.sales.some((item) => item.id === saleId)).toBe(false);
   }, 60_000);
+
+  it("submits, rejects and verifies receipts with shared VIP numbers and first-open-month posting", async () => {
+    const payments = await import("@/server/services/payments");
+    const finance = (await auth.resolveActorFromSessionCookie(await sessionCookieFor(
+      (await import("@/app/api/v1/session/route")).POST, account("sample-finance").email, account("sample-finance").password,
+    )))!;
+    const { payments: [vip] } = await db.dbRead<{ payments: { documentNo: string; contract: { id: string } }[] }>(
+      "query { payments(where: { documentNo: { isNull: false }, contract: { status: { ne: \"cancelled\" } } }, limit: 1) { documentNo contract { id } } }",
+    );
+    const { prepareContract } = await import("@/server/services/contracts");
+    vipContractIds.push((await prepareContract(clerk, { customerId: (await buyers.create()).id, schemeId: "scheme-spot-cash", productCode: "B1", classification: "S", customerAccepted: true })).id);
+    const month = "2024-08";
+    const existingMonths = await payments.listClosedMonths(finance);
+    if (!existingMonths.some(({ month: id }) => id === month)) testMonths.add(month);
+    const { firstOpenDate } = await import("@/modules/finance/month-close");
+    const action = { type: "submitReceipt", saleId: saleId!, purpose: "installment", method: "Bank Transfer", amountCentavos: 12_345, paidDate: `${month}-15`, documentNo: `IGP-${suffix}` } as const;
+    const receipt = async (number: string) => (await igp.igpRegister(finance)).sales.find(({ id }) => id === saleId)!.receipts.find(({ documentNo }) => documentNo === number)!;
+    await expect(igp.actIgp(clerk, { ...action, documentNo: vip.documentNo.toLowerCase() })).rejects.toMatchObject({ code: "duplicate_number" });
+    await expect(igp.actIgp(clerk, { ...action, amountCentavos: 1.5 })).rejects.toMatchObject({ status: 422 });
+    await expect(igp.actIgp(clerk, { ...action, amountCentavos: 200_000_001 })).rejects.toMatchObject({ code: "exceeds_balance" });
+    await igp.actIgp(clerk, action);
+    const waiting = await receipt(action.documentNo);
+    expect(waiting.status).toBe("submitted");
+    await expect(payments.submitPayment(clerk, { contractId: vipContractIds[0], purpose: "installment", method: "Bank Transfer", amountCentavos: 1, paidDate: manilaToday(), documentNo: ` ${action.documentNo.toLowerCase()} ` })).rejects.toMatchObject({ code: "duplicate_number" });
+    const verify = { type: "verifyReceipt", saleId: saleId!, receiptId: waiting.id } as const;
+    await expect(igp.actIgp(clerk, verify)).rejects.toMatchObject({ status: 403 });
+    const concurrent = { ...action, documentNo: `${action.documentNo}-reject` };
+    const submissions = await Promise.allSettled([igp.actIgp(clerk, concurrent), igp.actIgp(clerk, concurrent)]);
+    expect(submissions.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
+    expect((submissions.find(({ status }) => status === "rejected") as PromiseRejectedResult).reason).toMatchObject({ status: 409 });
+    const rejected = await receipt(concurrent.documentNo);
+    await igp.actIgp(finance, { type: "rejectReceipt", saleId: saleId!, receiptId: rejected.id, reason: "Invalid receipt" });
+    expect(await receipt(`${action.documentNo}-reject`)).toMatchObject({ status: "rejected", decisionReason: "Invalid receipt" });
+    const before = await payments.closeMonth(admin, month);
+    await igp.actIgp(finance, verify);
+    const countedDate = firstOpenDate(await payments.listClosedMonths(finance), action.paidDate);
+    expect(countedDate.slice(0, 7)).not.toBe(month);
+    const sources = await igp.listIgpPayrollSources();
+    expect(sources.payments.filter(({ saleId: id }) => id === saleId)).toEqual([expect.objectContaining({ id: waiting.id, verifiedDate: manilaToday(), countedDate })]);
+    expect(sources.unverifiedSaleIds).not.toContain(saleId);
+    testMonths.add(countedDate.slice(0, 7));
+    const after = await payments.closeMonth(admin, countedDate.slice(0, 7));
+    expect(after.igpGrossCollectionsCentavos).toBe(action.amountCentavos);
+    expect(before.igpGrossCollectionsCentavos).toBe(0);
+  }, 60_000);
+
+  it("refuses a receipt number already claimed by the other store and keeps the claim on simultaneous submissions", async () => {
+    const payments = await import("@/server/services/payments");
+    const contracts = await import("@/server/services/contracts");
+    const contractId = (await contracts.prepareContract(clerk, { customerId: (await buyers.create()).id, schemeId: "scheme-spot-cash", productCode: "B1", classification: "S", customerAccepted: true })).id;
+    vipContractIds.push(contractId);
+    const submitVip = (documentNo: string) => payments.submitPayment(clerk, { contractId, purpose: "installment", method: "Bank Transfer", amountCentavos: 1_000, paidDate: manilaToday(), documentNo });
+    const submitIgp = (documentNo: string) => igp.actIgp(clerk, { type: "submitReceipt", saleId: saleId!, purpose: "installment", amountCentavos: 1_000, method: "Bank Transfer", paidDate: manilaToday(), documentNo });
+
+    // A claim row stands in for a submission already inside its transaction: the other store must not take the number.
+    // Its month is synthetic, so only the shared number index decides — a surrogate-sequence clash can never mask this.
+    const claimed = `CLAIM-${randomUUID()}`.toUpperCase();
+    reservedProbeNumbers.push(claimed);
+    await db.dbWrite(`mutation($d: IssuedNumberReservation_Data!) { issuedNumberReservation_insert(data: $d) }`, {
+      d: { numberType: "PAYMENT", number: claimed, month: `probe-${randomUUID()}`, sequence: 0 },
+    });
+    await expect(submitVip(claimed)).rejects.toMatchObject({ code: "duplicate_number" });
+    await expect(submitIgp(claimed)).rejects.toMatchObject({ code: "duplicate_number" });
+    // The claim must stay claimed: a retry that reuses the same paper number is still refused.
+    await expect(submitVip(claimed)).rejects.toMatchObject({ code: "duplicate_number" });
+    await expect(submitIgp(claimed)).rejects.toMatchObject({ code: "duplicate_number" });
+
+    // Six numbers, each submitted to both stores at the same moment: exactly one store wins each number.
+    for (let round = 0; round < 6; round += 1) {
+      const documentNo = `RACE-${randomUUID()}`.toUpperCase();
+      const outcomes = await Promise.allSettled([submitVip(documentNo), submitIgp(documentNo)]);
+      expect(outcomes.filter(({ status }) => status === "fulfilled"), documentNo).toHaveLength(1);
+      const loser = outcomes.find(({ status }) => status === "rejected") as PromiseRejectedResult;
+      expect(loser.reason, documentNo).toMatchObject({ code: "duplicate_number" });
+    }
+  }, 120_000);
 
   it("lets only one of two simultaneous cancellations of the same sale through", async () => {
     const attempts = await Promise.allSettled([

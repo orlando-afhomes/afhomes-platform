@@ -31,7 +31,7 @@ Phase 4 owner decision 3 (2026-12-08): Delete allows the module's safe removal a
 
 Two permanent-delete features stay **outside** the grid:
 
-- the Super Administrator's Testing-mode permanent delete (Phase 2, `data.purge`, never delegable);
+- the Super Administrator's permanent delete (Phase 2, `data.purge`, never delegable; the Testing-mode gate was removed 2026-12-13);
 - the owner ruling of 2026-12-04 that lets an Administrator or Super Administrator permanently delete a rejected customer application. The grid's Customers Delete box is the draft discard, not this permanent delete.
 
 ### 1.3 Special permissions and rule-required holders
@@ -226,7 +226,7 @@ This module is the Settings area: Products, Card Levels and Payment Plans. The o
 | Retire a product | Delete | **Safe action: retire.** Doc 05 §3.2: retire, never destroy. Today `deleteProduct` hard-deletes only when no contract, sale, customer plan or payment plan uses it. | `vip-products.manage`; current delete uses `product_delete` when unused. | — |
 | Add / edit / deactivate a card level | Create / Edit / Delete | Tier codes; Delete is safe only as deactivate. No specific business-rule section; configuration data, so deactivate under Phase 4 decision 3. Today `deleteTierLevel` hard-deletes a level with no products. | `vip-products.manage`. | — |
 | Add / edit a payment plan | Create / Edit | Scheme terms, price by tier, installments. | `vip-products.manage`. | — |
-| Settings → Data Cleanup | Special | Testing mode and permanent delete. Not a CRUD box. | `requireSuperAdmin`; the `data.purge` operation is shown in the UI but **not checked** by the service. | `data.purge` (Phase 2, Super Administrator only) |
+| Settings → Data Cleanup | Special | Delete notes only (the Testing-mode switch was removed 2026-12-13). Not a CRUD box. | `requireSuperAdmin`; the `data.purge` operation is shown in the UI but **not checked** by the service. | `data.purge` (Phase 2, Super Administrator only) |
 
 ### 2.15 Experiences (`experiences`, group: Customers and Sales)
 

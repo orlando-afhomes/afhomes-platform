@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
-import { PDFDocument, decodePDFRawStream } from "pdf-lib";
+import { describe, expect, it, vi } from "vitest";
+import { PDFDocument, PDFName, PDFPage, decodePDFRawStream } from "pdf-lib";
 import type { PrintContract, PrintCustomer, TemplateKey } from "@/modules/contracts/print-data";
 import type { Payment } from "@/modules/finance/types";
 import { renderVipDocument } from "./print-pdf";
@@ -11,6 +11,14 @@ const load = async (filename: string) => Uint8Array.from(await readFile(resolve(
 const sources = {
   template: (key: TemplateKey) => load(`public/print-templates/${key}.pdf`),
   fonts: () => Promise.all(["latin", "latin-ext"].map((subset) => load(`node_modules/@fontsource/noto-sans/files/noto-sans-${subset}-400-normal.woff`))),
+  boldFonts: () => Promise.all(["latin", "latin-ext"].map((subset) => load(`node_modules/@fontsource/noto-sans/files/noto-sans-${subset}-700-normal.woff`))),
+};
+const fontNames = async (bytes: Uint8Array) => {
+  const pdf = await PDFDocument.load(bytes);
+  return pdf.context.enumerateIndirectObjects()
+    .map(([, object]) => (object as { get?: (key: unknown) => unknown }).get?.(PDFName.of("BaseFont")))
+    .filter(Boolean)
+    .map(String);
 };
 const customer: PrintCustomer = {
   displayName: "Léa Peña",
@@ -73,10 +81,44 @@ describe("form templates", () => {
 });
 
 describe("fixed-layout VIP print samples", () => {
+  it("prints the RA number on the Reservation No. line", async () => {
+    const draw = vi.spyOn(PDFPage.prototype, "drawText");
+    try {
+      await renderVipDocument({ kind: "reservation", contract: purchase(tierContracts[2]), customer: { ...customer, customerNumber: "2026-0002" }, date, contacts: {}, payments: [] }, sources);
+      const positions = draw.mock.calls.map(([text, position]) => [text, position?.y]);
+      expect(positions.find(([text]) => text === "RA No. 0002")).toEqual(["RA No. 0002", 781]);
+      expect(positions.find(([text]) => text === "VIP Number: 26112300001G1T04S")).toEqual(["VIP Number: 26112300001G1T04S", 770]);
+    } finally {
+      draw.mockRestore();
+    }
+  });
+  it("prints the latest approved receipt reference, not the summary placeholder, when there are several receipts", async () => {
+    const earlier: Payment = { ...payment, id: "rcpt-1", paidDate: "2026-11-20", documentNo: "OR-EARLY-0001", referenceNo: "PAY-EARLY-0001", method: "Cash" };
+    const latest: Payment = { ...payment, id: "rcpt-2", paidDate: "2026-11-25", documentNo: "OR-LATEST-0002", referenceNo: "PAY-LATEST-0002", method: "Cheque" };
+    const result = await renderVipDocument({
+      kind: "reservation", contract: purchase(tierContracts[0]), customer, date, contacts: {}, payments: [earlier, latest],
+    }, sources);
+    // The reference is drawn as encoded glyphs, so the text itself cannot be matched. The placeholder must be gone and the PDF must render.
+    const pdf = await PDFDocument.load(result.bytes);
+    expect(pdf.getPageCount()).toBe(2);
+    const page = pdf.getPages()[0];
+    const refs = page.node.Contents()!;
+    const list = "asArray" in refs ? refs.asArray() : [refs];
+    const text = list.map((ref) => Buffer.from(decodePDFRawStream(pdf.context.lookup(ref) as never).decode()).toString("latin1")).join(" ");
+    expect(text).not.toContain("See Finance payment summary");
+  }, 60_000);
+
   it("fills two application pages with separate Gold cardholder fields", async () => {
     await checkPdf(await renderVipDocument({
       kind: "application", customer, tierCode: "G1", schemeLabel: "Four-Month Installment", priceCentavos: 39_000_000, contacts: {}, date,
     }, sources), 2, 936);
+  });
+
+  it("prints the cardholder names over the signature lines in bold", async () => {
+    const result = await renderVipDocument({
+      kind: "application", customer, tierCode: "G1", schemeLabel: "Spot Cash", priceCentavos: 31_200_000, contacts: {}, date,
+    }, sources);
+    expect((await fontNames(result.bytes)).some((name) => /NotoSans-Bold/.test(name))).toBe(true);
   });
 
   it("splits a long recommender or holder email onto two lines instead of refusing to print", async () => {

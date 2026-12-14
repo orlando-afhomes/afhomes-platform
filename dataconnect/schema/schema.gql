@@ -237,6 +237,39 @@ type ClosedMonth @table {
   snapshot: Any
 }
 
+# IST leader settings are current inputs for open payroll periods, not payroll totals.
+type PayrollProfile @table(key: ["member"]) {
+  member: Member!
+  position: String!
+  appointmentDate: Date
+  engagementEndDate: Date
+  suspensionPeriods: Any!
+  baOverride: Int64
+  paOverride: Int64
+  pbRateBpOverride: Int
+  version: Int!
+  updatedAt: Timestamp!
+}
+
+type PayrollPositionTerms @table(key: ["position"], singular: "payrollPositionTerm", plural: "payrollPositionTerms") {
+  position: String!
+  baTarget: Int64!
+  paTarget: Int64!
+  pbTarget: Int64!
+  ba: Int64!
+  pa: Int64!
+  pbRateBp: Int!
+  version: Int!
+  updatedAt: Timestamp!
+}
+
+# Leader Payroll is independent from DSC/DRI payout lists. The version protects all commands for a month.
+type LeaderPayroll @table(key: ["month"]) {
+  month: String!
+  version: Int! @default(value: 0)
+  state: Any!
+}
+
 # Receipt with no matching contract; waits in the Finance exceptions queue (doc 07 section 11).
 type UnmatchedReceipt @table {
   amountCentavos: Int64!

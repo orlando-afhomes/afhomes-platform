@@ -38,12 +38,13 @@ function invalidateBusiness(queryClient: QueryClient) {
   }
 }
 
-function useBusinessQuery<T>(namespace: string, load: (repositories: Repositories, signal?: AbortSignal) => Promise<T>) {
+function useBusinessQuery<T>(namespace: string, load: (repositories: Repositories, signal?: AbortSignal) => Promise<T>, enabled = true) {
   const repositories = useRepositories();
   const { identity } = useDevIdentity();
   return useQuery({
     queryKey: queryKeys.business.list(namespace, identity.id),
     queryFn: ({ signal }) => load(repositories, signal),
+    enabled,
   });
 }
 
@@ -400,8 +401,8 @@ export function useServiceCard() {
 }
 
 // Commissions
-export function useCommissions() {
-  return useBusinessQuery("commissions", (r, signal) => r.commissions.list({ signal }));
+export function useCommissions(enabled = true) {
+  return useBusinessQuery("commissions", (r, signal) => r.commissions.list({ signal }), enabled);
 }
 
 /** Payout proof for one commission's open detail panel; the lists never include the bytes. */

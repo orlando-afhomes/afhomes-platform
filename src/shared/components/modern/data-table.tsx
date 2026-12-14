@@ -72,6 +72,7 @@ export function DataTable<T>({
   onRowOpen,
   caption,
   rowActions,
+  rowHasActions,
   getRowLabel,
   isRowUnread,
   showAllRows = false,
@@ -96,6 +97,8 @@ export function DataTable<T>({
   caption?: string;
   /** Renders a trailing Actions column (usually a `RowActionsMenu`) for every row. */
   rowActions?: (row: T) => ReactNode;
+  /** Says whether a row has any action to show; a row without one shows no unread badge (owner decision, 2026-12-13). */
+  rowHasActions?: (row: T) => boolean;
   /** Names a row for assistive tech, e.g. "Open Maria Santos". */
   getRowLabel?: (row: T) => string;
   /** Adds an accessible unread indicator without changing the row's behavior. */
@@ -213,7 +216,9 @@ export function DataTable<T>({
               </TableRow>
             ) : (
               rows.map((row, index) => {
-                const unread = isRowUnread?.(row.original);
+                // A row with no view action and no row menu shows no unread badge or tint (owner decision, 2026-12-13).
+                const hasAction = Boolean(onRowOpen) || Boolean(rowActions && (rowHasActions ? rowHasActions(row.original) : true));
+                const unread = hasAction && Boolean(isRowUnread?.(row.original));
                 return (
                 <TableRow
                   key={row.id}
@@ -260,7 +265,7 @@ export function DataTable<T>({
                   ) : null}
                   {row.getVisibleCells().map((cell, cellIndex) => (
                     <TableCell key={cell.id} className={cn("tw:px-3 tw:py-2", columnClass(cell.column.columnDef.meta))}>
-                      {isRowUnread && cellIndex === 0 ? (
+                      {isRowUnread && hasAction && cellIndex === 0 ? (
                         <div className="tw:relative tw:pl-5">
                           {unread ? <span data-unread-dot aria-hidden="true" className="tw:absolute tw:top-1/2 tw:left-0 tw:size-2.5 tw:-translate-y-1/2 tw:rounded-full tw:bg-destructive" /> : null}
                           <CellContent cell={cell} />

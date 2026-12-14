@@ -20,6 +20,8 @@ import {
 import { conflict, invalid, newId, notFound, nowIso, today, transact, type AuditSpec } from "@/server/services/common";
 import { applyCommissionTriggerFx, commissionEffects, holdUnpaidCommissionsFx, issueVipNumberFx, loadSaleCommissionState, payoutListOf, releaseCommissionsFx, restoreDefaultedCommissionsFx, isVipNumberTaken, loadMonthVipNumbers, vipIssuance } from "@/server/services/commissions";
 import { ensureMembershipFx } from "@/server/services/membership";
+import { loadVerifiedIgpPayments } from "@/server/services/igp-receipts";
+import { loadReservedPaperNumbers, PAPER_CLAIM_DEFINITION, PAPER_CLAIM_FIELD, paperNumberClaim, paperNumberConflict, paperNumberSequenceConflict } from "@/server/services/paper-numbers";
 import { isFullySettled } from "@/modules/finance/rules";
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
@@ -40,14 +42,16 @@ async function assertActiveBank(method: string, bankId: string | null | undefine
 }
 
 /** The next Cash OR number that is free across payments, unmatched receipts and IGP receipts. */
-async function nextFreeCashDocumentNo(paidDate: string): Promise<string> {
+export async function nextFreeCashDocumentNo(paidDate: string): Promise<string> {
   const datePrefix = paidDate.replaceAll("-", "");
   const payments = [...(await loadNumbersWithPrefix(`PAY-${datePrefix}`)), ...(await loadNumbersWithPrefix(`OR-${datePrefix}`))];
   const unmatched = (await listAll<{ orNumber: string }>("unmatchedReceipts", "orNumber", { where: `{ status: { eq: "unmatched" } }` }))
     .map((row) => ({ documentNo: row.orNumber }));
   const igp = await listAll<{ details: { receipts?: Array<{ documentNo: string | null }> } | null }>("igpSales", "details");
   const igpNumbers = igp.flatMap((sale) => (sale.details?.receipts ?? []).map((receipt) => ({ documentNo: receipt.documentNo })));
-  return nextOfficialReceiptNo([...payments, ...unmatched, ...igpNumbers], paidDate);
+  // A number claimed by a receipt still being saved is skipped as well.
+  const reserved = await loadReservedPaperNumbers(`OR-${datePrefix}`);
+  return nextOfficialReceiptNo([...payments, ...unmatched, ...igpNumbers], paidDate, (candidate) => reserved.includes(candidate));
 }
 
 const detailsOf = (payment: Payment) => ({ history: payment.history, evidenceFileName: payment.evidenceFileName, ...(payment.bankId ? { bankId: payment.bankId } : {}) });
@@ -82,16 +86,23 @@ export async function submitPayment(actor: Actor, input: SubmitPaymentInput): Pr
     const documentNo = typed ?? (input.method === "Cash" ? await nextFreeCashDocumentNo(input.paidDate) : null);
     const history = [{ at: submittedAt, actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.PAYMENT_SUBMITTED, note: null }];
     const details = { history, evidenceFileName: input.evidenceFileName?.trim() || null, ...(input.bankId ? { bankId: input.bankId } : {}) };
+    // The claim commits with the payment, so the IGP store can never take the same number at the same moment.
+    const claim = documentNo ? paperNumberClaim(documentNo, input.paidDate, attempt) : null;
     try {
       await transact(actor, {
-        variableDefinitions: "$d: Payment_Data!",
-        fields: "payment: payment_insert(data: $d)",
-        variables: { d: { id, contractId: contract.id, customerId: contract.customerId, purpose: input.purpose, amountCentavos: centavosToInt64(input.amountCentavos), method: input.method, paidDate: input.paidDate, referenceNo, documentNo: documentNo ?? undefined, status: "submitted", submittedById: actor.userId, submittedAt, details } },
+        variableDefinitions: claim ? `$d: Payment_Data!, ${PAPER_CLAIM_DEFINITION}` : "$d: Payment_Data!",
+        fields: claim ? `payment: payment_insert(data: $d)\n${PAPER_CLAIM_FIELD}` : "payment: payment_insert(data: $d)",
+        variables: { d: { id, contractId: contract.id, customerId: contract.customerId, purpose: input.purpose, amountCentavos: centavosToInt64(input.amountCentavos), method: input.method, paidDate: input.paidDate, referenceNo, documentNo: documentNo ?? undefined, status: "submitted", submittedById: actor.userId, submittedAt, details }, ...(claim ? { claim: claim.data } : {}) },
         audit: [{ action: BUSINESS_AUDIT_ACTIONS.PAYMENT_SUBMITTED, entityType: "payment", entityId: id, details: { module: "finance", newValue: "submitted", relatedRecordIds: [contract.id] } }],
       });
       return (await loadPayment(id))!;
     } catch (error) {
       const index = uniqueViolation(error);
+      if (paperNumberConflict(error)) {
+        if (typed) throw conflict("duplicate_number", "This OR or reference number is already used by another payment. A duplicate is not accepted.");
+        continue;
+      }
+      if (paperNumberSequenceConflict(error)) continue;
       if (index === DOCUMENT_INDEX && typed) throw conflict("duplicate_number", "This OR or reference number is already used by another payment. A duplicate is not accepted.");
       if (index === REFERENCE_INDEX || index === DOCUMENT_INDEX) continue;
       throw error;
@@ -337,14 +348,25 @@ export async function resubmitPayment(actor: Actor, id: string, input: Partial<O
   const event = { at: nowIso(), actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.PAYMENT_RESUBMITTED, note: null, previousVersion };
   const stored = await dbRead<{ payment: { details: Record<string, unknown> | null } | null }>(`query($id: UUID!) { payment(id: $id) { details } }`, { id });
   const details = { ...(stored.payment?.details ?? {}), ...detailsOf(payment), history: [...payment.history, event], ...(input.bankId !== undefined ? { bankId } : {}), ...(input.evidenceFileName !== undefined ? { evidenceFileName: input.evidenceFileName?.trim() || null } : {}) };
-  await transact(actor, {
-    variableDefinitions: "$id: UUID!, $purpose: String!, $amount: Int64!, $method: String!, $paidDate: Date!, $documentNo: String, $details: Any!",
-    fields: "payment: payment_updateMany(where: { id: { eq: $id }, status: { eq: \"returned\" } }, data: { purpose: $purpose, amountCentavos: $amount, method: $method, paidDate: $paidDate, documentNo: $documentNo, status: \"submitted\", decisionReason: null, details: $details })\nquery @redact { p: payment(id: $id) @check(expr: \"response.payment == 1\", message: \"NOT_RETURNED\") { id } }",
-    variables: { id: payment.id, purpose, amount: centavosToInt64(amountCentavos), method, paidDate, documentNo: documentNo ?? undefined, details },
-    audit: [{ action: BUSINESS_AUDIT_ACTIONS.PAYMENT_RESUBMITTED, entityType: "payment", entityId: payment.id, details: { module: "finance", previousValue: "returned", newValue: "submitted", relatedRecordIds: [contract.id] } }],
-    markers: { NOT_RETURNED: conflict("not_returned", "This payment was already decided.") },
-  });
-  return (await loadPayment(payment.id))!;
+  const numberChanged = documentNo !== null && documentNo.toUpperCase() !== (payment.documentNo ?? "").trim().toUpperCase();
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    // A new or system-assigned number is claimed with the save; the original number stays claimed.
+    const claim = documentNo && numberChanged ? paperNumberClaim(documentNo, paidDate, attempt) : null;
+    try {
+      await transact(actor, {
+        variableDefinitions: [`$id: UUID!, $purpose: String!, $amount: Int64!, $method: String!, $paidDate: Date!, $documentNo: String, $details: Any!`, claim ? PAPER_CLAIM_DEFINITION : ""].filter(Boolean).join(", "),
+        fields: `payment: payment_updateMany(where: { id: { eq: $id }, status: { eq: "returned" } }, data: { purpose: $purpose, amountCentavos: $amount, method: $method, paidDate: $paidDate, documentNo: $documentNo, status: "submitted", decisionReason: null, details: $details })\n${claim ? PAPER_CLAIM_FIELD : ""}\nquery @redact { p: payment(id: $id) @check(expr: "response.payment == 1", message: "NOT_RETURNED") { id } }`,
+        variables: { id: payment.id, purpose, amount: centavosToInt64(amountCentavos), method, paidDate, documentNo: documentNo ?? undefined, details, ...(claim ? { claim: claim.data } : {}) },
+        audit: [{ action: BUSINESS_AUDIT_ACTIONS.PAYMENT_RESUBMITTED, entityType: "payment", entityId: payment.id, details: { module: "finance", previousValue: "returned", newValue: "submitted", relatedRecordIds: [contract.id] } }],
+        markers: { NOT_RETURNED: conflict("not_returned", "This payment was already decided.") },
+      });
+      return (await loadPayment(payment.id))!;
+    } catch (error) {
+      if (paperNumberConflict(error)) throw conflict("duplicate_number", "This OR or reference number is already used by another payment. A duplicate is not accepted.");
+      if (!paperNumberSequenceConflict(error)) throw error;
+    }
+  }
+  throw conflict("number_busy", "Could not assign a receipt number. Try again.");
 }
 
 /** Reversal or refund of a verified receipt; the original receipt is never deleted (doc 07 section 14). */
@@ -496,15 +518,16 @@ export async function closeMonth(actor: Actor, month: string): Promise<ClosedMon
     if (existing.closedMonths[0]?.snapshot) return existing.closedMonths[0].snapshot;
     const lock = await dbRead<{ monthLock: { version: number } | null }>(`query($m: String!) { monthLock(key: { month: $m }) { version } }`, { m: month });
     const lockVersion = lock.monthLock?.version ?? 0;
-    const [payments, adjustmentRows, commissions, allowanceReviews, lists] = await Promise.all([
+    const [payments, igpPayments, adjustmentRows, commissions, allowanceReviews, lists] = await Promise.all([
       loadVerifiedPayments(),
+      loadVerifiedIgpPayments(),
       listAll<{ id: string; date: string; amountCentavos: string; kind: string; reason: string; actor: { id: string } | null }>("saleAdjustments", "id date amountCentavos kind reason actor { id }"),
       loadCommissions(),
       loadAllowanceReviews(),
       loadCommissionPayoutLists(),
     ]);
     const adjustments = adjustmentRows.map((row) => ({ id: row.id, date: row.date, amountCentavos: int64ToCentavos(row.amountCentavos), kind: row.kind as "confirmation" | "reversal" | "reconfirmation" | "amendment", reason: row.reason, actorId: row.actor?.id ?? "" }));
-    const snapshot = closedMonthSnapshot({ sales: [{ adjustments }], payments, commissions, allowanceReviews }, month, nowIso(), actor.userId);
+    const snapshot = closedMonthSnapshot({ sales: [{ adjustments }], payments, igpPayments, commissions, allowanceReviews }, month, nowIso(), actor.userId);
     // F6: closing the month makes the system prepare that month's payout list (2026-11-16 amendment), prepared by the system.
     const payoutList = payoutListOf(month, commissions, lists, null);
     try {
@@ -563,15 +586,15 @@ async function userNames(): Promise<Map<string, string>> {
 }
 
 /** A paper OR/reference must be unused across payments, unmatched receipts and IGP receipts (doc 07 §9.2). */
-export async function paperNumberTaken(number: string, self?: { paymentId?: string; unmatchedId?: string }): Promise<boolean> {
+export async function paperNumberTaken(number: string, self?: { paymentId?: string; unmatchedId?: string; igpReceiptId?: string }): Promise<boolean> {
   const wanted = number.trim().toLowerCase();
   if (!wanted) return false;
   const holders = await listAll<{ id: string; referenceNo: string | null; documentNo: string | null }>("payments", "id referenceNo documentNo");
   if (holders.some((row) => row.id !== self?.paymentId && ((row.referenceNo ?? "").trim().toLowerCase() === wanted || (row.documentNo ?? "").trim().toLowerCase() === wanted))) return true;
   const open = await listAll<{ id: string; orNumber: string }>("unmatchedReceipts", "id orNumber", { where: `{ status: { eq: "unmatched" } }` });
   if (open.some((row) => row.id !== self?.unmatchedId && row.orNumber.trim().toLowerCase() === wanted)) return true;
-  const igp = await listAll<{ details: { receipts?: Array<{ documentNo: string | null }> } | null }>("igpSales", "details");
-  if (igp.some((sale) => (sale.details?.receipts ?? []).some((receipt) => (receipt.documentNo ?? "").trim().toLowerCase() === wanted))) return true;
+  const igp = await listAll<{ details: { receipts?: Array<{ id?: string; documentNo: string | null }> } | null }>("igpSales", "details");
+  if (igp.some((sale) => (sale.details?.receipts ?? []).some((receipt) => (!self?.igpReceiptId || receipt.id !== self.igpReceiptId) && (receipt.documentNo ?? "").trim().toLowerCase() === wanted))) return true;
   // F7: resort bill OR numbers share the same system-wide uniqueness (doc 09 §11).
   const spends = await listAll<{ verificationRef: string | null }>("resortSpends", "verificationRef");
   return spends.some((row) => (row.verificationRef ?? "").trim().toLowerCase() === wanted);
@@ -636,13 +659,16 @@ export async function matchUnmatchedReceipt(actor: Actor, id: string, input: { c
         { at: record.submittedAt, actorId: record.submittedBy, event: BUSINESS_AUDIT_ACTIONS.UNMATCHED_RECEIPT_SUBMITTED, note: record.reason },
         { at: submittedAt, actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.UNMATCHED_RECEIPT_MATCHED, note: input.note?.trim() || `Matched to ${contract.id}.` },
       ];
+      // The OR claim commits with the matched payment; a rejected intake never claimed it, so re-entry stays possible.
+      const claim = paperNumberClaim(record.orNumber, record.paidDate, attempt);
       await transact(actor, {
-        variableDefinitions: "$p: Payment_Data!, $id: UUID!, $payment: UUID!, $decider: UUID!, $decidedAt: Timestamp!, $note: String, $details: Any!",
-        fields: "payment: payment_insert(data: $p)\nreceipt: unmatchedReceipt_updateMany(where: { id: { eq: $id }, status: { eq: \"unmatched\" } }, data: { status: \"matched\", matchedPaymentId: $payment, decidedById: $decider, decidedAt: $decidedAt, decisionReason: $note, details: $details })\nquery @redact { r: unmatchedReceipt(id: $id) @check(expr: \"response.receipt == 1\", message: \"ALREADY_RESOLVED\") { id } }",
+        variableDefinitions: `$p: Payment_Data!, $id: UUID!, $payment: UUID!, $decider: UUID!, $decidedAt: Timestamp!, $note: String, $details: Any!, ${PAPER_CLAIM_DEFINITION}`,
+        fields: `payment: payment_insert(data: $p)\nreceipt: unmatchedReceipt_updateMany(where: { id: { eq: $id }, status: { eq: "unmatched" } }, data: { status: "matched", matchedPaymentId: $payment, decidedById: $decider, decidedAt: $decidedAt, decisionReason: $note, details: $details })\n${PAPER_CLAIM_FIELD}\nquery @redact { r: unmatchedReceipt(id: $id) @check(expr: "response.receipt == 1", message: "ALREADY_RESOLVED") { id } }`,
         variables: {
           p: { id: paymentId, contractId: contract.id, customerId: contract.customerId, purpose: input.purpose, amountCentavos: centavosToInt64(record.amountCentavos), method: record.method, paidDate: record.paidDate, referenceNo, documentNo: record.orNumber, status: "submitted", submittedById: record.submittedBy, submittedAt: record.submittedAt, details: { history, evidenceFileName: record.evidenceFileName } },
           id: record.id, payment: paymentId, decider: actor.userId, decidedAt: submittedAt, note: input.note?.trim() || undefined,
           details: { history: [...record.history, { at: submittedAt, actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.UNMATCHED_RECEIPT_MATCHED, note: input.note?.trim() || null }] },
+          claim: claim.data,
         },
         audit: [{ action: BUSINESS_AUDIT_ACTIONS.UNMATCHED_RECEIPT_MATCHED, entityType: "unmatched-receipt", entityId: record.id, details: { module: "finance", previousValue: "unmatched", newValue: paymentId, reason: input.note?.trim() || undefined, relatedRecordIds: [contract.id], displayReference: record.orNumber } }],
         markers: { ALREADY_RESOLVED: conflict("already_resolved", "This receipt was already resolved and cannot be matched again.") },
@@ -650,6 +676,8 @@ export async function matchUnmatchedReceipt(actor: Actor, id: string, input: { c
       return (await loadPayment(paymentId))!;
     } catch (error) {
       const index = uniqueViolation(error);
+      if (paperNumberConflict(error)) throw conflict("duplicate_number", "This OR or reference number is already used by another payment. A duplicate is not accepted.");
+      if (paperNumberSequenceConflict(error) && attempt < 4) continue;
       if (index === REFERENCE_INDEX && attempt < 4) continue;
       // A second simultaneous match carries the same OR number: the database refuses it, so report a clean conflict.
       if (index === DOCUMENT_INDEX) throw conflict("duplicate_number", "This OR or reference number is already used by another payment. A duplicate is not accepted.");

@@ -165,6 +165,20 @@ export function awaitingConfirmation(item: CommissionView): boolean {
   return Boolean(item.payout && !item.payout.confirmedAt) && (item.status === "approved" || item.status === "on_hold");
 }
 
+export function canAdjustCommission(item: CommissionView) {
+  return item.status === "approved" && !item.payout && !item.releaseDate;
+}
+
+export function canCancelCommission(item: CommissionView) {
+  return (item.status === "approved" || item.status === "on_hold") && !(item.payout && !item.payout.confirmedAt);
+}
+
+export function hasCommissionActions(item: CommissionView, canApprove: boolean, canPayout: boolean, canPayEarly: boolean) {
+  return (canPayEarly && item.status === "released" && !item.payout)
+    || (canPayout && (readyToPay(item) || awaitingConfirmation(item)))
+    || (canApprove && (canAdjustCommission(item) || canCancelCommission(item) || item.status === "on_hold"));
+}
+
 /** "3 recorded" or "2 recorded, 1 not recorded: <reason>". */
 export function bulkSummary(result: BulkCommissionResult, verb: string): string {
   const done = `${result.done} ${verb}`;

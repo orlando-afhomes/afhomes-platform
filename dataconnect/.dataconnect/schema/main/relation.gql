@@ -4430,6 +4430,81 @@ extend type IssuedNumberReservation {
   """
   _id: ID! @fdc_generated(from: "IssuedNumberReservation.id", purpose: ENTITY_ID)
 }
+extend type LeaderPayroll {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "LeaderPayroll", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `LeaderPayroll` table.
+  """
+  _count: Int! @fdc_generated(from: "LeaderPayroll.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `LeaderPayroll` table where the `month` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  month_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "LeaderPayroll.month", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `LeaderPayroll` table where the `state` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  state_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "LeaderPayroll.state", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `LeaderPayroll` table where the `version` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  version_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "LeaderPayroll.version", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `version` field in the `LeaderPayroll` table.
+  """
+  version_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "LeaderPayroll.version", purpose: QUERY_SUM)
+  """
+  ✨ Average the `version` field in the `LeaderPayroll` table.
+  """
+  version_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "LeaderPayroll.version", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `state` field in the `LeaderPayroll` table.
+  """
+  state_min: Any @fdc_generated(from: "LeaderPayroll.state", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `version` field in the `LeaderPayroll` table.
+  """
+  version_min: Int @fdc_generated(from: "LeaderPayroll.version", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `state` field in the `LeaderPayroll` table.
+  """
+  state_max: Any @fdc_generated(from: "LeaderPayroll.state", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `version` field in the `LeaderPayroll` table.
+  """
+  version_max: Int @fdc_generated(from: "LeaderPayroll.version", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "LeaderPayroll.month", purpose: ENTITY_ID)
+}
 extend type Member {
   """
   ✨ List `Accreditation` objects in a one-to-many relationship (where `Accreditation`.`member` is this object).
@@ -5077,6 +5152,10 @@ extend type Member {
     """
     having: UserAccount_Having
   ): [UserAccount!]! @fdc_generated(from: "UserAccount.member", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
+  """
+  ✨ List `PayrollProfile` objects in a one-to-one relationship (where `PayrollProfile`.`member` is this object).
+  """
+  payrollProfile_on_member: PayrollProfile @fdc_generated(from: "PayrollProfile.member", purpose: QUERY_SINGLE_ONE_TO_ONE)
   """
   Implicit metadata field that cannot be written. It provides extra information about query results.
   """
@@ -6850,6 +6929,531 @@ extend type PaymentScheme {
   A generated field that is used for caching results in SDKs.
   """
   _id: ID! @fdc_generated(from: "PaymentScheme.id", purpose: ENTITY_ID)
+}
+extend type PayrollPositionTerms {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "PayrollPositionTerms", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `PayrollPositionTerms` table.
+  """
+  _count: Int! @fdc_generated(from: "PayrollPositionTerms.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PayrollPositionTerms` table where the `baTarget` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  baTarget_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PayrollPositionTerms.baTarget", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PayrollPositionTerms` table where the `ba` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  ba_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PayrollPositionTerms.ba", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PayrollPositionTerms` table where the `paTarget` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  paTarget_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PayrollPositionTerms.paTarget", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PayrollPositionTerms` table where the `pa` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  pa_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PayrollPositionTerms.pa", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PayrollPositionTerms` table where the `pbRateBp` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  pbRateBp_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PayrollPositionTerms.pbRateBp", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PayrollPositionTerms` table where the `pbTarget` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  pbTarget_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PayrollPositionTerms.pbTarget", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PayrollPositionTerms` table where the `position` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  position_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PayrollPositionTerms.position", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PayrollPositionTerms` table where the `updatedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  updatedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PayrollPositionTerms.updatedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PayrollPositionTerms` table where the `version` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  version_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PayrollPositionTerms.version", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `baTarget` field in the `PayrollPositionTerms` table.
+  """
+  baTarget_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int64 @fdc_generated(from: "PayrollPositionTerms.baTarget", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `ba` field in the `PayrollPositionTerms` table.
+  """
+  ba_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int64 @fdc_generated(from: "PayrollPositionTerms.ba", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `paTarget` field in the `PayrollPositionTerms` table.
+  """
+  paTarget_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int64 @fdc_generated(from: "PayrollPositionTerms.paTarget", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `pa` field in the `PayrollPositionTerms` table.
+  """
+  pa_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int64 @fdc_generated(from: "PayrollPositionTerms.pa", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `pbRateBp` field in the `PayrollPositionTerms` table.
+  """
+  pbRateBp_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "PayrollPositionTerms.pbRateBp", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `pbTarget` field in the `PayrollPositionTerms` table.
+  """
+  pbTarget_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int64 @fdc_generated(from: "PayrollPositionTerms.pbTarget", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `version` field in the `PayrollPositionTerms` table.
+  """
+  version_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "PayrollPositionTerms.version", purpose: QUERY_SUM)
+  """
+  ✨ Average the `baTarget` field in the `PayrollPositionTerms` table.
+  """
+  baTarget_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "PayrollPositionTerms.baTarget", purpose: QUERY_AVG)
+  """
+  ✨ Average the `ba` field in the `PayrollPositionTerms` table.
+  """
+  ba_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "PayrollPositionTerms.ba", purpose: QUERY_AVG)
+  """
+  ✨ Average the `paTarget` field in the `PayrollPositionTerms` table.
+  """
+  paTarget_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "PayrollPositionTerms.paTarget", purpose: QUERY_AVG)
+  """
+  ✨ Average the `pa` field in the `PayrollPositionTerms` table.
+  """
+  pa_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "PayrollPositionTerms.pa", purpose: QUERY_AVG)
+  """
+  ✨ Average the `pbRateBp` field in the `PayrollPositionTerms` table.
+  """
+  pbRateBp_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "PayrollPositionTerms.pbRateBp", purpose: QUERY_AVG)
+  """
+  ✨ Average the `pbTarget` field in the `PayrollPositionTerms` table.
+  """
+  pbTarget_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "PayrollPositionTerms.pbTarget", purpose: QUERY_AVG)
+  """
+  ✨ Average the `version` field in the `PayrollPositionTerms` table.
+  """
+  version_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "PayrollPositionTerms.version", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `baTarget` field in the `PayrollPositionTerms` table.
+  """
+  baTarget_min: Int64 @fdc_generated(from: "PayrollPositionTerms.baTarget", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `ba` field in the `PayrollPositionTerms` table.
+  """
+  ba_min: Int64 @fdc_generated(from: "PayrollPositionTerms.ba", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `paTarget` field in the `PayrollPositionTerms` table.
+  """
+  paTarget_min: Int64 @fdc_generated(from: "PayrollPositionTerms.paTarget", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `pa` field in the `PayrollPositionTerms` table.
+  """
+  pa_min: Int64 @fdc_generated(from: "PayrollPositionTerms.pa", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `pbRateBp` field in the `PayrollPositionTerms` table.
+  """
+  pbRateBp_min: Int @fdc_generated(from: "PayrollPositionTerms.pbRateBp", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `pbTarget` field in the `PayrollPositionTerms` table.
+  """
+  pbTarget_min: Int64 @fdc_generated(from: "PayrollPositionTerms.pbTarget", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `updatedAt` field in the `PayrollPositionTerms` table.
+  """
+  updatedAt_min: Timestamp @fdc_generated(from: "PayrollPositionTerms.updatedAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `version` field in the `PayrollPositionTerms` table.
+  """
+  version_min: Int @fdc_generated(from: "PayrollPositionTerms.version", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `baTarget` field in the `PayrollPositionTerms` table.
+  """
+  baTarget_max: Int64 @fdc_generated(from: "PayrollPositionTerms.baTarget", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `ba` field in the `PayrollPositionTerms` table.
+  """
+  ba_max: Int64 @fdc_generated(from: "PayrollPositionTerms.ba", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `paTarget` field in the `PayrollPositionTerms` table.
+  """
+  paTarget_max: Int64 @fdc_generated(from: "PayrollPositionTerms.paTarget", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `pa` field in the `PayrollPositionTerms` table.
+  """
+  pa_max: Int64 @fdc_generated(from: "PayrollPositionTerms.pa", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `pbRateBp` field in the `PayrollPositionTerms` table.
+  """
+  pbRateBp_max: Int @fdc_generated(from: "PayrollPositionTerms.pbRateBp", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `pbTarget` field in the `PayrollPositionTerms` table.
+  """
+  pbTarget_max: Int64 @fdc_generated(from: "PayrollPositionTerms.pbTarget", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `updatedAt` field in the `PayrollPositionTerms` table.
+  """
+  updatedAt_max: Timestamp @fdc_generated(from: "PayrollPositionTerms.updatedAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `version` field in the `PayrollPositionTerms` table.
+  """
+  version_max: Int @fdc_generated(from: "PayrollPositionTerms.version", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "PayrollPositionTerms.position", purpose: ENTITY_ID)
+}
+extend type PayrollProfile {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "PayrollProfile", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `PayrollProfile` table.
+  """
+  _count: Int! @fdc_generated(from: "PayrollProfile.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PayrollProfile` table where the `appointmentDate` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  appointmentDate_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PayrollProfile.appointmentDate", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PayrollProfile` table where the `baOverride` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  baOverride_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PayrollProfile.baOverride", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PayrollProfile` table where the `engagementEndDate` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  engagementEndDate_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PayrollProfile.engagementEndDate", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PayrollProfile` table where the `memberId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  memberId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PayrollProfile.memberId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PayrollProfile` table where the `paOverride` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  paOverride_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PayrollProfile.paOverride", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PayrollProfile` table where the `pbRateBpOverride` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  pbRateBpOverride_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PayrollProfile.pbRateBpOverride", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PayrollProfile` table where the `position` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  position_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PayrollProfile.position", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PayrollProfile` table where the `suspensionPeriods` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  suspensionPeriods_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PayrollProfile.suspensionPeriods", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PayrollProfile` table where the `updatedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  updatedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PayrollProfile.updatedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PayrollProfile` table where the `version` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  version_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PayrollProfile.version", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `baOverride` field in the `PayrollProfile` table.
+  """
+  baOverride_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int64 @fdc_generated(from: "PayrollProfile.baOverride", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `paOverride` field in the `PayrollProfile` table.
+  """
+  paOverride_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int64 @fdc_generated(from: "PayrollProfile.paOverride", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `pbRateBpOverride` field in the `PayrollProfile` table.
+  """
+  pbRateBpOverride_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "PayrollProfile.pbRateBpOverride", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `version` field in the `PayrollProfile` table.
+  """
+  version_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "PayrollProfile.version", purpose: QUERY_SUM)
+  """
+  ✨ Average the `baOverride` field in the `PayrollProfile` table.
+  """
+  baOverride_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "PayrollProfile.baOverride", purpose: QUERY_AVG)
+  """
+  ✨ Average the `paOverride` field in the `PayrollProfile` table.
+  """
+  paOverride_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "PayrollProfile.paOverride", purpose: QUERY_AVG)
+  """
+  ✨ Average the `pbRateBpOverride` field in the `PayrollProfile` table.
+  """
+  pbRateBpOverride_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "PayrollProfile.pbRateBpOverride", purpose: QUERY_AVG)
+  """
+  ✨ Average the `version` field in the `PayrollProfile` table.
+  """
+  version_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "PayrollProfile.version", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `appointmentDate` field in the `PayrollProfile` table.
+  """
+  appointmentDate_min: Date @fdc_generated(from: "PayrollProfile.appointmentDate", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `baOverride` field in the `PayrollProfile` table.
+  """
+  baOverride_min: Int64 @fdc_generated(from: "PayrollProfile.baOverride", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `engagementEndDate` field in the `PayrollProfile` table.
+  """
+  engagementEndDate_min: Date @fdc_generated(from: "PayrollProfile.engagementEndDate", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `paOverride` field in the `PayrollProfile` table.
+  """
+  paOverride_min: Int64 @fdc_generated(from: "PayrollProfile.paOverride", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `pbRateBpOverride` field in the `PayrollProfile` table.
+  """
+  pbRateBpOverride_min: Int @fdc_generated(from: "PayrollProfile.pbRateBpOverride", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `suspensionPeriods` field in the `PayrollProfile` table.
+  """
+  suspensionPeriods_min: Any @fdc_generated(from: "PayrollProfile.suspensionPeriods", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `updatedAt` field in the `PayrollProfile` table.
+  """
+  updatedAt_min: Timestamp @fdc_generated(from: "PayrollProfile.updatedAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `version` field in the `PayrollProfile` table.
+  """
+  version_min: Int @fdc_generated(from: "PayrollProfile.version", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `appointmentDate` field in the `PayrollProfile` table.
+  """
+  appointmentDate_max: Date @fdc_generated(from: "PayrollProfile.appointmentDate", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `baOverride` field in the `PayrollProfile` table.
+  """
+  baOverride_max: Int64 @fdc_generated(from: "PayrollProfile.baOverride", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `engagementEndDate` field in the `PayrollProfile` table.
+  """
+  engagementEndDate_max: Date @fdc_generated(from: "PayrollProfile.engagementEndDate", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `paOverride` field in the `PayrollProfile` table.
+  """
+  paOverride_max: Int64 @fdc_generated(from: "PayrollProfile.paOverride", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `pbRateBpOverride` field in the `PayrollProfile` table.
+  """
+  pbRateBpOverride_max: Int @fdc_generated(from: "PayrollProfile.pbRateBpOverride", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `suspensionPeriods` field in the `PayrollProfile` table.
+  """
+  suspensionPeriods_max: Any @fdc_generated(from: "PayrollProfile.suspensionPeriods", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `updatedAt` field in the `PayrollProfile` table.
+  """
+  updatedAt_max: Timestamp @fdc_generated(from: "PayrollProfile.updatedAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `version` field in the `PayrollProfile` table.
+  """
+  version_max: Int @fdc_generated(from: "PayrollProfile.version", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "PayrollProfile.memberId", purpose: ENTITY_ID)
 }
 extend type PrintTemplate {
   """

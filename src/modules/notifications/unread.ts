@@ -1,20 +1,12 @@
 import type { AuditEventView } from "@/modules/audit/types";
 
-/** One event is unread only when it is someone else's action and this user has not read it. */
-export function isUnreadEvent(
-  event: Pick<AuditEventView, "id" | "actorId">,
-  viewerId: string,
-  readIds: ReadonlySet<string>,
-): boolean {
-  return event.actorId !== viewerId && !readIds.has(event.id);
+/** An event is unread until this user has read it. The person who did the action also sees it (owner decision, 2026-12-13). */
+export function isUnreadEvent(event: Pick<AuditEventView, "id">, readIds: ReadonlySet<string>): boolean {
+  return !readIds.has(event.id);
 }
 
-export function unreadEvents<T extends Pick<AuditEventView, "id" | "actorId">>(
-  events: readonly T[],
-  viewerId: string,
-  readIds: ReadonlySet<string>,
-): T[] {
-  return events.filter((event) => isUnreadEvent(event, viewerId, readIds));
+export function unreadEvents<T extends Pick<AuditEventView, "id">>(events: readonly T[], readIds: ReadonlySet<string>): T[] {
+  return events.filter((event) => isUnreadEvent(event, readIds));
 }
 
 export const recordKey = (type: string, id: string) => `${type}\u0000${id}`;

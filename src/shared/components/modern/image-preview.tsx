@@ -96,7 +96,7 @@ export function ImagePreview({
           if (!next) setZoomed(false);
         }}
       >
-        <DialogContent dimParentDialog className="tw:max-w-[min(64rem,calc(100%-2rem))] tw:gap-2 tw:p-2">
+        <DialogContent dimParentDialog className="tw:max-w-[min(64rem,calc(100%-2rem))] tw:sm:max-w-[min(64rem,calc(100%-2rem))] tw:gap-2 tw:p-2">
           <DialogTitle className="tw:px-2 tw:pt-1 tw:text-sm">{label}</DialogTitle>
           <div className="tw:flex tw:max-h-[78vh] tw:items-center tw:justify-center tw:overflow-auto tw:rounded-md tw:bg-muted/60">
             {/* eslint-disable-next-line @next/next/no-img-element -- private API route or in-memory data URL, never a public asset */}
@@ -108,7 +108,7 @@ export function ImagePreview({
               className={
                 zoomed
                   ? "tw:max-w-none tw:cursor-zoom-out"
-                  : "tw:max-h-[76vh] tw:max-w-full tw:cursor-zoom-in tw:object-contain"
+                  : "tw:max-h-[76vh] tw:w-full tw:cursor-zoom-in tw:object-contain"
               }
             />
           </div>

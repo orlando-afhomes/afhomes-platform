@@ -375,7 +375,7 @@ Company terminology: consistent AFhomes terminology; do not revive removed UI la
 
 ### Unread row inventory
 
-Only eligible actions already visible in Activity count (business rules 12). Match the exact audit type and ID below, never a label or related ID. Use a pale green row tint and a red circular badge before the first data value, with space reserved on read rows and an accessible Unread description. Sidebar dots sit on the top-right corner of the navigation icon, not beside the label or chevron. Filtered and off-page rows stay unread. Record opens clear known events after the authorized view is available, not when navigation starts.
+Only eligible actions already visible in Activity count (business rules 12), including the viewer's own actions (owner decision, 2026-12-13). Match the exact audit type and ID below, never a label or related ID. Use a pale green row tint and a red circular badge before the first data value, with space reserved on read rows and an accessible Unread description. Sidebar dots sit on the top-right corner of the navigation icon, not beside the label or chevron. Filtered and off-page rows stay unread. Record opens clear known events after the authorized view is available, not when navigation starts.
 
 | Surface | Audit type and stable ID | Actions and successful opener |
 |---|---|---|
@@ -396,7 +396,7 @@ Only eligible actions already visible in Activity count (business rules 12). Mat
 | Individual Customer Growth, Sales Performance, Collections, Commission and Membership report rows | `customer`, `sale`, `payment`, `commission`, `membership` / respective record ID | Same eligible events as the corresponding register; populated per-record report sheet. |
 | Activity | Audit event ID only | Opening the event sheet reads that event, not the whole record. |
 
-No indicator on totals, comparison or preview rows, unavailable tier-code examples, schedule/ledger lines, deleted records, relationship history, or retired modules. Paybacks, seller rates, allowance reviews and child Stay Points rows do not inherit parent markers. No stand-alone Accreditation or embedded IGP receipt row has a verified matching opener; do not substitute a member or standard payment ID. The bell and Activity retain eligible non-row events.
+No indicator on totals, comparison or preview rows, unavailable tier-code examples, schedule/ledger lines, deleted records, relationship history, or retired modules. Paybacks, seller rates, allowance reviews and child Stay Points rows do not inherit parent markers. No stand-alone Accreditation or embedded IGP receipt row has a verified matching opener; do not substitute a member or standard payment ID. Audit-only events such as exports remain in Activity, but do not count toward the bell or sidebar/tab dots. An unread event must have a stable record ID and an accessible row view or action.
 
 ---
 

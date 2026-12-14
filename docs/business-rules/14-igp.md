@@ -186,7 +186,11 @@ Align with doc 01 and the overriding authority rule (owner, 2026-11-12):
 
 ## 12. Audit
 
-Audit: sale entry and approval; Series Number issuance; cancel and reissue with the "Replaces" link; corrections with reason; receipt approval, reversal and returned cheque; threshold stamps; status changes (Cancelled, Rescinded, Downgraded, Defaulted, reinstated); commission release, payout and clawback; checklist updates; JA&D accreditation changes. Each record keeps actor, timestamp, previous and resulting values, reason and reference. Nothing is deleted.
+Audit: sale entry and approval; Series Number issuance; cancel and reissue with the "Replaces" link; corrections with reason; receipt approval, reversal and returned cheque; threshold stamps; status changes (Cancelled, Rescinded, Downgraded, Defaulted, reinstated); commission release, payout and clawback; checklist updates; JA&D accreditation changes. Each record keeps actor, timestamp, previous and resulting values, reason and reference. An IGP sale is never deleted.
+
+> **Owner decision (2026-12-13): IGP unit or lot delete.** The row Delete on a project's unit or lot is permanent, with a preview, type-to-confirm, a reason and a delete note. An unused unit or lot can be deleted. A unit or lot that any IGP sale uses cannot be deleted, and it should be deactivated instead, because the sale keeps its own snapshot of the unit details (section 5.2 and item 32). This rule does not change the no-delete rule for IGP sales, Series Numbers or receipts.
+
+> **Owner decision (2026-12-14): IGP project delete.** A Super Administrator can permanently delete an unused IGP project and its units together. The preview shows the linked units, and the delete requires the exact project name and a reason. The platform keeps a delete note. If any IGP sale references the project or any of its units, the delete is blocked; deactivate the project instead.
 
 ---
 

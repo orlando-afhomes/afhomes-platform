@@ -27,7 +27,7 @@ Related list: `AGENTS.md` section 5 "Unresolved decisions" covers the same groun
   - The stale Move B1/B2 and Move written-approval text was corrected.
 - **R2, numbering and identity (2026-11-12): Decided (closes G05).** Recorded in doc 06 (sections 1 to 9 and 16 to 20 rewritten, amendment items 4 to 8), with matching edits in docs 04, 05, 07 and 09.
   - NUM v6.2 is adopted: one VIP Number for the Reservation Agreement, the Grant and the card. It is issued when the signed Reservation Agreement is recorded and uses a monthly sequence.
-  - Validity starts on the Card Claim Date under the signed Grant.
+  - Validity starts on the Card Claim Date under the signed Grant. **Amended 2026-12-13 by the owner:** validity now starts on the Membership Activation Date so Valid Until is set at activation; the Card Claim Date still anchors the Stay Points schedule (doc 06 §4.3). This departs from the signed Grant wording; Legal should confirm.
   - The NUM upgrade rule is adopted and will be built later.
   - Numbers are never reused.
   - Left for R10: the Stay Points cycle anchor in doc 09 (activation date versus the Grant's Points Activation Date).
@@ -67,7 +67,7 @@ Related list: `AGENTS.md` section 5 "Unresolved decisions" covers the same groun
   - VIP commission is paid 100% at the month-end of the month 40% is collected. The 7-day wait is removed; no company paper contained it.
   - Commission survives the person leaving (OCT R27).
 - **R9, allowances and recovery (2026-11-12): Decided (G09, U07, U12).** Recorded in doc 08.
-  - The system computes BA, PA and PB, with a parallel run beside Excel before go-live.
+  - The system computes BA, PA and PB. The Excel parallel run is replaced for Leader Payroll only by automated rule tests and the project owner's sign-off before the first real payout (owner decision, 2026-12-13; doc 08 §16.1). The DSC/DRI switch is unchanged (doc 08 §16).
   - Team credit follows the current leader.
   - Clawbacks are recorded as owed. Automatic recovery waits until the IST addendum is signed.
   - When a Defaulted sale is reinstated, the clawback is written off.
@@ -299,7 +299,7 @@ Open **technical** checks are hosted SQL Connect concurrency and rollback, authe
 - **G06.** Decide what Supervisor and Finance each attest, the required payment per scheme, duplicate scope and which receipts count. Add the correction and resubmit control (U06). Keep human verification. Record the effective Move date and signed templates.
 - **G07.** Closed Deal, the 40% stage and 100% settlement are distinct measures. Decide whether to keep all of them, derive them from one verified ledger, and show linked reversals. Confirm period and scope rules. Late admission, default and cure are Director decisions in the workbook.
 - **G08.** Approve release policy by product and effective date. Compare the workbook's separate stages (DSC and DRI rates, monthly release) with the platform's release wait. Route a post-initiation adjustment to Finance review without hiding a recorded disbursement. Missing-date payout recording is already blocked in the working copy.
-- **G09.** Build calculation review and shadow reconciliation for allowances (BA, PA, PB) only when authorized. Actual offsets or retroactive application need the applicable signed authority.
+- **G09.** Leader Payroll calculation review for allowances (BA, PA, PB) was authorized and built locally on 2026-12-13. Live use still needs the owner's calculation sign-off and a separate deployment command. Actual offsets or retroactive application need the applicable signed authority.
 - **G10.** Preserve signed entitlements. Document prospective Spend-to-Earn. Approve the resort evidence source, cap restoration, refund treatment, rounded amounts and exceptional servicing.
 - **G11.** A read-only, scoped Public Customer Lookup only after approved disclosure. The CMS role and publishing model are pending separately. Add period close and history import before replacing the workbook, and reconcile live source totals.
 - **G12.** Decide whether the workbook IGP flow is in scope. Keep disabled features labeled and decide their future approval separately.
@@ -319,7 +319,7 @@ Open **technical** checks are hosted SQL Connect concurrency and rollback, authe
 | U09 | CMS | Deferred by owner (R11) | J01 | G11 | F2.6 |
 | U10 | IGP web flow | In scope (R13, doc 14); implemented in the local full-stack build within doc 14 restrictions | J06 | G12 | F5.7 |
 | U11 | Redemption and Services | Rules decided (R12, doc 10); staff prototype retired 2026-11-26; live Redemption separately unauthorized | J11 | G12 | F10.5 |
-| U12 | Durable payroll, period close and historical import | Decided (R7, R9, R11); period close and historical receipt preview built in the local full-stack build; durable payroll and transition pending | J12 | G09 | F11.4 |
+| U12 | Durable payroll, period close and historical import | Decided (R7, R9, R11); period close and historical receipt preview built in the local full-stack build; Leader Payroll (`AFHOMES_LEADER_PAYROLL_LIVE` flags) built locally with live actions off; durable payroll transition pending | J12 | G09 | F11.4 |
 | U13 | Resort spend intake and card servicing | Decided: office entry with receipt number (R10); resort spend entry implemented in the local full-stack build, card servicing walkthrough pending | J10 | G10 | F9.4, F10.3 |
 
 U01 to U13 descriptions are in the atlas `COVERAGE.md` section "Incomplete and unverified journeys".
@@ -442,13 +442,13 @@ U01 to U13 descriptions are in the atlas `COVERAGE.md` section "Incomplete and u
 
 ### Super Administrator permanent delete (2026-12-09)
 
-- **Owner decision:** while Testing mode is on, the Super Administrator may permanently delete any record, real or test. The permission can never be given to another role. When Testing mode is off, every delete is refused and every button is hidden.
+- **Owner decision:** the Super Administrator may permanently delete any record, real or test. The permission can never be given to another role. **Amended 2026-12-13:** the Testing-mode switch is removed. The permanent delete is always available to the Super Administrator, and every row Delete button is permanent (with a preview, type-to-confirm and a delete note). Use of the delete is still limited by the in-use rules in business rules 05, 14 and 01.
 - **Scope:** customers with their full linked history, specifically ticked audit entries, single receipts or sales, sales network members, and staff with their accounts. Delete by date and full reset are not offered.
-- **Where:** the records are ticked and deleted from their own list screens (Customers, Sales, Sales Network, Staff, Finance receipts, or Audit Logs). Settings → Data Cleanup holds only the Testing-mode switch and the delete notes (owner decision, 2026-12-11).
+- **Where:** the records are ticked and deleted from their own list screens (Customers, Sales, Sales Network, Staff, Finance receipts, or Audit Logs). Settings → Data Cleanup holds only the delete notes; the Testing-mode switch was removed 2026-12-13 (owner decision, 2026-12-11, amended 2026-12-13).
 - **Safety:** a preview lists every linked row, file and money effect; the Super Administrator types the record name (or `DELETE` for a selection). Bulk deletes are capped. A selection may span pages of the same list; changing its search or filters clears it.
-- **Delete note:** a new append-only `PurgeRecord` keeps who deleted, when, record type, record ids, rows removed per table, filter, reason and file/login failures. It holds no personal data. The Super Administrator may remove one note or clear all notes from Data Cleanup while Testing mode is on; removing a note writes no audit entry and leaves no replacement note (owner instruction, 2026-12-10).
+- **Delete note:** a new append-only `PurgeRecord` keeps who deleted, when, record type, record ids, rows removed per table, filter, reason and file/login failures. It holds no personal data. The Super Administrator may remove one note or clear all notes from Data Cleanup; removing a note writes no audit entry and leaves no replacement note (owner instruction, 2026-12-10; Testing-mode gate removed 2026-12-13).
 - **Numbers:** a deleted VIP Number stays used forever and is never reissued. `IssuedNumberReservation` rows are never deleted.
-- **Audit:** specific ticked audit entries may be deleted while Testing mode is on, and audit entries about a deleted record are deleted with it. The rest of the audit log stays append-only. The Database trigger now blocks updates but allows deletes; the application service is the only delete path.
+- **Audit:** specific ticked audit entries may be deleted (the Testing-mode gate was removed 2026-12-13), and audit entries about a deleted record are deleted with it. The rest of the audit log stays append-only. The Database trigger now blocks updates but allows deletes; the application service is the only delete path.
 - **Closed months and payout lists:** a delete touching a closed month or a paid payout list goes through and the month is flagged "changed after close" for Finance.
 - **Owner authorization:** the `AGENTS.md` section 5 Audit line change was explicitly authorized on 2026-12-09. Legal and the Data Protection Officer should review the override and the Privacy Policy wording.
 - **Recorded in:** doc 01, doc 02, doc 04, doc 06, doc 07, doc 08 and doc 12 (owner amendments 2026-12-09; note removal 2026-12-10; list-screen deletion 2026-12-11), plus `AGENTS.md` section 5.
@@ -494,3 +494,17 @@ The owner chose to retire customer, historical receipt and IGP history imports (
 - **Fee or time limit:** none; a customer may change level at any time.
 - **HR:** HR does not get the Roles screen and stays unable to edit role access.
 - **Recorded in:** this register, and the dated amendments to docs 01, 05, 06, 08, 09 and 13 tracked in `docs/tasks/todo.md` Phase 2.
+
+### Leader Payroll local build (BA, PA, PB) (2026-12-13)
+
+- **Owner authorization:** build the four Leader Payroll phases: automated calculation, monthly register, lock/approve/payment tracking, and exports with payment receipts.
+- **Calculation:** uses verified platform records only. No Excel input, comparison or practice month is required. Excel may be an export, not an input. This replaces the Excel parallel-run requirement for BA, PA and PB only; the DSC/DRI switch is unchanged. Before the first real payout, automated rule tests against the written rules and the project owner's separate sign-off are required.
+- **Own sales:** a leader's own eligible direct and referred sales count once in that leader's Team Closed Deal TCP, even when more than one path would credit the leader (doc 08 §15.2, owner decision).
+- **Workflow:** Finance prepares; a different Administrator or Super Administrator approves. Calculated, Released, Partially Paid and Paid are separate states. Released means approved for payment, not paid. Only confirmed external payments reduce the balance. The platform does not move money.
+- **Payment records:** actual date, amount, method, reference and a private proof file are recorded. A payment receipt is issued only after the payment is confirmed.
+- **Early BA:** BA only, at most two installments, with verified eligibility. PA and PB wait for month-end. **Decided 2026-12-14:** confirmed early BA above the month's final BA is deducted from the leader's BA in the next month only, never from PA or PB.
+- **Closed months:** locked figures stay locked. A signed correction against a closed month is dated and posts in the first open month; the closed figures are never rewritten. Draft exports are marked "Draft - Not for Payment".
+- **First live month (decided 2026-12-14):** January 2027. Preparing any earlier month is refused (`PAYROLL_START_MONTH`); earlier months stay with the present process.
+- **IGP (decided 2026-12-14):** build the IGP receipt submit and verify workflow now, so verified IGP collections count in Leader Payroll from the start.
+- **Live flags:** `AFHOMES_LEADER_PAYROLL_LIVE` and `AFHOMES_LEADER_PAYROLL_EARLY_BA`, both default off. Approval, payment recording and confirmation return a preview or disabled response until the owner enables them.
+- **Recorded in:** doc 08 §15.2 and §16.1, this register, and `docs/tasks/todo.md` Phase 3 (go-live remaining work). Local build only; no deployment or live action was authorized.

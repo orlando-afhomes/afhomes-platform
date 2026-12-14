@@ -11,7 +11,7 @@ import { Money } from "@/shared/components/modern/money";
 import { humanize } from "@/shared/lib/humanize";
 import { useOperation } from "@/data/business-queries";
 import { ApiRequestError } from "@/data/http/client";
-import { usePurgePreview, usePurgeSettings, useRunPurge } from "@/data/queries";
+import { usePurgePreview, useRunPurge } from "@/data/queries";
 import type { PurgePreview, PurgeType } from "@/modules/data-cleanup/types";
 import { Button } from "@/shared/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
@@ -31,20 +31,27 @@ export function bulkRetryIds(error: unknown): string[] {
 
 /**
  * Owns the tick column and its bulk delete: true only for the Super Administrator
- * (`data.purge`) while Testing mode is on. Off while the settings are still loading.
+ * (`data.purge`). Permanent delete no longer needs a Testing-mode switch (owner decision, 2026-12-13).
  */
 export function usePurgeSelection(): boolean {
-  const canPurge = useOperation("data.purge");
-  const settings = usePurgeSettings(canPurge);
-  return canPurge && settings.data?.testingMode === true;
+  return useOperation("data.purge");
 }
 
-const ID_KEY: Record<RecordType, "customerId" | "paymentId" | "saleId" | "memberId" | "staffId"> = {
+const ID_KEY: Record<RecordType, "customerId" | "paymentId" | "saleId" | "memberId" | "staffId" | "departmentId" | "roleId" | "accountId" | "tierLevelId" | "productCode" | "outletId" | "referenceEntryId" | "igpUnitId" | "igpProjectId"> = {
   customer: "customerId",
   receipt: "paymentId",
   sale: "saleId",
   member: "memberId",
   staff: "staffId",
+  department: "departmentId",
+  role: "roleId",
+  account: "accountId",
+  tierLevel: "tierLevelId",
+  product: "productCode",
+  outlet: "outletId",
+  referenceEntry: "referenceEntryId",
+  igpUnit: "igpUnitId",
+  igpProject: "igpProjectId",
 };
 
 const LABEL: Record<RecordType, string> = {
@@ -53,6 +60,15 @@ const LABEL: Record<RecordType, string> = {
   sale: "sale reference",
   member: "member name",
   staff: "staff name",
+  department: "department name",
+  role: "role name",
+  account: "account name",
+  tierLevel: "card level name",
+  product: "product name",
+  outlet: "outlet name",
+  referenceEntry: "list entry name",
+  igpUnit: "unit or lot name",
+  igpProject: "project name",
 };
 
 const TITLE: Record<RecordType, string> = {
@@ -61,6 +77,15 @@ const TITLE: Record<RecordType, string> = {
   sale: "sale",
   member: "sales network member",
   staff: "staff member",
+  department: "department",
+  role: "role",
+  account: "account",
+  tierLevel: "card level",
+  product: "product",
+  outlet: "outlet",
+  referenceEntry: "list entry",
+  igpUnit: "unit or lot",
+  igpProject: "IGP project",
 };
 
 export function PurgeDialog({ type, recordId, open, onClose, onDone }: { type: RecordType; recordId: string; open: boolean; onClose: () => void; onDone: () => void }) {
@@ -125,7 +150,7 @@ export function PurgeDialog({ type, recordId, open, onClose, onDone }: { type: R
           <DialogHeader>
             <DialogTitle>Permanently delete this {TITLE[type]}?</DialogTitle>
             <DialogDescription>
-              This is the Testing-mode delete. It removes the record and every linked row and file. It cannot be undone.
+              This permanently deletes the record. It removes every linked row and file, and it cannot be undone.
             </DialogDescription>
           </DialogHeader>
           {!plan ? (
@@ -197,7 +222,7 @@ export function PurgeDialog({ type, recordId, open, onClose, onDone }: { type: R
   );
 }
 
-/** Testing-mode bulk delete for ticked rows; one request, capped on the server at 50 records. */
+/** Permanent bulk delete for ticked rows; one request, capped on the server at 50 records. */
 export function PurgeBulkButton({ type, ids, onDone }: { type: BulkType; ids: readonly string[]; onDone?: () => void }) {
   const canSelect = usePurgeSelection();
   const preview = usePurgePreview();
@@ -311,13 +336,13 @@ export function PurgeBulkButton({ type, ids, onDone }: { type: BulkType; ids: re
     <>
       <Button type="button" variant="outline" className="tw:min-h-11 tw:sm:min-h-8 tw:text-destructive" onClick={openDialog}>
         <Trash2 aria-hidden="true" className="tw:size-4" />
-        Delete selected ({activeIds.length})
+        Delete ({activeIds.length})
       </Button>
       <Dialog open={open} onOpenChange={(next) => (!next && !run.isPending ? close() : undefined)}>
         <DialogContent className="tw:sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Permanently delete {activeIds.length} selected {activeIds.length === 1 ? BULK_NOUN[type] : BULK_LABEL[type]}?</DialogTitle>
-            <DialogDescription>{type === "audit" ? "This is the Testing-mode delete. The ticked audit events are removed. It cannot be undone." : "This is the Testing-mode delete. Each record and its linked rows and files are removed. It cannot be undone."}</DialogDescription>
+            <DialogDescription>{type === "audit" ? "The ticked audit events are permanently removed. It cannot be undone." : "Each record and its linked rows and files are permanently removed. It cannot be undone."}</DialogDescription>
           </DialogHeader>
           {!plan ? (
             <div className="tw:flex tw:flex-col tw:gap-4">
@@ -389,6 +414,15 @@ const BULK_LABEL: Record<BulkType, string> = {
   sale: "sales",
   member: "members",
   staff: "staff",
+  department: "departments",
+  role: "roles",
+  account: "accounts",
+  tierLevel: "card levels",
+  product: "products",
+  outlet: "outlets",
+  referenceEntry: "list entries",
+  igpUnit: "units or lots",
+  igpProject: "IGP projects",
   audit: "audit events",
 };
 
@@ -398,12 +432,21 @@ const BULK_NOUN: Record<BulkType, string> = {
   sale: "sale",
   member: "member",
   staff: "staff member",
+  department: "department",
+  role: "role",
+  account: "account",
+  tierLevel: "card level",
+  product: "product",
+  outlet: "outlet",
+  referenceEntry: "list entry",
+  igpUnit: "unit or lot",
+  igpProject: "IGP project",
   audit: "audit event",
 };
 
 /**
- * Testing-mode delete button for one record. It renders nothing unless the account holds
- * `data.purge` (Super Administrator only) and Testing mode is on.
+ * Permanent delete button for one record. It renders nothing unless the account holds
+ * `data.purge` (Super Administrator only).
  */
 export function PurgeRecordButton({ type, recordId, onDone, label = "Delete permanently" }: { type: RecordType; recordId: string; onDone?: () => void; label?: string }) {
   const canDelete = usePurgeSelection();

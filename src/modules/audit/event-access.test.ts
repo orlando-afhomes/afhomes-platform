@@ -69,9 +69,9 @@ describe("one visibility policy for activity and audit history", () => {
     expect(canSeeAuditEvent(financeOnly, event({ module: "unknown-module" }), "audit")).toBe(false);
   });
 
-  it("marks only other people's eligible actions as unread", () => {
+  it("marks eligible actions as unread, including the viewer's own", () => {
     expect(isUnreadActivity(admin, event())).toBe(true);
-    expect(isUnreadActivity(admin, event({ actorId: admin.id }))).toBe(false);
+    expect(isUnreadActivity(admin, event({ actorId: admin.id }))).toBe(true);
     expect(isUnreadActivity(admin, event({ action: "LOGIN_FAILED" }))).toBe(false);
   });
 });

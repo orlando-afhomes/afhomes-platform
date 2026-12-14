@@ -85,7 +85,7 @@ export function PurgeCustomerDialog({
           <DialogHeader>
             <DialogTitle>Permanently delete {customerName}?</DialogTitle>
             <DialogDescription>
-              This is the Testing-mode delete. It removes the customer and every linked contract, sale, receipt, commission, membership, points row and uploaded file. It cannot be undone.
+              This permanently deletes the customer. It removes every linked contract, sale, receipt, commission, membership, points row and uploaded file. It cannot be undone.
             </DialogDescription>
           </DialogHeader>
           {!plan ? (

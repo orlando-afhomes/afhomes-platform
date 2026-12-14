@@ -43,7 +43,12 @@ New pricing or benefits apply only to transactions eligible under the new config
 
 ### 3.2 Product Retirement
 
-A tier may be made unavailable for future sales without deleting its historical identity. Existing contracts, memberships, card identifiers, and sales remain preserved. Do not destructively delete products referenced by existing records.
+A tier may be made unavailable for future sales without deleting its historical identity. Existing contracts, memberships, card identifiers, and sales remain preserved.
+
+> **Owner decision (2026-12-13): permanent delete of catalog records.** The row Delete button is permanent, with a preview, type-to-confirm, a reason and a delete note. It needs no Testing-mode switch. The rules are:
+> - **Product:** a product that any contract or sale uses cannot be deleted (finalized records are protected). Retire it, or deactivate it, instead. An unused product can be deleted.
+> - **Card level (tier):** deleting a card level also deletes every product under it. The delete is blocked if any of those products is used by a contract or sale. The card level then stays, and it should be retired instead.
+> - Historical contracts keep their own copy of the product code, configuration version, price and terms, as §3.1 requires, so they are not changed by a catalog delete.
 
 ---
 
@@ -377,7 +382,7 @@ Given / When / Then for core scenarios (key scenarios; the full list is in the p
 25. VIP Number issuance (dated by Reservation Agreement recording) does not retroactively rewrite legacy IDs.
 26. Confirmed Sales and Active VIP Membership remain separate.
 27. Gold supplementary holder uses shared membership pool.
-28. Validity starts on the Card Claim Date under the signed Grant (doc 06 §4.3).
+28. Validity starts on the Membership Activation Date (owner decision, 2026-12-13; doc 06 §4.3).
 29. Gold and Silver prices follow owner rulings items 11 and 13; contracts signed on earlier templates keep their executed text.
 30. A Non-Standard contract cannot be finalized without both §10.2 approvals (the Administrator or the Super Administrator, then Finance; only the Super Administrator may do both).
 31. A sale counts as Confirmed at 25% approved collection once the sale record is approved, without waiting for contract finalization.
@@ -446,7 +451,7 @@ These rulings take precedence over earlier text in this document where they diff
 
 These rulings extend sections 3, 3.1, 3.2 and 4.1 and take precedence over earlier text in this document where they differ. They change how the catalog is managed, not any price, term or business rule. The numbering continues this document's own items.
 
-21. **Tier levels are managed records.** A VIP tier level has a name, a colour, a display order and a status. The Administrator or the Super Administrator can add, rename, recolour, reorder and retire levels. A level is never deleted while a product or record uses it; it is retired instead (§3.2).
+21. **Tier levels are managed records.** A VIP tier level has a name, a colour, a display order and a status. The Administrator or the Super Administrator can add, rename, recolour, reorder and retire levels. A level is deleted permanently only when none of its products is used by a contract or sale; deleting it also deletes its products (§3.2, owner decision 2026-12-13). A level used by a finalized record is retired instead.
 22. **Products reference a tier level.** Each VIP product points to one tier level. Retiring a level makes it unavailable for new products and new sales; existing products, contracts, memberships and VIP Numbers keep their original level.
 23. **Optional image and description.** Each VIP product may have an optional image and an optional description. They are presentation only and carry no contractual terms.
 24. **Product code rule.** A new product code is exactly one letter followed by one digit. It must be unique and may not be a reserved or historical code (§4: B2, S2, P1, R1, G2, P2, R2). The two-character product-code segment of the VIP Number (doc 06) is not changed.

@@ -10,19 +10,20 @@ import { IGP_DOCUMENT_LABELS, JAD_PREFIXES, buildJadNumber, defaultJadPrefix, ja
 import type { IgpClauses, IgpDocumentKey, IgpEntry, IgpScheme } from "@/modules/igp/types";
 import type { ConfirmTone } from "@/shared/components/modern/app-alert";
 import { FormDialog } from "@/shared/components/modern/form-dialog";
+import { receiptNumberExample } from "@/shared/forms/example-text";
 import { MoneyField, PercentField, SelectField, StandardDateField, TextAreaField, TextField } from "@/shared/forms/modern";
 import { manilaToday } from "@/shared/lib/dates";
 import { centavosToInputText, parsePesoToCentavos } from "@/shared/lib/money";
 
-function IgpForm({ title, submitText, submitVariant, description, build, onClose, children }: {
-  title: string; submitText: string; submitVariant?: ConfirmTone; description?: string; build: () => IgpAction; onClose: () => void; children: ReactNode;
+function IgpForm({ title, submitText, submitVariant, description, successText = "Property sale (IGP) record saved.", build, onClose, children }: {
+  title: string; submitText: string; submitVariant?: ConfirmTone; description?: string; successText?: string; build: () => IgpAction; onClose: () => void; children: ReactNode;
 }) {
   const mutation = useIgpAction();
   const [error, setError] = useState<string>();
   const submit = async () => {
     try {
       await mutation.mutateAsync(build());
-      toast.success("Property sale (IGP) record saved.");
+      toast.success(successText);
       onClose();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save the property sale (IGP) record.");
@@ -41,7 +42,7 @@ export function IgpSaleDialog({ register, sale, mode, onClose }: {
   const [buyer, setBuyer] = useState("");
   const [projectId, setProjectId] = useState(sale?.projectId ?? "");
   const [unitId, setUnitId] = useState(sale?.unitId ?? "");
-  const [price, setPrice] = useState(sale ? String(sale.priceCentavos / 100) : "");
+  const [price, setPrice] = useState(sale ? centavosToInputText(sale.priceCentavos) : "");
   const [scheme, setScheme] = useState<IgpScheme>(sale?.scheme ?? "T");
   const [term, setTerm] = useState(sale ? String(sale.termMonths) : "");
   const [clauses, setClauses] = useState<IgpClauses>(sale?.clauses ?? "S");
@@ -121,6 +122,7 @@ export function IgpSaleDialog({ register, sale, mode, onClose }: {
           label="Invoice / Receipt number"
           value={method === "Cash" ? "" : documentNo}
           onChange={setDocumentNo}
+          placeholder={receiptNumberExample(method)}
           disabled={method === "Cash"}
           maxLength={40}
           hint={method === "Cash"
@@ -129,6 +131,42 @@ export function IgpSaleDialog({ register, sale, mode, onClose }: {
         />
       </>}
       {mode !== "record" && <TextAreaField label="Reason" value={reason} required onChange={setReason} />}
+    </IgpForm>
+  );
+}
+
+/** A later IGP receipt: down payment, installment or full payment. Finance approves it afterwards. */
+export function IgpReceiptDialog({ sale, onClose }: { sale: IgpSaleView; onClose: () => void }) {
+  const [purpose, setPurpose] = useState<"down_payment" | "installment" | "full">("installment");
+  const [amount, setAmount] = useState("");
+  const [method, setMethod] = useState<PaymentMethod>("Cash");
+  const [paidDate, setPaidDate] = useState(manilaToday);
+  const [documentNo, setDocumentNo] = useState("");
+  return (
+    <IgpForm title="Enter IGP Receipt" submitText="Submit Receipt" successText="Receipt submitted for Finance approval."
+      description="Finance approves the receipt before it counts toward the property sale (IGP)."
+      build={() => ({
+        type: "submitReceipt", saleId: sale.id, purpose, amountCentavos: parsePesoToCentavos(amount) ?? 0,
+        method, paidDate, documentNo: method === "Cash" ? null : documentNo.trim() || null,
+      })}
+      onClose={onClose}>
+      <SelectField label="Purpose" value={purpose} required
+        options={[{ value: "down_payment", label: "Down payment" }, { value: "installment", label: "Installment" }, { value: "full", label: "Full payment" }]}
+        onChange={(value) => setPurpose(value as typeof purpose)} />
+      <MoneyField label="Amount" value={amount} required onChange={setAmount} />
+      <SelectField label="Payment method" value={method} options={PAYMENT_METHODS.map((value) => ({ value, label: value }))} onChange={setMethod} />
+      <StandardDateField label="Receipt date" value={paidDate} required onChange={setPaidDate} />
+      <TextField
+        label="Invoice / Receipt number"
+        value={method === "Cash" ? "" : documentNo}
+        onChange={setDocumentNo}
+        placeholder={receiptNumberExample(method)}
+        disabled={method === "Cash"}
+        maxLength={40}
+        hint={method === "Cash"
+          ? "Assigned when you submit a cash payment (OR-YYYYMMDD-NNNN)."
+          : "Number of the Invoice, Official Receipt, or Collection Receipt issued for this collection."}
+      />
     </IgpForm>
   );
 }

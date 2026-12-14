@@ -1,6 +1,6 @@
 "use client";
 
-import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
+import { ReadOpenedRecord, useMarkRecordRead, useUnreadRows } from "../notifications/record-read";
 
 import { useDeferredValue, useMemo, useState } from "react";
 import { BadgeCheck, CalendarCheck, Clock, Receipt, SlidersHorizontal } from "lucide-react";
@@ -93,6 +93,7 @@ const NO_TOTALS: SalesTotals = { confirmed: 0, pending: 0, overall: 0, confirmed
 
 export function SalesTab() {
   const isRowUnread = useUnreadRows("sale");
+  const markRead = useMarkRecordRead("sale");
   const router = useRouter();
   const tierName = useTierDisplayName();
   const approveDeal = useApproveDeal();
@@ -170,14 +171,14 @@ export function SalesTab() {
           caption="Sales"
           loading={sales.isPlaceholderData}
           serverPagination={{ page, pageSize: TABLE_PAGE_SIZE, total: sales.data?.total ?? 0, onPageChange: setPage }}
-          onRowOpen={(row) => setDetailId(row.id)}
+          onRowOpen={(row) => { markRead(row.id); setDetailId(row.id); }}
           getRowLabel={(row) => `Open the sale for ${row.customerName}`}
           rowActions={referredView ? undefined : (row) => {
             const menu = buildSalesMenuProps(row, { canApprove, canApproveCustomer }, {
               onApproveDeal: () => confirmRun(approveDealConfirm(() => approveDeal.mutateAsync({ contractId: row.contractId }))),
               onMarkDefaulted: () => setDefaultSale(row),
             });
-            return <RowActionsMenu {...menu} extraItems={[...menu.extraItems, ...((canApprove || canPrepare) && (row.status === "pending" || row.status === "confirmed") ? [{ key: "correct-commission", label: "Correct Commission", tone: "warning" as const, icon: SlidersHorizontal, onClick: () => setCorrection(row) }] : [])]} />;
+            return <RowActionsMenu {...menu} onOpen={() => markRead(row.id)} extraItems={[...menu.extraItems, ...((canApprove || canPrepare) && (row.status === "pending" || row.status === "confirmed") ? [{ key: "correct-commission", label: "Correct Commission", tone: "warning" as const, icon: SlidersHorizontal, onClick: () => setCorrection(row) }] : [])]} />;
           }}
         />
       </QueryState>

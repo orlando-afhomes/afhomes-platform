@@ -7,7 +7,6 @@ import { useId, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, BadgeCheck, Briefcase, CalendarDays, FileText, History, Home, Layers, MapPin, Network, Phone, User, Users } from "lucide-react";
-import { useOperation } from "@/data/business-queries";
 import type { OrgMember } from "@/modules/organization/types";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { useMembers, useSalesNetworkMemberByKey, useMemberAccreditations, useSeatVacancies, useChangeSalesNetworkMemberStatus, useDeleteSalesNetworkMember, useIssuePendingAccreditation, useRenewAccreditation } from "@/data/queries";
@@ -41,7 +40,7 @@ import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm";
 import { DetailActions } from "@/shared/components/modern/detail-actions";
 import { NoticeDialog } from "@/shared/components/modern/confirm-dialog";
-import { PurgeDialog } from "../components/purge-button";
+import { PurgeDialog, usePurgeSelection } from "../components/purge-button";
 import { buildMemberMenuProps, resolveRenewTarget, memberDeleteBlock, memberDeleteConfirmation, memberRenewalConfirmation } from "../actions/sales-network";
 import { SalesNetworkMemberDialogs } from "./member-dialogs";
 import { toast } from "sonner";
@@ -98,7 +97,7 @@ export function SalesNetworkMemberDetailPage() {
   const canChangeStatus = access.can("sales-network-members", "delete");
   const isAdmin = identity.roles.some((role) => role === "super_admin" || role === "admin");
   const canDelete = isAdmin && identity.status === "active";
-  const canPurge = useOperation("data.purge");
+  const canPurge = usePurgeSelection();
   const canEditAccreditation = identity.status === "active" && identity.roles.some((role) => role === "super_admin" || role === "admin");
   const canReaccredit = Boolean(
     member

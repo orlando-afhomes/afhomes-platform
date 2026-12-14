@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { CircleCheck, CircleOff, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
-import { PurgeDialog } from "../components/purge-button";
+import { PurgeDialog, usePurgeSelection } from "../components/purge-button";
 import { useApproveProduct, useOperation, useUpdateProduct, useVipProducts } from "@/data/business-queries";
 import { useAccessSnapshot } from "@/data/access-snapshot";
 import type { VipProduct } from "@/modules/vip/types";
@@ -122,7 +122,7 @@ export function VipProductsTab({ creating, onCloseCreate }: { creating: boolean;
   const canManage = access.can("vip-products", "edit");
   const canApprove = useOperation("vip-products.approve");
   const canConfigure = useOperation("vip-products.manage");
-  const canPurge = useOperation("data.purge");
+  const canPurge = usePurgeSelection();
   const canRetire = access.can("vip-products", "delete");
   const updateProduct = useUpdateProduct();
   const [purgingProduct, setPurgingProduct] = useState<VipProduct | null>(null);

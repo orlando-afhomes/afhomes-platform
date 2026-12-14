@@ -8,6 +8,7 @@ import { getAdminApp } from "@/server/firebase-admin";
 import { customerIdentityFileOf, deleteCustomerIdentityFiles, deletePaymentEvidenceFile, deleteSellerAvatarFile, deleteStaffAvatarFile, staffAvatarFileOf } from "@/server/storage";
 import { newId, nowIso, transact } from "@/server/services/common";
 import { adjustPayment } from "@/server/services/payments";
+import { guardedPurge, PURGE_SETTINGS_KEY, purgeDisabled } from "@/server/services/purge-gate";
 import type { PurgePreview, PurgeRecordView, PurgeSettings, PurgeType } from "@/modules/data-cleanup/types";
 
 const BULK_CAP = 50;
@@ -16,15 +17,50 @@ const requireSuperAdmin = (actor: Actor) => {
   if (!isSuperAdmin(actor)) throw new ApiError(403, "forbidden", "Permanent delete is available only to the Super Administrator.");
 };
 
-/** Permanent delete is always available to the Super Administrator (owner decision, 2026-12-13). The Testing-mode switch is removed. */
+async function settingsRow() {
+  const result = await dbRead<{ purgeSettingss: Array<PurgeSettings & { id: string }> }>(
+    `query($key: String!) { purgeSettingss(where: { key: { eq: $key } }, limit: 1) { id testingMode updatedAt } }`,
+    { key: PURGE_SETTINGS_KEY },
+  );
+  return result.purgeSettingss[0];
+}
+
 export async function getPurgeSettings(actor: Actor): Promise<PurgeSettings> {
   requireSuperAdmin(actor);
-  await resumePendingPurgeJobs(actor).catch(() => undefined);
-  return { updatedAt: null };
+  const row = await settingsRow();
+  return { testingMode: row?.testingMode ?? false, updatedAt: row?.updatedAt ?? null };
+}
+
+export async function setTestingMode(actor: Actor, testingMode: boolean): Promise<PurgeSettings> {
+  requireSuperAdmin(actor);
+  const row = await settingsRow();
+  if ((row?.testingMode ?? false) === testingMode) return { testingMode, updatedAt: row?.updatedAt ?? null };
+  const id = row?.id ?? newId();
+  const updatedAt = nowIso();
+  const data = { testingMode, updatedById: actor.userId, updatedAt };
+  try {
+    await transact(actor, {
+      variableDefinitions: row ? "$id: UUID!, $previous: Boolean!, $data: PurgeSettings_Data!" : "$data: PurgeSettings_Data!",
+      fields: row
+        ? 'setting: purgeSettings_updateMany(where: { id: { eq: $id }, testingMode: { eq: $previous } }, data: $data) @check(expr: "this == 1", message: "STALE_ROW")'
+        : "setting: purgeSettings_insert(data: $data)",
+      variables: row ? { id, previous: row.testingMode, data } : { data: { id, key: PURGE_SETTINGS_KEY, ...data } },
+      audit: [{ action: "PERMANENT_DELETE_SETTING_CHANGED", entityType: "purgeSettings", entityId: id, details: { module: "organization", previousValue: testingMode ? "Off" : "On", newValue: testingMode ? "On" : "Off" } }],
+    });
+  } catch (error) {
+    if (!row && uniqueViolation(error)) throw new ApiError(409, "retry", "Another change was saved. Reload and try again.");
+    throw error;
+  }
+  return { testingMode, updatedAt };
 }
 
 async function requirePermanentDelete(actor: Actor): Promise<void> {
   requireSuperAdmin(actor);
+  if (!(await settingsRow())?.testingMode) throw purgeDisabled();
+}
+
+function transactPurge<T = void>(actor: Actor, input: Parameters<typeof transact>[1]) {
+  return transact<T>(actor, guardedPurge(input));
 }
 
 type PurgeJobPayload = {
@@ -34,6 +70,7 @@ type PurgeJobPayload = {
   staffProfile?: Record<string, unknown> | null;
   firebaseUids?: string[];
   expectedFiles?: number;
+  receiptReversed?: boolean;
 };
 
 type PurgeJobRow = {
@@ -105,8 +142,12 @@ async function createPurgeJob(input: {
   rowsRemoved: Record<string, number>;
   payload: PurgeJobPayload;
 }): Promise<void> {
-  await dbWrite(`mutation($d: PurgeJob_Data!) { purgeJob_insert(data: $d) }`, {
-    d: {
+  await transactPurge(input.actor, {
+    variableDefinitions: "$d: PurgeJob_Data!, $receiptId: UUID!",
+    fields: `query @redact { payment(id: $receiptId) @check(expr: "this != null", message: "STALE_ROW") { id } }
+      purgeJob_insert(data: $d)`,
+    audit: [],
+    variables: { receiptId: input.recordIds[0], d: {
       key: input.key,
       actorId: input.actor.userId,
       occurredAt: input.occurredAt,
@@ -117,7 +158,7 @@ async function createPurgeJob(input: {
       payload: input.payload,
       attempts: 0,
       failures: [],
-    },
+    } },
   });
 }
 
@@ -136,13 +177,6 @@ async function primaryRecordExists(recordType: string, id: string): Promise<bool
   if (!table) return false;
   const result = await dbRead<Record<string, { id: string } | null>>(`query($id: UUID!) { ${table}(id: $id) { id } }`, { id });
   return Boolean(result[table]);
-}
-
-class ReceiptCleanupPending extends Error {
-  constructor(readonly cause: unknown) {
-    super("The receipt was reversed but the delete did not finish.");
-    this.name = "ReceiptCleanupPending";
-  }
 }
 
 /** Writes the one final note and removes the job. Safe to call twice. */
@@ -534,7 +568,7 @@ export async function purgeCustomer(actor: Actor, input: { customerId: string; c
   const audits = [
     ...plan.closedMonths.map((month) => ({ action: "CLOSED_MONTH_CHANGED_AFTER_CLOSE", entityType: "month", entityId: month, details: { module: "finance", reason } })),
   ];
-  await transact(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: audits });
+  await transactPurge(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: audits });
   return finishOrPending({ noteId, occurredAt, recordType: "customer", recordIds: plan.recordIds, reason, rowsRemoved });
 }
 
@@ -681,7 +715,7 @@ export async function purgeSale(actor: Actor, input: { saleId: string; confirmat
     variables[`listApproved${index}`] = list.approvedCommissionIds;
     variables[`listOffsets${index}`] = list.offsets;
   });
-  await transact(actor, {
+  await transactPurge(actor, {
     variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables,
     audit: [
       ...plan.closedMonths.map((month) => ({ action: "CLOSED_MONTH_CHANGED_AFTER_CLOSE", entityType: "month", entityId: month, details: { module: "finance", reason } })),
@@ -899,7 +933,7 @@ export async function purgeMember(actor: Actor, input: { memberId: string; confi
     variables[`listApproved${index}`] = list.approvedCommissionIds;
     variables[`listOffsets${index}`] = list.offsets;
   });
-  await transact(actor, {
+  await transactPurge(actor, {
     variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables,
     audit: [
       ...plan.closedMonths.map((month) => ({ action: "CLOSED_MONTH_CHANGED_AFTER_CLOSE", entityType: "month", entityId: month, details: { module: "finance", reason } })),
@@ -1007,7 +1041,7 @@ export async function purgeStaff(actor: Actor, input: { staffId: string; confirm
   deleteStep("accountIds", "userAccount", plan.tables.userAccounts);
   deleteStep("staffIds", "staffMember", plan.tables.staffMembers);
   deleteStep("auditIds", "auditEvent", plan.tables.auditEvents);
-  await transact(actor, {
+  await transactPurge(actor, {
     variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [],
   });
   return finishOrPending({ noteId, occurredAt, recordType: "staff", recordIds: plan.recordIds, reason, rowsRemoved });
@@ -1088,40 +1122,30 @@ function receiptRowsRemoved(plan: ReceiptPlan, auditCount: number, addedReversal
 }
 
 async function executeReceiptPurge(actor: Actor, plan: ReceiptPlan, job: PurgeJobRow, reason: string): Promise<PurgeRecordView> {
-  let addedReversal = false;
-  if (plan.verified && plan.adjustableCentavos > 0) {
+  const needsReversal = !job.payload?.receiptReversed && plan.verified && plan.adjustableCentavos > 0;
+  if (needsReversal) {
     try {
-      await adjustPayment(actor, plan.paymentId, { kind: "reversal", amountCentavos: plan.adjustableCentavos, reason: `Permanent delete: ${reason}` });
-      addedReversal = true;
+      await adjustPayment(actor, plan.paymentId, { kind: "reversal", amountCentavos: plan.adjustableCentavos, reason: `Permanent delete: ${reason}` }, { key: job.key, payload: job.payload ?? {} });
     } catch (error) {
       if (!(error instanceof ApiError && error.code === "duplicate_adjustment")) throw error;
     }
   }
-  let auditIds: string[];
-  try {
-    auditIds = await auditIdsFor([plan.paymentId, ...plan.unmatchedIds]);
-  } catch (error) {
-    // The reversal already committed, so the job must survive for a retry.
-    throw new ReceiptCleanupPending(error);
-  }
-  const rowsRemoved = receiptRowsRemoved(plan, auditIds.length, addedReversal);
-  try {
-    await transact(actor, {
-      variableDefinitions: "$paymentId: UUID!, $auditIds: [UUID!]!",
-      fields: [
-        "adjustments: paymentAdjustment_deleteMany(where: { payment: { id: { eq: $paymentId } } })",
-        "unmatched: unmatchedReceipt_deleteMany(where: { matchedPayment: { id: { eq: $paymentId } } })",
-        "payment: payment_deleteMany(where: { id: { eq: $paymentId } })",
-        "audits: auditEvent_deleteMany(where: { id: { in: $auditIds } })",
-      ].join("\n"),
-      variables: { paymentId: plan.paymentId, auditIds },
-      audit: [
-        ...plan.closedMonths.map((month) => ({ action: "CLOSED_MONTH_CHANGED_AFTER_CLOSE", entityType: "month", entityId: month, details: { module: "finance", reason } })),
-      ],
-    });
-  } catch (error) {
-    throw new ReceiptCleanupPending(error);
-  }
+  const auditIds = await auditIdsFor([plan.paymentId, ...plan.unmatchedIds]);
+  const rowsRemoved = receiptRowsRemoved(plan, auditIds.length, needsReversal);
+  await transactPurge(actor, {
+    variableDefinitions: "$paymentId: UUID!, $auditIds: [UUID!]!, $jobKey: String!, $rowsRemoved: Any!",
+    fields: [
+      "adjustments: paymentAdjustment_deleteMany(where: { payment: { id: { eq: $paymentId } } })",
+      "unmatched: unmatchedReceipt_deleteMany(where: { matchedPayment: { id: { eq: $paymentId } } })",
+      'payment: payment_deleteMany(where: { id: { eq: $paymentId } }) @check(expr: "this == 1", message: "STALE_ROW")',
+      'job: purgeJob_updateMany(where: { key: { eq: $jobKey } }, data: { rowsRemoved: $rowsRemoved }) @check(expr: "this == 1", message: "STALE_ROW")',
+      "audits: auditEvent_deleteMany(where: { id: { in: $auditIds } })",
+    ].join("\n"),
+    variables: { paymentId: plan.paymentId, auditIds, jobKey: job.key, rowsRemoved },
+    audit: [
+      ...plan.closedMonths.map((month) => ({ action: "CLOSED_MONTH_CHANGED_AFTER_CLOSE", entityType: "month", entityId: month, details: { module: "finance", reason } })),
+    ],
+  });
   return finishOrPending({
     noteId: job.key,
     occurredAt: job.occurredAt,
@@ -1157,35 +1181,39 @@ export async function purgeReceipt(actor: Actor, input: { paymentId: string; con
   if (!reason) throw new ApiError(422, "validation_failed", "A reason is required.");
   const plan = await planReceipt(input.paymentId);
   if (input.confirmation.trim() !== plan.recordLabel) throw new ApiError(422, "confirmation_mismatch", `Type the receipt reference exactly: ${plan.recordLabel}`);
-  const noteId = newId();
-  const occurredAt = nowIso();
-  const initialRows = receiptRowsRemoved(plan, plan.auditIds.length, plan.verified && plan.adjustableCentavos > 0);
-  const payload: PurgeJobPayload = { paymentDetails: plan.paymentDetails ? [plan.paymentDetails] : [], expectedFiles: plan.files };
-  // The intent is durable before the Finance change. If the reversal or delete
-  // fails, the job remains and Data Cleanup can finish the same receipt purge.
-  await createPurgeJob({
-    key: noteId,
-    actor,
-    occurredAt,
-    recordType: "receipt",
-    recordIds: plan.recordIds,
-    reason,
-    rowsRemoved: initialRows,
-    payload,
-  });
-  const job: PurgeJobRow = {
-    key: noteId, actorId: actor.userId, occurredAt, recordType: "receipt", recordIds: plan.recordIds,
-    reason, rowsRemoved: initialRows, payload,
-  };
-  try {
-    return await executeReceiptPurge(actor, plan, job, reason);
-  } catch (error) {
-    if (error instanceof ReceiptCleanupPending) {
-      throw new ApiError(409, "cleanup_pending", "The receipt was reversed but not fully deleted. The cleanup job is pending; reload Data Cleanup to finish it.");
+  // A receipt's UUID is also its new job key. The unique key admits only one
+  // intent; read older jobs too so upgrades do not strand a pending cleanup.
+  const pending = async () => (await listAll<PurgeJobRow>(
+    "purgeJobs", "key actorId occurredAt recordType recordIds reason rowsRemoved payload",
+    { where: '{ recordType: { eq: "receipt" } }' },
+  )).find((job) => job.recordIds?.[0] === input.paymentId);
+  let job = await pending();
+  if (!job) {
+    const key = input.paymentId;
+    const occurredAt = nowIso();
+    const rowsRemoved = receiptRowsRemoved(plan, plan.auditIds.length, plan.verified && plan.adjustableCentavos > 0);
+    const payload: PurgeJobPayload = { paymentDetails: plan.paymentDetails ? [plan.paymentDetails] : [], expectedFiles: plan.files };
+    try {
+      await createPurgeJob({ key, actor, occurredAt, recordType: "receipt", recordIds: plan.recordIds, reason, rowsRemoved, payload });
+      job = { key, actorId: actor.userId, occurredAt, recordType: "receipt", recordIds: plan.recordIds, reason, rowsRemoved, payload };
+    } catch (error) {
+      if (!uniqueViolation(error)) throw error;
+      job = await pending();
+      if (!job) throw error;
     }
-    // The reversal did not commit, so the job has no Finance change to finish.
-    await deletePurgeJob(noteId);
-    throw error;
+  }
+  try {
+    return await executeReceiptPurge(actor, await planReceipt(input.paymentId), job, job.reason ?? reason);
+  } catch (error) {
+    // A failure after commit (including the payment reread) cannot prove that
+    // the reversal did not happen. Keep the durable intent for reconciliation.
+    const completed = await dbRead<{ purgeRecord: PurgeRecordRow | null }>(
+      `query($id: UUID!) { purgeRecord(id: $id) { id occurredAt recordType recordIds filter reason rowsRemoved filesRemoved failures actor { displayName } } }`,
+      { id: job.key },
+    ).catch(() => null);
+    if (completed?.purgeRecord) return purgeRecordView(completed.purgeRecord);
+    if (error instanceof ApiError && error.code === "testing_mode_off") throw error;
+    throw new ApiError(409, "cleanup_pending", "Receipt cleanup did not finish. The job is saved; retry from Data Cleanup when permanent delete is on.");
   }
 }
 
@@ -1334,7 +1362,7 @@ export async function purgeRole(actor: Actor, input: { roleId: string; confirmat
     fields.push("audits: auditEvent_deleteMany(where: { id: { in: $auditIds } })");
     variables.auditIds = auditIds;
   }
-  await transact(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [] });
+  await transactPurge(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [] });
   return finishOrPending({ noteId, occurredAt, recordType: "role", recordIds: plan.recordIds, reason, rowsRemoved });
 }
 
@@ -1435,7 +1463,7 @@ export async function purgeAccount(actor: Actor, input: { accountId: string; con
     fields.push("audits: auditEvent_deleteMany(where: { id: { in: $auditIds } })");
     variables.auditIds = auditIds;
   }
-  await transact(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [] });
+  await transactPurge(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [] });
   return finishOrPending({ noteId, occurredAt, recordType: "account", recordIds: plan.recordIds, reason, rowsRemoved });
 }
 
@@ -1504,7 +1532,7 @@ export async function purgeProduct(actor: Actor, input: { productCode: string; c
     fields.push("audits: auditEvent_deleteMany(where: { id: { in: $auditIds } })");
     variables.auditIds = auditIds;
   }
-  await transact(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [] });
+  await transactPurge(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [] });
   return finishOrPending({ noteId, occurredAt, recordType: "product", recordIds: plan.recordIds, reason, rowsRemoved });
 }
 
@@ -1576,7 +1604,7 @@ export async function purgeTierLevel(actor: Actor, input: { tierLevelId: string;
     fields.push("audits: auditEvent_deleteMany(where: { id: { in: $auditIds } })");
     variables.auditIds = auditIds;
   }
-  await transact(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [] });
+  await transactPurge(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [] });
   return finishOrPending({ noteId, occurredAt, recordType: "tierLevel", recordIds: plan.recordIds, reason, rowsRemoved });
 }
 
@@ -1641,7 +1669,7 @@ export async function purgeListRow(actor: Actor, input: { table: "outlet" | "ref
     fields.push("audits: auditEvent_deleteMany(where: { id: { in: $auditIds } })");
     variables.auditIds = auditIds;
   }
-  await transact(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [] });
+  await transactPurge(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [] });
   return finishOrPending({ noteId, occurredAt, recordType: input.table, recordIds: plan.recordIds, reason, rowsRemoved });
 }
 
@@ -1712,7 +1740,7 @@ export async function purgeIgpProject(actor: Actor, input: { projectId: string; 
     fields.push("audits: auditEvent_deleteMany(where: { id: { in: $auditIds } })");
     variables.auditIds = auditIds;
   }
-  await transact(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [] });
+  await transactPurge(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [] });
   return finishOrPending({ noteId, occurredAt, recordType: "igpProject", recordIds: plan.recordIds, reason, rowsRemoved });
 }
 
@@ -1772,7 +1800,7 @@ export async function purgeIgpUnit(actor: Actor, input: { unitId: string; confir
     fields.push("audits: auditEvent_deleteMany(where: { id: { in: $auditIds } })");
     variables.auditIds = auditIds;
   }
-  await transact(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [] });
+  await transactPurge(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [] });
   return finishOrPending({ noteId, occurredAt, recordType: "igpUnit", recordIds: plan.recordIds, reason, rowsRemoved });
 }
 
@@ -1819,7 +1847,7 @@ export async function purgeDepartment(actor: Actor, input: { departmentId: strin
     fields.push("audits: auditEvent_deleteMany(where: { id: { in: $auditIds } })");
     variables.auditIds = auditIds;
   }
-  await transact(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [] });
+  await transactPurge(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [] });
   return finishOrPending({ noteId, occurredAt, recordType: "department", recordIds: plan.recordIds, reason, rowsRemoved });
 }
 
@@ -1968,7 +1996,7 @@ export async function purgeAuditBulk(actor: Actor, input: { ids: readonly string
   const noteId = newId();
   const occurredAt = nowIso();
   const failures = missing.length ? [`${missing.length} selected audit event(s) were already deleted and were skipped.`] : [];
-  await transact(actor, {
+  await transactPurge(actor, {
     variableDefinitions: "$ids: [UUID!]!, $note: PurgeRecord_Data!",
     fields: "audits: auditEvent_deleteMany(where: { id: { in: $ids } })\nnote: purgeRecord_insert(data: $note)",
     variables: {
@@ -2068,10 +2096,12 @@ export async function deletePurgeRecords(actor: Actor, input: { ids?: string[]; 
   const ids = input.all ? (await listAll<{ id: string }>("purgeRecords", "id")).map((row) => row.id) : (input.ids ?? []);
   if (!ids.length) throw new ApiError(422, "validation_failed", "Choose the delete notes to remove.");
   try {
-    const result = await dbWrite<{ deleted: number }>(
-      "mutation($ids: [UUID!]!) { deleted: purgeRecord_deleteMany(where: { id: { in: $ids } }) }",
-      { ids },
-    );
+    const result = await transactPurge<{ deleted: number }>(actor, {
+      variableDefinitions: "$ids: [UUID!]!",
+      fields: "deleted: purgeRecord_deleteMany(where: { id: { in: $ids } })",
+      variables: { ids },
+      audit: [],
+    });
     return { deleted: result.deleted };
   } catch (error) {
     // A database that still has the old note-protection trigger or role revoke needs the updated SQL.

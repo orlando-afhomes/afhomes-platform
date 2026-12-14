@@ -30,6 +30,8 @@ const PLAIN_WORDS: [RegExp, string][] = [
   [/\bpad\b/g, "points start date"],
   [/\bvip number\b/g, "VIP Number"],
   [/\bnonstandard\b/g, "Non-Standard terms"],
+  [/\bterms amendment\b/g, "terms change"],
+  [/\bamendment\b/g, "terms change"],
 ];
 
 /**

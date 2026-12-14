@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { Ban, Info, Layers, Pencil, Power, Trash2 } from "lucide-react";
-import { PurgeDialog } from "../components/purge-button";
+import { PurgeDialog, usePurgeSelection } from "../components/purge-button";
 import { toast } from "sonner";
 import { useOperation, useVipProducts } from "@/data/business-queries";
 import { useCreateTierLevel, useTierLevels, useUpdateTierLevel } from "@/data/tier-queries";
@@ -76,7 +76,7 @@ export function TierLevelsPanel({ adding, onCloseAdd }: { adding: boolean; onClo
   const isRowUnread = useUnreadRows("tier-level");
   const products = useVipProducts();
   const canManage = useOperation("vip-products.manage");
-  const canPurge = useOperation("data.purge");
+  const canPurge = usePurgeSelection();
   const canEdit = useAccessSnapshot().can("vip-products", "edit");
   const updateLevel = useUpdateTierLevel();
   const [purging, setPurging] = useState<{ type: "tierLevel"; id: string } | null>(null);

@@ -31,16 +31,16 @@ export function auditData(actor: Actor | null, spec: AuditSpec, correlationId?: 
  * commits or nothing does. Guards inside `fields` (see the `@check` blocks) abort and roll everything
  * back; `markers` turns each guard's message into the API error to return.
  */
-export async function transact(
+export async function transact<T = void>(
   actor: Actor | null,
   input: { variableDefinitions: string; fields: string; variables: Record<string, unknown>; audit: AuditSpec[]; markers?: Record<string, ApiError> },
-): Promise<void> {
+): Promise<T> {
   const audits = input.audit.map((spec, index) => ({ alias: `audit${index}`, variable: `$audit${index}`, data: auditData(actor, spec) }));
   const variableDefinitions = [input.variableDefinitions, ...audits.map((item) => `${item.variable}: AuditEvent_Data!`)].filter(Boolean).join(", ");
   const auditFields = audits.map((item) => `${item.alias}: auditEvent_insert(data: ${item.variable})`).join("\n");
   const variables = { ...input.variables, ...Object.fromEntries(audits.map((item) => [item.variable.slice(1), item.data])) };
   try {
-    await dbWrite(`mutation(${variableDefinitions}) @transaction {\n${input.fields}\n${auditFields}\n}`, variables);
+    return await dbWrite<T>(`mutation(${variableDefinitions}) @transaction {\n${input.fields}\n${auditFields}\n}`, variables);
   } catch (error) {
     const markers = { STALE_ROW: conflict("retry", "Another change was saved at the same moment. Reload and try again."), ...(input.markers ?? {}) };
     for (const [marker, apiError] of Object.entries(markers)) if (failedCheck(error, marker)) throw apiError;

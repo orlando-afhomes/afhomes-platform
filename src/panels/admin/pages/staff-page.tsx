@@ -95,7 +95,7 @@ export function StaffPage({
   const access = useAccessSnapshot();
   const canManageAccounts = access.can("accounts", "view");
   const canEditStaff = access.can("staff", "edit") && access.operations.has("organization.staff.manage");
-  const canPurge = access.operations.has("data.purge");
+  const canPurge = usePurgeSelection();
   const canDeleteStaff = canPurge && access.can("staff", "delete");
   const canEditAccount = access.can("accounts", "edit");
   const canDeleteAccount = canPurge && access.can("accounts", "delete");

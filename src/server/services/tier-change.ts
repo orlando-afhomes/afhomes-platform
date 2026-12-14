@@ -107,11 +107,11 @@ export async function requestTierChange(actor: Actor, id: string, input: TierCha
     requireModuleAction(actor, "sales", "edit");
     if (!isPreparer(actor, contract)) throw invalid("Requesting a card level change is not allowed for this identity.");
   }
-  if (!contract.vipNumber) throw conflict("vip_number_missing", "No VIP Number is issued yet. Change the level through Amend Terms instead.");
+  if (!contract.vipNumber) throw conflict("vip_number_missing", "No VIP Number is issued yet. Change the level through Change Terms instead.");
   if (contract.status === "cancelled") throw conflict("contract_closed", "A cancelled contract cannot change its card level.");
   if (contract.replacedByContractId) throw conflict("already_replaced", "This contract was already replaced by a card level change.");
   if (isPendingChange(contract.tierChange)) throw conflict("tier_change_pending", "Resolve the current card level change before requesting another.");
-  if (isPendingChange(contract.termsAmendment)) throw conflict("amendment_pending", "Resolve the current terms amendment before changing the card level.");
+  if (isPendingChange(contract.termsAmendment)) throw conflict("amendment_pending", "Resolve the current terms change before changing the card level.");
   if (!special && (input.priceCentavos !== undefined || input.months !== undefined)) throw invalid("Custom terms require a Non-Standard contract.");
   const saleBox = await loadSaleForContract(contract.id);
   const sale = saleBox?.sale;

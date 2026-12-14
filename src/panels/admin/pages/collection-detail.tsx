@@ -52,11 +52,11 @@ export function FinanceCollectionDetailPage({ contractId }: { contractId: string
             <SendBackNonStandardDialog contract={contract} open={sendBackOpen} onClose={() => setSendBackOpen(false)} />
             {paymentActions.dialogs}
             {contract.termsAmendment?.status === "pending_finance" ? (
-              <InfoNote title="Terms Amendment Awaiting Finance">
+              <InfoNote title="Terms Change Awaiting Finance">
                 <div className="tw:flex tw:flex-col tw:gap-2">
                   <span>{contract.termsAmendment.reason}</span>
                   <span>Revised price ₱{(contract.termsAmendment.priceCentavos / 100).toLocaleString("en-PH", { minimumFractionDigits: 2 })}</span>
-                  <Button type="button" variant="success" className={BUTTON} onClick={() => void action.mutateAsync({ id: contract.id, action: "confirmTermsAmendment" })}>Confirm Amendment</Button>
+                  <Button type="button" variant="success" className={BUTTON} onClick={() => void action.mutateAsync({ id: contract.id, action: "confirmTermsAmendment" })}>Confirm Terms Change</Button>
                 </div>
               </InfoNote>
             ) : null}

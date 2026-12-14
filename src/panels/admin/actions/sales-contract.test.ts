@@ -178,7 +178,7 @@ describe("buildContractMenuProps", () => {
     };
     const menu = buildContractMenuProps(contractFixture({ status: "draft", paymentCode: "G1T04S" }), perms, allContractCallbacks());
     expect(menu.extraItems.map(({ label }) => label)).toEqual([
-      "Submit Contract", "Submit Payment", "Change Card", "Edit Details", "Amend Terms", "Cancel Contract",
+      "Submit Contract", "Submit Payment", "Change Card", "Edit Details", "Change Terms", "Cancel Contract",
     ]);
   });
 
@@ -288,7 +288,7 @@ describe("distinctActionButtonVariants", () => {
       { key: "payment", label: "Submit Payment", tone: "info" as const, icon: Check, onClick: click },
       { key: "level", label: "Change Card Level", tone: "info" as const, icon: Check, onClick: click },
       { key: "cancel", label: "Request Cancellation", tone: "warning" as const, icon: Ban, onClick: click },
-      { key: "amend", label: "Amend Terms", tone: "warning" as const, icon: Ban, onClick: click },
+      { key: "amend", label: "Change Terms", tone: "warning" as const, icon: Ban, onClick: click },
     ];
     const variants = distinctActionButtonVariants(items);
     expect(new Set(variants).size).toBe(items.length);

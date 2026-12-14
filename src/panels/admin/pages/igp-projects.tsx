@@ -27,7 +27,7 @@ import { TextField } from "@/shared/forms/modern";
 import { matchesSearch } from "@/shared/lib/search";
 import { Button } from "@/shared/ui/button";
 import { ReadOpenedRecord, unreadRowProps, useUnreadRows } from "../notifications/record-read";
-import { PurgeDialog } from "../components/purge-button";
+import { PurgeDialog, usePurgeSelection } from "../components/purge-button";
 
 /** Row menu items carry the same shape as the detail footer, plus the next-step hint. */
 type ProjectAction = RowActionItem & { next?: boolean };
@@ -47,7 +47,7 @@ export function IgpProjectsActions({ onAdd }: { onAdd: () => void }) {
 
 export function IgpProjectsTab({ adding, onAddingClose }: { adding: boolean; onAddingClose: () => void }) {
   const canManage = useOperation("igp.manage");
-  const canPurge = useOperation("data.purge");
+  const canPurge = usePurgeSelection();
   const catalogQuery = useIgpCatalog();
   const isProjectUnread = useUnreadRows("igp-project");
   const isUnitUnread = useUnreadRows("igp-unit");
@@ -119,9 +119,9 @@ export function IgpProjectsTab({ adding, onAddingClose }: { adding: boolean; onA
               unit.status === "active"
                 ? { key: "deactivate", label: "Deactivate", tone: "warning", icon: Ban, onClick: () => setUnitStatus(unit, "inactive") }
                 : { key: "reactivate", label: "Reactivate", tone: "success", icon: RotateCcw, onClick: () => setUnitStatus(unit, "active") },
-              ...(unit.inUse ? [] : [{ key: "purge", label: "Delete", tone: "danger" as const, icon: Trash2, onClick: () => setPurgingUnit(unit.id) }]),
+              ...(!canPurge || unit.inUse ? [] : [{ key: "purge", label: "Delete", tone: "danger" as const, icon: Trash2, onClick: () => setPurgingUnit(unit.id) }]),
             ]}
-            deleteDisabledReason={unit.inUse ? "A sale uses this unit or lot. Deactivate it instead." : null} />
+            deleteDisabledReason={canPurge && unit.inUse ? "A sale uses this unit or lot. Deactivate it instead." : null} />
         </span>,
         wide: true,
       };

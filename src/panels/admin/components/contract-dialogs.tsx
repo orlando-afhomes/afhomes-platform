@@ -61,23 +61,23 @@ export function ProposeTermsAmendmentDialog({ contract, onClose }: DialogProps) 
       const parsedMonths = Number(months);
       if (contract.classification === "N" && (!Number.isInteger(parsedMonths) || parsedMonths < 1 || parsedMonths > 12)) return setError("Enter between 1 and 12 monthly payments.");
       await action.mutateAsync({ id: contract.id, action: "proposeTermsAmendment", priceCentavos: Math.round(parsed * 100), schemeId, reason: reason.trim(), dueDates: dates, ...(contract.classification === "N" ? { months: parsedMonths } : {}) });
-      toast.success("Amendment submitted for approval.");
+      toast.success("Terms change submitted for approval.");
       onClose();
-    } catch (failure) { setError(failure instanceof Error ? failure.message : "Could not submit the amendment."); }
+    } catch (failure) { setError(failure instanceof Error ? failure.message : "Could not submit the terms change."); }
   };
-  return <FormDialog open title="Amend Contract Terms" description="The current price, payment plan, and payment history will be reviewed before any change takes effect." submitText="Submit Amendment" pending={action.isPending} error={error} onClose={onClose} onSubmit={() => void send()}>
+  return <FormDialog open title="Change Contract Terms" description="The current price, payment plan, and payment history will be reviewed before any change takes effect." submitText="Submit Terms Change" pending={action.isPending} error={error} onClose={onClose} onSubmit={() => void send()}>
     <MoneyField label="New total price" required value={price} onChange={setPrice} />
     <SelectField label="Payment plan" required value={schemeId} options={(schemes.data ?? []).filter((item) => item.availability === "available" && item.applicableTiers.includes(contract.productCode)).map((item) => ({ value: item.id, label: item.label }))} onChange={setSchemeId} />
     {contract.classification === "N" ? <TextField label="Monthly payments (1 to 12)" required value={months} onChange={setMonths} inputMode="numeric" /> : null}
     {contract.schedule.map((line) => <StandardDateField key={line.seq} label={`Payment ${line.seq} due date`} value={dates[line.seq] ?? ""} onChange={(value) => setDates((current) => ({ ...current, [line.seq]: value }))} />)}
     <TextAreaField label="Reason" required value={reason} onChange={setReason} />
-    {contract.signedAgreementRecordedDate ? <TextField label="Signed Reference" value="Assigned on submit (AM-YYYY-NNNN)" onChange={() => undefined} disabled hint="The system numbers the signed amendment." /> : null}
+    {contract.signedAgreementRecordedDate ? <TextField label="Signed Reference" value="Assigned on submit (AM-YYYY-NNNN)" onChange={() => undefined} disabled hint="The system numbers the signed terms change." /> : null}
   </FormDialog>;
 }
 
 /**
  * Card level change dialog (doc 05 §13 item 7, doc 06 §9.3). Before a VIP Number exists it proposes a
- * Terms Amendment carrying the new product code; after the number exists it requests a replacement sale.
+ * terms change carrying the new product code; after the number exists it requests a replacement sale.
  */
 export function TierChangeDialog({ contract, payments, onClose }: DialogProps & { payments: PaymentView[] }) {
   const action = useContractAction();
@@ -147,7 +147,7 @@ export function TierChangeDialog({ contract, payments, onClose }: DialogProps & 
             <dd className="tw:text-right">{money(split.excessCentavos > 0 ? split.excessCentavos : Math.max(0, priceCentavos - split.creditCentavos))}</dd>
           </dl>
           <hr className="tw:my-4 tw:border-0 tw:border-t tw:border-border" />
-          <p className="tw:text-muted-foreground">{beforeNumber ? "The Terms Amendment rebuilds the schedule, benefits, validity and payment code. Any excess is flagged for Finance refund review." : "The old sale closes as Upgraded or Downgraded under OCT R32: released unpaid commissions are held and paid commissions are clawed back. The new sale earns at its own level from zero."}</p>
+          <p className="tw:text-muted-foreground">{beforeNumber ? "The terms change rebuilds the schedule, benefits, validity and payment code. Any excess is flagged for Finance refund review." : "The old sale closes as Upgraded or Downgraded under OCT R32: released unpaid commissions are held and paid commissions are clawed back. The new sale earns at its own level from zero."}</p>
         </div>
       ) : null}
       <TextField label={beforeNumber ? "Signed Reference" : "Signed Agreement Reference"} value={returned?.signedReference ?? "Assigned on submit (AM-YYYY-NNNN)"} onChange={() => undefined} disabled hint="The system numbers the signed agreement." />
@@ -172,7 +172,7 @@ export function ApproveLevelChangeDialog({ contract, onClose }: DialogProps) {
       setError(failure instanceof Error ? failure.message : "Could not approve the level change.");
     }
   };
-  return <FormDialog open title="Approve Non-Standard Level Change" description={`Signed agreement or amendment reference: ${change?.signedReference ?? "Not recorded"}. Enter the separate signed approval reference.`} submitText="Approve Level Change" pending={action.isPending} error={error} onClose={onClose} onSubmit={() => void send()}>
+  return <FormDialog open title="Approve Non-Standard Level Change" description={`Signed agreement or terms change reference: ${change?.signedReference ?? "Not recorded"}. Enter the separate signed approval reference.`} submitText="Approve Level Change" pending={action.isPending} error={error} onClose={onClose} onSubmit={() => void send()}>
     <TextField label="Signed approval reference" required value={reference} onChange={setReference} />
   </FormDialog>;
 }

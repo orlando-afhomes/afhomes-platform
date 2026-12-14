@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -11,7 +11,7 @@ import { Money } from "@/shared/components/modern/money";
 import { humanize } from "@/shared/lib/humanize";
 import { useOperation } from "@/data/business-queries";
 import { ApiRequestError } from "@/data/http/client";
-import { usePurgePreview, useRunPurge } from "@/data/queries";
+import { usePurgePreview, usePurgeSettings, useRunPurge } from "@/data/queries";
 import type { PurgePreview, PurgeType } from "@/modules/data-cleanup/types";
 import { Button } from "@/shared/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
@@ -34,7 +34,9 @@ export function bulkRetryIds(error: unknown): string[] {
  * (`data.purge`). Permanent delete no longer needs a Testing-mode switch (owner decision, 2026-12-13).
  */
 export function usePurgeSelection(): boolean {
-  return useOperation("data.purge");
+  const allowed = useOperation("data.purge");
+  const settings = usePurgeSettings();
+  return allowed && !settings.isError && settings.data?.testingMode === true;
 }
 
 const ID_KEY: Record<RecordType, "customerId" | "paymentId" | "saleId" | "memberId" | "staffId" | "departmentId" | "roleId" | "accountId" | "tierLevelId" | "productCode" | "outletId" | "referenceEntryId" | "igpUnitId" | "igpProjectId"> = {
@@ -88,7 +90,16 @@ const TITLE: Record<RecordType, string> = {
   igpProject: "IGP project",
 };
 
-export function PurgeDialog({ type, recordId, open, onClose, onDone }: { type: RecordType; recordId: string; open: boolean; onClose: () => void; onDone: () => void }) {
+export function PurgeDialog(props: Parameters<typeof PurgeDialogContent>[0]) {
+  const canPurge = usePurgeSelection();
+  const { open, onClose } = props;
+  useEffect(() => {
+    if (!canPurge && open) onClose();
+  }, [canPurge, open, onClose]);
+  return canPurge && open ? <PurgeDialogContent {...props} /> : null;
+}
+
+function PurgeDialogContent({ type, recordId, open, onClose, onDone }: { type: RecordType; recordId: string; open: boolean; onClose: () => void; onDone: () => void }) {
   const preview = usePurgePreview();
   const run = useRunPurge();
   const queryClient = useQueryClient();
@@ -223,8 +234,16 @@ export function PurgeDialog({ type, recordId, open, onClose, onDone }: { type: R
 }
 
 /** Permanent bulk delete for ticked rows; one request, capped on the server at 50 records. */
-export function PurgeBulkButton({ type, ids, onDone }: { type: BulkType; ids: readonly string[]; onDone?: () => void }) {
+export function PurgeBulkButton(props: Parameters<typeof PurgeBulkContent>[0]) {
   const canSelect = usePurgeSelection();
+  const { ids, onDone } = props;
+  useEffect(() => {
+    if (!canSelect && ids.length) onDone?.();
+  }, [canSelect, ids.length, onDone]);
+  return canSelect ? <PurgeBulkContent {...props} /> : null;
+}
+
+function PurgeBulkContent({ type, ids, onDone }: { type: BulkType; ids: readonly string[]; onDone?: () => void }) {
   const preview = usePurgePreview();
   const run = useRunPurge();
   const queryClient = useQueryClient();
@@ -255,7 +274,7 @@ export function PurgeBulkButton({ type, ids, onDone }: { type: BulkType; ids: re
     setConfirmOpen(false);
     setOpen(true);
   };
-  if (!canSelect || activeIds.length === 0) return null;
+  if (activeIds.length === 0) return null;
 
   const loadPreview = () => {
     setError(null);

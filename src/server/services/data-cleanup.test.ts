@@ -30,16 +30,43 @@ describe.skipIf(!up)("permanent data cleanup (emulators)", () => {
   }, 60_000);
 
   afterAll(async () => {
+    await cleanup.setTestingMode(superAdmin, false);
     // The disposable test database is reset on emulator restart; notes are removed by the note tests.
     await db.dbWrite(`mutation { auditEvent_deleteMany(where: { action: { in: ["TEST_PURGE", "DATA_CLEANUP_PURGED", "CLOSED_MONTH_CHANGED_AFTER_CLOSE"] } }) }`).catch(() => undefined);
   });
 
-  it("is Super Administrator only, with no Testing-mode switch (owner decision, 2026-12-13)", async () => {
+  it("blocks permanent deletion while the switch is off", async () => {
     await expect(cleanup.getPurgeSettings(admin)).rejects.toMatchObject({ status: 403 });
     await expect(cleanup.previewPurge(admin, { type: "customer", customerId: newId() })).rejects.toMatchObject({ status: 403 });
-    // The Super Administrator can preview without any toggle; a missing customer is a 404, not a Testing-mode refusal.
-    await expect(cleanup.previewPurge(superAdmin, { type: "customer", customerId: newId() })).rejects.toMatchObject({ status: 404 });
+    await cleanup.setTestingMode(superAdmin, false);
+    await expect(cleanup.setTestingMode(admin, true)).rejects.toMatchObject({ status: 403 });
+    const off = { status: 403, code: "testing_mode_off" };
+    await expect(cleanup.previewPurge(superAdmin, { type: "customer", customerId: newId() })).rejects.toMatchObject(off);
+    await expect(cleanup.purge(superAdmin, { type: "audit", ids: [newId()], confirmation: "DELETE", reason: "test" })).rejects.toMatchObject(off);
+    await expect(cleanup.deletePurgeRecords(superAdmin, { all: true })).rejects.toMatchObject(off);
+    await cleanup.setTestingMode(superAdmin, true);
   }, 60_000);
+
+  it("rolls back a destructive transaction when its settings-row guard loses to OFF", async () => {
+    const id = newId();
+    const key = `test-guard-${id}`;
+    const { transact } = await import("@/server/services/common");
+    await db.dbWrite(`mutation($id: UUID!, $key: String!) { purgeSettings_insert(data: { id: $id, key: $key, testingMode: true }) }`, { id, key });
+    try {
+      await db.dbWrite(`mutation($id: UUID!) { purgeSettings_update(id: $id, data: { testingMode: false }) }`, { id });
+      await expect(transact(superAdmin, {
+        variableDefinitions: "$id: UUID!",
+        fields: `gate: purgeSettings_updateMany(where: { id: { eq: $id }, testingMode: { eq: true } }, data: { testingMode: true }) @check(expr: "this == 1", message: "PURGE_OFF")
+          purgeSettings_delete(id: $id)`,
+        variables: { id },
+        audit: [],
+      })).rejects.toThrow(/PURGE_OFF/);
+      const result = await db.dbRead(`query($id: UUID!) { purgeSettings(id: $id) { testingMode } }`, { id });
+      expect(result).toEqual({ purgeSettings: { testingMode: false } });
+    } finally {
+      await db.dbWrite(`mutation($id: UUID!) { purgeSettings_delete(id: $id) }`, { id });
+    }
+  });
 
   it("permanently deletes a department: its roles go, its staff stay unlinked, and a note is kept", async () => {
     const db2 = db;
@@ -65,7 +92,15 @@ describe.skipIf(!up)("permanent data cleanup (emulators)", () => {
     expect(preview.counts.departmentRoles).toBe(1);
     expect(preview.counts.staffMembersUnlinked).toBe(1);
 
-    const note = await cleanup.purge(superAdmin, { type: "department", departmentId, confirmation: name, reason: "Emulator test cleanup" });
+    const request = { type: "department" as const, departmentId, confirmation: name, reason: "Emulator test cleanup" };
+    await cleanup.setTestingMode(superAdmin, false);
+    try {
+      await expect(cleanup.purge(superAdmin, request)).rejects.toMatchObject({ status: 403, code: "testing_mode_off" });
+      expect(await db2.dbRead(`query($id: UUID!) { department(id: $id) { id } }`, { id: departmentId })).toEqual({ department: { id: departmentId } });
+    } finally {
+      await cleanup.setTestingMode(superAdmin, true);
+    }
+    const note = await cleanup.purge(superAdmin, request);
     expect(note.recordType).toBe("department");
     expect(note.recordIds).toEqual([departmentId]);
 

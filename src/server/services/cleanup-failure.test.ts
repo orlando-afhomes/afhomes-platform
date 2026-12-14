@@ -41,6 +41,7 @@ describe.skipIf(!up)("receipt purge failure recovery (emulators)", () => {
   }, 60_000);
 
   afterAll(async () => {
+    await cleanup.setTestingMode(superAdmin, false);
     await db.dbWrite(`mutation { auditEvent_deleteMany(where: { action: { in: ["DATA_CLEANUP_PURGED", "CLOSED_MONTH_CHANGED_AFTER_CLOSE"] } }) }`).catch(() => undefined);
   });
 
@@ -62,6 +63,7 @@ describe.skipIf(!up)("receipt purge failure recovery (emulators)", () => {
       d: { id: paymentId, contractId, customerId, purpose: "full", amountCentavos: "100000", method: "Cash", paidDate: "2026-12-01", countedDate: "2026-12-01", status: "verified", submittedAt: now, verifiedAt: now, verifiedDate: "2026-12-02" },
     });
 
+    await cleanup.setTestingMode(superAdmin, true);
     state.failAt = 3;
     await expect(cleanup.purgeReceipt(superAdmin, { paymentId, confirmation: paymentId, reason: "Failure test" })).rejects.toMatchObject({ status: 409, code: "cleanup_pending" });
     state.failAt = 0;
@@ -76,6 +78,10 @@ describe.skipIf(!up)("receipt purge failure recovery (emulators)", () => {
       old: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
     });
 
+    await cleanup.setTestingMode(superAdmin, false);
+    await expect(cleanup.resumePendingPurgeJobs(superAdmin)).resolves.toBe(0);
+    await cleanup.setTestingMode(superAdmin, true);
+    await cleanup.purgeReceipt(superAdmin, { paymentId, confirmation: paymentId, reason: "Retry" });
     await cleanup.resumePendingPurgeJobs(superAdmin);
     const after = await db.dbRead<{ payment: { id: string } | null }>(`query($id: UUID!) { payment(id: $id) { id } }`, { id: paymentId });
     expect(after.payment).toBeNull();

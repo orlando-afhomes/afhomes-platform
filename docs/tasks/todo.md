@@ -4,6 +4,10 @@ How this file works: it holds the latest implementation plan and only the work t
 
 Rules that apply to every phase (`AGENTS.md`): each phase starts only on the owner's yes. Commit, push, release, production migration, deletion and any cloud change each need the owner's direct command. Check read-only first. Report real results.
 
+## In progress: Restore the permanent-delete switch
+
+- [ ] Restore the default-off Super Administrator switch in Data Cleanup. Enforce it at the server for record purges, audit entries, and delete-note removal. Verify transaction ordering and recovery on disposable emulators.
+
 ## Phase 1: Retire spreadsheet imports
 
 - [ ] Production cleanup and migration of the four retired import tables (`ReceiptImportBatch`, `CustomerImportJob`, `CustomerImportRow`, `IgpHistoryBatch`), after every issued IGP Series Number is reserved in `IssuedNumberReservation`. The local removal, cleanup preview and local schema drop are finished; this step needs the owner's separate direct command.

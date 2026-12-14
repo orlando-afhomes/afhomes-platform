@@ -300,10 +300,10 @@ export async function proposeTermsAmendment(actor: Actor, id: string, input: Pro
     requireModuleAction(actor, "sales", "edit");
     if (!isPreparer(actor, contract)) throw new ApiError(403, "forbidden", "Editing this contract is not allowed for this identity.");
   }
-  if (isPendingChange(contract.termsAmendment) || isPendingChange(contract.tierChange)) throw conflict("amendment_pending", "Resolve the current terms amendment before proposing another.");
+  if (isPendingChange(contract.termsAmendment) || isPendingChange(contract.tierChange)) throw conflict("amendment_pending", "Resolve the current terms change before proposing another.");
   if (!Number.isSafeInteger(input.priceCentavos) || input.priceCentavos <= 0) throw invalid("Enter a total price greater than zero.");
   const reason = input.reason.trim();
-  if (!reason) throw invalid("A reason is required for a terms amendment.", { reason: "Enter the reason for this change." });
+  if (!reason) throw invalid("A reason is required for a terms change.", { reason: "Enter the reason for this change." });
 
   const scheme = (await loadPaymentSchemes()).find((item) => item.id === input.schemeId);
   if (!scheme || scheme.availability !== "available") throw invalid("Choose an available payment plan.");
@@ -385,7 +385,7 @@ export async function approveTermsAmendment(actor: Actor, id: string, approvalRe
   requireOperation(actor, "contracts.approve");
   const { contract, version } = await visibleContract(actor, id);
   const amendment = contract.termsAmendment;
-  if (!amendment || amendment.status !== "pending_admin") throw conflict("amendment_not_pending", "This amendment is not waiting for Administrator approval.");
+  if (!amendment || amendment.status !== "pending_admin") throw conflict("amendment_not_pending", "This terms change is not waiting for Administrator approval.");
   const special = contract.classification === "N" && Boolean(amendment.productCode);
   if (special && !activeRoles(actor.identity).includes("super_admin")) throw new ApiError(403, "forbidden", "Only a Super Administrator can approve this Non-Standard level change.");
   const reference = approvalReference?.trim();
@@ -400,12 +400,12 @@ export async function confirmTermsAmendment(actor: Actor, id: string): Promise<C
   requireOperation(actor, "finance.verify");
   const { contract, version } = await visibleContract(actor, id);
   const amendment = contract.termsAmendment;
-  if (!amendment || amendment.status !== "pending_finance") throw conflict("amendment_not_pending", "This amendment is not waiting for Finance confirmation.");
+  if (!amendment || amendment.status !== "pending_finance") throw conflict("amendment_not_pending", "This terms change is not waiting for Finance confirmation.");
   const special = contract.classification === "N" && Boolean(amendment.productCode);
   if (special && !canConfirmNonStandardLevelChange(actor.identity, amendment.approvedBy)) throw new ApiError(403, "forbidden", "Finance or the approving Super Administrator must confirm this change.");
   if (special && (!amendment.approvalReference || contract.vipNumber || contract.status === "cancelled" || contract.cancellation?.status === "requested")) throw conflict("level_change_invalid", "This change needs signed approval and an active contract without a VIP Number.");
   const sameApprover = amendment.approvedBy === actor.userId;
-  if (sameApprover && !activeRoles(actor.identity).includes("super_admin")) throw conflict("second_approver_required", "A different Finance user must confirm this amendment. Only the Super Administrator may perform both steps.");
+  if (sameApprover && !activeRoles(actor.identity).includes("super_admin")) throw conflict("second_approver_required", "A different Finance user must confirm this terms change. Only the Super Administrator may perform both steps.");
   const sale = await loadSaleForContract(contract.id);
   if (sale && sale.sale.status !== "confirmed" && sale.sale.status !== "pending" && contract.status !== "cancelled") throw conflict("sale_closed", "This sale cannot be amended in its current state.");
   const payments = await loadPaymentsOfContract(contract.id, sale?.sale.id ?? null);

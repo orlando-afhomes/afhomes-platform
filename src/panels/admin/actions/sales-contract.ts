@@ -254,7 +254,7 @@ export function buildContractMenuProps(contract: ContractMenuContract, perms: Co
     add(extraItems, { key: "edit-details", label: "Edit Details", tone: "warning", icon: Pencil, onClick: cb.onEdit });
   }
   if ((perms.canPrepare || perms.canRequestNonStandardLevelChange) && !isPendingChange(contract.termsAmendment) && cb.onAmendTerms) {
-    add(extraItems, { key: "amend-terms", label: "Amend Terms", tone: "warning", icon: Pencil, onClick: cb.onAmendTerms });
+    add(extraItems, { key: "amend-terms", label: "Change Terms", tone: "warning", icon: Pencil, onClick: cb.onAmendTerms });
   }
   const mayCancel = perms.canApprove || (perms.canCancel ?? perms.canPrepare);
   if (mayCancel && cancellable && !moneyLocked && cb.onCancel) {

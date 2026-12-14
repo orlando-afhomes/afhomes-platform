@@ -45,7 +45,7 @@ New pricing or benefits apply only to transactions eligible under the new config
 
 A tier may be made unavailable for future sales without deleting its historical identity. Existing contracts, memberships, card identifiers, and sales remain preserved.
 
-> **Owner decision (2026-12-13): permanent delete of catalog records.** The row Delete button is permanent, with a preview, type-to-confirm, a reason and a delete note. It needs no Testing-mode switch. The rules are:
+> **Owner decision (2026-12-13): permanent delete of catalog records.** The row Delete button is permanent, with a preview, type-to-confirm, a reason and a delete note. It is available only while the Permanent Delete switch is on (owner decision, 2026-12-14; see rule 12). The rules are:
 > - **Product:** a product that any contract or sale uses cannot be deleted (finalized records are protected). Retire it, or deactivate it, instead. An unused product can be deleted.
 > - **Card level (tier):** deleting a card level also deletes every product under it. The delete is blocked if any of those products is used by a contract or sale. The card level then stays, and it should be retired instead.
 > - Historical contracts keep their own copy of the product code, configuration version, price and terms, as §3.1 requires, so they are not changed by a catalog delete.

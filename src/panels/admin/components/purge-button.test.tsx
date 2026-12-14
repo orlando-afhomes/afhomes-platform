@@ -4,15 +4,18 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ApiRequestError } from "@/data/http/client";
 import { notify } from "@/shared/components/modern/app-toaster";
-import { PurgeBulkButton, usePurgeSelection } from "./purge-button";
+import { PurgeBulkButton, PurgeDialog, usePurgeSelection } from "./purge-button";
+import { PurgeCustomerDialog } from "./purge-customer";
 
 const mocks = vi.hoisted(() => ({
   preview: vi.fn(),
   run: vi.fn(),
   canPurge: true,
+  enabled: true,
 }));
 
 vi.mock("@/data/queries", () => ({
+  usePurgeSettings: () => ({ data: { testingMode: mocks.enabled } }),
   usePurgePreview: () => ({ mutateAsync: mocks.preview, isPending: false }),
   useRunPurge: () => ({ mutateAsync: mocks.run, isPending: false }),
 }));
@@ -27,12 +30,18 @@ afterEach(() => {
 
 beforeEach(() => {
   mocks.canPurge = true;
+  mocks.enabled = true;
 });
 
 describe("bulk selection gate", () => {
-  it("shows the tick column for the Super Administrator (no Testing-mode switch, owner decision 2026-12-13)", () => {
+  it("shows the tick column for the Super Administrator when permanent delete is enabled", () => {
     const { result } = renderHook(() => usePurgeSelection());
     expect(result.current).toBe(true);
+  });
+
+  it("hides it when the switch is off", () => {
+    mocks.enabled = false;
+    expect(renderHook(() => usePurgeSelection()).result.current).toBe(false);
   });
 
   it("hides it for every other role", () => {
@@ -156,5 +165,59 @@ describe("bulk purge retry selection", () => {
     await user.click(await screen.findByRole("button", { name: "Preview delete" }));
     await waitFor(() => expect(mocks.preview).toHaveBeenCalledWith({ type: "audit", ids: ["e1"] }));
     expect(await screen.findByRole("button", { name: "Delete permanently" })).toBeInTheDocument();
+  });
+});
+
+describe("permanent delete switch turns off", () => {
+  const wrap = (client: QueryClient, ui: React.ReactNode) => <QueryClientProvider client={client}>{ui}</QueryClientProvider>;
+
+  it.each([
+    ["single-record", (onClose: () => void) => <PurgeDialog type="customer" recordId="a" open onClose={onClose} onDone={vi.fn()} />],
+    ["customer", (onClose: () => void) => <PurgeCustomerDialog customerId="a" customerName="A" open onClose={onClose} onDone={vi.fn()} />],
+  ])("closes an armed %s dialog and starts clean when it is turned back on", async (_name, dialog) => {
+    mocks.preview.mockResolvedValue(preview(["a"]));
+    const onClose = vi.fn();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const user = userEvent.setup();
+    const { rerender } = render(wrap(client, dialog(onClose)));
+
+    await user.click(await screen.findByRole("button", { name: "Preview delete" }));
+    expect(await screen.findByRole("button", { name: "Delete permanently" })).toBeInTheDocument();
+
+    mocks.enabled = false;
+    rerender(wrap(client, dialog(onClose)));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("button", { name: "Delete permanently" })).toBeNull();
+
+    mocks.enabled = true;
+    rerender(wrap(client, dialog(onClose)));
+    expect(await screen.findByRole("button", { name: "Preview delete" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete permanently" })).toBeNull();
+    expect(mocks.run).not.toHaveBeenCalled();
+  });
+
+  it("clears the staged selection, hides the bulk dialog, and requires a fresh preview after it returns", async () => {
+    mocks.preview.mockResolvedValue(preview(["a"]));
+    const onDone = vi.fn();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const user = userEvent.setup();
+    const bulk = () => <PurgeBulkButton type="customer" ids={["a"]} onDone={onDone} />;
+    const { rerender } = render(wrap(client, bulk()));
+
+    await user.click(await screen.findByRole("button", { name: /^delete \(1\)$/i }));
+    await user.click(await screen.findByRole("button", { name: "Preview delete" }));
+    expect(await screen.findByRole("button", { name: "Delete permanently" })).toBeInTheDocument();
+
+    mocks.enabled = false;
+    rerender(wrap(client, bulk()));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: /delete/i })).toBeNull();
+
+    mocks.enabled = true;
+    rerender(wrap(client, bulk()));
+    await user.click(await screen.findByRole("button", { name: /^delete \(1\)$/i }));
+    expect(await screen.findByRole("button", { name: "Preview delete" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete permanently" })).toBeNull();
+    expect(mocks.run).not.toHaveBeenCalled();
   });
 });

@@ -10,7 +10,7 @@ import { QueryState } from "@/shared/components/modern/query-state";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
 import { AdminPage } from "@/shared/components/admin";
 import { RowActionsMenu, type RowActionItem } from "@/shared/components/modern/row-menu";
-import { PurgeDialog } from "../components/purge-button";
+import { PurgeDialog, usePurgeSelection } from "../components/purge-button";
 import { StatusBadge } from "@/shared/components/modern/status-badge";
 import { Button } from "@/shared/ui/button";
 import type { Department } from "@/modules/organization/types";
@@ -49,7 +49,8 @@ export function DepartmentsPage({
   const staffQuery = useStaff();
   const access = useAccessSnapshot();
   const canEdit = access.can("departments", "edit");
-  const canDelete = access.can("departments", "delete") && access.operations.has("data.purge");
+  const canPurge = usePurgeSelection();
+  const canDelete = access.can("departments", "delete") && canPurge;
   const [purging, setPurging] = useState<Department | null>(null);
 
   const [search, setSearch] = useState("");

@@ -2,7 +2,7 @@ import type { MockAsyncOptions } from "@/data/contracts/async-options";
 import type { AccountRepository } from "@/data/contracts/account-repository";
 import type { AccreditationRepository, AaNumberResolution, PublicVerifyOutcome } from "@/data/contracts/accreditation-repository";
 import type { DataCleanupRepository } from "@/data/contracts/data-cleanup";
-import type { PurgePreview, PurgeRecordView } from "@/modules/data-cleanup/types";
+import type { PurgePreview, PurgeRecordView, PurgeSettings } from "@/modules/data-cleanup/types";
 import { CustomerImageUploadError, CustomerValidationError, type CustomerPage, type CustomerRepository } from "@/data/contracts/customer-repository";
 import type { ApproveDealResult, ContractPage, ContractRepository, ContractView } from "@/data/contracts/contract-repository";
 import type { ListPageQuery, ListPageResult } from "@/data/contracts/list-page";
@@ -444,6 +444,8 @@ const accreditations = (): Partial<AccreditationRepository> => ({
 });
 
 const dataCleanup = (): Partial<DataCleanupRepository> => ({
+  settings: (signal) => apiFetch<PurgeSettings>("/data-cleanup/settings", { signal }),
+  setTestingMode: (testingMode) => apiFetch<PurgeSettings>("/data-cleanup/settings", { method: "POST", body: { testingMode } }),
   preview: async (input) => apiFetch<PurgePreview>("/data-cleanup/preview", { method: "POST", body: input }),
   purge: async (input) => apiFetch<PurgeRecordView>("/data-cleanup/purge", { method: "POST", body: input }),
   listRecords: async () => (await apiFetch<{ items: PurgeRecordView[] }>("/data-cleanup/records")).items,

@@ -34,24 +34,36 @@ async function openCustomColor() {
   return user;
 }
 
-it.each([['active', 'Deactivate'], ['inactive', 'Activate']] as const)("matches row and detail actions for a %s card level", async (status, transition) => {
+it.each([
+  ['active', 'Deactivate', true], ['inactive', 'Activate', true], ['active', 'Deactivate', false], ['inactive', 'Activate', false],
+] as const)("matches row and detail actions for a %s card level with permanent delete %s", async (status, transition, deleteOn) => {
+  let settingsRequested = false;
   const user = userEvent.setup();
   renderWithApi(<TierLevelsPanel adding={false} onCloseAdd={() => undefined} />, "dev-super-admin", (url) => {
+    if (url.pathname === "/api/v1/data-cleanup/settings") { settingsRequested = true;
+      return json({ testingMode: deleteOn, updatedAt: null });
+    }
     if (url.pathname === "/api/v1/tier-levels") {
       return json({ items: [{ id: "tier-platinum", name: "Platinum", colorKey: "gold", sortOrder: 4, status, productCount: 0, inUse: false }] });
     }
   });
 
   fireEvent.click(await screen.findByRole("button", { name: "Actions for Platinum" }));
-  expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent?.trim())).toEqual(["Edit Level", transition, "Delete Level"]);
+  await waitFor(() => expect(settingsRequested).toBe(true));
+  if (deleteOn) await screen.findByRole("menuitem", { name: "Delete Level" });
+  expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent?.trim())).toEqual(["Edit Level", transition, ...(deleteOn ? ["Delete Level"] : [])]);
   await user.keyboard("{Escape}");
 
   fireEvent.click(screen.getByRole("row", { name: "Open Platinum" }));
   const sheet = within(await screen.findByRole("dialog", { name: "Platinum" }));
   expect(sheet.getByRole("button", { name: "Edit Level" })).toBeInTheDocument();
   expect(sheet.getByRole("button", { name: transition })).toBeInTheDocument();
-  fireEvent.click(sheet.getByRole("button", { name: "More actions" }));
-  expect(await screen.findByRole("menuitem", { name: "Delete Level" })).toBeInTheDocument();
+  if (deleteOn) {
+    fireEvent.click(sheet.getByRole("button", { name: "More actions" }));
+    expect(await screen.findByRole("menuitem", { name: "Delete Level" })).toBeInTheDocument();
+  } else {
+    expect(sheet.queryByRole("button", { name: "More actions" })).toBeNull();
+  }
 });
 
 describe("card level custom color", () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
 import { usePurgePreview, useRunPurge } from "@/data/queries";
@@ -12,9 +12,19 @@ import { Button } from "@/shared/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
+import { usePurgeSelection } from "./purge-button";
 import { Textarea } from "@/shared/ui/textarea";
 
-export function PurgeCustomerDialog({
+export function PurgeCustomerDialog(props: Parameters<typeof PurgeCustomerDialogContent>[0]) {
+  const canPurge = usePurgeSelection();
+  const { open, onClose } = props;
+  useEffect(() => {
+    if (!canPurge && open) onClose();
+  }, [canPurge, open, onClose]);
+  return canPurge && open ? <PurgeCustomerDialogContent {...props} /> : null;
+}
+
+function PurgeCustomerDialogContent({
   customerId,
   customerName,
   open,

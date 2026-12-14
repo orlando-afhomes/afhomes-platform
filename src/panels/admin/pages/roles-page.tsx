@@ -5,7 +5,7 @@ import { useCallback, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { ArrowDownAZ, ArrowUpAZ, Pencil, Trash2 } from "lucide-react";
 import { useAccessSnapshot } from "@/data/access-snapshot";
-import { PurgeDialog } from "../components/purge-button";
+import { PurgeDialog, usePurgeSelection } from "../components/purge-button";
 import type { DepartmentRole } from "@/modules/organization/types";
 import type { BuiltInRoleAccess } from "@/data/contracts/role-access";
 import { useBuiltInRoleAccess, useDepartments, useDepartmentRoles, useRoleOptions, useStaff } from "@/data/queries";
@@ -102,7 +102,7 @@ export function RolesPage({
 
   const access = useAccessSnapshot();
   const canEdit = access.can("roles", "edit") && access.operations.has("organization.roles.manage");
-  const canPurge = access.operations.has("data.purge");
+  const canPurge = usePurgeSelection();
   const roleActions = useCallback((record: DepartmentRole): RowActionItem[] => {
     if (!manageable.has(record.id)) return [];
     const items: RowActionItem[] = [];

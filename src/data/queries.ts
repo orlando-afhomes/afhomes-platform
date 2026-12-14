@@ -15,6 +15,7 @@ import type { SubmitRegistrationRequest } from "@/data/contracts/registration-re
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { ACCESS_QUERY_KEY, useAccessSnapshot } from "@/data/access-snapshot";
 import { createHttpRepositories } from "@/data/http/repositories";
+import { ApiRequestError } from "@/data/http/client";
 import { queryKeys } from "@/data/query-keys";
 import type { AuditQuery } from "@/modules/audit/types";
 
@@ -29,6 +30,29 @@ export function useRepositories() {
   return repositories;
 }
 
+export function usePurgeSettings() {
+  const { identity } = useDevIdentity();
+  const { operations } = useAccessSnapshot();
+  return useQuery({
+    queryKey: ["data-cleanup-settings", identity.id],
+    queryFn: ({ signal }) => repositories.dataCleanup.settings(signal),
+    enabled: operations.has("data.purge"),
+    refetchOnWindowFocus: "always",
+    retry: false,
+  });
+}
+
+export function useSetTestingMode() {
+  const { identity } = useDevIdentity();
+  const client = useQueryClient();
+  const key = ["data-cleanup-settings", identity.id];
+  return useMutation({
+    mutationFn: (enabled: boolean) => repositories.dataCleanup.setTestingMode(enabled),
+    onSuccess: (settings) => { client.setQueryData(key, settings); invalidateAudit(client); },
+    onSettled: () => client.invalidateQueries({ queryKey: key }),
+  });
+}
+
 export function usePurgeRecords() {
   const repositories = useRepositories();
   const { identity } = useDevIdentity();
@@ -38,9 +62,22 @@ export function usePurgeRecords() {
   });
 }
 
+function useRefreshPurgeSettingsOnDenial() {
+  const client = useQueryClient();
+  const { identity } = useDevIdentity();
+  return (error: unknown) => {
+    if (error instanceof ApiRequestError && error.code === "testing_mode_off") {
+      client.setQueryData(["data-cleanup-settings", identity.id], { testingMode: false, updatedAt: null });
+      void client.invalidateQueries({ queryKey: ["data-cleanup-settings", identity.id] });
+    }
+  };
+}
+
 export function usePurgePreview() {
   const repositories = useRepositories();
+  const onError = useRefreshPurgeSettingsOnDenial();
   return useMutation({
+    onError,
     mutationFn: (input: { type: PurgeType; customerId?: string; paymentId?: string; saleId?: string; memberId?: string; staffId?: string; departmentId?: string; roleId?: string; accountId?: string; tierLevelId?: string; productCode?: string; outletId?: string; referenceEntryId?: string; igpUnitId?: string; igpProjectId?: string; ids?: string[] }) =>
       repositories.dataCleanup.preview(input),
   });
@@ -50,7 +87,9 @@ export function useRunPurge() {
   const repositories = useRepositories();
   const queryClient = useQueryClient();
   const { identity } = useDevIdentity();
+  const onError = useRefreshPurgeSettingsOnDenial();
   return useMutation({
+    onError,
     meta: { affectsAccess: true },
     mutationFn: (input: { type: PurgeType; customerId?: string; paymentId?: string; saleId?: string; memberId?: string; staffId?: string; departmentId?: string; roleId?: string; accountId?: string; tierLevelId?: string; productCode?: string; outletId?: string; referenceEntryId?: string; igpUnitId?: string; igpProjectId?: string; ids?: string[]; confirmation: string; reason: string }) =>
       repositories.dataCleanup.purge(input),
@@ -67,7 +106,9 @@ export function useDeletePurgeRecords() {
   const repositories = useRepositories();
   const queryClient = useQueryClient();
   const { identity } = useDevIdentity();
+  const onError = useRefreshPurgeSettingsOnDenial();
   return useMutation({
+    onError,
     mutationFn: (input: { ids?: string[]; all?: boolean }) => repositories.dataCleanup.deleteRecords(input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["data-cleanup-records", identity.id] });

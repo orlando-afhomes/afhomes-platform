@@ -31,6 +31,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { DetailSkeleton } from "@/shared/components/modern/skeletons";
 import { AdminPage, AdminSection, AdminSectionHeading, AdminStatCard, AdminStatGrid } from "@/shared/components/admin";
 import { humanize } from "@/shared/lib/humanize";
+import { formatNotificationAction } from "@/modules/notifications/format-action";
 import { recordLabel } from "@/shared/lib/record-label";
 import { useAdminAreaTabAccess } from "../use-navigation";
 import { useContractHref } from "./use-href";
@@ -522,7 +523,7 @@ export function ContractHistorySection({ contract }: { contract: ContractView })
           {contract.history.map((event, index) => (
             <li key={`${event.at}-${index}`} className="tw:flex tw:items-start tw:gap-2.5 tw:rounded-lg tw:bg-[var(--color-bg-subtle)] tw:px-3 tw:py-2.5 tw:text-sm">
               <FileText aria-hidden="true" className="tw:mt-0.5 tw:size-4 tw:shrink-0 tw:text-muted-foreground" strokeWidth={1.75} />
-              <span>{formatDate(event.at)} · {humanize(event.event)}{event.note ? ` — ${event.note}` : ""}</span>
+              <span>{formatDate(event.at)} · {formatNotificationAction(event.event)}{event.note ? ` — ${event.note}` : ""}</span>
             </li>
           ))}
         </ol>

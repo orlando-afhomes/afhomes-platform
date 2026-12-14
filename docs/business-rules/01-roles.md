@@ -358,8 +358,8 @@ A department role normally confers modules only (section 3.1). The owner added o
 ## Owner decision amendment (2026-12-09, Super Administrator permanent delete)
 
 1. **Super Administrator only.** The permanent delete is a Super Administrator-only permission and can never be delegated to another role. The Administrator does not get it.
-2. **No Testing-mode gate (owner decision, 2026-12-13).** The Testing-mode switch is removed. The permanent delete works without it. This replaces the earlier rule in this item, which required the switch to be on.
-3. **Scope.** Customers, audit logs by filter, single receipts or sales, sales network members, staff with their accounts, departments, roles, accounts, card levels with their products, products, outlets, list entries and IGP units or lots (owner decision, 2026-12-13). The delete note is append-only and is kept forever.
+2. **Permanent Delete switch (owner decision, 2026-12-14).** Off by default. Only an active Super Administrator may enable it in Settings → Data Cleanup. The server blocks permanent record deletion, Audit Logs deletion, and removal of delete notes while off.
+3. **Scope.** Customers, audit logs by filter, single receipts or sales, sales network members, staff with their accounts, departments, roles, accounts, card levels with their products, products, outlets, list entries and IGP units or lots (owner decision, 2026-12-13). Delete notes remain readable while off; their removal follows rule 12.
 4. **Safety.** A preview and a typed confirmation are required. Your own login and the last active Super Administrator stay protected. Where a record is in use (for example a product used by a contract or sale), the delete is refused and the record should be deactivated instead.
 
 ## Owner decision amendment (2026-12-09, role access by action)

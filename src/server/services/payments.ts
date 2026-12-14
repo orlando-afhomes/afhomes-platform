@@ -18,6 +18,7 @@ import {
   loadNumbersWithPrefix, loadPayment, loadPaymentsOfContract, loadSaleForContract, loadVerifiedPayments,
 } from "@/server/repositories/records";
 import { conflict, invalid, newId, notFound, nowIso, today, transact, type AuditSpec } from "@/server/services/common";
+import { guardedPurge } from "@/server/services/purge-gate";
 import { applyCommissionTriggerFx, commissionEffects, holdUnpaidCommissionsFx, issueVipNumberFx, loadSaleCommissionState, payoutListOf, releaseCommissionsFx, restoreDefaultedCommissionsFx, isVipNumberTaken, loadMonthVipNumbers, vipIssuance } from "@/server/services/commissions";
 import { ensureMembershipFx } from "@/server/services/membership";
 import { loadVerifiedIgpPayments } from "@/server/services/igp-receipts";
@@ -370,7 +371,7 @@ export async function resubmitPayment(actor: Actor, id: string, input: Partial<O
 }
 
 /** Reversal or refund of a verified receipt; the original receipt is never deleted (doc 07 section 14). */
-export async function adjustPayment(actor: Actor, id: string, input: { kind: "reversal" | "refund"; amountCentavos: number; reason: string }): Promise<Payment> {
+export async function adjustPayment(actor: Actor, id: string, input: { kind: "reversal" | "refund"; amountCentavos: number; reason: string }, purgeJob?: { key: string; payload: Record<string, unknown> }): Promise<Payment> {
   requireOperation(actor, "finance.refund");
   requireModuleAction(actor, "finance", "delete");
   const reason = input.reason.trim();
@@ -471,7 +472,7 @@ export async function adjustPayment(actor: Actor, id: string, input: { kind: "re
     }
     if (releaseHold && sale) audit.push({ action: BUSINESS_AUDIT_ACTIONS.FINANCIAL_HOLD_RELEASED, entityType: "sale", entityId: sale.id, details: { module: "finance", previousValue: "financial_hold", newValue: "no_hold", relatedRecordIds: [contract.id] } });
     try {
-      await transact(actor, {
+      const transaction: Parameters<typeof transact>[1] = {
         variableDefinitions: [definitions, ...fx.definitions].filter(Boolean).join(", "),
         fields: [fields, ...fx.fields].join("\n"),
         variables: {
@@ -485,7 +486,14 @@ export async function adjustPayment(actor: Actor, id: string, input: { kind: "re
         },
         audit: [...audit, ...forfeitAudit, ...fx.audits],
         markers: { STALE_CONTRACT: conflict("retry", "Another receipt decision changed this contract. Try again.") },
-      });
+      };
+      await transact(actor, purgeJob ? guardedPurge({
+        ...transaction,
+        variableDefinitions: `${transaction.variableDefinitions}, $purgeJobKey: String!, $purgeJobPayload: Any!`,
+        fields: `${transaction.fields}
+receiptReversed: purgeJob_updateMany(where: { key: { eq: $purgeJobKey } }, data: { payload: $purgeJobPayload }) @check(expr: "this == 1", message: "STALE_ROW")`,
+        variables: { ...transaction.variables, purgeJobKey: purgeJob.key, purgeJobPayload: { ...purgeJob.payload, receiptReversed: true } },
+      }) : transaction);
       return (await loadPayment(payment.id))!;
     } catch (error) {
       if (error instanceof Error && "code" in error && (error as { code: string }).code === "retry" && attempt < 2) continue;

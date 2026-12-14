@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { json, renderWithApi, type ApiHandler } from "@/test/api-harness";
 import { DepartmentsPage } from "./departments-page";
 import { RolesPage } from "./roles-page";
@@ -14,7 +14,10 @@ const employee = { id: "staff-1", displayName: "Example Employee", email: "emplo
 const linked = { id: "linked", displayName: employee.displayName, email: employee.email, roleIds: [], status: "pending" };
 const standalone = { ...linked, id: "standalone", displayName: "Example Account" };
 const policy = { canEdit: true, canDelete: true, canManageRoles: true, canResetPassword: true, allowedStatuses: ["active"], assignableRoles: [], revocableRoles: [] };
+let permanentDelete = true;
+let settingsRequested = false;
 const api: ApiHandler = (url) => {
+  if (url.pathname === "/api/v1/data-cleanup/settings") { settingsRequested = true; return json({ testingMode: permanentDelete, updatedAt: null }); }
   switch (url.pathname) {
     case "/api/v1/departments": return json({ items: [department] });
     case "/api/v1/roles": return json({ items: [role] });
@@ -52,6 +55,8 @@ async function expectMatchingActions(name: string, title: string, expected: stri
 }
 
 describe("Organization record actions", () => {
+  beforeEach(() => { permanentDelete = true; settingsRequested = false; });
+
   it("matches department row and footer actions", async () => {
     renderWithApi(<DepartmentsPage embedded />, "dev-super-admin", api);
     await expectMatchingActions(department.name, department.name, ["Edit Department", "Delete Permanently"]);
@@ -75,5 +80,18 @@ describe("Organization record actions", () => {
   it("matches account-only row and footer actions across the overflow", async () => {
     renderWithApi(<StaffPage embedded />, "dev-super-admin", api);
     await expectMatchingActions(standalone.displayName, standalone.displayName, ["Edit Account", "Activate", "System Roles", "Change Status", "Reset Password", "Delete Permanently"]);
+  });
+
+  it.each([
+    ["department", () => <DepartmentsPage embedded />, department.name, department.name, ["Edit Department"]],
+    ["department role", () => <RolesPage embedded />, role.name, role.name, ["Edit Role"]],
+    ["employee", () => <StaffPage embedded />, employee.displayName, "Employee Profile", ["System Roles", "Change Status", "Edit", "Activate", "Reset Password"]],
+    ["account", () => <StaffPage embedded />, standalone.displayName, standalone.displayName, ["Edit Account", "Activate", "System Roles", "Change Status", "Reset Password"]],
+  ] as const)("omits permanent delete for a %s while the switch is off", async (_kind, page, name, title, expected) => {
+    permanentDelete = false;
+    renderWithApi(page(), "dev-super-admin", api);
+    await waitFor(() => expect(settingsRequested).toBe(true));
+    await expectMatchingActions(name, title, [...expected], title !== "Employee Profile");
+    expect(screen.queryByRole("menuitem", { name: "Delete Permanently" })).toBeNull();
   });
 });

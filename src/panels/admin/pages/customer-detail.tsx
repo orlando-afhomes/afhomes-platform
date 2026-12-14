@@ -5,6 +5,7 @@ import { ReadOpenedRecord } from "../notifications/record-read";
 import { EMPTY } from "@/shared/lib/empty-value";
 import { customerRecordName } from "@/modules/customers/rules";
 import { humanize } from "@/shared/lib/humanize";
+import { formatNotificationAction } from "@/modules/notifications/format-action";
 import { recordLabel } from "@/shared/lib/record-label";
 
 import { useMemo, useState } from "react";
@@ -25,6 +26,7 @@ import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
 import { useCustomer, useMembers } from "@/data/queries";
 import { useAuditEvents } from "@/data/queries";
+import { usePurgeSelection } from "../components/purge-button";
 import { PurgeCustomerDialog } from "../components/purge-customer";
 import { SelectField } from "@/shared/forms/modern";
 import { InfoNote } from "@/shared/components/modern/detail-list";
@@ -56,7 +58,7 @@ const TONE_VARIANT = { default: "outline", success: "success", warning: "warning
 
 export function CustomerDetailPage({ customerId }: { customerId: string }) {
   const router = useRouter();
-  const canPurge = useOperation("data.purge");
+  const canPurge = usePurgeSelection();
   const [purging, setPurging] = useState(false);
   const customers = useCustomer(customerId);
   const tierName = useTierDisplayName();
@@ -111,7 +113,7 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
       items.push({ id: `${customer.id}-submitted`, label: "Customer record submitted", timestamp: customer.submittedAt });
     }
     for (const event of contract?.history ?? []) {
-      items.push({ id: `${contract?.id}-${event.at}-${event.event}`, label: humanize(event.event), timestamp: event.at });
+      items.push({ id: `${contract?.id}-${event.at}-${event.event}`, label: formatNotificationAction(event.event), timestamp: event.at });
     }
     if (sale?.confirmedDate) {
       items.push({ id: `${sale.id}-confirmed`, label: recordLabel("Sale confirmed", customer?.displayName, tierName(contract?.productCode)), timestamp: sale.confirmedDate });
@@ -183,7 +185,7 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
     : undefined;
   const auditEvents = (audit.data?.items ?? []).map((event) => ({
     id: event.id,
-    label: humanize(event.action),
+    label: formatNotificationAction(event.action),
     timestamp: event.timestamp,
   }));
   // One list, shared with the Customers table row menu, so the header and the row always offer the same actions (owner rule, 2026-12-14).

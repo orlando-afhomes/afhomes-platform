@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Ban, Power, Trash2 } from "lucide-react";
-import { PurgeDialog } from "../components/purge-button";
+import { PurgeDialog, usePurgeSelection } from "../components/purge-button";
 import { useOperation } from "@/data/business-queries";
 import {
   useCreateOutlet,
@@ -75,6 +75,7 @@ export function ListsPage({
   const outletsQuery = useOutlets();
   const createEntry = useCreateReferenceEntry();
   const updateEntry = useUpdateReferenceEntry();
+  const canPurge = usePurgeSelection();
   const [purging, setPurging] = useState<{ kind: "outlet" | "entry"; id: string } | null>(null);
   const createOutlet = useCreateOutlet();
   const updateOutlet = useUpdateOutlet();
@@ -169,9 +170,9 @@ export function ListsPage({
                 item.status === "active"
                   ? { key: "deactivate", label: "Deactivate", tone: "warning" as const, icon: Ban, onClick: () => setStatus(item, "inactive") }
                   : { key: "activate", label: "Activate", tone: "success" as const, icon: Power, onClick: () => setStatus(item, "active") },
-                ...(item.inUse ? [] : [{ key: "purge", label: "Delete", tone: "danger" as const, icon: Trash2, onClick: () => setPurging({ kind: isOutlet ? "outlet" : "entry", id: item.id }) }]),
+                ...(!canPurge || item.inUse ? [] : [{ key: "purge", label: "Delete", tone: "danger" as const, icon: Trash2, onClick: () => setPurging({ kind: isOutlet ? "outlet" : "entry", id: item.id }) }]),
               ]}
-              deleteDisabledReason={item.inUse ? "Existing records use this entry. Deactivate it instead." : null}
+              deleteDisabledReason={canPurge && item.inUse ? "Existing records use this entry. Deactivate it instead." : null}
             />
           );
         },
@@ -179,7 +180,7 @@ export function ListsPage({
     ],
     // setStatus only closes over stable mutation functions and the tab.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [tab, isOutlet, canManage, changeEntry, changeOutlet, confirmRun],
+    [tab, isOutlet, canManage, canPurge, changeEntry, changeOutlet, confirmRun],
   );
 
   return (

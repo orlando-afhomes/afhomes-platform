@@ -11,6 +11,7 @@ describe("formatNotificationAction", () => {
   it("uses plain words for company jargon and keeps acronyms uppercase", () => {
     expect(formatNotificationAction("IGP_SERIES_ISSUED")).toBe("Property (IGP) series issued");
     expect(formatNotificationAction("CONTRACT_RA_RECORDED")).toBe("Reservation agreement recorded");
+    expect(formatNotificationAction("CONTRACT_TERMS_AMENDMENT_APPROVED")).toBe("Contract terms change approved");
     expect(formatNotificationAction("VIP_NUMBER_ISSUED")).toBe("VIP Number issued");
     expect(formatNotificationAction("CONTRACT_NONSTANDARD_APPROVED")).toBe("Contract Non-Standard terms approved");
     expect(formatNotificationAction("COMMISSION_CLAWBACK_WRITTEN_OFF")).toBe("Commission payback not collected");

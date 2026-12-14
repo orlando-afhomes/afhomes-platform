@@ -9,7 +9,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 
 type MenuEntry = { key: number; label: string; icon: string; danger: boolean; variant: string | null; disabled: boolean; element: HTMLElement };
 
-const MENU_SLOT = 52; // the round "..." button (44px) plus the gap before it
 /** The red button variant (not the aria-invalid state classes every button carries). */
 const DANGER = /(^|\s)(tw:)?(bg|text)-destructive|(^|\s)destructive(\s|$)/;
 const ACTION_SELECTOR = "a[href], button";
@@ -31,10 +30,18 @@ function describe(element: HTMLElement, key: number): MenuEntry {
 /**
  * Wrapper for the buttons in a page or card header. At most two buttons show, with icon and label,
  * always on one row: the first two are the next steps, so callers list them first. The rest move
- * into a round "..." menu (red actions last). If even two do not fit the width, one shows.
+ * into a round "..." menu (red actions last). Two always show; two or fewer show with no menu.
  * Hidden buttons stay mounted, so a dialog they own keeps working; their menu entry clicks them.
  */
-export function PageActions({ children, className }: { children: ReactNode; className?: string }) {
+export function PageActions({ children, className, keep = "start" }: {
+  children: ReactNode;
+  className?: string;
+  /**
+   * "start" (page headers): the first two actions always show.
+   * "end" (dialog footers, where the main action sits last): the last two non-destructive actions always show.
+   */
+  keep?: "start" | "end";
+}) {
   const row = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const [entries, setEntries] = useState<MenuEntry[]>([]);
@@ -56,13 +63,13 @@ export function PageActions({ children, className }: { children: ReactNode; clas
     actions.forEach((element) => {
       if (!element.title) element.title = element.textContent?.trim() ?? "";
     });
-    const fold = (shown: number) => {
+    const fold = (folded: HTMLElement[]) => {
       hidden.forEach((element) => {
         element.style.display = "";
         element.removeAttribute("data-actions-folded");
       });
       hidden.clear();
-      actions.slice(shown).forEach((element) => {
+      folded.forEach((element) => {
         element.style.display = "none";
         hidden.add(element);
         // An emptied wrapper would leave a gap, so it folds too.
@@ -75,22 +82,19 @@ export function PageActions({ children, className }: { children: ReactNode; clas
       });
       hidden.forEach((element) => element.setAttribute("data-actions-folded", ""));
     };
-    // An unmeasurable parent (width 0, as when hidden or in a test) never forces a button into the menu.
-    const limit = outer.parentElement?.clientWidth || Number.POSITIVE_INFINITY;
-    let shown = Math.min(2, actions.length);
-    for (;;) {
-      fold(shown);
-      const needsMenu = actions.length > shown;
-      if (shown <= 1 || box.offsetWidth + (needsMenu ? MENU_SLOT : 0) <= limit + 1) break;
-      shown -= 1;
-    }
-    const folded = actions.slice(shown);
+    // Owner rule (2026-12-14): two or fewer actions all show; otherwise exactly two show and the rest fold into the menu.
+    // Headers keep the first two (the next steps); dialog footers keep the last two safe actions (the main action sits last).
+    const safe = actions.filter((element) => !describe(element, 0).danger);
+    const risky = actions.filter((element) => describe(element, 0).danger);
+    const visible = new Set(actions.length <= 2 ? actions : keep === "start" ? actions.slice(0, 2) : [...safe.slice(-2), ...risky].slice(0, 2));
+    const folded = actions.filter((element) => !visible.has(element));
+    fold(folded);
     setEntries((current) => {
       const next = folded.map((element, index) => describe(element, index));
       const same = current.length === next.length && current.every((item, index) => item.element === next[index].element && item.label === next[index].label && item.disabled === next[index].disabled && item.variant === next[index].variant);
       return same ? current : next;
     });
-  }, []);
+  }, [keep]);
 
   useLayoutEffect(() => {
     layout();
@@ -129,7 +133,9 @@ export function PageActions({ children, className }: { children: ReactNode; clas
   const danger = entries.filter((entry) => entry.danger);
   return (
     <div ref={row} className={cn("page-actions tw:flex tw:max-w-full tw:min-w-0 tw:shrink-0 tw:flex-nowrap tw:items-center tw:gap-2", className)}>
-      <div ref={content} className="tw:flex tw:w-max tw:flex-nowrap tw:items-center tw:gap-2">
+      {/* On a narrow screen the two buttons shrink and their labels end in "…" rather than folding into the menu. */}
+      <div ref={content} className="tw:flex tw:min-w-0 tw:flex-nowrap tw:items-center tw:gap-2 tw:*:min-w-0 tw:*:shrink tw:**:[[data-slot=button]]:min-w-0 tw:**:[[data-slot=button]]:shrink tw:**:[[data-slot=button]]:overflow-hidden tw:**:[[data-slot=button]]:text-ellipsis">
+
         {children}
       </div>
       {entries.length > 0 ? (

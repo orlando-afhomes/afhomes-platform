@@ -5,6 +5,7 @@ import { exampleFor } from "@/shared/forms/example-text";
 import type { BaseFieldProps } from "@/shared/forms/types";
 import { formatIntegerInput, formatMoneyInput } from "@/shared/lib/money";
 import { cn } from "@/shared/lib/utils";
+import { labelCase } from "@/shared/lib/label-case";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { Textarea } from "@/shared/ui/textarea";
 import { FieldShell, describedBy, useFieldIds } from "./field-shell";
@@ -137,7 +138,7 @@ export function CheckboxField({
         {variant === "card" && icon ? <span aria-hidden="true" className="tw:flex tw:shrink-0 tw:text-primary">{icon}</span> : null}
         {/* The box sits level with the first line of the label (a 20px line is 2px taller than the box). */}
         <Checkbox id={ids.id} checked={checked} disabled={disabled} onCheckedChange={(next) => onChange(next === true)} className="tw:mt-0.5" />
-        <span className="tw:leading-5">{label}</span>
+        <span className="tw:leading-5">{labelCase(label)}</span>
       </label>
       {error ? (
         <p role="alert" className="tw:text-sm tw:text-destructive">

@@ -3,9 +3,9 @@ import type { ContractView } from "@/data/contracts/contract-repository";
 import type { PaymentView } from "@/data/contracts/payment-repository";
 import type { SaleView } from "@/data/contracts/sale-repository";
 import { finalizationHolds, nonStandardStage } from "@/modules/contracts/rules";
-import { findSuggestedMatch, paymentCountedDate, totalVerifiedCentavos } from "@/modules/finance/rules";
+import { daysPastDue, findSuggestedMatch, isFullySettled, paymentCountedDate, totalVerifiedCentavos } from "@/modules/finance/rules";
 import { mySales, referredSales, teamSales } from "@/modules/sales/rules";
-import type { PaymentAdjustment } from "@/modules/finance/types";
+import type { Payment, PaymentAdjustment } from "@/modules/finance/types";
 import { BROAD_BUSINESS_ROLES, BROAD_ROLES, activeIdentityRoles, canSeeContractRecord, getVisibleMemberIds } from "@/modules/identity/record-scope";
 import type { Customer } from "@/modules/customers/types";
 import { restrictCustomer } from "@/modules/customers/rules";
@@ -23,6 +23,8 @@ import { listPage, type ListConfig, type ListQuery } from "@/server/services/lis
 import { clientCustomer } from "@/server/services/customers";
 import { activeRoles } from "@/modules/identity/active-roles";
 import { missingCommissionRatesFor } from "@/modules/commissions/readiness";
+import { manilaToday } from "@/shared/lib/dates";
+import { int64ToCentavos } from "@/server/money";
 
 const isBroadBusiness = (actor: Actor) => activeRoles(actor.identity).some((role) => BROAD_BUSINESS_ROLES.has(role));
 
@@ -33,9 +35,9 @@ const widen = (fields: string, wider: Record<string, string>) => Object.entries(
 const CONTRACT_VIEW_FIELDS = widen(CONTRACT_FIELDS, { customer: "id displayName", sellerMember: "id displayName" });
 type ContractViewJoin = ContractRow & { customer: { id: string; displayName: string } | null; sellerMember: { id: string; displayName: string } | null };
 
-async function salesByContract(): Promise<Map<string, { id: string; status: string; confirmedDate: string | null; approved: boolean; sellerMemberId: string | null; referrerMemberId: string | null }>> {
-  const rows = await listAll<{ id: string; status: string; confirmedDate: string | null; approvedAt: string | null; contract: { id: string } | null; sellerMember: { id: string } | null; referrerMember: { id: string } | null }>("sales", "id status confirmedDate approvedAt contract { id } sellerMember { id } referrerMember { id }");
-  return new Map(rows.filter((row) => row.contract).map((row) => [row.contract!.id, { id: row.id, status: row.status, confirmedDate: row.confirmedDate, approved: Boolean(row.approvedAt), sellerMemberId: row.sellerMember?.id ?? null, referrerMemberId: row.referrerMember?.id ?? null }]));
+async function salesByContract(): Promise<Map<string, { id: string; status: string; recordedDate: string; valueCentavos: number; confirmedDate: string | null; approved: boolean; sellerMemberId: string | null; referrerMemberId: string | null }>> {
+  const rows = await listAll<{ id: string; status: string; recordedDate: string; valueCentavos: string; confirmedDate: string | null; approvedAt: string | null; contract: { id: string } | null; sellerMember: { id: string } | null; referrerMember: { id: string } | null }>("sales", "id status recordedDate valueCentavos confirmedDate approvedAt contract { id } sellerMember { id } referrerMember { id }");
+  return new Map(rows.filter((row) => row.contract).map((row) => [row.contract!.id, { id: row.id, status: row.status, recordedDate: row.recordedDate, valueCentavos: int64ToCentavos(row.valueCentavos), confirmedDate: row.confirmedDate, approved: Boolean(row.approvedAt), sellerMemberId: row.sellerMember?.id ?? null, referrerMemberId: row.referrerMember?.id ?? null }]));
 }
 
 /** The approved VIP rates still missing before the contract's number can be issued (doc 08 §9; F6). */
@@ -77,24 +79,39 @@ const CONTRACT_LIST: ListConfig<ContractView> = {
   defaultSort: { key: "recent", dir: "desc" },
 };
 
-export type ContractRowFlags = { hasVerifiedMoney: boolean; membershipActive: boolean; hasCard: boolean };
+export type ContractRowFlags = NonNullable<ContractView["actionFlags"]>;
+
+/** Sale facts the menu needs, so a row and its detail page gate "Approve Deal" and "Stopped Paying" the same way. */
+export function saleActionFacts(sale: { status: string; approved: boolean; confirmedDate: string | null; recordedDate: string; valueCentavos: number; id: string } | null, payments: readonly Payment[], today = manilaToday()) {
+  const lastVerified = payments.filter((payment) => payment.status === "verified" && payment.verifiedDate).map((payment) => payment.verifiedDate!).sort().at(-1);
+  return {
+    saleUnapproved: sale?.status === "pending" && !sale?.approved,
+    saleDefaultEligible: Boolean(sale?.approved) && (sale?.status === "pending" || sale?.status === "confirmed") && !isFullySettled({ priceCentavos: sale!.valueCentavos }, payments) && daysPastDue(lastVerified ?? sale!.recordedDate, today) >= 90,
+    hasVerifiedMoney: totalVerifiedCentavos(payments) > 0 || sale?.status === "confirmed",
+  };
+}
+
+/** Visible contract views with the sale facts their menus need, read once. */
+async function contractViewsAndSales(actor: Actor) {
+  const [rows, sales, rateSettings, members] = await Promise.all([listAll<ContractViewJoin>("contracts", CONTRACT_VIEW_FIELDS), salesByContract(), loadCommissionRateSettings(), loadMembersFull()]);
+  const memberNames = new Map(members.map((member) => [member.id, member.displayName]));
+  return { views: rows.map((row) => contractViewOf(row, sales, rateSettings, memberNames)).filter((view) => canSeeContractRecord(actor.identity, view)), sales };
+}
 
 /** Every contract the person may see (server side only: the lists, summaries and collections all start here). */
 export async function visibleContractViews(actor: Actor): Promise<ContractView[]> {
-  const [rows, sales, rateSettings, members] = await Promise.all([listAll<ContractViewJoin>("contracts", CONTRACT_VIEW_FIELDS), salesByContract(), loadCommissionRateSettings(), loadMembersFull()]);
-  const memberNames = new Map(members.map((member) => [member.id, member.displayName]));
-  return rows.map((row) => contractViewOf(row, sales, rateSettings, memberNames)).filter((view) => canSeeContractRecord(actor.identity, view));
+  return (await contractViewsAndSales(actor)).views;
 }
 
 export async function listContractViews(actor: Actor, query: ListQuery) {
   requireAnyModule(actor, ["sales", "vip-products", "finance"]);
-  const views = await visibleContractViews(actor);
+  const { views, sales } = await contractViewsAndSales(actor);
   const result = listPage(views, { ...query, memberId: actor.identity.memberId, userId: actor.userId }, CONTRACT_LIST);
   if (query.page === undefined) return result;
   // The row menu needs verified money and the membership state of this page's contracts only.
   const flags = await Promise.all(result.items.map(async (view): Promise<[string, ContractRowFlags]> => {
     const [payments, membership] = await Promise.all([loadPaymentsOfContract(view.id, view.sale?.id ?? null), loadMembershipForContract(view.id)]);
-    return [view.id, { hasVerifiedMoney: totalVerifiedCentavos(payments) > 0 || view.sale?.status === "confirmed", membershipActive: membership?.status === "active", hasCard: membership?.cardId != null }];
+    return [view.id, { ...saleActionFacts(sales.get(view.id) ?? null, payments), membershipActive: membership?.status === "active", hasCard: membership?.cardId != null }];
   }));
   return { ...result, rowFlags: Object.fromEntries(flags) as Record<string, ContractRowFlags> };
 }
@@ -110,7 +127,12 @@ export async function getContractView(actor: Actor, id: string): Promise<Contrac
   const memberNames = new Map(members.map((member) => [member.id, member.displayName]));
   const view = result.contract ? contractViewOf(result.contract, sales, rateSettings, memberNames) : null;
   if (!view || !canSeeContractRecord(actor.identity, view)) throw notFound("Contract");
-  return view;
+  // The detail header uses the same facts as its list row, so both show one action set.
+  const [payments, membership] = await Promise.all([loadPaymentsOfContract(view.id, view.sale?.id ?? null), loadMembershipForContract(view.id)]);
+  return {
+    ...view,
+    actionFlags: { ...saleActionFacts(sales.get(view.id) ?? null, payments), membershipActive: membership?.status === "active", hasCard: membership?.cardId != null },
+  };
 }
 
 // ---------------------------------------------------------------- payments

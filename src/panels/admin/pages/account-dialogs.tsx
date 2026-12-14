@@ -7,6 +7,7 @@ import type { Account, AccountActionPolicy, AccountStatus } from "@/modules/acco
 import { LINKED_ACCOUNT_RESTRICTION } from "@/modules/accounts/types";
 import { getSystemRoleLabel } from "@/panels/admin/role-label";
 import { InfoNote } from "@/shared/components/modern/detail-list";
+import { DetailActions, type DetailAction } from "@/shared/components/modern/detail-actions";
 import { RecordDetailsDialog } from "@/shared/components/modern/record-dialog";
 import { StatusBadge } from "@/shared/components/modern/status-badge";
 import { RadioCardField, TextField } from "@/shared/forms/modern";
@@ -44,6 +45,7 @@ type AccountFormData = { displayName: string; email: string; departmentId: strin
 export function AccountDialogs({
   mode,
   selected,
+  viewActions,
   policy,
   close,
   onUpdate,
@@ -54,6 +56,7 @@ export function AccountDialogs({
   mode: AccountDialogMode;
   /** Current record from the accounts query, so the dialog reflects every mutation. */
   selected: Account | null;
+  viewActions: readonly DetailAction[];
   policy: AccountActionPolicy | null;
   close: () => void;
   onUpdate: (id: string, data: AccountFormData) => Promise<unknown>;
@@ -107,9 +110,12 @@ export function AccountDialogs({
           },
         ]}
         footer={
-          <Button type="button" variant="outline" onClick={close} className="tw:min-h-11 tw:sm:min-h-8">
-            Close
-          </Button>
+          <>
+            <DetailActions actions={viewActions} inline />
+            <Button type="button" variant="outline" onClick={close} className="tw:min-h-11 tw:sm:min-h-8">
+              Close
+            </Button>
+          </>
         }
       />
 

@@ -77,7 +77,6 @@ function renderForm({
       open
       editStaff={editStaff}
       profileStaff={null}
-      onOpenEdit={() => undefined}
       onCloseForm={onCloseForm}
       onCloseProfile={() => undefined}
     />,

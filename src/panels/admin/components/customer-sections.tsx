@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FocusEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FocusEvent, type ReactNode } from "react";
 import { Briefcase, Heart, HeartCrack, HeartHandshake, HeartOff, IdCard, Handshake, MapPin, Mars, Phone, Split, User, UserRound, Users, Venus, type LucideIcon } from "lucide-react";
 import { ACQUISITION_CHANNELS, type AcquisitionChannel } from "@/modules/customers/types";
 import { CITIZENSHIP_OPTIONS, citizenshipLabels } from "@/modules/customers/citizenship";
@@ -8,7 +8,7 @@ import { validateCustomerField, validateSecondaryField, type CustomerFieldContex
 import type { OrgMember } from "@/modules/organization/types";
 import { CIVIL_STATUS_OPTIONS, GENDER_OPTIONS } from "@/modules/sales-network/accredited-seller";
 import { useReferenceOptions } from "@/data/settings-queries";
-import { computeAge } from "@/shared/lib/dates";
+import { computeAge, manilaToday } from "@/shared/lib/dates";
 import { dialingPrefixFor } from "@/shared/data/philippine-locations";
 import { currentManilaYear } from "@/modules/customers/customer-number";
 import { customerAttributionErrors, sellerUpline } from "@/modules/customers/attribution";
@@ -582,6 +582,11 @@ export function AttributionSection({ draft, set, errors, members, nextCustomerNu
   };
   const upline = useMemo(() => sellerUpline(members, closingSellerId), [members, closingSellerId]);
   const sameSeller = Boolean(closingSellerId) && closingSellerId === referrerId;
+
+  // The referral form is dated when it is first needed; the Clerk can still change it (owner decision, 2026-12-14).
+  useEffect(() => {
+    if (office && sameSeller && !draft.referralDate) set("referralDate", manilaToday());
+  }, [office, sameSeller, draft.referralDate, set]);
 
   const customerIdMode = draft.customerIdMode === "manual" ? "manual" : "auto";
 

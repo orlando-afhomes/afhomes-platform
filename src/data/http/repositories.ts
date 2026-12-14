@@ -221,7 +221,7 @@ const contracts = (): Partial<ContractRepository> => ({
   requestTierChange: async (id, { productCode, schemeId, signedReference, reason, priceCentavos, months, sellerMemberId, referrerMemberId }) => {
     await apiFetch(`/contracts/${id}/tier-change`, {
       method: "POST",
-      body: { productCode, schemeId, signedReference, reason, priceCentavos, months, sellerMemberId, referrerMemberId },
+      body: { productCode, schemeId, ...(signedReference ? { signedReference } : {}), reason, priceCentavos, months, sellerMemberId, referrerMemberId },
     });
     return contractView(id);
   },

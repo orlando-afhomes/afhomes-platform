@@ -23,13 +23,15 @@ import { loadAccreditations } from "@/server/repositories/sales-network";
 import { conflict, invalid, newId, notFound, nowIso, today, transact, type AuditSpec } from "@/server/services/common";
 import { applyCommissionTriggerFx, commissionEffects, isVipNumberTaken, issueVipNumberFx, loadMonthVipNumbers, loadSaleCommissionState, releaseCommissionsFx, vipIssuance } from "@/server/services/commissions";
 import { ensureMembershipFx } from "@/server/services/membership";
+import { SIGNED_REFERENCE_CLAIM, issueSignedReference, signedReferenceConflict } from "@/server/services/signed-references";
 
 const isBroad = (actor: Actor) => activeIdentityRoles(actor.identity).some((role) => BROAD_ROLES.has(role));
 
 export type TierChangeInput = {
   productCode: string;
   schemeId: string;
-  signedReference: string;
+  /** Optional: the system issues AM-YYYY-NNNN when it is left out (owner decision, 2026-12-14). */
+  signedReference?: string;
   reason: string;
   priceCentavos?: number;
   months?: number;
@@ -76,13 +78,14 @@ function assertSalePartiesEligible(
   if (blocked.length > 0) throw invalid(salePartyBlockMessage(blocked[0]));
 }
 
-async function saveTierChangeContract(actor: Actor, contract: Contract, version: number, audits: AuditSpec[]): Promise<void> {
+async function saveTierChangeContract(actor: Actor, contract: Contract, version: number, audits: AuditSpec[], extra?: { definitions: string; fields: string; variables: Record<string, unknown> }): Promise<void> {
   const { columns, details } = contractColumns(contract);
   await transact(actor, {
-    variableDefinitions: "$id: UUID!, $version: Int!, $data: Contract_Data!",
+    variableDefinitions: ["$id: UUID!", "$version: Int!", "$data: Contract_Data!", extra?.definitions].filter(Boolean).join(", "),
     fields: `upd: contract_updateMany(where: { id: { eq: $id }, collectionVersion: { eq: $version } }, data: $data)
+${extra?.fields ?? ""}
 query @redact { c: contract(id: $id) @check(expr: "response.upd == 1", message: "STALE_CONTRACT") { id } }`,
-    variables: { id: contract.id, version, data: { ...columns, details, collectionVersion: version + 1 } },
+    variables: { id: contract.id, version, data: { ...columns, details, collectionVersion: version + 1 }, ...extra?.variables },
     audit: audits,
     markers: { STALE_CONTRACT: conflict("contract_changed", "This contract changed while you were working. Reload and try again.") },
   });
@@ -115,8 +118,9 @@ export async function requestTierChange(actor: Actor, id: string, input: TierCha
   if (!sale || !sale.approval || (sale.status !== "pending" && sale.status !== "confirmed")) {
     throw conflict("sale_not_active", "Only an approved, active sale can change its card level.");
   }
-  const signedReference = input.signedReference.trim();
-  if (!signedReference) throw invalid("Enter the signed Reservation Agreement or Grant reference.", { signedReference: "Enter the signed reference." });
+  // The system issues the signed reference (owner decision, 2026-12-14); a returned request keeps its number.
+  const signedReference = input.signedReference?.trim() || contract.tierChange?.signedReference?.trim() || "";
+  let issue = signedReference ? null : await issueSignedReference(today().slice(0, 4));
   const reason = input.reason.trim();
   if (!reason) throw invalid("Enter the reason for the card level change.", { reason: "Enter the reason." });
 
@@ -158,7 +162,7 @@ export async function requestTierChange(actor: Actor, id: string, input: TierCha
     requiredInitialCentavos: terms.requiredInitialCentavos,
     benefits: snapshotBenefits(product),
     validityYears: product.validityYears,
-    signedReference,
+    signedReference: signedReference || issue!.reference,
     reason,
     sellerMemberId,
     referrerMemberId,
@@ -171,13 +175,23 @@ export async function requestTierChange(actor: Actor, id: string, input: TierCha
   };
   contract.tierChange = request;
   contract.history.push({ at: nowIso(), actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.SALE_TIER_CHANGE_REQUESTED, note: `${contract.productCode} → ${product.code}: ${reason}` });
-  await saveTierChangeContract(actor, contract, version, [{
+  const audits: AuditSpec[] = [{
     action: BUSINESS_AUDIT_ACTIONS.SALE_TIER_CHANGE_REQUESTED,
     entityType: "contract",
     entityId: contract.id,
     details: { module: "contracts", previousValue: contract.productCode, newValue: product.code, reason, relatedRecordIds: [sale.id], displayReference: contract.vipNumber },
-  }]);
-  return contract;
+  }];
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await saveTierChangeContract(actor, contract, version, audits, issue ? { definitions: SIGNED_REFERENCE_CLAIM.definitions, fields: SIGNED_REFERENCE_CLAIM.fields, variables: { signedRef: issue.claim } } : undefined);
+      return contract;
+    } catch (error) {
+      if (!issue || !signedReferenceConflict(error) || attempt >= 2) throw error;
+      issue = await issueSignedReference(today().slice(0, 4));
+      request.signedReference = issue.reference;
+      contract.tierChange = request;
+    }
+  }
 }
 
 /** Administrator or Super Administrator approves a requested change; Finance confirms it separately. */

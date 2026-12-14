@@ -3,15 +3,16 @@
 import { ReadOpenedRecord, useMarkRecordRead, useUnreadRows } from "../notifications/record-read";
 
 import { useDeferredValue, useMemo, useState } from "react";
-import { BadgeCheck, CalendarCheck, Clock, Receipt, SlidersHorizontal } from "lucide-react";
+import { BadgeCheck, CalendarCheck, Clock, Receipt } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useApproveDeal, useCorrectVipCommission, useMarkSaleDefaulted, useOperation, useSalesPage, useSalesSummary } from "@/data/business-queries";
+import { useAccessSnapshot } from "@/data/access-snapshot";
 import { useTierDisplayName } from "../components/use-name";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm";
 import { useMembers } from "@/data/queries";
 import { parsePesoToCentavos } from "@/shared/lib/money";
 import { FormDialog, ReasonDialog } from "@/shared/components/modern/form-dialog";
-import { approveDealConfirm, buildSalesMenuProps } from "../actions/sales-contract";
+import { approveDealConfirm, buildSalesMenuProps, detailActionsOf } from "../actions/sales-contract";
 import type { SaleView } from "@/data/contracts/sale-repository";
 import type { SalesTotals } from "@/modules/sales/rules";
 import { manilaToday } from "@/shared/lib/dates";
@@ -25,11 +26,11 @@ import { FilterBar } from "@/shared/components/modern/filter-bar";
 import { Money } from "@/shared/components/modern/money";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
-import { Button } from "@/shared/ui/button";
+import { DetailActions } from "@/shared/components/modern/detail-actions";
 import { formatDate } from "@/shared/lib/format-date";
 import { AdminStatCard, AdminStatGrid } from "@/shared/components/admin";
 import { saleExpiryReminderText } from "@/modules/sales/accreditation-standing";
-import { PurgeBulkButton, PurgeRecordButton, usePurgeSelection } from "../components/purge-button";
+import { PurgeBulkButton, PurgeDialog, usePurgeSelection } from "../components/purge-button";
 
 function VipCommissionCorrectionDialog({ sale, canApprove, onClose }: { sale: SaleView; canApprove: boolean; onClose: () => void }) {
   const members = useMembers();
@@ -104,6 +105,7 @@ export function SalesTab() {
   const canPrepare = useOperation("contracts.prepare");
   const canApprove = useOperation("contracts.approve");
   const canApproveCustomer = useOperation("customers.approve");
+  const canEditSales = useAccessSnapshot().can("sales", "edit");
   const { identity } = useDevIdentity();
   const viewTeam = useOperation("sales.viewTeam");
   const contractHref = useContractHref();
@@ -114,6 +116,7 @@ export function SalesTab() {
   const [from, setFrom] = useState(monthStart);
   const [to, setTo] = useState(manilaToday());
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [purgeSale, setPurgeSale] = useState<SaleView | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const canSelectRows = usePurgeSelection();
   const [page, setPage] = useState(1);
@@ -141,6 +144,14 @@ export function SalesTab() {
 
   const detail = detailId ? rows.find((row) => row.id === detailId) ?? null : null;
   const scopes = identity.memberId ? [{ value: "mine", label: "My sales" }, { value: "referred", label: "Referred by me" }, ...(viewTeam ? [{ value: "team", label: "Team sales" }] : [])] : [{ value: "all", label: "All sales" }];
+  // One list for the row menu and the sheet footer: same labels, same order, same gates.
+  const saleItems = (sale: SaleView) => buildSalesMenuProps(sale, { canApprove, canApproveCustomer, canPrepare, canEditSales, canOpenContract: !referredView, canPurge: canSelectRows }, {
+    onOpenContract: () => router.push(contractHref(sale.contractId)),
+    onApproveDeal: () => confirmRun(approveDealConfirm(() => approveDeal.mutateAsync({ contractId: sale.contractId }))),
+    onMarkDefaulted: () => setDefaultSale(sale),
+    onCorrectCommission: () => setCorrection(sale),
+    onPurge: () => setPurgeSale(sale),
+  }).extraItems;
 
   return (
     <>
@@ -173,13 +184,7 @@ export function SalesTab() {
           serverPagination={{ page, pageSize: TABLE_PAGE_SIZE, total: sales.data?.total ?? 0, onPageChange: setPage }}
           onRowOpen={(row) => { markRead(row.id); setDetailId(row.id); }}
           getRowLabel={(row) => `Open the sale for ${row.customerName}`}
-          rowActions={referredView ? undefined : (row) => {
-            const menu = buildSalesMenuProps(row, { canApprove, canApproveCustomer }, {
-              onApproveDeal: () => confirmRun(approveDealConfirm(() => approveDeal.mutateAsync({ contractId: row.contractId }))),
-              onMarkDefaulted: () => setDefaultSale(row),
-            });
-            return <RowActionsMenu {...menu} onOpen={() => markRead(row.id)} extraItems={[...menu.extraItems, ...((canApprove || canPrepare) && (row.status === "pending" || row.status === "confirmed") ? [{ key: "correct-commission", label: "Correct Commission", tone: "warning" as const, icon: SlidersHorizontal, onClick: () => setCorrection(row) }] : [])]} />;
-          }}
+          rowActions={(row) => <RowActionsMenu itemName={`sale for ${row.customerName}`} onOpen={() => markRead(row.id)} extraItems={saleItems(row)} />}
         />
       </QueryState>
       <ReadOpenedRecord type="sale" id={sales.isSuccess && !sales.isPlaceholderData ? detail?.id : null} />
@@ -202,13 +207,9 @@ export function SalesTab() {
           },
           ...((detail.expiryReminders ?? []).length > 0 ? [{ title: "Reminders", rows: (detail.expiryReminders ?? []).map((reminder) => ({ label: reminder.role === "seller" ? "Seller" : "Referrer", value: saleExpiryReminderText(reminder) })) }] : []),
         ] : []}
-        footer={detail ? (
-          <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2">
-            {!referredView ? <Button className="tw:min-h-11 tw:sm:min-h-8" variant="indigo" onClick={() => router.push(contractHref(detail.contractId))}>Open Contract</Button> : <span />}
-            <PurgeRecordButton type="sale" recordId={detail.id} onDone={() => setDetailId(null)} />
-          </div>
-        ) : undefined}
+        footer={detail ? <DetailActions actions={detailActionsOf(saleItems(detail))} /> : undefined}
       />
+      {purgeSale ? <PurgeDialog type="sale" recordId={purgeSale.id} open onClose={() => setPurgeSale(null)} onDone={() => { setPurgeSale(null); setDetailId(null); }} /> : null}
     </>
   );
 }

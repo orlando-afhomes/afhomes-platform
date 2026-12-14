@@ -10,6 +10,7 @@ import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table
 import { FormDialog } from "@/shared/components/modern/form-dialog";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
 import { DetailActions } from "@/shared/components/modern/detail-actions";
+import { RowActionsMenu, type RowActionItem } from "@/shared/components/modern/row-menu";
 import { Pencil } from "lucide-react";
 import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
 import { SelectField, TextField } from "@/shared/forms/modern";
@@ -34,9 +35,13 @@ export function CommissionPositionRateSettings({ rates }: { rates: VipPositionRa
   const [detailId, setDetailId] = useState<string | null>(null);
   const detail = rates.find((row) => positionRateId(row) === detailId);
   const isRowUnread = useUnreadRows("commission-position-rate", positionRateId);
+  // The parent only mounts these settings for staff with commission.rates.manage.
+  const standardActions = (rate: VipPositionRate): RowActionItem[] => [
+    { key: "edit", label: "Edit Standard", icon: Pencil, tone: "warning", variant: "warning", onClick: () => { setEditing(rate); setDetailId(null); } },
+  ];
 
   return (
-    <section className="tw:space-y-3" aria-labelledby="commission-position-rates-heading">
+    <section className="tw:mt-10 tw:space-y-3" aria-labelledby="commission-position-rates-heading">
       <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3">
         <div>
           <h2 id="commission-position-rates-heading" className="tw:text-lg tw:font-semibold">VIP Position Rates</h2>
@@ -48,9 +53,10 @@ export function CommissionPositionRateSettings({ rates }: { rates: VipPositionRa
       <DataTable data={rates} columns={columns} caption="Approved VIP Position Rates"
         emptyText="No approved VIP position rates recorded." getRowId={positionRateId} showAllRows
         isRowUnread={isRowUnread} onRowOpen={(row) => setDetailId(positionRateId(row))}
-        getRowLabel={(row) => `Open ${designationLabel(row.designation)} ${COMMISSION_ROLE_LABELS[row.role]} rate`} />
+        getRowLabel={(row) => `Open ${designationLabel(row.designation)} ${COMMISSION_ROLE_LABELS[row.role]} rate`}
+        rowActions={(row) => <RowActionsMenu itemName={`${designationLabel(row.designation)} ${COMMISSION_ROLE_LABELS[row.role]}`} extraItems={standardActions(row)} />} />
       <RecordDetailsSheet open={detail !== undefined} onClose={() => setDetailId(null)} title="VIP Position Rate"
-        footer={detail ? <DetailActions actions={[{ key: "edit", label: "Edit Standard", variant: "default", next: true, icon: Pencil, onClick: () => { setEditing(detail); setDetailId(null); } }]} /> : undefined}
+        footer={detail ? <DetailActions actions={standardActions(detail)} /> : undefined}
         sections={detail ? [{
           content: <ReadOpenedRecord type="commission-position-rate" id={positionRateId(detail)} />,
           rows: [

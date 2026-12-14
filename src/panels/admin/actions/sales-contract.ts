@@ -1,6 +1,9 @@
-import { Ban, Check, CreditCard, FileCheck, FileSignature, Handshake, Hash, RotateCcw, ShieldAlert, Wrench, X, ArrowUpDown } from "lucide-react";
+import { Ban, Check, CreditCard, ExternalLink, FileCheck, FileSignature, Handshake, Hash, Pencil, RotateCcw, ShieldAlert, SlidersHorizontal, Trash2, Wrench, X, ArrowUpDown } from "lucide-react";
 import type { RowActionItem, RowActionTone } from "@/shared/components/modern/row-menu";
-import type { ContractView } from "@/data/contracts/contract-repository";
+import type { DetailAction } from "@/shared/components/modern/detail-actions";
+import type { ContractRowFlags, ContractView } from "@/data/contracts/contract-repository";
+import { activeIdentityRoles, BROAD_ROLES, canConfirmNonStandardLevelChange, canRequestNonStandardLevelChange } from "@/modules/identity/record-scope";
+import type { DevIdentity } from "@/modules/identity/types";
 import type { SaleView } from "@/data/contracts/sale-repository";
 import type { ConfirmRunInput } from "@/shared/components/modern/use-confirm";
 import type { ApproveDealOutcome } from "@/modules/contracts/application/approve-deal";
@@ -49,19 +52,14 @@ export function orderActionItems(items: ReadonlyArray<RowActionItem>): RowAction
 
 export type SalesMenuProps = {
   itemName: string;
-  onEdit?: () => void;
   extraItems: RowActionItem[];
-  onDelete?: () => void | Promise<unknown>;
-  deleteTitle?: string;
-  deleteDescription?: string;
-  deleteDisabledReason?: string | null;
 };
 
 /** "Approve deal" confirmation (owner decision 2026-11-16); a held finalization is reported as a warning after the steps run. */
 export function approveDealConfirm(approve: () => Promise<ApproveDealOutcome>): ConfirmRunInput {
   return {
     title: "Approve This Deal?",
-    description: "Confirms the signed Reservation Agreement is on file and approves the customer and sale. The VIP Number is issued after the first payment following the reservation fee is approved.",
+    description: "Approves the customer and this sale. The VIP Number follows the first approved payment.",
     confirmText: "Approve Deal",
     tone: "success",
     action: async () => reportHeldDeal(await approve()),
@@ -110,11 +108,18 @@ export type SaleMenuPerms = {
   canApprove: boolean;
   /** `customers.approve`; "Approve deal" also approves the customer. */
   canApproveCustomer: boolean;
+  canPrepare?: boolean;
+  canEditSales?: boolean;
+  canOpenContract?: boolean;
+  canPurge?: boolean;
 };
 
 export type SaleMenuCallbacks = {
+  onOpenContract?: () => void;
   onApproveDeal?: () => void;
   onMarkDefaulted?: () => void;
+  onCorrectCommission?: () => void;
+  onPurge?: () => void;
 };
 
 export type SaleMenuSale = Pick<SaleView, "status" | "approval" | "defaultEligible" | "customerName">;
@@ -126,16 +131,25 @@ export type SaleMenuSale = Pick<SaleView, "status" | "approval" | "defaultEligib
  */
 export function buildSalesMenuProps(sale: SaleMenuSale, perms: SaleMenuPerms, cb: SaleMenuCallbacks): SalesMenuProps {
   const extraItems: RowActionItem[] = [];
-  if (perms.canApprove && sale.status === "pending" && !sale.approval) {
-    if (perms.canApproveCustomer && cb.onApproveDeal) extraItems.push({ key: "approve-deal", label: "Approve Deal", tone: "success", icon: Check, onClick: cb.onApproveDeal });
-  } else if (perms.canApprove && sale.defaultEligible) {
-    if (cb.onMarkDefaulted) extraItems.push({ key: "mark-defaulted", label: "Stopped Paying", tone: "danger", icon: ShieldAlert, onClick: cb.onMarkDefaulted });
+  if (perms.canOpenContract && cb.onOpenContract) extraItems.push({ key: "open-contract", label: "Open Contract", variant: "indigo", icon: ExternalLink, onClick: cb.onOpenContract });
+  const active = sale.status === "pending" || sale.status === "confirmed";
+  if (perms.canApprove && sale.status === "pending" && !sale.approval && perms.canApproveCustomer && cb.onApproveDeal) {
+    extraItems.push({ key: "approve-deal", label: "Approve Deal", tone: "success", icon: Check, onClick: cb.onApproveDeal });
   }
-  return { itemName: `sale for ${sale.customerName}`, extraItems };
+  if (active && perms.canEditSales && (perms.canApprove || perms.canPrepare) && cb.onCorrectCommission) {
+    extraItems.push({ key: "correct-commission", label: "Correct Commission", tone: "warning", icon: SlidersHorizontal, onClick: cb.onCorrectCommission });
+  }
+  if (active && perms.canEditSales && perms.canApprove && sale.approval && sale.defaultEligible && cb.onMarkDefaulted) {
+    extraItems.push({ key: "mark-defaulted", label: "Stopped Paying", tone: "danger", icon: ShieldAlert, onClick: cb.onMarkDefaulted });
+  }
+  if (perms.canPurge && cb.onPurge) extraItems.push({ key: "purge", label: "Delete Permanently", tone: "danger", icon: Trash2, onClick: cb.onPurge });
+  return { itemName: `sale for ${sale.customerName}`, extraItems: orderActionItems(extraItems) };
 }
 
 export type ContractMenuPerms = {
   canPrepare: boolean;
+  canCancel?: boolean;
+  canEditSales?: boolean;
   canApprove: boolean;
   /** `customers.approve`; "Approve deal" also approves the customer. */
   canApproveCustomer: boolean;
@@ -149,6 +163,8 @@ export type ContractMenuPerms = {
   hasCard: boolean;
   /** `canConfirmNonStandard` for this viewer and contract (doc 05 §10.2 Finance step). */
   canConfirmNonStandard?: boolean;
+  saleUnapproved?: boolean;
+  saleDefaultEligible?: boolean;
   /** This Finance viewer may confirm the pending card level change (doc 06 §9.3). */
   canConfirmTierChange?: boolean;
   canRequestNonStandardLevelChange?: boolean;
@@ -156,6 +172,7 @@ export type ContractMenuPerms = {
 
 export type ContractMenuCallbacks = {
   onEdit?: () => void;
+  onAmendTerms?: () => void;
   onSubmitPayment?: () => void;
   onSubmitContract?: () => void;
   onApproveDeal?: () => void;
@@ -176,8 +193,6 @@ export type ContractMenuContract = Pick<
   ContractView,
   "status" | "customerName" | "productCode" | "paymentCode" | "vipNumber" | "signedAgreementRecordedDate" | "cancellation" | "arrangement" | "holds" | "sale" | "classification" | "nonStandard"
 > & {
-  /** Full sale record when the caller can see it; drives the sale-level dispositions on detail pages. */
-  saleView?: Pick<SaleView, "status" | "approval" | "defaultEligible"> | null;
   tierChange?: ContractView["tierChange"];
   termsAmendment?: ContractView["termsAmendment"];
   replacesContractId?: string;
@@ -196,7 +211,8 @@ function add(items: RowActionItem[], item: RowActionItem): void {
  * caller cannot handle are omitted, which only
  * narrows the set; it never re-gates an included item.
  */
-export function buildContractMenuProps(contract: ContractMenuContract, perms: ContractMenuPerms, cb: ContractMenuCallbacks): SalesMenuProps {  const extraItems: RowActionItem[] = [];
+export function buildContractMenuProps(contract: ContractMenuContract, perms: ContractMenuPerms, cb: ContractMenuCallbacks): SalesMenuProps {
+  const extraItems: RowActionItem[] = [];
   const editable = contract.status === "draft" || contract.status === "returned";
   const inReview = contract.status === "submitted" || contract.status === "under_review";
   const cancellable = contract.status !== "cancelled" && !perms.hasActiveMembership;
@@ -204,19 +220,17 @@ export function buildContractMenuProps(contract: ContractMenuContract, perms: Co
   const moneyLocked = perms.hasVerifiedMoney;
   // A replaced contract is history: its money and work moved to the replacement (doc 06 §9.3).
   if (contract.replacedByContractId) return { itemName: recordLabel("contract", contract.customerName, contract.productCode), extraItems: [] };
-  const sale = contract.saleView ?? null;
   // A signed deal awaiting its first approved payment needs no additional approval here.
-  const saleUnapproved = sale?.status === "pending" && !sale.approval;
+  const saleUnapproved = perms.saleUnapproved ?? false;
   const agreementPending = !contract.signedAgreementRecordedDate && !contract.vipNumber && !perms.hasCard;
   const dealOpen = (inReview || contract.status === "finalized") && (agreementPending || saleUnapproved || (inReview && contract.holds.length === 0) || needsNonStandardApproval(contract));
 
-  if (perms.canSubmitPayment && contract.status !== "cancelled" && contract.status !== "returned" && cb.onSubmitPayment) {
-    add(extraItems, { key: "submit-payment", label: "Submit Payment", tone: "info", icon: CreditCard, onClick: cb.onSubmitPayment });
-  }
   if (perms.canPrepare && editable && cb.onSubmitContract) {
     add(extraItems, { key: "submit-contract", label: "Submit Contract", icon: FileCheck, onClick: cb.onSubmitContract });
   }
-
+  if (perms.canSubmitPayment && contract.status !== "cancelled" && contract.status !== "returned" && cb.onSubmitPayment) {
+    add(extraItems, { key: "submit-payment", label: "Submit Payment", tone: "info", icon: CreditCard, onClick: cb.onSubmitPayment });
+  }
   if (perms.isSuperAdmin && contract.arrangement?.status === "pending" && contract.status !== "cancelled" && cb.onApproveArrangement) {
     add(extraItems, { key: "approve-arrangement", label: "Approve Arrangement", tone: "success", icon: Handshake, onClick: cb.onApproveArrangement });
   }
@@ -236,17 +250,20 @@ export function buildContractMenuProps(contract: ContractMenuContract, perms: Co
   if (perms.canApprove && inReview && cb.onReturn) {
     add(extraItems, { key: "return", label: "Request Fix", tone: "warning", icon: Wrench, onClick: cb.onReturn });
   }
-  if (perms.canPrepare && contract.status === "draft" && cancellable && !moneyLocked && cb.onCancel) {
-    add(extraItems, { key: "cancel-contract", label: "Cancel Contract", tone: "danger", icon: X, onClick: cb.onCancel });
+  if (perms.canPrepare && editable && cb.onEdit) {
+    add(extraItems, { key: "edit-details", label: "Edit Details", tone: "warning", icon: Pencil, onClick: cb.onEdit });
   }
-  if (perms.canApprove && cancellable && !moneyLocked && cb.onCancel) {
+  if ((perms.canPrepare || perms.canRequestNonStandardLevelChange) && !isPendingChange(contract.termsAmendment) && cb.onAmendTerms) {
+    add(extraItems, { key: "amend-terms", label: "Amend Terms", tone: "warning", icon: Pencil, onClick: cb.onAmendTerms });
+  }
+  const mayCancel = perms.canApprove || (perms.canCancel ?? perms.canPrepare);
+  if (mayCancel && cancellable && !moneyLocked && cb.onCancel) {
     add(extraItems, { key: "cancel-contract", label: "Cancel Contract", tone: "danger", icon: X, onClick: cb.onCancel });
   }
   if (perms.canApprove && cancellable && moneyLocked && !pendingCancel && cb.onRequestCancellation) {
     add(extraItems, { key: "request-cancellation", label: "Request Cancellation", tone: "warning", icon: Ban, onClick: cb.onRequestCancellation });
   }
-
-  if (sale && perms.canApprove && !saleUnapproved && sale.defaultEligible && cb.onMarkDefaulted) {
+  if (perms.canApprove && !saleUnapproved && perms.saleDefaultEligible && cb.onMarkDefaulted) {
     add(extraItems, { key: "mark-defaulted", label: "Stopped Paying", tone: "danger", icon: ShieldAlert, onClick: cb.onMarkDefaulted });
   }
 
@@ -255,7 +272,7 @@ export function buildContractMenuProps(contract: ContractMenuContract, perms: Co
   const mayRequest = special ? perms.canRequestNonStandardLevelChange : perms.canPrepare;
   const canChangeLevel = mayRequest && contract.status !== "cancelled" && !contract.replacedByContractId && !isPendingChange(tierChange) && !isPendingChange(contract.termsAmendment) && !pendingCancel;
   if (canChangeLevel && cb.onChangeCardLevel) {
-    add(extraItems, { key: "change-card-level", label: "Change Card Level", tone: "info", icon: ArrowUpDown, onClick: cb.onChangeCardLevel });
+    add(extraItems, { key: "change-card-level", label: "Change Card", tone: "info", icon: ArrowUpDown, onClick: cb.onChangeCardLevel });
   }
   if (perms.canApprove && tierChange?.status === "pending_admin" && cb.onApproveTierChange) {
     add(extraItems, { key: "approve-tier-change", label: "Approve Level Change", tone: "success", icon: Check, onClick: cb.onApproveTierChange });
@@ -264,11 +281,64 @@ export function buildContractMenuProps(contract: ContractMenuContract, perms: Co
     add(extraItems, { key: "confirm-tier-change", label: "Confirm Level Change", tone: "success", icon: Check, onClick: cb.onConfirmTierChange });
   }
 
-  return {
-    itemName: recordLabel("contract", contract.customerName, contract.productCode),
-    onEdit: cb.onEdit,
-    extraItems,
+  return { itemName: recordLabel("contract", contract.customerName, contract.productCode), extraItems: orderActionItems(extraItems) };
+}
+
+export type ContractActionAccess = {
+  canPrepare: boolean;
+  canEditSales: boolean;
+  canApprove: boolean;
+  canApproveCustomer: boolean;
+  canSubmitPayment: boolean;
+  canCancel: boolean;
+  canVerify: boolean;
+  isSuperAdmin: boolean;
+};
+
+/**
+ * The list, the detail page and the server derive the same contract menu gates from these facts.
+ * `hasActiveMembership`/`hasCard`/`hasVerifiedMoney` follow `actionFlags`; the sale facts come with them.
+ */
+export function contractMenuInputs(contract: ContractView, access: ContractActionAccess, identity: DevIdentity, flags: ContractRowFlags | undefined = contract.actionFlags) {
+  const broad = activeIdentityRoles(identity).some((role) => BROAD_ROLES.has(role));
+  const preparer = broad || contract.sellerMemberId === identity.memberId;
+  const perms: ContractMenuPerms = {
+    canPrepare: access.canPrepare && preparer,
+    canCancel: access.canCancel && (access.canApprove || (preparer && contract.status === "draft")),
+    canEditSales: access.canEditSales,
+    canApprove: access.canApprove,
+    canApproveCustomer: access.canApproveCustomer,
+    canSubmitPayment: access.canSubmitPayment,
+    isSuperAdmin: access.isSuperAdmin,
+    hasVerifiedMoney: flags?.hasVerifiedMoney ?? false,
+    hasActiveMembership: flags?.membershipActive ?? false,
+    hasCard: flags?.hasCard ?? false,
+    saleUnapproved: flags?.saleUnapproved ?? false,
+    saleDefaultEligible: flags?.saleDefaultEligible ?? false,
+    canConfirmNonStandard: access.canVerify && needsFinanceNonStandardConfirm(contract, identity, access.isSuperAdmin),
+    canRequestNonStandardLevelChange: canRequestNonStandardLevelChange(identity, contract),
+    canConfirmTierChange: access.canVerify && contract.tierChange?.status === "pending_finance" && (contract.classification === "N" ? canConfirmNonStandardLevelChange(identity, contract.tierChange.approvedBy) : contract.tierChange.approvedBy !== identity.id || access.isSuperAdmin),
   };
+  return { contract, perms };
+}
+
+/** The same list as page-header buttons or a sheet footer; tone picks the color, so one list renders in both places. */
+export function detailActionsOf(items: ReadonlyArray<RowActionItem>): DetailAction[] {
+  const variants = distinctActionButtonVariants(items);
+  return items.map((item, index) => ({
+    key: item.key,
+    label: item.label,
+    icon: item.icon,
+    onClick: item.onClick,
+    disabled: item.disabled,
+    variant: item.variant && item.variant !== "default" ? item.variant : variants[index],
+  }));
+}
+
+/** Finance step of doc 05 §10.2: the approver may confirm only as Super Administrator. */
+function needsFinanceNonStandardConfirm(contract: ContractView, identity: DevIdentity, isSuperAdmin: boolean): boolean {
+  const inReview = contract.status === "submitted" || contract.status === "under_review";
+  return inReview && nonStandardStage(contract) === "finance" && (contract.nonStandard?.approvedBy !== identity.id || isSuperAdmin);
 }
 
 /** Administrator approval of a card level change (doc 06 §9.3). */

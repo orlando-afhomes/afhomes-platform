@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { CreditCard, FileText, PackageCheck, Power } from "lucide-react";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
@@ -48,6 +49,7 @@ export function MembershipTable({ data, caption, emptyText }: { data: Membership
   const canService = useOperation("contracts.approve");
   const { confirmRun, dialog } = useConfirmRun();
   const contractHref = useContractHref();
+  const router = useRouter();
   const [detailId, setDetailId] = useState<string | null>(null);
   const [servicing, setServicing] = useState<MembershipView | null>(null);
   const all = useMemo(() => memberships.data ?? [], [memberships.data]);
@@ -72,34 +74,35 @@ export function MembershipTable({ data, caption, emptyText }: { data: Membership
     [],
   );
 
-  const activateItem = (item: MembershipView): RowActionItem[] => {
-    const activating = activate.isPending && activate.variables === item.id;
+  const itemsFor = (item: MembershipView): RowActionItem[] => {
+    const items: RowActionItem[] = [];
     if (canActivate && item.status === "pending" && item.eligible) {
-      return [{
+      items.push({
         key: "activate",
         label: "Activate",
-        tone: "success" as const,
+        variant: "success",
         icon: Power,
-        loading: activating,
+        loading: activate.isPending && activate.variables === item.id,
         disabled: activate.isPending,
         onClick: () => {
           // One request per click, even if the row menu is reopened before the refresh settles.
           if (activate.isPending) return;
           void activate.mutateAsync(item.id).then(() => toast.success("Membership activated."), (error: unknown) => notify.actionError(error, "Could not activate"));
         },
-      }];
+      });
     }
-    if (item.status !== "active") return [];
-    return [
-      ...(canService && item.cardId ? [{ key: "service", label: "Manage Card", tone: "default" as const, icon: CreditCard, onClick: () => setServicing(item) }] : []),
-      ...(canActivate && item.fullSettlementDate && !item.cardClaimDate ? [{ key: "claim", label: "Card Picked Up", tone: "success" as const, icon: PackageCheck, onClick: () => confirmRun({ title: "Did the member pick up their VIP card today?", description: "This saves today as the pickup date. Validity already started at activation.", confirmText: "Record Pickup", tone: "success", action: () => claim.mutateAsync(item.id), successTitle: "Card pickup recorded.", errorTitle: "Could not record card pickup" }) }] : []),
-    ];
+    if (item.status === "active") {
+      if (canService && item.cardId) items.push({ key: "service", label: "Manage Card", variant: "default", icon: CreditCard, onClick: () => setServicing(item) });
+      if (canActivate && item.fullSettlementDate && !item.cardClaimDate) items.push({ key: "claim", label: "Card Picked Up", variant: "success", icon: PackageCheck, onClick: () => confirmRun({ title: "Did the member pick up their VIP card today?", description: "This saves today as the pickup date. Validity already started at activation.", confirmText: "Record Pickup", tone: "success", action: () => claim.mutateAsync(item.id), successTitle: "Card pickup recorded.", errorTitle: "Could not record card pickup" }) });
+    }
+    items.push({ key: "contract", label: "Open Contract", variant: "indigo", icon: FileText, onClick: () => router.push(contractHref(item.contractId)) });
+    return items;
   };
   const detail = detailId && !memberships.isLoading && !memberships.error ? all.find((item) => item.id === detailId) ?? null : null;
   const tableProps = {
     onRowOpen: (row: MembershipView) => setDetailId(row.id),
     getRowLabel: (row: MembershipView) => `Open membership of ${row.customerName}`,
-    rowActions: (row: MembershipView) => <RowActionsMenu itemName={`membership of ${row.customerName}`} extraItems={activateItem(row)} />,
+    rowActions: (row: MembershipView) => <RowActionsMenu itemName={`membership of ${row.customerName}`} extraItems={itemsFor(row)} />,
   };
 
 
@@ -138,10 +141,7 @@ export function MembershipTable({ data, caption, emptyText }: { data: Membership
               ]
             : []
         }
-        footer={detail ? <DetailActions actions={[
-          ...activateItem(detail).map((item) => ({ ...item, next: true, variant: item.tone === "success" ? "success" as const : "default" as const })),
-          { key: "contract", label: "Open Contract", next: true, variant: "indigo", icon: FileText, href: contractHref(detail.contractId) },
-        ]} /> : undefined}
+        footer={detail ? <DetailActions actions={itemsFor(detail)} /> : undefined}
       />
     </>
   );

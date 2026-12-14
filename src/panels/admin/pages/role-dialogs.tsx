@@ -37,6 +37,7 @@ import {
 } from "@/data/queries";
 import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
 import { ModuleAccessList } from "@/shared/components/modern/module-access";
+import { DetailActions, type DetailAction } from "@/shared/components/modern/detail-actions";
 import { RecordDetailsDialog } from "@/shared/components/modern/record-dialog";
 import { StatusBadge, ToneBadge } from "@/shared/components/modern/status-badge";
 import { Button } from "@/shared/ui/button";
@@ -58,12 +59,14 @@ export function RoleDialogs({
   open,
   editRole,
   viewRole,
+  viewActions,
   onCloseForm,
   onCloseView,
 }: {
   open: boolean;
   editRole: DepartmentRole | null;
   viewRole: DepartmentRole | null;
+  viewActions: readonly DetailAction[];
   onCloseForm: () => void;
   onCloseView: () => void;
 }) {
@@ -71,7 +74,7 @@ export function RoleDialogs({
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   return (
     <>
-      <RoleViewDialog viewRole={viewRole} onClose={onCloseView} />
+      <RoleViewDialog viewRole={viewRole} viewActions={viewActions} onClose={onCloseView} />
       <Dialog open={open} onOpenChange={(next) => {
         if (next) return;
         if (dirty) setConfirmDiscard(true);
@@ -104,7 +107,7 @@ export function RoleDialogs({
   );
 }
 
-function RoleViewDialog({ viewRole, onClose }: { viewRole: DepartmentRole | null; onClose: () => void }) {
+function RoleViewDialog({ viewRole, viewActions, onClose }: { viewRole: DepartmentRole | null; viewActions: readonly DetailAction[]; onClose: () => void }) {
   const departmentsQuery = useDepartments();
   const departments = useMemo(() => departmentsQuery.data ?? [], [departmentsQuery.data]);
   const staffQuery = useStaff();
@@ -176,9 +179,12 @@ function RoleViewDialog({ viewRole, onClose }: { viewRole: DepartmentRole | null
         },
       ]}
       footer={
-        <Button type="button" variant="outline" onClick={onClose} className="tw:min-h-11 tw:sm:min-h-8">
-          Close
-        </Button>
+        <>
+          <DetailActions actions={viewActions} inline />
+          <Button type="button" variant="outline" onClick={onClose} className="tw:min-h-11 tw:sm:min-h-8">
+            Close
+          </Button>
+        </>
       }
     />
   );

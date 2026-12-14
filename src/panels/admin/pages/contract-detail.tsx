@@ -2,13 +2,12 @@
 
 import { activeRoles } from "@/modules/identity/active-roles";
 import { isPendingChange } from "@/modules/contracts/rules";
-import { Pencil } from "lucide-react";
 import Link from "next/link";
 import { useContractHref } from "../components/use-href";
 import { useState } from "react";
 import { useApproveDeal, useContractAction, useMarkSaleDefaulted, useOperation, useSaleOfContract } from "@/data/business-queries";
 import { useAccessSnapshot } from "@/data/access-snapshot";
-import { canConfirmNonStandardLevelChange, canCorrectPayment, canRequestNonStandardLevelChange } from "@/modules/identity/record-scope";
+import { canConfirmNonStandardLevelChange, canCorrectPayment } from "@/modules/identity/record-scope";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { InfoNote } from "@/shared/components/modern/detail-list";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm";
@@ -20,7 +19,7 @@ import { EMPTY } from "@/shared/lib/empty-value";
 import { formatDate } from "@/shared/lib/format-date";
 import { ApproveLevelChangeDialog, ApproveArrangementDialog, ApproveNonStandardDealDialog, CancelContractDialog, EditContractDialog, ProposeTermsAmendmentDialog, RequestCancellationDialog, ResolvePaymentCodeDialog, ReturnContractDialog, SendBackNonStandardDialog, TierChangeDialog } from "../components/contract-dialogs";
 import { ContractDetailTabs, type ContractDetailTab } from "../components/contract-tabs";
-import { approveDealConfirm, approveTierChangeConfirm, buildContractMenuProps, canConfirmNonStandard, confirmNonStandardConfirm, confirmTierChangeConfirm, distinctActionButtonVariants, needsNonStandardApproval, orderActionItems } from "../actions/sales-contract";
+import { approveDealConfirm, approveTierChangeConfirm, buildContractMenuProps, confirmNonStandardConfirm, confirmTierChangeConfirm, contractMenuInputs, distinctActionButtonVariants, needsNonStandardApproval, orderActionItems } from "../actions/sales-contract";
 import { ContractStatusCard, ContractSummaryCard } from "../components/contract-cards";
 import { ContractCommissionRateNotice, ContractHistorySection, ContractLedgerSection, ContractMilestonesSection, ContractNonStandardSection, ContractPageFrame, ContractPaymentsSection, ContractScheduleSection, ContractTermsSection, ContractTiles } from "../components/contract-sections";
 import { PaymentSubmitDialog, usePaymentActions, useUnmatchedReceiptActions } from "../components/payment-actions";
@@ -38,8 +37,8 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
   const { identity } = useDevIdentity();
   const { confirmRun, dialog } = useConfirmRun();
   const access = useAccessSnapshot();
-  const canPrepare = access.can("sales", "edit");
-  const canSubmitPayment = access.can("finance", "create");
+  const canPrepare = useOperation("contracts.prepare") && access.can("sales", "edit");
+  const canSubmitPayment = useOperation("payments.submit");
   const paymentActions = usePaymentActions({ readOnly: !canSubmitPayment });
   const canApprove = useOperation("contracts.approve");
   const canApproveCustomer = useOperation("customers.approve");
@@ -58,24 +57,21 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
       contractId={contractId}
       anyOf={["sales", "vip-products", "finance"]}
       parentCrumbs={CRUMBS}
-      actions={({ contract, payments, membership }) => {
+      actions={({ contract }) => {
         if (contract.replacedByContractId) return null;
-        const editable = contract.status === "draft" || contract.status === "returned";
-        const moneyLocked = totalVerifiedCentavos(payments) > 0 || contract.sale?.status === "confirmed";
-        const sale = saleOfContract ?? null;
-        const menu = buildContractMenuProps({ ...contract, saleView: sale }, {
+        const { perms } = contractMenuInputs(contract, {
           canPrepare,
+          canEditSales: access.can("sales", "edit"),
           canApprove,
           canApproveCustomer,
           canSubmitPayment,
+          canCancel: access.can("sales", "delete"),
+          canVerify,
           isSuperAdmin,
-          hasVerifiedMoney: moneyLocked,
-          hasActiveMembership: membership?.status === "active",
-          hasCard: membership?.cardId != null,
-          canConfirmNonStandard: canConfirmNonStandard(contract, { id: identity.id, canVerify, isSuperAdmin }),
-          canRequestNonStandardLevelChange: canRequestNonStandardLevelChange(identity, contract),
-          canConfirmTierChange: canVerify && contract.tierChange?.status === "pending_finance" && (contract.classification === "N" ? canConfirmNonStandardLevelChange(identity, contract.tierChange.approvedBy) : contract.tierChange.approvedBy !== identity.id || isSuperAdmin),
-        }, {
+        }, identity);
+        const menu = buildContractMenuProps(contract, perms, {
+          onEdit: () => setDialogKind("edit"),
+          onAmendTerms: () => setDialogKind("amend"),
           onSubmitPayment: () => setDialogKind("payment"),
           onSubmitContract: () => confirmRun({ title: "Submit This Contract?", description: "It will be sent to Admin review and a Pending sale will be recorded.", confirmText: "Submit This Contract", action: () => action.mutateAsync({ id: contract.id, action: "submit" }), successTitle: "Contract submitted.", errorTitle: "Action failed" }),
           onApproveDeal: () => needsNonStandardApproval(contract) ? setDialogKind("approveNonStandard") : confirmRun(approveDealConfirm(() => approveDeal.mutateAsync({ contractId: contract.id }))),
@@ -86,16 +82,14 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
           onApproveArrangement: () => setDialogKind("approveArrangement"),
           onCancel: () => setDialogKind("cancel"),
           onRequestCancellation: () => setDialogKind("requestCancel"),
-          onMarkDefaulted: sale ? () => setSaleDefaultOpen(true) : undefined,
+          onMarkDefaulted: () => setSaleDefaultOpen(true),
           onChangeCardLevel: () => setDialogKind("tierChange"),
-          onApproveTierChange: contract.classification === "N" ? (isSuperAdmin ? () => setDialogKind("approveLevelChange") : undefined) : () => confirmRun(approveTierChangeConfirm(() => action.mutateAsync({ id: contract.id, action: "approveTierChange" }))),
+          // Only a Super Administrator approves a Non-Standard level change (doc 06 §9.3).
+          onApproveTierChange: contract.classification === "N" && !isSuperAdmin ? undefined : () => contract.classification === "N" ? setDialogKind("approveLevelChange") : confirmRun(approveTierChangeConfirm(() => action.mutateAsync({ id: contract.id, action: "approveTierChange" }))),
           onConfirmTierChange: () => confirmRun(confirmTierChangeConfirm(() => action.mutateAsync({ id: contract.id, action: "confirmTierChange" }))),
         });
-        const items = orderActionItems([
-          ...menu.extraItems,
-          ...(canPrepare && editable ? [{ key: "edit-details", label: "Edit Details", tone: "warning" as const, icon: Pencil, onClick: () => setDialogKind("edit") }] : []),
-          ...(canPrepare && contract.termsAmendment?.status !== "pending_admin" && contract.termsAmendment?.status !== "pending_finance" ? [{ key: "amend-terms", label: "Amend Terms", tone: "warning" as const, icon: Pencil, onClick: () => setDialogKind("amend") }] : []),
-        ]);
+        // One list for the row menu and this header: the header keeps its color-deduped buttons.
+        const items = orderActionItems(menu.extraItems);
         const variants = distinctActionButtonVariants(items);
         return (
           <>

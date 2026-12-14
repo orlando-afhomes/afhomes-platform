@@ -12,8 +12,8 @@ import type { AccreditationRecord } from "@/modules/accreditation/types";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { useAccreditations, useChangeSalesNetworkMemberStatus, useDeleteSalesNetworkMember, useIssuePendingAccreditation, useMembers, useRenewAccreditation } from "@/data/queries";
 import { designationLabel, resolveAccreditationDisplay, teamDisplayName } from "@/modules/sales-network/display";
-import { resolveRenewTarget, buildMemberMenuProps } from "../actions/sales-network";
-import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
+import { resolveRenewTarget, buildMemberMenuProps, memberDeleteBlock, memberDeleteConfirmation } from "../actions/sales-network";
+import { ConfirmDialog, NoticeDialog } from "@/shared/components/modern/confirm-dialog";
 import { formatDate } from "@/shared/lib/format-date";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
@@ -31,7 +31,7 @@ import { RowActionsMenu } from "@/shared/components/modern/row-menu";
 import { AccreditationBadge, AccreditationChangeHost, type AccreditationChangeTarget } from "../components/status-action";
 import { DesignationBadge } from "@/shared/components/business/designation-badge";
 import { AccreditedSellerDialog } from "./seller-dialog";
-import { PurgeBulkButton, usePurgeSelection } from "../components/purge-button";
+import { PurgeBulkButton, PurgeDialog, usePurgeSelection } from "../components/purge-button";
 
 const SalesNetworkMemberDialogs = dynamic(() => import("./member-dialogs").then((mod) => mod.SalesNetworkMemberDialogs), {
   loading: () => null,
@@ -97,6 +97,8 @@ export function SalesNetworkMembersPage({
   const [transferMember, setTransferMember] = useState<OrgMember | null>(null);
   const [accreditMember, setAccreditMember] = useState<OrgMember | null>(null);
   const [accreditationChange, setAccreditationChange] = useState<AccreditationChangeTarget | null>(null);
+  const [purgingMember, setPurgingMember] = useState<OrgMember | null>(null);
+  const [purgeBlock, setPurgeBlock] = useState<string | null>(null);
   const [renewTarget, setRenewTarget] = useState<{ record: AccreditationRecord; memberName: string } | null>(null);
   const { mutateAsync: changeStatus } = useChangeSalesNetworkMemberStatus();
   const { mutateAsync: deleteMember } = useDeleteSalesNetworkMember();
@@ -111,6 +113,8 @@ export function SalesNetworkMembersPage({
   const canEditAccreditation = identity.status === "active" && identity.roles.some((role) => role === "super_admin" || role === "admin");
   const canRenew = identity.status === "active" && identity.roles.some((role) => role === "super_admin" || role === "admin");
   const isAdmin = identity.roles.some((role) => role === "super_admin" || role === "admin");
+  const canPurge = usePurgeSelection();
+  const canDelete = isAdmin && identity.status === "active";
 
   const accreditationRecordsByMember = useMemo(() => {
     const map = new Map<string, AccreditationRecord[]>();
@@ -210,22 +214,22 @@ export function SalesNetworkMembersPage({
               canRenew,
               accreditationNone: display.kind === "none",
               renewalAllowed: renew.open,
+              canDelete,
+              canPurge,
               accreditationEditable: display.kind === "action" ? display.value : null,
             },
             {
               onEdit: () => setEditMember(record),
               onTransfer: () => setTransferMember(record),
               onChangeStatus: () => toggleStatus(record),
-              ...(isAdmin
-                ? members.some((item) => item.parentId === record.id)
-                  ? { deleteDisabledReason: "Move this seller's team first (Transfer), then delete." }
-                  : record.id === identity.memberId
-                    ? { deleteDisabledReason: "You cannot delete your own seller record." }
-                    : {
-                        onDelete: () => deleteMember(record.id),
-                        deleteDescription: `Remove ${record.displayName} from the system. Past sales and pay records keep their name.`,
-                      }
-                : {}),
+              onDelete: canDelete
+                ? () => {
+                    const block = memberDeleteBlock(record, members, identity.memberId);
+                    if (block) setPurgeBlock(block);
+                    else confirmRun(memberDeleteConfirmation(record, () => deleteMember(record.id)));
+                  }
+                : undefined,
+              onDeletePermanently: canPurge ? () => setPurgingMember(record) : undefined,
               onSetAccreditation: () => setAccreditMember(record),
               onAccreditationChange: display.kind === "action"
                 ? (requested) => setAccreditationChange({ recordId: display.recordId, current: display.value, requested, memberName: record.displayName, aaNumber: record.aaNumber ?? null })
@@ -237,7 +241,7 @@ export function SalesNetworkMembersPage({
         },
       },
     ];
-  }, [members, accreditationRecordsByMember, canEditAccreditation, canRenew, canManage, canTransfer, canChangeStatus, isAdmin, identity.memberId, changeStatus, deleteMember, confirmRun, setEditMember, setTransferMember, setAccreditMember, setRenewTarget, setAccreditationChange]);
+  }, [members, accreditationRecordsByMember, canEditAccreditation, canDelete, canPurge, canRenew, canManage, canTransfer, canChangeStatus, isAdmin, identity, changeStatus, deleteMember, confirmRun, setEditMember, setTransferMember, setAccreditMember, setRenewTarget, setAccreditationChange]);
 
   if (!access.can("sales-network-members", "view")) {
     return (
@@ -311,6 +315,8 @@ export function SalesNetworkMembersPage({
         />
       ) : null}
       {confirmDialog}
+      <NoticeDialog open={purgeBlock !== null} title="Deletion unavailable" description={purgeBlock ?? ""} onClose={() => setPurgeBlock(null)} />
+      {purgingMember ? <PurgeDialog type="member" recordId={purgingMember.id} open onClose={() => setPurgingMember(null)} onDone={() => setPurgingMember(null)} /> : null}
       <AccreditationChangeHost target={accreditationChange} onClose={() => setAccreditationChange(null)} />
       <ConfirmDialog
         open={accreditMember !== null}

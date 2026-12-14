@@ -17,9 +17,9 @@ import { matchesSearch } from "@/shared/lib/search";
 import { BizBadge } from "@/shared/components/business/biz-badge";
 import { Money } from "@/shared/components/modern/money";
 import { ImagePreview } from "@/shared/components/modern/image-preview";
-import { DetailActions } from "@/shared/components/modern/detail-actions";
+import { DetailActions, type DetailAction } from "@/shared/components/modern/detail-actions";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
-import { RowActionsMenu } from "@/shared/components/modern/row-menu";
+import { RowActionsMenu, type RowActionItem } from "@/shared/components/modern/row-menu";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { TableSkeleton } from "@/shared/components/modern/skeletons";
 import { ProductDialog } from "../components/vip-dialogs";
@@ -113,11 +113,17 @@ export function VipProductsAreaPage() {
  * Products tab of the VIP Products area. The area page owns the New product
  * button (shown with `vip-products.manage`) and passes `creating` down.
  */
+type ProductAction = RowActionItem & { variant?: DetailAction["variant"]; menu?: boolean };
+
 export function VipProductsTab({ creating, onCloseCreate }: { creating: boolean; onCloseCreate: () => void }) {
   const products = useVipProducts();
   const isRowUnread = useUnreadRows<VipProduct>("product", (row) => row.code);
-  const canManage = useAccessSnapshot().can("vip-products", "edit");
+  const access = useAccessSnapshot();
+  const canManage = access.can("vip-products", "edit");
   const canApprove = useOperation("vip-products.approve");
+  const canConfigure = useOperation("vip-products.manage");
+  const canPurge = useOperation("data.purge");
+  const canRetire = access.can("vip-products", "delete");
   const updateProduct = useUpdateProduct();
   const [purgingProduct, setPurgingProduct] = useState<VipProduct | null>(null);
   const approveProduct = useApproveProduct();
@@ -155,6 +161,19 @@ export function VipProductsTab({ creating, onCloseCreate }: { creating: boolean;
     [],
   );
   const productDetail = (products.data ?? []).find((item) => item.code === productCode) ?? null;
+  const productActions = (product: VipProduct): ProductAction[] => {
+    const actions: ProductAction[] = [];
+    if (canManage && canConfigure) actions.push({ key: "edit", label: "Edit Product", icon: Pencil, tone: "warning", variant: "warning", onClick: () => { setEditing(product); setProductCode(null); } });
+    if (product.approvalStatus === "draft" && canApprove) {
+      actions.push({ key: "approve", label: "Approve Product", icon: ShieldCheck, variant: "success", onClick: () => setApprovalTarget(product) });
+    }
+    if (product.approvalStatus === "approved" && canManage && canConfigure) {
+      if (product.status === "retired") actions.push({ key: "available", label: "Make Available", icon: CircleCheck, variant: "success", onClick: () => setStatusTarget(product) });
+      else if (canRetire) actions.push({ key: "unavailable", label: "Make Unavailable", icon: CircleOff, variant: "destructive", onClick: () => setStatusTarget(product) });
+    }
+    if (canManage && canPurge) actions.push({ key: "purge", label: "Delete Product", icon: Trash2, tone: "danger", variant: "destructive", menu: true, onClick: () => { setProductCode(null); setPurgingProduct(product); } });
+    return actions;
+  };
 
   return (
     <>
@@ -164,10 +183,8 @@ export function VipProductsTab({ creating, onCloseCreate }: { creating: boolean;
             { label: "Approval filter", value: approvalFilter, onChange: setApprovalFilter, options: [{ value: "all", label: "All approvals" }, { value: "draft", label: "Draft" }, { value: "approved", label: "Approved" }] },
             { label: "Card level filter", value: tierFilter, onChange: setTierFilter, options: [{ value: "all", label: "All card levels" }, ...tierNameOptions] },
           ]} />
-          <DataTable data={visibleProducts} columns={productColumns} isRowUnread={isRowUnread} getRowId={(row) => row.code} emptyText={(products.data ?? []).length === 0 ? "No products." : "No products match the filters."} caption="VIP Product Catalog" onRowOpen={(row) => setProductCode(row.code)} getRowLabel={(row) => `Open ${row.name}`} rowActions={(row) => <RowActionsMenu itemName={row.name} onEdit={canManage ? () => setEditing(row) : undefined} extraItems={[
-              ...(canApprove && row.approvalStatus === "draft" ? [{ key: "approve", label: "Approve product", tone: "success" as const, icon: ShieldCheck, onClick: () => setApprovalTarget(row) }] : []),
-              ...(canManage ? [{ key: "purge", label: "Delete", tone: "danger" as const, icon: Trash2, onClick: () => setPurgingProduct(row) }] : []),
-            ]} />} />
+          <DataTable data={visibleProducts} columns={productColumns} isRowUnread={isRowUnread} getRowId={(row) => row.code} emptyText={(products.data ?? []).length === 0 ? "No products." : "No products match the filters."} caption="VIP Product Catalog" onRowOpen={(row) => setProductCode(row.code)} getRowLabel={(row) => `Open ${row.name}`}
+            rowActions={(row) => <RowActionsMenu itemName={row.name} extraItems={productActions(row)} />} />
         </QueryState>
       <RecordDetailsSheet
         open={productDetail !== null}
@@ -215,12 +232,7 @@ export function VipProductsTab({ creating, onCloseCreate }: { creating: boolean;
             : []
         }
         history={productDetail ? productDetail.changes.map((item) => ({ key: `${item.date}-${item.version}`, when: `Changed on ${formatDate(item.date)}`, text: item.reason })) : []}
-        footer={productDetail && canManage ? <DetailActions actions={[
-          productDetail.approvalStatus === "draft" && canApprove && { key: "approve", label: "Approve Product", next: true, icon: ShieldCheck, variant: "success", onClick: () => setApprovalTarget(productDetail) },
-          productDetail.approvalStatus === "approved" && productDetail.status === "retired" && { key: "available", label: "Make Available", next: true, icon: CircleCheck, variant: "success", onClick: () => setStatusTarget(productDetail) },
-          { key: "edit", label: "Edit Product", next: true, icon: Pencil, variant: "warning", onClick: () => { setEditing(productDetail); setProductCode(null); } },
-          productDetail.approvalStatus === "approved" && productDetail.status === "active" && { key: "unavailable", label: "Make Unavailable", icon: CircleOff, variant: "destructive", onClick: () => setStatusTarget(productDetail) },
-        ]} /> : undefined}
+        footer={productDetail ? <DetailActions actions={productActions(productDetail)} /> : undefined}
       />
       <ReasonDialog
         open={statusTarget !== null}

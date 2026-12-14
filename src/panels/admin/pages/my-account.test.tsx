@@ -308,7 +308,7 @@ describe("My Account contact fields match customer creation", () => {
     renderPage();
     await openContactStep(user);
 
-    const tin = await screen.findByLabelText("TIN number");
+    const tin = await screen.findByLabelText("TIN Number");
     await user.clear(tin);
     await user.type(tin, "123456789");
     expect(tin).toHaveValue("123-456-789");

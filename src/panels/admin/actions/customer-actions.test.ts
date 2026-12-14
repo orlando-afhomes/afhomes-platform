@@ -51,7 +51,8 @@ describe("buildCustomerMenuProps", () => {
     expect(menu.itemName).toBe("Juan Dela Cruz");
     expect(menu.onEdit).toBeDefined();
     expect(menu.onDelete).toBeDefined();
-    expect(menu.extraItems).toEqual([]);
+    expect(keysOf(menu)).toEqual(["edit"]);
+    expect(menu.deleteLabel).toBe("Discard Draft");
     expect(menu.deleteTitle).toBe("Discard the draft for Juan Dela Cruz?");
     expect(menu.deleteDescription).toBe(
       "Only drafts can be discarded. Submitted, approved and sent back customers are never deleted.",
@@ -132,7 +133,7 @@ describe("buildCustomerMenuProps", () => {
 
   it("hides review items without the approve right or off submitted status", () => {
     const noRight = buildCustomerMenuProps(customer("submitted"), { ...FULL_PERMS, canApprove: false }, rowCb());
-    expect(keysOf(noRight)).toEqual(["prepare-contract"]);
+    expect(keysOf(noRight)).toEqual(["prepare-contract", "edit"]);
     for (const status of ["draft", "approved", "sent_back", "rejected"] as const) {
       expect(keysOf(buildCustomerMenuProps(customer(status), FULL_PERMS, rowCb()))).not.toContain("approve");
     }
@@ -140,19 +141,21 @@ describe("buildCustomerMenuProps", () => {
 
   it("gates prepare contract on submitted/approved, ownership, and the prepare right", () => {
     const submitted = buildCustomerMenuProps(customer("submitted"), FULL_PERMS, rowCb());
-    expect(keysOf(submitted)).toEqual(["approve", "send-back", "reject", "prepare-contract"]);
+    expect(keysOf(submitted)).toEqual(["approve", "send-back", "prepare-contract", "edit", "reject"]);
     const approved = buildCustomerMenuProps(customer("approved"), FULL_PERMS, rowCb());
-    expect(keysOf(approved)).toEqual(["prepare-contract"]);
+    expect(keysOf(approved)).toEqual(["prepare-contract", "edit"]);
     const restricted = buildCustomerMenuProps(customer("submitted", true), { ...FULL_PERMS, ownRecord: false }, rowCb());
     expect(keysOf(restricted)).not.toContain("prepare-contract");
     const noRight = buildCustomerMenuProps(customer("submitted"), { ...FULL_PERMS, canPrepare: false }, rowCb());
     expect(keysOf(noRight)).not.toContain("prepare-contract");
   });
 
-  it("opens the existing contract instead of offering to prepare a duplicate", () => {
+  it("opens the existing contract and offers a separate New Purchase, never a duplicate first contract", () => {
     const onOpenContract = vi.fn();
-    const menu = buildCustomerMenuProps(customer("approved"), FULL_PERMS, { ...rowCb(), onOpenContract });
-    expect(menu.extraItems).toMatchObject([{ key: "open-contract", label: "Open Contract", onClick: onOpenContract }]);
+    const onNewPurchase = vi.fn();
+    const menu = buildCustomerMenuProps(customer("approved"), { ...FULL_PERMS, hasContract: true }, { ...rowCb(), onOpenContract, onNewPurchase });
+    expect(keysOf(menu)).toEqual(["open-contract", "new-purchase", "edit"]);
+    expect(menu.extraItems[0]).toMatchObject({ label: "Open Contract", onClick: onOpenContract });
   });
 
   it("omits slots whose callbacks are not wired", () => {
@@ -164,6 +167,16 @@ describe("buildCustomerMenuProps", () => {
 
   it("never offers a View full details slot", () => {
     expect("onView" in buildCustomerMenuProps(customer("draft"), FULL_PERMS, rowCb())).toBe(false);
+  });
+
+  it("uses the detail page labels in the shared list", () => {
+    const cb = { ...rowCb(), onPurge: vi.fn() };
+    const labels = (status: Status, extra: Partial<CustomerMenuCallbacks> = {}, perms: Partial<CustomerMenuPerms> = {}) =>
+      buildCustomerMenuProps(customer(status), { ...FULL_PERMS, canPurge: true, ...perms }, { ...cb, ...extra }).extraItems.map((item) => item.label);
+    expect(labels("draft")).toEqual(["Edit Draft", "Permanent Delete"]);
+    expect(labels("sent_back")).toEqual(["Fix And Resubmit", "Permanent Delete"]);
+    expect(labels("approved", { onContinueContract: vi.fn(), onNewPurchase: vi.fn() }, { hasContract: true })).toEqual(["Continue Contract", "New Purchase", "Correct Data", "Permanent Delete"]);
+    expect(labels("approved")).toEqual(["Prepare Contract", "Correct Data", "Permanent Delete"]);
   });
 
   it("exposes an identical action set to row and detail usages across statuses, restrictions and permission combos", () => {

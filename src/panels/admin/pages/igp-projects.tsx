@@ -20,7 +20,7 @@ import { FormDialog } from "@/shared/components/modern/form-dialog";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { DetailActions } from "@/shared/components/modern/detail-actions";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
-import { RowActionsMenu } from "@/shared/components/modern/row-menu";
+import { RowActionsMenu, type RowActionItem } from "@/shared/components/modern/row-menu";
 import { StatusBadge } from "@/shared/components/modern/status-badge";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm";
 import { TextField } from "@/shared/forms/modern";
@@ -28,6 +28,9 @@ import { matchesSearch } from "@/shared/lib/search";
 import { Button } from "@/shared/ui/button";
 import { ReadOpenedRecord, unreadRowProps, useUnreadRows } from "../notifications/record-read";
 import { PurgeDialog } from "../components/purge-button";
+
+/** Row menu items carry the same shape as the detail footer, plus the next-step hint. */
+type ProjectAction = RowActionItem & { next?: boolean };
 
 const COLUMNS: ColumnDef<IgpProjectView, unknown>[] = [
   { id: "name", header: "Project", cell: ({ row }) => <span className="tw:font-semibold">{row.original.name}</span> },
@@ -44,6 +47,7 @@ export function IgpProjectsActions({ onAdd }: { onAdd: () => void }) {
 
 export function IgpProjectsTab({ adding, onAddingClose }: { adding: boolean; onAddingClose: () => void }) {
   const canManage = useOperation("igp.manage");
+  const canPurge = useOperation("data.purge");
   const catalogQuery = useIgpCatalog();
   const isProjectUnread = useUnreadRows("igp-project");
   const isUnitUnread = useUnreadRows("igp-unit");
@@ -54,8 +58,8 @@ export function IgpProjectsTab({ adding, onAddingClose }: { adding: boolean; onA
   const { confirmRun, dialog: confirmation } = useConfirmRun();
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [editingProject, setEditingProject] = useState(false);
-  const [unitDialog, setUnitDialog] = useState<{ unit: IgpUnitView | null } | null>(null);
+  const [editingProject, setEditingProject] = useState<IgpProjectView | null>(null);
+  const [unitDialog, setUnitDialog] = useState<{ project: IgpProjectView; unit: IgpUnitView | null } | null>(null);
 
   const catalog = catalogQuery.data;
   const projects = useMemo(
@@ -88,6 +92,15 @@ export function IgpProjectsTab({ adding, onAddingClose }: { adding: boolean; onA
     errorTitle: "Could not change the unit or lot.",
   });
 
+  const projectActions = (item: IgpProjectView): ProjectAction[] => [
+    { key: "add-unit", label: "Add Unit", next: true, icon: Plus, onClick: () => setUnitDialog({ project: item, unit: null }) },
+    { key: "edit", label: "Edit Project", variant: "warning", next: true, icon: Pencil, onClick: () => setEditingProject(item) },
+    item.status === "active"
+      ? { key: "deactivate", label: "Deactivate Project", variant: "orange", icon: Ban, onClick: () => setProjectStatus(item, "inactive") }
+      : { key: "reactivate", label: "Reactivate", variant: "success", icon: RotateCcw, onClick: () => setProjectStatus(item, "active") },
+    ...(!item.inUse && canPurge ? [{ key: "purge", label: "Delete Permanently", tone: "danger" as const, variant: "destructive" as const, icon: Trash2, onClick: () => setPurgingProject(item.id) }] : []),
+  ];
+
   const unitRows = project ? (units.length === 0
     ? [{ label: "Units", value: "No units yet. Add one so sales can pick it." }]
     : units.map((unit) => {
@@ -101,7 +114,7 @@ export function IgpProjectsTab({ adding, onAddingClose }: { adding: boolean; onA
             <StatusBadge status={unit.status} />
           </span>
           <RowActionsMenu itemName={unit.unitOrLot}
-            onEdit={() => setUnitDialog({ unit })}
+            onEdit={() => setUnitDialog({ project, unit })}
             extraItems={[
               unit.status === "active"
                 ? { key: "deactivate", label: "Deactivate", tone: "warning", icon: Ban, onClick: () => setUnitStatus(unit, "inactive") }
@@ -121,7 +134,8 @@ export function IgpProjectsTab({ adding, onAddingClose }: { adding: boolean; onA
           <FilterBar search={search} onSearch={setSearch} searchLabel="Search projects" />
           <DataTable data={projects} columns={COLUMNS} getRowId={({ id }) => id} isRowUnread={isProjectUnread} caption="Projects"
             emptyText={catalog.projects.length === 0 ? "No projects yet. Add one so sales can pick it." : "No projects match the search."}
-            onRowOpen={(row) => setSelectedId(row.id)} getRowLabel={(row) => `Open project ${row.name}`} />
+            onRowOpen={(row) => setSelectedId(row.id)} getRowLabel={(row) => `Open project ${row.name}`}
+            rowActions={(row) => <RowActionsMenu itemName={row.name} extraItems={projectActions(row)} />} />
           <RecordDetailsSheet open={project !== undefined} onClose={() => setSelectedId(null)} size="lg"
             title={project?.name ?? "Project"} subtitle={project?.location ?? undefined}
             badge={project ? <StatusBadge status={project.status} /> : undefined}
@@ -134,19 +148,12 @@ export function IgpProjectsTab({ adding, onAddingClose }: { adding: boolean; onA
               ] },
               { title: "Units and Lots", rows: unitRows },
             ] : []}
-            footer={project ? <DetailActions actions={[
-              { key: "add-unit", label: "Add Unit", next: true, icon: Plus, onClick: () => setUnitDialog({ unit: null }) },
-              { key: "edit", label: "Edit Project", variant: "warning", next: true, icon: Pencil, onClick: () => setEditingProject(true) },
-              project.status === "active"
-                ? { key: "deactivate", label: "Deactivate Project", variant: "orange", icon: Ban, onClick: () => setProjectStatus(project, "inactive") }
-                : { key: "reactivate", label: "Reactivate", variant: "success", icon: RotateCcw, onClick: () => setProjectStatus(project, "active") },
-              !project.inUse && { key: "delete", label: "Delete Project", variant: "destructive", icon: Trash2, onClick: () => setPurgingProject(project.id) },
-            ]} /> : undefined} />
-          {(adding || (editingProject && project)) && (
-            <IgpProjectDialog key={adding ? "new" : project?.id} project={adding ? null : project ?? null}
-              onClose={() => { onAddingClose(); setEditingProject(false); }} />
+            footer={project ? <DetailActions actions={projectActions(project)} /> : undefined} />
+          {(adding || editingProject) && (
+            <IgpProjectDialog key={adding ? "new" : editingProject?.id} project={adding ? null : editingProject ?? null}
+              onClose={() => { onAddingClose(); setEditingProject(null); }} />
           )}
-          {unitDialog && project && <IgpUnitDialog project={project} unit={unitDialog.unit} onClose={() => setUnitDialog(null)} />}
+          {unitDialog && <IgpUnitDialog project={unitDialog.project} unit={unitDialog.unit} onClose={() => setUnitDialog(null)} />}
         </>}
       </QueryState>
       {confirmation}

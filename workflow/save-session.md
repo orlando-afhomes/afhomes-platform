@@ -111,66 +111,67 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 # Latest Session Snapshot
 
 ## 1. Session Metadata
-- Saved at: 2026-12-14 11:07 Asia/Manila.
-- Repository: `afhomes-platform`. Branch: `orlando/develop`. HEAD: `e19eba3` (local, `origin/orlando/develop` and `origin/develop` all at `e19eba3`).
-- Session objective: finish the Phase 1-2 permanent-delete work, the notification badge rule, the printed RA No./Ref No., and the IGP project delete; verify in Chrome; then commit, push and merge without a PR.
-- Development phase: Phase 1-2 complete and merged. Phase 3 Leader Payroll go-live is being worked on by a separate session (uncommitted files in the tree).
-- Context note: the first part of this conversation was compacted. Facts below are verified from commands run in this session unless marked assumed.
+- Saved: 2026-12-14 20:39 Asia/Manila. Repository: `afhomes-platform`; branch: `orlando/develop`; HEAD: `eef2207` (unchanged; latest release record still `80fea90` / evidence `eef2207`).
+- Tool: OpenCode. Long working session; earlier turns were summarized in a checkpoint, the later turns are in direct context. Objective: local UI/logic improvements for the admin app plus `/save`. No Git writes or deployments occurred in the session.
 
 ## 2. Current Project State
-- Permanent delete works for every row Delete: preview, type-the-name confirm, reason, delete note. Types: department, role, staff, account, tier level (with its products), product, outlet, list entry, IGP unit, IGP project (with its units), customer, sale, receipt, member, audit event.
-- Records in use are blocked (products used by a contract or sale, IGP units/projects used by an IGP sale, outlets/list entries in use); those are deactivated instead.
-- Notification rule: the bell, sidebar dots and tab dots count only unread events whose record exists and has an accessible row view or action. Audit-only events (exports, payroll exports) stay in Activity but do not count.
-- Reservation PDF prints `RA No. NNNN` (from customer ID `YYYY-NNNN`) beside "Reservation No.", the VIP Number on the line below, and the latest approved receipt's Ref No., date and mode.
-- Another session is mid-work on reports and payroll (19 unstaged files, 3 untracked). Do not touch them.
+- Verified: `npx tsc --noEmit` exit 0; `npm run lint` (eslint + check-names + check-architecture) passed (architecture 952 files); `npx vitest run src/panels/admin src/shared --no-file-parallelism` = 129 files / 890 tests passed, none skipped.
+- All work sits uncommitted on `orlando/develop` (82 modified files, 20 untracked; see section 5). Local dev app at `localhost:3000` serves the changes; local dev DB on emulator ports 9099/9399/9199.
+- Focus areas this session: auto-issued signed amendment references (AM), shared button/menu Title Case, 2-buttons-then-overflow rule for all headers and modal footers, Correct Data contract lock, Contracts/Sales tab redesign, and full parity between details-view heading/footer buttons and table row "..." menus.
 
 ## 3. Important Decisions
-- Owner decisions this session: IGP projects get a permanent delete (units go with the project; blocked if any IGP sale uses it); row badges clear on row click and on opening the three-dot menu; Settings -> Data Cleanup holds delete notes only (no Testing-mode switch); bell counts only actionable records.
-- Bell rule implemented as a record-existence check per event type, using the same scoped repositories the tables use. A failed or denied lookup never counts as actionable.
-- Git: owner directly commanded "commit, push and merge without PR" on 2026-12-14. That was done for this session's change only.
-- Restrictions: deployments, production migrations and every future Git write need a new direct owner command. `docs/tasks/todo.md` and the payroll files belong to another session; leave them.
+- Signed amendment references auto-issued server-side at submit as `AM-YYYY-NNNN` (yearly series via `IssuedNumberReservation`, numberType `"AM"`); transactional claim with retry on unique conflict; never reused; returned/re-requested change keeps its existing reference; typed references still accepted for compatibility. Non-Standard approval reference stays manually typed. Applies to Change Card (before/after VIP number) and Amend Terms; inputs are read-only "Assigned on submit (AM-YYYY-NNNN)".
+- Owner UI rules (2026-12-14): all input labels and button labels and dropdown menu items Title Case via CSS `tw:capitalize` (acronyms preserved); detail-panel headers/footers and all modal footers show at most 2 buttons (`[btn1] [btn2] [...]`), exactly 2 or fewer show all with no menu; rule is dynamic per status/permission; narrow screens shrink labels with ellipsis instead of hiding the second button.
+- Correct Data: once a customer has a contract, VIP card, payment plan and contract type are read-only there; one "Existing Contract" card with card art, plan, type and "Open Contract"; wizard starts at Customer Details; only Customer Details / Sales and Consent / Review steps; those three fields are omitted from the correction payload when a purchase exists.
+- Row menu and details-view main button group must offer the same actions, same labels and same order everywhere. Owner chose: use the detail-view names (e.g. Correct Data, Edit Product, Delete Permanently); only heading/footer button groups count (in-body section buttons stay); tables with a details view but no row menu get one. Implemented as one shared builder per record type rendered in both places.
+- Permission gates reconciled to server checks (nothing loosened): contract edit/amend/submit requires `contracts.prepare` + `sales:edit` + preparer-or-broad; submit payment `payments.submit`; cancel contract also `sales:delete`; product approve operation-only; Make Unavailable requires module delete; card-level edit/status requires module edit; stay-points refund requires `stay-points.refund`; member delete admin active; IGP project Delete Permanently `data.purge`.
+- Cancellation self-decision stays hidden from the requester on both surfaces (stricter than server, which allows and marks self-approved) - owner confirmation pending.
+- `src/server/services/views.ts` extended: contract detail `actionFlags` and list `rowFlags` now carry sale/approval facts so row menus can evaluate the same gates without per-row fetches.
+- Prior launch restrictions still apply: no live payroll flags, no production/Git/deploy actions without direct owner commands.
 
 ## 4. Completed Work
-- Permanent delete: `src/server/services/data-cleanup.ts`, `src/modules/data-cleanup/{map,types}.ts`, `src/app/api/v1/data-cleanup/{preview,purge,settings}/route.ts`, `src/panels/admin/components/purge-button.tsx`, `src/panels/admin/pages/data-cleanup.tsx`.
-- Notifications: `src/panels/admin/providers/notifications-provider.tsx`, `src/panels/admin/notifications/{module-nav,record-read}.tsx`, new `src/panels/admin/notifications/actionable-rows.ts`, `src/shared/components/modern/{data-table,row-menu}.tsx`, `src/panels/admin/pages/{lists,departments,roles,customers,sales,finance,staff,igp-projects}.tsx`.
-- Printing: `src/panels/admin/documents/print-pdf.ts`, `src/modules/contracts/print-data.ts` (keeps `customerNumber` in the print snapshot).
-- Docs updated: `docs/business-rules/{01,02,04,05,06,07,08,09,12,14}.md`, `docs/development/frontend.md`, `docs/implementation/{decision-register,role-actions}.md`.
-- Commits: `1f17ef4` (payroll/IGP, created by another session) and `e19eba3` "Show unread badges on action-column rows and clear them on open" (this session, 5 files, +48/-5).
-- Merge: `b1bded0..e19eba3 orlando/develop -> develop` (fast-forward, no PR, no conflicts).
+- AM signed references: new `src/server/services/signed-references.ts`; `src/server/services/tier-change.ts`, `src/server/services/contracts.ts` (claim + retry), `src/server/api/schemas.ts`, `src/data/contracts/contract-repository.ts`, `src/data/http/repositories.ts`, `src/data/business-queries.ts`, `src/panels/admin/components/contract-dialogs.tsx`; test added in `src/server/services/tier-change.test.ts`.
+- Contract dialogs polish: "Submit Change" button (before VIP number), concise description, icons + colons on New Price / Verified Money Credited / Balance After Credit rows, horizontal rule with spacing, read-only Signed Reference.
+- Shared styling: `src/shared/ui/button.tsx` (`tw:capitalize`), `src/shared/ui/dropdown-menu.tsx` (`tw:capitalize`), related tests.
+- Overflow rule: `src/shared/components/modern/detail-actions.tsx` (rank: next step, safe, destructive, menu-last; always two primary; removed width folding), `src/shared/components/dashboard/page-actions.tsx` (`keep="start"` headers first two always; `keep="end"` footers last two safe; no width fold; label truncation classes), `src/shared/ui/dialog.tsx` (DialogFooter wraps children in `PageActions keep="end"`), `src/shared/components/modern/row-menu.tsx` (unavailable delete uses `deleteLabel`); tests `detail-actions.test.tsx`, `page-actions.test.tsx`, new `dialog-footer.test.tsx`.
+- Correct Data lock: `src/panels/admin/pages/customer-form.tsx` (queries contracts for corrections, loading/error handling, passes `purchase`), `src/panels/admin/pages/customer-wizard.tsx` (Existing Contract card via PlanCardImage, step mapping `correctionSteps`, history index mapping, payload omission), `src/data/business-queries.ts` (`useContractsPage` `enabled` option), test `customer-form.test.tsx`.
+- Contract/Sales tab redesign: `src/panels/admin/components/customer-panels.tsx` (`TabSummary` heading + StatusBadge, `FactsGrid` cards, summary props, "Not issued yet", "Not confirmed yet"), `src/panels/admin/pages/customer-detail.tsx` callers, `customer-panels.test.tsx`.
+- Customer actions parity: `src/panels/admin/actions/customer-actions.ts` (+test) now emits labelled items (Open Contract, Continue Contract, New Purchase, Prepare Contract, Correct Data/Edit Draft/Fix And Resubmit, Approve/Send Back/Reject, Permanent Delete) and `deleteLabel` (Discard Draft/Delete Permanently); `customers-page.tsx` uses them (row purge dialog, generic Edit slot suppressed); `customer-detail.tsx` header renders via `DetailActions` from the same list and shows NoticeDialog for blocked delete; `src/server/services/customers.ts` + `src/data/contracts/customer-repository.ts` add `openContractEditable`.
+- Full row/detail parity implemented via shared builders across: sales-contract (`actions/sales-contract.ts`, `contracts-table.tsx`, `contract-detail.tsx`, `sales-page.tsx`, `contract-dialogs.tsx` new `TierChangeDialogForContract`, `contract-repository.ts`, `views.ts`); sales-network (`actions/sales-network.ts`, `network-members.tsx`, `member-detail.tsx` incl. Renew Accreditation on header); payments/collections/cancellations (`payment-actions.tsx`, `finance-collections.tsx` (removed VIP Number + Next Due columns to fit MAX_DATA_COLUMNS=5), new `components/cancellation-actions.tsx`, `finance-cancellations.tsx` new row menu, `cancellation-detail.tsx`, `membership-table.tsx`, `reconciliation-page.tsx` new row menu on measures); catalog (`vip-products.tsx`, `tier-codes.tsx`, `payment-schemes.tsx`, `experiences-page.tsx` Open Public Page hidden when unpublished, `stay-points.tsx`, `commission-assignment.tsx`, `commission-settings.tsx`); organization (`staff-page.tsx`, `staff-dialogs.tsx`, `account-dialogs.tsx`, `roles-page.tsx`, `role-dialogs.tsx`, `departments-page.tsx`, `department-dialogs.tsx`); IGP/payroll/applications (`igp-page.tsx`, `igp-projects.tsx`, `leader-payroll.tsx` row menu + flat Export CSV/XLSX/PDF/Print, `components/payroll-settings.tsx` replaced `PayrollSettingsButton` with `PayrollSettingsDialog`, `registration-applications.tsx` Copy Link in both); `commission-payouts.tsx` row "..." menu + DetailActions footer; many new/updated tests (see untracked list).
+- Earlier-session uncommitted work still in tree: referral date autofill, VIP Position Rates spacing, change card naming, Approve Deal copy, Export dropdown, leader payroll UI, label-case Title Case for form labels.
+- Local dev DB earlier: false Payment Hold on Maria demo Gold membership cleared with audit note `FINANCIAL_HOLD_RELEASED` (from pre-checkpoint context; not re-verified today).
 
 ## 5. Git Working Tree
-- Staged: none.
-- Unstaged (19 files, all from another session, not this one): `docs/tasks/todo.md`, `src/app/api/v1/commissions/payroll/export/route.ts`, `src/panels/admin/components/report-shell{,.test}.tsx`, `src/panels/admin/documents/report-pdf{,.test}.ts`, `src/panels/admin/navigation{,.test}.ts`, `src/panels/admin/pages/{collections,commission,customer,membership,sales,stay}-report.tsx`, `src/panels/admin/pages/{leader-payroll,reports-area}.tsx`, `src/server/services/leader-payroll{,.test}.ts`, and this snapshot file.
-- Untracked (3 files, another session): `src/app/api/v1/commissions/payroll/export/route.test.ts`, `src/panels/admin/pages/allowances-report{,.test}.tsx`.
-- Deleted or renamed: none.
-- This session's work is fully committed and pushed; nothing of it is left in the tree.
+- Staged: none (`git diff --cached --stat` empty). Deleted/renamed: none observed. All changes are this session or earlier turns of the same working session (pre-existing uncommitted UI work was already modified at session start per prior snapshot).
+- Modified (82), unstaged: `src/data/{business-queries.ts,contracts/contract-repository.ts,contracts/customer-repository.ts,http/repositories.ts}`; `src/panels/admin/actions/{customer-actions,sales-contract,sales-network}.ts` + their tests; `src/panels/admin/components/{contract-dialogs,contracts-table,customer-panels,customer-sections,membership-table,payment-actions,payroll-settings}.tsx` + tests (`customer-panels.test.tsx`, `payment-parity.test.ts`, `payroll-settings.test.tsx`); `src/panels/admin/pages/{account-dialogs,allowances-report.test,cancellation-detail,commission-assignment,commission-payouts,commission-settings(.test),contract-detail,customer-detail,customer-form,customer-wizard,customers-page,department-dialogs,departments-page,experiences-page,finance-cancellations,finance-collections,igp-page,igp-projects,leader-payroll(.test),member-detail,my-account.test,network-members,payment-schemes,reconciliation-page,registration-applications,role-dialogs,roles-page,sales-page,staff-dialogs(.test),staff-form.test,staff-page,stay-points,tier-codes(.test),vip-products}.tsx`; `reconciliation-pages.test.tsx`; `verify-panel.test.tsx`; `src/panels/public/login/staff-login.test.tsx`; `src/server/api/schemas.ts`; `src/server/services/{contracts,customers,tier-change(.test),views}.ts`; `src/shared/components/dashboard/page-actions.tsx`; `src/shared/components/modern/{detail-actions(.test),row-menu}.tsx`; `src/shared/forms/modern/{business-fields,customer-fields.test,field-shell,modern-fields.test,text-field}.tsx`; `src/shared/ui/{button-variants.test,button,dialog,dropdown-menu,label}.tsx`; `workflow/save-session.md`.
+- Untracked (20): `src/panels/admin/components/{cancellation-actions.tsx,customer-sections.test.tsx,membership-table.test.tsx}`; `src/panels/admin/pages/{commission-assignment,commission-payouts,customer-form,experiences-page,finance-cancellations,finance-collections,igp-page,igp-projects,organization-actions,payment-schemes,registration-applications,stay-points,vip-products}.test.tsx`; `src/server/services/signed-references.ts`; `src/shared/lib/{label-case.ts,label-case.test.ts}`; `src/shared/ui/dialog-footer.test.tsx`.
+- Git reported LF-to-CRLF warnings on several files; no files were deleted. Exact list: run `git status --short` / `git ls-files --others --exclude-standard`.
 
 ## 6. Pending Tasks
-- Reports and payroll work in progress by the other session (see section 5); it needs its own tests and commit.
-- Phase 3 Leader Payroll go-live items carried from the previous snapshot: Finance payroll-profile permission, leader data entry (appointment dates, ends, suspensions, overrides), controlled closed test month with Orlando's sign-off, legacy IGP receipt-number backfill, then one owner-approved release window.
-- Phase 1 (retired import table cleanup), Phase 2 (staff history entry) and Phase 4 (custom domain) remain separately authorized in `docs/tasks/todo.md`.
-- No active blocker in the code merged at `e19eba3`.
+- No explicit implementation task is open; wait for the owner. Recommended before commit: run emulator tests (`npm run emulators:test` + `npm run db:seed:test` + `npm run test:emulators` or targeted `npx vitest run src/server/...`) because `src/server/services/views.ts` changed (`rowFlags`/`actionFlags`) and `src/server/services/customers.ts` changed (`openContractEditable`).
+- Owner confirmations pending: (a) Collections table lost VIP Number and Next Due columns due to 5-column DataTable limit; (b) Leader payroll Export is now four flat menu items instead of a dropdown; (c) Cancellation requester still cannot approve own request; (d) sales row "Correct Commission" may show for a non-approver after first verified receipt because sales list lacks receipt flag; (e) reconcile-queries follow-up: `src/data/reconciliation-queries.ts` entries query has no `enabled` option (agent note).
+- Carry-over from prior snapshot (unverified): payroll register Net vs payable ledger early-BA excess doc 08 §16.1; deferred AA No., calculation trail, configurable 40% collection rule and PB floor, per-receipt assumed-credit rounding, Reviews Due; go-live prerequisites (payroll live flags off, profile permissions, legacy IGP backfill).
+- Git operations (stage/commit/push/PR/deploy) need explicit owner command; nothing authorized yet.
 
 ## 7. Verification State
-- Emulator suite on a fresh seed (`npm run db:seed:test` then `npm run test:emulators`): **352 tests passed, none skipped** (59 files). Run before the three final UI fixes; those fixes touch no server code.
-- UI/module suite after the final fixes (`npx vitest run src/panels src/shared src/modules`): **195 files, 1524 tests passed**.
-- `npx tsc --noEmit`: exit 0. `npm run lint`: exit 0 (names and architecture, 946 files).
-- Chrome QA on the committed build: Outlets delete preview (type-the-name + reason), a department deleted end to end with its delete note, three-dot-menu badge clearing (bell 1 -> 0), row-click badge clearing (bell 1 -> 0), and the Reservation PDF showing `RA No. 0001` beside "Reservation No." with Ref No. `CHK-830026`, Cheque, 07/09/2026 (the latest approved receipt).
-- Not performed this session: `next build`, deployment, any production or hosted check.
-- The local dev database was reseeded with `npm run db:seed:sample`; test records created for Chrome were deleted afterwards.
+- Verified this session: `npx tsc --noEmit` exit 0; `npm run lint` passed (check-names no violations; architecture 952 files); `npx vitest run src/panels/admin src/shared --no-file-parallelism` = 129 files / 890 tests passed, 0 skipped; targeted lint on changed files clean; `git diff --check` warnings only LF/CRLF.
+- Emulator-backed server tests: earlier targeted runs passed (`tier-change.test.ts` 11/11 including new auto-AM test; `contracts-f4.test.ts` + `pilot.test.ts` 14/14) before emulators were stopped; NOT re-run after `views.ts` parity changes. `npm run test:emulators` not performed.
+- Browser QA (Chrome, localhost:3000): Change Card read-only Signed Reference; Existing Contract start screen in Correct Data; Staff profile footer (`Change Status`, `Edit`, ⋯ with `System Roles`, `Delete Permanently`); receipt sheet two buttons no menu; customer row menu and page header both `Open Contract / New Purchase / Correct Data / Permanent Delete`; contract row menu (`Submit Payment`, `Change Card`, `Amend Terms`, `Request Cancellation`); Contract/Sales tab screenshots reviewed.
+- Earlier flaky/timeouts: parallel `npm test` runs timed out (200s/550s) because emulator suites wait on the running DB and `my-account.test.tsx`/`seller-dialog.test.tsx` are slow under load; sequential targeted runs passed. `commission-payouts.test.tsx` initially failed on async menu timing; fixed with `findByRole`.
+- Checks not performed: production build, emulator suites after latest changes, phone-width visual check, hosted/prod checks.
 
 ## 8. Next Session Instructions
-- Read `AGENTS.md` and `docs/tasks/todo.md`. Verify `pwd`, `git branch --show-current` and `git status --short` before any edit.
-- Preserve the other session's unstaged and untracked files listed in section 5; do not stage, commit or revert them.
-- Do not commit, push, merge, deploy or migrate without a new direct owner command.
-- If the bell or badge behaviour is revisited, start from `src/panels/admin/notifications/actionable-rows.ts` and the `hasAction` rule in `src/shared/components/modern/data-table.tsx`.
+- Verify branch/HEAD and working tree, then wait for owner direction. Read `AGENTS.md`; do not commit/push/deploy without a fresh explicit owner command.
+- Before committing: start test emulators, seed test DB, run `npm run test:emulators` (or the server suites touching `views.ts`, `customers.ts`, `tier-change.ts`, `contracts.ts`).
+- Ask the owner the pending confirmations in section 6 before changing those behaviors (columns, payroll export shape, cancellation self-decision, sales flag gap).
+- Avoid overlapping edits to the shared components `detail-actions.tsx`, `page-actions.tsx`, `row-menu.tsx`, `dialog.tsx`, `button.tsx`, `dropdown-menu.tsx` without re-running the shared tests.
 
 ## 9. Execution Recommendation
-- Phase: Phase 3 go-live preparation, plus the other session's reports/payroll work.
-- Recommended next mode: build, after the other session lands its changes.
-- Recommended model: current workspace default.
-- Effort: medium.
-- Ultracode: no.
-- Token optimization: yes; use `docs/tasks/todo.md` and the focused files above.
-- Reason: the merged work is verified locally; what remains is another session's in-flight change plus owner-approved go-live steps.
+- Phase: owner review and verification wrap-up of uncommitted UI work.
+- Recommended next mode: run missing emulator verification, then owner-authorized commit/PR on `orlando/develop`.
+- Recommended model: keep current session model; do not switch without need.
+- Effort: focused, verify-then-report.
+- Ultracode: off; work from focused diffs and tests.
+- Token optimization: on; run targeted suites instead of the full parallel `npm test`.
+- Reason: 890 local tests and checks pass, but server-view changes and a few owner confirmations are outstanding before release.
 <!-- SESSION_SNAPSHOT_END -->

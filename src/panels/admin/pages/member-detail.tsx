@@ -6,10 +6,11 @@ import { EMPTY } from "@/shared/lib/empty-value";
 import { useId, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ArrowRightLeft, Trash2, BadgeCheck, Briefcase, CalendarDays, CircleCheck, CircleX, FileText, Undo2, History, Home, Layers, MapPin, Network, Pencil, Phone, RefreshCw, User, UserCheck, UserX, Users, type LucideIcon } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Briefcase, CalendarDays, FileText, History, Home, Layers, MapPin, Network, Phone, User, Users } from "lucide-react";
+import { useOperation } from "@/data/business-queries";
 import type { OrgMember } from "@/modules/organization/types";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
-import { useMembers, useSalesNetworkMemberByKey, useMemberAccreditations, useSeatVacancies, useChangeSalesNetworkMemberStatus, useDeleteSalesNetworkMember, useIssuePendingAccreditation } from "@/data/queries";
+import { useMembers, useSalesNetworkMemberByKey, useMemberAccreditations, useSeatVacancies, useChangeSalesNetworkMemberStatus, useDeleteSalesNetworkMember, useIssuePendingAccreditation, useRenewAccreditation } from "@/data/queries";
 import { useAccessSnapshot } from "@/data/access-snapshot";
 import { getDescendantIds } from "@/modules/identity/record-scope";
 import { useProducts, useAccounts } from "@/data/queries";
@@ -37,10 +38,11 @@ import { ErrorState } from "@/shared/components/modern/error-state";
 import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
 import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
-import type { RowActionItem } from "@/shared/components/modern/row-menu";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm";
-import { PurgeRecordButton } from "../components/purge-button";
-import { buildMemberMenuProps, resolveRenewTarget } from "../actions/sales-network";
+import { DetailActions } from "@/shared/components/modern/detail-actions";
+import { NoticeDialog } from "@/shared/components/modern/confirm-dialog";
+import { PurgeDialog } from "../components/purge-button";
+import { buildMemberMenuProps, resolveRenewTarget, memberDeleteBlock, memberDeleteConfirmation, memberRenewalConfirmation } from "../actions/sales-network";
 import { SalesNetworkMemberDialogs } from "./member-dialogs";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
@@ -94,8 +96,10 @@ export function SalesNetworkMemberDetailPage() {
   const canManage = access.can("sales-network-members", "edit");
   const canTransfer = access.can("sales-network-members", "edit");
   const canChangeStatus = access.can("sales-network-members", "delete");
-  const canEditAccreditation = identity.status === "active" && identity.roles.some((role) => role === "super_admin" || role === "admin");
   const isAdmin = identity.roles.some((role) => role === "super_admin" || role === "admin");
+  const canDelete = isAdmin && identity.status === "active";
+  const canPurge = useOperation("data.purge");
+  const canEditAccreditation = identity.status === "active" && identity.roles.some((role) => role === "super_admin" || role === "admin");
   const canReaccredit = Boolean(
     member
     && identity.status === "active"
@@ -108,11 +112,15 @@ export function SalesNetworkMemberDetailPage() {
   const { mutateAsync: deleteMember } = useDeleteSalesNetworkMember();
   const router = useRouter();
   const issuePending = useIssuePendingAccreditation();
+  const renewAccreditation = useRenewAccreditation();
   const [editOpen, setEditOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
   const [accreditOpen, setAccreditOpen] = useState(false);
   const [reaccreditOpen, setReaccreditOpen] = useState(false);
   const [accreditationChange, setAccreditationChange] = useState<AccreditationChangeTarget | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [purgeOpen, setPurgeOpen] = useState(false);
+  const [renewOpen, setRenewOpen] = useState(false);
   const directDownline = member ? members.filter((item) => item.parentId === member.id) : [];
   const parent = member?.parentId ? members.find((item) => item.id === member.parentId) : undefined;
   const downlineTree = useMemo(() => {
@@ -239,6 +247,7 @@ export function SalesNetworkMemberDetailPage() {
       errorTitle: "Status update failed.",
     });
   };
+  const renewTarget = resolveRenewTarget(accreditations);
   const menu = buildMemberMenuProps(
     member,
     {
@@ -249,72 +258,31 @@ export function SalesNetworkMemberDetailPage() {
       canEditAccreditation,
       canRenew,
       accreditationNone: display.kind === "none",
-      renewalAllowed: resolveRenewTarget(accreditations).open,
+      renewalAllowed: renewTarget.open,
+      canDelete,
+      canPurge,
       accreditationEditable: display.kind === "action" ? display.value : null,
     },
     {
       onEdit: () => setEditOpen(true),
       onTransfer: () => setTransferOpen(true),
       onChangeStatus: toggleStatus,
+      onDelete: canDelete ? () => {
+        const block = memberDeleteBlock(member, members, identity.memberId);
+        if (block) setNotice(block);
+        else confirmRun(memberDeleteConfirmation(member, async () => {
+          await deleteMember(member.id);
+          router.push("/admin/sales-network/members");
+        }));
+      } : undefined,
+      onDeletePermanently: canPurge ? () => setPurgeOpen(true) : undefined,
       onSetAccreditation: () => setAccreditOpen(true),
       onAccreditationChange: display.kind === "action"
         ? (requested) => setAccreditationChange({ recordId: display.recordId, current: display.value, requested, memberName: member.displayName, aaNumber: member.aaNumber ?? null })
         : undefined,
+      onRenew: renewTarget.record ? () => setRenewOpen(true) : undefined,
     },
   );
-
-  // The menu's actions become header buttons, colored by purpose: the main action
-  // first, then success, warning, and destructive last.
-  const HEADER_BUTTON: Record<string, { variant: "success" | "warning" | "destructive" | "info" | "orange" | "gray"; rank: number }> = {
-    reactivate: { variant: "success", rank: 0 },
-    "set-accreditation": { variant: "success", rank: 0 },
-    "accreditation-accredit": { variant: "success", rank: 0 },
-    transfer: { variant: "warning", rank: 1 },
-    "accreditation-revert": { variant: "warning", rank: 2 },
-    "accreditation-cancel": { variant: "orange", rank: 3 },
-    // Right after the main next steps, so it is the one visible beside Edit; the rest go in the "..." menu.
-    deactivate: { variant: "gray", rank: 0.5 },
-    delete: { variant: "destructive", rank: 4 },
-  };
-  const HEADER_ICON: Record<string, LucideIcon> = {
-    reactivate: UserCheck,
-    deactivate: UserX,
-    transfer: ArrowRightLeft,
-    "set-accreditation": BadgeCheck,
-    "renew-accreditation": RefreshCw,
-    "accreditation-accredit": CircleCheck,
-    "accreditation-revert": Undo2,
-    "accreditation-cancel": CircleX,
-    delete: Trash2,
-  };
-  const deleteBlock = !isAdmin
-    ? null
-    : directDownline.length > 0
-      ? "Move this seller's team first (Transfer), then delete."
-      : member.id === identity.memberId
-        ? "You cannot delete your own seller record."
-        : null;
-  const removeMember = () =>
-    confirmRun({
-      title: `Delete ${member.displayName}?`,
-      description: `Remove ${member.displayName} from the system. Past sales and pay records keep their name.`,
-      confirmText: "Delete",
-      danger: true,
-      tone: "destructive",
-      action: async () => {
-        await deleteMember(member.id);
-        router.push("/admin/sales-network/members");
-      },
-      successTitle: "Seller deleted.",
-      successDescription: `${member.displayName} has been removed from the system.`,
-      errorTitle: "Delete failed.",
-    });
-  const deleteItems: RowActionItem[] = isAdmin
-    ? [{ key: "delete", label: "Delete", tone: "danger", icon: Trash2, danger: true, onClick: deleteBlock ? () => toast.error(deleteBlock) : removeMember }]
-    : [];
-  const headerButtons = [...menu.extraItems, ...deleteItems]
-    .map((item) => ({ ...item, ...(HEADER_BUTTON[item.key] ?? { variant: "info" as const, rank: 2 }) }))
-    .sort((a, b) => a.rank - b.rank);
 
   const accreditationBadge =
     display.kind === "none" ? (
@@ -346,24 +314,7 @@ export function SalesNetworkMemberDetailPage() {
         { label: "Members", href: "/admin/sales-network/members" },
         { label: member.displayName },
       ]}
-      actions={
-        <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-          {menu.onEdit ? (
-            <Button type="button" onClick={menu.onEdit}>
-              <Pencil aria-hidden="true" /> Edit
-            </Button>
-          ) : null}
-          {headerButtons.map((item) => {
-            const Icon = HEADER_ICON[item.key] ?? BadgeCheck;
-            return (
-              <Button key={item.key} type="button" variant={item.variant} onClick={item.onClick}>
-                <Icon aria-hidden="true" /> {item.label}
-              </Button>
-            );
-          })}
-          <PurgeRecordButton type="member" recordId={member.id} onDone={() => router.push("/admin/sales-network/members")} />
-        </div>
-      }
+      actions={<DetailActions header actions={menu.extraItems} />}
       back={
         <Link href="/admin/sales-network/members" aria-label="Back to members" title="Back" className={cn(buttonVariants({ variant: "outline", size: "icon" }), "tw:size-11 tw:rounded-full tw:sm:size-10")}>
           <ArrowLeft aria-hidden="true" />
@@ -632,6 +583,30 @@ export function SalesNetworkMemberDetailPage() {
         onClose={() => setAccreditOpen(false)}
       />
       {confirmDialog}
+      <ConfirmDialog
+        open={renewOpen && renewTarget.record !== null}
+        title="Renew Accreditation?"
+        description={renewTarget.record ? memberRenewalConfirmation(renewTarget.record, member.displayName) : ""}
+        confirmText="Renew" tone="success"
+        pending={renewAccreditation.isPending}
+        onConfirm={() => {
+          const target = renewTarget.record;
+          if (!target) return;
+          void renewAccreditation.mutateAsync({ recordId: target.id, expectedAaNumber: target.aaNumber ?? undefined }).then(
+            (renewed) => {
+              setRenewOpen(false);
+              toast.success("Accreditation renewed.", { description: `New accreditation number ${renewed.aaNumber ?? ""}, valid until ${formatDate(renewed.expiryDate)}.` });
+            },
+            (err: unknown) => {
+              setRenewOpen(false);
+              notify.actionError(err, "Renewal failed.");
+            },
+          );
+        }}
+        onClose={() => setRenewOpen(false)}
+      />
+      <NoticeDialog open={notice !== null} title="Deletion unavailable" description={notice ?? ""} onClose={() => setNotice(null)} />
+      {purgeOpen ? <PurgeDialog type="member" recordId={member.id} open onClose={() => setPurgeOpen(false)} onDone={() => router.push("/admin/sales-network/members")} /> : null}
       <AccreditationChangeHost target={accreditationChange} onClose={() => setAccreditationChange(null)} />
     </AdminPage>
   );

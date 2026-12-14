@@ -1,0 +1,79 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { json, renderWithApi, type ApiHandler } from "@/test/api-harness";
+import { DepartmentsPage } from "./departments-page";
+import { RolesPage } from "./roles-page";
+import { StaffPage } from "./staff-page";
+
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
+
+const department = { id: "dept-1", name: "Operations", code: "OPS", status: "active" };
+const role = { id: "role-1", name: "Coordinator", departmentId: department.id, moduleIds: [], status: "active" };
+const employee = { id: "staff-1", displayName: "Example Employee", email: "employee@example.test", accountId: "linked", status: "active" };
+const linked = { id: "linked", displayName: employee.displayName, email: employee.email, roleIds: [], status: "pending" };
+const standalone = { ...linked, id: "standalone", displayName: "Example Account" };
+const policy = { canEdit: true, canDelete: true, canManageRoles: true, canResetPassword: true, allowedStatuses: ["active"], assignableRoles: [], revocableRoles: [] };
+const api: ApiHandler = (url) => {
+  switch (url.pathname) {
+    case "/api/v1/departments": return json({ items: [department] });
+    case "/api/v1/roles": return json({ items: [role] });
+    case "/api/v1/role-access": return json({ roles: [] });
+    case "/api/v1/roles/options": return json({ items: [{ ...role, manageable: true }] });
+    case "/api/v1/staff": return json({ items: [employee] });
+    case "/api/v1/staff/policies": return json({ policies: { [employee.id]: { canDelete: true, linkedAccount: { id: linked.id, email: linked.email, status: linked.status, allowedStatuses: ["active"] } } } });
+    case "/api/v1/accounts": return json({ items: [linked, standalone] });
+    case "/api/v1/accounts/policies": return json({ policies: { accounts: { [linked.id]: { ...policy, linkedToStaff: true }, [standalone.id]: { ...policy, linkedToStaff: false } } } });
+  }
+};
+
+const labels = (items: HTMLElement[]) => items.map((item) => item.textContent?.trim());
+
+async function expectMatchingActions(name: string, title: string, expected: string[], hasClose = true) {
+  const user = userEvent.setup();
+  const trigger = await screen.findByRole("button", { name: `Actions for ${name}` });
+  await user.click(trigger);
+  const rowActions = labels(await screen.findAllByRole("menuitem"));
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(trigger).toHaveAttribute("aria-expanded", "false"));
+  const row = (await screen.findByRole("button", { name: `Actions for ${name}` })).closest("tr")!;
+  await user.click(within(row).getByText(name));
+  const dialog = await screen.findByRole("dialog", { name: title }, { timeout: 4000 });
+  const footer = within(dialog.querySelector<HTMLElement>('[data-slot="dialog-footer"]')!);
+  if (hasClose) expect(footer.getByRole("button", { name: "Close" })).toBeVisible();
+  const detailActions = labels(footer.queryAllByRole("button").filter((button) => !["Close", "More actions"].includes(button.getAttribute("aria-label") ?? button.textContent?.trim() ?? "")));
+  const more = footer.queryByRole("button", { name: "More actions" });
+  if (more) {
+    await user.click(more);
+    detailActions.push(...labels(await screen.findAllByRole("menuitem")));
+  }
+  expect(detailActions).toEqual(expected);
+  expect(rowActions).toEqual(detailActions);
+}
+
+describe("Organization record actions", () => {
+  it("matches department row and footer actions", async () => {
+    renderWithApi(<DepartmentsPage embedded />, "dev-super-admin", api);
+    await expectMatchingActions(department.name, department.name, ["Edit Department", "Delete Permanently"]);
+  });
+
+  it("matches department role row and footer actions", async () => {
+    renderWithApi(<RolesPage embedded />, "dev-super-admin", api);
+    await expectMatchingActions(role.name, role.name, ["Edit Role", "Delete Permanently"]);
+  });
+
+  it("matches employee row and profile footer actions across the overflow", async () => {
+    renderWithApi(<StaffPage embedded />, "dev-super-admin", api);
+    await expectMatchingActions(employee.displayName, "Employee Profile", ["System Roles", "Change Status", "Edit", "Activate", "Reset Password", "Delete Permanently"], false);
+  });
+
+  it("keeps the Staff-only status shortcut in both action lists without granting permanent delete", async () => {
+    renderWithApi(<StaffPage embedded />, "dev-hr", api);
+    await expectMatchingActions(employee.displayName, "Employee Profile", ["Edit", "Activate Account"], false);
+  });
+
+  it("matches account-only row and footer actions across the overflow", async () => {
+    renderWithApi(<StaffPage embedded />, "dev-super-admin", api);
+    await expectMatchingActions(standalone.displayName, standalone.displayName, ["Edit Account", "Activate", "System Roles", "Change Status", "Reset Password", "Delete Permanently"]);
+  });
+});

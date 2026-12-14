@@ -1,27 +1,20 @@
 "use client";
 
-import { useState } from "react";
-import { useOperation } from "@/data/business-queries";
 import { totalVerifiedCentavos } from "@/modules/finance/rules";
 import { CANCELLATION_GROUND_LABELS } from "@/modules/contracts/types";
 import { formatDate } from "@/shared/lib/format-date";
-import { useDevIdentity } from "@/shared/providers/identity-provider";
+import { DetailActions } from "@/shared/components/modern/detail-actions";
 import { DetailList, DetailRow, InfoNote } from "@/shared/components/modern/detail-list";
 import { Money } from "@/shared/components/modern/money";
 import { AdminSection } from "@/shared/components/admin";
-import { Button } from "@/shared/ui/button";
-import { ConfirmCancellationDialog, DeclineCancellationDialog } from "../components/contract-dialogs";
+import { useCancellationActions } from "../components/cancellation-actions";
 import { ContractLedgerSection, ContractPageFrame } from "../components/contract-sections";
 
 const CRUMBS = [{ label: "Finance" }, { label: "Cancellations", href: "/admin/finance?tab=cancellations" }];
-const BUTTON = "tw:min-h-11 tw:sm:min-h-8";
 
-/** Finance decision on a requested cancellation with forfeiture. The requester can never decide it. */
+/** Finance decision on a requested cancellation with forfeiture. Requesters do not see decision actions. */
 export function FinanceCancellationDetailPage({ contractId }: { contractId: string }) {
-  const canDecide = useOperation("finance.refund");
-  const { identity } = useDevIdentity();
-  const [dialogKind, setDialogKind] = useState<"confirm" | "decline" | null>(null);
-  const close = () => setDialogKind(null);
+  const { itemsFor, dialogs } = useCancellationActions();
 
   return (
     <ContractPageFrame
@@ -29,15 +22,7 @@ export function FinanceCancellationDetailPage({ contractId }: { contractId: stri
       anyOf={["finance"]}
       requiresCancellation
       parentCrumbs={CRUMBS}
-      actions={({ contract }) => {
-        const pending = contract.cancellation?.status === "requested" ? contract.cancellation : null;
-        return canDecide && pending && pending.requestedBy !== identity.id ? (
-          <>
-            <Button variant="destructive" className={BUTTON} onClick={() => setDialogKind("confirm")}>Confirm Cancellation</Button>
-            <Button variant="warning" className={BUTTON} onClick={() => setDialogKind("decline")}>Decline Cancellation</Button>
-          </>
-        ) : null;
-      }}
+      actions={({ contract }) => <DetailActions header actions={itemsFor(contract)} />}
     >
       {(record) => {
         const { contract } = record;
@@ -59,8 +44,7 @@ export function FinanceCancellationDetailPage({ contractId }: { contractId: stri
               <InfoNote title="No Cancellation Request">This contract has no cancellation request.</InfoNote>
             )}
             <ContractLedgerSection record={record} />
-            <ConfirmCancellationDialog contract={contract} open={dialogKind === "confirm"} onClose={close} />
-            <DeclineCancellationDialog contract={contract} open={dialogKind === "decline"} onClose={close} />
+            {dialogs}
           </>
         );
       }}

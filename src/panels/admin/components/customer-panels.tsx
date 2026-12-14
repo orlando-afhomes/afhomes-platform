@@ -42,6 +42,7 @@ import { InfoNote, LABEL_COLON } from "@/shared/components/modern/detail-list";
 import { ErrorState } from "@/shared/components/modern/error-state";
 import { ImagePreview } from "@/shared/components/modern/image-preview";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
+import { buttonVariants } from "@/shared/ui/button";
 import { StatusBadge, ToneBadge } from "@/shared/components/modern/status-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
 
@@ -466,51 +467,68 @@ function TabPanelShell({ label, children }: { label: string; children: React.Rea
   );
 }
 
-function FactsTable({ rows }: { rows: readonly CustomerDetailFact[] }) {
+export type CustomerTabSummary = { title: string; status: string | null };
+
+/** The record's name as a heading with its status badge, so the status is not buried in a sentence. */
+function TabSummary({ summary, icon: Icon }: { summary: CustomerTabSummary; icon: LucideIcon }) {
   return (
-    <dl className="tw:m-0 tw:flex tw:flex-col">
+    <div className="tw:mb-4 tw:flex tw:items-center tw:gap-3">
+      <span aria-hidden="true" className="tw:flex tw:size-10 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-xl tw:bg-primary/10 tw:text-primary">
+        <Icon className="tw:size-5" />
+      </span>
+      <div className="tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-2">
+        <h3 className="tw:m-0 tw:text-lg tw:font-semibold tw:text-foreground">{summary.title}</h3>
+        {summary.status ? <StatusBadge status={summary.status} /> : null}
+      </div>
+    </div>
+  );
+}
+
+/** Two columns of label-over-value facts on wider screens, one on phones. */
+function FactsGrid({ rows }: { rows: readonly CustomerDetailFact[] }) {
+  return (
+    <dl className="tw:m-0 tw:grid tw:grid-cols-1 tw:gap-3 tw:sm:grid-cols-2">
       {rows.map((row) => (
-        <div
-          key={row.label}
-          className="tw:flex tw:items-start tw:gap-3 tw:border-b tw:border-border tw:py-2.5 tw:last:border-b-0"
-        >
-          <dt className={`tw:w-40 tw:shrink-0 tw:text-sm tw:text-muted-foreground ${LABEL_COLON}`}>{row.label}</dt>
-          <dd className="tw:m-0 tw:min-w-0 tw:flex-1 tw:wrap-break-word tw:text-sm tw:font-medium tw:text-foreground">
-            {row.value}
-          </dd>
+        <div key={row.label} className="tw:rounded-xl tw:border tw:border-border tw:bg-muted/30 tw:px-4 tw:py-3">
+          <dt className="tw:text-xs tw:font-medium tw:text-muted-foreground">{row.label}</dt>
+          <dd className="tw:m-0 tw:mt-1 tw:wrap-break-word tw:text-base tw:font-semibold tw:text-foreground">{row.value}</dd>
         </div>
       ))}
     </dl>
   );
 }
 
-export function ContractTabPanel({ facts, contractHref }: { facts: readonly CustomerDetailFact[]; contractHref: string | null }) {
+export function ContractTabPanel({ summary, facts, contractHref }: { summary: CustomerTabSummary | null; facts: readonly CustomerDetailFact[]; contractHref: string | null }) {
   return (
     <TabPanelShell label="Contract">
-      <FactsTable rows={facts} />
+      {summary ? <TabSummary summary={summary} icon={FileText} /> : null}
+      {facts.length ? <FactsGrid rows={facts} /> : <p className="tw:m-0 tw:text-sm tw:text-muted-foreground">No contract yet.</p>}
       {contractHref ? (
-        <p className="tw:m-0 tw:mt-3">
-          <Link href={contractHref} className="tw:text-sm tw:font-semibold tw:text-primary tw:underline-offset-4 tw:hover:underline">
+        <div className="tw:mt-4">
+          <Link href={contractHref} className={buttonVariants({ variant: "indigo", className: "tw:min-h-11 tw:sm:min-h-8" })}>
+            <FileText aria-hidden="true" />
             Open Contract
-            <ChevronRight aria-hidden="true" className="tw:inline tw:size-4" />
           </Link>
-        </p>
+        </div>
       ) : null}
     </TabPanelShell>
   );
 }
 
 export function SalesTabPanel({
+  summary,
   facts,
   saleValueCentavos,
 }: {
+  summary: CustomerTabSummary | null;
   facts: readonly CustomerDetailFact[];
   /** Integer centavos; null hides the value line. */
   saleValueCentavos: number | null;
 }) {
   return (
     <TabPanelShell label="Sales">
-      <FactsTable rows={facts} />
+      {summary ? <TabSummary summary={summary} icon={ShoppingCart} /> : null}
+      {facts.length ? <FactsGrid rows={facts} /> : <p className="tw:m-0 tw:text-sm tw:text-muted-foreground">No sale yet.</p>}
       {saleValueCentavos != null ? (
         <p className="customer-detail__valuebar tw:m-0 tw:mt-3 tw:flex tw:items-center tw:gap-2 tw:rounded-xl tw:px-4 tw:py-3">
           <Coins aria-hidden="true" className="tw:size-5 tw:shrink-0 tw:text-primary" />

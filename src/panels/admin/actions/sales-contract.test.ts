@@ -4,8 +4,11 @@ import {
   buildContractMenuProps,
   buildSalesMenuProps,
   canConfirmNonStandard,
+  contractMenuInputs,
+  detailActionsOf,
   distinctActionButtonVariants,
   needsNonStandardApproval,
+  type ContractActionAccess,
   type ContractMenuCallbacks,
   type ContractMenuContract,
   type ContractMenuPerms,
@@ -13,6 +16,8 @@ import {
   type SaleMenuPerms,
   type SaleMenuSale,
 } from "./sales-contract";
+import type { ContractRowFlags, ContractView } from "@/data/contracts/contract-repository";
+import type { DevIdentity } from "@/modules/identity/types";
 
 const saleCallbacks = (): SaleMenuCallbacks & { onApproveDeal: () => void; onMarkDefaulted: () => void } => ({
   onApproveDeal: vi.fn(),
@@ -38,6 +43,7 @@ function contractFixture(overrides: Partial<ContractMenuContract> = {}): Contrac
 
 const allContractCallbacks = (): Required<ContractMenuCallbacks> => ({
   onEdit: vi.fn(),
+  onAmendTerms: vi.fn(),
   onSubmitPayment: vi.fn(),
   onSubmitContract: vi.fn(),
   onApproveDeal: vi.fn(),
@@ -73,14 +79,21 @@ describe("buildSalesMenuProps", () => {
 
   it("offers Stopped Paying for an eligible sale and hides both without the permission", () => {
     const eligible = saleFixture({ status: "confirmed", approval: { approvedAt: "2026-01-01", approvedBy: "dev-admin" }, defaultEligible: true });
-    expect(keysOf(buildSalesMenuProps(eligible, approver, saleCallbacks()))).toEqual(["mark-defaulted"]);
-    expect(keysOf(buildSalesMenuProps(eligible, viewer, saleCallbacks()))).toEqual([]);
+    expect(keysOf(buildSalesMenuProps(eligible, { ...approver, canEditSales: true }, saleCallbacks()))).toEqual(["mark-defaulted"]);
+    expect(keysOf(buildSalesMenuProps(eligible, { ...viewer, canEditSales: true }, saleCallbacks()))).toEqual([]);
     expect(keysOf(buildSalesMenuProps(saleFixture(), viewer, saleCallbacks()))).toEqual([]);
   });
 
   it("keeps approve precedence when both sale flags are somehow set", () => {
     const both = saleFixture({ defaultEligible: true });
-    expect(keysOf(buildSalesMenuProps(both, approver, saleCallbacks()))).toEqual(["approve-deal"]);
+    expect(keysOf(buildSalesMenuProps(both, { ...approver, canEditSales: true }, saleCallbacks()))).toEqual(["approve-deal"]);
+  });
+
+  it("keeps VIP sale actions in detail order with permanent deletion last", () => {
+    const menu = buildSalesMenuProps(saleFixture(), { ...approver, canOpenContract: true, canEditSales: true, canPrepare: true, canPurge: true }, {
+      ...saleCallbacks(), onOpenContract: vi.fn(), onCorrectCommission: vi.fn(), onPurge: vi.fn(),
+    });
+    expect(menu.extraItems.map(({ label }) => label)).toEqual(["Open Contract", "Approve Deal", "Correct Commission", "Delete Permanently"]);
   });
 
   it("exposes the identical action set on rows and on detail pages (no View entry)", () => {
@@ -120,8 +133,8 @@ describe("buildContractMenuProps", () => {
     const menu = buildContractMenuProps(contract, reviewerPerms, allContractCallbacks());
     expect(keysOf(menu)).toEqual([
       "approve-arrangement",
-      "record-payment-code",
       "approve-deal",
+      "record-payment-code",
       "return",
       "cancel-contract",
     ]);
@@ -130,13 +143,12 @@ describe("buildContractMenuProps", () => {
   });
 
   it("offers Approve deal only while a deal step can still run", () => {
-    const approved = { status: "pending" as const, approval: { approvedAt: "2026-01-01", approvedBy: "dev-admin" }, defaultEligible: false };
     const keys = (overrides: Partial<ContractMenuContract>, perms = reviewerPerms) => keysOf(buildContractMenuProps(contractFixture(overrides), perms, allContractCallbacks()));
     // VIP Number issued and only a held finalization left: nothing the button can do.
-    expect(keys({ vipNumber: "26010100001G1T04S", holds: ["Non-Standard"], saleView: approved })).not.toContain("approve-deal");
-    expect(keys({ status: "finalized", signedAgreementRecordedDate: "2026-11-23", saleView: approved })).not.toContain("approve-deal");
+    expect(keys({ vipNumber: "26010100001G1T04S", holds: ["Non-Standard"] })).not.toContain("approve-deal");
+    expect(keys({ status: "finalized", signedAgreementRecordedDate: "2026-11-23" })).not.toContain("approve-deal");
     // Same contract with nothing on hold: the button finalizes it.
-    expect(keys({ vipNumber: "26010100001G1T04S", saleView: approved })).toContain("approve-deal");
+    expect(keys({ vipNumber: "26010100001G1T04S" })).toContain("approve-deal");
     // A held contract without its VIP Number still offers it, to issue the number.
     expect(keys({ holds: ["Non-Standard"] })).toContain("approve-deal");
     expect(keys({ cancellation: { status: "requested" } as ContractMenuContract["cancellation"] })).not.toContain("approve-deal");
@@ -150,7 +162,6 @@ describe("buildContractMenuProps", () => {
     const detailCallbacks = allContractCallbacks();
     const detail = { ...buildContractMenuProps(contract, reviewerPerms, detailCallbacks) };
     expect(keysOf(detail)).toEqual(keysOf(row));
-    expect(detail.onEdit).toBe(detailCallbacks.onEdit);
     expect(detail.itemName).toBe(row.itemName);
   });
 
@@ -166,8 +177,9 @@ describe("buildContractMenuProps", () => {
       hasCard: false,
     };
     const menu = buildContractMenuProps(contractFixture({ status: "draft", paymentCode: "G1T04S" }), perms, allContractCallbacks());
-    expect(keysOf(menu)).toEqual(["submit-payment", "submit-contract", "cancel-contract", "change-card-level"]);
-    expect(menu.onEdit).toBeDefined();
+    expect(menu.extraItems.map(({ label }) => label)).toEqual([
+      "Submit Contract", "Submit Payment", "Change Card", "Edit Details", "Amend Terms", "Cancel Contract",
+    ]);
   });
 
   it("locks direct cancellation once money is verified and offers a cancellation request instead", () => {
@@ -194,17 +206,36 @@ describe("buildContractMenuProps", () => {
     expect(keysOf(menu)).toEqual([]);
   });
 
-  it("carries sale-level dispositions onto the contract detail kebab when their gates are met", () => {
-    const pending = contractFixture({ status: "finalized", saleView: { status: "pending", approval: null, defaultEligible: false } });
-    expect(keysOf(buildContractMenuProps(pending, reviewerPerms, allContractCallbacks()))).toContain("approve-deal");
-    const defaultable = contractFixture({ status: "cancelled", saleView: { status: "confirmed", approval: { approvedAt: "2026-01-01", approvedBy: "dev-admin" }, defaultEligible: true } });
-    expect(keysOf(buildContractMenuProps(defaultable, reviewerPerms, allContractCallbacks()))).toEqual(["mark-defaulted"]);
+  it("carries sale-level dispositions onto the contract menu when their gates are met", () => {
+    const pending = contractFixture({ status: "finalized" });
+    expect(keysOf(buildContractMenuProps(pending, { ...reviewerPerms, saleUnapproved: true }, allContractCallbacks()))).toContain("approve-deal");
+    const defaultable = contractFixture({ status: "cancelled" });
+    expect(keysOf(buildContractMenuProps(defaultable, { ...reviewerPerms, saleDefaultEligible: true }, allContractCallbacks()))).toEqual(["mark-defaulted"]);
   });
 
   it("omits every item whose handler the caller did not provide", () => {
-    const menu = buildContractMenuProps(contractFixture(), reviewerPerms, {});
+    const menu = buildContractMenuProps(contractFixture({ status: "draft" }), { ...reviewerPerms, canPrepare: true }, {});
     expect(menu.extraItems).toEqual([]);
-    expect(menu.onEdit).toBeUndefined();
+  });
+});
+
+describe("contractMenuInputs", () => {
+  const seller = { id: "dev-seller", status: "active", roles: ["ost"], memberId: "m1" } as DevIdentity;
+  const access: ContractActionAccess = { canPrepare: true, canEditSales: true, canApprove: false, canApproveCustomer: false, canSubmitPayment: true, canCancel: true, canVerify: false, isSuperAdmin: false };
+  const flags: ContractRowFlags = { hasVerifiedMoney: true, membershipActive: false, hasCard: false, saleUnapproved: true, saleDefaultEligible: false };
+  const contract = { ...contractFixture({ status: "submitted" }), sellerMemberId: "m1", actionFlags: flags } as unknown as ContractView;
+
+  it("derives the same gates from a detail record's flags and from the list's rowFlags", () => {
+    expect(contractMenuInputs(contract, access, seller).perms).toEqual(contractMenuInputs(contract, access, seller, flags).perms);
+    expect(contractMenuInputs(contract, access, seller).perms).toMatchObject({ canPrepare: true, hasVerifiedMoney: true, saleUnapproved: true, saleDefaultEligible: false });
+  });
+
+  it("never lets a non-preparer prepare, cancel or approve from either place", () => {
+    const other = { ...contract, sellerMemberId: "m2" };
+    const { perms } = contractMenuInputs(other, access, seller);
+    expect(perms.canPrepare).toBe(false);
+    expect(perms.canCancel).toBe(false);
+    expect(perms.canApprove).toBe(false);
   });
 });
 
@@ -235,9 +266,18 @@ describe("Non-Standard approval actions (doc 05 section 10.2)", () => {
   });
 
   it("keeps Approve deal open for a Non-Standard contract whose VIP Number is already issued", () => {
-    const approved = { status: "pending" as const, approval: { approvedAt: "2026-01-01", approvedBy: "dev-admin" }, defaultEligible: false };
     const reviewer: ContractMenuPerms = { ...financePerms, canApprove: true, canApproveCustomer: true };
-    expect(keysOf(buildContractMenuProps({ ...waitingAdmin, vipNumber: "26111600001S1T12N", saleView: approved }, reviewer, allContractCallbacks()))).toContain("approve-deal");
+    expect(keysOf(buildContractMenuProps({ ...waitingAdmin, vipNumber: "26111600001S1T12N" }, reviewer, allContractCallbacks()))).toContain("approve-deal");
+  });
+});
+
+describe("detailActionsOf", () => {
+  it("keeps the list's labels and order for the header buttons", () => {
+    const perms: ContractMenuPerms = { canPrepare: true, canApprove: false, canApproveCustomer: false, canSubmitPayment: false, isSuperAdmin: false, hasVerifiedMoney: false, hasActiveMembership: false, hasCard: false };
+    const items = buildContractMenuProps(contractFixture({ status: "draft", classification: "N" }), perms, allContractCallbacks()).extraItems;
+    const actions = detailActionsOf(items);
+    expect(actions.map(({ key, label }) => ({ key, label }))).toEqual(items.map(({ key, label }) => ({ key, label })));
+    expect(actions[0]).toMatchObject({ variant: expect.any(String) });
   });
 });
 

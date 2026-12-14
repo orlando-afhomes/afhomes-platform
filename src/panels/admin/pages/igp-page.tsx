@@ -21,6 +21,7 @@ import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table
 import { Money } from "@/shared/components/modern/money";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
+import { RowActionsMenu, type RowActionItem } from "@/shared/components/modern/row-menu";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm";
 import { EMPTY, displayValue } from "@/shared/lib/empty-value";
 import { formatDate } from "@/shared/lib/format-date";
@@ -46,6 +47,13 @@ const DOCUMENT_ICONS: Record<IgpDocumentKey, LucideIcon> = {
 };
 
 type IgpDialog = "reissue" | "correct" | "cancel" | "default" | "document" | "receipt";
+
+/** Row menu items carry the same shape as the detail footer, plus the next-step hint. */
+type SaleAction = RowActionItem & { next?: boolean };
+
+function isClosedSale(sale: IgpSaleView) {
+  return sale.status === "cancelled" || sale.status === "replaced" || sale.status === "pending_review";
+}
 
 /** Dialogs opened from the page heading buttons; the Sales area page owns their open state. */
 export type IgpHeaderDialog = "record" | "accredit" | "threshold" | "grant-tiers";
@@ -115,26 +123,31 @@ export function IgpTab({ headerDialog, onHeaderDialogClose, historyOpen, onHisto
   );
   const statusOptions = [{ value: "all", label: "All statuses" }, ...(Object.keys(STATUS_LABELS) as IgpStatus[]).map((value) => ({ value, label: STATUS_LABELS[value] }))];
   const sale = register?.sales.find(({ id }) => id === selected);
-  const closed = sale?.status === "cancelled" || sale?.status === "replaced" || sale?.status === "pending_review";
+  const closed = sale ? isClosedSale(sale) : false;
   const close = () => setDialog(null);
   const receipts = sale?.receipts ?? [];
   const sellerAccreditations = canManage && sale ? (register?.accreditations ?? []).filter(({ memberId }) => memberId === sale.sellerMemberId) : [];
   const sellerName = (memberId: string) => register?.sellers.find(({ value }) => value === memberId)?.label ?? "Former seller";
   const membership = sale ? register?.buyerMemberships.find(({ saleId }) => saleId === sale.id) : undefined;
 
-  const footer = sale ? <DetailActions actions={[
-    !closed && canManage && sale.status === "pending" && { key: "approve", label: "Approve Sale", next: true, variant: "success", icon: Check, onClick: () => confirmRun({
-      title: "Approve Property Sale (IGP)?", description: "Finance can approve receipts after the sale is approved.", confirmText: "Approve Sale", tone: "success",
-      action: () => action.mutateAsync({ type: "approve", id: sale.id }), successTitle: "Property sale (IGP) approved.", errorTitle: "Could not approve the property sale (IGP).",
-    }) },
-    !closed && canSubmit && { key: "receipt", label: "Add Receipt", next: true, icon: ReceiptText, onClick: () => setDialog("receipt") },
-    !closed && canEnter && !sale.stage1Date && (canManage || sale.collectedCentavos === 0) && { key: "correct", label: "Correct Sale", variant: "warning", icon: Wrench, onClick: () => setDialog("correct") },
-    !closed && canManage && { key: "reissue", label: "Reissue Number", variant: "rose", icon: RefreshCw, onClick: () => setDialog("reissue") },
-    sale.replacesId ? { key: "previous", label: "Previous Number", variant: "indigo", icon: ArrowLeft, onClick: () => setSelected(sale.replacesId) } : null,
-    sale.replacedById ? { key: "replacement", label: "New Number", next: closed, variant: "violet", icon: Plus, onClick: () => setSelected(sale.replacedById) } : null,
-    !closed && canManage && sale.defaultReviewDue && { key: "default", label: "Stopped Paying", variant: "burgundy", icon: ShieldAlert, onClick: () => setDialog("default") },
-    !closed && canManage && { key: "cancel", label: "Cancel Sale", variant: "destructive", icon: Ban, onClick: () => setDialog("cancel") },
-  ]} /> : undefined;
+  const saleActions = (item: IgpSaleView): SaleAction[] => {
+    const closed = isClosedSale(item);
+    const items: Array<SaleAction | null> = [
+      !closed && canManage && item.status === "pending" ? { key: "approve", label: "Approve Sale", next: true, variant: "success", icon: Check, onClick: () => confirmRun({
+        title: "Approve Property Sale (IGP)?", description: "Finance can approve receipts after the sale is approved.", confirmText: "Approve Sale", tone: "success",
+        action: () => action.mutateAsync({ type: "approve", id: item.id }), successTitle: "Property sale (IGP) approved.", errorTitle: "Could not approve the property sale (IGP).",
+      }) } : null,
+      !closed && canSubmit ? { key: "receipt", label: "Add Receipt", next: true, icon: ReceiptText, onClick: () => { setSelected(item.id); setDialog("receipt"); } } : null,
+      !closed && canEnter && !item.stage1Date && (canManage || item.collectedCentavos === 0) ? { key: "correct", label: "Correct Sale", variant: "warning", icon: Wrench, onClick: () => { setSelected(item.id); setDialog("correct"); } } : null,
+      !closed && canManage ? { key: "reissue", label: "Reissue Number", variant: "rose", icon: RefreshCw, onClick: () => { setSelected(item.id); setDialog("reissue"); } } : null,
+      item.replacesId ? { key: "previous", label: "Previous Number", variant: "indigo", icon: ArrowLeft, onClick: () => setSelected(item.replacesId) } : null,
+      item.replacedById ? { key: "replacement", label: "New Number", next: closed, variant: "violet", icon: Plus, onClick: () => setSelected(item.replacedById) } : null,
+      !closed && canManage && item.defaultReviewDue ? { key: "default", label: "Stopped Paying", variant: "burgundy", icon: ShieldAlert, onClick: () => { setSelected(item.id); setDialog("default"); } } : null,
+      !closed && canManage ? { key: "cancel", label: "Cancel Sale", variant: "destructive", icon: Ban, onClick: () => { setSelected(item.id); setDialog("cancel"); } } : null,
+    ];
+    return items.filter((entry): entry is SaleAction => entry !== null);
+  };
+  const footer = sale ? <DetailActions actions={saleActions(sale)} /> : undefined;
 
   return (
     <AdminPage anyOf={["sales", "finance"]} title="Property Sales" crumbs={[{ label: "Sales" }, { label: "Property Sales" }]} embedded>
@@ -144,7 +157,8 @@ export function IgpTab({ headerDialog, onHeaderDialogClose, historyOpen, onHisto
           <DataTable isRowUnread={isRowUnread} data={visibleSales} columns={REGISTER_COLUMNS} getRowId={({ id }) => id} caption="Property Sales" orderBy={IGP_SALE_ORDER}
             emptyText={register.sales.length === 0 ? "No property sales (IGP) are available." : "No property sales (IGP) match the filters."}
             onRowOpen={(row) => setSelected(row.id)}
-            getRowLabel={(row) => `Open property sale (IGP) ${row.seriesNumber}`} />
+            getRowLabel={(row) => `Open property sale (IGP) ${row.seriesNumber}`}
+            rowActions={(row) => <RowActionsMenu itemName={row.seriesNumber} extraItems={saleActions(row)} />} />
           {canManage && <RecordDetailsSheet open={historyOpen} onClose={onHistoryClose} title="JA&D Accreditation History"
             sections={register.accreditations.map((item) => ({
               title: item.number,

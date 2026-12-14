@@ -17,6 +17,7 @@ import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { SearchSelect } from "@/shared/components/modern/search-select";
 import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
+import { DetailActions, type DetailAction } from "@/shared/components/modern/detail-actions";
 import { RecordDetailsDialog } from "@/shared/components/modern/record-dialog";
 import { StatusBadge } from "@/shared/components/modern/status-badge";
 
@@ -30,6 +31,7 @@ export function DepartmentDialogs({
   open,
   editDept,
   viewDept,
+  viewActions,
   roleCount,
   staffCount,
   onCloseForm,
@@ -38,6 +40,7 @@ export function DepartmentDialogs({
   open: boolean;
   editDept: Department | null;
   viewDept: Department | null;
+  viewActions: readonly DetailAction[];
   roleCount: number;
   staffCount: number;
   onCloseForm: () => void;
@@ -45,7 +48,7 @@ export function DepartmentDialogs({
 }) {
   return (
     <>
-      <DepartmentViewDialog viewDept={viewDept} roleCount={roleCount} staffCount={staffCount} onClose={onCloseView} />
+      <DepartmentViewDialog viewDept={viewDept} viewActions={viewActions} roleCount={roleCount} staffCount={staffCount} onClose={onCloseView} />
       <Dialog open={open} onOpenChange={(next) => (!next ? onCloseForm() : undefined)}>
         <DialogContent className="tw:sm:max-w-md">
           <DialogHeader>
@@ -63,11 +66,13 @@ export function DepartmentDialogs({
 
 function DepartmentViewDialog({
   viewDept,
+  viewActions,
   roleCount,
   staffCount,
   onClose,
 }: {
   viewDept: Department | null;
+  viewActions: readonly DetailAction[];
   roleCount: number;
   staffCount: number;
   onClose: () => void;
@@ -92,9 +97,12 @@ function DepartmentViewDialog({
         },
       ]}
       footer={
-        <Button type="button" variant="outline" onClick={onClose} className="tw:min-h-11 tw:sm:min-h-8">
-          Close
-        </Button>
+        <>
+          <DetailActions actions={viewActions} inline />
+          <Button type="button" variant="outline" onClick={onClose} className="tw:min-h-11 tw:sm:min-h-8">
+            Close
+          </Button>
+        </>
       }
     />
   );

@@ -7,11 +7,12 @@ import { configurationTierOptions } from "@/modules/vip/tier-options";
 import type { PaymentScheme, VipTierCode } from "@/modules/vip/types";
 import { schemeHowItWorks as termsSummary } from "@/modules/vip/rules";
 import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table";
-import { Button } from "@/shared/ui/button";
+import { DetailActions } from "@/shared/components/modern/detail-actions";
+import { useAccessSnapshot } from "@/data/access-snapshot";
 import { BizBadge } from "@/shared/components/business/biz-badge";
 import { Money } from "@/shared/components/modern/money";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
-import { RowActionsMenu } from "@/shared/components/modern/row-menu";
+import { RowActionsMenu, type RowActionItem } from "@/shared/components/modern/row-menu";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { formatDate } from "@/shared/lib/format-date";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
@@ -28,7 +29,9 @@ export function PaymentSchemesTab({ creating, onCloseCreate }: { creating: boole
   const schemes = usePaymentSchemes();
   const isRowUnread = useUnreadRows("payment-scheme");
   const products = useVipProducts();
-  const canManage = useOperation("vip-products.manage");
+  const canConfigure = useOperation("vip-products.manage");
+  const canEdit = useAccessSnapshot().can("vip-products", "edit");
+  const canManage = canConfigure && canEdit;
   const [schemeOpen, setSchemeOpen] = useState(false);
   const [editingScheme, setEditingScheme] = useState<PaymentScheme | null>(null);
   const [schemeId, setSchemeId] = useState<string | null>(null);
@@ -53,6 +56,9 @@ export function PaymentSchemesTab({ creating, onCloseCreate }: { creating: boole
     setEditingScheme(scheme);
     setSchemeOpen(true);
   };
+  const schemeActions = (scheme: PaymentScheme): RowActionItem[] => canManage ? [
+    { key: "edit", label: "Edit Payment Plan", icon: Pencil, tone: "warning", variant: "warning", onClick: () => { setSchemeId(null); openSchemeEditor(scheme); } },
+  ] : [];
   const schemeDetail = (schemes.data ?? []).find((item) => item.id === schemeId) ?? null;
   const tierName = (tier: string) => (products.data ?? []).find((item) => item.code === tier)?.name ?? tier;
 
@@ -63,7 +69,7 @@ export function PaymentSchemesTab({ creating, onCloseCreate }: { creating: boole
             { label: "Status filter", value: statusFilter, onChange: setStatusFilter, options: [{ value: "all", label: "All statuses" }, { value: "available", label: "Available" }, { value: "unavailable", label: "Unavailable" }] },
             { label: "Card level filter", value: tierFilter, onChange: setTierFilter, options: [{ value: "all", label: "All card levels" }, ...configurationTierOptions(products.data, schemes.data?.flatMap((item) => item.applicableTiers))] },
           ]} />
-          <DataTable data={visibleSchemes} columns={schemeColumns} isRowUnread={isRowUnread} getRowId={(row) => row.id} emptyText={(schemes.data ?? []).length === 0 ? "No payment plans." : "No payment plans match the filters."} caption="Payment Plans" onRowOpen={(row) => setSchemeId(row.id)} getRowLabel={(row) => `Open ${row.label}`} rowActions={(row) => <RowActionsMenu itemName={row.label} onEdit={canManage ? () => openSchemeEditor(row) : undefined} />} />
+          <DataTable data={visibleSchemes} columns={schemeColumns} isRowUnread={isRowUnread} getRowId={(row) => row.id} emptyText={(schemes.data ?? []).length === 0 ? "No payment plans." : "No payment plans match the filters."} caption="Payment Plans" onRowOpen={(row) => setSchemeId(row.id)} getRowLabel={(row) => `Open ${row.label}`} rowActions={(row) => <RowActionsMenu itemName={row.label} extraItems={schemeActions(row)} />} />
         </QueryState>
       <RecordDetailsSheet
         open={schemeDetail !== null}
@@ -97,7 +103,7 @@ export function PaymentSchemesTab({ creating, onCloseCreate }: { creating: boole
             : []
         }
         history={schemeDetail ? schemeDetail.changes.map((item) => ({ key: `${item.date}-${item.version}`, when: `Changed on ${formatDate(item.date)}`, text: item.reason })) : []}
-        footer={schemeDetail && canManage ? <Button type="button" variant="warning" onClick={() => { openSchemeEditor(schemeDetail); setSchemeId(null); }}><Pencil aria-hidden="true" /> Edit Payment Plan</Button> : undefined}
+        footer={schemeDetail ? <DetailActions actions={schemeActions(schemeDetail)} /> : undefined}
       />
       {canManage && schemeOpen && !creating && editingScheme ? <ReadOpenedRecord type="payment-scheme" id={editingScheme.id} /> : null}
       <SchemeDialog open={creating || schemeOpen} scheme={creating ? null : editingScheme} onClose={() => { setSchemeOpen(false); onCloseCreate(); }} />

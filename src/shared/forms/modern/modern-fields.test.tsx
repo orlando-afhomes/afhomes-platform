@@ -318,7 +318,7 @@ describe("tin, landline and office address fields", () => {
 
   it("renders the TIN field with its label and groups digits when filled", async () => {
     render(<TinHarness />);
-    const input = screen.getByLabelText("TIN number") as HTMLInputElement;
+    const input = screen.getByLabelText("TIN Number") as HTMLInputElement;
     await userEvent.type(input, "123456789");
     expect(input.value).toBe("123-456-789");
   });
@@ -330,7 +330,7 @@ describe("tin, landline and office address fields", () => {
 
   it("caps the display at 9 digits, dropping anything typed past the TIN length", async () => {
     render(<TinHarness />);
-    const input = screen.getByLabelText("TIN number") as HTMLInputElement;
+    const input = screen.getByLabelText("TIN Number") as HTMLInputElement;
     expect(TIN_DISPLAY_LENGTH).toBe(11);
     expect(input).toHaveAttribute("maxlength", "11");
     await userEvent.type(input, "091235467860");
@@ -341,7 +341,7 @@ describe("tin, landline and office address fields", () => {
 
   it("keeps a 9-digit TIN valid and rejects an over-long canonical value with the exact message", async () => {
     render(<TinHarness />);
-    const input = screen.getByLabelText("TIN number") as HTMLInputElement;
+    const input = screen.getByLabelText("TIN Number") as HTMLInputElement;
     await userEvent.type(input, "123456789");
     expect(input.value).toBe("123-456-789");
     expect(validateTinNumber(input.value)).toBeNull();
@@ -714,11 +714,11 @@ describe("CheckboxField card variant", () => {
       return <CheckboxField variant="card" icon={<svg data-testid="row-icon" />} label="I checked the cardholder’s ID" checked={checked} onChange={setChecked} />;
     }
     render(<Harness />);
-    const box = screen.getByRole("checkbox", { name: "I checked the cardholder’s ID" });
+    const box = screen.getByRole("checkbox", { name: "I Checked The Cardholder’s ID" });
     expect(box).toHaveAttribute("aria-checked", "false");
     await user.click(screen.getByTestId("row-icon"));
     expect(box).toHaveAttribute("aria-checked", "true");
-    await user.click(screen.getByText("I checked the cardholder’s ID"));
+    await user.click(screen.getByText("I Checked The Cardholder’s ID"));
     expect(box).toHaveAttribute("aria-checked", "false");
   });
 });
@@ -727,6 +727,6 @@ describe("money and points fields group thousands", () => {
   it("shows a value that arrives already filled in with separators", () => {
     render(<><MoneyField id="m" label="Amount" value="25000.5" onChange={() => {}} /><PointsField id="p" label="Points to use" value="1250000" onChange={() => {}} /></>);
     expect((screen.getByLabelText("Amount") as HTMLInputElement).value).toBe("25,000.5");
-    expect((screen.getByLabelText("Points to use") as HTMLInputElement).value).toBe("1,250,000");
+    expect((screen.getByLabelText("Points To Use") as HTMLInputElement).value).toBe("1,250,000");
   });
 });

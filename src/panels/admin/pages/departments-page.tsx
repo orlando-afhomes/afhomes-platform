@@ -2,14 +2,14 @@
 
 import { useCallback, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { ArrowDownAZ, ArrowUpAZ, Trash2 } from "lucide-react";
+import { ArrowDownAZ, ArrowUpAZ, Pencil, Trash2 } from "lucide-react";
 import { useDepartments, useDepartmentRoles, useStaff } from "@/data/queries";
 import { useAccessSnapshot } from "@/data/access-snapshot";
 import { DataTable, type ColumnDef, type DataTableColumnMeta } from "@/shared/components/modern/data-table";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
 import { AdminPage } from "@/shared/components/admin";
-import { RowActionsMenu } from "@/shared/components/modern/row-menu";
+import { RowActionsMenu, type RowActionItem } from "@/shared/components/modern/row-menu";
 import { PurgeDialog } from "../components/purge-button";
 import { StatusBadge } from "@/shared/components/modern/status-badge";
 import { Button } from "@/shared/ui/button";
@@ -79,6 +79,17 @@ export function DepartmentsPage({
   const roleCountByDept = useCallback((departmentId: string) => roles.filter((role) => role.departmentId === departmentId).length, [roles]);
   const staffCountByDept = useCallback((departmentId: string) => staff.filter((member) => member.departmentId === departmentId).length, [staff]);
 
+  const departmentActions = useCallback((dept: Department): RowActionItem[] => {
+    const items: RowActionItem[] = [];
+    if (canEdit) items.push({ key: "edit", label: "Edit Department", icon: Pencil, tone: "warning", variant: "warning", onClick: () => {
+      setViewDept(null);
+      setEditDept(dept);
+      setEditDialog(true);
+    } });
+    if (canDelete) items.push({ key: "purge", label: "Delete Permanently", icon: Trash2, tone: "danger", variant: "destructive", onClick: () => setPurging(dept) });
+    return items;
+  }, [canEdit, canDelete]);
+
   // Memoized: TanStack renders cell functions as components, so a new columns
   // array on every render would remount every cell (and its open dialogs).
   const columns = useMemo<ColumnDef<Department, unknown>[]>(
@@ -100,16 +111,12 @@ export function DepartmentsPage({
         <RowActionsMenu
           itemName={row.original.name}
           onOpen={() => markRead(row.original.id)}
-          onEdit={canEdit ? () => {
-            setEditDept(row.original);
-            setEditDialog(true);
-          } : undefined}
-          extraItems={canDelete ? [{ key: "purge", label: "Delete", tone: "danger", icon: Trash2, onClick: () => setPurging(row.original) }] : []}
+          extraItems={departmentActions(row.original)}
         />
       ),
     },
     ],
-    [roleCountByDept, staffCountByDept, canEdit, canDelete, markRead],
+    [roleCountByDept, staffCountByDept, departmentActions, markRead],
   );
 
   const sortLabel = sortAsc ? "Sort A-Z" : "Sort Z-A";
@@ -159,6 +166,7 @@ export function DepartmentsPage({
         open={editDialog || creating}
         editDept={editDept}
         viewDept={viewDept}
+        viewActions={viewDept ? departmentActions(viewDept) : []}
         roleCount={viewDept ? roleCountByDept(viewDept.id) : 0}
         staffCount={viewDept ? staffCountByDept(viewDept.id) : 0}
         onCloseForm={() => {
@@ -175,6 +183,7 @@ export function DepartmentsPage({
           open
           onClose={() => setPurging(null)}
           onDone={() => {
+            if (viewDept?.id === purging.id) setViewDept(null);
             setPurging(null);
             void departmentsQuery.refetch();
           }}

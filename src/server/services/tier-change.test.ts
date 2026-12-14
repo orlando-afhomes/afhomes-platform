@@ -444,6 +444,18 @@ describe.skipIf(!up)("card level change (emulators)", () => {
     expect(periodCollections([...oldAll, ...newAll], "2020-01-01", "2099-12-31").net).toBe(31_200_000 - 12_000_000);
   }, 300_000);
 
+  it("issues a yearly AM-YYYY-NNNN reference when the form sends none", async () => {
+    const first = await openContract("B1", "scheme-installment-4m");
+    const second = await openContract("B1", "scheme-installment-4m");
+    for (const contract of [first, second]) await payToRelease(contract.contractId, 2_550_000, 1_550_000, pastMonth);
+    const a = await tierChange.requestTierChange(clerk, first.contractId, { productCode: "S1", schemeId: "scheme-installment-4m", reason: "Automatic signed reference." });
+    const b = await tierChange.requestTierChange(clerk, second.contractId, { productCode: "S1", schemeId: "scheme-installment-4m", reason: "Automatic signed reference." });
+    const year = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" }).slice(0, 4);
+    expect(a.tierChange?.signedReference).toMatch(new RegExp(`^AM-${year}-\\d{4}$`));
+    expect(b.tierChange?.signedReference).toMatch(new RegExp(`^AM-${year}-\\d{4}$`));
+    expect(a.tierChange?.signedReference).not.toBe(b.tierChange?.signedReference);
+  }, 120_000);
+
   it("blocks the same approver from confirming and refuses a duplicate confirm", async () => {
     const { contractId } = await openContract("B1", "scheme-installment-4m");
     await payToRelease(contractId, 2_550_000, 1_550_000, pastMonth);

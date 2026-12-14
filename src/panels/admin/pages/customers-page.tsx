@@ -17,6 +17,7 @@ import { ReasonDialog } from "@/shared/components/modern/form-dialog";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
 import { PrepareContractDialog } from "../components/prepare-dialog";
+import { PurgeCustomerDialog } from "../components/purge-customer";
 import { useContractHref } from "../components/use-href";
 import { buildCustomerMenuProps } from "../actions/customer-actions";
 import { useCustomersPage, useMembers } from "@/data/queries";
@@ -78,6 +79,7 @@ export function CustomersTab() {
   const contractLinks = customers.data?.contractLinks;
   const [reviewTarget, setReviewTarget] = useState<{ customer: Customer; action: "approve" | "send_back" | "reject" } | null>(null);
   const [preparingCustomer, setPreparingCustomer] = useState<Customer | null>(null);
+  const [purgingCustomer, setPurgingCustomer] = useState<Customer | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const canSelectRows = usePurgeSelection();
 
@@ -140,10 +142,12 @@ export function CustomersTab() {
           onRowOpen={(row) => { markRead(row.id); router.push(`/admin/customers/${row.id}`); }}
           getRowLabel={(row) => `Open ${customerRecordName(row)}`}
           rowActions={(row) => {
-            const existingContractId = contractLinks?.[row.id]?.openContractId;
+            const link = contractLinks?.[row.id];
+            const existingContractId = link?.openContractId;
+            const openContract = existingContractId ? () => router.push(contractHref(existingContractId)) : undefined;
             const menu = buildCustomerMenuProps(
               row,
-              { canManage, canDraft, canDelete, canApprove, canPrepare, ownRecord: !row.restricted, hasContract: contractLinks?.[row.id]?.hasContract ?? false },
+              { canManage, canDraft, canDelete, canApprove, canPrepare, canPurge: canSelectRows, ownRecord: !row.restricted, hasContract: link?.hasContract ?? false },
               {
                 onEdit: () => router.push(`/admin/customers/${row.id}/edit`),
                 onDiscard: () => discard.mutateAsync(row.id),
@@ -151,11 +155,15 @@ export function CustomersTab() {
                 onApprove: () => setReviewTarget({ customer: row, action: "approve" }),
                 onSendBack: () => setReviewTarget({ customer: row, action: "send_back" }),
                 onReject: () => setReviewTarget({ customer: row, action: "reject" }),
-                onOpenContract: existingContractId ? () => router.push(contractHref(existingContractId)) : undefined,
+                onContinueContract: link?.openContractEditable ? openContract : undefined,
+                onOpenContract: openContract,
                 onPrepare: contractLinks ? () => setPreparingCustomer(row) : undefined,
+                onNewPurchase: contractLinks ? () => setPreparingCustomer(row) : undefined,
+                onPurge: () => setPurgingCustomer(row),
               },
             );
-            return <RowActionsMenu {...menu} onOpen={() => markRead(row.id)} />;
+            // The labelled Edit is already in extraItems; the menu's own generic "Edit" slot stays empty.
+            return <RowActionsMenu {...menu} onEdit={undefined} onOpen={() => markRead(row.id)} />;
           }}
         />
       </QueryState>
@@ -201,6 +209,15 @@ export function CustomersTab() {
         onClose={() => setReviewTarget(null)}
         onSubmit={(reason) => (reviewTarget ? reject.mutateAsync({ id: reviewTarget.customer.id, reason }) : Promise.reject(new Error("No customer selected.")))}
       />
+      {purgingCustomer ? (
+        <PurgeCustomerDialog
+          customerId={purgingCustomer.id}
+          customerName={customerRecordName(purgingCustomer)}
+          open
+          onClose={() => setPurgingCustomer(null)}
+          onDone={() => setPurgingCustomer(null)}
+        />
+      ) : null}
       {preparingCustomer ? <PrepareContractDialog customer={preparingCustomer} repeatPurchase={contractLinks?.[preparingCustomer.id]?.hasContract ?? false} open onClose={() => setPreparingCustomer(null)} /> : null}
     </>
   );

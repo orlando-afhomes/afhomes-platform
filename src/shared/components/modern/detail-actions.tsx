@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type ComponentProps } from "react";
+import type { ComponentProps } from "react";
 import Link from "next/link";
 import { MoreHorizontal, type LucideIcon } from "lucide-react";
 import { Button, actionMenuClass, isDestructiveAction } from "@/shared/ui/button";
@@ -17,19 +17,19 @@ export type DetailAction = {
   loading?: boolean;
   href?: string;
   onClick?: () => void;
-  /** Always listed in the "More actions" menu, never as a button (for example a permanent delete). */
+  /** Placed last, so it goes in the "More actions" menu when there are more than two actions (for example a permanent delete). */
   menu?: boolean;
 };
 
 const buttonClass = "tw:min-h-11 tw:min-w-0 tw:shrink tw:sm:min-h-8";
 
-function ActionButton({ action, measure }: { action: DetailAction; measure?: boolean }) {
+function ActionButton({ action }: { action: DetailAction }) {
   const Icon = action.icon;
   return (
     <Button type="button" className={buttonClass} variant={action.variant} title={action.label}
-      render={!measure && action.href ? <Link href={action.href} /> : undefined}
-      nativeButton={measure || !action.href} disabled={action.disabled} loading={action.loading}
-      onClick={measure ? undefined : action.onClick}>
+      render={action.href ? <Link href={action.href} /> : undefined}
+      nativeButton={!action.href} disabled={action.disabled} loading={action.loading}
+      onClick={action.onClick}>
       <Icon aria-hidden="true" />
       <span className="tw:truncate">{action.label}</span>
     </Button>
@@ -43,51 +43,29 @@ export function DetailActions({ actions, header = false, inline = false }: {
   inline?: boolean;
 }) {
   const items = actions.filter((item): item is DetailAction => Boolean(item));
-  const buttons = items.filter(({ menu }) => !menu);
-  // At most two buttons: with a menu-only action and up to two others, the others stay buttons and the rest goes in the menu.
-  const menuOnly = buttons.length < items.length && buttons.length <= 2;
-  const primary = menuOnly ? buttons : buttons.filter(({ next, variant }) => next && !isDestructiveAction(variant)).slice(0, 2);
-  const [showSecond, setShowSecond] = useState(false);
-  const row = useRef<HTMLDivElement>(null);
-  const sizing = useRef<HTMLDivElement>(null);
-  const reserveMenu = items.length > primary.length;
+  // Owner rule (2026-12-14): two or fewer actions are all buttons; more than two show two buttons and put the rest in the menu.
+  // The two buttons are the next step first, then other safe actions, then destructive ones; menu-preferred actions come last.
+  const rank = ({ next, variant, menu }: DetailAction) => (menu ? 3 : isDestructiveAction(variant) ? 2 : next ? 0 : 1);
+  const primary = [...items].sort((a, b) => rank(a) - rank(b)).slice(0, 2);
   const rowWidth = header ? "" : inline ? "tw:justify-end" : "tw:w-full tw:justify-end";
-
-  useLayoutEffect(() => {
-    const root = row.current;
-    const sample = sizing.current;
-    if (!root || !sample) return;
-    const measure = () => setShowSecond(sample.offsetWidth <= root.clientWidth);
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(root);
-    observer.observe(sample);
-    return () => observer.disconnect();
-  }, [primary.length, reserveMenu]);
 
   if (!items.length) return null;
   // One or two actions are shown right away as buttons; only a longer list needs the "More actions" menu.
-  if (items.length <= 2 && buttons.length === items.length) {
+  if (items.length <= 2) {
     return (
       <div data-actions-managed className={`tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-2 ${rowWidth}`}>
         {items.map((action) => <ActionButton key={action.key} action={action} />)}
       </div>
     );
   }
-  const visible = primary.slice(0, showSecond || primary.length < 2 ? 2 : 1);
+  // Always two buttons; on a narrow screen each label shortens with "…" instead of folding a second button away.
+  const visible = primary;
   const secondary = items.filter((item) => !visible.includes(item));
   const normal = secondary.filter(({ variant }) => !isDestructiveAction(variant));
   const danger = secondary.filter(({ variant }) => isDestructiveAction(variant));
 
   return (
-    <div ref={row} data-actions-managed className={`tw:relative tw:flex tw:min-w-0 tw:items-center tw:gap-2 ${rowWidth}`}>
-      {primary.length === 2 && (
-        <div ref={sizing} aria-hidden="true" inert className="tw:pointer-events-none tw:invisible tw:absolute tw:right-0 tw:flex tw:w-max tw:gap-2">
-          {primary.map((action) => <ActionButton key={action.key} action={action} measure />)}
-          {reserveMenu && <span className="tw:w-11 tw:sm:w-10" />}
-        </div>
-      )}
+    <div data-actions-managed className={`tw:relative tw:flex tw:min-w-0 tw:items-center tw:gap-2 ${rowWidth}`}>
       {visible.map((action) => <ActionButton key={action.key} action={action} />)}
       {secondary.length > 0 && (
         <DropdownMenu modal={false}>

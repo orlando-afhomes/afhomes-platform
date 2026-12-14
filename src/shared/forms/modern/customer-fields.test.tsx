@@ -20,7 +20,7 @@ describe("new customer phone controls", () => {
   it("keeps 09 visible while storing only actual input in the draft", async () => {
     const user = userEvent.setup();
     render(<Mobile />);
-    const input = screen.getByRole("textbox", { name: "Mobile number" });
+    const input = screen.getByRole("textbox", { name: "Mobile Number" });
     expect(screen.getByText("09")).toBeVisible();
     expect(input).toHaveValue("");
     expect(screen.getByTestId("mobile-value")).toBeEmptyDOMElement();
@@ -35,7 +35,7 @@ describe("new customer phone controls", () => {
   it("handles complete formatted mobile paste and autofill", async () => {
     const user = userEvent.setup();
     render(<Mobile />);
-    const input = screen.getByRole("textbox", { name: "Mobile number" });
+    const input = screen.getByRole("textbox", { name: "Mobile Number" });
     await user.click(input);
     await user.paste("+63 917 123 4567");
     expect(input).toHaveValue("171234567");

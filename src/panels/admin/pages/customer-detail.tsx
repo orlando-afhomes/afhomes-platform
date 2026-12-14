@@ -8,33 +8,33 @@ import { humanize } from "@/shared/lib/humanize";
 import { recordLabel } from "@/shared/lib/record-label";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, FilePlus2, FileText, Pencil, RotateCcw, Trash2, X } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { useApproveCustomer, useContractsPage, useDeleteRejectedCustomer, useDiscardCustomerDraft, useMemberships, useOperation, usePaymentSchemes, useRejectCustomer, useSaleOfContract, useSendBackCustomer, useVipProducts } from "@/data/business-queries";
 import { useAccessSnapshot } from "@/data/access-snapshot";
 import { canPrepareVipContract, isEditableContractStatus, preferOpenContract } from "@/modules/contracts/rules";
 import { printCustomerData, supportedPrintTier } from "@/modules/contracts/print-data";
 import { displayPriceFor } from "@/modules/vip/pricing";
 import { manilaToday } from "@/shared/lib/dates";
+import { formatDate } from "@/shared/lib/format-date";
+import { formatPeso } from "@/shared/lib/money";
 import type { ContractView } from "@/data/contracts/contract-repository";
-import { canReviewRegistration } from "@/modules/customers/review";
-import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
+import { ConfirmDialog, NoticeDialog } from "@/shared/components/modern/confirm-dialog";
 import { ReasonDialog } from "@/shared/components/modern/form-dialog";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
 import { useCustomer, useMembers } from "@/data/queries";
 import { useAuditEvents } from "@/data/queries";
-import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { PurgeCustomerDialog } from "../components/purge-customer";
 import { SelectField } from "@/shared/forms/modern";
 import { InfoNote } from "@/shared/components/modern/detail-list";
 import { ErrorState } from "@/shared/components/modern/error-state";
-import { buttonVariants, Button } from "@/shared/ui/button";
 import { DetailSkeleton } from "@/shared/components/modern/skeletons";
 import { AdminPage } from "@/shared/components/admin";
 import { PrepareContractDialog } from "../components/prepare-dialog";
 import { buildCustomerMenuProps } from "../actions/customer-actions";
+import { DetailActions, type DetailAction } from "@/shared/components/modern/detail-actions";
+import type { RowActionItem } from "@/shared/components/modern/row-menu";
 import { useContractHref } from "../components/use-href";
 import { ApplicationReprint, salePrintContacts } from "../documents/print-controls";
 import { useTierDisplayName } from "../components/use-name";
@@ -51,10 +51,12 @@ import {
   SalesTabPanel,
 } from "../components/customer-panels";
 
+/** Row-menu tones shown as the same colors on the header buttons. */
+const TONE_VARIANT = { default: "outline", success: "success", warning: "warning", info: "info", danger: "destructive" } as const satisfies Record<NonNullable<RowActionItem["tone"]>, DetailAction["variant"]>;
+
 export function CustomerDetailPage({ customerId }: { customerId: string }) {
   const router = useRouter();
-  const { identity } = useDevIdentity();
-  const isSuperAdmin = identity.roles.includes("super_admin");
+  const canPurge = useOperation("data.purge");
   const [purging, setPurging] = useState(false);
   const customers = useCustomer(customerId);
   const tierName = useTierDisplayName();
@@ -75,6 +77,7 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
   const reject = useRejectCustomer();
   const [review, setReview] = useState<"approve" | "send_back" | "reject" | null>(null);
   const [discarding, setDiscarding] = useState(false);
+  const [showDeleteRestriction, setShowDeleteRestriction] = useState(false);
   const canPrepare = useOperation("contracts.prepare");
   const canReadAudit = useOperation("audit.read");
   const contractHref = useContractHref();
@@ -183,10 +186,11 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
     label: humanize(event.action),
     timestamp: event.timestamp,
   }));
-  // Same gates as the table row menu; the header shows each action once, so only the discard slot is read from it.
+  // One list, shared with the Customers table row menu, so the header and the row always offer the same actions (owner rule, 2026-12-14).
+  const openPurchase = currentPurchase ? () => router.push(contractHref(currentPurchase.id)) : undefined;
   const actionSet = buildCustomerMenuProps(
     customer,
-    { canManage, canDraft, canDelete, canApprove, canPrepare, ownRecord, hasContract: hasPurchaseHistory },
+    { canManage, canDraft, canDelete, canApprove, canPrepare, canPurge, ownRecord, hasContract: hasPurchaseHistory },
     {
       onEdit: () => router.push(`/admin/customers/${customer.id}/edit`),
       onDiscard: () => discard.mutateAsync(customer.id),
@@ -194,63 +198,24 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
       onApprove: () => setReview("approve"),
       onSendBack: () => setReview("send_back"),
       onReject: () => setReview("reject"),
+      onContinueContract: currentPurchase && isEditableContractStatus(currentPurchase.status) ? openPurchase : undefined,
+      onOpenContract: openPurchase,
+      onPrepare: contracts.isSuccess ? () => setPreparing("initial") : undefined,
+      onNewPurchase: contracts.isSuccess ? () => setPreparing("separate") : undefined,
+      onPurge: () => setPurging(true),
     },
   );
-
-  const editVisible = ownRecord && (canManage || (canDraft && customer.status === "draft")) && customer.status !== "rejected";
-  const editLink = (
-    <Link href={`/admin/customers/${customer.id}/edit`} className={buttonVariants({ variant: "warning", className: "tw:min-h-11 tw:sm:min-h-8" })}>
-      <Pencil aria-hidden="true" /> {customer.status === "draft" ? "Edit Draft" : customer.status === "sent_back" ? "Fix and Resubmit" : "Correct Data"}
-    </Link>
-  );
+  const headerActions: DetailAction[] = [
+    ...actionSet.extraItems.map((item) => ({ key: item.key, label: item.label, icon: item.icon, onClick: item.onClick, variant: TONE_VARIANT[item.tone ?? "default"] })),
+    ...(actionSet.onDelete || actionSet.deleteDisabledReason ? [{ key: "delete", label: actionSet.deleteLabel, icon: Trash2, variant: "destructive" as const, onClick: () => actionSet.onDelete ? setDiscarding(true) : setShowDeleteRestriction(true) }] : []),
+  ];
 
   return (
     <AdminPage
       anyOf={["customers"]}
       title={customerRecordName(customer)}
       crumbs={[{ label: "Customers", href: "/admin/customers" }, { label: customerRecordName(customer) }]}
-      actions={
-        <>
-          {/* The first two buttons are the next steps; the rest go into the "..." menu. */}
-          {canPrepare && ownRecord && currentPurchase && isEditableContractStatus(currentPurchase.status) ? (
-            <Link href={contractHref(currentPurchase.id)} className={buttonVariants({ className: "tw:min-h-11 tw:sm:min-h-8" })}>
-              <FileText aria-hidden="true" /> Continue Contract
-            </Link>
-          ) : null}
-          {canApprove && canReviewRegistration(customer.status) ? (
-            <Button variant="success" className="tw:min-h-11 tw:sm:min-h-8" onClick={() => setReview("approve")}>
-              <Check aria-hidden="true" /> Approve
-            </Button>
-          ) : null}
-          {canApprove && canReviewRegistration(customer.status) ? (
-            <Button variant="warning" className="tw:min-h-11 tw:sm:min-h-8" onClick={() => setReview("send_back")}>
-              <RotateCcw aria-hidden="true" /> Send Back
-            </Button>
-          ) : null}
-          {editVisible && (customer.status === "draft" || customer.status === "sent_back") ? editLink : null}
-          {canStartPurchase ? (
-            <Button variant={currentPurchase ? "outline" : "default"} className="tw:min-h-11 tw:sm:min-h-8" onClick={() => setPreparing(hasPurchaseHistory ? "separate" : "initial")}>
-              <FilePlus2 aria-hidden="true" /> {hasPurchaseHistory ? "New VIP Purchase" : "Prepare Contract"}
-            </Button>
-          ) : null}
-          {editVisible && !(customer.status === "draft" || customer.status === "sent_back") ? editLink : null}
-          {canApprove && canReviewRegistration(customer.status) ? (
-            <Button variant="destructive" className="tw:min-h-11 tw:sm:min-h-8" onClick={() => setReview("reject")}>
-              <X aria-hidden="true" /> Reject
-            </Button>
-          ) : null}
-          {actionSet.onDelete ? (
-            <Button variant="destructive" className="tw:min-h-11 tw:sm:min-h-8" onClick={() => setDiscarding(true)}>
-              <Trash2 aria-hidden="true" /> {customer.status === "rejected" ? "Delete Permanently" : "Discard Draft"}
-            </Button>
-          ) : null}
-          {isSuperAdmin ? (
-            <Button variant="destructive" className="tw:min-h-11 tw:sm:min-h-8" onClick={() => setPurging(true)}>
-              <Trash2 aria-hidden="true" /> Permanent delete
-            </Button>
-          ) : null}
-        </>
-      }
+      actions={headerActions.length ? <DetailActions header actions={headerActions} /> : null}
     >
       <ReadOpenedRecord type="customer" id={customers.isSuccess ? customer.id : null} />
       {customer.status === "draft" && ownRecord && !canManage ? <InfoNote title="Draft with the Office">The office Clerk completes and submits this draft. You can keep editing it until then.</InfoNote> : null}
@@ -304,26 +269,26 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
       {tab === "contract" ? (
         contract ? (
           <ContractTabPanel
+            summary={{ title: `${tierName(contract.productCode) ?? "VIP"} Contract`, status: contract.replacedByContractId ? "Replaced" : contract.status }}
             facts={[
-              { label: "Contract", value: recordLabel("Contract", customer.displayName, tierName(contract.productCode)) },
-              { label: "VIP plan", value: tierName(contract.productCode) ?? EMPTY },
-              { label: "Payment plan", value: contract.schemeLabel },
-              { label: "Status", value: humanize(contract.status) },
-              { label: "Contract type", value: contract.classification === "N" ? "Non-Standard (N)" : "Standard (S)" },
+              { label: "VIP Number", value: contract.vipNumber ?? "Not issued yet" },
+              { label: "Payment Plan", value: contract.schemeLabel || EMPTY },
+              { label: "Contract Type", value: contract.classification === "N" ? "Non-Standard (N)" : "Standard (S)" },
+              { label: "Contract Price", value: formatPeso(contract.priceCentavos) },
             ]}
             contractHref={contractHref(contract.id)}
           />
         ) : (
-          <ContractTabPanel facts={[{ label: "Contract", value: "—" }]} contractHref={null} />
+          <ContractTabPanel summary={null} facts={[]} contractHref={null} />
         )
       ) : null}
       {tab === "sales" ? (
         <SalesTabPanel
-          facts={[
-            { label: "Sale", value: sale ? recordLabel(humanize(sale.status), customer.displayName, tierName(contract?.productCode)) : "—" },
-            { label: "Recorded", value: sale?.recordedDate ?? "—" },
-            { label: "Confirmed", value: sale?.confirmedDate ?? "—" },
-          ]}
+          summary={sale ? { title: `${tierName(contract?.productCode) ?? "VIP"} Sale`, status: sale.status } : null}
+          facts={sale ? [
+            { label: "Recorded", value: formatDate(sale.recordedDate) },
+            { label: "Confirmed", value: sale.confirmedDate ? formatDate(sale.confirmedDate) : "Not confirmed yet" },
+          ] : []}
           saleValueCentavos={ownRecord ? (sale?.valueCentavos ?? null) : null}
         />
       ) : null}
@@ -344,12 +309,13 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
           onRetry={() => void audit.refetch()}
         />
       ) : null}
+      {actionSet.deleteDisabledReason ? <NoticeDialog open={showDeleteRestriction} title="Deletion unavailable" description={actionSet.deleteDisabledReason} onClose={() => setShowDeleteRestriction(false)} /> : null}
       {preparing && canStartPurchase ? <PrepareContractDialog customer={customer} repeatPurchase={preparing === "separate"} open onClose={() => setPreparing(null)} /> : null}
       <ConfirmDialog
         open={discarding}
         title={actionSet.deleteTitle ?? "Discard this draft?"}
         description={actionSet.deleteDescription ?? "This action cannot be undone."}
-        confirmText={customer.status === "rejected" ? "Delete Permanently" : "Discard Draft"}
+        confirmText={actionSet.deleteLabel}
         danger
         pending={discard.isPending || deleteRejected.isPending}
         onClose={() => setDiscarding(false)}

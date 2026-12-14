@@ -5,7 +5,9 @@ import { useState } from "react";
 import { useBulkCommissionPayout, useCommissionPayoutListAction, useCommissionPayoutLists, useOperation } from "@/data/business-queries";
 import type { CommissionView } from "@/data/contracts/commission-repository";
 import { Money } from "@/shared/components/modern/money";
-import { ListChecks } from "lucide-react";
+import { Check, ListChecks } from "lucide-react";
+import { DetailActions } from "@/shared/components/modern/detail-actions";
+import { RowActionsMenu, type RowActionItem } from "@/shared/components/modern/row-menu";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm";
 import { awaitingConfirmation, bulkSummary, PayoutDialog, readyToPay } from "../components/commission-shared";
 import { Button } from "@/shared/ui/button";
@@ -56,6 +58,10 @@ export function CommissionPayoutBar({ commissions }: { commissions: CommissionVi
     });
   }
 
+  const actionsFor = (list: CommissionPayoutList): RowActionItem[] => canApprove
+    ? [{ key: "approve", label: "Approve List", variant: "success", icon: Check, onClick: () => approve(list) }]
+    : [];
+
   function confirmAll() {
     const ids = toConfirm.map(({ id }) => id);
     confirmRun({
@@ -84,7 +90,7 @@ export function CommissionPayoutBar({ commissions }: { commissions: CommissionVi
                 </p>
                 <div className="tw:flex tw:flex-wrap tw:gap-2">
                   <Button type="button" variant="outline" aria-description={unread ? "Unread" : undefined} onClick={() => setListId(list.id)}>Review List</Button>
-                  {canApprove ? <Button type="button" variant="success" onClick={() => approve(list)}>Approve List</Button> : null}
+                  <RowActionsMenu itemName={`Payout list for ${monthLabel(list.month)}`} extraItems={actionsFor(list)} />
                 </div>
               </div>
             );
@@ -116,7 +122,7 @@ export function CommissionPayoutBar({ commissions }: { commissions: CommissionVi
             return { label, value: <Money value={entry.amountCentavos} /> };
           }),
         }] : []}
-        footer={canApprove && selectedList ? <Button type="button" variant="success" onClick={() => approve(selectedList)}>Approve List</Button> : undefined} />
+        footer={canApprove && selectedList ? <DetailActions actions={actionsFor(selectedList)} /> : undefined} />
       {recording ? <PayoutDialog commissions={ready} onClose={() => setRecording(false)} /> : null}
     </>
   );

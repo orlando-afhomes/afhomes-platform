@@ -20,10 +20,10 @@ import { FormDialog } from "@/shared/components/modern/form-dialog";
 import { InfoGrid, InfoItem } from "@/shared/components/modern/info-grid";
 import { Money } from "@/shared/components/modern/money";
 import { QueryState } from "@/shared/components/modern/query-state";
-import { DetailActions } from "@/shared/components/modern/detail-actions";
+import { DetailActions, type DetailAction } from "@/shared/components/modern/detail-actions";
 import { RecordDetailsSheet, type DetailSection } from "@/shared/components/modern/record-sheet";
 import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
-import { RowActionsMenu } from "@/shared/components/modern/row-menu";
+import { RowActionsMenu, type RowActionItem } from "@/shared/components/modern/row-menu";
 import { ToneBadge, StatusBadge } from "@/shared/components/modern/status-badge";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm";
 import { MoneyField, SelectField, StandardDateField, TextAreaField, TextField } from "@/shared/forms/modern";
@@ -275,7 +275,7 @@ export function WelcomeGiftPanel() {
   );
 }
 
-/** Resort bills of the chosen membership. Approve from the row menu or details; refunds are recorded from a bill's details. */
+/** Resort bill actions are available from both the row menu and details. */
 export function ResortBillsPanel() {
   const { current, supplementary, points } = useSelectedMembership();
   const isRowUnread = useUnreadRows<ResortSpend>("resort-spend");
@@ -283,7 +283,7 @@ export function ResortBillsPanel() {
   const access = useAccessSnapshot();
   const canEnter = access.can("stay-points", "create");
   const canApprove = useOperation("stay-points.approve");
-  const canRefund = access.can("stay-points", "delete");
+  const canRefund = useOperation("stay-points.refund") && access.can("stay-points", "delete");
   const venues = useStayPointsVenues(canEnter);
   const { confirmRun, dialog: confirmation } = useConfirmRun();
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -297,6 +297,10 @@ export function ResortBillsPanel() {
   });
   const mayApprove = (bill: ResortSpend) => canApprove && bill.status === "submitted";
   const mayRefund = (bill: ResortSpend) => canRefund && bill.status === "verified";
+  const billActions = (target: ResortSpend): (RowActionItem & { variant?: DetailAction["variant"]; next?: boolean })[] => [
+    ...(mayApprove(target) ? [{ key: "approve", label: "Approve Bill", icon: Check, variant: "success" as const, next: true, onClick: () => approve(target) }] : []),
+    ...(mayRefund(target) ? [{ key: "refund", label: "Record Refund", icon: Undo2, tone: "warning" as const, variant: "warning" as const, onClick: () => { setDetailId(null); setDialog({ kind: "refund", id: target.id }); } }] : []),
+  ];
   const billName = (bill: ResortSpend) => `resort bill ${bill.verificationRef ?? formatDate(bill.date)}`;
   const bill = detailId ? current.spends.find((item) => item.id === detailId) : undefined;
   const venueName = bill?.venueId ? venues.data?.find((item) => item.id === bill.venueId)?.name : undefined;
@@ -306,8 +310,10 @@ export function ResortBillsPanel() {
     <>
       <DataTable data={current.spends} columns={billColumns} getRowId={(row) => row.id} isRowUnread={isRowUnread} emptyText="No resort bills recorded." caption="Pending Bills"
         onRowOpen={(row) => setDetailId(row.id)} getRowLabel={(row) => `Open ${billName(row)}`}
-        rowActions={(row) => <RowActionsMenu itemName={billName(row)}
-          extraItems={mayApprove(row) ? [{ key: "approve", label: "Approve Bill", tone: "success", icon: Check, onClick: () => approve(row) }] : []} />} />
+        rowActions={(row) => {
+          const actions = billActions(row);
+          return actions.length ? <RowActionsMenu itemName={billName(row)} extraItems={actions} /> : undefined;
+        }} />
       {bill ? <ReadOpenedRecord type="resort-spend" id={bill.id} /> : null}
       <RecordDetailsSheet
         open={bill !== undefined}
@@ -339,10 +345,7 @@ export function ResortBillsPanel() {
             ],
           })),
         ] : []}
-        footer={bill ? <DetailActions actions={[
-          mayApprove(bill) && { key: "approve", label: "Approve Bill", next: true, variant: "success", icon: Check, onClick: () => approve(bill) },
-          mayRefund(bill) && { key: "refund", label: "Record Refund", variant: "warning", icon: Undo2, onClick: () => { setDetailId(null); setDialog({ kind: "refund", id: bill.id }); } },
-        ]} /> : undefined}
+        footer={bill ? <DetailActions actions={billActions(bill)} /> : undefined}
       />
       {dialog ? <StayPointsDialog dialog={dialog} membershipId={current.membershipId} gold={supplementary} venues={venues.data ?? []}
         tranches={[]} pending={action.isPending} submit={action.mutateAsync} onClose={() => setDialog(null)} /> : null}
@@ -361,16 +364,19 @@ export function WaiversPanel() {
   if (!current) return null;
 
   const waiver = detailId ? current.waivers.find((item) => item.id === detailId) : undefined;
+  const waiverActions = (target: WaiverRequest): (RowActionItem & { variant?: DetailAction["variant"]; next?: boolean })[] => canWaive && !target.decision ? [
+    { key: "approve", label: "Approve Exception", icon: Check, variant: "success", next: true, onClick: () => { setDetailId(null); setDialog({ kind: "grant", id: target.id }); } },
+    { key: "decline", label: "Decline Exception", icon: Ban, variant: "destructive", onClick: () => { setDetailId(null); setDialog({ kind: "refuse", id: target.id }); } },
+  ] : [];
 
   return (
     <>
       <DataTable data={current.waivers} columns={waiverColumns} getRowId={(row) => row.id} caption="Special Cases" emptyText="No exception requests."
         onRowOpen={(row) => setDetailId(row.id)} getRowLabel={(row) => `Open exception request for year ${row.tranche}`}
-        rowActions={(row) => <RowActionsMenu itemName={`exception request for year ${row.tranche}`}
-          extraItems={canWaive && !row.decision ? [
-            { key: "grant", label: "Approve Exception", tone: "success", icon: Check, onClick: () => setDialog({ kind: "grant", id: row.id }) },
-            { key: "refuse", label: "Decline Exception", tone: "danger", icon: Ban, onClick: () => setDialog({ kind: "refuse", id: row.id }) },
-          ] : []} />} />
+        rowActions={(row) => {
+          const actions = waiverActions(row);
+          return actions.length ? <RowActionsMenu itemName={`exception request for year ${row.tranche}`} extraItems={actions} /> : undefined;
+        }} />
       <RecordDetailsSheet
         open={waiver !== undefined}
         onClose={() => setDetailId(null)}
@@ -399,10 +405,7 @@ export function WaiversPanel() {
             ],
           },
         ] : []}
-        footer={waiver && canWaive && !waiver.decision ? <DetailActions actions={[
-          { key: "approve", label: "Approve Exception", next: true, variant: "success", icon: Check, onClick: () => { setDetailId(null); setDialog({ kind: "grant", id: waiver.id }); } },
-          { key: "decline", label: "Decline Exception", variant: "destructive", icon: Ban, onClick: () => { setDetailId(null); setDialog({ kind: "refuse", id: waiver.id }); } },
-        ]} /> : undefined}
+        footer={waiver ? <DetailActions actions={waiverActions(waiver)} /> : undefined}
       />
       {dialog ? <StayPointsDialog dialog={dialog} membershipId={current.membershipId} gold={supplementary} venues={[]}
         tranches={[]} pending={action.isPending} submit={action.mutateAsync} onClose={() => setDialog(null)} /> : null}

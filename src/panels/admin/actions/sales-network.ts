@@ -1,18 +1,14 @@
-import { ArrowLeftRight, BadgeCheck, Ban, CircleCheck, CircleX, Power, RefreshCw, Undo2 } from "lucide-react";
+import { ArrowLeftRight, BadgeCheck, Ban, CircleCheck, CircleX, Pencil, Power, RefreshCw, Trash2, Undo2 } from "lucide-react";
 import { getCurrentAccreditationRecord } from "@/modules/accreditation/eligibility";
 import { isRenewalAllowed, manilaToday } from "@/modules/accreditation/dates";
 import type { AccreditationRecord } from "@/modules/accreditation/types";
 import type { Designation, OrgMember } from "@/modules/organization/types";
 import type { RowActionItem } from "@/shared/components/modern/row-menu";
+import type { ConfirmRunInput } from "@/shared/components/modern/use-confirm";
 
 export type MemberMenuProps = {
   itemName: string;
-  onEdit?: () => void;
   extraItems: RowActionItem[];
-  onDelete?: () => void | Promise<unknown>;
-  deleteTitle?: string;
-  deleteDescription?: string;
-  deleteDisabledReason?: string | null;
 };
 
 /**
@@ -29,6 +25,8 @@ export type MemberMenuPerms = {
   canRenew: boolean;
   accreditationNone: boolean;
   renewalAllowed: boolean;
+  canDelete: boolean;
+  canPurge: boolean;
   /** Current status of an editable (Pending or Accredited) record; omit or null when the status cannot be changed here. */
   accreditationEditable?: "pending" | "active" | null;
 };
@@ -41,11 +39,29 @@ export type MemberMenuCallbacks = {
   onSetAccreditation?: () => void;
   onRenew?: () => void;
   onAccreditationChange?: (requested: "pending" | "active" | "cancel") => void;
-  onDelete?: () => void | Promise<unknown>;
-  deleteTitle?: string;
-  deleteDescription?: string;
-  deleteDisabledReason?: string | null;
+  onDelete?: () => void;
+  onDeletePermanently?: () => void;
 };
+
+export function memberDeleteBlock(member: OrgMember, members: readonly OrgMember[], actorMemberId: string | null | undefined) {
+  if (actorMemberId === member.id) return "You cannot delete your own seller record.";
+  if (members.some((item) => item.parentId === member.id)) return "Move this seller's team first (Transfer), then delete.";
+  return null;
+}
+
+export function memberDeleteConfirmation(member: OrgMember, action: ConfirmRunInput["action"]): ConfirmRunInput {
+  return {
+    title: `Delete ${member.displayName}?`,
+    description: `Remove ${member.displayName} from the system. Past sales and pay records keep their name.`,
+    confirmText: "Delete", danger: true, tone: "destructive", action,
+    successTitle: "Seller deleted.", successDescription: `${member.displayName} has been removed from the system.`,
+    errorTitle: "Delete failed.",
+  };
+}
+
+export function memberRenewalConfirmation(record: AccreditationRecord, memberName: string) {
+  return `Renew the accreditation of ${memberName} today? A new accreditation number is issued for this month and is valid for one year from today. The current number ${record.aaNumber} is kept in the Accreditation Number History, and all sales, team and referrer links carry over.`;
+}
 
 /** Transfer target label mirrors the members table: an OST moves to IST, anything else moves to OST. */
 export function transferLabelFor(designation: Designation): string {
@@ -72,12 +88,7 @@ export function resolveRenewTarget(
 
 /**
  * Single source for the member action set shared by the members table menu
- * and the member detail-page kebab. Pure: no hooks, no JSX. Gates mirror the
- * members table: edit needs the manage right; transfer needs the transfer
- * right and never applies to SVD roots; the status toggle needs the status
- * right, and reactivation additionally needs an admin role; set accreditation
- * needs the super-admin edit right on a member with no record; renew needs
- * the admin renew right with an open renewal window.
+ * and the member detail-page header. Pure: no hooks, no JSX.
  */
 export function buildMemberMenuProps(
   member: Pick<OrgMember, "displayName" | "designation" | "status">,
@@ -85,10 +96,10 @@ export function buildMemberMenuProps(
   cb: MemberMenuCallbacks,
 ): MemberMenuProps {
   const extraItems: RowActionItem[] = [];
-  if (perms.canTransfer && member.designation !== "SVD" && cb.onTransfer) {
-    extraItems.push({ key: "transfer", label: transferLabelFor(member.designation), icon: ArrowLeftRight, onClick: cb.onTransfer });
+  if (perms.canManage && cb.onEdit) {
+    extraItems.push({ key: "edit", label: "Edit", icon: Pencil, tone: "warning", variant: "warning", onClick: cb.onEdit });
   }
-  if (perms.canChangeStatus && (member.status === "active" || perms.canReactivate) && cb.onChangeStatus) {
+  if ((member.status === "active" ? perms.canChangeStatus : perms.canReactivate) && cb.onChangeStatus) {
     const reactivate = member.status !== "active";
     extraItems.push({
       key: reactivate ? "reactivate" : "deactivate",
@@ -107,20 +118,15 @@ export function buildMemberMenuProps(
   }
 
   const current = perms.accreditationEditable;
-  if (perms.canEditAccreditation && current && cb.onAccreditationChange) {
-    const change = cb.onAccreditationChange;
-    if (current === "pending") extraItems.push({ key: "accreditation-accredit", label: "Mark Accredited", tone: "success", icon: CircleCheck, onClick: () => change("active") });
-    if (current === "active") extraItems.push({ key: "accreditation-revert", label: "Revert Pending", tone: "warning", icon: Undo2, onClick: () => change("pending") });
-    extraItems.push({ key: "accreditation-cancel", label: "Cancel Accreditation", variant: "orange", icon: CircleX, onClick: () => change("cancel") });
+  const change = perms.canEditAccreditation ? cb.onAccreditationChange : undefined;
+  if (current === "pending" && change) extraItems.push({ key: "accreditation-accredit", label: "Mark Accredited", variant: "success", icon: CircleCheck, onClick: () => change("active") });
+  if (perms.canTransfer && member.designation !== "SVD" && cb.onTransfer) {
+    extraItems.push({ key: "transfer", label: transferLabelFor(member.designation), variant: "warning", icon: ArrowLeftRight, onClick: cb.onTransfer });
   }
+  if (current === "active" && change) extraItems.push({ key: "accreditation-revert", label: "Revert Pending", variant: "warning", icon: Undo2, onClick: () => change("pending") });
+  if (current && change) extraItems.push({ key: "accreditation-cancel", label: "Cancel Accreditation", variant: "orange", icon: CircleX, onClick: () => change("cancel") });
+  if (perms.canDelete && cb.onDelete) extraItems.push({ key: "delete", label: "Delete", tone: "danger", variant: "destructive", icon: Trash2, onClick: cb.onDelete });
+  if (perms.canPurge && cb.onDeletePermanently) extraItems.push({ key: "purge", label: "Delete Permanently", tone: "danger", variant: "destructive", icon: Trash2, onClick: cb.onDeletePermanently });
 
-  return {
-    itemName: member.displayName,
-    onEdit: perms.canManage && cb.onEdit ? cb.onEdit : undefined,
-    extraItems,
-    onDelete: cb.onDelete,
-    deleteTitle: cb.deleteTitle,
-    deleteDescription: cb.deleteDescription,
-    deleteDisabledReason: cb.deleteDisabledReason,
-  };
+  return { itemName: member.displayName, extraItems };
 }

@@ -4,6 +4,7 @@ import { useId, type ReactNode } from "react";
 import { CircleAlert } from "lucide-react";
 import { Label } from "@/shared/ui/label";
 import { cn } from "@/shared/lib/utils";
+import { labelCase } from "@/shared/lib/label-case";
 import { HintTip } from "./hint-tip";
 
 export type FieldShellIds = { id: string; errorId: string; hintId: string };
@@ -46,7 +47,7 @@ export function FieldShell({
 }) {
   const caption = (
     <>
-      {label}
+      {labelCase(label)}
       {required ? <span aria-hidden="true" className="tw:-ml-1 tw:text-destructive">*</span> : null}
     </>
   );

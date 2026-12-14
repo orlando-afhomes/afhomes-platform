@@ -10,9 +10,10 @@ import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table
 import { FilterBar } from "@/shared/components/modern/filter-bar";
 import { FormDialog } from "@/shared/components/modern/form-dialog";
 import { QueryState } from "@/shared/components/modern/query-state";
-import { DetailActions } from "@/shared/components/modern/detail-actions";
+import { DetailActions, type DetailAction } from "@/shared/components/modern/detail-actions";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
-import { RowActionsMenu } from "@/shared/components/modern/row-menu";
+import { RowActionsMenu, type RowActionItem } from "@/shared/components/modern/row-menu";
+import { useOperation } from "@/data/business-queries";
 import { StatusBadge } from "@/shared/components/modern/status-badge";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm";
 import { SelectField, TextAreaField, TextField } from "@/shared/forms/modern";
@@ -31,11 +32,15 @@ const TONE_OPTIONS: ReadonlyArray<{ value: ExperienceStatusTone; label: string }
 
 const toneLabel = (tone: ExperienceStatusTone) => TONE_OPTIONS.find((item) => item.value === tone)?.label ?? tone;
 
+type ExperienceAction = Omit<RowActionItem, "onClick"> & { variant?: DetailAction["variant"]; href?: string; onClick?: () => void };
+
 /** Public website Experiences editor. A new record is a draft; Publish puts it live and Archive hides it without deleting. */
 export function ExperiencesPanel({ creating, onCloseCreate }: { creating: boolean; onCloseCreate: () => void }) {
   const experiences = useExperiences();
   const isRowUnread = useUnreadRows("experience");
-  const canManage = useAccessSnapshot().can("experiences", "edit");
+  const canEdit = useAccessSnapshot().can("experiences", "edit");
+  const canConfigure = useOperation("experiences.manage");
+  const canManage = canEdit && canConfigure;
   const setPublished = useSetExperiencePublished();
   const { confirmRun, dialog } = useConfirmRun();
   const [editing, setEditing] = useState<Experience | null>(null);
@@ -50,6 +55,22 @@ export function ExperiencesPanel({ creating, onCloseCreate }: { creating: boolea
     [experiences.data, search, stateFilter],
   );
   const detail = (experiences.data ?? []).find((item) => item.id === detailId) ?? null;
+
+  const experienceActions = (experience: Experience): ExperienceAction[] => {
+    const publication = experiencePublicationAction(experience.published);
+    const actions: ExperienceAction[] = [];
+    if (canManage) actions.push({ key: "edit", label: "Edit", icon: Pencil, tone: "warning", variant: "warning", onClick: () => { setDetailId(null); setEditing(experience); } });
+    // Unpublished pages are hidden from the public site, so they cannot be opened.
+    if (experience.published) actions.push({
+      key: "public", label: "Open Public Page", icon: ExternalLink, tone: "info", href: `/experiences/${experience.slug}`,
+      onClick: () => undefined,
+    });
+    if (canManage) actions.push({
+      key: experience.published ? "archive" : "publish", label: publication.label, icon: experience.published ? Archive : Globe,
+      variant: experience.published ? "destructive" : "success", onClick: () => togglePublished(experience),
+    });
+    return actions;
+  };
 
   const togglePublished = (experience: Experience) => {
     const action = experiencePublicationAction(experience.published);
@@ -103,19 +124,10 @@ export function ExperiencesPanel({ creating, onCloseCreate }: { creating: boolea
           caption="Public Experiences"
           onRowOpen={(row) => setDetailId(row.id)}
           getRowLabel={(row) => `Open ${row.title}`}
-          rowActions={canManage ? (row) => (
-            <RowActionsMenu
-              itemName={row.title}
-              onEdit={() => setEditing(row)}
-              extraItems={[{
-                key: row.published ? "archive" : "publish",
-                label: experiencePublicationAction(row.published).label,
-                tone: row.published ? "danger" : "success",
-                icon: row.published ? Archive : Globe,
-                onClick: () => togglePublished(row),
-              }]}
-            />
-          ) : undefined}
+          rowActions={(row) => {
+            const actions = experienceActions(row);
+            return actions.length ? <RowActionsMenu itemName={row.title} extraItems={actions.map(({ href, ...action }) => ({ ...action, onClick: href ? () => window.open(href, "_blank", "noopener") : action.onClick ?? (() => undefined) }))} /> : undefined;
+          }}
         />
       </QueryState>
       <RecordDetailsSheet
@@ -144,12 +156,7 @@ export function ExperiencesPanel({ creating, onCloseCreate }: { creating: boolea
           }] : []),
         ] : []}
         history={detail ? [{ key: detail.updatedAt, when: `Last updated ${formatDate(detail.updatedAt.slice(0, 10))}`, text: detail.category }] : []}
-        footer={detail && canManage ? <DetailActions actions={[
-          { key: "edit", label: "Edit", next: true, icon: Pencil, variant: "warning", onClick: () => { setEditing(detail); setDetailId(null); } },
-          { key: "public", label: "Open public page", next: true, icon: ExternalLink, variant: "indigo", href: `/experiences/${detail.slug}` },
-          { key: "publication", label: experiencePublicationAction(detail.published).label, icon: detail.published ? Archive : Globe,
-            variant: detail.published ? "destructive" : "success", onClick: () => togglePublished(detail) },
-        ]} /> : undefined}
+        footer={detail ? <DetailActions actions={experienceActions(detail)} /> : undefined}
       />
       {creating || editing ? (
         <ExperienceDialog

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Customer } from "@/modules/customers/types";
-import { AuditTabPanel, CustomerInfoCard } from "./customer-panels";
+import { AuditTabPanel, ContractTabPanel, CustomerInfoCard, SalesTabPanel } from "./customer-panels";
 
 afterEach(cleanup);
 
@@ -14,6 +14,23 @@ const customer = {
   governmentIdType: "Philippine National ID",
   governmentIdNumber: "1234-5678-9012-3456",
 } as Customer;
+
+describe("Contract and Sales tabs", () => {
+  it("names the contract plan as a heading with its status badge, not a run-on line", () => {
+    render(<ContractTabPanel summary={{ title: "Gold VIP", status: "finalized" }} facts={[{ label: "Payment Plan", value: "Spot Cash" }]} contractHref="/admin/sales/contracts/c-1" />);
+    expect(screen.getByRole("heading", { name: "Gold VIP" })).toBeVisible();
+    expect(screen.getByText("Finalized")).toBeVisible();
+    expect(screen.queryByText(/·/)).toBeNull();
+    expect(screen.getByRole("link", { name: "Open Contract" })).toHaveAttribute("href", "/admin/sales/contracts/c-1");
+  });
+
+  it("shows the sale status and dates in readable form", () => {
+    render(<SalesTabPanel summary={{ title: "Gold VIP Sale", status: "pending" }} facts={[{ label: "Recorded", value: "Dec 14, 2026" }]} saleValueCentavos={31_200_000} />);
+    expect(screen.getByRole("heading", { name: "Gold VIP Sale" })).toBeVisible();
+    expect(screen.getByText("Pending")).toBeVisible();
+    expect(screen.getByText("Dec 14, 2026")).toBeVisible();
+  });
+});
 
 describe("CustomerInfoCard", () => {
   it("masks the full government ID number on the customer record", () => {

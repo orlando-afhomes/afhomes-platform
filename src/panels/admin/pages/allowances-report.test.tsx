@@ -48,11 +48,11 @@ describe("Leader allowances report", () => {
     expect(screen.getByText("View and export only. Prepare, approve and payment actions stay in Commissions → Leader Allowances.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /prepare payroll|approve payroll|withhold|record payment|correct payroll/i })).toBeNull();
 
-    const month = (screen.getByLabelText("Payroll month") as HTMLInputElement).value;
-    expect(screen.getByRole("link", { name: "CSV" })).toHaveAttribute("href", `${path}/export?month=${month}&format=csv`);
-    expect(screen.getByRole("link", { name: "XLSX" })).toHaveAttribute("href", `${path}/export?month=${month}&format=xlsx`);
-    expect(screen.getByRole("link", { name: "PDF" })).toHaveAttribute("href", `${path}/export?month=${month}&format=pdf`);
-    expect(screen.getByRole("link", { name: "Print" })).toHaveAttribute("href", `${path}/export?month=${month}&format=print`);
+    const month = (screen.getByLabelText("Payroll Month") as HTMLInputElement).value;
+    fireEvent.click(screen.getByRole("button", { name: /export/i }));
+    for (const format of ["CSV", "XLSX", "PDF", "Print"]) {
+      expect(await screen.findByRole("menuitem", { name: format })).toHaveAttribute("href", `${path}/export?month=${month}&format=${format.toLowerCase()}`);
+    }
   });
 
   it("switches months without carrying the previous register or its export", async () => {
@@ -61,9 +61,10 @@ describe("Leader allowances report", () => {
     });
 
     await screen.findByText("Rosa Cruz");
-    fireEvent.change(screen.getByLabelText("Payroll month"), { target: { value: "2020-02" } });
+    fireEvent.change(screen.getByLabelText("Payroll Month"), { target: { value: "2020-02" } });
     expect(await screen.findByText("No leader allowances for this month.")).toBeInTheDocument();
     expect(screen.queryByText("Rosa Cruz")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "CSV" })).toHaveAttribute("href", `${path}/export?month=2020-02&format=csv`);
+    fireEvent.click(screen.getByRole("button", { name: /export/i }));
+    expect(await screen.findByRole("menuitem", { name: "CSV" })).toHaveAttribute("href", `${path}/export?month=2020-02&format=csv`);
   });
 });

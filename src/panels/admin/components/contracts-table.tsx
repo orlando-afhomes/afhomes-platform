@@ -5,7 +5,8 @@ import { useMarkRecordRead, useUnreadRows } from "../notifications/record-read";
 import { useDeferredValue, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Hourglass } from "lucide-react";
-import { useApproveDeal, useContractsPage, useOperation } from "@/data/business-queries";
+import { useApproveDeal, useContractAction, useContractsPage, useMarkSaleDefaulted, useOperation } from "@/data/business-queries";
+import { useAccessSnapshot } from "@/data/access-snapshot";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm";
 import { BizBadge } from "@/shared/components/business/biz-badge";
@@ -16,9 +17,11 @@ import { DataTable, TABLE_PAGE_SIZE, type ColumnDef } from "@/shared/components/
 import { FilterBar } from "@/shared/components/modern/filter-bar";
 import { Money } from "@/shared/components/modern/money";
 import { QueryState } from "@/shared/components/modern/query-state";
+import { ReasonDialog } from "@/shared/components/modern/form-dialog";
 import { recordLabel } from "@/shared/lib/record-label";
-import { approveDealConfirm, buildContractMenuProps, needsNonStandardApproval } from "../actions/sales-contract";
-import { ApproveArrangementDialog, ApproveNonStandardDealDialog, CancelContractDialog, RequestCancellationDialog, ResolvePaymentCodeDialog, ReturnContractDialog } from "./contract-dialogs";
+import { approveDealConfirm, approveTierChangeConfirm, buildContractMenuProps, confirmNonStandardConfirm, confirmTierChangeConfirm, contractMenuInputs, needsNonStandardApproval, orderActionItems } from "../actions/sales-contract";
+import { ApproveArrangementDialog, ApproveLevelChangeDialog, ApproveNonStandardDealDialog, CancelContractDialog, EditContractDialog, ProposeTermsAmendmentDialog, RequestCancellationDialog, ResolvePaymentCodeDialog, ReturnContractDialog, SendBackNonStandardDialog, TierChangeDialogForContract } from "./contract-dialogs";
+import { PaymentSubmitDialog } from "./payment-actions";
 import { useContractHref } from "./use-href";
 import { useTierDisplayName } from "./use-name";
 
@@ -49,12 +52,18 @@ export function ContractsTable({ initialStatus = "all" }: { initialStatus?: stri
   const canPrepare = useOperation("contracts.prepare");
   const canApprove = useOperation("contracts.approve");
   const canApproveCustomer = useOperation("customers.approve");
+  const canSubmitPayment = useOperation("payments.submit");
+  const canVerify = useOperation("finance.verify");
+  const access = useAccessSnapshot();
   const approveDeal = useApproveDeal();
+  const contractsAction = useContractAction();
+  const markDefaulted = useMarkSaleDefaulted();
   const { confirmRun, dialog: confirmDialog } = useConfirmRun();
   const { identity } = useDevIdentity();
   // Owner decision 2026-11-09: only Super Admin approves a Move arrangement (the repository enforces it too).
   const isSuperAdmin = identity.status === "active" && identity.roles.includes("super_admin");
-  const [target, setTarget] = useState<{ contract: ContractView; kind: "return" | "cancel" | "requestCancel" | "approveArrangement" | "resolvePaymentCode" | "approveNonStandard" } | null>(null);
+  const [target, setTarget] = useState<{ contract: ContractView; kind: "return" | "cancel" | "requestCancel" | "approveArrangement" | "resolvePaymentCode" | "approveNonStandard" | "edit" | "amend" | "payment" | "tierChange" | "approveLevelChange" | "sendBack" } | null>(null);
+  const [defaultTarget, setDefaultTarget] = useState<ContractView | null>(null);
   const closeTarget = () => setTarget(null);
   const contractHref = useContractHref();
   const rows = useMemo(() => contracts.data?.items ?? [], [contracts.data]);
@@ -86,30 +95,40 @@ export function ContractsTable({ initialStatus = "all" }: { initialStatus?: stri
           onRowOpen={(row) => { markRead(row.id); router.push(contractHref(row.id)); }}
           getRowLabel={(row) => recordLabel("Open contract", row.customerName, tierName(row.productCode))}
           rowActions={(row) => {
-            const flags = contracts.data?.rowFlags?.[row.id];
-            const menu = buildContractMenuProps(row, {
+            const { perms } = contractMenuInputs(row, {
               canPrepare,
+              canEditSales: access.can("sales", "edit"),
               canApprove,
               canApproveCustomer,
-              canSubmitPayment: false,
+              canSubmitPayment,
+              canCancel: access.can("sales", "delete"),
+              canVerify,
               isSuperAdmin,
-              hasVerifiedMoney: flags?.hasVerifiedMoney ?? row.sale?.status === "confirmed",
-              hasActiveMembership: flags?.membershipActive ?? false,
-              hasCard: flags?.hasCard ?? false,
-            }, {
-              onEdit: canPrepare && ["draft", "returned"].includes(row.status) ? () => router.push(contractHref(row.id)) : undefined,
+            }, identity, contracts.data?.rowFlags?.[row.id]);
+            const menu = buildContractMenuProps(row, perms, {
+              onEdit: () => setTarget({ contract: row, kind: "edit" }),
+              onAmendTerms: () => setTarget({ contract: row, kind: "amend" }),
+              onSubmitPayment: () => setTarget({ contract: row, kind: "payment" }),
+              onSubmitContract: () => confirmRun({ title: "Submit This Contract?", description: "It will be sent to Admin review and a Pending sale will be recorded.", confirmText: "Submit This Contract", action: () => contractsAction.mutateAsync({ id: row.id, action: "submit" }), successTitle: "Contract submitted.", errorTitle: "Action failed" }),
               onApproveDeal: () => needsNonStandardApproval(row) ? setTarget({ contract: row, kind: "approveNonStandard" }) : confirmRun(approveDealConfirm(() => approveDeal.mutateAsync({ contractId: row.id }))),
+              onConfirmNonStandard: () => confirmRun(confirmNonStandardConfirm(() => contractsAction.mutateAsync({ id: row.id, action: "confirmNonStandard" }))),
+              onSendBackNonStandard: () => setTarget({ contract: row, kind: "sendBack" }),
               onReturn: () => setTarget({ contract: row, kind: "return" }),
               onRecordPaymentCode: () => setTarget({ contract: row, kind: "resolvePaymentCode" }),
               onApproveArrangement: () => setTarget({ contract: row, kind: "approveArrangement" }),
               onCancel: () => setTarget({ contract: row, kind: "cancel" }),
               onRequestCancellation: () => setTarget({ contract: row, kind: "requestCancel" }),
+              onMarkDefaulted: () => setDefaultTarget(row),
+              onChangeCardLevel: () => setTarget({ contract: row, kind: "tierChange" }),
+              onApproveTierChange: row.classification === "N" && !isSuperAdmin ? undefined : () => row.classification === "N" ? setTarget({ contract: row, kind: "approveLevelChange" }) : confirmRun(approveTierChangeConfirm(() => contractsAction.mutateAsync({ id: row.id, action: "approveTierChange" }))),
+              onConfirmTierChange: () => confirmRun(confirmTierChangeConfirm(() => contractsAction.mutateAsync({ id: row.id, action: "confirmTierChange" }))),
             });
-            return <RowActionsMenu {...menu} itemName={recordLabel("contract", row.customerName, tierName(row.productCode))} onOpen={() => markRead(row.id)} />;
+            return <RowActionsMenu {...menu} extraItems={orderActionItems(menu.extraItems)} itemName={recordLabel("contract", row.customerName, tierName(row.productCode))} onOpen={() => markRead(row.id)} />;
           }}
         />
       </QueryState>
       {confirmDialog}
+      <ReasonDialog open={defaultTarget !== null} title="Mark Sale as Stopped Paying" description={defaultTarget?.customerName ?? ""} confirmText="Stopped Paying" tone="warning" successText="Sale marked as Stopped Paying." onClose={() => setDefaultTarget(null)} onSubmit={(reason) => defaultTarget?.sale ? markDefaulted.mutateAsync({ id: defaultTarget.sale.id, reason }) : Promise.resolve()} />
       {target?.kind === "requestCancel" ? <RequestCancellationDialog contract={target.contract} onClose={closeTarget} /> : null}
       {target?.kind === "approveNonStandard" ? <ApproveNonStandardDealDialog contract={target.contract} onClose={closeTarget} /> : null}
       {target ? (
@@ -118,6 +137,12 @@ export function ContractsTable({ initialStatus = "all" }: { initialStatus?: stri
           <CancelContractDialog contract={target.contract} open={target.kind === "cancel"} onClose={closeTarget} />
           <ApproveArrangementDialog contract={target.contract} open={target.kind === "approveArrangement"} onClose={closeTarget} />
           <ResolvePaymentCodeDialog contract={target.contract} open={target.kind === "resolvePaymentCode"} onClose={closeTarget} />
+          <SendBackNonStandardDialog contract={target.contract} open={target.kind === "sendBack"} onClose={closeTarget} />
+          <PaymentSubmitDialog contractId={target.contract.id} open={target.kind === "payment"} onClose={closeTarget} />
+          {target.kind === "edit" ? <EditContractDialog contract={target.contract} onClose={closeTarget} /> : null}
+          {target.kind === "amend" ? <ProposeTermsAmendmentDialog contract={target.contract} onClose={closeTarget} /> : null}
+          {target.kind === "tierChange" ? <TierChangeDialogForContract contract={target.contract} onClose={closeTarget} /> : null}
+          {target.kind === "approveLevelChange" ? <ApproveLevelChangeDialog contract={target.contract} onClose={closeTarget} /> : null}
         </>
       ) : null}
     </div>

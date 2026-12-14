@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { CommissionPositionRateSettings } from "./commission-settings";
@@ -36,6 +36,9 @@ it("reads only the approved position rate whose details are opened", async () =>
   await user.keyboard("{Escape}");
 
   const row = screen.getByText("Approved SM rate").closest("tr")!;
+  fireEvent.click(within(row).getByRole("button", { name: /^Actions for / }));
+  expect(await screen.findByRole("menuitem", { name: "Edit Standard" })).toBeInTheDocument();
+  await user.keyboard("{Escape}");
   expect(row).toHaveAccessibleDescription("Unread");
   await user.click(row);
   expect(screen.getByRole("dialog", { name: "VIP Position Rate" })).toHaveTextContent("Approved SM rate");
@@ -45,6 +48,6 @@ it("reads only the approved position rate whose details are opened", async () =>
   await user.click(screen.getByRole("button", { name: "Edit Standard" }));
   const dialog = await screen.findByRole("dialog", { name: "Edit Approved VIP Standard" });
   expect(dialog).toBeInTheDocument();
-  expect(screen.getByRole("textbox", { name: /Approved standard/ })).toHaveValue("4");
-  expect(screen.getByRole("textbox", { name: /Approval reference/ })).toHaveValue("");
+  expect(screen.getByRole("textbox", { name: /Approved Standard/ })).toHaveValue("4");
+  expect(screen.getByRole("textbox", { name: /Approval Reference/ })).toHaveValue("");
 });

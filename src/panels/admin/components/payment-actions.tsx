@@ -405,6 +405,7 @@ export function usePaymentActions({ readOnly = false }: { readOnly?: boolean } =
   const suggestedMatchReference = detail && canVerify ? detail.suggestedMatchReference : undefined;
 
   const itemsFor = (payment: PaymentView): PaymentItem[] => {
+    if (readOnly) return [];
     const open = payment.status === "submitted" || payment.status === "under_review";
     const items: PaymentItem[] = [];
     if (canSubmit && payment.status === "returned" && canCorrectPayment(identity, payment.submittedBy)) {
@@ -432,22 +433,16 @@ export function usePaymentActions({ readOnly = false }: { readOnly?: boolean } =
     if (canRefund && payment.status === "verified" && adjustableCentavos(payment) > 0) {
       items.push({ key: "adjust", label: "Refund", tone: "warning", icon: Undo2, onClick: () => setAdjusting(payment) });
     }
+    if (canPurge) items.push({ key: "purge", label: "Delete Permanently", tone: "danger", icon: Trash2, onClick: () => setPurging(payment) });
     return items;
   };
 
-  // Every action, Verify included, lives in the row menu. Delete is the permanent delete.
-  const rowActions = (payment: PaymentView): ReactNode => {
-    const items = itemsFor(payment);
-    if (canPurge) items.push({ key: "purge", label: "Delete", tone: "danger", icon: Trash2, onClick: () => setPurging(payment) });
-    return <RowActionsMenu itemName={`payment for ${payment.customerName}`} onOpen={() => markRead(payment.id)} extraItems={items} />;
-  };
+  const rowActions = (payment: PaymentView): ReactNode => (
+    <RowActionsMenu itemName={`payment for ${payment.customerName}`} onOpen={() => markRead(payment.id)} extraItems={itemsFor(payment)} />
+  );
 
-  // At most two buttons; the permanent delete always sits in the "More actions" menu.
-  const detailFooter = detail && !readOnly ? (
-    <DetailActions actions={[
-      ...itemsFor(detail).map((item) => ({ ...item, next: item.key === "verify" || item.key === "resend", variant: TONE_VARIANT[item.tone ?? "default"] })),
-      canPurge && { key: "purge", label: "Delete permanently", variant: "destructive" as const, icon: Trash2, menu: true, onClick: () => setPurging(detail) },
-    ]} />
+  const detailFooter = detail ? (
+    <DetailActions actions={itemsFor(detail).map((item) => ({ ...item, next: item.key === "verify" || item.key === "resend", variant: TONE_VARIANT[item.tone ?? "default"], menu: item.key === "purge" }))} />
   ) : undefined;
 
   const dialogs = (

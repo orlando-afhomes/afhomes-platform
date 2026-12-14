@@ -9,7 +9,7 @@ import { MAX_EXPORT_ROWS } from "@/modules/customers/export";
 import { approvalErrors, canReviewRegistration, isEditableRegistration } from "@/modules/customers/review";
 import { sellerIsReferrer } from "@/modules/customers/referral-number";
 import { composeCustomerName, customerRecordName, restrictCustomer, validateCustomerForSubmit } from "@/modules/customers/rules";
-import { preferOpenContract } from "@/modules/contracts/rules";
+import { isEditableContractStatus, preferOpenContract } from "@/modules/contracts/rules";
 import type { Contract } from "@/modules/contracts/types";
 import type { Customer, CustomerDraftInput } from "@/modules/customers/types";
 import { hasOperationPermission } from "@/modules/identity/permissions";
@@ -109,7 +109,7 @@ export async function visibleCustomerList(actor: Actor): Promise<Customer[] | nu
   return visibleTo(actor, await loadCustomers(), await loadScopeMembers());
 }
 
-export type CustomerContractLink = { openContractId: string | null; hasContract: boolean; currentPlanCode?: string | null };
+export type CustomerContractLink = { openContractId: string | null; openContractEditable?: boolean; hasContract: boolean; currentPlanCode?: string | null };
 
 /** The stored statuses a list status filter stands for (the same grouping as CUSTOMER_LIST.status). */
 function storedStatuses(status: string | undefined): string[] | undefined {
@@ -152,7 +152,7 @@ export async function listCustomers(actor: Actor, query: ListQuery) {
   const links = items.map((customer): [string, CustomerContractLink] => {
     const contracts = contractsByCustomer.get(customer.id) ?? [];
     const open = contracts.filter((contract) => canSeeContractRecord(actor.identity, contract)).reduce<Contract | undefined>((current, contract) => preferOpenContract(current, contract), undefined);
-    return [customer.id, { openContractId: open?.id ?? null, hasContract: contracts.length > 0, currentPlanCode: open?.productCode ?? null }];
+    return [customer.id, { openContractId: open?.id ?? null, openContractEditable: open ? isEditableContractStatus(open.status) : false, hasContract: contracts.length > 0, currentPlanCode: open?.productCode ?? null }];
   });
   return { ...result, items, contractLinks: Object.fromEntries(links) as Record<string, CustomerContractLink> };
 }

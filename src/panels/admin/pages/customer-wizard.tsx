@@ -2,7 +2,9 @@
 
 import { EMPTY } from "@/shared/lib/empty-value";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import type { ContractView } from "@/data/contracts/contract-repository";
 import { toast } from "sonner";
 import { Collapsible } from "@base-ui/react/collapsible";
 import { ArrowLeft, ArrowRight, ArrowLeftRight, Banknote, CalendarClock, CalendarDays, CircleCheck, CreditCard, FileText, FileUp, Fingerprint, Handshake, HeartHandshake, Landmark, Layers, Mail, MapPin, Megaphone, MessageSquare, Paperclip, Pencil, Plus, Receipt, Save, Share2, ShieldCheck, Smartphone, Tag, TriangleAlert, UserCheck, UserPlus, UserRound, Users, WalletCards, X, type LucideIcon } from "lucide-react";
@@ -18,7 +20,7 @@ import { PAYMENT_METHODS, type PaymentMethod } from "@/modules/finance/types";
 import { applicablePriceStatus, displayPriceFor } from "@/modules/vip/pricing";
 import { buildSchedule } from "@/modules/contracts/rules";
 import { supportedPrintTier } from "@/modules/contracts/print-data";
-import { isSellableProduct } from "@/modules/vip/tier-options";
+import { isSellableProduct, tierDisplayName } from "@/modules/vip/tier-options";
 import type { VipTierCode } from "@/modules/vip/types";
 import { manilaToday } from "@/shared/lib/dates";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, readFileAsDataUrl } from "@/shared/lib/file-data";
@@ -31,7 +33,7 @@ import { CardGridSkeleton } from "@/shared/components/modern/skeletons";
 import { maskGovIdNumber } from "@/shared/forms";
 import { receiptNumberExample } from "@/shared/forms/example-text";
 import { CheckboxField, FieldShell, RadioCardField, StandardDateField, TakePictureButton, TextField, describedBy, useFieldIds } from "@/shared/forms/modern";
-import { Button } from "@/shared/ui/button";
+import { Button, buttonVariants } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
 import { AppAlert } from "@/shared/components/modern/app-alert";
 import { notify } from "@/shared/components/modern/app-toaster";
@@ -52,10 +54,11 @@ import {
   type CustomerErrors,
   type SetDraft,
 } from "../components/customer-sections";
-import { PlanSummary } from "../components/customer-summary";
+import { PlanCardImage, PlanSummary } from "../components/customer-summary";
 import { NonStandardTermsFields, nonStandardTermsFromText, nonStandardTextErrors, type NonStandardTermsText } from "../components/terms-fields";
 import { toCustomerImage, useCustomerIdImagePreview } from "../components/customer-preview";
 import { useNewCustomerExit } from "../components/use-exit";
+import { useContractHref } from "../components/use-href";
 import { useWizardStepHistory } from "../components/use-history";
 import { ReasonDialog } from "@/shared/components/modern/form-dialog";
 import { PaymentOptionGrid, type PaymentOption } from "../components/payment-card";
@@ -184,8 +187,9 @@ function ReviewBlock({ title, icon: Icon, tone, onEdit, children }: { title: str
   );
 }
 
-export function CustomerApplicationWizard({ existing }: { existing?: Customer } = {}) {
+export function CustomerApplicationWizard({ existing, purchase }: { existing?: Customer; purchase?: ContractView } = {}) {
   const router = useRouter();
+  const contractHref = useContractHref();
   const { identity } = useDevIdentity();
   const printDraftId = useId();
   const [printDraftVersion, setPrintDraftVersion] = useState(0);
@@ -206,7 +210,8 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
   const primaryIdPreview = useCustomerIdImagePreview();
   const secondaryIdPreview = useCustomerIdImagePreview();
 
-  const [step, setStep] = useState(STEP_CARD);
+  const firstStep = purchase ? STEP_CUSTOMER : STEP_CARD;
+  const [step, setStep] = useState(firstStep);
   const [draft, setDraft] = useState<CustomerDraft>(() => toDraft(existing));
   // The extra contract options stay open while the person compares them, and close once a standard term is chosen again.
   const [contractOptionsOpen, setContractOptionsOpen] = useState(draft.contractClassification === "N");
@@ -265,7 +270,10 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
     navigate: router.push,
   });
   // The step is in the address, so browser Back and Forward move between steps; Back out of the wizard raises the same prompt.
-  const { allowExit } = useWizardStepHistory({ step, onStep: setStep, guarded: !existing && !submitted && dirty, requestExit: exit.requestExit, onLeave: () => router.replace(CUSTOMERS_HOME) });
+  const correctionSteps = [STEP_CUSTOMER, STEP_SALES, STEP_REVIEW];
+  const stepIndex = purchase ? correctionSteps.indexOf(step) : step;
+  const stepAt = (index: number) => purchase ? correctionSteps[index] ?? firstStep : index;
+  const { allowExit } = useWizardStepHistory({ step: stepIndex, onStep: (index) => setStep(stepAt(index)), guarded: !existing && !submitted && dirty, requestExit: exit.requestExit, onLeave: () => router.replace(CUSTOMERS_HOME) });
 
   // Each new step starts at the top of the form, below the sticky header.
   useEffect(() => {
@@ -304,6 +312,8 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
         : {}),
     };
   };
+  const purchaseProduct = purchase && products.data?.find((item) => item.code === purchase.productCode);
+  const purchaseCard = purchase && (purchaseProduct?.name || tierDisplayName(purchase.productCode, products.data) || purchase.productCode);
   const sellableProducts = (products.data ?? []).filter((item) => isSellableProduct(item));
   const product = sellableProducts.find((item) => item.code === draft.vipPlan);
   const scheme = (schemes.data ?? []).find((item) => item.id === draft.paymentSchemeId);
@@ -311,9 +321,9 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
   const reservationCentavos = scheme?.reservationCentavos ?? null;
   // Doc 05 §10.2: staff who prepare the contract enter the Non-Standard price, monthly payments and reason here.
   const standardSchedule = product && scheme ? buildSchedule(product, scheme) : null;
-  const asksNonStandard = canPrepare && !resubmitting && draft.contractClassification === "N" && standardSchedule != null && standardSchedule.errors.length === 0;
+  const asksNonStandard = !purchase && canPrepare && !resubmitting && draft.contractClassification === "N" && standardSchedule != null && standardSchedule.errors.length === 0;
   const sellers = (members.data ?? []).map((member) => ({ value: member.id, label: member.displayName }));
-  const steps = canManage ? STEPS : STEPS.slice(0, STEP_SALES + 1);
+  const steps = purchase ? ["Customer Details", "Sales and Consent", ...(canManage ? ["Review"] : [])] : canManage ? STEPS : STEPS.slice(0, STEP_SALES + 1);
   const lastStep = canManage ? STEP_REVIEW : STEP_SALES;
 
 
@@ -330,17 +340,25 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
   };
   // A resumed draft may hold a card that was retired or sent back to draft since it was saved.
   const stalePlanErrors = (): CustomerErrors => (draft.vipPlan && products.data && !product ? { vipPlan: "This card is no longer available. Choose another card." } : {});
-  const allErrors = (saveAsDraft = false): CustomerErrors => ({
-    ...validateCustomerForSubmit(toInput(draft), numbering.data?.taken && draft.customerNumber?.trim() ? [{ id: "another-customer", customerNumber: draft.customerNumber.trim() } as Customer] : [], existing?.id, supplementaryAllowed),
-    ...stalePlanErrors(),
-    ...(saveAsDraft ? {} : attributionErrors),
-    ...(() => {
-      if (saveAsDraft || !canManage || !draft.ownerMemberId || draft.ownerMemberId !== (draft.referrerMemberId || draft.recommenderMemberId)) return {};
-      const problem = referralDateError(draft.referralDate, manilaToday(), draft.referralReference);
-      return problem ? { referralDate: problem } : {};
-    })(),
-    ...(saveAsDraft ? {} : nonStandardErrors()),
-  });
+  const allErrors = (saveAsDraft = false): CustomerErrors => {
+    const fieldErrors = validateCustomerForSubmit(toInput(draft), numbering.data?.taken && draft.customerNumber?.trim() ? [{ id: "another-customer", customerNumber: draft.customerNumber.trim() } as Customer] : [], existing?.id, supplementaryAllowed);
+    if (purchase) {
+      delete fieldErrors.vipPlan;
+      delete fieldErrors.paymentSchemeId;
+      delete fieldErrors.contractClassification;
+    }
+    return {
+      ...fieldErrors,
+      ...(purchase ? {} : stalePlanErrors()),
+      ...(saveAsDraft ? {} : attributionErrors),
+      ...(() => {
+        if (saveAsDraft || !canManage || !draft.ownerMemberId || draft.ownerMemberId !== (draft.referrerMemberId || draft.recommenderMemberId)) return {};
+        const problem = referralDateError(draft.referralDate, manilaToday(), draft.referralReference);
+        return problem ? { referralDate: problem } : {};
+      })(),
+      ...(saveAsDraft ? {} : nonStandardErrors()),
+    };
+  };
 
   const reportAttributionErrors = (fieldErrors: CustomerErrors) => {
     const message = fieldErrors.recommenderMemberId ?? fieldErrors.referrerMemberId;
@@ -404,7 +422,8 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
       return;
     }
     const all = allErrors();
-    for (let from = step; from < target; from += 1) {
+    for (let index = stepIndex; stepAt(index) < target; index += 1) {
+      const from = stepAt(index);
       const found = pick(all, STEP_KEYS[from] ?? []);
       const blocked = Object.keys(found).length > 0 || (from === STEP_RESERVATION && Object.keys(all).length > 0);
       if (blocked) {
@@ -432,7 +451,7 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
     setStep(target);
   };
 
-  const next = () => goTo(step + 1);
+  const next = () => goTo(stepAt(stepIndex + 1));
 
   // Opening a saved draft (or a registration sent back) lands on the first step that still has missing or invalid data,
   // with that step's fields highlighted, instead of always starting at the card choice.
@@ -672,23 +691,40 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
   if (!canDraft) return <InfoNote title="View Only">This account cannot create or edit customers.</InfoNote>;
   return (
     <div ref={rootRef} className={cn("customer-application tw:scroll-mt-20 tw:gap-6", step > STEP_CARD ? "tw:grid tw:grid-cols-1 tw:lg:grid-cols-[20rem_minmax(0,1fr)] tw:lg:items-start" : "tw:flex tw:flex-col")}>
-      {step > STEP_CARD && product ? <PlanSummary product={product} scheme={scheme} onChange={() => setStep(STEP_CARD)} /> : null}
+      {purchase ? (
+        <Card className="tw:gap-4 tw:border-primary/20 tw:bg-primary/5 tw:p-4">
+          <div className="tw:flex tw:items-center tw:gap-3">
+            <PlanCardImage code={purchase.productCode} colorKey={purchaseProduct?.tierColorKey} className="tw:w-24 tw:shrink-0" />
+            <div className="tw:min-w-0">
+              <h2 className="tw:text-sm tw:font-medium tw:text-muted-foreground">Existing Contract</h2>
+              <p className="tw:text-lg tw:font-semibold tw:text-primary">{purchaseCard}</p>
+            </div>
+          </div>
+          <dl className="tw:grid tw:grid-cols-2 tw:gap-3 tw:border-t tw:border-border tw:pt-3 tw:text-sm">
+            <div><dt className="tw:text-muted-foreground">Payment Plan</dt><dd className="tw:font-semibold">{purchase.schemeLabel ?? EMPTY}</dd></div>
+            <div><dt className="tw:text-muted-foreground">Contract Type</dt><dd className="tw:font-semibold">{purchase.classification === "N" ? "Non-Standard (N)" : "Standard (S)"}</dd></div>
+          </dl>
+          <Link href={contractHref(purchase.id)} className={buttonVariants({ variant: "outline", className: "tw:min-h-11 tw:justify-between" })}>
+            Open Contract <ArrowRight aria-hidden="true" />
+          </Link>
+        </Card>
+      ) : step > STEP_CARD && product ? <PlanSummary product={product} scheme={scheme} onChange={() => setStep(STEP_CARD)} /> : null}
       <div className="customer-application__main tw:flex tw:min-w-0 tw:flex-col tw:gap-5">
       {step > STEP_CARD ? (
         <>
           <div className="tw:flex tw:flex-col tw:gap-1.5 tw:lg:hidden">
             <p className="tw:text-sm tw:font-medium">
-              {steps[step]}
+              {steps[stepIndex]}
             </p>
-            <div role="progressbar" aria-label="Application progress" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={step + 1} className="tw:h-1.5 tw:rounded-full tw:bg-border">
-              <div className="tw:h-full tw:rounded-full tw:bg-primary tw:transition-[width] tw:motion-reduce:transition-none" style={{ width: `${((step + 1) / steps.length) * 100}%` }} />
+            <div role="progressbar" aria-label={purchase ? "Correction progress" : "Application progress"} aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={stepIndex + 1} className="tw:h-1.5 tw:rounded-full tw:bg-border">
+              <div className="tw:h-full tw:rounded-full tw:bg-primary tw:transition-[width] tw:motion-reduce:transition-none" style={{ width: `${((stepIndex + 1) / steps.length) * 100}%` }} />
             </div>
           </div>
-          <StepIndicator steps={steps} current={step} onStepClick={goTo} className="tw:hidden tw:lg:flex" />
+          <StepIndicator steps={steps} current={stepIndex} onStepClick={(index) => goTo(stepAt(index))} className="tw:hidden tw:lg:flex" />
         </>
       ) : null}
 
-      {step === STEP_CARD ? (
+      {!purchase && step === STEP_CARD ? (
         <section aria-label="Choose a VIP card" className="vip-card-step tw:flex tw:flex-col tw:gap-4">
           <div>
             <div className="vip-card-step__heading tw:flex tw:items-center tw:gap-3">
@@ -704,7 +740,7 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
           ) : (
             <VipCardChoiceGrid products={sellableProducts} schemes={schemes.data ?? []} value={(draft.vipPlan || "") as VipTierCode | ""} onChange={choosePlan} invalid={Boolean(errors.vipPlan ?? stalePlanErrors().vipPlan)} />
           )}
-          {errors.vipPlan ?? stalePlanErrors().vipPlan ? (
+          {!purchase && (errors.vipPlan ?? stalePlanErrors().vipPlan) ? (
             <p role="alert" className="tw:text-sm tw:text-destructive">
               {errors.vipPlan ?? stalePlanErrors().vipPlan}
             </p>
@@ -712,7 +748,7 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
         </section>
       ) : null}
 
-      {step === STEP_PLAN ? (
+      {!purchase && step === STEP_PLAN ? (
         <div className="tw:flex tw:flex-col tw:gap-4">
           <SectionBlock title="Payment Plan" icon={<Banknote className="tw:size-4" />}>
             <FieldShell ids={schemeIds} label="Payment plan" required error={errors.paymentSchemeId} labelFor={false}>
@@ -794,7 +830,7 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
               <ul className="tw:list-disc tw:pl-5">{reviewErrorList.map((message) => <li key={message}>{message}</li>)}</ul>
             </InfoNote>
           ) : null}
-          <ReviewBlock title="VIP Card and Payment Plan" icon={CreditCard} tone="brand" onEdit={() => setStep(STEP_CARD)}>
+          {!purchase ? <ReviewBlock title="VIP Card and Payment Plan" icon={CreditCard} tone="brand" onEdit={() => setStep(STEP_CARD)}>
             <Row label="VIP card" value={product?.name ?? ""} icon={CreditCard} />
             <Row label="Price" value={product ? formatPeso(displayPriceFor(product, scheme)) : ""} icon={Banknote} big />
             <Row label="Payment plan" value={scheme?.label} icon={WalletCards} />
@@ -802,8 +838,8 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
             {asksNonStandard ? <Row label="Non-Standard price" value={nonStandardText.price ? `₱${nonStandardText.price}` : ""} icon={Tag} /> : null}
             {asksNonStandard ? <Row label="Monthly payments" value={nonStandardText.months} icon={CalendarDays} /> : null}
             {asksNonStandard ? <Row label="Reason" value={nonStandardText.reason} icon={MessageSquare} /> : null}
-          </ReviewBlock>
-          {priceConflict ? <PriceConflictNote /> : null}
+          </ReviewBlock> : null}
+          {!purchase && priceConflict ? <PriceConflictNote /> : null}
           <ReviewBlock title="Customer" icon={UserRound} tone="info" onEdit={() => setStep(STEP_CUSTOMER)}>
             <Row label="Name" icon={UserRound} value={[draft.firstName, draft.noMiddleName ? "" : draft.middleName, draft.lastName, draft.suffix].filter(Boolean).join(" ")} />
             <Row label="Gender" value={draft.gender} icon={UserRound} />
@@ -826,7 +862,7 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
             <Row label="Data privacy consent" status={draft.consentDataPrivacy ? "good" : "bad"} value={draft.consentDataPrivacy ? "Certified" : "Not certified"} icon={ShieldCheck} />
             <Row label="Government ID received" status={draft.idReceivedCertified ? "good" : "bad"} value={draft.idReceivedCertified ? "Certified" : "Not certified"} icon={ShieldCheck} />
           </ReviewBlock>
-          <ReviewBlock title="Reservation and Acceptance" icon={Receipt} tone="warning" onEdit={() => setStep(STEP_RESERVATION)}>
+          {!purchase ? <ReviewBlock title="Reservation and Acceptance" icon={Receipt} tone="warning" onEdit={() => setStep(STEP_RESERVATION)}>
             <Row label="Payment plan" value={scheme?.label} icon={WalletCards} />
             <Row label="Reservation fee" value={reservationCentavos ? formatPeso(reservationCentavos) : "None for this payment plan"} icon={Banknote} big={Boolean(reservationCentavos)} />
             <Row label="Payment method" value={reservationCentavos && canPay ? method : "—"} icon={Landmark} />
@@ -836,7 +872,7 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
             <div className="tw:sm:col-span-2">
               <CheckboxField variant="card" label="The customer reviewed and accepted the payment schedule." checked={accepted} onChange={(value) => { setAccepted(value); setReservationErrors((current) => ({ ...current, accepted: undefined })); }} error={reservationErrors.accepted} />
             </div>
-          </ReviewBlock>
+          </ReviewBlock> : null}
           <SectionBlock title="Application Form" icon={<Receipt className="tw:size-4" />}>
             {product && !supportedPrintTier(product.code) ? <InfoNote title="Application template unavailable">The sample application covers Bronze, Silver, and Gold.</InfoNote> : null}
             <VipPrintControl
@@ -848,7 +884,7 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
         </div>
       ) : null}
 
-      {step === STEP_RESERVATION ? (
+      {!purchase && step === STEP_RESERVATION ? (
         <div className="tw:flex tw:flex-col tw:gap-4">
           {resubmitting ? (
             <InfoNote title="Resubmitting the Customer">The reservation and contract from the first submission stay as they are. Open the customer page to review them.</InfoNote>
@@ -931,8 +967,8 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
 
       <Card className="customer-application__actions tw:sticky tw:bottom-2 tw:z-10 tw:flex-col-reverse tw:gap-2 tw:p-3 tw:shadow-md tw:sm:flex-row tw:sm:items-center tw:sm:justify-between tw:lg:static tw:lg:shadow-none">
         <div className="tw:flex tw:gap-2">
-          <Button type="button" variant={step === STEP_CARD ? "ghost" : "outline"} disabled={busy} className={`${PLAIN_ACTION} tw:min-h-11 tw:flex-1 tw:sm:min-h-8 tw:sm:flex-none`} onClick={() => (step === STEP_CARD ? exit.requestExit(() => { allowExit(); router.replace(CUSTOMERS_HOME); }) : setStep(step - 1))}>
-            {step === STEP_CARD ? "Cancel" : (<><ArrowLeft aria-hidden="true" className="tw:size-4" /> Back</>)}
+          <Button type="button" variant={step === firstStep ? "ghost" : "outline"} disabled={busy} className={`${PLAIN_ACTION} tw:min-h-11 tw:flex-1 tw:sm:min-h-8 tw:sm:flex-none`} onClick={() => (step === firstStep ? exit.requestExit(() => { allowExit(); router.replace(purchase && existing ? `/admin/customers/${existing.id}` : CUSTOMERS_HOME); }) : setStep(stepAt(stepIndex - 1)))}>
+            {step === firstStep ? "Cancel" : (<><ArrowLeft aria-hidden="true" className="tw:size-4" /> Back</>)}
           </Button>
           {!isSubmitted ? (
             <Button type="button" variant="violet" loading={saving && action === "draft"} disabled={busy} className="tw:min-h-11 tw:flex-1 tw:sm:min-h-8 tw:sm:flex-none" onClick={() => void saveDraft()}>
@@ -941,7 +977,7 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
           ) : null}
         </div>
         {step < lastStep ? (
-          <Button type="button" disabled={busy || (step === STEP_CARD && !product) || (step === STEP_REVIEW && reviewErrorList.length > 0)} className="tw:min-h-11 tw:sm:min-h-8" onClick={next}>
+          <Button type="button" disabled={busy || (step === STEP_CARD && !purchase && !product) || (step === STEP_REVIEW && reviewErrorList.length > 0)} className="tw:min-h-11 tw:sm:min-h-8" onClick={next}>
             Continue <ArrowRight aria-hidden="true" className="tw:size-4" />
           </Button>
         ) : !canManage ? (
@@ -984,7 +1020,13 @@ export function CustomerApplicationWizard({ existing }: { existing?: Customer } 
           onClose={() => setCorrecting(false)}
           onSubmit={async (reason) => {
             try {
-              await correct.mutateAsync({ id: existing.id, input: toInput(draft), reason });
+              const input = toInput(draft);
+              if (purchase) {
+                delete input.vipPlan;
+                delete input.paymentSchemeId;
+                delete input.contractClassification;
+              }
+              await correct.mutateAsync({ id: existing.id, input, reason });
               router.push(`/admin/customers/${existing.id}`);
             } catch (failure) {
               if (failure instanceof CustomerValidationError) setCorrecting(false);

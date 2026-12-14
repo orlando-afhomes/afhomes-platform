@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { ArrowDownAZ, ArrowUpAZ, Ban, Clock, KeyRound, LayoutGrid, Power, ShieldCheck, SlidersHorizontal, Trash2, UsersRound, type LucideIcon } from "lucide-react";
+import { ArrowDownAZ, ArrowUpAZ, Ban, Clock, KeyRound, LayoutGrid, Pencil, Power, ShieldCheck, SlidersHorizontal, Trash2, UsersRound, type LucideIcon } from "lucide-react";
 import type { Account, AccountStatus } from "@/modules/accounts/types";
 import {
   useAccountPolicies,
@@ -34,7 +34,6 @@ import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { EMPTY } from "@/shared/lib/empty-value";
 import type { AccountDialogMode } from "./account-dialogs";
-import type { ProfileAccountActions } from "./staff-dialogs";
 import {
   accessRowAccountStatus,
   buildAccessRows,
@@ -95,10 +94,11 @@ export function StaffPage({
   const { identity } = useDevIdentity();
   const access = useAccessSnapshot();
   const canManageAccounts = access.can("accounts", "view");
-  const canEditStaff = access.can("staff", "edit");
-  const canDeleteStaff = access.can("staff", "delete");
+  const canEditStaff = access.can("staff", "edit") && access.operations.has("organization.staff.manage");
+  const canPurge = access.operations.has("data.purge");
+  const canDeleteStaff = canPurge && access.can("staff", "delete");
   const canEditAccount = access.can("accounts", "edit");
-  const canDeleteAccount = access.can("accounts", "delete");
+  const canDeleteAccount = canPurge && access.can("accounts", "delete");
   const departmentsQuery = useDepartments();
   // Role names for display and filtering; Staff holders see them without Roles management.
   const rolesQuery = useRoleOptions();
@@ -177,11 +177,11 @@ export function StaffPage({
     return [{ value: "all", label: "All roles" }, ...pool.map((role) => ({ value: role.id, label: role.name }))];
   }, [roles, deptFilter]);
 
-  const openAccount = (mode: AccountDialogMode, id: string | null) => {
+  const openAccount = useCallback((mode: AccountDialogMode, id: string | null) => {
     setProfileStaffId(null);
     setAccountId(id);
     setAccountMode(mode);
-  };
+  }, []);
   const closeAccount = () => {
     setAccountMode(null);
     setAccountId(null);
@@ -189,103 +189,93 @@ export function StaffPage({
 
   const { mutateAsync: setAccountStatus } = updateAccountStatus;
   const { mutateAsync: setLinkedStatus } = updateLinkedStatus;
+  const { mutateAsync: sendPasswordReset } = requestPasswordReset;
+
+  const accountPolicyFor = useCallback((id: string) => accountPolicies?.accounts[id] ?? null, [accountPolicies]);
+
+  const resetPassword = useCallback((account: Account) =>
+    confirmRun({
+      title: `Send a password reset email to ${account.displayName}?`,
+      description: "Firebase sends a reset link to the account's email. The current password keeps working until the link is used.",
+      confirmText: "Send Reset Email",
+      action: async () => {
+        const { message } = await sendPasswordReset(account.id);
+        setResetNotice({ name: account.displayName, message });
+      },
+      successTitle: "Password reset requested.",
+      errorTitle: "Password reset failed.",
+    }), [confirmRun, sendPasswordReset]);
+
+  const activate = useCallback((account: Account) =>
+    confirmRun({
+      title: `Activate ${account.displayName}?`,
+      description: "The account gains access to its authorized modules immediately.",
+      confirmText: "Activate",
+      tone: "success",
+      action: async () => {
+        await setAccountStatus({ id: account.id, status: "active" });
+      },
+      successTitle: "Account activated.",
+      errorTitle: "Activation failed.",
+    }), [confirmRun, setAccountStatus]);
+
+  const accountItems = useCallback((account: Account | null) => {
+    const policy = account && accountPolicyFor(account.id);
+    const items: { activate?: RowActionItem; roles?: RowActionItem; status?: RowActionItem; password?: RowActionItem } = {};
+    if (!account || !policy) return items;
+    if (canEditAccount && account.status === "pending" && policy.allowedStatuses.includes("active")) items.activate = { key: "activate", label: "Activate", tone: "success", variant: "success", icon: Power, onClick: () => activate(account) };
+    if (canEditAccount && policy.canManageRoles) items.roles = { key: "roles", label: "System Roles", icon: ShieldCheck, variant: "indigo", onClick: () => openAccount("role", account.id) };
+    if (canEditAccount && policy.allowedStatuses.length > 0) items.status = { key: "status", label: "Change Status", icon: SlidersHorizontal, variant: "warning", onClick: () => openAccount("status", account.id) };
+    if (policy.canResetPassword) items.password = { key: "password", label: "Reset Password", icon: KeyRound, onClick: () => resetPassword(account) };
+    return items;
+  }, [accountPolicyFor, canEditAccount, activate, openAccount, resetPassword]);
+
+  const staffActions = useCallback(({ staff: member, account, linkedAccount }: Extract<AccessRow, { kind: "employee" }>): RowActionItem[] => {
+    const { roles, status, activate, password } = accountItems(account);
+    const items = [roles, status].filter((item) => item !== undefined);
+    if (canEditStaff) items.push({ key: "edit", label: "Edit", icon: Pencil, tone: "warning", variant: "warning", onClick: () => {
+      setProfileStaffId(null);
+      setEditStaffId(member.id);
+      setEditDialog(true);
+    } });
+    if (activate) items.push(activate);
+    if (password) items.push(password);
+    // Without the full Accounts status dialog, reuse the Staff status shortcut.
+    if (!status && canEditStaff && linkedAccount) {
+      for (const next of linkedAccountActions(linkedAccount.allowedStatuses)) {
+        items.push({
+          key: next,
+          label: LINKED_ACCOUNT_ACTION_LABELS[next].replace(" account", " Account"),
+          tone: next === "active" ? "success" : "danger",
+          variant: next === "active" ? "success" : "destructive",
+          icon: next === "active" ? Power : Ban,
+          onClick: () => confirmLinkedAccountStatus(confirmRun, member.displayName, next, () => setLinkedStatus({ staffId: member.id, status: next })),
+        });
+      }
+    }
+    if (canDeleteStaff && staffPolicies?.[member.id]?.canDelete) items.push({ key: "purge", label: "Delete Permanently", tone: "danger", variant: "destructive", icon: Trash2, onClick: () => setPurging({ type: "staff", id: member.id }) });
+    return items;
+  }, [accountItems, canEditStaff, canDeleteStaff, staffPolicies, confirmRun, setLinkedStatus]);
+
+  const accountActions = useCallback((account: Account): RowActionItem[] => {
+    const policy = accountPolicyFor(account.id);
+    if (!policy || policy.linkedToStaff) return [];
+    const items: RowActionItem[] = [];
+    if (canEditAccount && policy.canEdit) items.push({ key: "edit", label: "Edit Account", icon: Pencil, tone: "warning", variant: "warning", onClick: () => openAccount("edit", account.id) });
+    const { activate, roles, status, password } = accountItems(account);
+    items.push(...[activate, roles, status, password].filter((item) => item !== undefined));
+    if (canDeleteAccount && policy.canDelete) items.push({ key: "purge", label: "Delete Permanently", tone: "danger", variant: "destructive", icon: Trash2, onClick: () => setPurging({ type: "account", id: account.id }) });
+    return items;
+  }, [accountPolicyFor, accountItems, canEditAccount, canDeleteAccount, openAccount]);
 
   // Memoized: TanStack renders cell functions as components, so a new columns
   // array on every render would remount every cell (and its open dialogs/menus).
   const columns = useMemo<ColumnDef<AccessRow, unknown>[]>(() => {
-    const accountPolicyFor = (id: string) => accountPolicies?.accounts[id] ?? null;
     const roleById = (id: string | null) => (id ? (roles.find((role) => role.id === id) ?? null) : null);
     const departmentName = (id: string | null) => departments.find((dept) => dept.id === id)?.name ?? EMPTY;
 
-    /** Role and status actions on a full account record, per the actor's account policy. */
-    const accountItems = (account: Account | null): RowActionItem[] => {
-      const policy = account ? accountPolicyFor(account.id) : null;
-      if (!account || !policy) return [];
-      const items: RowActionItem[] = [];
-      if (policy.canManageRoles) items.push({ key: "roles", label: "System Roles", icon: ShieldCheck, onClick: () => openAccount("role", account.id) });
-      if (policy.allowedStatuses.length > 0) items.push({ key: "status", label: "Change Status", icon: SlidersHorizontal, onClick: () => openAccount("status", account.id) });
-      if (policy.canResetPassword) items.push({ key: "password", label: "Reset Password", icon: KeyRound, onClick: () => resetPassword(account) });
-      return items;
-    };
-
-    const resetPassword = (account: Account) =>
-      confirmRun({
-        title: `Send a password reset email to ${account.displayName}?`,
-        description: "Firebase sends a reset link to the account's email. The current password keeps working until the link is used.",
-        confirmText: "Send Reset Email",
-        action: async () => {
-          const { message } = await requestPasswordReset.mutateAsync(account.id);
-          setResetNotice({ name: account.displayName, message });
-        },
-        successTitle: "Password reset requested.",
-        errorTitle: "Password reset failed.",
-      });
-
-    const activate = (account: Account) =>
-      confirmRun({
-        title: `Activate ${account.displayName}?`,
-        description: "The account gains access to its authorized modules immediately.",
-        confirmText: "Activate",
-        tone: "success",
-        action: async () => {
-          await setAccountStatus({ id: account.id, status: "active" });
-        },
-        successTitle: "Account activated.",
-        errorTitle: "Activation failed.",
-      });
-
     const renderActions = (row: AccessRow) => {
-      const account = row.account;
-      const policy = account ? accountPolicyFor(account.id) : null;
-      const activateItems: RowActionItem[] =
-        account && account.status === "pending" && (policy?.allowedStatuses.includes("active") ?? false)
-          ? [{ key: "activate", label: "Activate", tone: "success", icon: Power, onClick: () => activate(account) }]
-          : [];
-      let menu = null;
-      if (row.kind === "employee") {
-        const { staff: member, linkedAccount } = row;
-        const staffPolicy = staffPolicies?.[member.id];
-        const items = [...activateItems, ...accountItems(account)];
-        // Without a full status dialog, Staff holders keep the suspend/deactivate shortcut.
-        if (!items.some((item) => item.key === "status") && linkedAccount) {
-          for (const status of linkedAccountActions(linkedAccount.allowedStatuses)) {
-            items.push({
-              key: status,
-              label: LINKED_ACCOUNT_ACTION_LABELS[status],
-              tone: status === "active" ? "success" : "danger",
-              icon: status === "active" ? Power : Ban,
-              onClick: () => confirmLinkedAccountStatus(confirmRun, member.displayName, status, () => setLinkedStatus({ staffId: member.id, status })),
-            });
-          }
-        }
-        menu = (
-          <RowActionsMenu
-            itemName={member.displayName}
-            onOpen={() => markStaffRead(member.id)}
-            onEdit={canEditStaff ? () => {
-              setEditStaffId(member.id);
-              setEditDialog(true);
-            } : undefined}
-            extraItems={[
-              ...items,
-              ...(canDeleteStaff && staffPolicy?.canDelete ? [{ key: "purge", label: "Delete", tone: "danger" as const, icon: Trash2, onClick: () => setPurging({ type: "staff", id: member.id }) }] : []),
-            ]}
-          />
-        );
-      } else if (policy) {
-        menu = (
-          <RowActionsMenu
-            itemName={row.account.displayName}
-            onOpen={() => markAccountRead(row.account.id)}
-            onEdit={canEditAccount && policy.canEdit ? () => openAccount("edit", row.account.id) : undefined}
-            extraItems={[
-              ...activateItems,
-              ...accountItems(row.account),
-              ...(canDeleteAccount && policy.canDelete ? [{ key: "purge", label: "Delete", tone: "danger" as const, icon: Trash2, onClick: () => setPurging({ type: "account", id: row.account.id }) }] : []),
-            ]}
-          />
-        );
-      }
+      const policy = row.account ? accountPolicyFor(row.account.id) : null;
       return (
         <div className="tw:flex tw:items-center tw:justify-end tw:gap-1">
           {policy?.restriction && !policy.canEdit ? (
@@ -293,7 +283,11 @@ export function StaffPage({
               Protected
             </Badge>
           ) : null}
-          {menu}
+          <RowActionsMenu
+            itemName={row.kind === "employee" ? row.staff.displayName : row.account.displayName}
+            onOpen={() => row.kind === "employee" ? markStaffRead(row.staff.id) : markAccountRead(row.account.id)}
+            extraItems={row.kind === "employee" ? staffActions(row) : accountActions(row.account)}
+          />
         </div>
       );
     };
@@ -363,8 +357,7 @@ export function StaffPage({
       },
     );
     return cols;
-    // openAccount and the state setters are stable enough: they only call setState.
-  }, [accountPolicies, roles, departments, staffPolicies, identity.staffId, confirmRun, setAccountStatus, requestPasswordReset, setLinkedStatus, canEditStaff, canDeleteStaff, canEditAccount, canDeleteAccount, markStaffRead, markAccountRead]);
+  }, [accountPolicyFor, roles, departments, identity.staffId, staffActions, accountActions, markStaffRead, markAccountRead]);
 
   const filtered = useMemo(
     () =>
@@ -378,9 +371,9 @@ export function StaffPage({
 
   // Dialogs read current records, so they reflect each successful mutation.
   const editStaff = editStaffId ? (staff.find((member) => member.id === editStaffId) ?? null) : null;
-  const profileStaff = profileStaffId ? (staff.find((member) => member.id === profileStaffId) ?? null) : null;
+  const profileRow = profileStaffId ? rows.find((row) => row.kind === "employee" && row.staff.id === profileStaffId) : null;
+  const profile = profileRow?.kind === "employee" ? profileRow : null;
   const selectedAccount = accountId ? (accounts.find((account) => account.id === accountId) ?? null) : null;
-  const accountPolicyFor = (id: string) => accountPolicies?.accounts[id] ?? null;
 
   const loading =
     staffQuery.isLoading ||
@@ -413,16 +406,6 @@ export function StaffPage({
       void accountPoliciesQuery.refetch();
     }
   };
-
-  let profileAccountActions: ProfileAccountActions | undefined;
-  const profileAccount = profileStaff?.accountId ? (accounts.find((account) => account.id === profileStaff.accountId) ?? null) : null;
-  if (profileAccount) {
-    const policy = accountPolicyFor(profileAccount.id);
-    profileAccountActions = {
-      onManageRoles: policy?.canManageRoles ? () => openAccount("role", profileAccount.id) : undefined,
-      onChangeStatus: policy && policy.allowedStatuses.length > 0 ? () => openAccount("status", profileAccount.id) : undefined,
-    };
-  }
 
   const sortLabel = sort === "newest" ? "Sort A-Z" : sort === "asc" ? "Sort Z-A" : "Newest first";
 
@@ -496,15 +479,10 @@ export function StaffPage({
       <StaffDialogs
         open={editDialog || adding}
         editStaff={editStaff}
-        profileStaff={profileStaff}
-        profileAccountActions={profileAccountActions}
-        profileAccount={profileAccount}
-        profileAccountPolicy={profileAccount ? accountPolicyFor(profileAccount.id) : null}
-        onOpenEdit={(member) => {
-          setProfileStaffId(null);
-          setEditStaffId(member.id);
-          setEditDialog(true);
-        }}
+        profileStaff={profile?.staff ?? null}
+        profileActions={profile ? staffActions(profile) : []}
+        profileAccount={profile?.account}
+        profileAccountPolicy={profile?.account ? accountPolicyFor(profile.account.id) : null}
         onCloseForm={() => {
           setEditDialog(false);
           onAddingChange?.(false);
@@ -518,6 +496,8 @@ export function StaffPage({
           open
           onClose={() => setPurging(null)}
           onDone={() => {
+            if (purging.type === "staff" && profileStaffId === purging.id) setProfileStaffId(null);
+            if (purging.type === "account" && accountId === purging.id) closeAccount();
             setPurging(null);
             void staffQuery.refetch();
           }}
@@ -527,6 +507,7 @@ export function StaffPage({
         <AccountDialogs
           mode={accountMode}
           selected={selectedAccount}
+          viewActions={accountMode === "view" && selectedAccount ? accountActions(selectedAccount) : []}
           policy={selectedAccount ? accountPolicyFor(selectedAccount.id) : null}
           close={closeAccount}
           onUpdate={(id, data) => updateAccount.mutateAsync({ id, ...data })}

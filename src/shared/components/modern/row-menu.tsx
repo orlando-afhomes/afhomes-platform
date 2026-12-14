@@ -185,7 +185,7 @@ export function RowActionsMenu({
           ) : deleteDisabledReason ? (
             // The reason is not printed in the menu; choosing Delete explains it in a pop-up.
             <DropdownMenuItem variant="destructive" onClick={() => setNoticeOpen(true)} className={itemClass}>
-              <Trash2 aria-hidden="true" /> Delete <span className="tw:sr-only">(unavailable)</span>
+              <Trash2 aria-hidden="true" /> {deleteLabel} <span className="tw:sr-only">(unavailable)</span>
             </DropdownMenuItem>
           ) : null}
         </DropdownMenuContent>

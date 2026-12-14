@@ -5,7 +5,8 @@ import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
 import { useDeferredValue, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FileText, Wallet } from "lucide-react";
-import { RowActionsMenu } from "@/shared/components/modern/row-menu";
+import { RowActionsMenu, type RowActionItem } from "@/shared/components/modern/row-menu";
+import { DetailActions } from "@/shared/components/modern/detail-actions";
 import { useCollectionsPage } from "@/data/business-queries";
 import { useTierDisplayName } from "../components/use-name";
 import type { CollectionRow } from "@/data/contracts/summary-repository";
@@ -16,12 +17,10 @@ import { BizBadge } from "@/shared/components/business/biz-badge";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
 import { Money } from "@/shared/components/modern/money";
 import { QueryState } from "@/shared/components/modern/query-state";
-import { EMPTY } from "@/shared/lib/empty-value";
 import { formatDate } from "@/shared/lib/format-date";
 import { useContractHref } from "../components/use-href";
 import { humanize } from "@/shared/lib/humanize";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
-import { Button } from "@/shared/ui/button";
 
 const COLLECTION_FILTERS = [
   { value: "all", label: "All" },
@@ -54,16 +53,17 @@ export function FinanceCollectionsPanel() {
     () => [
       { id: "customer", header: "Customer", cell: ({ row }) => <span className="tw:font-semibold">{row.original.contract.customerName}</span> },
       { id: "plan", header: "Plan", meta: { className: "tw:hidden tw:md:table-cell" }, cell: ({ row }) => tierName(row.original.contract.productCode) },
-      { id: "vip", header: "VIP Number", meta: { className: "tw:hidden tw:lg:table-cell" }, cell: ({ row }) => <span className="tw:font-mono">{row.original.contract.vipNumber ?? EMPTY}</span> },
       { id: "balance", header: "Balance", cell: ({ row }) => <Money value={row.original.balance} /> },
       { id: "overdue", header: "Overdue", meta: { className: "tw:hidden tw:sm:table-cell" }, cell: ({ row }) => (row.original.overdue > 0 ? <Money value={row.original.overdue} /> : "—") },
       { id: "state", header: "Status", cell: ({ row }) => <CollectionBadge state={row.original.state} /> },
-      { id: "next", header: "Next Due", meta: { className: "tw:hidden tw:md:table-cell" }, cell: ({ row }) => formatDate(row.original.nextDue) },
     ],
     [tierName],
   );
   const detail = detailId ? collections.find((row) => row.contract.id === detailId) ?? null : null;
-  const openContract = (row: CollectionRow) => router.push(contractHref(row.contract.id));
+  const itemsFor = (row: CollectionRow): RowActionItem[] => [{
+    key: "contract", label: "Open Contract", variant: "indigo", icon: FileText,
+    onClick: () => router.push(contractHref(row.contract.id)),
+  }];
 
   return (
     <>
@@ -72,7 +72,7 @@ export function FinanceCollectionsPanel() {
       </AdminStatGrid>
       <FilterBar search={search} onSearch={(value) => { setSearch(value); setPage(1); }} searchLabel="Search customers" filters={[{ label: "Status filter", value: collectionState, onChange: (value) => { setCollectionState(value); setPage(1); }, options: COLLECTION_FILTERS }]} />
       <QueryState isLoading={query.isLoading} error={query.error}>
-        <DataTable isRowUnread={isRowUnread} data={collections} columns={columns} getRowId={(row) => row.contract.id} emptyText="No contracts match." caption="Payment Status" loading={query.isPlaceholderData} serverPagination={{ page, pageSize: TABLE_PAGE_SIZE, total: query.data?.total ?? 0, onPageChange: setPage }} onRowOpen={(row) => setDetailId(row.contract.id)} getRowLabel={(row) => `View collection for ${row.contract.customerName}`} rowActions={(row) => <RowActionsMenu itemName={`collection for ${row.contract.customerName}`} extraItems={[{ key: "contract", label: "Open Contract", variant: "indigo", icon: FileText, onClick: () => openContract(row) }]} />} />
+        <DataTable isRowUnread={isRowUnread} data={collections} columns={columns} getRowId={(row) => row.contract.id} emptyText="No contracts match." caption="Payment Status" loading={query.isPlaceholderData} serverPagination={{ page, pageSize: TABLE_PAGE_SIZE, total: query.data?.total ?? 0, onPageChange: setPage }} onRowOpen={(row) => setDetailId(row.contract.id)} getRowLabel={(row) => `View collection for ${row.contract.customerName}`} rowActions={(row) => <RowActionsMenu itemName={`collection for ${row.contract.customerName}`} extraItems={itemsFor(row)} />} />
       </QueryState>
       <ReadOpenedRecord type="contract" id={query.isSuccess && !query.isPlaceholderData ? detail?.contract.id : null} />
       <RecordDetailsSheet
@@ -98,7 +98,7 @@ export function FinanceCollectionsPanel() {
               ]
             : []
         }
-        footer={detail ? <Button type="button" variant="indigo" onClick={() => openContract(detail)}>Open Contract</Button> : undefined}
+        footer={detail ? <DetailActions actions={itemsFor(detail)} /> : undefined}
       />
     </>
   );

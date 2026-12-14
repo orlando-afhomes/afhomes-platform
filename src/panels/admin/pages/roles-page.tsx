@@ -1,9 +1,10 @@
 "use client";
 
 import { EMPTY } from "@/shared/lib/empty-value";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { ArrowDownAZ, ArrowUpAZ, Trash2 } from "lucide-react";
+import { ArrowDownAZ, ArrowUpAZ, Pencil, Trash2 } from "lucide-react";
+import { useAccessSnapshot } from "@/data/access-snapshot";
 import { PurgeDialog } from "../components/purge-button";
 import type { DepartmentRole } from "@/modules/organization/types";
 import type { BuiltInRoleAccess } from "@/data/contracts/role-access";
@@ -12,7 +13,7 @@ import { DataTable, type ColumnDef, type DataTableColumnMeta } from "@/shared/co
 import { QueryState } from "@/shared/components/modern/query-state";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
 import { AdminPage } from "@/shared/components/admin";
-import { RowActionsMenu } from "@/shared/components/modern/row-menu";
+import { RowActionsMenu, type RowActionItem } from "@/shared/components/modern/row-menu";
 import { StatusBadge } from "@/shared/components/modern/status-badge";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -99,6 +100,21 @@ export function RolesPage({
       .sort((a, b) => (sortAsc ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name)));
   }, [roles, departmentFilter, statusFilter, search, sortAsc]);
 
+  const access = useAccessSnapshot();
+  const canEdit = access.can("roles", "edit") && access.operations.has("organization.roles.manage");
+  const canPurge = access.operations.has("data.purge");
+  const roleActions = useCallback((record: DepartmentRole): RowActionItem[] => {
+    if (!manageable.has(record.id)) return [];
+    const items: RowActionItem[] = [];
+    if (canEdit) items.push({ key: "edit", label: "Edit Role", icon: Pencil, tone: "warning", variant: "warning", onClick: () => {
+      setViewRole(null);
+      setEditRole(record);
+      setEditDialog(true);
+    } });
+    if (canPurge) items.push({ key: "purge", label: "Delete Permanently", icon: Trash2, tone: "danger", variant: "destructive", onClick: () => setPurging(record) });
+    return items;
+  }, [manageable, canEdit, canPurge]);
+
   // Memoized: TanStack renders cell functions as components, so a new columns
   // array on every render would remount every cell (and its open dialogs).
   const columns = useMemo<ColumnDef<DepartmentRole, unknown>[]>(() => {
@@ -145,17 +161,13 @@ export function RolesPage({
             <RowActionsMenu
               itemName={record.name}
               onOpen={() => markRead(record.id)}
-              onEdit={() => {
-                setEditRole(record);
-                setEditDialog(true);
-              }}
-              extraItems={[{ key: "purge", label: "Delete", tone: "danger", icon: Trash2, onClick: () => setPurging(record) }]}
+              extraItems={roleActions(record)}
             />
           );
         },
       },
     ];
-  }, [departments, staff, manageable, markRead]);
+  }, [departments, staff, manageable, roleActions, markRead]);
 
   const sortLabel = sortAsc ? "Sort A-Z" : "Sort Z-A";
 
@@ -239,6 +251,7 @@ export function RolesPage({
         open={editDialog || creating}
         editRole={editRole}
         viewRole={viewRole}
+        viewActions={viewRole ? roleActions(viewRole) : []}
         onCloseForm={() => {
           setEditDialog(false);
           onCreatingChange?.(false);
@@ -254,8 +267,10 @@ export function RolesPage({
           open
           onClose={() => setPurging(null)}
           onDone={() => {
+            if (viewRole?.id === purging.id) setViewRole(null);
             setPurging(null);
             void rolesQuery.refetch();
+            void roleOptionsQuery.refetch();
           }}
         />
       ) : null}

@@ -18,6 +18,7 @@ import { QueryState } from "@/shared/components/modern/query-state";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
 import { Pencil, Percent } from "lucide-react";
 import { DetailActions } from "@/shared/components/modern/detail-actions";
+import { RowActionsMenu, type RowActionItem } from "@/shared/components/modern/row-menu";
 import { CheckboxField, SelectField, TextField } from "@/shared/forms/modern";
 import { Button } from "@/shared/ui/button";
 import { CommissionPositionRateSettings } from "./commission-settings";
@@ -65,6 +66,9 @@ export function CommissionRatesPanel({ editing, onEditingChange, saleContext }: 
     () => (query.data?.rates ?? []).filter((item) => (product === "all" || item.product === product) && (role === "all" || item.role === role) && matchesSearch(search, item.memberName)),
     [query.data, search, product, role],
   );
+  const rateActions = (rate: RateRow): RowActionItem[] => allowed ? [
+    { key: "edit", label: "Edit Rate", icon: Pencil, tone: "warning", variant: "warning", onClick: () => { setEditingRow(rate); setDetailKey(null); } },
+  ] : [];
   return (
     <>
       <FilterBar search={search} onSearch={setSearch} searchLabel="Search sellers" filters={[
@@ -74,12 +78,16 @@ export function CommissionRatesPanel({ editing, onEditingChange, saleContext }: 
       <QueryState isLoading={query.isLoading} error={query.error}>
         <DataTable data={rates} columns={columns} caption="Approved Seller Rates"
           emptyText={(query.data?.rates ?? []).length === 0 ? "No approved rates recorded." : "No rates match the filters."} getRowId={rateKey}
-          onRowOpen={(row) => setDetailKey(rateKey(row))} getRowLabel={(row) => `Open rate for ${row.memberName}`} />
+          onRowOpen={(row) => setDetailKey(rateKey(row))} getRowLabel={(row) => `Open rate for ${row.memberName}`}
+          rowActions={(row) => {
+            const actions = rateActions(row);
+            return actions.length ? <RowActionsMenu itemName={row.memberName} extraItems={actions} /> : undefined;
+          }} />
       </QueryState>
       {allowed && query.data ? <CommissionPositionRateSettings rates={query.data.positionRates} /> : null}
       <RecordDetailsSheet open={detail !== null} onClose={() => setDetailKey(null)} title={detail ? detail.memberName : "Commission Rate"}
         icon={<Percent />}
-        footer={detail && allowed ? <DetailActions actions={[{ key: "edit", label: "Edit Rate", variant: "default", next: true, icon: Pencil, onClick: () => { setEditingRow(detail); setDetailKey(null); } }]} /> : undefined}
+        footer={detail ? <DetailActions actions={rateActions(detail)} /> : undefined}
         sections={detail ? [
           {
             title: "Commission",

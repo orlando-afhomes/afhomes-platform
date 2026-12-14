@@ -139,12 +139,13 @@ export function useContracts() {
  * One server-searched, filtered and sorted page of contracts (IR-4B0E), with each row's verified-money and membership flags.
  * It sits under the business prefix, so every business change refreshes it; the previous page stays on screen while the next loads.
  */
-export function useContractsPage(query: ListPageQuery) {
+export function useContractsPage(query: ListPageQuery, { enabled = true } = {}) {
   const repositories = useRepositories();
   const { identity } = useDevIdentity();
   return useQuery({
     queryKey: [...queryKeys.business.list("contracts-page", identity.id), query],
     queryFn: ({ signal }) => repositories.contracts.listPage(query, { signal }),
+    enabled,
     placeholderData: keepPreviousData,
   });
 }
@@ -158,7 +159,7 @@ export type ContractAction =
   | { id: string; action: "submit" | "confirmNonStandard" | "confirmTermsAmendment" | "confirmTierChange" }
   | { id: string; action: "approveTermsAmendment" | "approveTierChange"; reference?: string }
   | { id: string; action: "proposeTermsAmendment"; priceCentavos: number; schemeId: string; reason: string; signedReference?: string; months?: number; dueDates?: Record<number, string>; productCode?: string }
-  | { id: string; action: "requestTierChange"; productCode: string; schemeId: string; signedReference: string; reason: string; priceCentavos?: number; months?: number; sellerMemberId?: string; referrerMemberId?: string | null }
+  | { id: string; action: "requestTierChange"; productCode: string; schemeId: string; signedReference?: string; reason: string; priceCentavos?: number; months?: number; sellerMemberId?: string; referrerMemberId?: string | null }
   | { id: string; action: "return" | "cancel" | "returnLevelChange"; reason: string }
   | { id: string; action: "requestCancel"; ground: ContractCancellationGround; reason: string }
   | { id: string; action: "decideCancel"; decision: "confirm" | "decline"; reason: string }

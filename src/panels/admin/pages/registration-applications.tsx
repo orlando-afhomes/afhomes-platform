@@ -149,21 +149,19 @@ export function RegistrationApplicationsPage({ embedded = false }: { embedded?: 
     setAction({ kind, id });
   };
 
-  // Colors follow purpose: Approve green, Return amber, Reject red; the check-and-complete step is the main action.
   const actionsFor = (item: RegistrationApplication): RowActionItem[] => {
     const awaiting = isAwaitingOffice(item.status);
-    return [
-      ...(canReview && awaiting ? [{ key: "complete", label: item.completion ? "Update Details" : "Add Details", icon: item.completion ? Pencil : CircleCheck, onClick: () => openAction("complete", item.id) }] : []),
-      ...(canDecide && item.status === "pending_review" ? [{ key: "approve", label: "Approve", tone: "success" as const, icon: Check, onClick: () => openAction("approve", item.id) }] : []),
-      ...(canDecide && awaiting
-        ? [
-            { key: "return", label: "Request Fix", tone: "warning" as const, icon: Wrench, onClick: () => openAction("return", item.id) },
-            { key: "reject", label: "Reject", tone: "danger" as const, icon: X, onClick: () => openAction("reject", item.id) },
-          ]
-        : []),
-    ];
+    const token = item.status === "needs_info" ? item.correctionToken : null;
+    const items: RowActionItem[] = [];
+    if (canReview && awaiting) items.push({ key: "complete", label: item.completion ? "Update Details" : "Add Details", variant: item.completion ? "warning" : "default", icon: item.completion ? Pencil : CircleCheck, onClick: () => openAction("complete", item.id) });
+    if (canDecide && item.status === "pending_review") items.push({ key: "approve", label: "Approve", variant: "success", icon: Check, onClick: () => openAction("approve", item.id) });
+    if (canDecide && awaiting) {
+      items.push({ key: "return", label: "Request Fix", variant: "warning", icon: Wrench, onClick: () => openAction("return", item.id) });
+      items.push({ key: "reject", label: "Reject", variant: "destructive", icon: X, onClick: () => openAction("reject", item.id) });
+    }
+    if (token) items.push({ key: "copy", label: "Copy Link", variant: "violet", icon: Copy, onClick: () => void copyLink(token) });
+    return items;
   };
-  const FOOTER_VARIANT = { complete: "default", approve: "success", return: "warning", reject: "destructive" } as const;
 
   const columns = useMemo<ColumnDef<RegistrationApplication, unknown>[]>(
     () => [
@@ -250,16 +248,7 @@ export function RegistrationApplicationsPage({ embedded = false }: { embedded?: 
           when: formatDate(entry.changedAt),
           text: `${OPERATION_LABEL[entry.operation] ?? entry.operation}${entry.note ? `: ${entry.note}` : ""}`,
         }))}
-        footer={detail ? <DetailActions actions={[
-          ...actionsFor(detail).map((item) => ({
-            ...item, next: item.key === "approve" || item.key === "complete",
-            variant: item.key === "reject" ? "destructive" as const : FOOTER_VARIANT[item.key as keyof typeof FOOTER_VARIANT],
-          })),
-          detail.status === "needs_info" && detail.correctionToken ? {
-            key: "copy", label: "Copy Link", next: true, variant: "violet", icon: Copy,
-            onClick: () => void copyLink(detail.correctionToken as string),
-          } : null,
-        ]} /> : undefined}
+        footer={detail ? <DetailActions actions={actionsFor(detail)} /> : undefined}
       />
       {action?.kind === "complete" ? (
         <RegistrationCompletionDialog

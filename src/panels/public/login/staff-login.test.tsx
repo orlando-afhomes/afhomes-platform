@@ -76,7 +76,7 @@ describe("Staff login page", () => {
     await user.click(screen.getByRole("button", { name: "Forgot Password?" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
     expect(screen.getByText("Enter your email.")).toBeInTheDocument();
-    await user.type(screen.getByLabelText("Registered email"), "eduardo.ocampo@afhomes.com.ph");
+    await user.type(screen.getByLabelText("Registered Email"), "eduardo.ocampo@afhomes.com.ph");
     await user.click(screen.getByRole("button", { name: "Continue" }));
     expect(screen.getByText(/Contact your Administrator to reset your password/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Back" }));

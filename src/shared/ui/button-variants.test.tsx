@@ -5,6 +5,10 @@ const has = (variant: Parameters<typeof buttonVariants>[0], token: string) =>
   buttonVariants(variant).split(" ").includes(token);
 
 describe("buttonVariants semantic colors", () => {
+  it("shows each word of a button label with a capital first letter", () => {
+    expect(has({ variant: "danger" }, "tw:capitalize")).toBe(true);
+  });
+
   it("success is solid green with white text", () => {
     expect(has({ variant: "success" }, "tw:bg-success")).toBe(true);
     expect(has({ variant: "success" }, "tw:text-success-foreground")).toBe(true);

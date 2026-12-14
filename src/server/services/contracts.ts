@@ -26,6 +26,7 @@ import { conflict, invalid, newId, notFound, nowIso, today, transact, type Audit
 import { ApiError } from "@/server/api/errors";
 import { applyCommissionTriggerFx, commissionEffects, isVipNumberTaken, issueVipNumberFx, loadMonthVipNumbers, loadSaleCommissionState, releaseLateVipCommission, vipIssuance } from "@/server/services/commissions";
 import { ensureMembershipFx } from "@/server/services/membership";
+import { SIGNED_REFERENCE_CLAIM, issueSignedReference, signedReferenceConflict } from "@/server/services/signed-references";
 import { isFullySettled } from "@/modules/finance/rules";
 
 const isBroad = (actor: Actor) => activeIdentityRoles(actor.identity).some((role) => BROAD_ROLES.has(role));
@@ -303,7 +304,7 @@ export async function proposeTermsAmendment(actor: Actor, id: string, input: Pro
   if (!Number.isSafeInteger(input.priceCentavos) || input.priceCentavos <= 0) throw invalid("Enter a total price greater than zero.");
   const reason = input.reason.trim();
   if (!reason) throw invalid("A reason is required for a terms amendment.", { reason: "Enter the reason for this change." });
-  if (contract.signedAgreementRecordedDate && !input.signedReference?.trim()) throw invalid("Enter the signed amendment reference.", { signedReference: "Required for a signed contract." });
+
   const scheme = (await loadPaymentSchemes()).find((item) => item.id === input.schemeId);
   if (!scheme || scheme.availability !== "available") throw invalid("Choose an available payment plan.");
   const requestedProductCode = input.productCode?.trim() || contract.productCode;
@@ -311,7 +312,7 @@ export async function proposeTermsAmendment(actor: Actor, id: string, input: Pro
   const levelChange = requestedProductCode !== contract.productCode;
   if (levelChange && contract.vipNumber) throw conflict("vip_number_issued", "The VIP Number is already issued. Use Change Card Level to request a replacement sale.");
   if (levelChange && contract.status === "cancelled") throw conflict("contract_cancelled", "This contract is cancelled; its card level cannot change.");
-  if (specialLevelChange && !input.signedReference?.trim()) throw invalid("Enter the signed amendment reference.");
+
   const currentProduct = (await loadProducts()).find((item) => item.code === contract.productCode);
   const product = (await loadProducts()).find((item) => item.code === requestedProductCode && isSellableProduct(item));
   if (!product) throw invalid("The card level is no longer available for a payment schedule change.");
@@ -329,6 +330,10 @@ export async function proposeTermsAmendment(actor: Actor, id: string, input: Pro
   const revisedTerms = contract.classification === "N"
     ? nonStandardBuild({ priceCentavos: input.priceCentavos, months: input.months!, justification: reason }, reservationCentavos, reservationDate)
     : null;
+  // The system issues AM-YYYY-NNNN when a signed document needs a reference (owner decision, 2026-12-14).
+  const suppliedReference = input.signedReference?.trim() || contract.termsAmendment?.signedReference?.trim() || "";
+  const needsReference = Boolean(contract.signedAgreementRecordedDate) || specialLevelChange;
+  let issue = suppliedReference || !needsReference ? null : await issueSignedReference(today().slice(0, 4));
   const previousPriceCentavos = contract.priceCentavos;
   const scheduled = revisedTerms?.schedule ?? built.schedule.map((line) => ({ ...line }));
   applyDueDates({ ...contract, schedule: scheduled }, input.dueDates);
@@ -351,7 +356,7 @@ export async function proposeTermsAmendment(actor: Actor, id: string, input: Pro
     requiredInitialCentavos: revisedTerms?.requiredInitialCentavos ?? (
       built.requiredInitialCentavos == null ? null : reservationAmount + Math.round((built.requiredInitialCentavos - reservationAmount) * targetRemaining / (built.priceCentavos - reservationAmount))
     ),
-    reason, signedReference: input.signedReference?.trim() || null,
+    reason, signedReference: suppliedReference || issue?.reference || null,
     proposedBy: actor.userId, proposedAt: nowIso(), approvedBy: null, approvedAt: null, confirmedBy: null, confirmedAt: null,
     ...(levelChange ? {
       previousProductCode: contract.productCode,
@@ -363,8 +368,17 @@ export async function proposeTermsAmendment(actor: Actor, id: string, input: Pro
     } : {}),
   };
   contract.history.push({ at: nowIso(), actorId: actor.userId, event: "CONTRACT_TERMS_AMENDMENT_PROPOSED", note: reason });
-  await saveContract(actor, contract, version, [{ action: "CONTRACT_TERMS_AMENDMENT_PROPOSED", entityType: "contract", entityId: contract.id, details: { module: "contracts", previousValue: String(previousPriceCentavos), newValue: String(input.priceCentavos), reason } }]);
-  return contract;
+  const audits: AuditSpec[] = [{ action: "CONTRACT_TERMS_AMENDMENT_PROPOSED", entityType: "contract", entityId: contract.id, details: { module: "contracts", previousValue: String(previousPriceCentavos), newValue: String(input.priceCentavos), reason } }];
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await saveContract(actor, contract, version, audits, issue ? { definitions: SIGNED_REFERENCE_CLAIM.definitions, fields: SIGNED_REFERENCE_CLAIM.fields, variables: { signedRef: issue.claim } } : undefined);
+      return contract;
+    } catch (error) {
+      if (!issue || !signedReferenceConflict(error) || attempt >= 2) throw error;
+      issue = await issueSignedReference(today().slice(0, 4));
+      contract.termsAmendment = { ...contract.termsAmendment!, signedReference: issue.reference };
+    }
+  }
 }
 
 export async function approveTermsAmendment(actor: Actor, id: string, approvalReference?: string): Promise<Contract> {

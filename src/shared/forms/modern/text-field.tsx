@@ -214,7 +214,7 @@ export function MiddleNameField({
             if (checked) onChange("");
           }}
         />
-        No middle-name
+        No Middle-name
       </label>
     </div>
   );

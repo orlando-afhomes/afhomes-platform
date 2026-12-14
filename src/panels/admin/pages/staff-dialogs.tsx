@@ -1,6 +1,6 @@
 "use client";
 
-import { Briefcase, ShieldCheck, SlidersHorizontal, UserRound, type LucideIcon } from "lucide-react";
+import { Briefcase, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
 import { EMPTY } from "@/shared/lib/empty-value";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/shared/lib/file-data";
 import { useMemo, useRef, useState } from "react";
@@ -86,7 +86,7 @@ import {
   useUploadStaffAvatar,
 } from "@/data/queries";
 import { useReferenceOptions } from "@/data/settings-queries";
-import { PurgeRecordButton } from "../components/purge-button";
+import { DetailActions, type DetailAction } from "@/shared/components/modern/detail-actions";
 
 function initials(name: string) {
   return name
@@ -111,35 +111,24 @@ function splitDisplayName(displayName: string): { first: string; middle: string;
   return { first: parts[0], middle: parts.slice(1, -1).join(" "), last: parts[parts.length - 1] };
 }
 
-/**
- * Account actions an Accounts-module holder may open from the profile; each
- * callback is passed only when the actor's account policy allows it.
- */
-export type ProfileAccountActions = {
-  onManageRoles?: () => void;
-  onChangeStatus?: () => void;
-};
-
 /** Lazy-loaded staff dialog group: add/edit form and read-only profile. */
 export function StaffDialogs({
   open,
   editStaff,
   profileStaff,
-  profileAccountActions,
+  profileActions = [],
   profileAccount,
   profileAccountPolicy,
-  onOpenEdit,
   onCloseForm,
   onCloseProfile,
 }: {
   open: boolean;
   editStaff: StaffMember | null;
   profileStaff: StaffMember | null;
-  profileAccountActions?: ProfileAccountActions;
+  profileActions?: readonly DetailAction[];
   /** Full linked account, passed only to Accounts-module holders. */
   profileAccount?: Account | null;
   profileAccountPolicy?: AccountActionPolicy | null;
-  onOpenEdit: (member: StaffMember) => void;
   onCloseForm: () => void;
   onCloseProfile: () => void;
 }) {
@@ -148,11 +137,10 @@ export function StaffDialogs({
       {open ? <StaffForm key={editStaff ? editStaff.id : "new"} editStaff={editStaff} onDone={onCloseForm} /> : null}
       <StaffProfileDialog
         profileStaff={profileStaff}
-        accountActions={profileAccountActions}
+        actions={profileActions}
         account={profileAccount ?? null}
         accountPolicy={profileAccountPolicy ?? null}
         onClose={onCloseProfile}
-        onEdit={onOpenEdit}
       />
     </>
   );
@@ -827,18 +815,16 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
  */
 function StaffProfileDialog({
   profileStaff,
-  accountActions,
+  actions,
   account,
   accountPolicy,
   onClose,
-  onEdit,
 }: {
   profileStaff: StaffMember | null;
-  accountActions?: ProfileAccountActions;
+  actions: readonly DetailAction[];
   account: Account | null;
   accountPolicy: AccountActionPolicy | null;
   onClose: () => void;
-  onEdit: (member: StaffMember) => void;
 }) {
   const departmentsQuery = useDepartments();
   const rolesQuery = useRoleOptions();
@@ -960,11 +946,11 @@ function StaffProfileDialog({
                     </div>
                   ) : null}
                   {/* The full status dialog supersedes the Staff suspend/deactivate shortcut. */}
-                  {!accountActions?.onChangeStatus ? (
+                  {!actions.some((action) => action.key === "status") ? (
                     <LinkedAccountActions
                       staffId={profileStaff.id}
                       staffName={profileStaff.displayName}
-                      allowedStatuses={linkedAccount.allowedStatuses}
+                      allowedStatuses={actions.some((action) => action.key === "edit") ? linkedAccount.allowedStatuses : []}
                       isProtected={linkedAccount.isProtected}
                       restrictionShown={Boolean(accountPolicy?.restriction)}
                     />
@@ -976,23 +962,7 @@ function StaffProfileDialog({
             </ProfileSection>
 
             <DialogFooter className="tw:sticky tw:bottom-0 tw:-mx-4 tw:-mb-4 tw:border-t tw:border-border tw:bg-popover tw:px-4 tw:py-3">
-              {/* All profile actions in one row; on a phone each button shrinks and the labels stay on one line. */}
-              <div className="tw:flex tw:w-full tw:flex-nowrap tw:gap-2 tw:sm:w-auto">
-                {accountActions?.onManageRoles ? (
-                  <Button type="button" variant="indigo" className={`${BUTTON_CLASS} tw:min-w-0 tw:flex-1 tw:px-2 tw:sm:flex-none tw:sm:px-4`} onClick={accountActions.onManageRoles}>
-                    <ShieldCheck aria-hidden="true" /> System Roles
-                  </Button>
-                ) : null}
-                {accountActions?.onChangeStatus ? (
-                  <Button type="button" variant="warning" className={`${BUTTON_CLASS} tw:min-w-0 tw:flex-1 tw:px-2 tw:sm:flex-none tw:sm:px-4`} onClick={accountActions.onChangeStatus}>
-                    <SlidersHorizontal aria-hidden="true" /> Change Status
-                  </Button>
-                ) : null}
-                <Button type="button" className={`${BUTTON_CLASS} tw:min-w-0 tw:flex-1 tw:px-2 tw:sm:flex-none tw:sm:px-4`} onClick={() => onEdit(profileStaff)}>
-                  Edit
-                </Button>
-                <PurgeRecordButton type="staff" recordId={profileStaff.id} onDone={onClose} />
-              </div>
+              <DetailActions actions={actions} inline />
             </DialogFooter>
           </div>
         ) : null}

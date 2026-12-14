@@ -12,10 +12,19 @@ export type ContractView = Contract & {
   /** Reasons finalization is currently held; empty when the contract can be finalized. */
   holds: string[];
   missingCommissionRates: { role: CommissionRole; memberName: string | null }[];
+  /** Detail endpoint only; the paged list returns the same facts in `rowFlags`. */
+  actionFlags?: ContractRowFlags;
 };
 
-/** With `page`, the server also sends what each row's menu needs: verified money and the membership state. */
-export type ContractPage = ListPageResult<ContractView> & { rowFlags?: Record<string, { hasVerifiedMoney: boolean; membershipActive: boolean; hasCard: boolean }> };
+export type ContractRowFlags = {
+  hasVerifiedMoney: boolean;
+  membershipActive: boolean;
+  hasCard: boolean;
+  saleUnapproved: boolean;
+  saleDefaultEligible: boolean;
+};
+
+export type ContractPage = ListPageResult<ContractView> & { rowFlags?: Record<string, ContractRowFlags> };
 
 export type ApproveDealResult = {
   customerApproved: boolean;
@@ -60,7 +69,8 @@ export type ProposeTermsAmendmentInput = { priceCentavos: number; schemeId: stri
 export type TierChangeInput = {
   productCode: string;
   schemeId: string;
-  signedReference: string;
+  /** Optional: the server issues AM-YYYY-NNNN when it is left out (owner decision, 2026-12-14). */
+  signedReference?: string;
   reason: string;
   priceCentavos?: number;
   months?: number;

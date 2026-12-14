@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { json, renderWithApi } from "@/test/api-harness";
@@ -33,6 +33,26 @@ async function openCustomColor() {
   await user.click(await screen.findByRole("option", { name: "Custom" }));
   return user;
 }
+
+it.each([['active', 'Deactivate'], ['inactive', 'Activate']] as const)("matches row and detail actions for a %s card level", async (status, transition) => {
+  const user = userEvent.setup();
+  renderWithApi(<TierLevelsPanel adding={false} onCloseAdd={() => undefined} />, "dev-super-admin", (url) => {
+    if (url.pathname === "/api/v1/tier-levels") {
+      return json({ items: [{ id: "tier-platinum", name: "Platinum", colorKey: "gold", sortOrder: 4, status, productCount: 0, inUse: false }] });
+    }
+  });
+
+  fireEvent.click(await screen.findByRole("button", { name: "Actions for Platinum" }));
+  expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent?.trim())).toEqual(["Edit Level", transition, "Delete Level"]);
+  await user.keyboard("{Escape}");
+
+  fireEvent.click(screen.getByRole("row", { name: "Open Platinum" }));
+  const sheet = within(await screen.findByRole("dialog", { name: "Platinum" }));
+  expect(sheet.getByRole("button", { name: "Edit Level" })).toBeInTheDocument();
+  expect(sheet.getByRole("button", { name: transition })).toBeInTheDocument();
+  fireEvent.click(sheet.getByRole("button", { name: "More actions" }));
+  expect(await screen.findByRole("menuitem", { name: "Delete Level" })).toBeInTheDocument();
+});
 
 describe("card level custom color", () => {
   it("shows the picker and hex box in step when Custom is chosen", async () => {

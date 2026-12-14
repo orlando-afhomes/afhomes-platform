@@ -5,6 +5,7 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { cn } from "@/shared/lib/utils"
 
 import { Button } from "@/shared/ui/button"
+import { PageActions } from "@/shared/components/dashboard/page-actions"
 import { XIcon } from "lucide-react"
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
@@ -107,17 +108,20 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        "tw:-mx-4 tw:-mb-4 tw:flex tw:flex-col-reverse tw:gap-2 tw:rounded-b-xl tw:border-t tw:bg-muted/50 tw:p-4 tw:sm:flex-row tw:sm:justify-end",
+        "tw:-mx-4 tw:-mb-4 tw:flex tw:flex-row tw:items-center tw:justify-end tw:gap-2 tw:rounded-b-xl tw:border-t tw:bg-muted/50 tw:p-4",
         className
       )}
       {...props}
     >
-      {children}
-      {showCloseButton && (
-        <DialogPrimitive.Close render={<Button variant="outline" />}>
-          Close
-        </DialogPrimitive.Close>
-      )}
+      {/* Owner rule (2026-12-14): at most two footer buttons show; any others move into the "..." menu. */}
+      <PageActions keep="end" className="tw:ml-auto">
+        {children}
+        {showCloseButton && (
+          <DialogPrimitive.Close render={<Button variant="outline" />}>
+            Close
+          </DialogPrimitive.Close>
+        )}
+      </PageActions>
     </div>
   )
 }

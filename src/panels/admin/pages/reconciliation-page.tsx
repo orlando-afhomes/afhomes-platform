@@ -1,6 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Calculator, RotateCcw } from "lucide-react";
+import { DetailActions } from "@/shared/components/modern/detail-actions";
+import { RowActionsMenu, type RowActionItem } from "@/shared/components/modern/row-menu";
 import { toast } from "sonner";
 import { useOperation } from "@/data/business-queries";
 import { useMonthSwitchStatus, useReconciliationEntries, useReconciliationTotals, useRecordMonthSwitch, useRecordReconciliation } from "@/data/reconciliation-queries";
@@ -36,6 +39,16 @@ function monthOptions(): Array<{ value: string; label: string }> {
 type MeasureStatus = "matches" | "explained" | "unchecked" | "stale";
 
 type MeasureRow = { total: SourceTotal; entry: ReconciliationEntry | undefined; status: MeasureStatus };
+
+export function measureItems(row: MeasureRow, startRecording: (total: SourceTotal) => void): RowActionItem[] {
+  return [{
+    key: "record",
+    label: row.entry ? "Record Again" : "Enter Total",
+    icon: row.entry ? RotateCcw : Calculator,
+    variant: row.entry ? "warning" : "info",
+    onClick: () => startRecording(row.total),
+  }];
+}
 
 const STATUS_BADGE: Record<MeasureStatus, { status: string; label: string }> = {
   matches: { status: "approved", label: "Matches" },
@@ -135,7 +148,7 @@ export function ReconciliationPanel() {
             </div>
           </section>
           <QueryState isLoading={totals.isLoading || entries.isLoading} error={totals.error ?? entries.error}>
-            <DataTable data={rows} columns={MEASURE_COLUMNS} getRowId={(row) => row.total.measure} emptyText="Nothing to check for this month." caption="Measures to Check" onRowOpen={(row) => setMeasureId(row.total.measure)} getRowLabel={(row) => `Open ${MEASURE_LABELS[row.total.measure]}`} />
+            <DataTable data={rows} columns={MEASURE_COLUMNS} getRowId={(row) => row.total.measure} emptyText="Nothing to check for this month." caption="Measures to Check" onRowOpen={(row) => setMeasureId(row.total.measure)} getRowLabel={(row) => `Open ${MEASURE_LABELS[row.total.measure]}`} rowActions={(row) => <RowActionsMenu itemName={MEASURE_LABELS[row.total.measure]} extraItems={measureItems(row, startRecording)} />} />
             <section aria-label="Decisions for this month" className="tw:flex tw:flex-col tw:gap-2">
               <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2">
                 <h2 className="tw:text-base tw:font-semibold">Decisions for This Month</h2>
@@ -197,15 +210,7 @@ export function ReconciliationPanel() {
                   ]
                 : []
             }
-            footer={
-              measure ? (
-                measure.entry ? (
-                  <Button type="button" variant="warning" onClick={() => startRecording(measure.total)}>Record Again</Button>
-                ) : (
-                  <Button type="button" variant="info" onClick={() => startRecording(measure.total)}>Enter Total</Button>
-                )
-              ) : undefined
-            }
+            footer={measure ? <DetailActions actions={measureItems(measure, startRecording)} /> : undefined}
           />
           {recording ? <RecordDialog period={period} total={recording} onClose={() => setRecording(null)} /> : null}
         </>

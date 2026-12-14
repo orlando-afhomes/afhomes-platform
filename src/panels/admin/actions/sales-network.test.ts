@@ -24,6 +24,8 @@ const FULL_PERMS: MemberMenuPerms = {
   canRenew: true,
   accreditationNone: false,
   renewalAllowed: false,
+  canDelete: false,
+  canPurge: false,
 };
 
 const NO_PERMS: MemberMenuPerms = {
@@ -35,6 +37,8 @@ const NO_PERMS: MemberMenuPerms = {
   canRenew: false,
   accreditationNone: false,
   renewalAllowed: false,
+  canDelete: false,
+  canPurge: false,
 };
 
 function rowCb(): MemberMenuCallbacks {
@@ -86,36 +90,53 @@ describe("transferLabelFor", () => {
 });
 
 describe("buildMemberMenuProps", () => {
-  it("exposes edit but no View entry for an active SSM with full rights", () => {
+  it("exposes Edit first, then the status toggle, for an active SSM with full rights", () => {
     const menu = buildMemberMenuProps(member("SSM", "active"), FULL_PERMS, rowCb());
     expect(menu.itemName).toBe("Maria Santos");
     expect("onView" in menu).toBe(false);
-    expect(menu.onEdit).toBeDefined();
-    expect(keysOf(menu)).toEqual(["transfer", "deactivate"]);
-    expect(menu.extraItems.map((item) => item.label)).toEqual(["Transfer to Outsourced Seller (OST)", "Deactivate"]);
+    expect(keysOf(menu)).toEqual(["edit", "deactivate", "transfer"]);
+    expect(menu.extraItems.map((item) => item.label)).toEqual(["Edit", "Deactivate", "Transfer to Outsourced Seller (OST)"]);
     expect(menu.extraItems.find((item) => item.key === "deactivate")?.variant).toBe("gray");
+    expect(menu.extraItems[0]).toMatchObject({ icon: expect.anything(), tone: "warning" });
+  });
+
+  it("puts Delete Permanently after ordinary Delete, only with the purge permission", () => {
+    const onDeletePermanently = vi.fn();
+    const onDelete = vi.fn();
+    const cb = { ...rowCb(), onDelete, onDeletePermanently };
+    const allowed = { ...FULL_PERMS, canDelete: true, canPurge: true };
+    const menu = buildMemberMenuProps(member("SM", "active"), allowed, cb);
+    expect(menu.extraItems.map((item) => item.label)).toEqual([
+      "Edit", "Deactivate", "Transfer to Outsourced Seller (OST)", "Delete", "Delete Permanently",
+    ]);
+    menu.extraItems.find((item) => item.key === "delete")?.onClick();
+    menu.extraItems.at(-1)?.onClick();
+    expect(onDelete).toHaveBeenCalledOnce();
+    expect(onDeletePermanently).toHaveBeenCalledOnce();
+    expect(keysOf(buildMemberMenuProps(member("SM", "active"), { ...allowed, canPurge: false }, cb))).not.toContain("purge");
+    expect(keysOf(buildMemberMenuProps(member("SM", "active"), { ...allowed, canDelete: false }, cb))).not.toContain("delete");
   });
 
   it("offers reactivate (not danger) for inactive members when reactivation is allowed", () => {
     const menu = buildMemberMenuProps(member("SM", "inactive"), FULL_PERMS, rowCb());
-    expect(keysOf(menu)).toEqual(["transfer", "reactivate"]);
+    expect(keysOf(menu)).toEqual(["edit", "reactivate", "transfer"]);
     expect(menu.extraItems.find((item) => item.key === "reactivate")?.danger ?? false).toBe(false);
     expect(menu.extraItems.find((item) => item.key === "reactivate")?.tone).toBe("success");
   });
 
   it("hides the status toggle for inactive members without the reactivate right", () => {
     const menu = buildMemberMenuProps(member("SM", "inactive"), { ...FULL_PERMS, canReactivate: false }, rowCb());
-    expect(keysOf(menu)).toEqual(["transfer"]);
+    expect(keysOf(menu)).toEqual(["edit", "transfer"]);
   });
 
   it("hides the status toggle without the status right, even for active members", () => {
     const menu = buildMemberMenuProps(member("SM", "active"), { ...FULL_PERMS, canChangeStatus: false }, rowCb());
-    expect(keysOf(menu)).toEqual(["transfer"]);
+    expect(keysOf(menu)).toEqual(["edit", "transfer"]);
   });
 
   it("never offers transfer for SVD roots", () => {
     const menu = buildMemberMenuProps(member("SVD", "active"), FULL_PERMS, rowCb());
-    expect(keysOf(menu)).toEqual(["deactivate"]);
+    expect(keysOf(menu)).toEqual(["edit", "deactivate"]);
   });
 
   it("hides transfer without the transfer right, with the OST label otherwise", () => {
@@ -126,8 +147,8 @@ describe("buildMemberMenuProps", () => {
   });
 
   it("gates edit on the manage right", () => {
-    expect(buildMemberMenuProps(member("SM", "active"), FULL_PERMS, rowCb()).onEdit).toBeDefined();
-    expect(buildMemberMenuProps(member("SM", "active"), { ...FULL_PERMS, canManage: false }, rowCb()).onEdit).toBeUndefined();
+    expect(keysOf(buildMemberMenuProps(member("SM", "active"), FULL_PERMS, rowCb()))).toContain("edit");
+    expect(keysOf(buildMemberMenuProps(member("SM", "active"), { ...FULL_PERMS, canManage: false }, rowCb()))).not.toContain("edit");
   });
 
   it("offers set accreditation only with the edit right on a member with no record", () => {
@@ -167,7 +188,6 @@ describe("buildMemberMenuProps", () => {
 
   it("omits slots whose callbacks are not wired", () => {
     const menu = buildMemberMenuProps(member("SSM", "active"), FULL_PERMS, {});
-    expect(menu.onEdit).toBeUndefined();
     expect(menu.extraItems).toEqual([]);
   });
 
@@ -200,7 +220,6 @@ describe("buildMemberMenuProps", () => {
           expect(keysOf(detail)).toEqual(keysOf(row));
           expect(detail.extraItems.map((item) => item.label)).toEqual(row.extraItems.map((item) => item.label));
           expect(detail.extraItems.map((item) => item.danger ?? false)).toEqual(row.extraItems.map((item) => item.danger ?? false));
-          expect(detail.onEdit === undefined).toBe(row.onEdit === undefined);
           expect(detail.itemName).toBe(row.itemName);
         }
       }

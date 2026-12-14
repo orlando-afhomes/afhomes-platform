@@ -52,32 +52,24 @@ function useSave(onSaved: () => Promise<unknown>) {
 }
 
 /** One IST leader's payroll inputs (doc 08 section 15). This screen never sets a payroll total. */
-export function PayrollSettingsButton({ leader }: { leader: Leader }) {
-  const allowed = useOperation("commission.rates.manage");
+export function PayrollSettingsDialog({ leader, onClose }: { leader: Leader; onClose: () => void }) {
   const query = usePayrollSettings();
-  const [open, setOpen] = useState(false);
-  const [closed, setClosed] = useState<Array<{ startDate: string; endDate: string }>>([]);
+  const saved = query.data?.profiles.find((item) => item.memberId === leader.memberId);
+  // The form starts from the saved values on mount; the row menu and the details footer each mount their own copy.
+  const [closed, setClosed] = useState(() => (saved?.suspensionPeriods ?? []).flatMap((item) => (item.endDate ? [{ startDate: item.startDate, endDate: item.endDate }] : [])));
   const [period, setPeriod] = useState({ startDate: "", endDate: "", open: false });
   const [reason, setReason] = useState("");
-  const [form, setForm] = useState({ appointmentDate: "", engagementEndDate: "", ba: "", pa: "", pbRate: "" });
+  const [form, setForm] = useState(() => ({
+    appointmentDate: saved?.appointmentDate ?? "", engagementEndDate: saved?.engagementEndDate ?? "",
+    ba: centavosToInputText(saved?.overrides.ba), pa: centavosToInputText(saved?.overrides.pa),
+    pbRate: saved?.overrides.pbRateBp != null ? String(saved.overrides.pbRateBp / 100) : "",
+  }));
   const { pending, error, changed, submit, markChanged } = useSave(() => query.refetch());
   const { confirmRun, dialog } = useConfirmRun();
-  const saved = query.data?.profiles.find((item) => item.memberId === leader.memberId);
 
-  function start() {
-    setForm({
-      appointmentDate: saved?.appointmentDate ?? "", engagementEndDate: saved?.engagementEndDate ?? "",
-      ba: centavosToInputText(saved?.overrides.ba), pa: centavosToInputText(saved?.overrides.pa),
-      pbRate: saved?.overrides.pbRateBp != null ? String(saved.overrides.pbRateBp / 100) : "",
-    });
-    setClosed((saved?.suspensionPeriods ?? []).flatMap((item) => (item.endDate ? [{ startDate: item.startDate, endDate: item.endDate }] : [])));
-    setPeriod({ startDate: "", endDate: "", open: false });
-    setReason("");
-    setOpen(true);
-  }
   function close() {
-    if (!changed) return setOpen(false);
-    confirmRun({ title: "Discard settings?", description: "The unsaved changes are not saved.", confirmText: "Discard", danger: true, action: () => setOpen(false), successTitle: "Settings discarded", errorTitle: "Could not discard" });
+    if (!changed) return onClose();
+    confirmRun({ title: "Discard settings?", description: "The unsaved changes are not saved.", confirmText: "Discard", danger: true, action: onClose, successTitle: "Settings discarded", errorTitle: "Could not discard" });
   }
   async function save() {
     if (!reason.trim()) return;
@@ -89,13 +81,13 @@ export function PayrollSettingsButton({ leader }: { leader: Leader }) {
       suspensionPeriods: [...closed, ...(period.startDate ? [{ startDate: period.startDate, endDate: period.open ? null : period.endDate || null }] : [])],
       overrides,
     });
-    if (savedProfile) setOpen(false);
+    if (savedProfile) onClose();
   }
 
+  if (query.isPending) return null;
   return <>
-    <Button variant="outline" onClick={start} disabled={!allowed || query.isPending}>{`Payroll settings`}</Button>
     {dialog}
-    {open ? <FormDialog open title={`Payroll settings · ${leader.name}`} description="Appointment, engagement end, suspensions and personal BA, PA or PB overrides. This screen never sets a payroll total."
+    <FormDialog open title={`Payroll settings · ${leader.name}`} description="Appointment, engagement end, suspensions and personal BA, PA or PB overrides. This screen never sets a payroll total."
       submitText="Save settings" size="lg" scrollBody pending={pending} error={error} onClose={close} onSubmit={() => void save()}>
       <StandardDateField label="Appointment date" value={form.appointmentDate} onChange={(value) => { markChanged(); setForm({ ...form, appointmentDate: value }); }} />
       <StandardDateField label="Engagement end date" value={form.engagementEndDate} onChange={(value) => { markChanged(); setForm({ ...form, engagementEndDate: value }); }} />
@@ -108,12 +100,12 @@ export function PayrollSettingsButton({ leader }: { leader: Leader }) {
       {!period.open ? <StandardDateField label="New suspension end (inclusive)" value={period.endDate} onChange={(value) => { markChanged(); setPeriod({ ...period, endDate: value }); }} /> : null}
       <label className="tw:flex tw:items-center tw:gap-2 tw:text-sm"><input type="checkbox" checked={period.open} onChange={(event) => { markChanged(); setPeriod({ ...period, open: event.target.checked }); }} /> Suspension still open</label>
       <TextField label="Reason for change" value={reason} onChange={setReason} required maxLength={500} />
-    </FormDialog> : null}
+    </FormDialog>
   </>;
 }
 
 /** The live BA, PA and PB figures for one position. A closed month is never changed. */
-export function PositionTermsButton({ position }: { position: PayrollPosition }) {
+export function PositionTermsButton({ position, label = "Position terms", className }: { position: PayrollPosition; /** Visible button text; the dialog title still names the position. */ label?: string; className?: string }) {
   const allowed = useOperation("commission.rates.manage");
   const query = usePayrollSettings();
   const [open, setOpen] = useState(false);
@@ -143,7 +135,7 @@ export function PositionTermsButton({ position }: { position: PayrollPosition })
   }
 
   return <>
-    <Button variant="outline" onClick={start} disabled={!allowed || query.isPending}>{`Position terms`}</Button>
+    <Button variant="outline" className={className} onClick={start} disabled={!allowed || query.isPending}>{label}</Button>
     {dialog}
     {open && saved ? <FormDialog open title={`Position terms · ${position}`} description="The live BA, PA and PB figures. A closed month is never changed." submitText="Save terms" size="lg" scrollBody pending={pending} error={error} onClose={close} onSubmit={() => void save()}>
       {([["baTarget", "BA target (PHP)"], ["paTarget", "PA target (PHP)"], ["pbTarget", "PB target (PHP)"], ["ba", "BA amount (PHP)"], ["pa", "PA amount (PHP)"]] as const).map(([key, label]) =>

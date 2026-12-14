@@ -93,7 +93,7 @@ export const ProposeTermsAmendmentBody = z.strictObject({
 export const TierChangeBody = z.strictObject({
   productCode: z.string().min(1).max(20),
   schemeId: z.string().min(1).max(100),
-  signedReference: z.string().min(1).max(200),
+  signedReference: z.string().max(200).optional(),
   reason: z.string().min(1).max(500),
   priceCentavos: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
   months: z.number().int().min(1).max(12).optional(),

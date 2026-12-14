@@ -6,6 +6,7 @@ import { PurgeDialog } from "../components/purge-button";
 import { toast } from "sonner";
 import { useOperation, useVipProducts } from "@/data/business-queries";
 import { useCreateTierLevel, useTierLevels, useUpdateTierLevel } from "@/data/tier-queries";
+import { useAccessSnapshot } from "@/data/access-snapshot";
 import type { TierLevelView } from "@/data/contracts/tier-level";
 import { isHexColor, readableTextColor, TIER_COLOR_CHOICES, TIER_COLOR_OPTIONS } from "@/modules/vip/tier-levels";
 import { NON_ACTIVE_TIER_CODES, type TierColorKey } from "@/modules/vip/types";
@@ -13,10 +14,10 @@ import { AdminSection } from "@/shared/components/admin";
 import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table";
 import { FormDialog } from "@/shared/components/modern/form-dialog";
 import { QueryState } from "@/shared/components/modern/query-state";
-import { DetailActions } from "@/shared/components/modern/detail-actions";
+import { DetailActions, type DetailAction } from "@/shared/components/modern/detail-actions";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
 import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
-import { RowActionsMenu } from "@/shared/components/modern/row-menu";
+import { RowActionsMenu, type RowActionItem } from "@/shared/components/modern/row-menu";
 import { StatusBadge } from "@/shared/components/modern/status-badge";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm";
 import { SelectField, TextField } from "@/shared/forms/modern";
@@ -75,6 +76,8 @@ export function TierLevelsPanel({ adding, onCloseAdd }: { adding: boolean; onClo
   const isRowUnread = useUnreadRows("tier-level");
   const products = useVipProducts();
   const canManage = useOperation("vip-products.manage");
+  const canPurge = useOperation("data.purge");
+  const canEdit = useAccessSnapshot().can("vip-products", "edit");
   const updateLevel = useUpdateTierLevel();
   const [purging, setPurging] = useState<{ type: "tierLevel"; id: string } | null>(null);
   const { confirmRun, dialog: confirmDialog } = useConfirmRun();
@@ -83,6 +86,18 @@ export function TierLevelsPanel({ adding, onCloseAdd }: { adding: boolean; onClo
 
   const detail = (levels.data ?? []).find((item) => item.id === detailId) ?? null;
   const productsOfDetail = (products.data ?? []).filter((item) => item.tierLevelId === detailId);
+
+  const levelActions = (level: TierLevelView): (RowActionItem & { variant?: DetailAction["variant"]; menu?: boolean })[] => {
+    const actions: (RowActionItem & { variant?: DetailAction["variant"]; menu?: boolean })[] = [];
+    if (canManage && canEdit) {
+      actions.push({ key: "edit", label: "Edit Level", icon: Pencil, tone: "warning", variant: "warning", onClick: () => { setEditing(level); setDetailId(null); } });
+      actions.push(level.status === "active"
+        ? { key: "deactivate", label: "Deactivate", icon: Ban, variant: "destructive", onClick: () => setStatus(level, "inactive") }
+        : { key: "activate", label: "Activate", icon: Power, variant: "success", onClick: () => setStatus(level, "active") });
+    }
+    if (canManage && canPurge) actions.push({ key: "purge", label: "Delete Level", icon: Trash2, tone: "danger", variant: "destructive", menu: true, onClick: () => { setDetailId(null); setPurging({ type: "tierLevel", id: level.id }); } });
+    return actions;
+  };
 
   const setStatus = (level: TierLevelView, status: "active" | "inactive") => {
     const verb = status === "inactive" ? "Deactivate" : "Activate";
@@ -123,18 +138,10 @@ export function TierLevelsPanel({ adding, onCloseAdd }: { adding: boolean; onClo
           showAllRows
           onRowOpen={(row) => setDetailId(row.id)}
           getRowLabel={(row) => `Open ${row.name}`}
-          rowActions={canManage ? (row) => (
-            <RowActionsMenu
-              itemName={row.name}
-              onEdit={() => setEditing(row)}
-              extraItems={[
-                row.status === "active"
-                  ? { key: "deactivate", label: "Deactivate", tone: "warning", icon: Ban, onClick: () => setStatus(row, "inactive") }
-                  : { key: "activate", label: "Activate", tone: "success", icon: Power, onClick: () => setStatus(row, "active") },
-                { key: "purge", label: "Delete", tone: "danger", icon: Trash2, onClick: () => setPurging({ type: "tierLevel", id: row.id }) },
-              ]}
-            />
-          ) : undefined}
+          rowActions={(row) => {
+            const actions = levelActions(row);
+            return actions.length ? <RowActionsMenu itemName={row.name} extraItems={actions} /> : undefined;
+          }}
         />
       </QueryState>
       <AdminSection title="Not Available">
@@ -169,11 +176,7 @@ export function TierLevelsPanel({ adding, onCloseAdd }: { adding: boolean; onClo
             { label: "Products", value: productsOfDetail.length > 0 ? productsOfDetail.map((item) => `${item.name} (${item.code})`).join(", ") : null, wide: true },
           ],
         }] : []}
-        footer={detail && canManage ? <DetailActions actions={[
-          detail.status === "inactive" && { key: "activate", label: "Activate", next: true, variant: "success", icon: Power, onClick: () => setStatus(detail, "active") },
-          { key: "edit", label: "Edit Level", next: true, variant: "warning", icon: Pencil, onClick: () => { setEditing(detail); setDetailId(null); } },
-          detail.status === "active" && { key: "deactivate", label: "Deactivate", variant: "destructive", icon: Ban, onClick: () => setStatus(detail, "inactive") },
-        ]} /> : undefined}
+        footer={detail ? <DetailActions actions={levelActions(detail)} /> : undefined}
       />
       {adding || editing ? (
         <TierLevelDialog

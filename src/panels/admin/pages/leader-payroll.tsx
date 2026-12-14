@@ -10,7 +10,7 @@ import { MoneyField, SelectField, StandardDateField, TextField } from "@/shared/
 import { formatDate } from "@/shared/lib/format-date";
 import { formatPeso, parsePesoToCentavos } from "@/shared/lib/money";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/shared/lib/file-data";
-import { PayrollSettingsButton, PositionTermsButton } from "../components/payroll-settings";
+import { PayrollSettingsDialog, PositionTermsButton } from "../components/payroll-settings";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm";
 import { apiFetch } from "@/data/http/client";
@@ -22,13 +22,16 @@ import { manilaToday } from "@/shared/lib/dates";
 import { EMPTY } from "@/shared/lib/empty-value";
 import { humanize } from "@/shared/lib/humanize";
 import { Badge } from "@/shared/ui/badge";
-import { Button, buttonVariants } from "@/shared/ui/button";
+import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
 import { AdminStatCard, AdminStatGrid } from "@/shared/components/admin";
 import { initialsOf } from "@/shared/forms/formatting/text";
-import { CalendarDays, ChevronRight, Scale, Settings2, TriangleAlert, Users, Wallet } from "lucide-react";
+import { Ban, CalendarDays, CalendarPlus, ChevronDown, ChevronRight, Download, FileDown, FileSpreadsheet, FileText, HandCoins, Pencil, Printer, Scale, Settings2, TriangleAlert, Users, Wallet } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
+import { DetailActions } from "@/shared/components/modern/detail-actions";
+import { RowActionsMenu, type RowActionItem } from "@/shared/components/modern/row-menu";
 
 const path = "/commissions/payroll";
 const formats = [["csv", "CSV"], ["xlsx", "XLSX"], ["pdf", "PDF"], ["print", "Print"]] as const;
@@ -40,20 +43,34 @@ const LIFECYCLE_CLASS = {
   released: "tw:border-success/40 tw:bg-success/10 tw:text-[var(--color-success-strong)]",
 } as const;
 
-export function PayrollExports({ month, memberId, paymentId }: { month: string; memberId?: string; paymentId?: string }) {
+const EXPORT_ICONS = { csv: FileText, xlsx: FileSpreadsheet, pdf: FileDown, print: Printer } as const;
+
+export function PayrollExports({ month, memberId, paymentId, triggerClassName }: { month: string; memberId?: string; paymentId?: string; /** Height override so the toolbar row stays level. */ triggerClassName?: string }) {
   return <div role="group" aria-label={paymentId ? "Payment receipt exports" : memberId ? "Leader exports" : "Register exports"} className="tw:flex tw:flex-wrap tw:gap-2">
-    {(paymentId ? formats.slice(2) : formats).map(([format, label]) => {
-      const params = new URLSearchParams({ month, format });
-      if (memberId) params.set("memberId", memberId);
-      if (paymentId) params.set("paymentId", paymentId);
-      return <a key={format} href={`/api/v1${path}/export?${params}`} className={buttonVariants({ variant: "outline", size: "sm" })}
-        target={format === "print" ? "_blank" : undefined} rel={format === "print" ? "noopener noreferrer" : undefined}>{label}</a>;
-    })}
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button type="button" variant="outline" size="sm" className={triggerClassName} />}>
+        <Download aria-hidden="true" /> Export <ChevronDown aria-hidden="true" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="tw:min-w-44">
+        {(paymentId ? formats.slice(2) : formats).map(([format, label]) => {
+          const params = new URLSearchParams({ month, format });
+          if (memberId) params.set("memberId", memberId);
+          if (paymentId) params.set("paymentId", paymentId);
+          const Icon = EXPORT_ICONS[format];
+          return <DropdownMenuItem key={format} className="tw:min-h-11 tw:sm:min-h-8"
+            render={<a href={`/api/v1${path}/export?${params}`} target={format === "print" ? "_blank" : undefined} rel={format === "print" ? "noopener noreferrer" : undefined} />}>
+            <Icon aria-hidden="true" /> {label}
+          </DropdownMenuItem>;
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
   </div>;
 }
 
 type PaymentCommand = Extract<PayrollCommand, { action: "record-payment" }>;
-type RowForm = { action: "withhold" | "request-early" | "record-payment" | "correct"; advanceId?: string; limit?: number };
+type RowForm = { action: "withhold" | "request-early" | "record-payment" | "correct"; memberId?: string; advanceId?: string; limit?: number };
+/** One row's action list, rendered by the row menu and the details footer. */
+type LeaderAction = RowActionItem & { next?: boolean };
 const methods = (["cash", "bank-transfer", "check", "other"] as const).map((value) => ({ value, label: humanize(value) }));
 const positions = ["SM", "SSM", "SVD"] as const;
 const correctionDirections = [
@@ -74,7 +91,7 @@ function PaymentForm({ form, row, month, close, submit }: {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
   const record = form.action === "record-payment";
-  const label = record ? "Record payment" : "Request early BA";
+  const label = record ? "Record Payment" : "Request Early BA";
   async function chooseProof(file: File | undefined) {
     if (!file) return;
     if (file.size > MAX_UPLOAD_BYTES) return setError(`Choose a proof file up to ${MAX_UPLOAD_LABEL}.`);
@@ -197,6 +214,7 @@ export function LeaderPayrollPanel() {
   const [month, setMonth] = useState(() => manilaToday().slice(0, 7));
   const [memberId, setMemberId] = useState<string | null>(null);
   const [form, setForm] = useState<RowForm | null>(null);
+  const [settingsFor, setSettingsFor] = useState<PayrollRowView | null>(null);
   const { identity, status, validMonth, signedIn, query } = useLeaderPayrollRegister(month);
   const canManageSettings = useOperation("commission.rates.manage");
   const client = useQueryClient();
@@ -210,6 +228,7 @@ export function LeaderPayrollPanel() {
   }
   const register = validMonth && signedIn && !query.isError ? query.data : undefined;
   const detail = register?.rows.find((row) => row.memberId === memberId);
+  const target = form?.memberId ? register?.rows.find((row) => row.memberId === form.memberId) : detail;
   const busy = command.isPending || query.isFetching;
   const hasIssues = register?.issues.length || register?.rows.some((row) => row.issues.length);
   const rowsWithIssues = register?.rows.filter((row) => row.issues.length).length ?? 0;
@@ -217,7 +236,33 @@ export function LeaderPayrollPanel() {
   const payableRows = register?.rows.filter((row) => !row.issues.length) ?? [];
   const netTotal = payableRows.reduce((sum, row) => sum + row.netCentavos, 0);
   const balanceTotal = payableRows.reduce((sum, row) => sum + row.balanceCentavos, 0);
-  const paymentLimit = detail ? detail.balanceCentavos - detail.payments.reduce((sum, payment) => sum + (payment.confirmed ? 0 : payment.amountCentavos), 0) : 0;
+  // One list per payroll row, rendered by the row menu and the details footer.
+  const rowActions = (row: PayrollRowView): LeaderAction[] => {
+    if (!register) return [];
+    const limit = row.balanceCentavos - row.payments.reduce((sum, payment) => sum + (payment.confirmed ? 0 : payment.amountCentavos), 0);
+    const items: LeaderAction[] = [
+      ...formats.map(([format, label]) => ({
+        key: `export-${format}`, label: format === "print" ? "Print" : `Export ${label}`, icon: EXPORT_ICONS[format],
+        onClick: () => window.open(`/api/v1${path}/export?${new URLSearchParams({ month: register.month, memberId: row.memberId, format })}`, format === "print" ? "_blank" : undefined, "noopener,noreferrer"),
+      })),
+      ...(canManageSettings ? [{ key: "settings", label: "Payroll Settings", icon: Settings2, onClick: () => setSettingsFor(row) }] : []),
+      ...(register.canWithhold ? [{
+        key: "withhold",
+        label: row.withholdingReason ? "Remove BA Withholding" : "Withhold BA",
+        icon: Ban,
+        disabled: busy,
+        onClick: () => {
+          if (row.withholdingReason) {
+            confirm({ action: "withhold", memberId: row.memberId, month, reason: null }, "Remove BA Withholding", `Remove the withholding for ${row.memberName}.`, "BA withholding removed.");
+          } else setForm({ action: "withhold", memberId: row.memberId });
+        },
+      }] : []),
+      ...(register.canCorrect ? [{ key: "correct", label: "Correct Payroll", icon: Pencil, disabled: busy, onClick: () => setForm({ action: "correct", memberId: row.memberId }) }] : []),
+      ...(register.liveEnabled && register.canRequestEarly && !row.issues.length && !row.withholdingReason ? [{ key: "early", label: "Request Early BA", icon: CalendarPlus, disabled: busy, onClick: () => setForm({ action: "request-early", memberId: row.memberId }) }] : []),
+      ...(register.liveEnabled && register.canRecordPayment && register.lifecycle === "released" && limit > 0 && !row.excessEarlyBaCentavos ? [{ key: "payment", label: "Record Payment", icon: HandCoins, disabled: busy, onClick: () => setForm({ action: "record-payment", memberId: row.memberId, limit }) }] : []),
+    ];
+    return items;
+  };
   const sections: DetailSection[] = detail && register ? [
     { title: "Payroll breakdown", rows: [
       { label: "Position", value: detail.position },
@@ -271,34 +316,36 @@ export function LeaderPayrollPanel() {
 
   return <section aria-label="Leader payroll" className="tw:grid tw:min-w-0 tw:gap-4">
     {dialog}
-    <div className="tw:flex tw:flex-col tw:gap-4 tw:rounded-2xl tw:border tw:border-border tw:bg-card tw:p-4 tw:shadow-(--shadow-soft) tw:sm:p-5">
-      <div className="tw:flex tw:flex-wrap tw:items-end tw:justify-between tw:gap-4">
-        <div className="tw:grid tw:gap-2">
-          <Label htmlFor={monthId} className="tw:flex tw:items-center tw:gap-1.5 tw:text-muted-foreground"><CalendarDays aria-hidden="true" className="tw:size-4" />Payroll month</Label>
-          <Input id={monthId} type="month" value={month} disabled={command.isPending} className="tw:h-10 tw:w-52" onChange={(event) => {
-            setMonth(event.currentTarget.value);
-            setMemberId(null);
-          }} />
+    <div className="tw:grid tw:gap-3 tw:rounded-2xl tw:border tw:border-border tw:bg-card tw:p-4 tw:shadow-(--shadow-soft) tw:sm:p-5">
+      <div className="tw:flex tw:flex-wrap tw:items-end tw:justify-between tw:gap-3">
+        <div className="tw:grid tw:gap-1.5">
+          <Label htmlFor={monthId} className="tw:text-xs tw:font-semibold tw:text-muted-foreground">Payroll month</Label>
+          <div className="tw:relative">
+            <CalendarDays aria-hidden="true" className="tw:pointer-events-none tw:absolute tw:top-1/2 tw:left-3 tw:size-4 tw:-translate-y-1/2 tw:text-muted-foreground" />
+            <Input id={monthId} type="month" value={month} disabled={command.isPending} className="tw:h-9 tw:w-48 tw:pl-9" onChange={(event) => {
+              setMonth(event.currentTarget.value);
+              setMemberId(null);
+            }} />
+          </div>
         </div>
-        <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-          {canManageSettings ? <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:rounded-xl tw:border tw:border-border tw:bg-muted/40 tw:px-3 tw:py-2">
-            <span className="tw:flex tw:items-center tw:gap-1.5 tw:text-sm tw:font-medium"><Settings2 aria-hidden="true" className="tw:size-4 tw:text-muted-foreground" />Position terms</span>
-            {positions.map((position) => <div key={position} role="group" aria-label={`${position} position terms`} className="tw:flex tw:items-center tw:gap-1">
-              <span className="tw:text-xs tw:font-semibold tw:text-muted-foreground">{position}</span>
-              <PositionTermsButton position={position} />
-            </div>)}
-          </div> : null}
-          {register ? <PayrollExports month={register.month} /> : null}
-        </div>
+        {register ? <PayrollExports month={register.month} triggerClassName="tw:h-9" /> : null}
       </div>
-      <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-x-3 tw:gap-y-2 tw:border-t tw:border-border tw:pt-4 tw:text-sm">
-        <span className="tw:font-medium">Month status</span>
-        <Badge variant="outline" className={register && LIFECYCLE_CLASS[register.lifecycle]}>{register ? humanize(register.lifecycle) || EMPTY : EMPTY}</Badge>
-        {register && !register.liveEnabled ? <span className="tw:text-muted-foreground">Payment actions are unavailable.</span> : null}
-        {register?.canPrepare && register.lifecycle === "draft" ? <Button type="button" size="sm" disabled={busy || !register.liveEnabled || Boolean(hasIssues) || !register.rows.length}
-          onClick={() => confirm({ action: "prepare", month }, "Prepare payroll", `Prepare the ${month} register for approval. This does not record a payment.`, "Payroll prepared.")}>Prepare payroll</Button> : null}
-        {register?.liveEnabled && register.canApprove && register.lifecycle === "closed" ? <Button type="button" size="sm" variant="success" disabled={command.isPending || query.isFetching}
-          onClick={() => confirm({ action: "approve", month }, "Approve payroll", `Approve the ${month} register for payment. This does not record a payment.`, "Payroll approved.")}>Approve payroll</Button> : null}
+      <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-x-4 tw:gap-y-3 tw:border-t tw:border-border tw:pt-3">
+        <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:text-sm">
+          <span className="tw:text-xs tw:font-semibold tw:text-muted-foreground">Month status</span>
+          <Badge variant="outline" className={register && LIFECYCLE_CLASS[register.lifecycle]}>{register ? humanize(register.lifecycle) || EMPTY : EMPTY}</Badge>
+          {register && !register.liveEnabled ? <span className="tw:text-muted-foreground">Payment actions are unavailable.</span> : null}
+          {register?.canPrepare && register.lifecycle === "draft" ? <Button type="button" size="sm" className="tw:h-8" disabled={busy || !register.liveEnabled || Boolean(hasIssues) || !register.rows.length}
+            onClick={() => confirm({ action: "prepare", month }, "Prepare payroll", `Prepare the ${month} register for approval. This does not record a payment.`, "Payroll prepared.")}>Prepare payroll</Button> : null}
+          {register?.liveEnabled && register.canApprove && register.lifecycle === "closed" ? <Button type="button" size="sm" variant="success" className="tw:h-8" disabled={command.isPending || query.isFetching}
+            onClick={() => confirm({ action: "approve", month }, "Approve payroll", `Approve the ${month} register for payment. This does not record a payment.`, "Payroll approved.")}>Approve payroll</Button> : null}
+        </div>
+        {canManageSettings ? <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-1.5">
+          <span className="tw:mr-1 tw:flex tw:items-center tw:gap-1.5 tw:text-xs tw:font-semibold tw:text-muted-foreground"><Settings2 aria-hidden="true" className="tw:size-3.5" />Position terms</span>
+          {positions.map((position) => <div key={position} role="group" aria-label={`${position} position terms`}>
+            <PositionTermsButton position={position} label={position} className="tw:h-8 tw:px-2.5" />
+          </div>)}
+        </div> : null}
       </div>
     </div>
     {validMonth ? <QueryState isLoading={status === "loading" || query.isLoading} error={query.error} onRetry={() => void query.refetch()}>
@@ -321,6 +368,7 @@ export function LeaderPayrollPanel() {
               <TableHead scope="col" className="tw:text-right tw:text-xs tw:font-semibold tw:text-muted-foreground">Net payroll</TableHead>
               <TableHead scope="col" className="tw:text-right tw:text-xs tw:font-semibold tw:text-muted-foreground">Balance</TableHead>
               <TableHead scope="col" className="tw:w-10"><span className="tw:sr-only">Open details</span></TableHead>
+              <TableHead scope="col" className="tw:w-10"><span className="tw:sr-only">Actions</span></TableHead>
             </TableRow></TableHeader>
             <TableBody>{register.rows.length ? register.rows.map((row) => <TableRow key={row.memberId} tabIndex={0}
               aria-haspopup="dialog"
@@ -347,8 +395,9 @@ export function LeaderPayrollPanel() {
               <TableCell className="tw:text-right tw:font-medium tw:tabular-nums">{row.issues.length ? EMPTY : <Money value={row.netCentavos} />}</TableCell>
               <TableCell className="tw:text-right tw:tabular-nums">{row.issues.length ? EMPTY : <Money value={row.balanceCentavos} />}</TableCell>
               <TableCell className="tw:w-10"><ChevronRight aria-hidden="true" className="tw:ml-auto tw:size-4 tw:text-muted-foreground" /></TableCell>
+              <TableCell className="tw:w-10 tw:py-2" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}><RowActionsMenu itemName={row.memberName} extraItems={rowActions(row)} /></TableCell>
             </TableRow>) : <TableRow>
-              <TableCell colSpan={5} className="tw:whitespace-normal tw:py-10 tw:text-center tw:text-muted-foreground">
+              <TableCell colSpan={6} className="tw:whitespace-normal tw:py-10 tw:text-center tw:text-muted-foreground">
                 <Users aria-hidden="true" className="tw:mx-auto tw:mb-2 tw:size-6 tw:text-muted-foreground/60" />
                 No payroll rows for this month.
               </TableCell>
@@ -359,24 +408,15 @@ export function LeaderPayrollPanel() {
     </QueryState> : <p className="tw:text-sm tw:text-muted-foreground">Choose a payroll month.</p>}
     {detail && register ? <>
       <RecordDetailsSheet open={!form} onClose={() => setMemberId(null)} title={detail.memberName} subtitle={`Leader payroll for ${register.month}`} sections={sections}
-        footer={<div className="tw:flex tw:flex-wrap tw:gap-2">
-          <PayrollExports month={register.month} memberId={detail.memberId} />
-          {canManageSettings ? <PayrollSettingsButton leader={{ memberId: detail.memberId, name: detail.memberName, position: detail.position }} /> : null}
-          {register.canWithhold ? <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => {
-            if (detail.withholdingReason) {
-              setMemberId(null);
-              confirm({ action: "withhold", memberId: detail.memberId, month, reason: null }, "Remove BA withholding", `Remove the withholding for ${detail.memberName}.`, "BA withholding removed.");
-            } else setForm({ action: "withhold" });
-          }}>{detail.withholdingReason ? "Remove BA withholding" : "Withhold BA"}</Button> : null}
-          {register.canCorrect ? <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setForm({ action: "correct" })}>Correct payroll</Button> : null}
-          {register.liveEnabled && register.canRequestEarly && !detail.issues.length && !detail.withholdingReason ? <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setForm({ action: "request-early" })}>Request early BA</Button> : null}
-          {register.liveEnabled && register.canRecordPayment && register.lifecycle === "released" && paymentLimit > 0 && !detail.excessEarlyBaCentavos ? <Button type="button" size="sm" disabled={busy} onClick={() => setForm({ action: "record-payment", limit: paymentLimit })}>Record payment</Button> : null}
-        </div>} />
-      {form?.action === "withhold" ? <ReasonDialog open title="Withhold BA" description={`Enter the reason for withholding ${detail.memberName}'s basic allowance.`}
+        footer={<DetailActions inline actions={rowActions(detail)} />} />
+    </> : null}
+    {settingsFor ? <PayrollSettingsDialog leader={{ memberId: settingsFor.memberId, name: settingsFor.memberName, position: settingsFor.position }} onClose={() => setSettingsFor(null)} /> : null}
+    {target ? <>
+      {form?.action === "withhold" ? <ReasonDialog open title="Withhold BA" description={`Enter the reason for withholding ${target.memberName}'s basic allowance.`}
         confirmText="Withhold BA" successText="BA withheld." onClose={() => setForm(null)}
-        onSubmit={(reason) => command.mutateAsync({ action: "withhold", memberId: detail.memberId, month, reason })} />
-        : form?.action === "correct" ? <CorrectionForm row={detail} month={month} close={() => setForm(null)} submit={command.mutateAsync} />
-        : form ? <PaymentForm form={form} row={detail} month={month} close={() => setForm(null)} submit={command.mutateAsync} /> : null}
+        onSubmit={(reason) => command.mutateAsync({ action: "withhold", memberId: target.memberId, month, reason })} />
+        : form?.action === "correct" ? <CorrectionForm row={target} month={month} close={() => setForm(null)} submit={command.mutateAsync} />
+        : form ? <PaymentForm form={form} row={target} month={month} close={() => setForm(null)} submit={command.mutateAsync} /> : null}
     </> : null}
   </section>;
 }

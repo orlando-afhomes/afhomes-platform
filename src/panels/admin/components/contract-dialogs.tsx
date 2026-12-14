@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { BadgeCheck, Tag, Wallet } from "lucide-react";
 import { toast } from "sonner";
-import { useApproveDeal, useContractAction, useUpdateContract, useVipProducts } from "@/data/business-queries";
+import { useApproveDeal, useContractAction, useContractPayments, useUpdateContract, useVipProducts } from "@/data/business-queries";
 import { usePaymentSchemes } from "@/data/business-queries";
 import type { ContractView } from "@/data/contracts/contract-repository";
 import type { PaymentView } from "@/data/contracts/payment-repository";
@@ -49,7 +50,6 @@ export function ProposeTermsAmendmentDialog({ contract, onClose }: DialogProps) 
   const [price, setPrice] = useState(centavosToInputText(contract.priceCentavos));
   const [schemeId, setSchemeId] = useState(contract.schemeId);
   const [reason, setReason] = useState("");
-  const [signedReference, setSignedReference] = useState("");
   const [months, setMonths] = useState(String(contract.schedule.filter((line) => line.purpose === "installment").length));
   const [dates, setDates] = useState<Record<number, string>>(() => Object.fromEntries(contract.schedule.map((line) => [line.seq, line.dueDate ?? ""])));
   const [error, setError] = useState<string | undefined>();
@@ -57,11 +57,10 @@ export function ProposeTermsAmendmentDialog({ contract, onClose }: DialogProps) 
     const parsed = Number(price.replace(/,/g, ""));
     if (!Number.isFinite(parsed) || parsed <= 0) return setError("Enter a total price greater than zero.");
     if (!reason.trim()) return setError("Enter the reason for the change.");
-    if (contract.signedAgreementRecordedDate && !signedReference.trim()) return setError("Enter the signed amendment reference.");
     try {
       const parsedMonths = Number(months);
       if (contract.classification === "N" && (!Number.isInteger(parsedMonths) || parsedMonths < 1 || parsedMonths > 12)) return setError("Enter between 1 and 12 monthly payments.");
-      await action.mutateAsync({ id: contract.id, action: "proposeTermsAmendment", priceCentavos: Math.round(parsed * 100), schemeId, reason: reason.trim(), dueDates: dates, ...(contract.classification === "N" ? { months: parsedMonths } : {}), ...(signedReference ? { signedReference: signedReference.trim() } : {}) });
+      await action.mutateAsync({ id: contract.id, action: "proposeTermsAmendment", priceCentavos: Math.round(parsed * 100), schemeId, reason: reason.trim(), dueDates: dates, ...(contract.classification === "N" ? { months: parsedMonths } : {}) });
       toast.success("Amendment submitted for approval.");
       onClose();
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Could not submit the amendment."); }
@@ -72,7 +71,7 @@ export function ProposeTermsAmendmentDialog({ contract, onClose }: DialogProps) 
     {contract.classification === "N" ? <TextField label="Monthly payments (1 to 12)" required value={months} onChange={setMonths} inputMode="numeric" /> : null}
     {contract.schedule.map((line) => <StandardDateField key={line.seq} label={`Payment ${line.seq} due date`} value={dates[line.seq] ?? ""} onChange={(value) => setDates((current) => ({ ...current, [line.seq]: value }))} />)}
     <TextAreaField label="Reason" required value={reason} onChange={setReason} />
-    {contract.signedAgreementRecordedDate ? <TextField label="Signed amendment reference" required value={signedReference} onChange={setSignedReference} /> : null}
+    {contract.signedAgreementRecordedDate ? <TextField label="Signed Reference" value="Assigned on submit (AM-YYYY-NNNN)" onChange={() => undefined} disabled hint="The system numbers the signed amendment." /> : null}
   </FormDialog>;
 }
 
@@ -99,9 +98,7 @@ export function TierChangeDialog({ contract, payments, onClose }: DialogProps & 
   const priceCentavos = special ? parsePesoToCentavos(price) ?? 0 : target && scheme ? schemePriceCentavos(target, scheme) : 0;
   const paidCentavos = totalVerifiedCentavos(payments);
   const split = priceCentavos > 0 ? creditTransferSplit(paidCentavos, priceCentavos) : { creditCentavos: 0, excessCentavos: 0 };
-  const [signedReference, setSignedReference] = useState(returned?.signedReference ?? "");
   const [reason, setReason] = useState(returned?.reason ?? "");
-  const needsReference = special || !beforeNumber || Boolean(contract.signedAgreementRecordedDate);
   const [error, setError] = useState<string | undefined>();
 
   const chooseProduct = (value: string) => {
@@ -112,17 +109,16 @@ export function TierChangeDialog({ contract, payments, onClose }: DialogProps & 
 
   const send = async () => {
     if (!target || !scheme) return setError("Choose a card level and payment plan.");
-    if (needsReference && !signedReference.trim()) return setError(beforeNumber ? "Enter the signed amendment reference." : "Enter the signed Reservation Agreement or Grant reference.");
     if (!reason.trim()) return setError("Enter the reason for the card level change.");
     if (priceCentavos <= 0) return setError(special ? "Enter the agreed price in pesos, with up to two decimal places." : "Choose a card level and plan with a price.");
     const count = Number(months);
     if (special && (!Number.isInteger(count) || count < 1 || count > 12)) return setError("Enter between 1 and 12 monthly payments.");
     try {
       if (beforeNumber) {
-        await action.mutateAsync({ id: contract.id, action: "proposeTermsAmendment", productCode: target.code, priceCentavos, schemeId: scheme.id, reason: reason.trim(), ...(special ? { months: count } : {}), ...(signedReference.trim() ? { signedReference: signedReference.trim() } : {}) });
+        await action.mutateAsync({ id: contract.id, action: "proposeTermsAmendment", productCode: target.code, priceCentavos, schemeId: scheme.id, reason: reason.trim(), ...(special ? { months: count } : {}) });
         toast.success("Level change submitted for approval.");
       } else {
-        await action.mutateAsync({ id: contract.id, action: "requestTierChange", productCode: target.code, schemeId: scheme.id, signedReference: signedReference.trim(), reason: reason.trim(), ...(special ? { priceCentavos, months: count } : {}) });
+        await action.mutateAsync({ id: contract.id, action: "requestTierChange", productCode: target.code, schemeId: scheme.id, reason: reason.trim(), ...(special ? { priceCentavos, months: count } : {}) });
         toast.success(special ? "Card level change sent to the Super Administrator." : "Card level change requested. The Administrator approves it, then a different Finance user confirms it.");
       }
       onClose();
@@ -133,7 +129,7 @@ export function TierChangeDialog({ contract, payments, onClose }: DialogProps & 
 
   const money = (value: number) => `₱${(value / 100).toLocaleString("en-PH", { minimumFractionDigits: 2 })}`;
   return (
-    <FormDialog open title="Change Card Level" description={beforeNumber ? "No VIP Number is issued yet, so the level changes on this same contract and sale. Approved payments stay on the contract." : "A new VIP Number and a replacement sale are created. All verified money is credited to the new level; any excess goes to Finance refund review."} submitText={beforeNumber ? "Submit Level Change" : "Request Level Change"} pending={action.isPending} error={error} onClose={onClose} onSubmit={() => void send()}>
+    <FormDialog open title="Change Card Level" description={beforeNumber ? "No VIP Number yet. This change keeps the same contract, sale, and approved payments." : "A new VIP Number and a replacement sale are created. All verified money is credited to the new level; any excess goes to Finance refund review."} submitText={beforeNumber ? "Submit Change" : "Request Level Change"} pending={action.isPending} error={error} onClose={onClose} onSubmit={() => void send()}>
       <SelectField label="New card level" required value={productCode} options={products.map((product) => ({ value: product.code, label: product.name || product.tier }))} onChange={chooseProduct} />
       <SelectField label="Payment plan" required value={scheme?.id ?? ""} options={availableSchemes.map((item) => ({ value: item.id, label: item.label }))} onChange={setSchemeId} />
       {special ? <>
@@ -142,15 +138,19 @@ export function TierChangeDialog({ contract, payments, onClose }: DialogProps & 
       </> : null}
       {target && scheme && priceCentavos > 0 ? (
         <div className="tw:rounded-md tw:border tw:border-border tw:p-3 tw:text-sm">
-          <div className="tw:grid tw:grid-cols-2 tw:gap-2">
-            <span className="tw:text-muted-foreground">New price</span><span className="tw:text-right tw:font-medium">{money(priceCentavos)}</span>
-            <span className="tw:text-muted-foreground">Verified money credited</span><span className="tw:text-right">{money(split.creditCentavos)}</span>
-            <span className="tw:text-muted-foreground">{split.excessCentavos > 0 ? "Excess for refund review" : "Balance after credit"}</span><span className="tw:text-right">{money(split.excessCentavos > 0 ? split.excessCentavos : Math.max(0, priceCentavos - split.creditCentavos))}</span>
-          </div>
-          <p className="tw:mt-2 tw:text-muted-foreground">{beforeNumber ? "The Terms Amendment rebuilds the schedule, benefits, validity and payment code. Any excess is flagged for Finance refund review." : "The old sale closes as Upgraded or Downgraded under OCT R32: released unpaid commissions are held and paid commissions are clawed back. The new sale earns at its own level from zero."}</p>
+          <dl className="tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:gap-2">
+            <dt className="tw:flex tw:items-center tw:gap-2 tw:text-muted-foreground"><Tag aria-hidden="true" className="tw:size-4 tw:shrink-0" />New Price:</dt>
+            <dd className="tw:text-right tw:font-medium">{money(priceCentavos)}</dd>
+            <dt className="tw:flex tw:items-center tw:gap-2 tw:text-muted-foreground"><BadgeCheck aria-hidden="true" className="tw:size-4 tw:shrink-0" />Verified Money Credited:</dt>
+            <dd className="tw:text-right">{money(split.creditCentavos)}</dd>
+            <dt className="tw:flex tw:items-center tw:gap-2 tw:text-muted-foreground"><Wallet aria-hidden="true" className="tw:size-4 tw:shrink-0" />{split.excessCentavos > 0 ? "Excess for Refund Review:" : "Balance After Credit:"}</dt>
+            <dd className="tw:text-right">{money(split.excessCentavos > 0 ? split.excessCentavos : Math.max(0, priceCentavos - split.creditCentavos))}</dd>
+          </dl>
+          <hr className="tw:my-4 tw:border-0 tw:border-t tw:border-border" />
+          <p className="tw:text-muted-foreground">{beforeNumber ? "The Terms Amendment rebuilds the schedule, benefits, validity and payment code. Any excess is flagged for Finance refund review." : "The old sale closes as Upgraded or Downgraded under OCT R32: released unpaid commissions are held and paid commissions are clawed back. The new sale earns at its own level from zero."}</p>
         </div>
       ) : null}
-      <TextField label={beforeNumber ? "Signed amendment reference" : "Signed Reservation Agreement or Grant reference"} required={needsReference} value={signedReference} onChange={setSignedReference} />
+      <TextField label={beforeNumber ? "Signed Reference" : "Signed Agreement Reference"} value={returned?.signedReference ?? "Assigned on submit (AM-YYYY-NNNN)"} onChange={() => undefined} disabled hint="The system numbers the signed agreement." />
       <TextAreaField label="Reason" required value={reason} onChange={setReason} />
     </FormDialog>
   );
@@ -175,6 +175,12 @@ export function ApproveLevelChangeDialog({ contract, onClose }: DialogProps) {
   return <FormDialog open title="Approve Non-Standard Level Change" description={`Signed agreement or amendment reference: ${change?.signedReference ?? "Not recorded"}. Enter the separate signed approval reference.`} submitText="Approve Level Change" pending={action.isPending} error={error} onClose={onClose} onSubmit={() => void send()}>
     <TextField label="Signed approval reference" required value={reference} onChange={setReference} />
   </FormDialog>;
+}
+
+/** Loads the contract's payments for the level-change dialog, so a list row can open it without prefetching them. */
+export function TierChangeDialogForContract({ contract, onClose }: DialogProps) {
+  const payments = useContractPayments(contract.id).data?.items ?? [];
+  return <TierChangeDialog contract={contract} payments={payments} onClose={onClose} />;
 }
 
 export function RequestCancellationDialog({ contract, onClose }: DialogProps) {  const action = useContractAction();

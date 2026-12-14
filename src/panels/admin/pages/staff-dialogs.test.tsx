@@ -38,7 +38,6 @@ function renderProfile() {
       editStaff={null}
       profileStaff={staff}
       profileAccount={account}
-      onOpenEdit={() => undefined}
       onCloseForm={() => undefined}
       onCloseProfile={() => undefined}
     />,

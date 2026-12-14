@@ -2,8 +2,10 @@
 
 import * as React from "react"
 import { cn } from "@/shared/lib/utils"
+import { labelCase } from "@/shared/lib/label-case"
 
-function Label({ className, ...props }: React.ComponentProps<"label">) {
+/** Every visible label starts each word with a capital letter (owner instruction, 2026-12-14). */
+function Label({ className, children, ...props }: React.ComponentProps<"label">) {
   return (
     <label
       data-slot="label"
@@ -12,7 +14,9 @@ function Label({ className, ...props }: React.ComponentProps<"label">) {
         className
       )}
       {...props}
-    />
+    >
+      {typeof children === "string" ? labelCase(children) : children}
+    </label>
   )
 }
 

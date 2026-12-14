@@ -10,11 +10,8 @@ import type { PaymentStatus } from "@/modules/finance/types";
 /**
  * Finance payment row-menu ↔ detail-sheet parity (payment-actions.tsx).
  *
- * `itemsFor()` (lines ~210-230) is defined inside the `usePaymentActions` hook
- * and is NOT exported, so it cannot be imported in isolation. Both surfaces
- * consume that one helper:
- *   - row menu:  `rowActions` passes `itemsFor(payment)` plus the Testing-mode Delete
- *   - detail sheet footer: `detailFooter` maps `itemsFor(detail)` and keeps its own purge button
+ * `itemsFor()` is defined inside the `usePaymentActions` hook. Both surfaces
+ * consume that one helper, including the gated permanent delete.
  * Parity therefore holds by construction; this file pins the gating contract at
  * the closest importable level (the real `canCorrectPayment` + `adjustableCentavos`
  * helpers the hook delegates to) and asserts the source wiring stays shared.
@@ -171,7 +168,7 @@ describe("payment-actions parity: row menu vs detail-sheet footer", () => {
     const dangerMarks = source.match(/tone:\s*"danger"/g) ?? [];
     expect(dangerMarks.length).toBe(3);
     expect(source).toContain('{ key: "reject", label: "Reject", tone: "danger"');
-    expect(source).toContain('{ key: "purge", label: "Delete", tone: "danger"');
+    expect(source).toContain('{ key: "purge", label: "Delete Permanently", tone: "danger"');
     expect(source).toContain('{ key: "verify", label: "Verify", tone: "success"');
     expect(source).toContain('variant: TONE_VARIANT[item.tone ?? "default"]');
   });
@@ -182,7 +179,8 @@ describe("payment-actions parity: row menu vs detail-sheet footer", () => {
     expect(source).toContain("const canPurge = usePurgeSelection();");
     expect(source).toContain("if (canPurge) items.push(");
     expect(source).toContain('<PurgeDialog type="receipt"');
-    expect(source).toContain('canPurge && { key: "purge", label: "Delete permanently", variant: "destructive" as const, icon: Trash2, menu: true');
+    expect(source).toContain('if (canPurge) items.push({ key: "purge", label: "Delete Permanently"');
+    expect(source).toContain('menu: item.key === "purge"');
   });
 
   it("resets the Verify spinner on a chain that handles a rejected request", () => {
@@ -196,12 +194,8 @@ describe("payment-actions parity: row menu vs detail-sheet footer", () => {
     const source = readSource();
     // Exactly one shared helper definition.
     expect(source.match(/const itemsFor = /g)?.length ?? 0).toBe(1);
-    // Row menu consumes it (plus the Testing-mode Delete added after it) …
-    expect(source).toContain("const items = itemsFor(payment);");
-    expect(source).toContain("extraItems={items}");
+    expect(source).toContain("extraItems={itemsFor(payment)}");
     expect(source).not.toContain("Start review");
-    // … and the detail footer maps the same helper over the open detail record …
-    expect(source).toContain("...itemsFor(detail).map((item) => ({ ...item,");
-    // … preserving key, label, danger styling, and the gate outcome (onClick) with no filtering.
+    expect(source).toContain("actions={itemsFor(detail).map((item) => ({ ...item,");
   });
 });

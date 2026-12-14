@@ -20,7 +20,7 @@ describe("verify limit panel", () => {
       return undefined;
     });
 
-    const input = await screen.findByLabelText(/Searches allowed per device/);
+    const input = await screen.findByLabelText(/Searches Allowed Per Device/);
     await user.clear(input);
     await user.type(input, "1.5");
     expect(input).toHaveValue("1.5");

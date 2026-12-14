@@ -1,10 +1,12 @@
 "use client";
 
-import { useUnreadRows } from "../notifications/record-read";
+import { useMarkRecordRead, useUnreadRows } from "../notifications/record-read";
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useContractsPage } from "@/data/business-queries";
+import { RowActionsMenu } from "@/shared/components/modern/row-menu";
+import { useCancellationActions } from "../components/cancellation-actions";
 import { useTierDisplayName } from "../components/use-name";
 import { CANCELLATION_GROUND_LABELS } from "@/modules/contracts/types";
 import type { TableOrder } from "@/shared/lib/table-order";
@@ -25,6 +27,8 @@ const CANCELLATION_ORDER: TableOrder<CancellationRow> = { date: (row) => row.can
 /** Cancellations tab of the Finance area ([finance]). */
 export function FinanceCancellationsPanel() {
   const isRowUnread = useUnreadRows("contract");
+  const markRead = useMarkRecordRead("contract");
+  const { itemsFor, dialogs } = useCancellationActions();
   const router = useRouter();
   const contracts = useContractsPage(REQUESTS_QUERY);
   const tierName = useTierDisplayName();
@@ -47,7 +51,8 @@ export function FinanceCancellationsPanel() {
   return (
     <QueryState isLoading={contracts.isLoading} error={contracts.error}>
       <FilterBar search={search} onSearch={setSearch} searchLabel="Search cancellation requests" filters={[{ label: "Ground filter", value: groundFilter, onChange: setGroundFilter, options: optionsFrom("All grounds", requests.map((item) => item.cancellation?.ground), (value) => CANCELLATION_GROUND_LABELS[value as keyof typeof CANCELLATION_GROUND_LABELS] ?? humanize(value)) }]} />
-      <DataTable isRowUnread={isRowUnread} data={visible} columns={columns} getRowId={(row) => row.id} caption="Cancellation Requests" orderBy={CANCELLATION_ORDER} onRowOpen={(row) => router.push(`/admin/finance/cancellations/${row.id}`)} getRowLabel={(row) => `Open cancellation request from ${row.customerName}`} emptyText={requests.length === 0 ? "No cancellation is awaiting confirmation." : "No requests match the filters."} />
+      <DataTable isRowUnread={isRowUnread} data={visible} columns={columns} getRowId={(row) => row.id} caption="Cancellation Requests" orderBy={CANCELLATION_ORDER} onRowOpen={(row) => router.push(`/admin/finance/cancellations/${row.id}`)} getRowLabel={(row) => `Open cancellation request from ${row.customerName}`} rowActions={(row) => <RowActionsMenu itemName={`cancellation request from ${row.customerName}`} onOpen={() => markRead(row.id)} extraItems={itemsFor(row)} />} emptyText={requests.length === 0 ? "No cancellation is awaiting confirmation." : "No requests match the filters."} />
+      {dialogs}
     </QueryState>
   );
 }

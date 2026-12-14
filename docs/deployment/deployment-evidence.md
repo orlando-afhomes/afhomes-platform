@@ -6,14 +6,14 @@ The production release procedure is in the [deployment runbook](deployment-recor
 
 
 <!-- DEPLOYMENT_CONFIG_START -->
-Generated 2026-12-08 20:09 (Manila) from the files in this repository at develop ecab3d4 + uncommitted changes. Do not edit this section by hand.
+Generated 2026-12-14 11:54 (Manila) from the files in this repository at orlando/develop 36b5076 + uncommitted changes. Do not edit this section by hand.
 
 | Setting | Value |
 | --- | --- |
 | Runtime sizing | cpu 1, memory 1024 MiB, instances 0 to 2, concurrency 80 (`apphosting.yaml`) |
 | Node and Next.js | Node 24.x, Next.js 16.4.5 (`package.json`) |
 | SQL Connect | service `afhomes`, location `asia-southeast1`, Cloud SQL instance `afhomes-prod`, database `afhomes` |
-| Production schema copy | in sync with `dataconnect/schema` |
+| Production schema copy | **OUT OF SYNC with `dataconnect/schema`: re-copy and review the diff before a production deploy** |
 | Production connector copy | in sync with `dataconnect/connector` |
 | Restricted mode | off (public pages are open, protected areas need a sign-in) |
 
@@ -38,6 +38,7 @@ Environment variables in `apphosting.yaml` (secrets show their Secret Manager na
 <!-- DEPLOYMENT_LOG_START -->
 | When (Manila) | Action | Result | Revision | Source |
 | --- | --- | --- | --- | --- |
+| 2026-12-14 11:54 | Owner-directed production release without PR: release/v1.0 e206b2f..36b5076; App Hosting build-2026-12-14-001 is Current. Additive payroll tables created (leader_payroll, payroll_position_terms, payroll_profile) after the Dec 13 11:08 PM backup; SQL Connect connectors deployed; sql:diff exact match. Smoke checks: / 200, /login 200, signed-out /admin 307, /api/v1/customers 401, /api/v1/audit 401, /api/v1/commissions/payroll 401. Signed-in production check: Reports > Leader Allowances loaded with no console errors; empty register for 2026-12. No production records changed. | noted | orlando/develop 36b5076 + uncommitted changes | Manual note |
 | 2026-12-11 01:57 | Owner-directed release without PR: `release/v1.0` fast-forwarded to `d8b0cff`; App Hosting build-2026-12-10-003 is Current. Smoke checks: `/` 200, `/login` 200, signed-out `/admin` 307, `/api/v1/customers` 401, `/api/v1/audit` 401, removed cleanup candidates endpoint 404. Signed-in read-only check: Data Cleanup has no Records table and keeps the delete notes table; Audit Logs shows the tick column because the owner's existing Testing mode is On (updated 2026-12-11 00:25 Manila) and no events were deleted; Customers is empty. Browser console had no errors. No database migration or production record change was made. | noted | develop d8b0cff | Manual note || 2026-12-11 00:20 | Signed-in production smoke test (owner session, read-only): Dashboard, Data Cleanup, Roles, Audit Logs and Commissions loaded. Data Cleanup showed Testing mode Off with no tick/delete/clear-note controls; signed-in candidates API returned 200 with an empty page and the fake commission evidence request returned 404. Role grid disabled Dashboard, Reports and Audit Logs Create/Edit/Delete; Select all showed 79 of 79 and left those view-only boxes unchecked. Audit Logs showed 13 read-only events. Browser console had no errors, only CSS preload warnings. No production records were changed. | noted | develop 8c66883 + uncommitted evidence | Manual note |
 | 2026-12-10 23:57 | Owner-directed release without PR: `release/v1.0` fast-forwarded to `8c66883`. GitHub rejected the normal push twice with Internal Server Error, so the same fast-forward ref update was applied through the GitHub API. App Hosting build-2026-12-10-002 is Current. Smoke checks: `/` 200, `/login` 200, signed-out `/admin` 307 to login, `/api/v1/customers` 401, new cleanup candidates endpoint 401, new commission evidence endpoint 401. | noted | develop 8c66883 | Manual note |
 | 2026-12-10 23:36 | Owner-approved production database update through Cloud SQL Studio: replaced the purge_record guard so DELETE is allowed for the Super Administrator note-removal path and UPDATE stays refused; confirmed `firebasewriter_afhomes_public` has DELETE. Rehearsal with a temporary sentinel row: UPDATE failed with the new message, DELETE succeeded, sentinel removed (0 left). Backups: latest automatic 2026-12-09 23:20, point-in-time recovery enabled. No schema or table-data migration. | noted | develop 3397cb5 | Manual note |

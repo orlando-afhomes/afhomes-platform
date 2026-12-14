@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { recordKey } from "@/modules/notifications/unread";
 import { useNotifications } from "@/shared/providers/notifications-provider";
 
@@ -48,9 +48,12 @@ export function useActionableRecords(type: string, rows: readonly { id: string }
  */
 export function useMarkRecordRead(type: string) {
   const { unreadRecords, markRecordsRead } = useNotifications();
+  // A table may memoize its columns with this handler, so read the latest feed state at call time.
+  const latest = useRef({ unreadRecords, markRecordsRead });
+  useEffect(() => { latest.current = { unreadRecords, markRecordsRead }; });
   return (id: string) => {
-    const ids = unreadRecords?.get(recordKey(type, id));
-    if (ids?.length) markRecordsRead?.(ids);
+    const ids = latest.current.unreadRecords?.get(recordKey(type, id));
+    if (ids?.length) latest.current.markRecordsRead?.(ids);
   };
 }
 

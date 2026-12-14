@@ -217,7 +217,8 @@ export function DataTable<T>({
             ) : (
               rows.map((row, index) => {
                 // A row with no view action and no row menu shows no unread badge or tint (owner decision, 2026-12-13).
-                const hasAction = Boolean(onRowOpen) || Boolean(rowActions && (rowHasActions ? rowHasActions(row.original) : true));
+                // A table may keep its menu in its own Actions column; `rowHasActions` alone is then the declaration.
+                const hasAction = Boolean(onRowOpen) || (rowHasActions ? rowHasActions(row.original) : Boolean(rowActions));
                 const unread = hasAction && Boolean(isRowUnread?.(row.original));
                 return (
                 <TableRow

@@ -37,6 +37,12 @@ describe("DataTable empty values and rows", () => {
   });
 });
 
+it("shows the unread badge for a row whose menu lives in its own column", () => {
+  const columns = columnsOf(1, [{ id: "actions", header: "Actions", cell: () => <button type="button">Menu</button> }]);
+  render(<DataTable caption="Column menu" data={data} columns={columns} getRowId={(row) => row.id} emptyText="None" isRowUnread={() => true} rowHasActions={() => true} />);
+  expect(screen.getAllByRole("row")[1]).toHaveAttribute("data-unread", "true");
+});
+
 function SelectionHarness() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const rows = Array.from({ length: 11 }, (_, index) => ({ id: `r${index + 1}` }));

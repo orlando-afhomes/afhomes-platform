@@ -19,7 +19,7 @@ import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table
 import { QueryState } from "@/shared/components/modern/query-state";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
 import { FormDialog } from "@/shared/components/modern/form-dialog";
-import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
+import { ReadOpenedRecord, useMarkRecordRead, useUnreadRows } from "../notifications/record-read";
 import { RowActionsMenu } from "@/shared/components/modern/row-menu";
 import { StatusBadge } from "@/shared/components/modern/status-badge";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm";
@@ -67,6 +67,10 @@ export function ListsPage({
 } = {}) {
   const canManage = useOperation("settings.lists.manage");
   const isRowUnread = useUnreadRows(listRecordType);
+  // One hook per record type, because the mark is keyed by the row's type.
+  const markEntryRead = useMarkRecordRead("reference-entry");
+  const markOutletRead = useMarkRecordRead("outlet");
+  const markRead = (row: ListRow) => (row.type === undefined ? markEntryRead(row.id) : markOutletRead(row.id));
   const entriesQuery = useReferenceEntries();
   const outletsQuery = useOutlets();
   const createEntry = useCreateReferenceEntry();
@@ -156,6 +160,7 @@ export function ListsPage({
           return (
             <RowActionsMenu
               itemName={item.name}
+              onOpen={() => markRead(item)}
               onEdit={() => {
                 setEditing(item);
                 setEditFormOpen(true);
@@ -214,6 +219,7 @@ export function ListsPage({
         columns={columns}
         getRowId={(row) => row.id}
         isRowUnread={isRowUnread}
+        rowHasActions={() => canManage}
         emptyText={`No ${current.label.toLowerCase()} found.`}
       />
       </QueryState>

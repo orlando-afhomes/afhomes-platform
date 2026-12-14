@@ -12,7 +12,7 @@ import { humanize } from "@/shared/lib/humanize";
 import { commissionRoleLabel } from "@/modules/commissions/types";
 import { formatPeso } from "@/shared/lib/money";
 import { matchesSearch, optionsFrom } from "@/shared/lib/search";
-import { describeFilters, ReportFrame, ReportTable, useReportRange, type ReportColumn } from "../components/report-shell";
+import { describeFilters, ReportFrame, ReportTable, useReportRange, type ReportColumn, type ReportTotal } from "../components/report-shell";
 
 const COLUMNS: ReportColumn<CommissionView>[] = [
   { header: "Recipient", value: (item) => item.recipientName },
@@ -52,6 +52,11 @@ export function CommissionReportPanel() {
     status !== "all" ? `Status: ${humanize(status)}` : null,
     role !== "all" ? `Role: ${commissionRoleLabel(role)}` : null,
   ]);
+  const totals: ReportTotal[] = [
+    { label: "Approved", value: formatPeso(approvedInPeriod) },
+    { label: "Paid", value: formatPeso(paidInPeriod) },
+    { label: "Approved, Unpaid", value: formatPeso(approvedUnpaid) },
+  ];
   return (
     <ReportFrame range={range}>
       <AdminStatGrid columns={3}>
@@ -59,7 +64,7 @@ export function CommissionReportPanel() {
         <AdminStatCard loading={commissions.isLoading} error={commissions.error} label="Paid" value={<Money value={paidInPeriod} />} icon={Banknote} tone="success" />
         <AdminStatCard loading={commissions.isLoading} error={commissions.error} label="Approved, Unpaid" value={<Money value={approvedUnpaid} />} icon={Clock} tone="accent" />
       </AdminStatGrid>
-      <ReportTable report="Commission Report" fileName="commissions" range={range} metadata={metadata} columns={COLUMNS} rows={rows} getRowId={(row) => row.id} unreadRecordType="commission" loading={commissions.isLoading} error={commissions.error} emptyText="No commissions match."
+      <ReportTable report="Commission Report" fileName="commissions" range={range} metadata={metadata} columns={COLUMNS} rows={rows} totals={totals} getRowId={(row) => row.id} unreadRecordType="commission" loading={commissions.isLoading} error={commissions.error} emptyText="No commissions match."
         filters={(exportButton) => <FilterBar search={search} onSearch={setSearch} searchLabel="Search commissions" filters={[
           { label: "Commission status filter", value: status, onChange: setStatus, options: optionsFrom("All statuses", inPeriod.map((item) => item.status), humanize) },
           { label: "Commission role filter", value: role, onChange: setRole, options: optionsFrom("All roles", inPeriod.map((item) => item.role), commissionRoleLabel) },

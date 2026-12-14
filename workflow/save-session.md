@@ -111,52 +111,66 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 # Latest Session Snapshot
 
 ## 1. Session Metadata
-- Saved: 2026-12-13 14:55 Asia/Manila. Repository: `afhomes-platform`; branch: `orlando/develop`; HEAD: `8fbca14` (checked at save).
-- Objective: finish and verify unread record rows locally, polish the sidebar and table indicators, then remove the completed phase from the task list.
-- Context: earlier work was compacted. Verification results below come from the recorded runs, not new runs during `/save`.
+- Saved at: 2026-12-14 11:07 Asia/Manila.
+- Repository: `afhomes-platform`. Branch: `orlando/develop`. HEAD: `e19eba3` (local, `origin/orlando/develop` and `origin/develop` all at `e19eba3`).
+- Session objective: finish the Phase 1-2 permanent-delete work, the notification badge rule, the printed RA No./Ref No., and the IGP project delete; verify in Chrome; then commit, push and merge without a PR.
+- Development phase: Phase 1-2 complete and merged. Phase 3 Leader Payroll go-live is being worked on by a separate session (uncommitted files in the tree).
+- Context note: the first part of this conversation was compacted. Facts below are verified from commands run in this session unless marked assumed.
 
 ## 2. Current Project State
-- Unread rows and the visual follow-up are complete on localhost. `docs/tasks/todo.md` now lists Phase 1 Excel workbook replacement (on hold) and Phase 2 Custom domain (last).
-- Shared read state drives the bell, navigation dots, and rows per user in the current browser. Key files: `src/panels/admin/providers/notifications-provider.tsx`, `src/panels/admin/notifications/record-read.tsx`, `src/modules/notifications/unread.ts`, and `src/shared/components/modern/data-table.tsx`.
-- Last observed: `http://localhost:3000/login` returned HTTP 200 and the app was using disposable test emulators (Auth 9296, Storage 9297, SQL Connect 9596, hub 4496). Current process status was not rechecked at save. Earlier snapshot records normal emulators stopped, with an export at `.firebase/local-baseline`. Do not run both sets at once. Test data is no longer pristine; regression fixtures and a browser draft may remain. Normal local data and production were not touched by this work.
+- Permanent delete works for every row Delete: preview, type-the-name confirm, reason, delete note. Types: department, role, staff, account, tier level (with its products), product, outlet, list entry, IGP unit, IGP project (with its units), customer, sale, receipt, member, audit event.
+- Records in use are blocked (products used by a contract or sale, IGP units/projects used by an IGP sale, outlets/list entries in use); those are deactivated instead.
+- Notification rule: the bell, sidebar dots and tab dots count only unread events whose record exists and has an accessible row view or action. Audit-only events (exports, payroll exports) stay in Activity but do not count.
+- Reservation PDF prints `RA No. NNNN` (from customer ID `YYYY-NNNN`) beside "Reservation No.", the VIP Number on the line below, and the latest approved receipt's Ref No., date and mode.
+- Another session is mid-work on reports and payroll (19 unstaged files, 3 untracked). Do not touch them.
 
 ## 3. Important Decisions
-- Other users' eligible Activity actions can mark records unread. Match exact record type and stable ID only. Successful record open clears known matching events; list links, failed/denied opens, and later events are not cleared. Keep no-match events in Activity and the bell where eligible.
-- Owner chose up to 2,000 read marks per browser user, prioritizing events still in the loaded feed. No database schema change or cross-device sync. Known no-row cases include accreditation, receipts inside an IGP sale, approved payout lists, and spreadsheet sign-offs.
-- Owner approved red dots on icon top-right corners and pale green unread rows with a red badge before the first data value. Keep names aligned and an accessible Unread description.
-- Owner approved one disposable test reseed for the clean regression run only. No additional reset, production checks, Git writes, deployment, or later phase is authorized by this snapshot.
+- Owner decisions this session: IGP projects get a permanent delete (units go with the project; blocked if any IGP sale uses it); row badges clear on row click and on opening the three-dot menu; Settings -> Data Cleanup holds delete notes only (no Testing-mode switch); bell counts only actionable records.
+- Bell rule implemented as a record-existence check per event type, using the same scoped repositories the tables use. A failed or denied lookup never counts as actionable.
+- Git: owner directly commanded "commit, push and merge without PR" on 2026-12-14. That was done for this session's change only.
+- Restrictions: deployments, production migrations and every future Git write need a new direct owner command. `docs/tasks/todo.md` and the payroll files belong to another session; leave them.
 
 ## 4. Completed Work
-- Documented the rules and exact table/openers inventory in `docs/business-rules/12-audit.md` and `docs/development/frontend.md`; wired inventory surfaces to the shared unread state and successful-open handling.
-- Polished `src/panels/admin/components/nav-list.tsx`, the shared table, and `src/theme/tokens.css`. Matched the red unread color on other touched surfaces. Added sidebar placement and table badge checks.
-- Reseeded only the disposable test database with `npm run db:seed:test`; confirmed the sample baseline (1 customer, 1 contract, 2 payments, 11 accounts), then ran the documented serial emulator suite. After visual QA and focused tests the owner requested checklist cleanup; removed the completed phase and verified the remaining order and diff.
-- Earlier, separate work is still local: Non-Standard card-level change and same-level price-cut clawback. Relevant rules are docs 05–08 and `docs/implementation/decision-register.md`; implementation centers on `src/server/services/contracts.ts` and `src/server/services/tier-change.ts`. Preserve it when reviewing unread work. Paid BA/PA offsets were deferred into the Excel phase; paid Personal Bonus remains manual.
+- Permanent delete: `src/server/services/data-cleanup.ts`, `src/modules/data-cleanup/{map,types}.ts`, `src/app/api/v1/data-cleanup/{preview,purge,settings}/route.ts`, `src/panels/admin/components/purge-button.tsx`, `src/panels/admin/pages/data-cleanup.tsx`.
+- Notifications: `src/panels/admin/providers/notifications-provider.tsx`, `src/panels/admin/notifications/{module-nav,record-read}.tsx`, new `src/panels/admin/notifications/actionable-rows.ts`, `src/shared/components/modern/{data-table,row-menu}.tsx`, `src/panels/admin/pages/{lists,departments,roles,customers,sales,finance,staff,igp-projects}.tsx`.
+- Printing: `src/panels/admin/documents/print-pdf.ts`, `src/modules/contracts/print-data.ts` (keeps `customerNumber` in the print snapshot).
+- Docs updated: `docs/business-rules/{01,02,04,05,06,07,08,09,12,14}.md`, `docs/development/frontend.md`, `docs/implementation/{decision-register,role-actions}.md`.
+- Commits: `1f17ef4` (payroll/IGP, created by another session) and `e19eba3` "Show unread badges on action-column rows and clear them on open" (this session, 5 files, +48/-5).
+- Merge: `b1bded0..e19eba3 orlando/develop -> develop` (fast-forward, no PR, no conflicts).
 
 ## 5. Git Working Tree
-- Staged: none. Deleted/renamed: none reported. No Git writes or deployment occurred.
-- Unstaged: 77 tracked content diffs at inspection, including this snapshot (an older update already existed). `git status --short` also listed two generated Data Connect schema paths (`input.gql`, `relation.gql`) not reported as content diffs; Git reported line-ending warnings for them. These predated the unread work.
-- This-session unread work: docs 12-audit, frontend and the task list; `src/modules/notifications/unread*`; shared notifications provider and table/tests; admin notifications provider, sidebar/tests and table/record-opening integrations; `src/theme/tokens.css`. `docs/tasks/todo.md`, `contract-detail.tsx`, and `notifications-menu.tsx` overlap earlier work. Some other admin changes could not be attributed with certainty from the compacted context; review actual hunks before any authorized staging.
-- Pre-existing card/commission work: docs 05–08 and decision register, contract API/repositories/domain/server/UI, and earlier report export and pilot-test fixes. Do not assume all changes in those files are from one task.
-- Untracked: `src/panels/admin/notifications/record-read.tsx` and `src/panels/admin/providers/notifications-provider.test.tsx` (unread work); `src/panels/admin/components/notifications-menu.test.tsx` (pre-existing per prior snapshot); `src/panels/admin/pages/commission-settings.test.tsx` (origin not confirmed).
+- Staged: none.
+- Unstaged (19 files, all from another session, not this one): `docs/tasks/todo.md`, `src/app/api/v1/commissions/payroll/export/route.ts`, `src/panels/admin/components/report-shell{,.test}.tsx`, `src/panels/admin/documents/report-pdf{,.test}.ts`, `src/panels/admin/navigation{,.test}.ts`, `src/panels/admin/pages/{collections,commission,customer,membership,sales,stay}-report.tsx`, `src/panels/admin/pages/{leader-payroll,reports-area}.tsx`, `src/server/services/leader-payroll{,.test}.ts`, and this snapshot file.
+- Untracked (3 files, another session): `src/app/api/v1/commissions/payroll/export/route.test.ts`, `src/panels/admin/pages/allowances-report{,.test}.tsx`.
+- Deleted or renamed: none.
+- This session's work is fully committed and pushed; nothing of it is left in the tree.
 
 ## 6. Pending Tasks
-- Excel workbook replacement awaits the owner's company consultation, including receipt import detail and paid BA/PA history for offsets. Custom domain remains last and requires owner Hostinger sign-in plus separate authorization.
-- Carried forward from the older snapshot (not rechecked): Finance disposition of the held commission from a same-level cut; Legal confirmation of reservation-fee credit wording and signed authority for real payout clawbacks.
-- No active unread implementation blocker. No commit, push, or release authorized. A clean full-suite run after the UI polish was not performed.
+- Reports and payroll work in progress by the other session (see section 5); it needs its own tests and commit.
+- Phase 3 Leader Payroll go-live items carried from the previous snapshot: Finance payroll-profile permission, leader data entry (appointment dates, ends, suspensions, overrides), controlled closed test month with Orlando's sign-off, legacy IGP receipt-number backfill, then one owner-approved release window.
+- Phase 1 (retired import table cleanup), Phase 2 (staff history entry) and Phase 4 (custom domain) remain separately authorized in `docs/tasks/todo.md`.
+- No active blocker in the code merged at `e19eba3`.
 
 ## 7. Verification State
-- Before polish: 34 focused tests passed; lint, TypeScript, build, and whitespace checks passed. Broad frontend run: 1,500 passed, two My Account tests failed; all 13 My Account tests passed in isolation. Earlier overlapping emulator runs failed and stopped. After the approved reseed, `npm run test:emulators` passed 271 tests across 48 files, none skipped.
-- Initial two-account browser check: Clerk-created draft showed an unread row, nav dot, and bell indicator for the Administrator. The list link did not clear it; Enter on the row reduced the bell from 293 to 292. Refresh kept the read state; Mark all read cleared the remaining indicators.
-- After polish: 23 focused tests passed; lint, TypeScript, and diff check passed. Browser checked desktop expanded/collapsed and 390px navigation, red badge and green tint, equal tint on odd/even unread rows, and aligned names. The bell list link left the draft unread; opening it with Enter dropped the count from 571 to 570 and removed its row badge. Both agent browser sessions were closed.
-- Not performed after polish: full frontend or emulator suite, build, or production checks. Task-list-only update was verified with `git diff --check` and heading readback; no application tests rerun for it.
+- Emulator suite on a fresh seed (`npm run db:seed:test` then `npm run test:emulators`): **352 tests passed, none skipped** (59 files). Run before the three final UI fixes; those fixes touch no server code.
+- UI/module suite after the final fixes (`npx vitest run src/panels src/shared src/modules`): **195 files, 1524 tests passed**.
+- `npx tsc --noEmit`: exit 0. `npm run lint`: exit 0 (names and architecture, 946 files).
+- Chrome QA on the committed build: Outlets delete preview (type-the-name + reason), a department deleted end to end with its delete note, three-dot-menu badge clearing (bell 1 -> 0), row-click badge clearing (bell 1 -> 0), and the Reservation PDF showing `RA No. 0001` beside "Reservation No." with Ref No. `CHK-830026`, Cheque, 07/09/2026 (the latest approved receipt).
+- Not performed this session: `next build`, deployment, any production or hosted check.
+- The local dev database was reseeded with `npm run db:seed:sample`; test records created for Chrome were deleted afterwards.
 
 ## 8. Next Session Instructions
-- Read `AGENTS.md` and `docs/tasks/todo.md`; verify branch, HEAD, and working tree again. Do not start Excel work or change DNS without the owner's explicit command.
-- If asked to commit, establish the intended scope before staging because contract and unread work overlap. Push and deploy each need their own command.
-- Before any local rerun confirm the server target and emulator ports. Do not reseed without new approval; preserve normal data and run only one emulator set at a time. To return to normal local data, stop test emulators before using the normal emulator command and the existing local baseline.
+- Read `AGENTS.md` and `docs/tasks/todo.md`. Verify `pwd`, `git branch --show-current` and `git status --short` before any edit.
+- Preserve the other session's unstaged and untracked files listed in section 5; do not stage, commit or revert them.
+- Do not commit, push, merge, deploy or migrate without a new direct owner command.
+- If the bell or badge behaviour is revisited, start from `src/panels/admin/notifications/actionable-rows.ts` and the `hasAction` rule in `src/shared/components/modern/data-table.tsx`.
 
 ## 9. Execution Recommendation
-- Phase: unread work closed locally; remaining work on hold or separately authorized.
-- Next mode: read-only review if requested; otherwise wait for the owner's next instruction.
-- Model and effort: current workspace defaults for routine review; no Ultracode needed. Keep context to the task list, exact diffs, and relevant rules.
+- Phase: Phase 3 go-live preparation, plus the other session's reports/payroll work.
+- Recommended next mode: build, after the other session lands its changes.
+- Recommended model: current workspace default.
+- Effort: medium.
+- Ultracode: no.
+- Token optimization: yes; use `docs/tasks/todo.md` and the focused files above.
+- Reason: the merged work is verified locally; what remains is another session's in-flight change plus owner-approved go-live steps.
 <!-- SESSION_SNAPSHOT_END -->

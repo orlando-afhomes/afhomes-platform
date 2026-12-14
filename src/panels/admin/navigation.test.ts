@@ -151,6 +151,13 @@ describe("admin navigation", () => {
     expect(ids(["reconciliation.manage"])).toContain("finance");
   });
 
+  it("shows the Leader Allowances report only with the operation grant", () => {
+    const modules = new Set(["reports"] as const);
+    const access = (ops: string[]) => getAdminAreaTabAccess("reports", modules, new Set(ops as never[]));
+    expect(access([]).allowances).toBe(false);
+    expect(access(["commission.approve"]).allowances).toBe(true);
+  });
+
   it("no longer lists the retired redemption area or its settings tabs", () => {
     expect(adminNavigation.find((item) => item.id === "redemption")).toBeUndefined();
     const access = getAdminAreaTabAccess("vip-products", new Set(["redemption"] as const), new Set(["redemption.configure"] as never[]));

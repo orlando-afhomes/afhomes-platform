@@ -161,6 +161,7 @@ export const ADMIN_AREA_TABS = {
     { value: "customers", label: "Customers", formerHref: "/admin/reports/customer-growth", formerHrefs: ["/admin/customers/import-export"], rule: { grants: ["reports"] } },
     { value: "collections", label: "Payments Received", formerHref: "/admin/reports/collections", rule: { grants: ["reports"], operation: "finance.reports.view" } },
     { value: "commissions", label: "Commissions", formerHref: "/admin/reports/commissions", rule: { grants: ["reports"] } },
+    { value: "allowances", label: "Leader Allowances", formerHref: "/admin/reports", rule: { grants: ["reports"], operation: "commission.approve" } },
     { value: "membership", label: "Membership", formerHref: "/admin/reports/membership", rule: { grants: ["reports"] } },
     { value: "stay-points", label: "Stay Points", formerHref: "/admin/reports/stay-points", rule: { grants: ["reports"] } },
   ],

@@ -30,7 +30,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 const path = "/commissions/payroll";
 const formats = [["csv", "CSV"], ["xlsx", "XLSX"], ["pdf", "PDF"], ["print", "Print"]] as const;
 
-function PayrollExports({ month, memberId, paymentId }: { month: string; memberId?: string; paymentId?: string }) {
+export function PayrollExports({ month, memberId, paymentId }: { month: string; memberId?: string; paymentId?: string }) {
   return <div role="group" aria-label={paymentId ? "Payment receipt exports" : memberId ? "Leader exports" : "Register exports"} className="tw:flex tw:flex-wrap tw:gap-2">
     {(paymentId ? formats.slice(2) : formats).map(([format, label]) => {
       const params = new URLSearchParams({ month, format });
@@ -162,20 +162,16 @@ function CorrectionForm({ row, month, close, submit }: {
   </FormDialog>;
 }
 
-export function LeaderPayrollPanel() {
-  const monthId = useId();
-  const [month, setMonth] = useState(() => manilaToday().slice(0, 7));
-  const [memberId, setMemberId] = useState<string | null>(null);
-  const [form, setForm] = useState<RowForm | null>(null);
+const payrollQueryKey = (identityId: string, month: string) => ["leader-payroll", identityId, month];
+
+/** One payroll month's register. The Commissions tab and the read-only Reports tab share this read. */
+export function useLeaderPayrollRegister(month: string) {
   const { identity, status } = useDevIdentity();
-  const canManageSettings = useOperation("commission.rates.manage");
-  const client = useQueryClient();
-  const { confirmRun, dialog } = useConfirmRun();
   const validMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(month);
-  const queryKey = ["leader-payroll", identity.id, month];
+  const signedIn = status === "signed-in";
   const query = useQuery({
-    queryKey,
-    enabled: validMonth && status === "signed-in",
+    queryKey: payrollQueryKey(identity.id, month),
+    enabled: validMonth && signedIn,
     retry: false,
     queryFn: async ({ signal }) => {
       const response = await apiFetch<LeaderPayrollView>(`${path}?${new URLSearchParams({ month })}`, { signal });
@@ -183,6 +179,18 @@ export function LeaderPayrollPanel() {
       return response;
     },
   });
+  return { identity, status, validMonth, signedIn, query };
+}
+
+export function LeaderPayrollPanel() {
+  const monthId = useId();
+  const [month, setMonth] = useState(() => manilaToday().slice(0, 7));
+  const [memberId, setMemberId] = useState<string | null>(null);
+  const [form, setForm] = useState<RowForm | null>(null);
+  const { identity, status, validMonth, signedIn, query } = useLeaderPayrollRegister(month);
+  const canManageSettings = useOperation("commission.rates.manage");
+  const client = useQueryClient();
+  const { confirmRun, dialog } = useConfirmRun();
   const command = useMutation({
     mutationFn: (body: PayrollCommand) => apiFetch(path, { method: "POST", body }),
     onSuccess: () => client.invalidateQueries({ queryKey: ["leader-payroll", identity.id] }),
@@ -190,7 +198,7 @@ export function LeaderPayrollPanel() {
   function confirm(body: PayrollCommand, label: string, description: string, successTitle: string) {
     confirmRun({ title: `${label}?`, description, confirmText: label, action: () => command.mutateAsync(body), successTitle, errorTitle: `Could not ${label.toLowerCase()}` });
   }
-  const register = validMonth && status === "signed-in" && !query.isError ? query.data : undefined;
+  const register = validMonth && signedIn && !query.isError ? query.data : undefined;
   const detail = register?.rows.find((row) => row.memberId === memberId);
   const busy = command.isPending || query.isFetching;
   const hasIssues = register?.issues.length || register?.rows.some((row) => row.issues.length);

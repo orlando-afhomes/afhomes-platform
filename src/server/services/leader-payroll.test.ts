@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { getDevIdentity } from "@/data/seed/dev-identities";
 import { payrollPosition, type PayrollLedger } from "@/modules/commissions/payroll-ledger";
-import { runPayrollCommand, payrollView } from "./leader-payroll";
+import { payrollRegisterTotals, runPayrollCommand, payrollView } from "./leader-payroll";
 
 const { states, memberId } = vi.hoisted(() => ({ states: new Map<string, { version: number; state: { ledger: PayrollLedger; released?: boolean } }>(), memberId: "aa".repeat(16) }));
 vi.mock("./common", async (load) => ({ ...await load<typeof import("./common")>(), today: () => "2027-03-01" }));
@@ -44,4 +44,14 @@ it("refuses pre-2027 payroll even when the live switches are on", async () => {
   vi.stubEnv("AFHOMES_LEADER_PAYROLL_EARLY_BA", "true");
   const month = "2026-12";
   await expect(runPayrollCommand(actor, { action: "prepare", month })).rejects.toMatchObject({ code: "before_payroll_start" });
+});
+
+it("sums every register column for the export total row", () => {
+  expect(payrollRegisterTotals([
+    { result: { baCentavos: 100, paCentavos: 30, pbCentavos: 20 }, deductionsCentavos: 10, adjustmentsCentavos: -5, netCentavos: 135, confirmedCentavos: 0, balanceCentavos: 135 },
+    { result: { baCentavos: 200, paCentavos: 40, pbCentavos: 5 }, deductionsCentavos: 0, adjustmentsCentavos: 2, netCentavos: 247, confirmedCentavos: 100, balanceCentavos: 147 },
+  ])).toEqual({
+    baCentavos: 300, paCentavos: 70, pbCentavos: 25, deductionsCentavos: 10,
+    adjustmentsCentavos: -3, netCentavos: 382, confirmedCentavos: 100, balanceCentavos: 282,
+  });
 });

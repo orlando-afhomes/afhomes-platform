@@ -13,7 +13,7 @@ import { formatDate } from "@/shared/lib/format-date";
 import { humanize } from "@/shared/lib/humanize";
 import { formatPeso } from "@/shared/lib/money";
 import { matchesSearch, optionsFrom } from "@/shared/lib/search";
-import { describeFilters, ReportFrame, ReportTable, useReportRange, type ReportColumn } from "../components/report-shell";
+import { describeFilters, ReportFrame, ReportTable, useReportRange, type ReportColumn, type ReportTotal } from "../components/report-shell";
 import { useTierDisplayName } from "../components/use-name";
 
 type SalesRow = { id: string; kind: "VIP" | "IGP"; customer: string; product: string; seller: string; recorded: string; status: string; valueCentavos: number; periodCentavos: number };
@@ -87,6 +87,11 @@ export function SalesReportPanel() {
     status !== "all" ? `Status: ${humanize(status)}` : null,
     seller !== "all" ? `Seller: ${seller}` : null,
   ]);
+  const totals: ReportTotal[] = [
+    { label: "Period Sales", value: formatPeso(figures.confirmedInPeriod), detail: `${figures.periodCount} closed deal(s) in period` },
+    { label: "All-Time Confirmed", value: formatPeso(figures.confirmedValue), detail: `${figures.confirmedCount} sale(s)` },
+    { label: "Pending", value: formatPeso(figures.pendingValue), detail: `${figures.pendingCount} sale(s)` },
+  ];
   return (
     <ReportFrame range={range}>
       <AdminStatGrid columns={3}>
@@ -94,7 +99,7 @@ export function SalesReportPanel() {
         <AdminStatCard loading={loading} error={error} label="All-Time Confirmed" value={<Money value={figures.confirmedValue} />} icon={BadgeCheck} tone="brand" description={`${figures.confirmedCount} sale(s)`} />
         <AdminStatCard loading={loading} error={error} label="Pending" value={<Money value={figures.pendingValue} />} icon={Clock} tone="warning" description={`${figures.pendingCount} sale(s)`} />
       </AdminStatGrid>
-      <ReportTable report="Sales Performance" fileName="sales-performance" range={range} metadata={metadata} columns={COLUMNS} rows={rows} getRowId={(row) => `${row.kind}-${row.id}`} unreadRecordType="sale" getUnreadRecordId={(row) => row.id} getRowTitle={(row) => row.customer} loading={loading} error={error} emptyText="No sales match."
+      <ReportTable report="Sales Performance" fileName="sales-performance" range={range} metadata={metadata} columns={COLUMNS} rows={rows} totals={totals} getRowId={(row) => `${row.kind}-${row.id}`} unreadRecordType="sale" getUnreadRecordId={(row) => row.id} getRowTitle={(row) => row.customer} loading={loading} error={error} emptyText="No sales match."
         filters={(exportButton) => <FilterBar search={search} onSearch={setSearch} searchLabel="Search sales" filters={[
           { label: "Sale type filter", value: kind, onChange: setKind, options: optionsFrom("All sale types", inPeriod.map((row) => row.kind)) },
           { label: "Sale status filter", value: status, onChange: setStatus, options: optionsFrom("All statuses", inPeriod.map((row) => row.status), humanize) },

@@ -6,13 +6,14 @@ import { requireActor } from "@/server/auth/actor";
 import { recordAudit } from "@/server/audit";
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import { SESSION_COOKIE } from "@/server/auth/session-constants";
-import { payrollView } from "@/server/services/leader-payroll";
+import { payrollRegisterTotals, payrollView } from "@/server/services/leader-payroll";
 import { notFound } from "@/server/services/common";
-import { renderPayrollExport } from "@/server/services/payroll-export";
+import { renderPayrollExport, type PayrollExportDocument } from "@/server/services/payroll-export";
 import { PayrollMonth } from "@/server/services/payroll-input";
 
 const ExportFormat = z.enum(["csv", "xlsx", "pdf", "print"]);
 const pesos = (amount: number) => amount / 100;
+const leaderColumns = ["Leader", "Position", "Status", "BA (PHP)", "PA (PHP)", "PB (PHP)", "Deductions (PHP)", "Adjustments (PHP)", "Net (PHP)", "Paid (PHP)", "Balance (PHP)"];
 
 export async function GET(request: NextRequest) {
   try {
@@ -27,16 +28,41 @@ export async function GET(request: NextRequest) {
     if (memberId && !selected) throw notFound("Leader payroll record");
     const payment = paymentId && selected ? selected.payments.find((entry) => entry.id === paymentId && entry.confirmed) : undefined;
     if (paymentId && !payment) throw notFound("Confirmed payroll payment");
-    const document = payment && selected ? {
-      title: "Leader Payroll Payment Receipt", subtitle: `${month} · ${selected.memberName}`,
-      columns: ["Receipt ID", "Payment date", "Method", "Reference", "Amount (PHP)"],
-      rows: [[payment.id, payment.paidOn, payment.method, payment.reference, pesos(payment.amountCentavos)]],
-    } : {
-      title: selected ? "Leader Allowance Statement" : "Leader Payroll Register", subtitle: month,
-      draft: view.lifecycle === "draft",
-      columns: ["Leader", "Position", "Status", "BA (PHP)", "PA (PHP)", "PB (PHP)", "Deductions (PHP)", "Adjustments (PHP)", "Net (PHP)", "Paid (PHP)", "Balance (PHP)"],
-      rows: view.rows.map((row) => [row.memberName, row.position, row.status, pesos(row.result.baCentavos), pesos(row.result.paCentavos), pesos(row.result.pbCentavos), pesos(row.deductionsCentavos), pesos(row.adjustmentsCentavos), pesos(row.netCentavos), pesos(row.confirmedCentavos), pesos(row.balanceCentavos)]),
-    };
+    const exportRow = (row: (typeof view.rows)[number]) => [
+      row.memberName, row.position, row.status,
+      pesos(row.result.baCentavos), pesos(row.result.paCentavos), pesos(row.result.pbCentavos),
+      pesos(row.deductionsCentavos), pesos(row.adjustmentsCentavos), pesos(row.netCentavos),
+      pesos(row.confirmedCentavos), pesos(row.balanceCentavos),
+    ];
+    let document: PayrollExportDocument;
+    let rowCount: number;
+    if (payment && selected) {
+      document = {
+        title: "Leader Payroll Payment Receipt", subtitle: `${month} · ${selected.memberName}`,
+        columns: ["Receipt ID", "Payment date", "Method", "Reference", "Amount (PHP)"],
+        rows: [[payment.id, payment.paidOn, payment.method, payment.reference, pesos(payment.amountCentavos)]],
+      };
+      rowCount = 1;
+    } else if (selected) {
+      document = {
+        title: "Leader Allowance Statement", subtitle: month,
+        draft: view.lifecycle === "draft", columns: leaderColumns, rows: [exportRow(selected)],
+      };
+      rowCount = 1;
+    } else {
+      const registerRows = view.rows.map(exportRow);
+      const totals = payrollRegisterTotals(view.rows);
+      document = {
+        title: "Leader Payroll Register", subtitle: month, draft: view.lifecycle === "draft", columns: leaderColumns,
+        rows: registerRows.length ? [...registerRows, [
+          "Total", "", "",
+          pesos(totals.baCentavos), pesos(totals.paCentavos), pesos(totals.pbCentavos),
+          pesos(totals.deductionsCentavos), pesos(totals.adjustmentsCentavos), pesos(totals.netCentavos),
+          pesos(totals.confirmedCentavos), pesos(totals.balanceCentavos),
+        ]] : registerRows,
+      };
+      rowCount = view.rows.length;
+    }
     const output = await renderPayrollExport(format, document);
     await recordAudit({
       actorUserId: actor.userId,
@@ -46,7 +72,7 @@ export async function GET(request: NextRequest) {
       details: {
         module: "commissions", format,
         scope: payment ? "payment-receipt" : selected ? "leader-statement" : "register",
-        rowCount: document.rows.length,
+        rowCount,
       },
     });
     return new Response(output.body, { headers: {

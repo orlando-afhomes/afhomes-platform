@@ -12,7 +12,7 @@ import { customerRecordName } from "@/modules/customers/rules";
 import { formatDate } from "@/shared/lib/format-date";
 import { humanize } from "@/shared/lib/humanize";
 import { matchesSearch, optionsFrom } from "@/shared/lib/search";
-import { describeFilters, ReportFrame, ReportTable, useReportRange, type ReportColumn } from "../components/report-shell";
+import { describeFilters, ReportFrame, ReportTable, useReportRange, type ReportColumn, type ReportTotal } from "../components/report-shell";
 import { useFullCustomerExport } from "./customer-export";
 
 const COLUMNS: ReportColumn<Customer>[] = [
@@ -57,6 +57,10 @@ export function CustomerGrowthReportPanel() {
   ]);
   const canFullExport = useOperation("customers.export");
   const { runFullExport, isExporting } = useFullCustomerExport();
+  const totals: ReportTotal[] = [
+    { label: "New Customers", value: newCustomers.toLocaleString("en-PH") },
+    { label: "All Customers", value: allCustomers.toLocaleString("en-PH") },
+  ];
   const fullExportItems = canFullExport ? (
     <>
       <p className="tw:px-2 tw:py-1.5 tw:text-xs tw:text-muted-foreground">All fields, import format, up to 5,000 rows. Ignores the date range.</p>
@@ -74,7 +78,7 @@ export function CustomerGrowthReportPanel() {
         <AdminStatCard loading={customers.isLoading} error={customers.error} label="New Customers" value={newCustomers} icon={UserPlus} tone="success" />
         <AdminStatCard loading={everyone.isLoading} error={everyone.error} label="All Customers" value={allCustomers} icon={Users} tone="info" />
       </AdminStatGrid>
-      <ReportTable report="Customer Growth" fileName="customer-growth" range={range} metadata={metadata} columns={COLUMNS} rows={rows} getRowId={(row) => row.id} unreadRecordType="customer" loading={periodRows.isLoading} error={periodRows.error} emptyText="No customers match." exportExtraItems={fullExportItems}
+      <ReportTable report="Customer Growth" fileName="customer-growth" range={range} metadata={metadata} columns={COLUMNS} rows={rows} totals={totals} getRowId={(row) => row.id} unreadRecordType="customer" loading={periodRows.isLoading} error={periodRows.error} emptyText="No customers match." exportExtraItems={fullExportItems}
         filters={(exportButton) => <FilterBar search={search} onSearch={setSearch} searchLabel="Search customers" filters={[
           { label: "Status filter", value: status, onChange: setStatus, options: optionsFrom("All statuses", inPeriod.map((item) => item.status), humanize) },
           { label: "VIP plan filter", value: plan, onChange: setPlan, options: optionsFrom("All VIP plans", inPeriod.map((item) => item.vipPlan)) },

@@ -26,4 +26,18 @@ describe("report PDF", () => {
     expect(pdf.getPageCount()).toBeGreaterThan(2);
     expect(pdf.getPages().every((page) => page.getWidth() > page.getHeight())).toBe(true);
   });
+
+  it("draws the report totals above the table without changing the page shape", async () => {
+    const pdf = await PDFDocument.load(await buildReportPdf({
+      ...report,
+      columns: ["Customer", "Amount"],
+      rows: [["Ana Santos", "₱312,000.00"]],
+      totals: [
+        { label: "Period Sales", value: "₱312,000.00", detail: "1 closed deal in period" },
+        { label: "All-Time Confirmed", value: "₱900,000.00", detail: "3 sale(s)" },
+      ],
+    }, assets));
+    expect(pdf.getPageCount()).toBe(1);
+    expect(pdf.getPage(0).getWidth()).toBeLessThan(pdf.getPage(0).getHeight());
+  });
 });

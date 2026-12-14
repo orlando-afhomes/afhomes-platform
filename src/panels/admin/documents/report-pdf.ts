@@ -7,7 +7,11 @@ export type ReportPdfData = {
   metadata: readonly string[];
   columns: readonly string[];
   rows: readonly (readonly string[])[];
+  /** Headline figures from above the report table, drawn once before the first columns. */
+  totals?: readonly ReportPdfTotal[];
 };
+
+export type ReportPdfTotal = { label: string; value: string; detail?: string };
 
 type Assets = { logo: Uint8Array; regular: Uint8Array[]; bold: Uint8Array[] };
 type FontRun = { font: PDFFont; text: string };
@@ -120,12 +124,37 @@ export async function buildReportPdf(data: ReportPdfData, assets?: Assets): Prom
   const contentWidth = width - margin * 2;
   const bands = columnBands(data.columns.length, Math.floor(contentWidth / 72));
 
+  function drawTotals(page: PDFPage, top: number, totals: readonly ReportPdfTotal[]): number {
+    let y = top;
+    bold.draw(page, "Totals", margin, y - fontSize, fontSize + 2, brand);
+    y -= lineHeight + 4;
+    const widths = [contentWidth * 0.36, contentWidth * 0.22, contentWidth * 0.42];
+    const xs = [margin, margin + widths[0], margin + widths[0] + widths[1]];
+    const headerHeight = lineHeight + padding * 2;
+    page.drawRectangle({ x: margin, y: y - headerHeight, width: contentWidth, height: headerHeight, color: pale });
+    ["Measure", "Value", "Detail"].forEach((text, index) =>
+      bold.draw(page, text, xs[index] + padding, y - padding - fontSize, fontSize, brand));
+    y -= headerHeight;
+    for (const total of totals) {
+      const cells = [total.label, total.value, total.detail ?? ""].map((text, index) =>
+        regular.wrap(text, widths[index] - padding * 2, fontSize));
+      const height = Math.max(1, ...cells.map((cell) => cell.length)) * lineHeight + padding * 2;
+      if (y - height < margin) throw new Error("The report totals do not fit on this page.");
+      cells.forEach((cell, index) => cell.forEach((text, row) =>
+        regular.draw(page, text, xs[index] + padding, y - padding - fontSize - row * lineHeight, fontSize)));
+      y -= height;
+      page.drawLine({ start: { x: margin, y }, end: { x: width - margin, y }, color: line, thickness: 0.45 });
+    }
+    return y;
+  }
+
   for (const [bandIndex, band] of bands.entries()) {
     const cellWidth = contentWidth / band.length;
     const headings = band.map((column) => bold.wrap(data.columns[column], cellWidth - padding * 2, fontSize));
     const headingHeight = Math.max(...headings.map((cell) => cell.length)) * lineHeight + padding * 2;
     let page: PDFPage;
     let y: number;
+    let totalsPending = bandIndex === 0 && Boolean(data.totals?.length);
 
     function startPage() {
       page = pdf.addPage(pageSize);
@@ -150,6 +179,11 @@ export async function buildReportPdf(data: ReportPdfData, assets?: Assets): Prom
         }
       }
       y -= 5;
+      if (totalsPending) {
+        totalsPending = false;
+        y = drawTotals(page, y, data.totals!);
+        y -= 8;
+      }
       if (y - headingHeight < margin + lineHeight + padding * 2) throw new Error("The report header is too long for this page.");
       page.drawRectangle({ x: margin, y: y - headingHeight, width: contentWidth, height: headingHeight, color: pale });
       headings.forEach((cell, column) => cell.forEach((text, row) =>

@@ -22,6 +22,33 @@ type State = { withholds: Record<string, string>; ledger: PayrollLedger; snapsho
 const blank = (): State => ({ withholds: {}, ledger: [], methods: {} });
 const forbidden = () => new ApiError(403, "forbidden", "You do not have permission to do this.");
 
+export type PayrollRegisterTotals = AllowanceTotals & {
+  deductionsCentavos: number;
+  adjustmentsCentavos: number;
+  netCentavos: number;
+  confirmedCentavos: number;
+  balanceCentavos: number;
+};
+
+/** Sums the register columns for the export's Total row. Whole centavos only. */
+export function payrollRegisterTotals(
+  rows: readonly Pick<PayrollRowView, "result" | "deductionsCentavos" | "adjustmentsCentavos" | "netCentavos" | "confirmedCentavos" | "balanceCentavos">[],
+): PayrollRegisterTotals {
+  return rows.reduce<PayrollRegisterTotals>((sum, row) => ({
+    baCentavos: sum.baCentavos + row.result.baCentavos,
+    paCentavos: sum.paCentavos + row.result.paCentavos,
+    pbCentavos: sum.pbCentavos + row.result.pbCentavos,
+    deductionsCentavos: sum.deductionsCentavos + row.deductionsCentavos,
+    adjustmentsCentavos: sum.adjustmentsCentavos + row.adjustmentsCentavos,
+    netCentavos: sum.netCentavos + row.netCentavos,
+    confirmedCentavos: sum.confirmedCentavos + row.confirmedCentavos,
+    balanceCentavos: sum.balanceCentavos + row.balanceCentavos,
+  }), {
+    baCentavos: 0, paCentavos: 0, pbCentavos: 0, deductionsCentavos: 0,
+    adjustmentsCentavos: 0, netCentavos: 0, confirmedCentavos: 0, balanceCentavos: 0,
+  });
+}
+
 function permissions(actor: Actor) {
   const roles = activeRoles(actor.identity);
   const admin = roles.some((role) => role === "admin" || role === "super_admin");

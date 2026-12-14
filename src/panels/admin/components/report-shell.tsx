@@ -103,6 +103,9 @@ export function ReportShell({ range, title, description, crumbs, children }: { r
  */
 export type ReportColumn<T> = { header: string; value: (row: T) => string; screen?: boolean };
 
+/** One headline figure shown above a report table; the exports carry it exactly as the card shows it. */
+export type ReportTotal = { label: string; value: string; detail?: string };
+
 /** Header row plus one text row per record. Cell values are already formatted strings, so money stays exact. */
 export function buildExportRows<T>(columns: ReportColumn<T>[], rows: T[]): string[][] {
   return [columns.map((column) => column.header), ...rows.map((row) => columns.map((column) => column.value(row)))];
@@ -115,7 +118,7 @@ export function plainReportRange(range: { from: string; to: string } | null): { 
 
 /** Audits one explicit output action using the same filtered rows as the report. */
 export function ReportExport<T>({
-  report, fileName, columns, rows, range, metadata, printable = true, pdfOnly = false, disabled = false, className, extraItems,
+  report, fileName, columns, rows, range, metadata, totals, printable = true, pdfOnly = false, disabled = false, className, extraItems,
 }: {
   report: string;
   fileName: string;
@@ -124,6 +127,8 @@ export function ReportExport<T>({
   range: { from: string; to: string } | null;
   /** Extra PDF header lines, e.g. the active filters. */
   metadata?: readonly string[];
+  /** Headline figures from above the table, written to every export format. */
+  totals?: readonly ReportTotal[];
   printable?: boolean;
   pdfOnly?: boolean;
   disabled?: boolean;
@@ -145,6 +150,8 @@ export function ReportExport<T>({
       const bounds = plainReportRange(range);
       await record.mutateAsync({ report, format, range: bounds, rowCount: rows.length });
       const [headers, ...data] = buildExportRows(columns, rows);
+      const totalRows = totals?.map(({ label, value, detail }) => [label, value, detail ?? ""]) ?? [];
+      const summary = totalRows.length ? [["Measure", "Value", "Detail"], ...totalRows] : [];
       const today = manilaToday();
       const name = `${fileName}-${today}.${format}`;
       if (format === "pdf") {
@@ -154,6 +161,7 @@ export function ReportExport<T>({
           metadata: [...(bounds ? [`Date range: ${describeRange(bounds)}`] : []), ...(metadata ?? [])],
           columns: headers,
           rows: data,
+          ...(totals?.length ? { totals } : {}),
         });
         if (action === "print") {
           setPreview(file);
@@ -161,8 +169,10 @@ export function ReportExport<T>({
         }
         downloadReportPdf(file, name);
       } else if (format === "xlsx") {
-        await downloadXlsx(name, [{ name: report.slice(0, 31), rows: [headers, ...data] }]);
-      } else downloadCsv(name, [headers, ...data]);
+        await downloadXlsx(name, summary.length
+          ? [{ name: "Summary", rows: summary }, { name: report.slice(0, 31), rows: [headers, ...data] }]
+          : [{ name: report.slice(0, 31), rows: [headers, ...data] }]);
+      } else downloadCsv(name, [...summary, ...(summary.length ? [[]] : []), headers, ...data]);
       toast.success(`${rows.length} row(s) exported.`);
     } catch (error) {
       notify.actionError(error, "The export failed.");
@@ -213,7 +223,7 @@ function usePrinting(): boolean {
  * The table shows the `screen` columns; opening a row shows every column, and the Excel and CSV files always hold
  * every column. `filters` receives the Export button, so a report places it inside its own filter bar.
  */
-export function ReportTable<T>({ report, fileName, range, metadata, columns, rows, getRowId, getRowTitle, filters, loading, error, emptyText, exportExtraItems, unreadRecordType, getUnreadRecordId = getRowId }: { report: string; fileName: string; range: { from: string; to: string } | null; metadata?: readonly string[]; columns: ReportColumn<T>[]; rows: T[]; getRowId: (row: T) => string; /** Names a row in its details panel; defaults to the first column's value. */ getRowTitle?: (row: T) => string; filters?: (exportButton: ReactNode) => ReactNode; loading?: boolean; error?: unknown; emptyText: string; /** Extra Export menu items, e.g. a full-data download. */ exportExtraItems?: ReactNode; unreadRecordType?: "customer" | "sale" | "payment" | "commission" | "membership"; /** Override when the table key differs from the audit record ID. */ getUnreadRecordId?: (row: T) => string }) {
+export function ReportTable<T>({ report, fileName, range, metadata, columns, rows, totals, getRowId, getRowTitle, filters, loading, error, emptyText, exportExtraItems, unreadRecordType, getUnreadRecordId = getRowId }: { report: string; fileName: string; range: { from: string; to: string } | null; metadata?: readonly string[]; columns: ReportColumn<T>[]; rows: T[]; totals?: readonly ReportTotal[]; getRowId: (row: T) => string; /** Names a row in its details panel; defaults to the first column's value. */ getRowTitle?: (row: T) => string; filters?: (exportButton: ReactNode) => ReactNode; loading?: boolean; error?: unknown; emptyText: string; /** Extra Export menu items, e.g. a full-data download. */ exportExtraItems?: ReactNode; unreadRecordType?: "customer" | "sale" | "payment" | "commission" | "membership"; /** Override when the table key differs from the audit record ID. */ getUnreadRecordId?: (row: T) => string }) {
   const printing = usePrinting();
   const isRowUnread = useUnreadRows<T>(unreadRecordType ?? "", getUnreadRecordId);
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -231,7 +241,7 @@ export function ReportTable<T>({ report, fileName, range, metadata, columns, row
     [columns],
   );
   const titleOf = (row: T) => getRowTitle?.(row) ?? columns[0]?.value(row) ?? report;
-  const exportButton = <ReportExport report={report} fileName={fileName} columns={columns} rows={rows} range={range} metadata={metadata} disabled={Boolean(loading || error)} extraItems={exportExtraItems} />;
+  const exportButton = <ReportExport report={report} fileName={fileName} columns={columns} rows={rows} range={range} metadata={metadata} totals={totals} disabled={Boolean(loading || error)} extraItems={exportExtraItems} />;
   return (
     <>
       {filters ? <div className="report-print__hide">{filters(exportButton)}</div> : exportButton}

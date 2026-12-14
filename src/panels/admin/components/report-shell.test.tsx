@@ -1,13 +1,94 @@
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { downloadCsv, downloadXlsx } from "@/shared/lib/spreadsheet";
 import { DropdownMenuItem } from "@/shared/ui/dropdown-menu";
 import { recordKey } from "@/modules/notifications/unread";
 import { NotificationsContext } from "@/shared/providers/notifications-provider";
 import { renderWithApi } from "@/test/api-harness";
+import { createReportPdf, downloadReportPdf } from "../documents/report-output";
 import { ReportExport, ReportTable, plainReportRange } from "./report-shell";
 
+vi.mock("@/shared/lib/spreadsheet", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/shared/lib/spreadsheet")>();
+  return { ...actual, downloadCsv: vi.fn(), downloadXlsx: vi.fn() };
+});
+
+vi.mock("../documents/report-output", () => ({
+  createReportPdf: vi.fn(async () => new Blob()),
+  downloadReportPdf: vi.fn(),
+  ReportPdfPreview: () => null,
+}));
+
 afterEach(cleanup);
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe("ReportExport totals", () => {
+  const totals = [{ label: "Period Sales", value: "₱312,000.00", detail: "1 closed deal in period" }];
+
+  function renderExport() {
+    renderWithApi(
+      <ReportExport
+        report="Sales Performance"
+        fileName="sales-performance"
+        columns={[{ header: "Customer", value: (row: string) => row }]}
+        rows={["Ana"]}
+        range={null}
+        totals={totals}
+      />,
+    );
+    return userEvent.setup();
+  }
+
+  it("writes the totals to CSV, Excel and PDF, and the totals only once", async () => {
+    const user = renderExport();
+    await user.click(screen.getByRole("button", { name: /Export/ }));
+    await user.click(await screen.findByRole("menuitem", { name: "CSV" }));
+    await waitFor(() => expect(downloadCsv).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(downloadCsv).mock.calls[0][1]).toEqual([
+      ["Measure", "Value", "Detail"],
+      ["Period Sales", "₱312,000.00", "1 closed deal in period"],
+      [],
+      ["Customer"],
+      ["Ana"],
+    ]);
+
+    await user.click(screen.getByRole("button", { name: /Export/ }));
+    await user.click(await screen.findByRole("menuitem", { name: "Excel" }));
+    await waitFor(() => expect(downloadXlsx).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(downloadXlsx).mock.calls[0][1]).toEqual([
+      { name: "Summary", rows: [["Measure", "Value", "Detail"], ["Period Sales", "₱312,000.00", "1 closed deal in period"]] },
+      { name: "Sales Performance", rows: [["Customer"], ["Ana"]] },
+    ]);
+
+    await user.click(screen.getByRole("button", { name: /Export/ }));
+    await user.click(await screen.findByRole("menuitem", { name: "Download PDF" }));
+    await waitFor(() => expect(createReportPdf).toHaveBeenCalledWith(expect.objectContaining({
+      title: "Sales Performance",
+      totals,
+    })));
+    expect(downloadReportPdf).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the plain table when the report has no totals", async () => {
+    renderWithApi(
+      <ReportExport
+        report="Sales Performance"
+        fileName="sales-performance"
+        columns={[{ header: "Customer", value: (row: string) => row }]}
+        rows={["Ana"]}
+        range={null}
+      />,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /Export/ }));
+    await user.click(await screen.findByRole("menuitem", { name: "CSV" }));
+    await waitFor(() => expect(downloadCsv).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(downloadCsv).mock.calls[0][1]).toEqual([["Customer"], ["Ana"]]);
+  });
+});
 
 describe("ReportExport", () => {
   it("renders extra items under a separator in the export menu", async () => {

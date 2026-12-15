@@ -111,44 +111,40 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 # Latest Session Snapshot
 
 ## 1. Session Metadata
-- Saved at: 2026-12-15 07:11 Asia/Manila. Repository: `afhomes-platform`. Branch: `orlando/develop`. HEAD: `b35d1a7d758ae19c8e7ad5b406f07b73bc6765aa`.
-- Tool: Claude Code. Earlier context was compacted; the release and checks below are recorded from the available conversation. Objective: Activity pagination, the Permanent Delete switch, and contract terms-change UI, followed by the owner-authorized production release. Phase: released; handoff only.
+- Saved 2026-12-15 10:09 Asia/Manila (`02:09 UTC`); repository `afhomes-platform`; branch `orlando/develop`; HEAD `fba56a37624a01ced66df06acf431ca47209bcad`.
+- Claude Code. Objective: configure the production custom domain, update and release the runbook, and investigate App Hosting errors. Phase: domain cutover pending; incident follow-up is read-only.
 
 ## 2. Current Project State
-- Firebase App Hosting in `asia-southeast1` showed `b35d1a7` as the live rollout from `release/v1.0`. Public and signed-out checks passed. No database migration, connector deploy, or Storage-rule change was performed.
-- `76d894f` (auto-issued signed amendment references and row/detail action parity) was already on the integration branch and is included in this release. `b35d1a7` adds the three features listed below.
-- Local dev server was relaunched after rollout; readiness after that launch was not verified. Recheck localhost and emulator ports before reuse.
+- Firebase App Hosting in Singapore (`asia-southeast1`) showed `fba56a3` as live. Read-only GitHub checks confirmed `orlando/develop`, `develop`, `claud/develop`, and `release/v1.0` all point to that commit.
+- `b35d1a7` remains in the release: Activity pagination, the server-enforced default-off Permanent Delete switch, and Terms Change card updates. The current session changed documentation only in Git.
+- `portal.afhomes.com.ph` is registered in App Hosting, last seen as **Needs setup**. Firebase-provided DNS values are in `docs/deployment/deployment-record.md` under Remaining deployment tasks. No Hostinger, Firebase Authentication, or Cloudflare changes were performed.
 
 ## 3. Important Decisions
-- Owner restored the default-off Permanent Delete switch in Settings > Data Cleanup. Only authorized Super Administrators can change it. While off, the server blocks permanent record purges, Audit Logs deletion, and delete-note removal; ordinary deletes are unchanged. The setting uses a fresh singleton key and is enforced inside destructive transactions. Existing receipt jobs retain durable recovery state.
-- Show **Terms Change** on screen while preserving API identifiers, audit codes, and stored records. Use full card-level names in their metal colors, remove the accent stripe, and show the Finance review text through an info icon. Hide the action footer when it has no buttons.
-- Owner authorized this commit, push, direct merge without PR, production app rollout, and Chrome/Firebase inspection. These do not authorize new Git writes, deployment, or production data changes in a later session.
+- Owner chose `portal.afhomes.com.ph` instead of `platform.afhomes.com.ph`. Replacing the existing `portal` A record switches traffic away from the old server; use Firebase's **Migrate domain** flow if the old portal must stay available until cutover.
+- Keep approval rules and the Permanent Delete gate intact. Do not change valid authorization failures to make the dashboard count go down. Historical counts age out of the selected date range.
+- Owner commands authorized specific domain and Git changes already completed. Do not treat previous approval as authorization for new Git writes, production data changes, permissions, or deployment.
 
 ## 4. Completed Work
-- Activity: server pagination, reset on filter change, clamp when totals shrink, no count-summary line. See `src/panels/admin/pages/activity.tsx` and `src/panels/admin/activity.test.tsx`.
-- Data Cleanup: default-off switch and permission-aware controls, audit of setting changes, and retry-safe receipt purges. See `src/panels/admin/pages/data-cleanup.tsx`, `src/data/queries.ts`, `src/server/services/{data-cleanup,purge-gate,payments}.ts`, and the December 14 decision in `docs/implementation/decision-register.md`.
-- Contracts: shared Terms Change and Card Level Change cards, full tier names, status/steps, hover Finance note, and no empty footer. Updated user-facing labels across menus, dialogs, history, Finance and audit views, and error text. See `src/panels/admin/components/{amendment-card,contract-dialogs}.tsx` and `src/panels/admin/pages/{contract-detail,collection-detail}.tsx`.
-- Committed `b35d1a7` and fast-forwarded `orlando/develop`, `develop`, and `release/v1.0` without a PR or force-push. Remote tips were verified at release time. Firebase App Hosting rolled out that commit automatically.
+- Added the custom domain, copied the exact A/TXT/CNAME values from Firebase into the Hostinger table, and verified the runbook diff. Commits: `44a573a` (runbook) and `fba56a3` (prior session snapshot). Branch updates were direct, with no PR or force-push. The direct release push rolled out automatically after an earlier permission block.
+- App Hosting seven-day report: 192 errors = 190 edge 4xx (`401`: 90; `403`: 47; `404`: 25; `409`: 16; `422`: 8; `413`: 2; `400`: 1; `405`: 1) and two 500s. Do not double-count Cloud Run origin copies of edge requests.
+- Both 500s were Dec 9. Purge: Cloud SQL logged `permission denied for table audit_event`; five later purges returned 200, with no later purge 500 in the checked logs. Sign-in: app log captured only `Error`; root cause unknown; all 14 later sign-in POSTs checked returned 200.
+- Dec 14: one customer approval 422 at 12:16 p.m. and three Approve Deal 409s on one contract at 12:18–12:25 p.m. Manila. Logs did not capture response messages. The signed-in browser showed **Customer Not Found** and **Contract Not Found**, which can mean deleted or outside the account's access. Completion remains unconfirmed. No production approval was retried.
 
 ## 5. Git Working Tree
-- Before `/save`: clean. Staged changes: none. Unstaged changes: none. Untracked files: none. Deleted/renamed files: none.
-- This save changes only `workflow/save-session.md` (this-session, unstaged). No Git writes during `/save`.
+- Before this save: clean; no staged, unstaged, untracked, deleted, or renamed files. This save changes only `workflow/save-session.md` (this-session, unstaged). No Git writes during `/save`.
 
 ## 6. Pending Tasks
-- No explicit implementation task is open. The separate production deployment evidence entry for `b35d1a7` was not added. `docs/tasks/todo.md` still carries the in-progress cleanup-switch item in the release.
-- Signed-in production verification of the changed screens and browser verification of the final info-icon interaction were not performed. Delete Notes confirmation dismissal when the switch turns off has no dedicated test; single, customer, and bulk purge dismissal are covered.
-- Carry-over from the prior snapshot, not re-verified: owner decisions on Collections columns, payroll export menu shape, cancellation self-decision, and the sales Correct Commission receipt flag; possible reconciliation-query enablement and payroll/IGP readiness follow-ups. Do not treat these notes as authorization or current defects without checking.
+- Domain: confirm cutover timing before applying Hostinger records; verify DNS and Firebase **Connected**, then check HTTPS, authorized sign-in domains, Turnstile, and signed-in smoke checks. Record only verified outcomes.
+- Authorized approver: inspect the two Dec 14 records and audit history, or recover the original UI messages. The customer 422 is an approval validation rejection; the deal 409 is a conflict with several possible causes. Do not guess or loosen rules. Start at `src/server/services/{customers,deal-approval}.ts` if a confirmed issue needs tracing.
+- No confirmed current app bug and no ongoing monitoring configured. If 5xx returns, check App Hosting/Cloud Logging. The runbook has the read-only audit privilege check. The earlier `b35d1a7` evidence entry and final Finance info-icon browser check remain open from the prior snapshot.
 
 ## 7. Verification State
-- Release checks passed: `npm run lint`, `npx tsc --noEmit`, `npm run build`; 1,642 frontend/module tests across 226 files; 57 tests across five disposable-emulator suites (`contracts-f4`, `tier-change`, `data-cleanup`, `cleanup-failure`, `payments-f5`). Full server/API emulator suite not performed for this release.
-- Production: Firebase Console showed the live commit; `/` and `/login` returned 200, signed-out `/admin` returned 307, and signed-out `/api/v1/customers` returned 401. Signed-in production UI and mobile checks not performed.
-- Earlier local Next.js worker retry-limit error did not reproduce on later requests; server was restarted. The exact cause was not confirmed. One earlier targeted run failed without retained details; the rerun passed 30/30 and later release checks passed.
+- Cloud Logging returned zero Cloud Run 5xx for Dec 15, 9:22–9:43 a.m. Manila. This was a one-time check, not an alert or a guarantee of no later errors. The 4xx counts were verified by paging through Firebase logs.
+- Domain HTTPS and login checks not performed. No database migration, connector deploy, Storage rule change, or production test write took place. No app tests, lint, typecheck, or build were rerun for the documentation edits; `git diff --check` passed. Prior snapshot records passing lint, typecheck, build, 1,642 frontend/module tests and 57 targeted emulator tests for `b35d1a7`; full emulator suite was not run for that release.
 
 ## 8. Next Session Instructions
-- Run `/load`, verify the branch and tree, and wait for the owner's next instruction. Check `docs/deployment/deployment-record.md` if asked to finish release evidence or signed-in smoke checks. Check emulator targets before tests; never seed or clear non-local data.
-- Preserve the server-side purge gate and approval rules. Do not stage, commit, push, merge, deploy, or modify production data without the required direct owner authorization.
+- Run `/load`, verify Git, and wait for the owner's next instruction. Use `docs/deployment/deployment-record.md` for domain setup and the purge privilege check. Use read-only logs or authorized audit views first; do not retry approvals or permanent deletes just to reproduce errors. Check emulator targets before tests; never seed or clear non-local data.
 
 ## 9. Execution Recommendation
-- Phase: release complete; verification follow-ups only if requested. Mode: read-only for evidence/review. For a routine focused follow-up, recommended Sonnet 5.5 at medium effort; no setting change made. Ultracode off by default.
-- Use focused checks for the requested follow-up unless a release or broader regression requires the full suite.
+- Read-only follow-up first. For a focused evidence check, Sonnet 5.5 at medium effort is the project recommendation; no setting change. Ultracode off by default. Use narrow log filters and targeted verification.
 <!-- SESSION_SNAPSHOT_END -->

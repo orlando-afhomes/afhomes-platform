@@ -35,34 +35,34 @@
 
 ## 3. Remaining deployment tasks
 
-1. **Complete the custom domain (Pending).**
+1. **Complete `portal.afhomes.com.ph` (Pending DNS setup).**
+   Firebase App Hosting shows **Needs setup** (2026-12-15). The table below uses the values shown under **Connect new domain**. Hostinger records have not been changed; HTTPS and sign-in are not verified.
+
    The live backend is `afhomes-platform`. The DNS records must be generated for this backend; do not reuse the A, TXT, or CNAME values recorded for the retired `afhomes` backend in the [launch checklist run log](../implementation/02-full-stack/03-production/launch-checklist.md#run-log).
 
    Procedure:
 
-   1. **Owner: open the domain setup.** Firebase Console, project `afhomes-platform`, App Hosting, backend `afhomes-platform`, Settings, Domains, **Add custom domain**. Enter `platform.afhomes.com.ph`.
-   2. **Copy the records Firebase shows.** Expect one A record, one TXT record (`fah-claim=...`), and one CNAME record whose name starts with `_acme-challenge_`. Use only the values shown for this backend. Write down the full CNAME name Firebase shows; the `<id>` below is the part after `_acme-challenge_`.
+   1. **Owner: submit the domain.** Firebase Console, project `afhomes-platform`, App Hosting, backend `afhomes-platform`, Settings, Domains, **Add custom domain**. Enter `portal.afhomes.com.ph`, leave **Redirect** unchecked, and click **Continue setup**.
+   2. **Copy these records into Hostinger.** In the `afhomes.com.ph` DNS zone, use the relative **Name** shown below. Leave unrelated records in place.
 
-      | Full name | Type | Value |
-      | --- | --- | --- |
-      | `platform.afhomes.com.ph` | `A` | `<from Firebase>` |
-      | `platform.afhomes.com.ph` | `TXT` | `fah-claim=<from Firebase>` |
-      | `_acme-challenge_<id>.platform.afhomes.com.ph` | `CNAME` | `<from Firebase>` |
-   3. **Owner: add the records at the DNS host.** `afhomes.com.ph` uses `ns1.dns-parking.com` and `ns2.dns-parking.com` (Hostinger panel). Hostinger takes the host name relative to `afhomes.com.ph`. Enter `platform` for the A and TXT records, and `_acme-challenge_<id>.platform` for the CNAME. The CNAME host must end in `.platform`; leaving it off creates the record in the wrong place and HTTPS will not issue. If the panel asks for a full name instead, use the full names from the table. Save, after removing any older `platform` record from the retired backend.
-   4. **Check DNS (copy-paste, PowerShell).** Replace `<id>` with the value from step 2.
-      - `Resolve-DnsName platform.afhomes.com.ph -Type A`
-      - `Resolve-DnsName platform.afhomes.com.ph -Type TXT`
-      - `Resolve-DnsName _acme-challenge_<id>.platform.afhomes.com.ph -Type CNAME`
+      | Type | Hostinger Name | Value to paste | Action |
+      | --- | --- | --- | --- |
+      | A | `portal` | `35.219.201.38` | Replace the existing `portal` A value `178.128.218.216`. |
+      | TXT | `portal` | `fah-claim=00b-02-f974d22d-39c6-4056-ba2d-7416ec24bcd0` | Add. |
+      | CNAME | `_acme-challenge_ch5bz3kz2inxyfdc.portal` | `e3a5e2e0-a0bc-4077-b856-05ba9f062e4d.4.authorize.certificatemanager.goog.` | Add. |
+
+   3. **Owner: save the DNS changes in Hostinger.** Replacing the A record redirects traffic from the old server to Firebase. If the old portal must stay available until cutover, stop and use Firebase's **Migrate domain** flow instead.
+   4. **Check DNS.** In PowerShell, run `Resolve-DnsName` with each full name and record type shown by Firebase. Compare the returned values against Firebase before verifying.
    5. **Verify in Firebase.** Click **Verify records** and wait until the domain shows **Connected** and HTTPS is issued. Certificate issuance can take a while after DNS propagates.
-   6. **Owner: authorize the domain for sign-in.** Firebase Console, Authentication, Settings, Authorized domains, **Add domain**: `platform.afhomes.com.ph`.
-   7. **Check Turnstile.** Confirm the widget "AFHomes Production" in Cloudflare lists `platform.afhomes.com.ph`. No change is expected.
+   6. **Owner: authorize the domain for sign-in.** Firebase Console, Authentication, Settings, Authorized domains, **Add domain**: `portal.afhomes.com.ph`.
+   7. **Check Turnstile.** Confirm the widget "AFHomes Production" in Cloudflare lists `portal.afhomes.com.ph`. If it is missing, get owner approval before changing the widget.
    8. **Smoke test (copy-paste, PowerShell).** Expected: 200, 200, 307, 401.
-      - `curl.exe -s -o NUL -w "%{http_code}\n" https://platform.afhomes.com.ph/`
-      - `curl.exe -s -o NUL -w "%{http_code}\n" https://platform.afhomes.com.ph/login`
-      - `curl.exe -s -o NUL -w "%{http_code}\n" https://platform.afhomes.com.ph/admin`
-      - `curl.exe -s -o NUL -w "%{http_code}\n" https://platform.afhomes.com.ph/api/v1/customers`
+      - `curl.exe -s -o NUL -w "%{http_code}\n" https://portal.afhomes.com.ph/`
+      - `curl.exe -s -o NUL -w "%{http_code}\n" https://portal.afhomes.com.ph/login`
+      - `curl.exe -s -o NUL -w "%{http_code}\n" https://portal.afhomes.com.ph/admin`
+      - `curl.exe -s -o NUL -w "%{http_code}\n" https://portal.afhomes.com.ph/api/v1/customers`
    9. **Sign in on the new domain** with an approved account. The login page must show the Cloudflare check, and the session must survive a refresh.
-   10. **Record it.** `npm run deployment:record -- --note "Custom domain platform.afhomes.com.ph connected and verified"`. Then move this item out of "Remaining deployment tasks" and mention the live domain in section 1, step 1.
+   10. **Record it.** `npm run deployment:record -- --note "Custom domain portal.afhomes.com.ph connected and verified"`. Then move this item out of "Remaining deployment tasks" and mention the live domain in section 1, step 1.
 2. **Rehearse and reconcile approved real-data imports.** Obtain the approved files, scope, field mapping, and expected counts and totals. Rehearse locally and verify the recovery point. Apply the authorized import and reconcile the written records before sign-off. The approved VIP catalog and payment schemes are already loaded. [Production import guide](../implementation/02-full-stack/03-production/04-imports.md)
 3. **Business workflow testing (finished 2026-12-08).** Browser checks as every role, receipts, month close, payouts, Allowance Review, PDF printing, keyboard focus and unsaved changes passed on the test emulators. Report totals match hand-worked cases and the company's Training Exercises answers. Hosted checks on production passed: concurrent requests were served without errors and forged or other-project session tokens were refused. One bug (bulk Record Payouts) was found and fixed in `develop`; it goes live with the next release. [Release rehearsal](../implementation/02-full-stack/02-staging/05-rehearsal.md)
 4. **Production operations (confirmed 2026-12-08).** Owners, the Cloud SQL maintenance window (Sunday 1:00 to 2:00 AM Manila), budget alerts and 30-day file recovery are set and recorded in the operations guide. Owner decision: Dan Coner and Ruben Coner do not need their own Cloud SQL maintenance email. The isolated Cloud SQL restore and readback passed earlier. [Operations guide](../implementation/02-full-stack/03-production/06-operations.md)

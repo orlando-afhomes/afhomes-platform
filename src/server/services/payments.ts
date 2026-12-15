@@ -19,7 +19,7 @@ import {
 } from "@/server/repositories/records";
 import { conflict, invalid, newId, notFound, nowIso, today, transact, type AuditSpec } from "@/server/services/common";
 import { guardedPurge } from "@/server/services/purge-gate";
-import { applyCommissionTriggerFx, commissionEffects, holdUnpaidCommissionsFx, issueVipNumberFx, loadSaleCommissionState, payoutListOf, releaseCommissionsFx, restoreDefaultedCommissionsFx, isVipNumberTaken, loadMonthVipNumbers, vipIssuance } from "@/server/services/commissions";
+import { applyCommissionTriggerFx, commissionEffects, holdUnpaidCommissionsFx, issueVipNumberFx, loadSaleCommissionState, payoutListOf, releaseCommissionsFx, restoreDefaultedCommissionsFx, isVipNumberTaken, loadMonthVipNumbers, loadVipReferralVerified, vipIssuance } from "@/server/services/commissions";
 import { ensureMembershipFx } from "@/server/services/membership";
 import { loadVerifiedIgpPayments } from "@/server/services/igp-receipts";
 import { loadReservedPaperNumbers, PAPER_CLAIM_DEFINITION, PAPER_CLAIM_FIELD, paperNumberClaim, paperNumberConflict, paperNumberSequenceConflict } from "@/server/services/paper-numbers";
@@ -177,16 +177,17 @@ export async function verifyPayment(actor: Actor, id: string, options: { excepti
       const state = await loadSaleCommissionState(sale.id);
       const collection = collectionState(contract, [...others, verified], sale);
       const confirmedNow = confirmSale || (reinstated && Boolean(adjustment));
-      // The receipt that covers the first scheduled payment can also be the one that freezes the rates.
+      // The receipt that completes the scheduled reservation can also freeze the rates.
       let frozen = sale.commissionRates;
-      if (!frozen && !contract.vipNumber) {
-        const [settings, issued] = await Promise.all([
+      if (!contract.vipNumber) {
+        const [settings, issued, referralVerified] = await Promise.all([
           loadCommissionRateSettings(),
           loadMonthVipNumbers(),
+          loadVipReferralVerified(sale),
         ]);
-        const issuance = vipIssuance(contract, sale, [...others, verified], settings, issued);
+        const issuance = vipIssuance(contract, sale, [...others, verified], settings, issued, referralVerified);
         if (issuance && "vipNumber" in issuance) {
-          issueVipNumberFx(fx, actor, contract.id, sale, issuance, contract.raNumber ?? null);
+          issueVipNumberFx(fx, actor, contract, sale, issuance);
           frozen = issuance.rates;
         }
       }

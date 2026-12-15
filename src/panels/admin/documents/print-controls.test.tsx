@@ -1,14 +1,20 @@
-import { cleanup, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ContractView } from "@/data/contracts/contract-repository";
-import { json, renderWithApi } from "@/test/api-harness";
-import { ContractPrintControls } from "./print-controls";
+import type { PaymentView } from "@/data/contracts/payment-repository";
+import { getGrantedOperations } from "@/modules/identity/permissions";
+import { ApiWrapper, identityById, json, renderWithApi, sessionBody } from "@/test/api-harness";
+import { ContractPrintControls, FinancePrintControl } from "./print-controls";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 const customer = { id: "cust-1", displayName: "Ana Santos", firstName: "Ana", lastName: "Santos", restricted: false, status: "approved" };
 
-// Only the fields the controls read. A Gold Spot Cash contract has no supplied Grant template.
+// Only the fields the controls read. A completed Gold Spot Cash contract is eligible for the dynamic Grant.
 const spotCash = {
   id: "contract-1",
   customerId: "cust-1",
@@ -16,8 +22,14 @@ const spotCash = {
   status: "finalized",
   classification: "S",
   schemeId: "scheme-spot-cash",
+  schemeStatus: "configured",
   vipNumber: "26120700001G1C01S",
-  schedule: [],
+  signedAgreementRecordedDate: "2026-12-07",
+  requiredInitialCentavos: 31_200_000,
+  schedule: [
+    { seq: 1, purpose: "reservation", amountCentavos: 1_000_000, label: "Reservation", dueDate: "2026-12-07" },
+    { seq: 2, purpose: "full", amountCentavos: 30_200_000, label: "Balance", dueDate: "2026-12-14" },
+  ],
   priceCentavos: 31_200_000,
   genealogy: [],
   sellerMemberId: null,
@@ -27,6 +39,8 @@ const spotCash = {
 const installment = {
   ...spotCash,
   schemeId: "scheme-installment-4m",
+  signedAgreementRecordedDate: "2026-12-07",
+  requiredInitialCentavos: 10_500_000,
   priceCentavos: 39_000_000,
   schedule: [
     { seq: 1, purpose: "reservation", amountCentavos: 1_000_000, label: "Reservation", dueDate: "2026-12-07" },
@@ -34,24 +48,70 @@ const installment = {
   ],
 } as unknown as ContractView;
 
-function renderControls(contract: ContractView, props: Partial<React.ComponentProps<typeof ContractPrintControls>> = {}) {
-  return renderWithApi(<ContractPrintControls contract={contract} payments={[]} {...props} />, "dev-super-admin", (url) => {
+const printIdentity = { ...identityById("dev-super-admin"), staffId: "staff-1", activeDepartmentRoleCode: "IMS/SMD", departmentRoleModuleIds: ["op:vip-documents.print"] };
+
+function renderAsPrintStaff(ui: React.ReactNode, handler: (url: URL, init?: RequestInit) => Response | undefined = () => undefined) {
+  vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
+    const url = new URL(input, "http://localhost");
+    if (url.pathname === "/api/v1/session") return json({ ...sessionBody("dev-super-admin"), identity: printIdentity, operations: [...getGrantedOperations(printIdentity)] });
     if (url.pathname === "/api/v1/customers/cust-1") return json({ customer });
-    if (url.pathname === "/api/v1/members") return json({ items: [], nextCursor: null });
-    return undefined;
+    return handler(url, init) ?? json({ items: [], nextCursor: null });
   });
+  return render(<ApiWrapper>{ui}</ApiWrapper>);
+}
+
+function renderControls(contract: ContractView, props: Partial<React.ComponentProps<typeof ContractPrintControls>> = {}) {
+  return renderAsPrintStaff(<ContractPrintControls contract={contract} payments={[]} {...props} />);
+}
+
+const verified = { status: "verified", amountCentavos: 10_500_000, adjustments: [] } as unknown as PaymentView;
+
+function pdf() {
+  return new Response("%PDF-test", { headers: {
+    "Content-Type": "application/pdf",
+    "X-Document-Revision": "template-r2",
+    "X-Document-Label": "grant-gold",
+  } });
+}
+
+function stubBlobUrls() {
+  vi.stubGlobal("URL", Object.assign(class extends URL {}, {
+    createObjectURL: vi.fn(() => "blob:print-preview"),
+    revokeObjectURL: vi.fn(),
+  }));
 }
 
 describe("ContractPrintControls", () => {
-  it("shows no Print Grant button and no warning box for a plan without a Grant template", async () => {
+  it("hides VIP print actions from built-in administrators without the separate grant", async () => {
+    renderWithApi(<ContractPrintControls contract={installment} payments={[verified]} summaryControl={<FinancePrintControl contract={installment} payments={[verified]} />} />, "dev-super-admin");
+    await screen.findByRole("button", { name: "Print Summary" });
+    expect(screen.queryByRole("button", { name: "Print Agreement" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Print Grant" })).toBeNull();
+  });
+
+  it("shows no Print Grant button and no warning box for an incomplete payment schedule", async () => {
     renderControls({ ...spotCash, schedule: [{ seq: 1, purpose: "reservation", amountCentavos: 1_000_000, label: "Reservation", dueDate: "2026-12-07" }] } as unknown as ContractView);
     expect(await screen.findByRole("button", { name: /Print Agreement/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Print Grant/ })).toBeNull();
     expect(screen.queryByRole("note")).toBeNull();
   });
 
-  it("offers Print Grant, enabled, for a finalized 4-month contract with its VIP Number", async () => {
-    renderControls(installment);
+  it("offers Print Grant for an approved Spot Cash plan once the full price is verified", async () => {
+    const paid = { status: "verified", amountCentavos: 31_200_000, adjustments: [] } as unknown as PaymentView;
+    renderControls(spotCash, { payments: [paid] });
+    const grant = await screen.findByRole("button", { name: /Print Grant/ });
+    expect((grant as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("hides Print Grant for Spot Cash when only the reservation fee is verified", async () => {
+    const partial = { status: "verified", amountCentavos: 1_000_000, adjustments: [] } as unknown as PaymentView;
+    renderControls(spotCash, { payments: [partial] });
+    expect(await screen.findByRole("button", { name: /Print Agreement/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Print Grant/ })).toBeNull();
+  });
+
+  it("offers Print Grant when the signed agreement and required initial payment are recorded", async () => {
+    renderControls(installment, { payments: [verified] });
     const grant = await screen.findByRole("button", { name: /Print Grant/ });
     expect((grant as HTMLButtonElement).disabled).toBe(false);
   });
@@ -61,5 +121,55 @@ describe("ContractPrintControls", () => {
     const summary = await screen.findByRole("button", { name: "Print Summary" });
     expect(screen.queryByRole("button", { name: /Print Grant/ })).toBeNull();
     expect(summary.parentElement?.className).toContain("auto-cols-fr");
+  });
+
+  it("hides Print Grant with a VIP Number but no verified initial payment", async () => {
+    renderControls(installment);
+    await screen.findByRole("button", { name: "Print Agreement" });
+    expect(screen.queryByRole("button", { name: "Print Grant" })).toBeNull();
+  });
+
+  it("rechecks the server on reopening a Grant, without showing the previously allowed PDF", async () => {
+    stubBlobUrls();
+    let allowed = true;
+    renderAsPrintStaff(<ContractPrintControls contract={installment} payments={[verified]} />, (url, init) => {
+      if (url.pathname === "/api/v1/customers/cust-1") return json({ customer });
+      if (url.pathname !== "/api/v1/vip-documents/contract-1" || url.searchParams.get("kind") !== "grant" || init?.cache !== "no-store") return;
+      return allowed ? pdf() : json({ error: { message: "This Grant is no longer eligible." } }, 409);
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Print Grant" }));
+    expect(await screen.findByTitle("Print Grant preview")).toBeTruthy();
+    expect(screen.getByText(/template-r2/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    allowed = false;
+    fireEvent.click(screen.getByRole("button", { name: "Print Grant" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("no longer eligible");
+    expect(screen.queryByTitle("Print Grant preview")).toBeNull();
+  });
+
+  it("rejects a stale Grant on download even while the preview is open", async () => {
+    stubBlobUrls();
+    let allowed = true;
+    renderAsPrintStaff(<ContractPrintControls contract={installment} payments={[verified]} />, (url) => {
+      if (url.pathname === "/api/v1/customers/cust-1") return json({ customer });
+      if (url.pathname !== "/api/v1/vip-documents/contract-1" || url.searchParams.get("kind") !== "grant") return;
+      return allowed ? pdf() : json({ error: { message: "This Grant is no longer eligible." } }, 409);
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Print Grant" }));
+    await screen.findByTitle("Print Grant preview");
+    allowed = false;
+    fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("no longer eligible");
+    expect(screen.queryByTitle("Print Grant preview")).toBeNull();
+  });
+
+  it("loads the finance summary from its own authenticated document kind", async () => {
+    stubBlobUrls();
+    renderWithApi(<FinancePrintControl contract={installment} payments={[verified]} />, "dev-super-admin", (url, init) => {
+      if (url.pathname === "/api/v1/vip-documents/contract-1" && url.searchParams.get("kind") === "finance" && init?.credentials === "same-origin") return pdf();
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Print Summary" }));
+    expect(await screen.findByTitle("Print Summary preview")).toBeTruthy();
   });
 });

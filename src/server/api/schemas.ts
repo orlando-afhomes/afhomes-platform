@@ -47,6 +47,20 @@ const customerFields = {
 
 export const CustomerBody = z.strictObject(customerFields).transform((value) => value as unknown as CustomerDraftInput);
 
+const stagedPrintAddress = z.record(z.string().max(40), z.union([text, z.null(), z.boolean()])).nullable().optional();
+export const CustomerPrintDraftBody = z.strictObject({
+  ...customerFields,
+  address: stagedPrintAddress,
+  officeAddress: stagedPrintAddress,
+  supplementaryHolder: z.strictObject({
+    prefix: optText, firstName: optText, middleName: optText, noMiddleName: z.boolean().optional(),
+    lastName: optText, suffix: optText, gender: optText, civilStatus: optText, dateOfBirth: optText,
+    mobileNumber: optText, email: optText, address: stagedPrintAddress, officeAddress: stagedPrintAddress,
+    governmentIdType: optText, citizenship: optText, tinNumber: optText, landline: optText,
+    occupation: optText, businessIndustry: optText, employedPosition: optText,
+  }).nullable().optional(),
+}).transform((value) => value as unknown as CustomerDraftInput);
+
 export const CustomerCorrectBody = z.strictObject({ ...customerFields, reason: z.string().min(1).max(500) })
   .transform((value) => value as unknown as CustomerDraftInput & { reason: string });
 

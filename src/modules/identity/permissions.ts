@@ -52,6 +52,7 @@ export type AdminOperation =
   /** Create, edit, archive and restore public website Experiences content (Administrator, Super Administrator). */
   | "experiences.manage"
   | "contracts.approve"
+  | "vip-documents.print"
   | "finance.verify"
   | "finance.refund"
   | "finance.reconcile"
@@ -372,17 +373,22 @@ export function getDelegableGrants(moduleIds: readonly string[]): AdminModuleId[
   return [...new Set(moduleIds.filter((moduleId) => delegable.includes(moduleId)))] as AdminModuleId[];
 }
 
-/**
- * Operations a department role may be granted, one by one (owner decision 2026-12-08). They are kept in the role's grant
- * list with the prefix "op:", so no database change is needed; module checks ignore them. Only an acting account that holds
- * the operation itself may hand it on.
- */
+export const VIP_DOCUMENT_PRINT_OPERATION = "vip-documents.print";
+const VIP_DOCUMENT_PRINT_GRANT = `op:${VIP_DOCUMENT_PRINT_OPERATION}`;
+
+/** Operations explicitly offered on department roles, stored with the prefix `op:`. */
 export const DELEGABLE_OPERATIONS = [
   {
     id: "op:commission.payout.early",
     operation: "commission.payout.early",
     label: "Payout Early",
     description: "Pay a commission that is already released at any time, without waiting for the month-end payout list.",
+  },
+  {
+    id: VIP_DOCUMENT_PRINT_GRANT,
+    operation: VIP_DOCUMENT_PRINT_OPERATION,
+    label: "Print VIP Documents",
+    description: "Print VIP documents. This permission only works for active staff assigned to an active IMS/SMD role.",
   },
 ] as const satisfies ReadonlyArray<{ id: string; operation: AdminOperation; label: string; description: string }>;
 
@@ -615,10 +621,13 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
   ost: ["sales.viewOwn", "customers.viewOwn", "customers.draft", "commission.viewOwn"],
 };
 
-/** Every operation in the system. The locked Super Administrator holds all of them. */
-export const ALL_OPERATIONS: ReadonlySet<AdminOperation> = new Set(
-  Object.values(ROLE_OPERATION_GRANTS).flat(),
-);
+/** Operations available to built-in roles, all held by the locked Super Administrator. */
+export const BUILT_IN_OPERATIONS: ReadonlySet<AdminOperation> = new Set(Object.values(ROLE_OPERATION_GRANTS).flat());
+
+export const ALL_OPERATIONS: ReadonlySet<AdminOperation> = new Set([
+  ...BUILT_IN_OPERATIONS,
+  ...DELEGABLE_OPERATIONS.map(({ operation }) => operation),
+]);
 
 export function getEffectiveRoles(identity: DevIdentity) {
   return activeRoles(identity);
@@ -698,6 +707,7 @@ export function normalizeAccessGrants(grantIds: readonly string[]): string[] {
 export function getRoleGrantIds(identity: DevIdentity, role: DevRole): readonly string[] {
   const saved = identity.roleAccess?.[role];
   const grants = new Set<string>(normalizeAccessGrants(saved ?? getDefaultRoleGrantIds(role)));
+  grants.delete(VIP_DOCUMENT_PRINT_GRANT);
   addRecordScopeGrants(role, grants);
   // The locked Super Administrator permissions are never conferred by another role,
   // even if a stored row were edited outside the app.
@@ -712,20 +722,22 @@ export function getRoleGrantIds(identity: DevIdentity, role: DevRole): readonly 
 /** Every effective grant id of the identity (boxes and operations), after record scope is restored. */
 export function getGrantedGrantIds(identity: DevIdentity): Set<string> {
   if (identity.status !== "active") return new Set();
+  const grants = new Set<string>();
   if (isSuperAdminIdentity(identity)) {
-    const grants = new Set<string>();
     for (const moduleId of DELEGABLE_MODULES) {
       for (const action of MODULE_ACTIONS) grants.add(crudGrant(moduleId, action));
     }
-    for (const operation of ALL_OPERATIONS) grants.add(`op:${operation}`);
-    return grants;
-  }
-  const grants = new Set<string>();
-  for (const role of sourceRoles(identity)) {
-    for (const grantId of getRoleGrantIds(identity, role)) grants.add(grantId);
+    for (const operation of BUILT_IN_OPERATIONS) grants.add(`op:${operation}`);
+  } else {
+    for (const role of sourceRoles(identity)) {
+      for (const grantId of getRoleGrantIds(identity, role)) grants.add(grantId);
+    }
   }
   // Department roles carry the same crud: and op: grants, while staff, role and department are active.
-  for (const grantId of getDelegableAccessGrants(identity.departmentRoleModuleIds ?? [])) grants.add(grantId);
+  for (const grantId of getDelegableAccessGrants(identity.departmentRoleModuleIds ?? [])) {
+    if (grantId === VIP_DOCUMENT_PRINT_GRANT && !(identity.staffId && identity.activeDepartmentRoleCode === "IMS/SMD")) continue;
+    grants.add(grantId);
+  }
   return grants;
 }
 
@@ -760,7 +772,6 @@ export function hasModuleAction(identity: DevIdentity, moduleId: AdminModuleId, 
 
 export function getGrantedOperations(identity: DevIdentity): Set<AdminOperation> {
   if (identity.status !== "active") return new Set();
-  if (isSuperAdminIdentity(identity)) return new Set(ALL_OPERATIONS);
   const grants = getGrantedGrantIds(identity);
   const granted = new Set<AdminOperation>();
   for (const grantId of grants) {

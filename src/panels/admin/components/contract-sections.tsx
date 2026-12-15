@@ -255,7 +255,8 @@ export function ContractTermsSection({ record }: { record: ContractRecord }) {
     { icon: IdCard, term: "VIP Number", value: contract.vipNumber ? (() => {
       const numberStatus = vipNumberStatus(contract, contract.sale?.status);
       return numberStatus === "ACTIVE" ? contract.vipNumber : `${contract.vipNumber} · ${numberStatus === "CANCELLED" ? "Cancelled" : numberStatus === "UPGRADED" ? "Upgraded" : "Downgraded"}`;
-    })() : (contract.signedAgreementRecordedDate && contract.status !== "cancelled" ? "Pending issuance" : EMPTY) },
+    })() : (["submitted", "under_review", "finalized"].includes(contract.status) ? "Pending issuance" : EMPTY) },
+    { icon: CalendarCheck, term: "Signed Reservation Agreement recorded", value: formatDate(contract.signedAgreementRecordedDate) },
     ...(contract.raNumber && contract.raNumber !== contract.vipNumber ? [{ icon: IdCard, term: "Historical Reservation Agreement number", value: contract.raNumber }] : []),
     ...(contract.replacesContractId ? [{ icon: Layers, term: "Replaces", value: <Link href={contractHref(contract.replacesContractId)} className="tw:underline">{contract.replacesContractId}</Link> }] : []),
     ...(contract.replacedByContractId ? [{ icon: Layers, term: "Replaced by", value: <Link href={contractHref(contract.replacedByContractId)} className="tw:underline">{contract.replacedByContractId}</Link> }] : []),

@@ -1,7 +1,9 @@
 import fontkit from "@pdf-lib/fontkit";
-import { LineCapStyle, PDFDocument, rgb, type PDFEmbeddedPage, type PDFFont, type PDFPage } from "pdf-lib";
+import { LineCapStyle, PDFDocument, rgb, type PDFImage, type PDFFont, type PDFPage } from "pdf-lib";
 import { buildCollectionLedger } from "@/modules/finance/rules";
-import { firstPaymentSummary, raNumberOf, printHolderName, reservationVerifierName, printHomeAddress, supportedPrintTier, templateKeyFor, canPrintGrant, type PrintCustomer, type PrintDocumentInput, type TemplateKey } from "@/modules/contracts/print-data";
+import { firstPaymentSummary, raNumberOf, printHolderName, reservationVerifierName, printHomeAddress, supportedPrintTier, templateKeyFor, grantPrintReady, type PrintCustomer, type PrintDocumentInput, type TemplateKey } from "@/modules/contracts/print-data";
+import { buildGrantTemplate, GRANT_TEMPLATE_REVISION, grantPesoFigure, type GrantSignature } from "@/modules/contracts/grant-template";
+import type { GrantTextStyle } from "@/modules/contracts/grant-wording";
 import { TEMPLATE_REVISIONS } from "@/modules/contracts/print-templates";
 
 export { TEMPLATE_REVISIONS };
@@ -18,25 +20,11 @@ const money = (centavos: number) => new Intl.NumberFormat("en-PH", { style: "cur
 const displayDate = (date: string | null | undefined) => date ? date.replace(/^(\d{4})-(\d\d)-(\d\d)$/, "$2/$3/$1") : "";
 const showDate = (date: string | null | undefined) => displayDate(date) || "—";
 /** `boldFonts` prints the cardholder names on signature lines; without it those names use the regular font. */
-type Sources = { template(key: TemplateKey): Promise<ArrayBuffer>; fonts(): Promise<ArrayBuffer[]>; boldFonts?(): Promise<ArrayBuffer[]> };
-
-async function loadAsset(url: string | URL) {
-  // Fetch by address, not a URL object: some browsers hand back altered bytes for a URL object, which breaks the fonts.
-  const response = await fetch(typeof url === "string" ? url : url.href);
-  if (!response.ok) throw new Error("The print assets are unavailable. Try again.");
-  return response.arrayBuffer();
-}
-
-const browserSources: Sources = {
-  template: (key) => loadAsset(`/print-templates/${key}.pdf`),
-  fonts: () => Promise.all([
-    loadAsset(new URL("../../../../node_modules/@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff", import.meta.url)),
-    loadAsset(new URL("../../../../node_modules/@fontsource/noto-sans/files/noto-sans-latin-ext-400-normal.woff", import.meta.url)),
-  ]),
-  boldFonts: () => Promise.all([
-    loadAsset(new URL("../../../../node_modules/@fontsource/noto-sans/files/noto-sans-latin-700-normal.woff", import.meta.url)),
-    loadAsset(new URL("../../../../node_modules/@fontsource/noto-sans/files/noto-sans-latin-ext-700-normal.woff", import.meta.url)),
-  ]),
+export type PrintSources = {
+  template(key: TemplateKey): Promise<ArrayBuffer>;
+  brand(band: "header" | "footer"): Promise<ArrayBuffer>;
+  fonts(): Promise<ArrayBuffer[]>;
+  boldFonts?(): Promise<ArrayBuffer[]>;
 };
 
 function fontRuns(text: string, fonts: { font: PDFFont; characters: Set<number> }[], label: string) {
@@ -118,13 +106,17 @@ function pageWriter(fonts: PDFFont[], boldFonts: PDFFont[] = fonts) {
       page.drawRectangle({ x, y: page.getHeight() - top - height, width, height, color });
     },
     wrap(value: string, width: number, maxLines: number, label: string, size = 8) {
+      const lines = this.wrapLines(value, width, label, size);
+      if (lines.length > maxLines) throw new Error(`${label} is too long for its space on the form. Review the source record before printing.`);
+      return lines;
+    },
+    wrapLines(value: string, width: number, label: string, size = 8, bold = false) {
       const lines: string[] = [];
       for (const word of value.trim().split(/\s+/)) {
         const line = lines.at(-1);
-        if (line && widthOf(`${line} ${word}`, size, label) <= width) lines[lines.length - 1] = `${line} ${word}`;
+        if (line && widthOf(`${line} ${word}`, size, label, bold) <= width) lines[lines.length - 1] = `${line} ${word}`;
         else lines.push(word);
       }
-      if (lines.length > maxLines) throw new Error(`${label} is too long for its space on the form. Review the source record before printing.`);
       return lines;
     },
   };
@@ -307,50 +299,173 @@ function fillReservation(pdf: PDFDocument, writer: Writer, { contract, customer,
   }
 }
 
-const grantCoordinates = {
-  B1: { acceptance: [4, 546], signature: [6, 587], signingDate: 467, annex: [7, 407] },
-  S1: { acceptance: [5, 115], signature: [7, 302], signingDate: 182, annex: [8, 331] },
-  G1: { acceptance: [5, 196], signature: [7, 392], signingDate: 272, annex: [8, 331] },
-} as const;
+const GRANT_PAGE_WIDTH = 612;
+const GRANT_PAGE_HEIGHT = 936;
+const GRANT_LEFT = 54;
+const GRANT_RIGHT = 558;
+const GRANT_WIDTH = GRANT_RIGHT - GRANT_LEFT;
+const GRANT_CENTER = GRANT_LEFT + GRANT_WIDTH / 2;
+const GRANT_TOP = 118;
+const GRANT_BOTTOM = 828;
 
-function fillGrant(writer: Writer, pages: PDFPage[], { contract, customer }: ContractDocument) {
-  const tier = contract.productCode as keyof typeof grantCoordinates;
-  const coordinates = grantCoordinates[tier];
-  const name = printHolderName(customer);
-  const address = printHomeAddress(customer);
-  const [acceptance, acceptanceTop] = coordinates.acceptance;
-  const [signature, signatureTop] = coordinates.signature;
-  const [annex, annexTop] = coordinates.annex;
-  const inline = (page: PDFPage, x: number, top: number, width: number, height: number, value: string, label: string) => {
-    writer.cover(page, x, top - 1, width, height);
-    writer.put(page, x + 1, top + 9, width - 3, value, label, 9);
+const GRANT_STYLES: Record<GrantTextStyle, { size: number; bold: boolean; center: boolean; lineHeight: number; before: number; after: number }> = {
+  title: { size: 16, bold: true, center: true, lineHeight: 20, before: 0, after: 8 },
+  subtitle: { size: 13, bold: true, center: true, lineHeight: 17, before: 0, after: 4 },
+  tagline: { size: 8.5, bold: false, center: true, lineHeight: 11, before: 0, after: 14 },
+  strong: { size: 10, bold: true, center: false, lineHeight: 13, before: 2, after: 6 },
+  heading: { size: 11, bold: true, center: false, lineHeight: 14, before: 12, after: 5 },
+  tierHeading: { size: 11, bold: true, center: true, lineHeight: 14, before: 0, after: 5 },
+  centeredStrong: { size: 10, bold: true, center: true, lineHeight: 13, before: 3, after: 5 },
+  body: { size: 9.3, bold: false, center: false, lineHeight: 12.4, before: 0, after: 6 },
+  bullet: { size: 9.3, bold: false, center: false, lineHeight: 12.4, before: 0, after: 5 },
+};
+
+/**
+ * One generated Grant layout for every approved payment plan. It flows the approved legal wording from
+ * `grant-wording.ts` onto branded pages, then draws the contract snapshot, signature block, and a
+ * row-based Annex A that continues onto another page when a plan has more scheduled lines.
+ */
+function renderGrantPdf(pdf: PDFDocument, writer: Writer, { contract, customer }: ContractDocument, art: BrandArt) {
+  const model = buildGrantTemplate(contract, customer);
+  const addPage = () => {
+    const next = pdf.addPage([GRANT_PAGE_WIDTH, GRANT_PAGE_HEIGHT]);
+    drawBrand(next, art);
+    return next;
   };
-  const signers = pages[signature];
-  writer.put(pages[0], 74, 175, 463, `VIP Number: ${contract.vipNumber}`, "VIP Number", 10);
-  writer.put(pages[annex], 73, 118, 440, `VIP Number: ${contract.vipNumber}`, "Annex VIP Number");
-  // Replace only the inline placeholders. The surrounding grant language remains on the supplied pages.
-  inline(pages[0], 125, 340, 209, 13, name, "Primary cardholder name");
-  inline(pages[0], 169, 356, 250, 13, address, "Primary cardholder address");
-  inline(pages[acceptance], 81, acceptanceTop, 213, 13, name, "Primary cardholder name");
-  inline(pages[acceptance], 121, acceptanceTop + 16, 252, 13, address, "Primary cardholder address");
-  // The printed name is centered on the cardholder signature line (the box spans x 319 to 527).
-  writer.cover(signers, 319, signatureTop - 1, 208, 14);
-  writer.putCentered(signers, 319 + 208 / 2, signatureTop + 9, 208, name, "Primary printed name", 9);
-  // Leave execution date blank for the signer and retain the template's signing location.
-  inline(signers, 410, coordinates.signingDate, 62, 13, "________", "Signing day");
-  inline(signers, 499, coordinates.signingDate, 42, 13, "", "Signing month placeholder");
-  inline(signers, 71, coordinates.signingDate + 16, 83, 13, "____________", "Signing month and year");
-  if (tier === "G1") inline(signers, 201, 524, 245, 14, customer.supplementaryHolder ? printHolderName(customer.supplementaryHolder) : "Not designated", "Supplementary printed name");
-  const dateLeft = tier === "B1" ? 462 : tier === "S1" ? 477 : 491;
-  contract.schedule.forEach((line, index) => {
-    inline(pages[annex], dateLeft, annexTop + index * 34, 67, 14, showDate(line.dueDate), "Annex payment due date");
-  });
+  let page = addPage();
+  let cursor = GRANT_TOP;
+  const ensure = (height: number) => {
+    if (cursor + height > GRANT_BOTTOM) {
+      page = addPage();
+      cursor = GRANT_TOP;
+    }
+  };
+  const centeredLine = (text: string, label: string, size: number, bold: boolean, after: number) => {
+    ensure(size * 0.82 + after);
+    writer.putCentered(page, GRANT_CENTER, cursor + size * 0.82, GRANT_WIDTH, text, label, size, false, bold);
+    cursor += after;
+  };
+
+  for (const [index, block] of model.paragraphs.entries()) {
+    const style = GRANT_STYLES[block.style];
+    const before = cursor > GRANT_TOP ? style.before : 0;
+    ensure(before + style.lineHeight);
+    cursor += before;
+    const indent = style.center ? 0 : block.indent;
+    const width = GRANT_WIDTH - indent;
+    const x = GRANT_LEFT + indent;
+    for (const line of writer.wrapLines(block.text, width, "Grant wording", style.size, style.bold)) {
+      if (cursor + style.lineHeight > GRANT_BOTTOM) {
+        page = addPage();
+        cursor = GRANT_TOP;
+      }
+      const baseline = cursor + style.size * 0.82;
+      if (style.center) writer.putCentered(page, GRANT_CENTER, baseline, GRANT_WIDTH, line, "Grant wording", style.size, false, style.bold);
+      else writer.put(page, x, baseline, width, line, "Grant wording", style.size, ink, style.bold);
+      cursor += style.lineHeight;
+    }
+    cursor += style.after;
+    // The VIP Number sits under the title block on page 1 and repeats in Annex A.
+    if (index === 2 && block.style === "tagline") {
+      ensure(18);
+      writer.putCentered(page, GRANT_CENTER, cursor + 9, GRANT_WIDTH, `VIP Number: ${model.vipNumber}`, "VIP Number", 10, false, true);
+      cursor += 20;
+    }
+  }
+
+  const drawSignature = (signature: GrantSignature) => {
+    ensure(150);
+    cursor += 8;
+    writer.put(page, GRANT_LEFT, cursor + 7, 200, "Represented By:", "Grant signature label", 10, ink, true);
+    cursor += 17;
+    const gap = 16;
+    const colWidth = (GRANT_WIDTH - gap) / 2;
+    const leftCenter = GRANT_LEFT + colWidth / 2;
+    const rightCenter = GRANT_LEFT + colWidth + gap + colWidth / 2;
+    writer.putCentered(page, leftCenter, cursor + 9, colWidth, "MARK ANTHONY R. SIOSON", "Grantor printed name", 9.5, false, true);
+    // Label matches the existing overlong-name error expected by the print tests.
+    writer.putCentered(page, rightCenter, cursor + 9, colWidth, signature.cardholderName, "Primary cardholder name", 9.5, false, true);
+    cursor += 15;
+    writer.putCentered(page, leftCenter, cursor + 8, colWidth, "Grantor", "Grantor label", 9);
+    writer.putCentered(page, rightCenter, cursor + 8, colWidth, "Cardholder", "Cardholder label", 9);
+    cursor += 19;
+    if (signature.supplementaryEnabled) {
+      ensure(62);
+      writer.put(page, GRANT_LEFT, cursor + 8, GRANT_WIDTH, signature.designationTitle, "Grant supplementary label", 9.5, ink, true);
+      cursor += 15;
+      writer.putCentered(page, GRANT_CENTER, cursor + 9, GRANT_WIDTH, signature.supplementaryName, "Supplementary cardholder name", 9.5);
+      cursor += 15;
+      writer.put(page, GRANT_LEFT, cursor + 8, GRANT_WIDTH, "Supplementary Cardholder (Relationship: ___________________)", "Grant supplementary relationship", 9);
+      cursor += 18;
+    }
+    ensure(40);
+    writer.put(page, GRANT_LEFT, cursor + 8, 200, "SIGNED IN THE PRESENCE OF:", "Grant witness label", 9.5, ink, true);
+    cursor += 15;
+    writer.putCentered(page, leftCenter, cursor + 8, colWidth, "Witness", "Grant witness", 9);
+    writer.putCentered(page, rightCenter, cursor + 8, colWidth, "Witness", "Grant witness", 9);
+    cursor += 18;
+  };
+  drawSignature(model.signature);
+
+  page = addPage();
+  cursor = GRANT_TOP + 16;
+  const annex = model.annex;
+  centeredLine("ANNEX A", "Annex title", 14, true, 20);
+  centeredLine("SCHEDULE OF PAYMENTS", "Annex subtitle", 12, true, 18);
+  centeredLine(`VIP Number: ${model.vipNumber}`, "Annex VIP Number", 9.5, false, 20);
+  if (annex.reservationFeeCentavos != null) {
+    writer.put(page, GRANT_LEFT, cursor + 9, 250, `Reservation Fee Php ${grantPesoFigure(annex.reservationFeeCentavos)}`, "Annex reservation fee", 9.5);
+    writer.putRight(page, GRANT_RIGHT, cursor + 9, 250, annex.cardName, "Annex card name", 9.5);
+    cursor += 20;
+  }
+  writer.put(page, GRANT_LEFT, cursor + 9, 250, `Remaining Balance Php ${grantPesoFigure(annex.remainingBalanceCentavos)}`, "Annex remaining balance", 9.5);
+  writer.putRight(page, GRANT_RIGHT, cursor + 9, 250, `Total Price Php ${grantPesoFigure(annex.totalPriceCentavos)}`, "Annex total price", 9.5);
+  cursor += 28;
+  const annexHeader = () => {
+    writer.put(page, GRANT_LEFT, cursor + 9, 180, "Amortization", "Annex column header", 9.5, ink, true);
+    writer.put(page, GRANT_LEFT + 195, cursor + 9, 120, "Amount", "Annex column header", 9.5, ink, true);
+    writer.put(page, GRANT_LEFT + 320, cursor + 9, 90, "Check Number", "Annex column header", 9.5, ink, true);
+    writer.put(page, GRANT_LEFT + 420, cursor + 9, 84, "Payment Date", "Annex column header", 9.5, ink, true);
+    cursor += 16;
+    page.drawLine({ start: { x: GRANT_LEFT, y: GRANT_PAGE_HEIGHT - (cursor - 2) }, end: { x: GRANT_RIGHT, y: GRANT_PAGE_HEIGHT - (cursor - 2) }, thickness: 0.7, color: navy });
+    cursor += 6;
+  };
+  annexHeader();
+  for (const row of annex.rows) {
+    if (cursor + 19 > GRANT_BOTTOM) {
+      page = addPage();
+      cursor = GRANT_TOP + 12;
+      centeredLine("SCHEDULE OF PAYMENTS (continued)", "Annex subtitle", 12, true, 20);
+      annexHeader();
+    }
+    writer.put(page, GRANT_LEFT, cursor + 9, 185, row.label, "Annex payment", 9.2);
+    writer.put(page, GRANT_LEFT + 195, cursor + 9, 120, `Php ${grantPesoFigure(row.amountCentavos)}`, "Annex amount", 9.2);
+    if (row.dateText) writer.put(page, GRANT_LEFT + 420, cursor + 9, 84, row.dateText, "Annex payment date", 9.2);
+    cursor += 19;
+  }
+  if (model.documentReference) {
+    cursor += 12;
+    for (const line of writer.wrapLines(model.documentReference, GRANT_WIDTH, "Document reference", 8)) {
+      if (cursor + 11 > GRANT_BOTTOM) {
+        page = addPage();
+        cursor = GRANT_TOP;
+      }
+      writer.put(page, GRANT_LEFT, cursor + 6, GRANT_WIDTH, line, "Document reference", 8, muted);
+      cursor += 11;
+    }
+  }
 }
 
 /** Height of the supplied Grant's header band (logo and rule) and footer band (rule and head office), in points. */
 const HEADER_BAND = 86;
 const FOOTER_BAND = 90;
-type BrandArt = { header: PDFEmbeddedPage; footer: PDFEmbeddedPage };
+type BrandArt = { header: PDFImage; footer: PDFImage };
+
+function drawBrand(page: PDFPage, { header, footer }: BrandArt) {
+  const width = page.getWidth();
+  page.drawImage(header, { x: 0, y: page.getHeight() - HEADER_BAND, width, height: HEADER_BAND });
+  page.drawImage(footer, { x: 0, y: 0, width, height: FOOTER_BAND });
+}
 
 function financeSummary(pdf: PDFDocument, writer: Writer, input: Extract<PrintDocumentInput, { kind: "finance" }>, art: BrandArt) {
   const { contract, payments, date } = input;
@@ -364,8 +479,7 @@ function financeSummary(pdf: PDFDocument, writer: Writer, input: Extract<PrintDo
   // Every page carries the supplied Grant's header (logo and rule) and footer (rule and head office details).
   const heading = (number: number) => {
     const page = pdf.addPage([612, 936]);
-    page.drawPage(art.header, { x: 0, y: 936 - HEADER_BAND });
-    page.drawPage(art.footer, { x: 0, y: 0 });
+    drawBrand(page, art);
     writer.put(page, LEFT, 836, 300, `Payment summary · Page ${number}`, "Page number", 8, muted);
     let tableTop: number;
     if (number === 1) {
@@ -433,23 +547,20 @@ function financeSummary(pdf: PDFDocument, writer: Writer, input: Extract<PrintDo
   writer.cover(page, LEFT, top, RIGHT - LEFT, 1, navy);
 }
 
-/** Copies the header and footer artwork from the supplied Grant, so the Finance summary matches the AFhomes forms. */
-async function brandArt(pdf: PDFDocument, sources: Sources): Promise<BrandArt> {
-  const grant = await PDFDocument.load(await sources.template("grant-gold"));
-  const source = grant.getPages().at(-1)!;
-  const { width, height } = source.getSize();
+/** Use artwork-only images: cropping an embedded PDF page leaves its hidden text in the output. */
+async function brandArt(pdf: PDFDocument, sources: PrintSources): Promise<BrandArt> {
   const [header, footer] = await Promise.all([
-    pdf.embedPage(source, { left: 0, bottom: height - HEADER_BAND, right: width, top: height }),
-    pdf.embedPage(source, { left: 0, bottom: 0, right: width, top: FOOTER_BAND }),
+    sources.brand("header").then((bytes) => pdf.embedJpg(bytes)),
+    sources.brand("footer").then((bytes) => pdf.embedJpg(bytes)),
   ]);
   return { header, footer };
 }
 
-export async function renderVipDocument(input: PrintDocumentInput, sources: Sources = browserSources) {
+export async function renderVipDocument(input: PrintDocumentInput, sources: PrintSources) {
   if (input.kind === "application" && !supportedPrintTier(input.tierCode)) throw new Error("The application form has no selection for this card level.");
-  const key = input.kind === "application" ? "application" : input.kind === "finance" ? null : templateKeyFor(input.kind, input.contract);
-  if (input.kind === "grant" && !canPrintGrant(input.contract)) throw new Error("A finalized, numbered contract with a matching Grant template is required.");
-  if (input.kind !== "finance" && !key) throw new Error("No template matches this contract.");
+  const key: TemplateKey | null = input.kind === "application" ? "application" : input.kind === "reservation" ? templateKeyFor("reservation", input.contract) : null;
+  if (input.kind === "grant" && !grantPrintReady(input.contract, input.payments)) throw new Error("A signed, finalized, numbered contract with verified first payment is required.");
+  if (input.kind !== "finance" && input.kind !== "grant" && !key) throw new Error("No template matches this contract.");
   const wantsBold = input.kind === "application" && sources.boldFonts;
   const [pdf, fonts, boldFonts] = await Promise.all([
     key ? sources.template(key).then((bytes) => PDFDocument.load(bytes)) : PDFDocument.create(),
@@ -462,8 +573,15 @@ export async function renderVipDocument(input: PrintDocumentInput, sources: Sour
   const writer = pageWriter(embedded, embeddedBold.length ? embeddedBold : embedded);
   if (input.kind === "application") fillApplication(writer, pdf.getPages(), input);
   else if (input.kind === "reservation") fillReservation(pdf, writer, input);
-  else if (input.kind === "grant") fillGrant(writer, pdf.getPages(), input);
+  else if (input.kind === "grant") renderGrantPdf(pdf, writer, input, await brandArt(pdf, sources));
   else if (input.kind === "finance") financeSummary(pdf, writer, input, await brandArt(pdf, sources));
+  if (input.kind === "application" && input.vipNumber) {
+    for (const page of pdf.getPages()) writer.put(page, 25, page.getHeight() - 12, 560, `VIP Number: ${input.vipNumber}`, "VIP Number", 9);
+  }
+  if ((input.kind === "application" && !input.vipNumber) || (input.kind === "reservation" && !input.contract.vipNumber)) {
+    for (const page of pdf.getPages()) writer.put(page, 365, 16, 220, "DRAFT - NOT FOR SIGNING", "Draft marker", 11, red, true);
+  }
   pdf.setTitle(`AFHomes ${input.kind}`);
+  if (input.kind === "grant") return { bytes: await pdf.save(), revision: GRANT_TEMPLATE_REVISION, label: "grant" };
   return { bytes: await pdf.save(), revision: key ? TEMPLATE_REVISIONS[key] : "Finance summary 2", label: key ?? "finance-summary" };
 }

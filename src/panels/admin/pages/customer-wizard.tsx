@@ -1,7 +1,7 @@
 "use client";
 
 import { EMPTY } from "@/shared/lib/empty-value";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ContractView } from "@/data/contracts/contract-repository";
@@ -64,8 +64,7 @@ import { ReasonDialog } from "@/shared/components/modern/form-dialog";
 import { PaymentOptionGrid, type PaymentOption } from "../components/payment-card";
 import { schemeCardContent } from "../components/scheme-content";
 import { VipCardChoiceGrid } from "../components/vip-choice";
-import { VipPrintControl, applicationPrintKey, linkPreparedApplication, salePrintContacts } from "../documents/print-controls";
-import { useDevIdentity } from "@/shared/providers/identity-provider";
+import { ApplicationReprint, VipPrintControl } from "../documents/print-controls";
 import { useAdminSidebar } from "../layouts/sidebar-context";
 
 /** Every way out of the new-customer wizard that is not a link elsewhere lands here, never on a half-reset earlier step. */
@@ -190,13 +189,10 @@ function ReviewBlock({ title, icon: Icon, tone, onEdit, children }: { title: str
 export function CustomerApplicationWizard({ existing, purchase }: { existing?: Customer; purchase?: ContractView } = {}) {
   const router = useRouter();
   const contractHref = useContractHref();
-  const { identity } = useDevIdentity();
-  const printDraftId = useId();
-  const [printDraftVersion, setPrintDraftVersion] = useState(0);
-  const applicationKey = existing ? applicationPrintKey(existing.id) : `application-draft:${identity.id}:${printDraftId}:${printDraftVersion}`;
   // Sellers hold only customers.draft: they start and save their own draft, and the office completes and submits it (doc 04 section 5).
   const canDraft = useOperation("customers.draft");
   const canManage = useOperation("customers.manage");
+  const canPrintVip = useOperation("vip-documents.print");
   const canPrepare = useOperation("contracts.prepare");
   const canPay = useOperation("payments.submit");
   const products = useVipProducts();
@@ -476,15 +472,18 @@ export function CustomerApplicationWizard({ existing, purchase }: { existing?: C
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [existing, isSubmitted, products.data, numbering.isPending, pendingOstIds]);
 
-  const applicationPrintInput = () => product && supportedPrintTier(product.code) && scheme && Object.keys(allErrors()).length === 0 ? {
-    kind: "application" as const,
-    customer: toInput(draft),
-    tierCode: product.code,
-    priceCentavos: asksNonStandard ? nonStandardTermsFromText(nonStandardText).priceCentavos : displayPriceFor(product, scheme),
-    schemeLabel: scheme.label,
-    contacts: salePrintContacts(members.data ?? [], draft.ownerMemberId, draft.referrerMemberId || draft.recommenderMemberId),
-    date: manilaToday(),
-  } : undefined;
+  const applicationDraft = () => {
+    if (!product || !supportedPrintTier(product.code) || !scheme) return;
+    const customer = toInput(draft);
+    // These numbers are not printed, and image attachments are not part of a draft PDF request.
+    return {
+      customer: { ...customer, governmentIdNumber: undefined, supplementaryHolder: customer.supplementaryHolder ? { ...customer.supplementaryHolder, governmentIdNumber: undefined } : customer.supplementaryHolder },
+      customerId: existing?.id,
+      tierCode: product.code,
+      priceCentavos: asksNonStandard ? nonStandardTermsFromText(nonStandardText).priceCentavos : displayPriceFor(product, scheme),
+      schemeLabel: scheme.label,
+    };
+  };
 
   const chooseProof = (file: File) => {
     if (file.size > MAX_UPLOAD_BYTES) {
@@ -498,7 +497,6 @@ export function CustomerApplicationWizard({ existing, purchase }: { existing?: C
   };
 
   const resetNewApplication = () => {
-    setPrintDraftVersion((version) => version + 1);
     setStep(STEP_CARD);
     setDraft(toDraft());
     setErrors({});
@@ -525,7 +523,6 @@ export function CustomerApplicationWizard({ existing, purchase }: { existing?: C
       const saved = existing
         ? await updateDraft.mutateAsync({ id: existing.id, input })
         : await create.mutateAsync(input);
-      linkPreparedApplication(applicationKey, saved.id, applicationPrintInput());
       if (!existing) {
         allowExit();
         resetNewApplication();
@@ -538,7 +535,6 @@ export function CustomerApplicationWizard({ existing, purchase }: { existing?: C
       exit.dismiss();
       if (failure instanceof CustomerImageUploadError) {
         // The draft exists on the server; continue from it so a retry cannot create a second draft.
-        linkPreparedApplication(applicationKey, failure.customerId, applicationPrintInput());
         notify.warning("Draft saved; image not uploaded.", failure.message.replace(/^The draft was saved, but its ID image could not be uploaded:\s*/, ""));
         if (!existing) {
           if (leave) leave();
@@ -617,7 +613,6 @@ export function CustomerApplicationWizard({ existing, purchase }: { existing?: C
         } : undefined,
       });
 
-      linkPreparedApplication(applicationKey, result.customerId, applicationPrintInput());
       primaryIdPreview.onClear();
       secondaryIdPreview.onClear();
       let successMessage: string | undefined;
@@ -685,6 +680,11 @@ export function CustomerApplicationWizard({ existing, purchase }: { existing?: C
     });
 
   const reviewErrors = step === STEP_REVIEW ? allErrors() : {};
+  const showPrint = canPrintVip && step === STEP_REVIEW && !existing?.restricted;
+  const hasUnsavedApplication = showPrint && (!existing || JSON.stringify(draft) !== JSON.stringify(toDraft(existing)) || Boolean(nonStandardText.price));
+  const printDraft = hasUnsavedApplication && Object.keys(reviewErrors).length === 0 ? applicationDraft() : undefined;
+  const savedPrintTier = purchase?.productCode ?? existing?.vipPlan;
+  const savedPrintAvailable = existing && savedPrintTier && supportedPrintTier(savedPrintTier) && (purchase || existing.paymentSchemeId);
   const reviewErrorList = Object.values(reviewErrors).filter(Boolean) as string[];
   const priceConflict = product != null && applicablePriceStatus(product, scheme) === "conflict";
 
@@ -873,14 +873,13 @@ export function CustomerApplicationWizard({ existing, purchase }: { existing?: C
               <CheckboxField variant="card" label="The customer reviewed and accepted the payment schedule." checked={accepted} onChange={(value) => { setAccepted(value); setReservationErrors((current) => ({ ...current, accepted: undefined })); }} error={reservationErrors.accepted} />
             </div>
           </ReviewBlock> : null}
-          <SectionBlock title="Application Form" icon={<Receipt className="tw:size-4" />}>
-            {product && !supportedPrintTier(product.code) ? <InfoNote title="Application template unavailable">The sample application covers Bronze, Silver, and Gold.</InfoNote> : null}
-            <VipPrintControl
-              title="Print Application Form"
-              archiveKey={applicationKey}
-              input={applicationPrintInput()}
-            />
-          </SectionBlock>
+          {showPrint && (savedPrintAvailable || printDraft || (product && !supportedPrintTier(product.code))) ? (
+            <SectionBlock title="Application Form" icon={<Receipt className="tw:size-4" />}>
+              {product && !supportedPrintTier(product.code) ? <InfoNote title="Application template unavailable">The application covers Bronze, Silver, and Gold.</InfoNote> : null}
+              {existing && savedPrintAvailable ? <ApplicationReprint customerId={existing.id} contractId={purchase?.id} title="Print Saved Application" /> : null}
+              {printDraft ? <VipPrintControl title={existing ? "Preview Draft Application" : "Print Application Form"} source={{ kind: "draft", draft: printDraft }} /> : null}
+            </SectionBlock>
+          ) : null}
         </div>
       ) : null}
 

@@ -11,12 +11,10 @@ import { recordLabel } from "@/shared/lib/record-label";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
-import { useApproveCustomer, useContractsPage, useDeleteRejectedCustomer, useDiscardCustomerDraft, useMemberships, useOperation, usePaymentSchemes, useRejectCustomer, useSaleOfContract, useSendBackCustomer, useVipProducts } from "@/data/business-queries";
+import { useApproveCustomer, useContractsPage, useDeleteRejectedCustomer, useDiscardCustomerDraft, useMemberships, useOperation, usePaymentSchemes, useRejectCustomer, useSaleOfContract, useSendBackCustomer } from "@/data/business-queries";
 import { useAccessSnapshot } from "@/data/access-snapshot";
 import { canPrepareVipContract, isEditableContractStatus, preferOpenContract } from "@/modules/contracts/rules";
-import { printCustomerData, supportedPrintTier } from "@/modules/contracts/print-data";
-import { displayPriceFor } from "@/modules/vip/pricing";
-import { manilaToday } from "@/shared/lib/dates";
+import { supportedPrintTier } from "@/modules/contracts/print-data";
 import { formatDate } from "@/shared/lib/format-date";
 import { formatPeso } from "@/shared/lib/money";
 import type { ContractView } from "@/data/contracts/contract-repository";
@@ -38,7 +36,7 @@ import { buildCustomerMenuProps } from "../actions/customer-actions";
 import { DetailActions, type DetailAction } from "@/shared/components/modern/detail-actions";
 import type { RowActionItem } from "@/shared/components/modern/row-menu";
 import { useContractHref } from "../components/use-href";
-import { ApplicationReprint, salePrintContacts } from "../documents/print-controls";
+import { ApplicationReprint } from "../documents/print-controls";
 import { useTierDisplayName } from "../components/use-name";
 import { CustomerDetailHero } from "../components/customer-hero";
 import { CustomerDetailTabs, type CustomerDetailTab } from "../components/customer-tabs";
@@ -66,7 +64,6 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
   const contracts = useContractsPage({ limit: 500, page: 1, customerId });
   const memberships = useMemberships();
   const schemes = usePaymentSchemes();
-  const products = useVipProducts();
   const access = useAccessSnapshot();
   const canManage = access.can("customers", "edit");
   const canDraft = access.can("customers", "edit");
@@ -167,22 +164,8 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
   const recommenderName = recommender?.displayName ?? "—";
   const scheme = schemes.data?.find((item) => item.id === customer.paymentSchemeId) ?? null;
   const schemeLabel = contract?.schemeLabel ?? scheme?.label ?? null;
-  // A saved application can be reprinted from the customer record; a contract, when present, supplies the agreed price and plan.
-  const printProduct = (products.data ?? []).find((item) => item.code === (contract?.productCode ?? customer.vipPlan));
-  const printTierCode = contract?.productCode ?? customer.vipPlan ?? null;
-  const printPrice = contract?.priceCentavos ?? (printProduct && scheme ? displayPriceFor(printProduct, scheme) : null);
-  const printSchemeLabel = contract?.schemeLabel ?? scheme?.label ?? null;
-  const applicationPrint = canManage && ownRecord && printTierCode && printPrice != null && printSchemeLabel && supportedPrintTier(printTierCode)
-    ? {
-        kind: "application" as const,
-        customer: printCustomerData(customer),
-        tierCode: printTierCode,
-        priceCentavos: printPrice,
-        schemeLabel: printSchemeLabel,
-        contacts: salePrintContacts(members.data ?? [], contract?.sellerMemberId ?? customer.ownerMemberId, customer.referrerMemberId || customer.recommenderMemberId),
-        date: manilaToday(),
-      }
-    : undefined;
+  const printTier = contract?.productCode ?? customer.vipPlan;
+  const applicationPrint = ownRecord && printTier && supportedPrintTier(printTier) && Boolean(contract || customer.paymentSchemeId);
   const auditEvents = (audit.data?.items ?? []).map((event) => ({
     id: event.id,
     label: formatNotificationAction(event.action),
@@ -244,7 +227,7 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
             ownerName={ownerName}
             recommenderName={recommenderName}
             referralReference={ownRecord ? customer.referralReference : null}
-            action={canManage && ownRecord ? <ApplicationReprint customerId={customer.id} input={applicationPrint} /> : undefined}
+            action={applicationPrint ? <ApplicationReprint customerId={customer.id} contractId={contract?.id} /> : undefined}
           />
           <div className="tw:grid tw:grid-cols-1 tw:items-start tw:gap-6 tw:lg:grid-cols-5">
             <div className="tw:min-w-0 tw:lg:col-span-3">

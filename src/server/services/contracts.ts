@@ -19,12 +19,12 @@ import type { Actor } from "@/server/auth/actor";
 import { loadScopeMembers, requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import { listAll } from "@/server/db";
 import { centavosToInt64 } from "@/server/money";
-import { contractColumns, loadContract, loadContractsOfCustomer, loadCustomer, loadCommissionRateSettings, loadMembershipForContract, loadSaleForContract, loadPaymentsOfContract } from "@/server/repositories/records";
+import { contractColumns, loadContract, loadContractsOfCustomer, loadCustomer, loadMembershipForContract, loadSaleForContract, loadPaymentsOfContract } from "@/server/repositories/records";
 import { loadPaymentSchemes, loadProducts } from "@/server/repositories/catalog";
 import { loadAccreditations } from "@/server/repositories/sales-network";
 import { conflict, invalid, newId, notFound, nowIso, today, transact, type AuditSpec } from "@/server/services/common";
 import { ApiError } from "@/server/api/errors";
-import { applyCommissionTriggerFx, commissionEffects, isVipNumberTaken, issueVipNumberFx, loadMonthVipNumbers, loadSaleCommissionState, releaseLateVipCommission, vipIssuance } from "@/server/services/commissions";
+import { applyCommissionTriggerFx, commissionEffects, issueReadyVipNumber, loadSaleCommissionState } from "@/server/services/commissions";
 import { ensureMembershipFx } from "@/server/services/membership";
 import { SIGNED_REFERENCE_CLAIM, issueSignedReference, signedReferenceConflict } from "@/server/services/signed-references";
 import { isFullySettled } from "@/modules/finance/rules";
@@ -613,6 +613,7 @@ export async function decideCancellation(actor: Actor, id: string, decision: "co
     contract.cancellation = null;
     contract.history.push({ at: nowIso(), actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.CONTRACT_CANCELLATION_DECLINED, note: [text, selfNote].filter(Boolean).join(" · ") });
     await saveContract(actor, contract, version, [{ action: BUSINESS_AUDIT_ACTIONS.CONTRACT_CANCELLATION_DECLINED, entityType: "contract", entityId: contract.id, details: { module: "contracts", previousValue: request.ground, newValue: "declined", reason: [text, selfNote].filter(Boolean).join(" · ") } }]);
+    if (!contract.vipNumber && await issueReadyVipNumber(actor, contract.id)) return (await loadContract(contract.id))!.contract;
     return contract;
   }
 
@@ -681,7 +682,8 @@ export async function confirmNonStandard(actor: Actor, id: string): Promise<Cont
   const note = sameApprover ? "Same person approved and confirmed (Super Administrator)." : null;
   contract.history.push({ at: nowIso(), actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.CONTRACT_NONSTANDARD_CONFIRMED, note });
   await saveContract(actor, contract, version, [{ action: BUSINESS_AUDIT_ACTIONS.CONTRACT_NONSTANDARD_CONFIRMED, entityType: "contract", entityId: contract.id, details: { module: "contracts", previousValue: "waiting for Finance", newValue: "approved", ...(note ? { reason: note } : {}) } }]);
-  return contract;
+  await issueReadyVipNumber(actor, contract.id);
+  return (await loadContract(contract.id))!.contract;
 }
 
 export async function resolvePaymentCode(actor: Actor, id: string, approvalReference: string): Promise<Contract> {
@@ -699,79 +701,24 @@ export async function resolvePaymentCode(actor: Actor, id: string, approvalRefer
   contract.paymentCode = code;
   contract.history.push({ at: nowIso(), actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.CONTRACT_PAYMENT_CODE_RESOLVED, note: reference });
   await saveContract(actor, contract, version, [{ action: BUSINESS_AUDIT_ACTIONS.CONTRACT_PAYMENT_CODE_RESOLVED, entityType: "contract", entityId: contract.id, details: { module: "contracts", previousValue: "not recorded", newValue: code, reason: reference } }]);
-  return contract;
+  await issueReadyVipNumber(actor, contract.id);
+  return (await loadContract(contract.id))!.contract;
 }
 
-/**
- * Records the signed Reservation Agreement (doc 06 §1–3) and issues the VIP Number when every blocker is
- * already gone: approved sale, signed agreement, verified first scheduled payment and approved rates (F6).
- */
+/** Records the Administrator's confirmation that the numbered, signed agreement is actually on file. */
 export async function recordSignedAgreement(actor: Actor, id: string): Promise<Contract> {
-  // Another contract can take this month's next VIP sequence between the scan and the write: scan again, take the following one.
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      return await recordSignedAgreementOnce(actor, id);
-    } catch (error) {
-      if (!isVipNumberTaken(error) || attempt >= 2) throw error;
-    }
-  }
-}
-
-async function recordSignedAgreementOnce(actor: Actor, id: string): Promise<Contract> {
   requireOperation(actor, "contracts.approve");
   const { contract, version } = await visibleContract(actor, id);
-  if (contract.vipNumber) {
-    // Insurance for a number issued before its 40% milestone was written: retrying the action releases it once.
-    await releaseLateVipCommission(actor, contract.id);
-    return contract;
+  if (contract.signedAgreementRecordedDate) return contract;
+  if (contract.replacedByContractId || contract.cancellation?.status === "requested" || !["submitted", "under_review", "finalized"].includes(contract.status)) {
+    throw conflict("agreement_not_recordable", "Only an open submitted contract can record the signed agreement.");
   }
-  if (!["submitted", "under_review", "finalized"].includes(contract.status)) throw conflict("not_submitted", "Submit the contract before recording the signed agreement.");
-  const sale = await loadSaleForContract(contract.id);
-  if (!sale?.sale.approval) throw conflict("sale_not_approved", "Approve the sale before recording the signed agreement.");
-  if (sale.sale.sellerMemberId && sale.sale.sellerMemberId === sale.sale.referrerMemberId) {
-    const customer = await loadCustomer(sale.sale.customerId);
-    if (!customer?.approvedAt || customer.referrerMemberId !== sale.sale.referrerMemberId || !customer.referralReference?.trim()) {
-      throw conflict("referral_unverified", "The Administrator must verify the dated referral reference before VIP Number issuance.");
-    }
-  }
-  const payments = await loadPaymentsOfContract(contract.id, sale.sale.id);
-  const firstScheduledPaid = contract.requiredInitialCentavos != null && totalVerifiedCentavos(payments) >= contract.requiredInitialCentavos;
-  const previousBlocker = contract.vipNumberIssueBlocker;
-  const audits: AuditSpec[] = [];
-  if (!contract.signedAgreementRecordedDate) {
-    contract.signedAgreementRecordedDate = today();
-    contract.history.push({ at: nowIso(), actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.CONTRACT_RA_RECORDED, note: null });
-    audits.push({ action: BUSINESS_AUDIT_ACTIONS.CONTRACT_RA_RECORDED, entityType: "contract", entityId: contract.id, details: { module: "contracts", newValue: contract.signedAgreementRecordedDate } });
-  }
-  let extra: { definitions: string; fields: string; variables: Record<string, unknown> } | undefined;
-  if (!contract.vipNumber) {
-    const [rateSettings, issued] = await Promise.all([
-      loadCommissionRateSettings(),
-      loadMonthVipNumbers(),
-    ]);
-    const issuance = vipIssuance(contract, sale.sale, payments, rateSettings, issued);
-    if (issuance && "vipNumber" in issuance) {
-      contract.vipNumber = issuance.vipNumber;
-      contract.raNumber ??= issuance.vipNumber;
-      contract.vipNumberIssueBlocker = undefined;
-      contract.history.push({ at: nowIso(), actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.VIP_NUMBER_ISSUED, note: null });
-      const fx = commissionEffects();
-      issueVipNumberFx(fx, actor, contract.id, sale.sale, issuance, contract.raNumber ?? null);
-      audits.push(...fx.audits);
-      extra = { definitions: fx.definitions.join(", "), fields: fx.fields.join("\n"), variables: fx.variables };
-    } else if (issuance && "blocker" in issuance) {
-      contract.vipNumberIssueBlocker = issuance.blocker;
-    } else {
-      // Not due yet: name only the missing pieces (doc 06 §8 step 5), so the text never claims a recorded rate is missing.
-      const rateMissing = !rateSettings.some((rate) => rate.memberId === sale.sale.sellerMemberId && rate.product === "VIP" && rate.role === "DSC") ||
-        Boolean(sale.sale.referrerMemberId && !rateSettings.some((rate) => rate.memberId === sale.sale.referrerMemberId && rate.product === "VIP" && rate.role === "DRI"));
-      const parts = [...(firstScheduledPaid ? [] : ["the first scheduled payment"]), ...(rateMissing ? ["the commission rates"] : [])];
-      const phrase = parts.length ? parts.join(" and ") : "the sale terms";
-      contract.vipNumberIssueBlocker = `${phrase.charAt(0).toUpperCase()}${phrase.slice(1)} must be recorded before the VIP Number can be issued.`;
-    }
-  }
-  if (audits.length === 0 && contract.vipNumberIssueBlocker === previousBlocker && !extra) return contract;
-  await saveContract(actor, contract, version, audits, extra);
-  if (contract.vipNumber) await releaseLateVipCommission(actor, contract.id);
+  if (!contract.vipNumber) throw conflict("vip_number_required", "The VIP Number must be issued before recording the signed agreement.");
+  const sale = (await loadSaleForContract(contract.id))?.sale;
+  if (!sale?.approval || !["pending", "confirmed", "defaulted"].includes(sale.status)) throw conflict("sale_not_approved", "An open approved sale is required to record the signed agreement.");
+  contract.signedAgreementRecordedDate = today();
+  const event = BUSINESS_AUDIT_ACTIONS.CONTRACT_RA_RECORDED;
+  contract.history.push({ at: nowIso(), actorId: actor.userId, event, note: null });
+  await saveContract(actor, contract, version, [{ action: event, entityType: "contract", entityId: contract.id, details: { module: "contracts", newValue: contract.signedAgreementRecordedDate, displayReference: contract.vipNumber } }]);
   return contract;
 }

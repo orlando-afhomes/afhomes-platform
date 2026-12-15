@@ -3,15 +3,14 @@ import { buildScheduleState, netVerifiedCentavos, outstandingBalanceCentavos, to
 import type { Payment } from "@/modules/finance/types";
 import type { Contract } from "./types";
 
-// shortcut: these prices and installments describe the supplied Grant templates, not live pricing. Update them and the templates together; print-data.test.ts fails if the configured four-month price drifts.
 const TIERS = {
-  B1: { name: "Bronze", slug: "bronze", grantPrice: 7_200_000, grantInstallment: 1_550_000 },
-  S1: { name: "Silver", slug: "silver", grantPrice: 24_000_000, grantInstallment: 5_750_000 },
-  G1: { name: "Gold", slug: "gold", grantPrice: 39_000_000, grantInstallment: 9_500_000 },
+  B1: { name: "Bronze", slug: "bronze" },
+  S1: { name: "Silver", slug: "silver" },
+  G1: { name: "Gold", slug: "gold" },
 } as const;
 
 export type TemplateKey = "application" | `${"reservation" | "grant"}-${"bronze" | "silver" | "gold"}`;
-export type PrintContract = Pick<Contract, "productCode" | "status" | "classification" | "priceCentavos" | "schemeId" | "schemeLabel" | "schedule" | "vipNumber" | "createdAt" | "customerAccepted">;
+export type PrintContract = Pick<Contract, "productCode" | "status" | "classification" | "priceCentavos" | "schemeId" | "schemeLabel" | "schedule" | "vipNumber" | "createdAt" | "customerAccepted" | "validityYears" | "benefits"> & Partial<Pick<Contract, "schemeStatus" | "signedAgreementRecordedDate" | "requiredInitialCentavos" | "replacedByContractId" | "cancellation">>;
 export type SaleContacts = {
   director?: string;
   seniorManager?: string;
@@ -25,20 +24,27 @@ export function supportedPrintTier(code: string) {
   return Object.hasOwn(TIERS, code) ? TIERS[code as keyof typeof TIERS] : null;
 }
 
-export function templateKeyFor(kind: "reservation" | "grant", contract: PrintContract): TemplateKey | null {
+export function templateKeyFor(kind: "reservation", contract: PrintContract): `reservation-${"bronze" | "silver" | "gold"}` | null {
   const tier = supportedPrintTier(contract.productCode);
-  if (!tier) return null;
-  if (kind === "grant") {
-    if (contract.classification !== "S" || contract.schemeId !== "scheme-installment-4m" || contract.priceCentavos !== tier.grantPrice) return null;
-    const [reservation, ...installments] = contract.schedule;
-    if (reservation?.purpose !== "reservation" || reservation.amountCentavos !== 1_000_000 || installments.length !== 4) return null;
-    if (installments.some((line) => line.purpose !== "installment" || line.amountCentavos !== tier.grantInstallment)) return null;
-  }
-  return `${kind}-${tier.slug}`;
+  return tier ? `${kind}-${tier.slug}` : null;
 }
 
-export function canPrintGrant(contract: PrintContract): boolean {
-  return contract.status === "finalized" && Boolean(contract.vipNumber) && templateKeyFor("grant", contract) !== null;
+/** Contract and payment readiness shared by the Grant renderer and the print gate. */
+export function grantPrintReady(contract: PrintContract, payments: readonly Payment[]): boolean {
+  if (!supportedPrintTier(contract.productCode) || contract.schemeStatus !== "configured") return false;
+  const { schedule, priceCentavos, requiredInitialCentavos: required } = contract;
+  if (!schedule.length || !Number.isSafeInteger(priceCentavos) || priceCentavos <= 0) return false;
+  if (schedule.some((line) => !Number.isSafeInteger(line.amountCentavos) || line.amountCentavos < 0)) return false;
+  if (schedule.reduce((sum, line) => sum + line.amountCentavos, 0) !== priceCentavos) return false;
+  if (required == null || !Number.isSafeInteger(required) || required <= 0 || required > priceCentavos) return false;
+  if (schedule.some((line) => line.purpose === "full") && required !== priceCentavos) return false;
+  return contract.status === "finalized" && Boolean(contract.vipNumber && contract.signedAgreementRecordedDate)
+    && !contract.replacedByContractId && contract.cancellation?.status !== "requested"
+    && totalVerifiedCentavos(payments) >= required;
+}
+
+export function canPrintGrant(contract: PrintContract, payments: readonly Payment[]): boolean {
+  return grantPrintReady(contract, payments);
 }
 
 export function firstPaymentSummary(contract: PrintContract, payments: readonly Payment[], date: string) {
@@ -108,6 +114,6 @@ export function printHomeAddress(holder: PrintHolder) {
 }
 
 export type PrintDocumentInput =
-  | { kind: "application"; customer: PrintCustomer; tierCode: string; priceCentavos: number; schemeLabel: string; contacts: SaleContacts; date: string }
+  | { kind: "application"; customer: PrintCustomer; tierCode: string; priceCentavos: number; schemeLabel: string; vipNumber?: string | null; contacts: SaleContacts; date: string }
   | { kind: "reservation" | "grant"; contract: PrintContract; customer: PrintCustomer; contacts: SaleContacts; payments: readonly PrintPayment[]; date: string }
   | { kind: "finance"; contract: PrintContract; customerName: string; payments: readonly Payment[]; date: string };

@@ -23,8 +23,8 @@ export type Actor = {
 const KNOWN_ROLES = new Set<string>(["super_admin", "admin", "finance", "hr", "clerk", "gsd", "svd", "ssm", "sm", "ost"]);
 const SALES_ROLES = new Set<string>(["gsd", "svd", "ssm", "sm", "ost"]);
 
-type DepartmentRoleRow = { id: string; status: string; moduleIds: string[] | null; department: { id: string; status: string } | null };
-type StaffRow = { id: string; status: string; departmentRole: DepartmentRoleRow | null };
+type DepartmentRoleRow = { id: string; status: string; moduleIds: string[] | null; department: { id: string; code: string; status: string } | null };
+type StaffRow = { id: string; status: string; department: { id: string } | null; departmentRole: DepartmentRoleRow | null };
 type RoleRow = { role: string; status: string };
 type SystemRoleAccessRow = { role: string; grants: unknown };
 type AccreditationRow = { adminStatus: string; endDate: string | null; effectiveDate: string | null; ambiguous?: boolean };
@@ -112,6 +112,8 @@ function toIdentity(user: UserRow, roleRows: RoleRow[], roleAccessRows: SystemRo
     .filter((row) => KNOWN_ROLES.has(row.role))
     .map((row) => ({ role: row.role as DevRole, status: row.status === "active" ? ("active" as const) : ("inactive" as const) }));
   const status: AccountStatus = user.status === "active" ? "active" : user.status === "suspended" ? "suspended" : "inactive";
+  const department = user.staff?.departmentRole?.department;
+  const departmentRoleModuleIds = departmentModuleIds(user.staff);
   return {
     id: user.id,
     displayName: user.displayName,
@@ -121,7 +123,8 @@ function toIdentity(user: UserRow, roleRows: RoleRow[], roleAccessRows: SystemRo
     branchId: user.member?.branchId ?? null,
     status,
     staffId: user.staff?.id ?? null,
-    departmentRoleModuleIds: departmentModuleIds(user.staff),
+    departmentRoleModuleIds,
+    activeDepartmentRoleCode: department && departmentRoleModuleIds.length > 0 && department.id === user.staff?.department?.id ? department.code : null,
     roleAccess: savedRoleAccess(roleAccessRows),
   };
 }
@@ -133,7 +136,7 @@ export async function loadActorByUid(uid: string): Promise<Actor | null> {
       userAccounts(where: { firebaseUid: { eq: $uid } }, limit: 1) {
         id email displayName status portal
         member { id branchId }
-        staff { id status departmentRole { id status moduleIds department { id status } } }
+        staff { id status department { id } departmentRole { id status moduleIds department { id code status } } }
         roleAssignments_on_user(where: { role: { in: $roles } }, orderBy: [{ role: ASC }]) { role status }
       }
     }`,

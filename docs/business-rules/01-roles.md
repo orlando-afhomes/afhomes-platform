@@ -241,6 +241,7 @@ The following restrictions override ordinary module access and action permission
 - Activation approval by the Admin/Super Admin, or by HR for office staff accounts
 - Reactivation approval by the Admin/Super Admin, or by HR for office staff accounts
 - Backend authorization enforcement
+- VIP document printing: only active IMS/SMD staff whose active department role explicitly grants VIP document printing may access print-ready Reservation Agreements, VPCAFs and VIP Grants. Administrator and Super Administrator access does not bypass this check. Existing record-level access still applies (owner decision, 2026-12-15; doc 06 §8).
 - Audit logging
 
 Module access must not allow users to bypass these restrictions. Document these as system integrity and security constraints, not as separate CRUD permission toggles.

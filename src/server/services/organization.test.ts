@@ -109,6 +109,36 @@ describe.skipIf(!up)("organization services (emulators)", () => {
     expect(modules.has("experiences")).toBe(true);
   }, 60_000);
 
+  it("lets an Administrator designate an IMS/SMD role without holding print access and revoke it from staff", async () => {
+    const { hasOperationPermission } = await import("@/modules/identity/permissions");
+    const existingDepartment = (await org.listDepartments(admin)).find(({ code }) => code === "IMS/SMD");
+    const department = existingDepartment ?? await org.createDepartment(admin, { name: `IMS/SMD Test ${suffix}`, code: "IMS/SMD" });
+    const grant = "op:vip-documents.print";
+    let printRoleId: string | undefined;
+    try {
+      expect(hasOperationPermission(admin.identity, "vip-documents.print")).toBe(false);
+      const role = await org.createDepartmentRole(admin, { name: `Designated VIP Printer ${suffix}`, departmentId: department.id, moduleIds: ["dashboard", grant] });
+      printRoleId = role.id;
+      expect((await org.listRoleOptions(admin)).find(({ id }) => id === role.id)).toMatchObject({ manageable: true, assignable: true });
+      await org.updateStaff(admin, staffId!, { departmentId: department.id, departmentRoleId: role.id });
+      const { getAuth } = await import("firebase-admin/auth");
+      const { getAdminApp } = await import("@/server/firebase-admin");
+      const { uid } = await getAuth(getAdminApp()).getUserByEmail(email);
+      const canPrint = async () => hasOperationPermission((await auth.loadActorByUid(uid))!.identity, "vip-documents.print");
+      expect(await canPrint()).toBe(true);
+      await org.updateDepartmentRole(admin, role.id, { moduleIds: ["dashboard"] });
+      expect(await canPrint()).toBe(false);
+      await org.updateDepartmentRole(admin, role.id, { moduleIds: ["dashboard", grant] });
+      expect(await canPrint()).toBe(true);
+      await org.updateStaff(admin, staffId!, { departmentRoleId: null });
+      expect(await canPrint()).toBe(false);
+    } finally {
+      await org.updateStaff(superAdmin, staffId!, { departmentId: departmentId!, departmentRoleId: roleId! });
+      if (printRoleId) await db.dbWrite("mutation($id: UUID!) { departmentRole_delete(id: $id) }", { id: printRoleId });
+      if (!existingDepartment) await db.dbWrite("mutation($id: UUID!) { department_delete(id: $id) }", { id: department.id });
+    }
+  }, 60_000);
+
   it("checks staff and account email duplicates case-insensitively with a targeted lookup", async () => {
     const staffEmail = `F1_Email_${suffix}@Afhomes.Local`;
     const base = { position: "Tester", departmentId: departmentId!, departmentRoleId: roleId! };

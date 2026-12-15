@@ -29,6 +29,8 @@ export type DevIdentity = {
   staffId?: string | null;
   /** Delegable module grants from the linked department role, only while staff, role and department are active. */
   departmentRoleModuleIds?: readonly string[] | null;
+  /** Code of the active staff department when it matches the active role's department. */
+  activeDepartmentRoleCode?: string | null;
   roleAssignments?: Array<{ role: DevRole; status: "active" | "inactive" | "archived" }>;
   /**
    * Saved built-in role grids (`crud:` boxes and `op:` permissions), read with the

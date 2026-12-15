@@ -195,21 +195,29 @@ describe.skipIf(!up)("commissions end to end (emulators)", () => {
     const lastMonthKey = lastMonthISO.slice(0, 7);
     closedMonthKey = lastMonthKey;
 
-    // The signed agreement alone does not issue: the first scheduled payment is still missing.
-    const signed = await contracts.recordSignedAgreement(admin, contract.id);
-    expect(signed.vipNumber).toBeUndefined();
-    expect(signed.vipNumberIssueBlocker).toBeTruthy();
+    const { approveDealOnServer } = await import("@/server/services/deal-approval");
+    const deal = await approveDealOnServer(admin, contract.id);
+    expect(deal.contract.status).toBe("submitted");
+    expect(deal.contract.signedAgreementRecordedDate).toBeUndefined();
+    expect(deal.vipNumberIssued).toBe(false);
+    await expect(contracts.recordSignedAgreement(admin, contract.id)).rejects.toMatchObject({ code: "vip_number_required" });
 
-    // Verify the reservation and then the balance: spot cash settles in full, and the receipt that covers
-    // the first scheduled payment also issues the number and freezes the rates (doc 06 §8 step 5).
-    const required = (await records.loadContract(contract.id))!.contract.requiredInitialCentavos ?? 1_000_000;
-    await payAndVerify(contract.id, { purpose: "reservation", amountCentavos: 1_000_000, paidDate: `${lastMonthKey}-01`, tag: "res" });
-    let issued = (await records.loadContract(contract.id))!.contract;
-    if (!issued.vipNumber && required > 1_000_000) {
-      await payAndVerify(contract.id, { purpose: "installment", amountCentavos: required - 1_000_000, paidDate: `${lastMonthKey}-10`, tag: "inst" });
-      issued = (await records.loadContract(contract.id))!.contract;
-    }
+    const required = (await records.loadContract(contract.id))!.contract.requiredInitialCentavos!;
+    await payAndVerify(contract.id, { purpose: "reservation", amountCentavos: 400_000, paidDate: `${lastMonthKey}-01`, tag: "res-partial" });
+    expect((await records.loadContract(contract.id))!.contract.vipNumber).toBeUndefined();
+    await payAndVerify(contract.id, { purpose: "installment", amountCentavos: 600_000, paidDate: `${lastMonthKey}-02`, tag: "res-rest" });
+    const issued = (await records.loadContract(contract.id))!.contract;
     expect(issued.vipNumber).toHaveLength(17);
+    expect(issued.signedAgreementRecordedDate).toBeUndefined();
+    expect(issued.vipNumberIssuedDate).toBe(todayISO);
+    expect(await records.loadMembershipForContract(contract.id)).toBeNull();
+    expect(await records.loadCommissionsOfSale(sale.id)).toEqual([]);
+    const signed = await contracts.recordSignedAgreement(admin, contract.id);
+    expect(signed.signedAgreementRecordedDate).toBe(todayISO);
+    expect(signed.vipNumber).toBe(issued.vipNumber);
+    const retried = await contracts.recordSignedAgreement(admin, contract.id);
+    expect(retried.history.filter((event) => event.event === "CONTRACT_RA_RECORDED")).toHaveLength(1);
+    await payAndVerify(contract.id, { purpose: "installment", amountCentavos: required - 1_000_000, paidDate: `${lastMonthKey}-10`, tag: "inst" });
     expect(issued.vipNumber!.endsWith(`${productCode}C01S`)).toBe(true);
     const saleRow = await records.loadSale(sale.id);
     expect(saleRow!.commissionRates).toEqual([
@@ -295,13 +303,13 @@ describe.skipIf(!up)("commissions end to end (emulators)", () => {
     const { contract, sale } = await openContract(fixtures);
     const todayISO = manilaToday();
 
-    await contracts.recordSignedAgreement(admin, contract.id);
     const required = (await records.loadContract(contract.id))!.contract.requiredInitialCentavos ?? 1_000_000;
     await payAndVerify(contract.id, { purpose: "reservation", amountCentavos: 1_000_000, paidDate: todayISO, tag: "res2" });
-    if (!(await records.loadContract(contract.id))!.contract.vipNumber && required > 1_000_000) {
+    if (required > 1_000_000) {
       await payAndVerify(contract.id, { purpose: "installment", amountCentavos: required - 1_000_000, paidDate: todayISO, tag: "inst2" });
     }
     const balance = (await records.loadPaymentsOfContract(contract.id, sale.id)).find((item) => item.purpose !== "reservation")!;
+    const vipNumber = (await records.loadContract(contract.id))!.contract.vipNumber;
     expect((await records.loadCommissionsOfSale(sale.id)).length).toBe(2);
 
     // Once any commission on the sale is released, the referrer and rates can never change (doc 08 §9.3).
@@ -311,6 +319,7 @@ describe.skipIf(!up)("commissions end to end (emulators)", () => {
     await payments.adjustPayment(finance, balance.id, { kind: "reversal", amountCentavos: balance.amountCentavos, reason: "F6 test reversal" });
     const after = await records.loadSale(sale.id);
     expect(after!.status).toBe("pending");
+    expect((await records.loadContract(contract.id))!.contract.vipNumber).toBe(vipNumber);
     const held = await records.loadCommissionsOfSale(sale.id);
     expect(held.length).toBe(2);
     expect(held.every((item) => item.status === "on_hold")).toBe(true);
@@ -361,10 +370,9 @@ describe.skipIf(!up)("commissions end to end (emulators)", () => {
     const fixtures = { schemeId: (await catalog.loadPaymentSchemes()).find((item) => item.label === `F6 Plan ${suffix}`)!.id, customerId: await freshCustomerId() };
     const { contract, sale } = await openContract(fixtures);
     const todayISO = manilaToday();
-    await contracts.recordSignedAgreement(admin, contract.id);
     const required = (await records.loadContract(contract.id))!.contract.requiredInitialCentavos ?? 1_000_000;
     await payAndVerify(contract.id, { purpose: "reservation", amountCentavos: 1_000_000, paidDate: todayISO, tag: "res3" });
-    if (!(await records.loadContract(contract.id))!.contract.vipNumber && required > 1_000_000) {
+    if (required > 1_000_000) {
       await payAndVerify(contract.id, { purpose: "installment", amountCentavos: required - 1_000_000, paidDate: todayISO, tag: "inst3" });
     }
     expect((await records.loadCommissionsOfSale(sale.id)).length).toBe(2);
@@ -385,9 +393,8 @@ describe.skipIf(!up)("commissions end to end (emulators)", () => {
 
     // Downgrade: the buyer revised to a lower purchasing amount; the repurchase is a new sale from zero (doc 08 §14.1).
     const second = await openContract({ schemeId: fixtures.schemeId, customerId: await freshCustomerId() });
-    await contracts.recordSignedAgreement(admin, second.contract.id);
     await payAndVerify(second.contract.id, { purpose: "reservation", amountCentavos: 1_000_000, paidDate: todayISO, tag: "res4" });
-    if (!(await records.loadContract(second.contract.id))!.contract.vipNumber && required > 1_000_000) {
+    if (required > 1_000_000) {
       await payAndVerify(second.contract.id, { purpose: "installment", amountCentavos: required - 1_000_000, paidDate: todayISO, tag: "inst4" });
     }
     expect((await records.loadCommissionsOfSale(second.sale.id)).length).toBe(2);

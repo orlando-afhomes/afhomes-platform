@@ -75,7 +75,7 @@ describe.skipIf(!up)("VIP Number sequence reservation (emulators)", () => {
     return (await buyers.create()).id;
   }
 
-  /** An approved sale with a signed agreement, waiting only for its first scheduled payment. */
+  /** An approved sale awaiting the reservation payment. */
   async function readyContract(productCode: string, schemeId: string) {
     const contract = await contracts.prepareContract(clerk, { customerId: await freshCustomerId(), schemeId, productCode, classification: "S", customerAccepted: true, sellerMemberId });
     contractIds.push(contract.id);
@@ -83,7 +83,6 @@ describe.skipIf(!up)("VIP Number sequence reservation (emulators)", () => {
     saleIds.push(submitted.sale!.id);
     await sales.approveSale(admin, submitted.sale!.id);
     await sales.correctSaleCommission(admin, submitted.sale!.id, { referrerMemberId, reason: "VIP race test referral" });
-    await contracts.recordSignedAgreement(admin, contract.id);
     return contract;
   }
 
@@ -106,16 +105,10 @@ describe.skipIf(!up)("VIP Number sequence reservation (emulators)", () => {
       referenceNo: `VIPRACE-${suffix}-${tag}-${Math.floor(Math.random() * 1_000_000)}`,
     })).id;
 
-  /** Submits every receipt the first scheduled payment needs. The last one is returned unverified; the earlier ones are verified now. */
+  /** Leaves the reservation receipt unverified so the test can race two issuances. */
   async function prepareLastReceipt(contractId: string, tag: string): Promise<string> {
-    const required = (await records.loadContract(contractId))!.contract.requiredInitialCentavos ?? 1_000_000;
-    const steps = [{ purpose: "reservation", amount: 1_000_000 }, ...(required > 1_000_000 ? [{ purpose: "installment", amount: required - 1_000_000 }] : [])];
-    let last = "";
-    for (const [index, step] of steps.entries()) {
-      if (last) await payments.verifyPayment(finance, last);
-      last = await submitReceipt(contractId, step.purpose, step.amount, `${tag}${index}`);
-    }
-    return last;
+    const reservation = (await records.loadContract(contractId))!.contract.schedule.find((line) => line.purpose === "reservation")!;
+    return submitReceipt(contractId, "reservation", reservation.amountCentavos, tag);
   }
 
   it("refuses a second contract in the same month and sequence even when its number differs", async () => {

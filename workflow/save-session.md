@@ -111,44 +111,38 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 # Latest Session Snapshot
 
 ## 1. Session Metadata
-- Saved at: 2026-12-15 07:11 Asia/Manila. Repository: `afhomes-platform`. Branch: `orlando/develop`. HEAD: `b35d1a7d758ae19c8e7ad5b406f07b73bc6765aa`.
-- Tool: Claude Code. Earlier context was compacted; the release and checks below are recorded from the available conversation. Objective: Activity pagination, the Permanent Delete switch, and contract terms-change UI, followed by the owner-authorized production release. Phase: released; handoff only.
+- Saved 2026-12-15 12:13 Asia/Manila; repository `afhomes-platform`; branch `orlando/develop`; HEAD `d0f736a0f0e30c6f79a8c4f5448a5c9c1cc7a9b8`.
+- Claude Code. Objective: diagnose the empty production Sales view, change the Super Admin default, and release it. Phase: default live; specific missing record follow-up remains open.
 
 ## 2. Current Project State
-- Firebase App Hosting in `asia-southeast1` showed `b35d1a7` as the live rollout from `release/v1.0`. Public and signed-out checks passed. No database migration, connector deploy, or Storage-rule change was performed.
-- `76d894f` (auto-issued signed amendment references and row/detail action parity) was already on the integration branch and is included in this release. `b35d1a7` adds the three features listed below.
-- Local dev server was relaunched after rollout; readiness after that launch was not verified. Recheck localhost and emulator ports before reuse.
+- Firebase App Hosting in Singapore showed `9a51c6291b8300bf9dce8c80fae9bdb29c06575e` as live. The signed-in production browser confirmed Sales opened on **Team sales** for a Super Admin.
+- Earlier production inspection found a sample sale as **Awaiting Approval** under **Team sales** while **My sales** was empty. After deployment, both Team sales and Contracts showed zero rows for the checked session. The specific finalized contract in the owner's later screenshot was not located; no deletion, access issue, or root cause was confirmed.
+- Local Next.js was restarted with `npm run dev -- --webpack --hostname 127.0.0.1 --port 3000` after Turbopack returned HTTP 500 with CSS worker exit `0xc0000142`. Firebase emulators were left running; current process state should be rechecked if needed.
 
 ## 3. Important Decisions
-- Owner restored the default-off Permanent Delete switch in Settings > Data Cleanup. Only authorized Super Administrators can change it. While off, the server blocks permanent record purges, Audit Logs deletion, and delete-note removal; ordinary deletes are unchanged. The setting uses a fresh singleton key and is enforced inside destructive transactions. Existing receipt jobs retain durable recovery state.
-- Show **Terms Change** on screen while preserving API identifiers, audit codes, and stored records. Use full card-level names in their metal colors, remove the accent stripe, and show the Finance review text through an info icon. Hide the action footer when it has no buttons.
-- Owner authorized this commit, push, direct merge without PR, production app rollout, and Chrome/Firebase inspection. These do not authorize new Git writes, deployment, or production data changes in a later session.
+- Team sales is the default only for active Super Admins with a member link and the existing Team sales option. Manual switching, other defaults, and server visibility rules stay unchanged.
+- Customer registration approval does not create a sale. First VIP contract submission records a Pending sale; approval and 25% approved collections are separate from visibility in the list.
+- Prior decision: use `portal.afhomes.com.ph`; replacing the existing A record switches traffic away from the old server. Use Firebase's **Migrate domain** flow if it must stay available until cutover. All prior approvals are limited to the actions already authorized.
 
 ## 4. Completed Work
-- Activity: server pagination, reset on filter change, clamp when totals shrink, no count-summary line. See `src/panels/admin/pages/activity.tsx` and `src/panels/admin/activity.test.tsx`.
-- Data Cleanup: default-off switch and permission-aware controls, audit of setting changes, and retry-safe receipt purges. See `src/panels/admin/pages/data-cleanup.tsx`, `src/data/queries.ts`, `src/server/services/{data-cleanup,purge-gate,payments}.ts`, and the December 14 decision in `docs/implementation/decision-register.md`.
-- Contracts: shared Terms Change and Card Level Change cards, full tier names, status/steps, hover Finance note, and no empty footer. Updated user-facing labels across menus, dialogs, history, Finance and audit views, and error text. See `src/panels/admin/components/{amendment-card,contract-dialogs}.tsx` and `src/panels/admin/pages/{contract-detail,collection-detail}.tsx`.
-- Committed `b35d1a7` and fast-forwarded `orlando/develop`, `develop`, and `release/v1.0` without a PR or force-push. Remote tips were verified at release time. Firebase App Hosting rolled out that commit automatically.
+- Updated `src/panels/admin/pages/sales-page.tsx` and added `src/panels/admin/pages/sales-page.test.tsx`. Local commit `d0f736a`; isolated release commit `9a51c62` has parent `fba56a3` and exactly the same two changed files, excluding investigation notes in `198574e`.
+- With explicit owner approval, pushed `9a51c62` directly to `release/v1.0` without force or a PR; verified the remote branch and Firebase automatic rollout. No production database writes, migration, connector deployment, or Storage rule changes.
 
 ## 5. Git Working Tree
-- Before `/save`: clean. Staged changes: none. Unstaged changes: none. Untracked files: none. Deleted/renamed files: none.
-- This save changes only `workflow/save-session.md` (this-session, unstaged). No Git writes during `/save`.
+- Before this save: clean; no staged, unstaged, untracked, deleted, or renamed files. This save changes only `workflow/save-session.md` (this-session, unstaged). No Git writes during `/save`.
 
 ## 6. Pending Tasks
-- No explicit implementation task is open. The separate production deployment evidence entry for `b35d1a7` was not added. `docs/tasks/todo.md` still carries the in-progress cleanup-switch item in the release.
-- Signed-in production verification of the changed screens and browser verification of the final info-icon interaction were not performed. Delete Notes confirmation dismissal when the switch turns off has no dedicated test; single, customer, and bulk purge dismissal are covered.
-- Carry-over from the prior snapshot, not re-verified: owner decisions on Collections columns, payroll export menu shape, cancellation self-decision, and the sales Correct Commission receipt flag; possible reconciliation-query enablement and payroll/IGP readiness follow-ups. Do not treat these notes as authorization or current defects without checking.
+- If asked, trace the exact production contract by reference and check Sales scope, contract linkage, and audit history read-only. Do not retry approvals or create test records in production without explicit approval.
+- Domain cutover still pending from prior snapshot: last recorded **Needs setup**. See `docs/deployment/deployment-record.md` for DNS, HTTPS, sign-in and Turnstile checks; no DNS changes in this session.
+- Prior Dec 14 customer approval 422 and deal approval 409s remain unresolved; see `198574e:workflow/save-session.md` for evidence and the Dec 9 purge/sign-in 500s. The earlier `b35d1a7` release evidence entry and Finance info-icon browser check remain open.
 
 ## 7. Verification State
-- Release checks passed: `npm run lint`, `npx tsc --noEmit`, `npm run build`; 1,642 frontend/module tests across 226 files; 57 tests across five disposable-emulator suites (`contracts-f4`, `tier-change`, `data-cleanup`, `cleanup-failure`, `payments-f5`). Full server/API emulator suite not performed for this release.
-- Production: Firebase Console showed the live commit; `/` and `/login` returned 200, signed-out `/admin` returned 307, and signed-out `/api/v1/customers` returned 401. Signed-in production UI and mobile checks not performed.
-- Earlier local Next.js worker retry-limit error did not reproduce on later requests; server was restarted. The exact cause was not confirmed. One earlier targeted run failed without retained details; the rerun passed 30/30 and later release checks passed.
+- Focused Sales test failed on the old default, then all four cases passed. Frontend/domain suite: 1,646 passed. Lint, TypeScript, build, and diff checks passed. Build logged two missing local emulator environment messages during page generation but completed. The full server/API emulator suite was not run for this UI change.
+- Local `/` and `/login` returned HTTP 200 after restart; local sign-in not tested. Production browser verified default filter, not visibility of the specific finalized contract. Custom-domain HTTPS/sign-in checks not performed.
 
 ## 8. Next Session Instructions
-- Run `/load`, verify the branch and tree, and wait for the owner's next instruction. Check `docs/deployment/deployment-record.md` if asked to finish release evidence or signed-in smoke checks. Check emulator targets before tests; never seed or clear non-local data.
-- Preserve the server-side purge gate and approval rules. Do not stage, commit, push, merge, deploy, or modify production data without the required direct owner authorization.
+- Run `/load`, verify Git, and wait for the owner. For a missing sale use `src/panels/admin/pages/sales-page.tsx`, `src/server/services/views.ts`, and `src/server/services/contracts.ts`. Prefer read-only evidence and preserve the scope and approval rules. Before any future release, compare its exact diff with the live branch; do not publish session notes as a side effect.
 
 ## 9. Execution Recommendation
-- Phase: release complete; verification follow-ups only if requested. Mode: read-only for evidence/review. For a routine focused follow-up, recommended Sonnet 5.5 at medium effort; no setting change made. Ultracode off by default.
-- Use focused checks for the requested follow-up unless a release or broader regression requires the full suite.
+- Start with read-only investigation. For a focused evidence check, Sonnet 5.5 at medium effort is the project recommendation; Ultracode off. Use narrow audit or log filters and verify the exact record.
 <!-- SESSION_SNAPSHOT_END -->

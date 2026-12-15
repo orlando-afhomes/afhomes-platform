@@ -413,7 +413,7 @@ The Finance document explains its relationship with existing and planned modules
 | VIP Contracts | Finalized contractual amount and payment obligations |
 | Sales | Finance verification supports Confirmed Sale eligibility |
 | Sales Performance Reporting | Confirmation recognition, reversals, and adjustment periods |
-| VIP Card Issuance | Full-payment eligibility before official activation (VIP Number issuance requires the signed Reservation Agreement and the qualifying approved payment; doc 06) |
+| VIP Card Issuance | Full-payment eligibility before official activation (VIP Number issuance requires prior sale approval and verified coverage of the full reservation fee; doc 06) |
 | VIP Membership | Full settlement, activation eligibility, and Financial Hold |
 | IST/OST Sales Network | Payment submission and scoped visibility |
 | Commission Management | Verified-sale and reversal integration; commission policy is defined in doc 08 |
@@ -674,7 +674,7 @@ These rulings take precedence over earlier text in this document where they diff
 
 ## Owner ruling — 2026-11-23: VIP Number and Pending Activation
 
-Receipt approval remains separate from sale approval and official activation. The first scheduled payment after the reservation fee can satisfy the payment requirement for issuing a VIP Number (doc 06). The full price must be verified and the contract finalized before creating a Pending Activation Membership. If a reversal reopens the balance before activation, the record is hidden from Membership until verified settlement is restored. Receipts, reversals and the membership history remain on file.
+Receipt approval remains separate from sale approval and official activation. Verified coverage of the full scheduled reservation fee issues the VIP Number after sale approval, even before signing (doc 06). The full price must be verified and the contract finalized before creating a Pending Activation Membership. If a reversal reopens the balance before activation, the record is hidden from Membership until verified settlement is restored. Receipts, reversals and the membership history remain on file.
 
 ## Owner decision amendment (2026-12-09, card level change money)
 

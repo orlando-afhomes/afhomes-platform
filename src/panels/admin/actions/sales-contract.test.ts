@@ -36,7 +36,7 @@ function contractFixture(overrides: Partial<ContractMenuContract> = {}): Contrac
     classification: "S",
     paymentCode: null,
     holds: [],
-    sale: null,
+    sale: { id: "sale", status: "pending", confirmedDate: null },
     ...overrides,
   };
 }
@@ -47,6 +47,8 @@ const allContractCallbacks = (): Required<ContractMenuCallbacks> => ({
   onSubmitPayment: vi.fn(),
   onSubmitContract: vi.fn(),
   onApproveDeal: vi.fn(),
+  onRecordSignedAgreement: vi.fn(),
+  onFinalize: vi.fn(),
   onReturn: vi.fn(),
   onRecordPaymentCode: vi.fn(),
   onApproveArrangement: vi.fn(),
@@ -130,7 +132,7 @@ describe("buildContractMenuProps", () => {
 
   it("exposes the review action set for a submitted contract", () => {
     const contract = contractFixture({ arrangement: { schemeLabel: "Move A", status: "pending", approvedBy: null, approvedAt: null, approvalReference: null } });
-    const menu = buildContractMenuProps(contract, reviewerPerms, allContractCallbacks());
+    const menu = buildContractMenuProps(contract, { ...reviewerPerms, saleUnapproved: true }, allContractCallbacks());
     expect(keysOf(menu)).toEqual([
       "approve-arrangement",
       "approve-deal",
@@ -142,15 +144,22 @@ describe("buildContractMenuProps", () => {
     expect(menu.itemName).toBe("contract · Rosa Cruz · G1");
   });
 
+  it("offers recording a signed agreement only after issuance, independently of deal approval", () => {
+    const keys = (overrides: Partial<ContractMenuContract>) => keysOf(buildContractMenuProps(contractFixture(overrides), reviewerPerms, { ...allContractCallbacks(), onRecordSignedAgreement: vi.fn() }));
+    expect(keys({})).not.toContain("record-signed-agreement");
+    expect(keys({ vipNumber: "26010100001G1T04S" })).toContain("record-signed-agreement");
+    expect(keys({ vipNumber: "26010100001G1T04S" })).not.toContain("approve-deal");
+    expect(keys({ vipNumber: "26010100001G1T04S", signedAgreementRecordedDate: "2026-01-02" })).not.toContain("record-signed-agreement");
+  });
+
   it("offers Approve deal only while a deal step can still run", () => {
     const keys = (overrides: Partial<ContractMenuContract>, perms = reviewerPerms) => keysOf(buildContractMenuProps(contractFixture(overrides), perms, allContractCallbacks()));
     // VIP Number issued and only a held finalization left: nothing the button can do.
     expect(keys({ vipNumber: "26010100001G1T04S", holds: ["Non-Standard"] })).not.toContain("approve-deal");
     expect(keys({ status: "finalized", signedAgreementRecordedDate: "2026-11-23" })).not.toContain("approve-deal");
-    // Same contract with nothing on hold: the button finalizes it.
-    expect(keys({ vipNumber: "26010100001G1T04S" })).toContain("approve-deal");
-    // A held contract without its VIP Number still offers it, to issue the number.
-    expect(keys({ holds: ["Non-Standard"] })).toContain("approve-deal");
+    expect(keys({ vipNumber: "26010100001G1T04S", signedAgreementRecordedDate: "2026-01-02" })).toContain("finalize-contract");
+    expect(keys({ holds: ["Missing annex"] })).not.toContain("approve-deal");
+    expect(keys({}, { ...reviewerPerms, saleUnapproved: true })).toContain("approve-deal");
     expect(keys({ cancellation: { status: "requested" } as ContractMenuContract["cancellation"] })).not.toContain("approve-deal");
     expect(keys({}, { ...reviewerPerms, canApproveCustomer: false })).not.toContain("approve-deal");
     expect(keys({ status: "draft" })).not.toContain("approve-deal");
@@ -198,7 +207,7 @@ describe("buildContractMenuProps", () => {
       perms,
       allContractCallbacks(),
     );
-    expect(keysOf(menu)).toEqual(["submit-payment", "request-cancellation"]);
+    expect(keysOf(menu)).toEqual(["record-signed-agreement", "submit-payment", "request-cancellation"]);
   });
 
   it("offers nothing on a cancelled contract without a visible sale", () => {

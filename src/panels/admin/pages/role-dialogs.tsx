@@ -17,6 +17,7 @@ import {
   RULE_REQUIRED_OPERATIONS,
   SPECIAL_PERMISSION_GROUPS,
   SUPER_ADMIN_ONLY_OPERATIONS,
+  VIP_DOCUMENT_PRINT_OPERATION,
   type AdminModuleId,
   type AdminOperation,
   type ModuleAction,
@@ -196,7 +197,10 @@ type FieldErrors = { name?: string; department?: string; modules?: string };
 
 /** One operation a Super Administrator can hand to a role; locked for anyone who does not hold it. */
 function SpecialPermissionOption({ entry, checked, onChange }: { entry: (typeof DELEGABLE_OPERATIONS)[number]; checked: boolean; onChange: (checked: boolean) => void }) {
-  const held = useOperation(entry.operation);
+  const holdsOperation = useOperation(entry.operation);
+  const managesRoles = useOperation("organization.roles.manage");
+  // Role managers designate VIP document printing without holding it (the server applies the same rule).
+  const held = entry.operation === VIP_DOCUMENT_PRINT_OPERATION ? managesRoles : holdsOperation;
   return (
     <label className={`tw:flex tw:min-h-11 tw:items-start tw:gap-2 tw:rounded-xl tw:border tw:border-border tw:bg-card tw:p-3 tw:sm:min-h-8 ${held ? "tw:cursor-pointer" : "tw:cursor-not-allowed tw:text-muted-foreground"}`}>
       <Checkbox checked={checked} disabled={!held} onCheckedChange={(next) => onChange(next === true)} />

@@ -1,5 +1,5 @@
 import type { Contract } from "@/modules/contracts/types";
-import { manilaDateOf } from "@/shared/lib/dates";
+import { manilaDateOf, parseManilaDateOnly } from "@/shared/lib/dates";
 import { approvedCollectionMilestone } from "./rules";
 import type { Payment } from "./types";
 
@@ -28,13 +28,17 @@ export function deriveMilestones(input: {
   const stageOne = approvedCollectionMilestone(contract.priceCentavos, payments, 4_000);
   const fullPayment = approvedCollectionMilestone(contract.priceCentavos, payments, 10_000);
   const paymentReference = input.includePaymentReference ? stageOne?.payment.referenceNo : null;
+  const vip = input.vipNumber;
+  const encodedDate = vip && /^\d{11}[A-Z0-9]{2}[CT]\d{2}[SN]$/.test(vip) ? `20${vip.slice(0, 2)}-${vip.slice(2, 4)}-${vip.slice(4, 6)}` : null;
+  const issueDate = input.vipNumberIssuedDate ?? (encodedDate && parseManilaDateOnly(encodedDate) ? encodedDate : null) ?? (input.cardId ? input.activationDate : null);
   return [
     { key: "recorded", label: "Payment recorded", date: recorded },
     { key: "verified", label: "Payment verified by Finance", date: verified },
+    { key: "card", label: "VIP Number issued", date: issueDate, note: vip ?? input.cardId ?? undefined },
+    { key: "agreement", label: "Signed Reservation Agreement recorded", date: input.signedAgreementRecordedDate ?? null },
     { key: "sale", label: "Sale confirmed", date: input.saleConfirmedDate },
     { key: "release", label: "Stage 1 · 40% collected", date: stageOne?.date ?? null, note: paymentReference ? `Payment reference ${paymentReference}` : undefined },
     { key: "paid", label: "Fully paid", date: fullPayment?.date ?? null },
     { key: "activated", label: "Membership activated", date: input.activationDate },
-    { key: "card", label: "VIP Number issued", date: input.vipNumberIssuedDate ?? (input.vipNumber ? input.signedAgreementRecordedDate : null) ?? (input.cardId ? input.activationDate : null), note: input.vipNumber ?? input.cardId ?? undefined },
   ];
 }

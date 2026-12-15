@@ -9,7 +9,6 @@ import type { ConfirmRunInput } from "@/shared/components/modern/use-confirm";
 import type { ApproveDealOutcome } from "@/modules/contracts/application/approve-deal";
 import { isPendingChange, nonStandardStage } from "@/modules/contracts/rules";
 import { recordLabel } from "@/shared/lib/record-label";
-import { notify } from "@/shared/components/modern/app-toaster";
 
 /** Button color for a menu item's tone, so a detail page header shows each action once with the row menu's meaning. */
 export function actionButtonVariant(tone: RowActionTone | undefined): "default" | "success" | "warning" | "info" | "destructive" {
@@ -55,14 +54,14 @@ export type SalesMenuProps = {
   extraItems: RowActionItem[];
 };
 
-/** "Approve deal" confirmation (owner decision 2026-11-16); a held finalization is reported as a warning after the steps run. */
+/** Approval does not attest to a signed agreement. */
 export function approveDealConfirm(approve: () => Promise<ApproveDealOutcome>): ConfirmRunInput {
   return {
     title: "Approve This Deal?",
-    description: "Approves the customer and this sale. The VIP Number follows the first approved payment.",
+    description: "Approves the customer and sale. The VIP Number is issued when verified payments cover the reservation fee. Record the signed agreement separately.",
     confirmText: "Approve Deal",
     tone: "success",
-    action: async () => reportHeldDeal(await approve()),
+    action: approve,
     successTitle: "Deal approved.",
     errorTitle: "Could not approve the deal",
   };
@@ -72,7 +71,7 @@ export function approveDealConfirm(approve: () => Promise<ApproveDealOutcome>): 
 export function confirmNonStandardConfirm(confirm: () => Promise<unknown>): ConfirmRunInput {
   return {
     title: "Confirm Terms?",
-    description: "This confirms the Non-Standard price and monthly payments the Administrator approved. The Administrator can then finalize the contract with Approve Deal.",
+    description: "This confirms the Non-Standard price and monthly payments the Administrator approved. The Administrator can finalize once the signed Reservation Agreement has been recorded.",
     confirmText: "Confirm Terms",
     tone: "success",
     action: confirm,
@@ -81,9 +80,22 @@ export function confirmNonStandardConfirm(confirm: () => Promise<unknown>): Conf
   };
 }
 
-/** After "Approve deal": a held finalization is reported as a warning. */
-export function reportHeldDeal(outcome: ApproveDealOutcome): void {
-  if (outcome.finalizeHeld.length > 0) notify.warning("The contract is not finalized yet.", outcome.finalizeHeld.join(" "));
+export function recordSignedAgreementConfirm(action: () => Promise<unknown>): ConfirmRunInput {
+  return {
+    title: "Record Signed Reservation Agreement?",
+    description: "Confirm only if the agreement with this VIP Number has been signed and is already on file.",
+    confirmText: "Record Signed Agreement", tone: "success", action,
+    successTitle: "Signed agreement recorded.", errorTitle: "Could not record the signed agreement",
+  };
+}
+
+export function finalizeContractConfirm(action: () => Promise<unknown>): ConfirmRunInput {
+  return {
+    title: "Finalize This Contract?",
+    description: "This locks the approved contract terms. It does not verify payments or activate membership.",
+    confirmText: "Finalize Contract", tone: "success", action,
+    successTitle: "Contract finalized.", errorTitle: "Could not finalize the contract",
+  };
 }
 
 /** "Approve deal" needs the signed approval reference first: a Non-Standard contract in review without step 1 (doc 05 §10.2). */
@@ -176,6 +188,8 @@ export type ContractMenuCallbacks = {
   onSubmitPayment?: () => void;
   onSubmitContract?: () => void;
   onApproveDeal?: () => void;
+  onRecordSignedAgreement?: () => void;
+  onFinalize?: () => void;
   onReturn?: () => void;
   onRecordPaymentCode?: () => void;
   onApproveArrangement?: () => void;
@@ -220,10 +234,10 @@ export function buildContractMenuProps(contract: ContractMenuContract, perms: Co
   const moneyLocked = perms.hasVerifiedMoney;
   // A replaced contract is history: its money and work moved to the replacement (doc 06 §9.3).
   if (contract.replacedByContractId) return { itemName: recordLabel("contract", contract.customerName, contract.productCode), extraItems: [] };
-  // A signed deal awaiting its first approved payment needs no additional approval here.
   const saleUnapproved = perms.saleUnapproved ?? false;
-  const agreementPending = !contract.signedAgreementRecordedDate && !contract.vipNumber && !perms.hasCard;
-  const dealOpen = (inReview || contract.status === "finalized") && (agreementPending || saleUnapproved || (inReview && contract.holds.length === 0) || needsNonStandardApproval(contract));
+  const open = inReview || contract.status === "finalized";
+  const dealOpen = open && (saleUnapproved || needsNonStandardApproval(contract));
+  const saleOpen = contract.sale && ["pending", "confirmed", "defaulted"].includes(contract.sale.status) && !saleUnapproved;
 
   if (perms.canPrepare && editable && cb.onSubmitContract) {
     add(extraItems, { key: "submit-contract", label: "Submit Contract", icon: FileCheck, onClick: cb.onSubmitContract });
@@ -239,6 +253,12 @@ export function buildContractMenuProps(contract: ContractMenuContract, perms: Co
   }
   if (perms.canApprove && perms.canApproveCustomer && dealOpen && !pendingCancel && cb.onApproveDeal) {
     add(extraItems, { key: "approve-deal", label: "Approve Deal", tone: "success", icon: Check, onClick: cb.onApproveDeal });
+  }
+  if (perms.canApprove && open && saleOpen && !pendingCancel && contract.vipNumber && !contract.signedAgreementRecordedDate && cb.onRecordSignedAgreement) {
+    add(extraItems, { key: "record-signed-agreement", label: "Record Signed Agreement", tone: "success", icon: FileSignature, onClick: cb.onRecordSignedAgreement });
+  }
+  if (perms.canApprove && inReview && saleOpen && !pendingCancel && contract.signedAgreementRecordedDate && contract.holds.length === 0 && cb.onFinalize) {
+    add(extraItems, { key: "finalize-contract", label: "Finalize Contract", tone: "success", icon: FileCheck, onClick: cb.onFinalize });
   }
   if (perms.canConfirmNonStandard && cb.onConfirmNonStandard) {
     add(extraItems, { key: "confirm-nonstandard", label: "Confirm Terms", tone: "success", icon: FileSignature, onClick: cb.onConfirmNonStandard });

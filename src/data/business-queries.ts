@@ -156,7 +156,7 @@ export function useUpdateContract() {
   return useBusinessMutation((r, v: { id: string; input: UpdateContractInput }) => r.contracts.update(v.id, v.input));
 }
 export type ContractAction =
-  | { id: string; action: "submit" | "confirmNonStandard" | "confirmTermsAmendment" | "confirmTierChange" }
+  | { id: string; action: "submit" | "recordSignedAgreement" | "finalize" | "confirmNonStandard" | "confirmTermsAmendment" | "confirmTierChange" }
   | { id: string; action: "approveTermsAmendment" | "approveTierChange"; reference?: string }
   | { id: string; action: "proposeTermsAmendment"; priceCentavos: number; schemeId: string; reason: string; signedReference?: string; months?: number; dueDates?: Record<number, string>; productCode?: string }
   | { id: string; action: "requestTierChange"; productCode: string; schemeId: string; signedReference?: string; reason: string; priceCentavos?: number; months?: number; sellerMemberId?: string; referrerMemberId?: string | null }
@@ -169,6 +169,8 @@ export function useContractAction() {
   return useBusinessMutation((r, v: ContractAction) => {
     switch (v.action) {
       case "submit": return r.contracts.submit(v.id);
+      case "recordSignedAgreement": return r.contracts.recordSignedAgreement(v.id);
+      case "finalize": return r.contracts.finalize(v.id);
       case "confirmNonStandard": return r.contracts.confirmNonStandard(v.id);
       case "approveTermsAmendment": return r.contracts.approveTermsAmendment(v.id, v.reference);
       case "confirmTermsAmendment": return r.contracts.confirmTermsAmendment(v.id);
@@ -186,7 +188,7 @@ export function useContractAction() {
     }
   });
 }
-/** Approve the customer and sale, record the signed agreement, and finalize when nothing is held. */
+/** Approve the customer and sale before Finance verifies the reservation. */
 export function useApproveDeal() {
   const repositories = useRepositories();
   const queryClient = useQueryClient();

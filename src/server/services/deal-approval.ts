@@ -1,13 +1,15 @@
 import "server-only";
 import type { Actor } from "@/server/auth/actor";
 import type { Contract } from "@/modules/contracts/types";
-import { finalizationHolds } from "@/modules/contracts/rules";
 import { loadCustomer, loadContract } from "@/server/repositories/records";
 import { approveCustomer } from "@/server/services/customers";
 import { approveSale } from "@/server/services/sales";
-import { approveNonStandard, finalizeContract, recordSignedAgreement } from "@/server/services/contracts";
+import { approveNonStandard } from "@/server/services/contracts";
+import { issueReadyVipNumber } from "@/server/services/commissions";
+import { canSeeContractRecord } from "@/modules/identity/record-scope";
+import { requireOperation } from "@/server/auth/authorize";
 import { dealReadiness, missingRateMessage } from "@/server/services/deal-readiness";
-import { conflict, invalid } from "@/server/services/common";
+import { conflict, invalid, notFound } from "@/server/services/common";
 
 export type ServerApproveDealOutcome = {
   contract: Contract;
@@ -15,8 +17,6 @@ export type ServerApproveDealOutcome = {
   saleApproved: boolean;
   vipNumberIssued: boolean;
   nonStandardApproved: boolean;
-  finalized: boolean;
-  finalizeHeld: string[];
 };
 
 const ALREADY_APPROVED_CUSTOMER = new Set(["approved", "active_member"]);
@@ -27,8 +27,11 @@ const ALREADY_APPROVED_CUSTOMER = new Set(["approved", "active_member"]);
  * transaction and audit entry, so a partly completed deal can resume.
  */
 export async function approveDealOnServer(actor: Actor, contractId: string, approvalReference?: string): Promise<ServerApproveDealOutcome> {
+  requireOperation(actor, "contracts.approve");
+  const loaded = await loadContract(contractId);
+  if (!loaded || !canSeeContractRecord(actor.identity, loaded.contract)) throw notFound("Contract");
   const first = await dealReadiness(contractId);
-  if (!["submitted", "under_review", "finalized"].includes(first.contract.status)) throw conflict("not_approvable", "Only a submitted contract can be approved.");
+  if (first.contract.replacedByContractId || !["submitted", "under_review", "finalized"].includes(first.contract.status)) throw conflict("not_approvable", "Only an open submitted contract can be approved.");
   if (first.cancellationOpen) throw conflict("cancellation_open", "A cancellation is awaiting Finance confirmation. Approve the deal after Finance decides.");
   if (first.missing.length > 0) throw conflict("rate_missing", missingRateMessage(first.missing[0]));
   if (!first.sale) throw conflict("sale_missing", "This contract has no recorded sale.");
@@ -51,32 +54,8 @@ export async function approveDealOnServer(actor: Actor, contractId: string, appr
   const saleApproved = !sale.approval;
   if (saleApproved) await approveSale(actor, sale.id);
 
-  // Recheck at the write boundary before the agreement and number issuance.
-  const beforeAgreement = await dealReadiness(contractId);
-  if (beforeAgreement.missing.length > 0) throw conflict("rate_missing", missingRateMessage(beforeAgreement.missing[0]));
-  if (beforeAgreement.cancellationOpen) throw conflict("cancellation_open", "A cancellation is awaiting Finance confirmation. Approve the deal after Finance decides.");
-
-  let current = (await loadContract(contractId))!.contract;
-  const vipNumberIssued = !current.vipNumber;
-  if (!current.vipNumber) current = await recordSignedAgreement(actor, contractId);
-
-  let finalized = false;
-  let finalizeHeld: string[] = [];
-  if (current.status !== "finalized") {
-    finalizeHeld = finalizationHolds(current);
-    if (finalizeHeld.length === 0) {
-      current = await finalizeContract(actor, contractId);
-      finalized = true;
-    }
-  }
-
-  return {
-    contract: current,
-    customerApproved,
-    saleApproved,
-    vipNumberIssued: vipNumberIssued && Boolean(current.vipNumber),
-    nonStandardApproved: needsNonStandardApproval,
-    finalized,
-    finalizeHeld,
-  };
+  const vipNumberIssued = await issueReadyVipNumber(actor, contractId);
+  const current = await loadContract(contractId);
+  if (!current) throw notFound("Contract");
+  return { contract: current.contract, customerApproved, saleApproved, vipNumberIssued, nonStandardApproved: needsNonStandardApproval };
 }

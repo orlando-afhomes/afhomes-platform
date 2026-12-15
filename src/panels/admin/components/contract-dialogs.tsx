@@ -14,7 +14,6 @@ import { schemePriceCentavos } from "@/modules/vip/rules";
 import { CheckboxField, MoneyField, SelectField, StandardDateField, TextAreaField, TextField } from "@/shared/forms/modern";
 import { centavosToInputText, parsePesoToCentavos } from "@/shared/lib/money";
 import { FormDialog, ReasonDialog } from "@/shared/components/modern/form-dialog";
-import { reportHeldDeal } from "../actions/sales-contract";
 import { NonStandardTermsList } from "./contract-sections";
 
 type DialogProps = { contract: ContractView; onClose: () => void };
@@ -225,7 +224,7 @@ export function ApproveNonStandardDealDialog({ contract, onClose }: DialogProps)
     if (!reference.trim()) return setError("Enter the signed approval reference.");
     setError(undefined);
     try {
-      reportHeldDeal(await approveDeal.mutateAsync({ contractId: contract.id, approvalReference: reference.trim() }));
+      await approveDeal.mutateAsync({ contractId: contract.id, approvalReference: reference.trim() });
       toast.success("Deal approved.");
       onClose();
     } catch (failure) {
@@ -233,7 +232,7 @@ export function ApproveNonStandardDealDialog({ contract, onClose }: DialogProps)
     }
   };
   return (
-    <FormDialog open title="Approve This Deal?" description="This records your approval of the Non-Standard terms and confirms the signed Reservation Agreement is on file. The first scheduled payment after the reservation fee must be approved before the VIP Number is issued. Finance confirms the terms before finalization." submitText="Approve Deal" submitVariant="success" pending={approveDeal.isPending} error={error} onClose={onClose} onSubmit={() => void send()}>
+    <FormDialog open title="Approve This Deal?" description="This approves the customer, sale, and Non-Standard terms. The signed Reservation Agreement is recorded separately after the VIP Number is issued. Finance must confirm the Non-Standard terms." submitText="Approve Deal" submitVariant="success" pending={approveDeal.isPending} error={error} onClose={onClose} onSubmit={() => void send()}>
       <NonStandardTermsList contract={contract} />
       <TextField label="Signed approval reference" required value={reference} onChange={setReference} maxLength={120} />
     </FormDialog>

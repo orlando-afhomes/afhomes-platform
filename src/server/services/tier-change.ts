@@ -21,7 +21,7 @@ import { contractColumns, loadCommissionRateSettings, loadContract, loadCustomer
 import { loadPaymentSchemes, loadProducts } from "@/server/repositories/catalog";
 import { loadAccreditations } from "@/server/repositories/sales-network";
 import { conflict, invalid, newId, notFound, nowIso, today, transact, type AuditSpec } from "@/server/services/common";
-import { applyCommissionTriggerFx, commissionEffects, isVipNumberTaken, issueVipNumberFx, loadMonthVipNumbers, loadSaleCommissionState, releaseCommissionsFx, vipIssuance } from "@/server/services/commissions";
+import { applyCommissionTriggerFx, commissionEffects, isVipNumberTaken, issueVipNumberFx, loadMonthVipNumbers, loadSaleCommissionState, releaseCommissionsFx, vipIssuance, vipReferralVerified } from "@/server/services/commissions";
 import { ensureMembershipFx } from "@/server/services/membership";
 import { SIGNED_REFERENCE_CLAIM, issueSignedReference, signedReferenceConflict } from "@/server/services/signed-references";
 
@@ -394,12 +394,12 @@ export async function confirmTierChange(actor: Actor, id: string): Promise<Contr
       } as unknown as Payment)
       : null;
     const issuance = creditPayment
-      ? vipIssuance(issuerContract, newSale, [creditPayment], rateSettings, issued)
+      ? vipIssuance(issuerContract, newSale, [creditPayment], rateSettings, issued, vipReferralVerified(newSale, customer))
       : null;
     let frozenRates = newSale.commissionRates ?? null;
     let issuedVipNumber: string | null = null;
     if (issuance && "vipNumber" in issuance && creditPayment) {
-      issueVipNumberFx(fx, actor, newContractId, newSale, issuance, request.signedReference);
+      issueVipNumberFx(fx, actor, newContract, newSale, issuance);
       frozenRates = issuance.rates;
       issuedVipNumber = issuance.vipNumber;
       newSale.commissionRates = issuance.rates;

@@ -111,40 +111,38 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 # Latest Session Snapshot
 
 ## 1. Session Metadata
-- Saved 2026-12-15 10:09 Asia/Manila (`02:09 UTC`); repository `afhomes-platform`; branch `orlando/develop`; HEAD `fba56a37624a01ced66df06acf431ca47209bcad`.
-- Claude Code. Objective: configure the production custom domain, update and release the runbook, and investigate App Hosting errors. Phase: domain cutover pending; incident follow-up is read-only.
+- Saved 2026-12-15 12:13 Asia/Manila; repository `afhomes-platform`; branch `orlando/develop`; HEAD `d0f736a0f0e30c6f79a8c4f5448a5c9c1cc7a9b8`.
+- Claude Code. Objective: diagnose the empty production Sales view, change the Super Admin default, and release it. Phase: default live; specific missing record follow-up remains open.
 
 ## 2. Current Project State
-- Firebase App Hosting in Singapore (`asia-southeast1`) showed `fba56a3` as live. Read-only GitHub checks confirmed `orlando/develop`, `develop`, `claud/develop`, and `release/v1.0` all point to that commit.
-- `b35d1a7` remains in the release: Activity pagination, the server-enforced default-off Permanent Delete switch, and Terms Change card updates. The current session changed documentation only in Git.
-- `portal.afhomes.com.ph` is registered in App Hosting, last seen as **Needs setup**. Firebase-provided DNS values are in `docs/deployment/deployment-record.md` under Remaining deployment tasks. No Hostinger, Firebase Authentication, or Cloudflare changes were performed.
+- Firebase App Hosting in Singapore showed `9a51c6291b8300bf9dce8c80fae9bdb29c06575e` as live. The signed-in production browser confirmed Sales opened on **Team sales** for a Super Admin.
+- Earlier production inspection found a sample sale as **Awaiting Approval** under **Team sales** while **My sales** was empty. After deployment, both Team sales and Contracts showed zero rows for the checked session. The specific finalized contract in the owner's later screenshot was not located; no deletion, access issue, or root cause was confirmed.
+- Local Next.js was restarted with `npm run dev -- --webpack --hostname 127.0.0.1 --port 3000` after Turbopack returned HTTP 500 with CSS worker exit `0xc0000142`. Firebase emulators were left running; current process state should be rechecked if needed.
 
 ## 3. Important Decisions
-- Owner chose `portal.afhomes.com.ph` instead of `platform.afhomes.com.ph`. Replacing the existing `portal` A record switches traffic away from the old server; use Firebase's **Migrate domain** flow if the old portal must stay available until cutover.
-- Keep approval rules and the Permanent Delete gate intact. Do not change valid authorization failures to make the dashboard count go down. Historical counts age out of the selected date range.
-- Owner commands authorized specific domain and Git changes already completed. Do not treat previous approval as authorization for new Git writes, production data changes, permissions, or deployment.
+- Team sales is the default only for active Super Admins with a member link and the existing Team sales option. Manual switching, other defaults, and server visibility rules stay unchanged.
+- Customer registration approval does not create a sale. First VIP contract submission records a Pending sale; approval and 25% approved collections are separate from visibility in the list.
+- Prior decision: use `portal.afhomes.com.ph`; replacing the existing A record switches traffic away from the old server. Use Firebase's **Migrate domain** flow if it must stay available until cutover. All prior approvals are limited to the actions already authorized.
 
 ## 4. Completed Work
-- Added the custom domain, copied the exact A/TXT/CNAME values from Firebase into the Hostinger table, and verified the runbook diff. Commits: `44a573a` (runbook) and `fba56a3` (prior session snapshot). Branch updates were direct, with no PR or force-push. The direct release push rolled out automatically after an earlier permission block.
-- App Hosting seven-day report: 192 errors = 190 edge 4xx (`401`: 90; `403`: 47; `404`: 25; `409`: 16; `422`: 8; `413`: 2; `400`: 1; `405`: 1) and two 500s. Do not double-count Cloud Run origin copies of edge requests.
-- Both 500s were Dec 9. Purge: Cloud SQL logged `permission denied for table audit_event`; five later purges returned 200, with no later purge 500 in the checked logs. Sign-in: app log captured only `Error`; root cause unknown; all 14 later sign-in POSTs checked returned 200.
-- Dec 14: one customer approval 422 at 12:16 p.m. and three Approve Deal 409s on one contract at 12:18–12:25 p.m. Manila. Logs did not capture response messages. The signed-in browser showed **Customer Not Found** and **Contract Not Found**, which can mean deleted or outside the account's access. Completion remains unconfirmed. No production approval was retried.
+- Updated `src/panels/admin/pages/sales-page.tsx` and added `src/panels/admin/pages/sales-page.test.tsx`. Local commit `d0f736a`; isolated release commit `9a51c62` has parent `fba56a3` and exactly the same two changed files, excluding investigation notes in `198574e`.
+- With explicit owner approval, pushed `9a51c62` directly to `release/v1.0` without force or a PR; verified the remote branch and Firebase automatic rollout. No production database writes, migration, connector deployment, or Storage rule changes.
 
 ## 5. Git Working Tree
 - Before this save: clean; no staged, unstaged, untracked, deleted, or renamed files. This save changes only `workflow/save-session.md` (this-session, unstaged). No Git writes during `/save`.
 
 ## 6. Pending Tasks
-- Domain: confirm cutover timing before applying Hostinger records; verify DNS and Firebase **Connected**, then check HTTPS, authorized sign-in domains, Turnstile, and signed-in smoke checks. Record only verified outcomes.
-- Authorized approver: inspect the two Dec 14 records and audit history, or recover the original UI messages. The customer 422 is an approval validation rejection; the deal 409 is a conflict with several possible causes. Do not guess or loosen rules. Start at `src/server/services/{customers,deal-approval}.ts` if a confirmed issue needs tracing.
-- No confirmed current app bug and no ongoing monitoring configured. If 5xx returns, check App Hosting/Cloud Logging. The runbook has the read-only audit privilege check. The earlier `b35d1a7` evidence entry and final Finance info-icon browser check remain open from the prior snapshot.
+- If asked, trace the exact production contract by reference and check Sales scope, contract linkage, and audit history read-only. Do not retry approvals or create test records in production without explicit approval.
+- Domain cutover still pending from prior snapshot: last recorded **Needs setup**. See `docs/deployment/deployment-record.md` for DNS, HTTPS, sign-in and Turnstile checks; no DNS changes in this session.
+- Prior Dec 14 customer approval 422 and deal approval 409s remain unresolved; see `198574e:workflow/save-session.md` for evidence and the Dec 9 purge/sign-in 500s. The earlier `b35d1a7` release evidence entry and Finance info-icon browser check remain open.
 
 ## 7. Verification State
-- Cloud Logging returned zero Cloud Run 5xx for Dec 15, 9:22–9:43 a.m. Manila. This was a one-time check, not an alert or a guarantee of no later errors. The 4xx counts were verified by paging through Firebase logs.
-- Domain HTTPS and login checks not performed. No database migration, connector deploy, Storage rule change, or production test write took place. No app tests, lint, typecheck, or build were rerun for the documentation edits; `git diff --check` passed. Prior snapshot records passing lint, typecheck, build, 1,642 frontend/module tests and 57 targeted emulator tests for `b35d1a7`; full emulator suite was not run for that release.
+- Focused Sales test failed on the old default, then all four cases passed. Frontend/domain suite: 1,646 passed. Lint, TypeScript, build, and diff checks passed. Build logged two missing local emulator environment messages during page generation but completed. The full server/API emulator suite was not run for this UI change.
+- Local `/` and `/login` returned HTTP 200 after restart; local sign-in not tested. Production browser verified default filter, not visibility of the specific finalized contract. Custom-domain HTTPS/sign-in checks not performed.
 
 ## 8. Next Session Instructions
-- Run `/load`, verify Git, and wait for the owner's next instruction. Use `docs/deployment/deployment-record.md` for domain setup and the purge privilege check. Use read-only logs or authorized audit views first; do not retry approvals or permanent deletes just to reproduce errors. Check emulator targets before tests; never seed or clear non-local data.
+- Run `/load`, verify Git, and wait for the owner. For a missing sale use `src/panels/admin/pages/sales-page.tsx`, `src/server/services/views.ts`, and `src/server/services/contracts.ts`. Prefer read-only evidence and preserve the scope and approval rules. Before any future release, compare its exact diff with the live branch; do not publish session notes as a side effect.
 
 ## 9. Execution Recommendation
-- Read-only follow-up first. For a focused evidence check, Sonnet 5.5 at medium effort is the project recommendation; no setting change. Ultracode off by default. Use narrow log filters and targeted verification.
+- Start with read-only investigation. For a focused evidence check, Sonnet 5.5 at medium effort is the project recommendation; Ultracode off. Use narrow audit or log filters and verify the exact record.
 <!-- SESSION_SNAPSHOT_END -->

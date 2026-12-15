@@ -3,7 +3,7 @@ import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { BuiltInRoleAccess } from "@/data/contracts/role-access";
 import { renderWithApi } from "@/test/api-harness";
-import { BuiltInRoleAccessDialog } from "./role-dialogs";
+import { BuiltInRoleAccessDialog, RoleDialogs } from "./role-dialogs";
 
 const role: BuiltInRoleAccess = {
   role: "hr",
@@ -26,6 +26,17 @@ async function changeOneBox() {
   await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).not.toBeDisabled());
   return user;
 }
+
+describe("designating VIP document printing", () => {
+  it("lets a role manager tick Print VIP Documents without holding the print permission", async () => {
+    renderWithApi(<RoleDialogs open editRole={null} viewRole={null} viewActions={[]} onCloseForm={() => undefined} onCloseView={() => undefined} />, "dev-super-admin");
+    const box = await screen.findByRole("checkbox", { name: /Print VIP Documents/ });
+    // Base UI renders a custom checkbox, so its disabled state is the aria attribute, which jest-dom's toBeDisabled does not read.
+    const locked = (element: HTMLElement) => element.getAttribute("aria-disabled") === "true" || element.hasAttribute("data-disabled");
+    await waitFor(() => expect(locked(screen.getByRole("checkbox", { name: /Payout Early/ }))).toBe(false));
+    expect(locked(box)).toBe(false);
+  });
+});
 
 describe("built-in role access dismissal", () => {
   it("asks before Escape discards a changed grid", async () => {

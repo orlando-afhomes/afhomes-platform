@@ -10,8 +10,9 @@ import { assembleAllowanceInputs as assembleInputs } from "@/modules/commissions
 import { mayViewCommissionPayout } from "@/modules/commissions/payout-access";
 import { buildVipNumber, nextVipSequence, vipMonthPrefix } from "@/modules/membership/rules";
 import { VIP_CLOSED_DEAL_THRESHOLD_BP } from "@/modules/sales/rules";
+import type { Contract } from "@/modules/contracts/types";
 import type { Payment } from "@/modules/finance/types";
-import { totalVerifiedCentavos } from "@/modules/finance/rules";
+import { meetsRequiredInitial, totalVerifiedCentavos } from "@/modules/finance/rules";
 import { firstOpenDate } from "@/modules/finance/month-close";
 import { collectionState } from "@/modules/finance/application/collection-state";
 import type { Sale } from "@/modules/sales/types";
@@ -21,12 +22,12 @@ import type { Actor } from "@/server/auth/actor";
 import { requireModule, requireModuleAction, requireOperation, visibleMemberIdsFor } from "@/server/auth/authorize";
 import { hasOperationPermission } from "@/modules/identity/permissions";
 import { activeRoles } from "@/modules/identity/active-roles";
-import { dbRead, dbWrite, listAll, uniqueViolation } from "@/server/db";
+import { dbRead, listAll, uniqueViolation } from "@/server/db";
 import { centavosToInt64, int64ToCentavos } from "@/server/money";
 import {
   commissionColumns, loadAllowanceReviews, loadClawback, loadClawbacksOfMember, loadCommission, loadCommissionPayoutEvidence, loadCommissionPayoutList,
   loadCommissionPayoutLists, loadCommissionRateSettings, loadCommissions, loadCommissionsOfSale, loadCommissionClawbacks,
-  loadContract, loadMembersFull, loadPaymentsOfContract, loadSaleForContract, loadVipPositionRates,
+  contractColumns, loadContract, loadCustomer, loadMembersFull, loadPaymentsOfContract, loadSaleForContract, loadVipPositionRates,
 } from "@/server/repositories/records";
 import type { AuditSpec } from "@/server/services/common";
 import { conflict, invalid, newId, notFound, nowIso, today, transact, versionedUpdate } from "@/server/services/common";
@@ -262,25 +263,36 @@ export function clawbackRecoveryFx(effects: CommissionEffects, actor: Actor, cla
 }
 
 // ---------------------------------------------------------------- VIP Number issuance (doc 06 sections 3, 5 and 6)
-export type IssuanceReadiness = { vipNumber: string; vipMonth: string; vipSequence: number; rates: FrozenCommissionRate[] } | { blocker: string } | null;
+type IssuedVip = { vipNumber: string; vipMonth: string; vipSequence: number; issueDate: string; rates: FrozenCommissionRate[] };
+export type IssuanceReadiness = IssuedVip | { blocker: string } | null;
+type IssuanceContract = Pick<Contract, "status" | "vipNumber" | "productCode" | "paymentCode" | "classification" | "requiredInitialCentavos" | "schedule" | "signedAgreementRecordedDate" | "replacesContractId" | "replacedByContractId" | "cancellation" | "nonStandard">;
 
-/**
- * Builds the VIP Number when the F4 blockers are gone: approved sale, signed agreement on file, the first
- * scheduled payment verified and approved DSC/DRI rates recorded (doc 06 section 8 step 5). Returns null
- * when nothing is due, or the blocker text when a rate or the payment code is still missing.
- */
 export function vipIssuance(
-  contract: { status: string; vipNumber?: string | null; signedAgreementRecordedDate?: string | null; productCode: string; paymentCode?: string | null; classification: string; requiredInitialCentavos?: number | null },
-  sale: Pick<Sale, "approval" | "sellerMemberId" | "referrerMemberId" | "valueCentavos"> | null,
+  contract: IssuanceContract,
+  sale: Pick<Sale, "approval" | "sellerMemberId" | "referrerMemberId" | "valueCentavos" | "status"> | null,
   payments: readonly Payment[],
   rateSettings: readonly CommissionRateSetting[],
   issuedNumbers: readonly string[],
+  referralVerified = false,
 ): IssuanceReadiness {
-  if (!sale?.approval || contract.vipNumber) return null;
-  if (!["submitted", "under_review", "finalized"].includes(contract.status)) return null;
-  if (!contract.signedAgreementRecordedDate || !sale.sellerMemberId) return null;
-  // The first scheduled payment after the reservation fee must be verified (doc 06 section 8 step 5).
-  if (contract.requiredInitialCentavos == null || totalVerifiedCentavos(payments) < contract.requiredInitialCentavos) return null;
+  if (!sale?.approval || !sale.sellerMemberId || contract.vipNumber || contract.replacedByContractId || contract.cancellation?.status === "requested") return null;
+  if (!["pending", "confirmed", "defaulted"].includes(sale.status) || !["submitted", "under_review", "finalized"].includes(contract.status)) return null;
+  // The Finance allocation applies net verified collections to reservation lines before any later purpose.
+  const reservation = contract.schedule.filter((line) => line.purpose === "reservation").reduce((sum, line) => sum + line.amountCentavos, 0);
+  if (contract.replacesContractId) {
+    // Replacement confirmation brings its own signed reference and credited-money rule.
+    if (!contract.signedAgreementRecordedDate || !meetsRequiredInitial(contract, payments)) return null;
+  } else {
+    // A plan without a reservation line has no early-issuance trigger.
+    const threshold = reservation > 0 ? reservation : contract.requiredInitialCentavos;
+    if (!threshold || totalVerifiedCentavos(payments) < threshold) return null;
+  }
+  if (contract.classification === "N" && contract.status !== "finalized" && (!contract.nonStandard?.approvedBy || !contract.nonStandard.confirmedBy)) {
+    return { blocker: "The Non-Standard terms need Administrator approval and Finance confirmation before issuing the number." };
+  }
+  if (sale.sellerMemberId === sale.referrerMemberId && !referralVerified) {
+    return { blocker: "The Administrator must verify the dated referral reference before VIP Number issuance." };
+  }
   const rateFor = (memberId: string, role: "DSC" | "DRI"): FrozenCommissionRate => {
     const setting = rateSettings.find((item) => item.memberId === memberId && item.product === "VIP" && item.role === role);
     if (!setting) throw new Error(`Record the approved ${role} rate for the ${role === "DSC" ? "closing seller" : "referrer"} before issuing the number.`);
@@ -293,10 +305,24 @@ export function vipIssuance(
   } catch (error) {
     return { blocker: error instanceof Error ? error.message : "Review the payment code and commission rates." };
   }
-  if (!contract.paymentCode) return { blocker: "Record the approved card level and payment code before issuing the number." };
   const issueDate = today();
   const vipSequence = nextVipSequence(issuedNumbers, issueDate);
-  return { vipNumber: buildVipNumber(issueDate, vipSequence, contract.productCode, contract.paymentCode, contract.classification as "S" | "N"), vipMonth: vipMonthPrefix(issueDate), vipSequence, rates };
+  if (contract.classification !== "S" && contract.classification !== "N") return { blocker: "Record the approved contract classification before issuing the number." };
+  try {
+    return { vipNumber: buildVipNumber(issueDate, vipSequence, contract.productCode, contract.paymentCode, contract.classification), vipMonth: vipMonthPrefix(issueDate), vipSequence, issueDate, rates };
+  } catch (error) {
+    if (!(error instanceof Error)) throw error;
+    return { blocker: error.message };
+  }
+}
+
+export function vipReferralVerified(sale: Pick<Sale, "sellerMemberId" | "referrerMemberId">, customer: { approvedAt?: string | null; referrerMemberId?: string | null; referralReference?: string | null } | null): boolean {
+  return !sale.referrerMemberId || sale.sellerMemberId !== sale.referrerMemberId ||
+    Boolean(customer?.approvedAt && customer.referrerMemberId === sale.referrerMemberId && customer.referralReference?.trim());
+}
+
+export async function loadVipReferralVerified(sale: Sale): Promise<boolean> {
+  return vipReferralVerified(sale, sale.referrerMemberId && sale.referrerMemberId === sale.sellerMemberId ? await loadCustomer(sale.customerId) : null);
 }
 
 /**
@@ -325,9 +351,13 @@ export async function loadMonthVipNumbers(): Promise<string[]> {
 
 /** Appends the issuance writes for a ready number to the caller's transaction. The RA number keeps its
  *  existing value when one is recorded; otherwise the VIP Number becomes it (mock business-effects parity). */
-export function issueVipNumberFx(effects: CommissionEffects, actor: Actor, contractId: string, sale: Sale, issuance: { vipNumber: string; vipMonth: string; vipSequence: number; rates: FrozenCommissionRate[] }, raNumber: string | null): void {
-  effects.definitions.push("$vipContract: UUID!", "$vipNumber: String!", "$vipMonth: String!", "$vipSequence: Int!", "$vipReservation: IssuedNumberReservation_Data!", ...(raNumber ? [] : ["$vipRa: String!"]), "$vipDetails: Any!");
+export function issueVipNumberFx(effects: CommissionEffects, actor: Actor, contract: Contract, sale: Sale, issuance: IssuedVip): void {
+  const { id: contractId, raNumber } = contract;
+  effects.definitions.push("$vipContract: UUID!", "$vipNumber: String!", "$vipMonth: String!", "$vipSequence: Int!", "$vipReservation: IssuedNumberReservation_Data!", ...(raNumber ? [] : ["$vipRa: String!"]), "$vipDetails: Any!", "$vipContractDetails: Any!");
   effects.variables["vipContract"] = contractId;
+  effects.variables["vipContractDetails"] = contractColumns({ ...contract, vipNumberIssuedDate: issuance.issueDate, vipNumberIssueBlocker: undefined,
+    history: [...contract.history, { at: nowIso(), actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.VIP_NUMBER_ISSUED, note: null }],
+  }).details;
   effects.variables["vipNumber"] = issuance.vipNumber;
   effects.variables["vipMonth"] = issuance.vipMonth;
   effects.variables["vipSequence"] = issuance.vipSequence;
@@ -343,7 +373,7 @@ export function issueVipNumberFx(effects: CommissionEffects, actor: Actor, contr
     ...(saleDetails.expiryReminders ? { expiryReminders: saleDetails.expiryReminders } : {}),
   };
   effects.fields.push(
-    `vip: contract_updateMany(where: { id: { eq: $vipContract } }, data: { vipNumber: $vipNumber, vipMonth: $vipMonth, vipSequence: $vipSequence${raNumber ? "" : ", raNumber: $vipRa"} })`,
+    `vip: contract_updateMany(where: { id: { eq: $vipContract } }, data: { vipNumber: $vipNumber, vipMonth: $vipMonth, vipSequence: $vipSequence, details: $vipContractDetails${raNumber ? "" : ", raNumber: $vipRa"} })`,
     "vipSale: sale_updateMany(where: { contract: { id: { eq: $vipContract } } }, data: { details: $vipDetails })",
     "vipReservation: issuedNumberReservation_insert(data: $vipReservation)",
   );
@@ -464,58 +494,43 @@ export async function setContractStartDate(actor: Actor, memberId: string, start
 async function issueReadyVipNumbers(actor: Actor, memberId: string, role: "DSC" | "DRI"): Promise<void> {
   const sales = await listAll<{ id: string; contract: Ref; sellerMember: Ref; referrerMember: Ref }>("sales", "id contract { id } sellerMember { id } referrerMember { id }");
   const targets = sales.filter((row) => (role === "DSC" ? row.sellerMember?.id : row.referrerMember?.id) === memberId && row.contract);
-  for (const target of targets) {
-    // Another contract can take the next sequence between the scan and the write; scan again and take the following one.
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      const read = await dbRead<{ contract: { id: string; status: string; vipNumber: string | null; raNumber: string | null; signedAgreementRecordedDate: string | null; productCode: string; classification: string; collectionVersion: number; details: Record<string, unknown> | null } | null }>(
-        `query($id: UUID!) { contract(id: $id) { id status vipNumber raNumber signedAgreementRecordedDate productCode classification collectionVersion details } }`, { id: target.contract!.id });
-      const contract = read.contract;
-      if (!contract) break;
-      if (contract.vipNumber) {
-        await releaseLateVipCommission(actor, contract.id);
-        break;
-      }
-      if (!contract.signedAgreementRecordedDate) break;
-      const sale = await loadSaleForContract(contract.id);
-      if (!sale?.sale.approval) break;
-      const payments = await loadPaymentsOfContract(contract.id, sale.sale.id);
-      const [settings, issued] = await Promise.all([loadCommissionRateSettings(), loadMonthVipNumbers()]);
-      const issuance = vipIssuance(
-        { ...contract, ...(contract.details ?? {}) } as never, sale.sale, payments, settings, issued,
-      );
-      if (!issuance) break;
-      if ("blocker" in issuance) {
-        // Keep the current reason on the contract so the screen can name what is still missing.
-        if (contract.details?.vipNumberIssueBlocker !== issuance.blocker) {
-          await dbWrite(`mutation($id: UUID!, $details: Any!) { contract_update(id: $id, data: { details: $details }) }`, {
-            id: contract.id,
-            details: { ...(contract.details ?? {}), vipNumberIssueBlocker: issuance.blocker },
-          });
-        }
-        break;
-      }
-      const effects = commissionEffects();
-      effects.definitions.push("$cVersion: Int!", "$vipContractDetails: Any!");
-      effects.variables["cVersion"] = contract.collectionVersion;
-      effects.variables["vipContractDetails"] = { ...(contract.details ?? {}), vipNumberIssueBlocker: null };
-      issueVipNumberFx(effects, actor, contract.id, sale.sale, issuance, contract.raNumber ?? null);
-      effects.fields.push("vipBlocker: contract_update(id: $vipContract, data: { details: $vipContractDetails })");
-      effects.fields.push('cGuard: contract_updateMany(where: { id: { eq: $vipContract }, collectionVersion: { eq: $cVersion } }, data: { collectionVersion_update: { inc: 1 } })\nquery @redact { cg: contract(id: $vipContract) @check(expr: "response.cGuard == 1", message: "STALE_CONTRACT") { id } }');
-      try {
-        await transact(actor, {
-          variableDefinitions: effects.definitions.join(", "),
-          fields: effects.fields.join("\n"),
-          variables: effects.variables,
-          audit: effects.audits,
-          markers: { STALE_CONTRACT: conflict("stale_contract", "The contract changed at the same time. Try again.") },
-        });
-      } catch (error) {
-        if (isVipNumberTaken(error) && attempt < 2) continue;
-        if (!isVipNumberTaken(error)) throw error;
-      }
+  for (const target of targets) await issueReadyVipNumber(actor, target.contract!.id);
+}
+
+/** Recheck existing receipts when another prerequisite (an approval, payment code or rate) changes. */
+export async function issueReadyVipNumber(actor: Actor, contractId: string): Promise<boolean> {
+  for (let attempt = 0; ; attempt += 1) {
+    const loaded = await loadContract(contractId);
+    if (!loaded) return false;
+    const { contract, version } = loaded;
+    if (contract.vipNumber) {
       await releaseLateVipCommission(actor, contract.id);
-      break;
+      return false;
     }
+    const sale = (await loadSaleForContract(contract.id))?.sale;
+    if (!sale?.approval) return false;
+    const [payments, settings, numbers, referralVerified] = await Promise.all([
+      loadPaymentsOfContract(contract.id, sale.id), loadCommissionRateSettings(), loadMonthVipNumbers(), loadVipReferralVerified(sale),
+    ]);
+    const issuance = vipIssuance(contract, sale, payments, settings, numbers, referralVerified);
+    if (!issuance || "blocker" in issuance) return false;
+    const effects = commissionEffects();
+    issueVipNumberFx(effects, actor, contract, sale, issuance);
+    effects.definitions.push("$cVersion: Int!");
+    effects.variables["cVersion"] = version;
+    effects.fields.unshift('cGuard: contract_updateMany(where: { id: { eq: $vipContract }, collectionVersion: { eq: $cVersion }, vipNumber: { isNull: true } }, data: { collectionVersion_update: { inc: 1 } })');
+    effects.fields.push('query @redact { cg: contract(id: $vipContract) @check(expr: "response.cGuard == 1", message: "STALE_CONTRACT") { id } }');
+    try {
+      await transact(actor, {
+        variableDefinitions: effects.definitions.join(", "), fields: effects.fields.join("\n"), variables: effects.variables, audit: effects.audits,
+        markers: { STALE_CONTRACT: conflict("stale_contract", "The contract changed at the same time. Try again.") },
+      });
+    } catch (error) {
+      if (attempt < 2 && (isVipNumberTaken(error) || (error instanceof Error && "code" in error && error.code === "stale_contract"))) continue;
+      throw error;
+    }
+    await releaseLateVipCommission(actor, contract.id);
+    return true;
   }
 }
 

@@ -11,17 +11,11 @@ export type ApproveDealOutcome = {
   vipNumberIssued: boolean;
   /** Step 1 of the Non-Standard approval was recorded in this run (doc 05 §10.2). */
   nonStandardApproved: boolean;
-  finalized: boolean;
-  /** Reasons finalization is still held; the VIP Number is issued but the contract stays in review. */
-  finalizeHeld: string[];
 };
 
 /**
- * One Administrator action for a deal whose signed Reservation Agreement is on file
- * (owner decision 2026-11-16). The server performs the combined rate and cancellation
- * check before its first write, then runs the existing steps, each keeping its own
- * status change and audit entry. Every step is skipped when already done, so after a
- * failure partway, running it again resumes where it stopped.
+ * Approves the customer and sale without recording a signature or finalizing the contract.
+ * The server keeps the checks and audit for each existing approval step.
  */
 export async function approveDeal(repositories: DealRepositories, contractId: string, approvalReference?: string): Promise<ApproveDealOutcome> {
   const outcome = await repositories.contracts.approveDeal(contractId, approvalReference);

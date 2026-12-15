@@ -11,6 +11,7 @@ import {
   hasOperationPermission,
   parseCrudGrant,
   SUPER_ADMIN_ONLY_OPERATIONS,
+  VIP_DOCUMENT_PRINT_OPERATION,
   VIEW_ONLY_MODULES,
   type AdminModuleId,
   type AdminOperation,
@@ -59,15 +60,27 @@ export function assertCanManageRoleGrants(actor: Actor, role: { moduleIds: reado
   assertCanDelegateAccess(
     actor,
     role.moduleIds.filter((id) => id.startsWith("crud:") || id.startsWith("op:") || DELEGABLE.has(id as AdminModuleId)),
+    { departmentRole: true },
   );
 }
 
-/** The actor may delegate only delegable modules it holds itself, and only listed operations (never others) it holds itself. */
+function assertCanDesignateVipDocumentPrinting(actor: Actor): void {
+  if (!hasOperationPermission(actor.identity, "organization.roles.manage")) {
+    throw new ApiError(403, "outside_scope", "Print VIP Documents is outside the acting account's authorized scope.");
+  }
+}
+
+/** Department roles can delegate only listed operations and modules within the actor's authority. */
 export function assertCanDelegate(actor: Actor, moduleIds: readonly string[]): void {
   const granted = actorModules(actor);
   for (const moduleId of moduleIds) {
     const operation = DELEGABLE_OPERATIONS.find((entry) => entry.id === moduleId);
     if (operation) {
+      // VIP document printing is designated by the role managers even though they do not print.
+      if (operation.operation === VIP_DOCUMENT_PRINT_OPERATION) {
+        assertCanDesignateVipDocumentPrinting(actor);
+        continue;
+      }
       if (!hasOperationPermission(actor.identity, operation.operation)) {
         throw new ApiError(403, "outside_scope", `"${operation.label}" is outside the acting account's authorized scope.`);
       }
@@ -87,10 +100,15 @@ export function assertCanDelegate(actor: Actor, moduleIds: readonly string[]): v
  * permissions and legacy plain module ids. The locked Super Administrator is the
  * only holder of the Super Administrator-only operations; no one may pass them on.
  */
-export function assertCanDelegateAccess(actor: Actor, grantIds: readonly string[]): void {
+export function assertCanDelegateAccess(actor: Actor, grantIds: readonly string[], scope: { departmentRole?: boolean } = {}): void {
   for (const grantId of grantIds) {
     if (grantId.startsWith("op:")) {
       const operation = grantId.slice(3) as AdminOperation;
+      if (operation === VIP_DOCUMENT_PRINT_OPERATION) {
+        if (!scope.departmentRole) throw new ApiError(422, "invalid_grant", "Print VIP Documents can only be granted through a department role.");
+        assertCanDesignateVipDocumentPrinting(actor);
+        continue;
+      }
       if (!ALL_OPERATIONS.has(operation)) {
         throw new ApiError(422, "invalid_grant", `Operation "${operation}" does not exist.`);
       }

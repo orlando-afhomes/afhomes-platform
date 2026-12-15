@@ -18,26 +18,7 @@ const money = (centavos: number) => new Intl.NumberFormat("en-PH", { style: "cur
 const displayDate = (date: string | null | undefined) => date ? date.replace(/^(\d{4})-(\d\d)-(\d\d)$/, "$2/$3/$1") : "";
 const showDate = (date: string | null | undefined) => displayDate(date) || "—";
 /** `boldFonts` prints the cardholder names on signature lines; without it those names use the regular font. */
-type Sources = { template(key: TemplateKey): Promise<ArrayBuffer>; fonts(): Promise<ArrayBuffer[]>; boldFonts?(): Promise<ArrayBuffer[]> };
-
-async function loadAsset(url: string | URL) {
-  // Fetch by address, not a URL object: some browsers hand back altered bytes for a URL object, which breaks the fonts.
-  const response = await fetch(typeof url === "string" ? url : url.href);
-  if (!response.ok) throw new Error("The print assets are unavailable. Try again.");
-  return response.arrayBuffer();
-}
-
-const browserSources: Sources = {
-  template: (key) => loadAsset(`/print-templates/${key}.pdf`),
-  fonts: () => Promise.all([
-    loadAsset(new URL("../../../../node_modules/@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff", import.meta.url)),
-    loadAsset(new URL("../../../../node_modules/@fontsource/noto-sans/files/noto-sans-latin-ext-400-normal.woff", import.meta.url)),
-  ]),
-  boldFonts: () => Promise.all([
-    loadAsset(new URL("../../../../node_modules/@fontsource/noto-sans/files/noto-sans-latin-700-normal.woff", import.meta.url)),
-    loadAsset(new URL("../../../../node_modules/@fontsource/noto-sans/files/noto-sans-latin-ext-700-normal.woff", import.meta.url)),
-  ]),
-};
+export type PrintSources = { template(key: TemplateKey): Promise<ArrayBuffer>; fonts(): Promise<ArrayBuffer[]>; boldFonts?(): Promise<ArrayBuffer[]> };
 
 function fontRuns(text: string, fonts: { font: PDFFont; characters: Set<number> }[], label: string) {
   const runs: { font: PDFFont; text: string }[] = [];
@@ -434,7 +415,7 @@ function financeSummary(pdf: PDFDocument, writer: Writer, input: Extract<PrintDo
 }
 
 /** Copies the header and footer artwork from the supplied Grant, so the Finance summary matches the AFhomes forms. */
-async function brandArt(pdf: PDFDocument, sources: Sources): Promise<BrandArt> {
+async function brandArt(pdf: PDFDocument, sources: PrintSources): Promise<BrandArt> {
   const grant = await PDFDocument.load(await sources.template("grant-gold"));
   const source = grant.getPages().at(-1)!;
   const { width, height } = source.getSize();
@@ -445,10 +426,10 @@ async function brandArt(pdf: PDFDocument, sources: Sources): Promise<BrandArt> {
   return { header, footer };
 }
 
-export async function renderVipDocument(input: PrintDocumentInput, sources: Sources = browserSources) {
+export async function renderVipDocument(input: PrintDocumentInput, sources: PrintSources) {
   if (input.kind === "application" && !supportedPrintTier(input.tierCode)) throw new Error("The application form has no selection for this card level.");
   const key = input.kind === "application" ? "application" : input.kind === "finance" ? null : templateKeyFor(input.kind, input.contract);
-  if (input.kind === "grant" && !canPrintGrant(input.contract)) throw new Error("A finalized, numbered contract with a matching Grant template is required.");
+  if (input.kind === "grant" && !canPrintGrant(input.contract, input.payments)) throw new Error("A signed, finalized, numbered contract with verified first payment and a matching Grant template is required.");
   if (input.kind !== "finance" && !key) throw new Error("No template matches this contract.");
   const wantsBold = input.kind === "application" && sources.boldFonts;
   const [pdf, fonts, boldFonts] = await Promise.all([
@@ -464,6 +445,12 @@ export async function renderVipDocument(input: PrintDocumentInput, sources: Sour
   else if (input.kind === "reservation") fillReservation(pdf, writer, input);
   else if (input.kind === "grant") fillGrant(writer, pdf.getPages(), input);
   else if (input.kind === "finance") financeSummary(pdf, writer, input, await brandArt(pdf, sources));
+  if (input.kind === "application" && input.vipNumber) {
+    for (const page of pdf.getPages()) writer.put(page, 25, page.getHeight() - 12, 560, `VIP Number: ${input.vipNumber}`, "VIP Number", 9);
+  }
+  if ((input.kind === "application" && !input.vipNumber) || (input.kind === "reservation" && !input.contract.vipNumber)) {
+    for (const page of pdf.getPages()) writer.put(page, 365, 16, 220, "DRAFT - NOT FOR SIGNING", "Draft marker", 11, red, true);
+  }
   pdf.setTitle(`AFHomes ${input.kind}`);
   return { bytes: await pdf.save(), revision: key ? TEMPLATE_REVISIONS[key] : "Finance summary 2", label: key ?? "finance-summary" };
 }

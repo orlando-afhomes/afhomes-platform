@@ -160,6 +160,37 @@ describe("role-aware permissions", () => {
     expect(hasOperationPermission(getDevIdentity("dev-admin"), "finance.verify")).toBe(true);
   });
 
+  it.each(["dev-admin", "dev-super-admin"])("denies built-in VIP document print access to %s", (id) => {
+    const identity = getDevIdentity(id);
+    expect(getGrantedOperations(identity)).not.toContain("vip-documents.print");
+    expect(getGrantedOperations({
+      ...identity,
+      staffId: "staff-1",
+      activeDepartmentRoleCode: "IMS/SMD",
+      roleAccess: { admin: ["op:vip-documents.print"], super_admin: ["op:vip-documents.print"] },
+    })).not.toContain("vip-documents.print");
+  });
+
+  it.each(["dev-clerk", "dev-admin", "dev-super-admin"])("requires both an IMS/SMD staff role and its explicit print grant for %s", (id) => {
+    const identity = {
+      ...getDevIdentity(id),
+      staffId: "staff-1",
+      activeDepartmentRoleCode: "IMS/SMD",
+      departmentRoleModuleIds: ["op:vip-documents.print"],
+    };
+    expect(hasOperationPermission(identity, "vip-documents.print")).toBe(true);
+    expect(getGrantedOperations(identity)).toContain("vip-documents.print");
+    for (const overrides of [
+      { activeDepartmentRoleCode: "SSD" },
+      { activeDepartmentRoleCode: null },
+      { staffId: null },
+      { departmentRoleModuleIds: ["crud:sales:edit"] },
+      { status: "suspended" as const },
+    ]) {
+      expect(hasOperationPermission({ ...identity, ...overrides }, "vip-documents.print")).toBe(false);
+    }
+  });
+
   it("grants super admin protected operations", () => {
     const identity = getDevIdentity("dev-super-admin");
     expect(hasOperationPermission(identity, "admin.protected")).toBe(true);

@@ -22,9 +22,19 @@ describe("printable VIP documents", () => {
   it("selects the tier agreement and requires a finalized, numbered Grant", () => {
     expect(templateKeyFor("reservation", contract)).toBe("reservation-gold");
     expect(templateKeyFor("grant", contract)).toBe("grant-gold");
-    expect(canPrintGrant({ ...contract, vipNumber: undefined })).toBe(false);
-    expect(canPrintGrant({ ...contract, status: "submitted" })).toBe(false);
-    expect(canPrintGrant(contract)).toBe(true);
+    expect(canPrintGrant({ ...contract, vipNumber: undefined }, [])).toBe(false);
+    expect(canPrintGrant({ ...contract, status: "submitted" }, [])).toBe(false);
+  });
+
+  it("withholds the Grant until signing and net verification of reservation plus installment one", () => {
+    const signed = { ...contract, signedAgreementRecordedDate: "2026-11-23", requiredInitialCentavos: 10_500_000 };
+    const reservation = { status: "verified", amountCentavos: 1_000_000, adjustments: [] } as unknown as Payment;
+    const installment = { ...reservation, amountCentavos: 9_500_000 };
+    expect(canPrintGrant(signed, [reservation])).toBe(false);
+    expect(canPrintGrant(contract, [reservation, installment])).toBe(false);
+    expect(canPrintGrant(signed, [reservation, { ...installment, status: "submitted" }])).toBe(false);
+    expect(canPrintGrant(signed, [reservation, installment])).toBe(true);
+    expect(canPrintGrant(signed, [reservation, { ...installment, adjustments: [{ amountCentavos: 100 }] } as Payment])).toBe(false);
   });
 
   it("withholds fixed-price Grants when their schedule does not match the source", () => {

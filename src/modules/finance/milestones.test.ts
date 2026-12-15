@@ -55,6 +55,12 @@ describe("deriveMilestones", () => {
     expect(dateOf(milestones, "paid")).toBeNull();
   });
 
+  it("keeps the date encoded in the VIP Number separate from the later agreement recording date", () => {
+    const milestones = deriveMilestones({ contract, payments: [], saleConfirmedDate: null, activationDate: null, cardId: null, vipNumber: "26110100001B1T04S", signedAgreementRecordedDate: "2026-11-03" });
+    expect(dateOf(milestones, "card")).toBe("2026-11-01");
+    expect(dateOf(milestones, "agreement")).toBe("2026-11-03");
+  });
+
   it("reports activation and Card ID only from the membership", () => {
     const milestones = deriveMilestones({ contract, payments: [payment("a", 3_000_000, "2026-11-02")], saleConfirmedDate: "2026-11-02", activationDate: "2026-11-03", cardId: "26110300001B1T04S" });
     expect(dateOf(milestones, "activated")).toBe("2026-11-03");

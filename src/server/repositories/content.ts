@@ -18,7 +18,7 @@ export type PrintTemplateView = { key: string; name: string; kind: string; revis
 const EXPERIENCE_FIELDS = "key slug title category summary status statusTone image overview highlights standard published createdAt updatedAt";
 const OUTLET_FIELDS = "key name type status sample";
 const REFERENCE_FIELDS = "key list value label status sortOrder";
-const PRINT_TEMPLATE_FIELDS = "key name kind revision assetPath status sortOrder";
+const PRINT_TEMPLATE_FIELDS = "key name kind revision status sortOrder";
 
 export async function loadExperiences(): Promise<Experience[]> {
   const rows = await listAll<ExperienceRow>("experiences", EXPERIENCE_FIELDS);
@@ -53,7 +53,7 @@ export async function loadPrintTemplates(): Promise<PrintTemplateView[]> {
   const rows = await listAll<PrintTemplateView & { sortOrder: number }>("printTemplates", PRINT_TEMPLATE_FIELDS);
   return rows
     .sort((a, b) => a.sortOrder - b.sortOrder || a.key.localeCompare(b.key))
-    .map((row) => ({ key: row.key, name: row.name, kind: row.kind, revision: row.revision, assetPath: row.assetPath, status: row.status }));
+    .map((row) => ({ key: row.key, name: row.name, kind: row.kind, revision: row.revision, assetPath: null, status: row.status }));
 }
 
 export async function loadReferenceEntries(list?: ReferenceListId): Promise<ReferenceEntry[]> {

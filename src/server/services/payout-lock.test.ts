@@ -104,7 +104,6 @@ describe.skipIf(!up)("payout confirmation against month close (emulators)", () =
     const submitted = await contracts.submitContract(clerk, contract.id);
     saleIds.push(submitted.sale!.id);
     await sales.approveSale(admin, submitted.sale!.id);
-    await contracts.recordSignedAgreement(admin, contract.id);
     const loaded = (await records.loadContract(contract.id))!.contract;
     // Reservation first, then one receipt that takes the verified total past both the first scheduled payment and 40%.
     const target = Math.max(loaded.requiredInitialCentavos ?? 0, Math.ceil(Number(loaded.priceCentavos) * 0.4) + 1_000);

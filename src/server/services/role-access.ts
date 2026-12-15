@@ -2,7 +2,7 @@ import "server-only";
 import { ApiError } from "@/server/api/errors";
 import { AUDIT_ACTIONS } from "@/modules/audit/types";
 import {
-  ALL_OPERATIONS,
+  BUILT_IN_OPERATIONS,
   crudGrant,
   DELEGABLE_MODULES,
   getDefaultRoleGrantIds,
@@ -99,7 +99,7 @@ export async function listBuiltInRoleAccess(actor: Actor): Promise<BuiltInRoleAc
       const grants = role === "super_admin"
         ? [
             ...DELEGABLE_MODULES.flatMap((moduleId) => MODULE_ACTIONS.map((action) => crudGrant(moduleId, action))),
-            ...[...ALL_OPERATIONS].map((operation) => `op:${operation}`),
+            ...[...BUILT_IN_OPERATIONS].map((operation) => `op:${operation}`),
           ]
         : normalizeAccessGrants(row ? grantStrings(row.grants) : getDefaultRoleGrantIds(role));
       return {

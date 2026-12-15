@@ -9,7 +9,7 @@ import { renderVipDocument } from "./print-pdf";
 
 const load = async (filename: string) => Uint8Array.from(await readFile(resolve(filename))).buffer;
 const sources = {
-  template: (key: TemplateKey) => load(`public/print-templates/${key}.pdf`),
+  template: (key: TemplateKey) => load(`src/server/print-templates/${key}.pdf`),
   fonts: () => Promise.all(["latin", "latin-ext"].map((subset) => load(`node_modules/@fontsource/noto-sans/files/noto-sans-${subset}-400-normal.woff`))),
   boldFonts: () => Promise.all(["latin", "latin-ext"].map((subset) => load(`node_modules/@fontsource/noto-sans/files/noto-sans-${subset}-700-normal.woff`))),
 };
@@ -52,6 +52,7 @@ function purchase(tier: (typeof tierContracts)[number]): PrintContract {
   return {
     productCode: tier.code, status: "finalized", classification: "S", schemeId: "scheme-installment-4m", schemeLabel: "Four-Month Installment",
     customerAccepted: true, createdAt: date, vipNumber: `26112300001${tier.code}T04S`, priceCentavos: tier.price,
+    signedAgreementRecordedDate: date, requiredInitialCentavos: 1_000_000 + tier.installment,
     schedule: [
       { seq: 1, label: "Reservation fee", amountCentavos: 1_000_000, purpose: "reservation", dueDate: date },
       ...Array.from({ length: 4 }, (_, i) => ({ seq: i + 2, label: `MA${i + 1}`, amountCentavos: tier.installment, purpose: "installment" as const, dueDate: "2026-12-23" })),
@@ -81,6 +82,19 @@ describe("form templates", () => {
 });
 
 describe("fixed-layout VIP print samples", () => {
+  it("prints the VIP Number on the VPCAF and marks unnumbered copies as drafts", async () => {
+    const draw = vi.spyOn(PDFPage.prototype, "drawText");
+    try {
+      const input = { kind: "application" as const, customer, tierCode: "G1", schemeLabel: "Four-Month Installment", priceCentavos: 39_000_000, contacts: {}, date };
+      await renderVipDocument({ ...input, vipNumber: "26112300001G1T04S" }, sources);
+      expect(draw.mock.calls.map(([text]) => text)).toContain("VIP Number: 26112300001G1T04S");
+      draw.mockClear();
+      await renderVipDocument(input, sources);
+      expect(draw.mock.calls.map(([text]) => text)).toContain("DRAFT - NOT FOR SIGNING");
+    } finally {
+      draw.mockRestore();
+    }
+  });
   it("prints the RA number on the Reservation No. line", async () => {
     const draw = vi.spyOn(PDFPage.prototype, "drawText");
     try {
@@ -131,7 +145,7 @@ describe("fixed-layout VIP print samples", () => {
 
   it.each(tierContracts)("produces $code signing and Grant previews at source paper sizes", async (tier) => {
     const contract = purchase(tier);
-    const data = { customer, contacts: { director: "Director Sample", manager: "Manager Sample", referrer: "Referrer Sample" }, payments: [payment], date };
+    const data = { customer, contacts: { director: "Director Sample", manager: "Manager Sample", referrer: "Referrer Sample" }, payments: [payment, { ...payment, id: "installment-one", purpose: "installment" as const, amountCentavos: tier.installment }], date };
     await checkPdf(await renderVipDocument({ ...data, kind: "reservation", contract: { ...contract, vipNumber: undefined } }, sources), 2, 936);
     await checkPdf(await renderVipDocument({ ...data, kind: "grant", contract }, sources), 9, tier.code === "B1" ? 1008 : 936);
   });
@@ -150,7 +164,7 @@ describe("fixed-layout VIP print samples", () => {
   it("reports excess text with the offending field name rather than clipping", async () => {
     const contract = purchase(tierContracts[0]);
     await expect(renderVipDocument({
-      kind: "grant", contract, date, contacts: {}, payments: [], customer: { ...customer, firstName: "Very long given name ".repeat(45) },
+      kind: "grant", contract, date, contacts: {}, payments: [{ ...payment, amountCentavos: 2_550_000 }], customer: { ...customer, firstName: "Very long given name ".repeat(45) },
     }, sources)).rejects.toThrow(/Primary cardholder name is too long/);
   });
 

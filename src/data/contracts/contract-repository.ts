@@ -31,8 +31,6 @@ export type ApproveDealResult = {
   saleApproved: boolean;
   vipNumberIssued: boolean;
   nonStandardApproved: boolean;
-  finalized: boolean;
-  finalizeHeld: string[];
 };
 
 export type PrepareContractInput = {

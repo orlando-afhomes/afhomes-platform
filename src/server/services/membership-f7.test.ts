@@ -131,7 +131,6 @@ describe.skipIf(!up)("membership and Stay Points end to end (emulators)", () => 
     if (submitted.sale) createdSaleIds.push(submitted.sale.id);
     await sales.approveSale(admin, submitted.sale!.id);
     await contracts.finalizeContract(admin, contract.id);
-    await contracts.recordSignedAgreement(admin, contract.id);
     const today = manilaToday();
     const pay = async (purpose: string, amountCentavos: number, tag: string) => {
       const row = await payments.submitPayment(clerk, {
@@ -142,6 +141,7 @@ describe.skipIf(!up)("membership and Stay Points end to end (emulators)", () => 
       return row;
     };
     await pay("reservation", 1_000_000, "res");
+    await contracts.recordSignedAgreement(admin, contract.id);
     // Spot cash settles in full: the balance receipt completes the membership purchase (full settlement).
     const settlement = await pay("full", 9_000_000, "full");
     return { contract: (await records.loadContract(contract.id))!.contract, sale: submitted.sale!, settlement };

@@ -20,7 +20,7 @@ import { formatDate } from "@/shared/lib/format-date";
 import { ApproveLevelChangeDialog, ApproveArrangementDialog, ApproveNonStandardDealDialog, CancelContractDialog, EditContractDialog, ProposeTermsAmendmentDialog, RequestCancellationDialog, ResolvePaymentCodeDialog, ReturnContractDialog, SendBackNonStandardDialog, TierChangeDialog } from "../components/contract-dialogs";
 import { AmendmentCard } from "../components/amendment-card";
 import { ContractDetailTabs, type ContractDetailTab } from "../components/contract-tabs";
-import { approveDealConfirm, approveTierChangeConfirm, buildContractMenuProps, confirmNonStandardConfirm, confirmTierChangeConfirm, contractMenuInputs, distinctActionButtonVariants, needsNonStandardApproval, orderActionItems } from "../actions/sales-contract";
+import { approveDealConfirm, approveTierChangeConfirm, buildContractMenuProps, confirmNonStandardConfirm, confirmTierChangeConfirm, contractMenuInputs, distinctActionButtonVariants, finalizeContractConfirm, needsNonStandardApproval, orderActionItems, recordSignedAgreementConfirm } from "../actions/sales-contract";
 import { ContractStatusCard, ContractSummaryCard } from "../components/contract-cards";
 import { ContractCommissionRateNotice, ContractHistorySection, ContractLedgerSection, ContractMilestonesSection, ContractNonStandardSection, ContractPageFrame, ContractPaymentsSection, ContractScheduleSection, ContractTermsSection, ContractTiles } from "../components/contract-sections";
 import { PaymentSubmitDialog, usePaymentActions, useUnmatchedReceiptActions } from "../components/payment-actions";
@@ -76,6 +76,8 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
           onSubmitPayment: () => setDialogKind("payment"),
           onSubmitContract: () => confirmRun({ title: "Submit This Contract?", description: "It will be sent to Admin review and a Pending sale will be recorded.", confirmText: "Submit This Contract", action: () => action.mutateAsync({ id: contract.id, action: "submit" }), successTitle: "Contract submitted.", errorTitle: "Action failed" }),
           onApproveDeal: () => needsNonStandardApproval(contract) ? setDialogKind("approveNonStandard") : confirmRun(approveDealConfirm(() => approveDeal.mutateAsync({ contractId: contract.id }))),
+          onRecordSignedAgreement: () => confirmRun(recordSignedAgreementConfirm(() => action.mutateAsync({ id: contract.id, action: "recordSignedAgreement" }))),
+          onFinalize: () => confirmRun(finalizeContractConfirm(() => action.mutateAsync({ id: contract.id, action: "finalize" }))),
           onConfirmNonStandard: () => confirmRun(confirmNonStandardConfirm(() => action.mutateAsync({ id: contract.id, action: "confirmNonStandard" }))),
           onSendBackNonStandard: () => setDialogKind("sendBack"),
           onReturn: () => setDialogKind("return"),

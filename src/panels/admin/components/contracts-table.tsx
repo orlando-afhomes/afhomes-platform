@@ -19,7 +19,7 @@ import { Money } from "@/shared/components/modern/money";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { ReasonDialog } from "@/shared/components/modern/form-dialog";
 import { recordLabel } from "@/shared/lib/record-label";
-import { approveDealConfirm, approveTierChangeConfirm, buildContractMenuProps, confirmNonStandardConfirm, confirmTierChangeConfirm, contractMenuInputs, needsNonStandardApproval, orderActionItems } from "../actions/sales-contract";
+import { approveDealConfirm, approveTierChangeConfirm, buildContractMenuProps, confirmNonStandardConfirm, confirmTierChangeConfirm, contractMenuInputs, finalizeContractConfirm, needsNonStandardApproval, orderActionItems, recordSignedAgreementConfirm } from "../actions/sales-contract";
 import { ApproveArrangementDialog, ApproveLevelChangeDialog, ApproveNonStandardDealDialog, CancelContractDialog, EditContractDialog, ProposeTermsAmendmentDialog, RequestCancellationDialog, ResolvePaymentCodeDialog, ReturnContractDialog, SendBackNonStandardDialog, TierChangeDialogForContract } from "./contract-dialogs";
 import { PaymentSubmitDialog } from "./payment-actions";
 import { useContractHref } from "./use-href";
@@ -111,6 +111,8 @@ export function ContractsTable({ initialStatus = "all" }: { initialStatus?: stri
               onSubmitPayment: () => setTarget({ contract: row, kind: "payment" }),
               onSubmitContract: () => confirmRun({ title: "Submit This Contract?", description: "It will be sent to Admin review and a Pending sale will be recorded.", confirmText: "Submit This Contract", action: () => contractsAction.mutateAsync({ id: row.id, action: "submit" }), successTitle: "Contract submitted.", errorTitle: "Action failed" }),
               onApproveDeal: () => needsNonStandardApproval(row) ? setTarget({ contract: row, kind: "approveNonStandard" }) : confirmRun(approveDealConfirm(() => approveDeal.mutateAsync({ contractId: row.id }))),
+              onRecordSignedAgreement: () => confirmRun(recordSignedAgreementConfirm(() => contractsAction.mutateAsync({ id: row.id, action: "recordSignedAgreement" }))),
+              onFinalize: () => confirmRun(finalizeContractConfirm(() => contractsAction.mutateAsync({ id: row.id, action: "finalize" }))),
               onConfirmNonStandard: () => confirmRun(confirmNonStandardConfirm(() => contractsAction.mutateAsync({ id: row.id, action: "confirmNonStandard" }))),
               onSendBackNonStandard: () => setTarget({ contract: row, kind: "sendBack" }),
               onReturn: () => setTarget({ contract: row, kind: "return" }),

@@ -157,10 +157,9 @@ describe.skipIf(!up)("early commission payout (emulators)", () => {
     const { contract, sale } = await openContract(fixtures);
     const [todayYear, todayMonth] = manilaToday().split("-").map(Number);
     const lastMonthKey = new Date(Date.UTC(todayYear, todayMonth - 2, 10)).toISOString().slice(0, 7);
-    await contracts.recordSignedAgreement(admin, contract.id);
     const required = (await records.loadContract(contract.id))!.contract.requiredInitialCentavos ?? 1_000_000;
     await payAndVerify(contract.id, { purpose: "reservation", amountCentavos: 1_000_000, paidDate: `${lastMonthKey}-01`, tag: "res" });
-    if (!(await records.loadContract(contract.id))!.contract.vipNumber && required > 1_000_000) {
+    if (required > 1_000_000) {
       await payAndVerify(contract.id, { purpose: "installment", amountCentavos: required - 1_000_000, paidDate: `${lastMonthKey}-10`, tag: "inst" });
     }
     const released = await records.loadCommissionsOfSale(sale.id);

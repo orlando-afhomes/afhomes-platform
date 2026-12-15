@@ -270,7 +270,7 @@ Draft contracts may be incomplete. Submitted contracts require appropriate infor
 
 ## 13. Sales Confirmation vs Contract Finalization
 
-A Finalized contract does not automatically mean a receipt was approved, the customer fully paid, VIP membership activated, or VIP benefits usable. VIP Number issuance is a separate step. It requires the signed Reservation Agreement on file and approval of the first scheduled payment after the reservation fee (doc 06).
+A Finalized contract does not automatically mean a receipt was approved, the customer fully paid, VIP membership activated, or VIP benefits usable. VIP Number issuance is a separate step. After sale approval, verification of the full reservation fee issues the number; signing is recorded separately (doc 06).
 
 A sale is Confirmed (Closed Deal) when approved receipts reach 25% of the contract price, once an Administrator has approved the sale record (doc 13 §4; workbook OPS §4.2, §4.3). Formal contract finalization is tracked separately and is not required for the count (owner follow-up ruling 3, 2026-11-12). Receipts are approved by Finance, an Administrator or the Super Administrator (doc 07).
 
@@ -293,7 +293,7 @@ Restrictions: do not claim points are guaranteed immediately on activation, are 
 These are distinct business concepts:
 
 - **Customer** — permanent customer identity.
-- **VIP Number** — the single 17-character number of the Reservation Agreement, the Grant and the card, issued after recording the signed Reservation Agreement and approval of the qualifying scheduled payment (doc 06, 2026-11-23 owner ruling). It replaces the former separate RA No. and Card ID.
+- **VIP Number** — the single 17-character number of the Reservation Agreement, the Grant and the card, also printed on the numbered VPCAF; issued after sale approval and verification of the full reservation fee (doc 06, 2026-12-15 owner ruling). It replaces the former separate RA No. and Card ID.
 - **VIP Product** — configurable catalog offering.
 - **VIP Application / Purchase** — customer's intended or actual VIP transaction.
 - **VIP Contract** — finalized legal and commercial terms.
@@ -365,7 +365,7 @@ Given / When / Then for core scenarios (key scenarios; the full list is in the p
 8. Unauthorized users cannot finalize contracts.
 9. Returned contracts can be corrected and resubmitted.
 10. Contract finalization preserves approved commercial terms.
-11. The VIP Number is issued when the signed Reservation Agreement is on file and approved collections meet the first scheduled payment after the reservation fee (doc 06).
+11. The VIP Number is issued after sale approval when net verified collections cover the full reservation fee. Record the signed Reservation Agreement separately (doc 06).
 12. Partial payment does not activate membership.
 13. Full payment without Finance verification does not activate membership.
 14. Finance-verified full settlement satisfies financial activation prerequisite.
@@ -423,7 +423,7 @@ These rulings are authoritative and take precedence over earlier text in this do
     | Move B | S1 | T08 |
     | Move B | G1 | T12 |
 
-    Card issuance only on activation after finalization, full settlement, and Finance verification. (The VIP Number is issued earlier, when the signed Reservation Agreement is recorded: superseded by owner ruling R2, doc 06.) This item supersedes item 7 (Gold hold language for Move B) and item 8 (per-contract written approval); it preserves items 5, 6, 9, 10, 11.
+    Card issuance only on activation after finalization, full settlement, and Finance verification. (The VIP Number is issued earlier, when the full reservation fee is verified after sale approval: owner decision 2026-12-15, doc 06.) This item supersedes item 7 (Gold hold language for Move B) and item 8 (per-contract written approval); it preserves items 5, 6, 9, 10, 11.
 
 ## Owner rulings amendment (2026-11-12)
 
@@ -465,7 +465,7 @@ These rulings refine section 11 and items 9 and 12 and take precedence over earl
 27. **Due dates follow the reservation date** (item 9). Unsigned terms can be corrected while Draft or Returned. Changes after approval use the amendment workflow in §13.
 28. **Customer acceptance is captured once,** in the application Review step or in the Prepare contract dialog. The edit dialog asks for it only while it is still missing.
 29. **Standard is the default.** New applications default to Standard (S). Non-Standard (N) remains selectable and is handled under §10.2.
-30. **Approve deal (§11, §12).** The Administrator's review is one "Approve deal" action. It approves the customer and the sale, records the signed Reservation Agreement and finalizes the contract when no hold remains. The VIP Number is issued when the agreement and qualifying payment requirements in doc 06 are met. Each step is recorded and audited on its own. A held contract keeps any VIP Number already issued and is finalized by running Approve deal again once the hold clears. Approve deal is refused, with nothing changed, while a commission rate is missing or a cancellation is open.
+30. **Approve deal (§11, §12).** The Administrator approves the customer and sale without recording a signature. Approve Deal is refused, with nothing changed, while a commission rate is missing or a cancellation is open. Record the signed Reservation Agreement only when it is actually on file. Finalize only after the signing and finalization checks pass. Keep each event separately audited. Receipt approval issues the VIP Number under doc 06; a held contract keeps its issued number.
 31. **No separate review step.** The "Start review" step is removed. Submitted means waiting for the Administrator. The Under Review status stays readable for older records. Non-Standard (N) contracts stay held at finalization until both §10.2 approvals (Administrator, then Finance) are recorded, as built under item 32.
 
 ## Owner rulings amendment (2026-11-16, Non-Standard approval)

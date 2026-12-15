@@ -150,9 +150,9 @@ describe.skipIf(!up)("card level change (emulators)", () => {
 
   /** Pays the reservation and the first installment, then one more installment, so the number issues and the old commission releases. */
   async function payToRelease(contractId: string, requiredInitialCentavos: number, installmentCentavos: number, month: string) {
-    await contracts.recordSignedAgreement(admin, contractId);
     const reservation = 1_000_000;
     await pay(contractId, "reservation", reservation, `${month}-01`);
+    await contracts.recordSignedAgreement(admin, contractId);
     const rest = Math.max(0, requiredInitialCentavos - reservation);
     if (rest > 0) await pay(contractId, "installment", rest, `${month}-05`);
     await pay(contractId, "installment", installmentCentavos, `${month}-10`);
@@ -203,7 +203,10 @@ describe.skipIf(!up)("card level change (emulators)", () => {
 
   it("leaves pre-issuance excess on the original contract for Finance review", async () => {
     const { contractId, saleId } = await openContract("B1", "scheme-installment-4m", true);
-    const receiptId = await pay(contractId, "installment", 4_000_000, `${pastMonth}-05`);
+    // Older records can have verified collections but no assigned number yet.
+    const receipt = await payments.submitPayment(clerk, { contractId, purpose: "installment", amountCentavos: 4_000_000, method: "Cash", paidDate: `${pastMonth}-05`, referenceNo: `TC-LEGACY-${suffix}` });
+    const receiptId = receipt.id;
+    await db.dbWrite(`mutation($id: UUID!, $d: Date!) { payment_update(id: $id, data: { status: "verified", verifiedDate: $d, countedDate: $d }) }`, { id: receiptId, d: `${pastMonth}-05` });
     expect((await records.loadContract(contractId))!.contract.vipNumber).toBeFalsy();
     await contracts.proposeTermsAmendment(clerk, contractId, {
       productCode: "G1", priceCentavos: 3_000_000, months: 6, schemeId: "scheme-installment-4m",
@@ -351,9 +354,9 @@ describe.skipIf(!up)("card level change (emulators)", () => {
 
   it("carries unused Stay Points to the replacement card and starts a fresh Welcome Gift (fully paid Bronze to Silver)", async () => {
     const { contractId, saleId } = await openContract("B1", "scheme-spot-cash");
-    await contracts.recordSignedAgreement(admin, contractId);
     await contracts.finalizeContract(admin, contractId);
     await pay(contractId, "full", 5_400_000, `${pastMonth}-05`);
+    await contracts.recordSignedAgreement(admin, contractId);
     const oldMembership = await records.loadMembershipForContract(contractId);
     expect(oldMembership).toBeTruthy();
     await memberships.activate(admin, oldMembership!.id);
@@ -396,9 +399,9 @@ describe.skipIf(!up)("card level change (emulators)", () => {
 
   it("downgrades a fully paid Gold card to Silver: excess goes to refund review and the refund is allowed", async () => {
     const { contractId, saleId } = await openContract("G1", "scheme-spot-cash");
-    await contracts.recordSignedAgreement(admin, contractId);
     await contracts.finalizeContract(admin, contractId);
     const goldPaymentId = await pay(contractId, "full", 31_200_000, manilaToday());
+    await contracts.recordSignedAgreement(admin, contractId);
     expect((await records.loadContract(contractId))!.contract.vipNumber).toHaveLength(17);
     const oldMembership = await records.loadMembershipForContract(contractId);
     expect(oldMembership?.status).toBe("pending");

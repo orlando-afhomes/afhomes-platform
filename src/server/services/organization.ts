@@ -454,7 +454,7 @@ export async function createDepartmentRole(actor: Actor, input: { name: string; 
   if (!Array.isArray(input.moduleIds) || !input.moduleIds.some((id) => !id.startsWith("op:"))) throw invalid("At least one authorized module is required.", { moduleIds: "Choose at least one module." });
   const roles = await loadDepartmentRoles();
   if (roles.some((role) => role.departmentId === input.departmentId && role.name.toLowerCase() === name.toLowerCase())) throw conflict("role_exists", "A role with this name already exists in the department.");
-  assertCanDelegateAccess(actor, input.moduleIds);
+  assertCanDelegateAccess(actor, input.moduleIds, { departmentRole: true });
   const moduleIds = normalizeAccessGrants(input.moduleIds);
   const role: DepartmentRole = {
     id: newId(),
@@ -501,7 +501,7 @@ export async function updateDepartmentRole(actor: Actor, id: string, input: { na
   }
   if (input.moduleIds !== undefined) {
     if (!Array.isArray(input.moduleIds) || !input.moduleIds.some((id) => !id.startsWith("op:"))) throw invalid("At least one authorized module is required.");
-    assertCanDelegateAccess(actor, input.moduleIds);
+    assertCanDelegateAccess(actor, input.moduleIds, { departmentRole: true });
     const normalized = normalizeAccessGrants(input.moduleIds);
     next.moduleIds = normalized;
   }
@@ -731,7 +731,7 @@ export async function updateStaff(
     fields: ["staff: staffMember_update(id: $id, data: $staff)", ...(syncAccount ? ["account: userAccount_update(id: $syncId, data: $sync)"] : [])].join("\n"),
     variables: {
       id,
-      staff: { displayName: next.displayName, position: next.position, email: next.email, departmentId: next.departmentId ?? undefined, departmentRoleId: next.departmentRoleId ?? undefined, profile: nextProfile },
+      staff: { displayName: next.displayName, position: next.position, email: next.email, departmentId: next.departmentId, departmentRoleId: next.departmentRoleId, profile: nextProfile },
       ...(syncAccount ? { syncId: linked!.id, sync: { displayName: next.displayName, email: next.email } } : {}),
     },
     audit:

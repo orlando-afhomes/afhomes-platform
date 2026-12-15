@@ -11,7 +11,7 @@ const TIERS = {
 } as const;
 
 export type TemplateKey = "application" | `${"reservation" | "grant"}-${"bronze" | "silver" | "gold"}`;
-export type PrintContract = Pick<Contract, "productCode" | "status" | "classification" | "priceCentavos" | "schemeId" | "schemeLabel" | "schedule" | "vipNumber" | "createdAt" | "customerAccepted">;
+export type PrintContract = Pick<Contract, "productCode" | "status" | "classification" | "priceCentavos" | "schemeId" | "schemeLabel" | "schedule" | "vipNumber" | "createdAt" | "customerAccepted"> & Partial<Pick<Contract, "signedAgreementRecordedDate" | "requiredInitialCentavos" | "replacedByContractId" | "cancellation">>;
 export type SaleContacts = {
   director?: string;
   seniorManager?: string;
@@ -37,8 +37,11 @@ export function templateKeyFor(kind: "reservation" | "grant", contract: PrintCon
   return `${kind}-${tier.slug}`;
 }
 
-export function canPrintGrant(contract: PrintContract): boolean {
-  return contract.status === "finalized" && Boolean(contract.vipNumber) && templateKeyFor("grant", contract) !== null;
+export function canPrintGrant(contract: PrintContract, payments: readonly Payment[]): boolean {
+  return contract.status === "finalized" && Boolean(contract.vipNumber && contract.signedAgreementRecordedDate)
+    && !contract.replacedByContractId && contract.cancellation?.status !== "requested"
+    && templateKeyFor("grant", contract) !== null && contract.requiredInitialCentavos != null
+    && contract.requiredInitialCentavos > 0 && totalVerifiedCentavos(payments) >= contract.requiredInitialCentavos;
 }
 
 export function firstPaymentSummary(contract: PrintContract, payments: readonly Payment[], date: string) {
@@ -108,6 +111,6 @@ export function printHomeAddress(holder: PrintHolder) {
 }
 
 export type PrintDocumentInput =
-  | { kind: "application"; customer: PrintCustomer; tierCode: string; priceCentavos: number; schemeLabel: string; contacts: SaleContacts; date: string }
+  | { kind: "application"; customer: PrintCustomer; tierCode: string; priceCentavos: number; schemeLabel: string; vipNumber?: string | null; contacts: SaleContacts; date: string }
   | { kind: "reservation" | "grant"; contract: PrintContract; customer: PrintCustomer; contacts: SaleContacts; payments: readonly PrintPayment[]; date: string }
   | { kind: "finance"; contract: PrintContract; customerName: string; payments: readonly Payment[]; date: string };

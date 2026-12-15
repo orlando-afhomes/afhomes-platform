@@ -28,7 +28,7 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   outputFileTracingIncludes: {
     "/api/v1/commissions/payroll/export": ["./node_modules/@fontsource/noto-sans/files/noto-sans-latin*-400-normal.woff"],
-    "/api/v1/vip-documents/**/*": ["./src/server/print-templates/*.pdf", "./node_modules/@fontsource/noto-sans/files/noto-sans-latin*-{400,700}-normal.woff"],
+    "/api/v1/vip-documents/**/*": ["./src/server/print-templates/*.{pdf,jpg}", "./node_modules/@fontsource/noto-sans/files/noto-sans-latin*-{400,700}-normal.woff"],
   },
   experimental: {
     // src/proxy.ts runs on /api routes; the default 10 MB proxy body limit would cut off a 10 MB file plus multipart overhead.

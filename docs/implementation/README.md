@@ -13,6 +13,7 @@ Shared record: [`decision-register.md`](decision-register.md), the decision regi
 ## Feature plans
 
 - [AFHomes Help Center](help-center/README.md) — public and Staff Panel ticket submission through Google Forms, with private review for Orlando Dela Cruz. Production operations: [runbook](help-center/runbook.md).
+- [Dynamic VIP Grant](dynamic-grant/README.md) — Phase 1 review and field mapping for one Grant template driven by finalized contract terms.
 
 ## Folder rules
 

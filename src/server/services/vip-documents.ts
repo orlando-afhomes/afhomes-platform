@@ -20,10 +20,13 @@ import type { Contract } from "@/modules/contracts/types";
 import type { CustomerDraftInput } from "@/modules/customers/types";
 import { displayPriceFor } from "@/modules/vip/pricing";
 
-const asset = async (...parts: string[]) => Uint8Array.from(await readFile(join(process.cwd(), ...parts))).buffer;
-const fonts = (weight: 400 | 700) => Promise.all(["latin", "latin-ext"].map((subset) => asset("node_modules", "@fontsource", "noto-sans", "files", `noto-sans-${subset}-${weight}-normal.woff`)));
+const templatesDir = join(process.cwd(), "src", "server", "print-templates");
+const fontsDir = join(process.cwd(), "node_modules", "@fontsource", "noto-sans", "files");
+const read = async (path: string) => Uint8Array.from(await readFile(path)).buffer;
+const fonts = (weight: 400 | 700) => Promise.all(["latin", "latin-ext"].map((subset) => read(join(fontsDir, `noto-sans-${subset}-${weight}-normal.woff`))));
 const sources: PrintSources = {
-  template: (key) => asset("src", "server", "print-templates", `${key}.pdf`),
+  template: (key) => read(join(templatesDir, `${key}.pdf`)),
+  brand: (band) => read(join(templatesDir, `brand-${band}.jpg`)),
   fonts: () => fonts(400),
   boldFonts: () => fonts(700),
 };
@@ -103,7 +106,7 @@ export async function savedVipDocument(actor: Actor, id: string, kind: PrintDocu
     const customer = await loadCustomer(contract.customerId);
     return renderVipDocument({ kind, contract, payments, customerName: customer?.displayName ?? "Unknown customer", date }, sources);
   }
-  if (kind === "grant" && !canPrintGrant(contract, payments)) throw conflict("grant_not_ready", "Grant printing requires a signed, finalized contract, verified first payment, and a matching template.");
+  if (kind === "grant" && !canPrintGrant(contract, payments)) throw conflict("grant_not_ready", "Grant printing requires a signed, finalized contract, an approved payment plan, and verified coverage of the required initial payment.");
   if (kind === "reservation" && (!templateKeyFor(kind, contract) || !contract.schedule.length || contract.priceCentavos <= 0 || contract.status === "cancelled" || contract.replacedByContractId)) {
     throw conflict("print_unavailable", "No Reservation Agreement is available for this contract.");
   }

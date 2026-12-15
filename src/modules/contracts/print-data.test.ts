@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { canPrintGrant, firstPaymentSummary, printCustomerData, raNumberOf, reservationVerifierName, supportedPrintTier, templateKeyFor } from "./print-data";
-import { createSeedStore } from "@/data/seed/store";
-import { displayPriceFor } from "@/modules/vip/pricing";
+import { canPrintGrant, firstPaymentSummary, printCustomerData, raNumberOf, reservationVerifierName, templateKeyFor } from "./print-data";
 import type { Contract } from "./types";
 import type { Payment } from "@/modules/finance/types";
 
 const contract = {
   productCode: "G1",
   schemeId: "scheme-installment-4m",
+  schemeStatus: "configured",
   status: "finalized",
   classification: "S",
   vipNumber: "26112300001G1T04S",
@@ -21,7 +20,6 @@ const contract = {
 describe("printable VIP documents", () => {
   it("selects the tier agreement and requires a finalized, numbered Grant", () => {
     expect(templateKeyFor("reservation", contract)).toBe("reservation-gold");
-    expect(templateKeyFor("grant", contract)).toBe("grant-gold");
     expect(canPrintGrant({ ...contract, vipNumber: undefined }, [])).toBe(false);
     expect(canPrintGrant({ ...contract, status: "submitted" }, [])).toBe(false);
   });
@@ -37,19 +35,32 @@ describe("printable VIP documents", () => {
     expect(canPrintGrant(signed, [reservation, { ...installment, adjustments: [{ amountCentavos: 100 }] } as Payment])).toBe(false);
   });
 
-  it("withholds fixed-price Grants when their schedule does not match the source", () => {
-    expect(templateKeyFor("grant", { ...contract, schemeId: "scheme-move-b" })).toBeNull();
-    expect(templateKeyFor("grant", { ...contract, classification: "N" })).toBeNull();
-    expect(templateKeyFor("grant", { ...contract, priceCentavos: 78_000_000 })).toBeNull();
+  it("allows Spot Cash only once the full saved price has been verified", () => {
+    const spot = { ...contract, schemeId: "scheme-spot-cash", schemeStatus: "configured" as const,
+      priceCentavos: 31_200_000, requiredInitialCentavos: 31_200_000, signedAgreementRecordedDate: "2026-11-23",
+      schedule: [contract.schedule[0], { seq: 2, label: "Balance", purpose: "full" as const, amountCentavos: 30_200_000, dueDate: "2026-11-30" }] };
+    const receipt = { status: "verified", amountCentavos: 31_200_000, adjustments: [] } as unknown as Payment;
+    expect(canPrintGrant(spot, [{ ...receipt, amountCentavos: 1_000_000 }])).toBe(false);
+    expect(canPrintGrant(spot, [receipt])).toBe(true);
+    expect(canPrintGrant({ ...spot, schemeStatus: "pending_owner_decision" }, [receipt])).toBe(false);
+    expect(canPrintGrant({ ...spot, schedule: [spot.schedule[0]] }, [receipt])).toBe(false);
+    expect(canPrintGrant({ ...spot, replacedByContractId: "replacement" }, [receipt])).toBe(false);
+    expect(canPrintGrant({ ...spot, cancellation: { status: "requested" } as Contract["cancellation"] }, [receipt])).toBe(false);
   });
 
-  it("keeps the Grant template prices equal to the configured four-month prices", () => {
-    const store = createSeedStore();
-    const scheme = store.paymentSchemes.find((item) => item.id === "scheme-installment-4m")!;
-    for (const code of ["B1", "S1", "G1"]) {
-      const product = store.products.find((item) => item.code === code)!;
-      expect(displayPriceFor(product, scheme)).toBe(supportedPrintTier(code)!.grantPrice);
-    }
+  it("keeps the existing Grant safeguards for every plan", () => {
+    const signed = { ...contract, signedAgreementRecordedDate: "2026-11-23", requiredInitialCentavos: 10_500_000, schemeStatus: "configured" as const };
+    const verified = [{ status: "verified", amountCentavos: 10_500_000, adjustments: [] } as unknown as Payment];
+    expect(canPrintGrant(signed, verified)).toBe(true);
+    expect(canPrintGrant({ ...signed, status: "submitted" }, verified)).toBe(false);
+    expect(canPrintGrant({ ...signed, vipNumber: undefined }, verified)).toBe(false);
+    expect(canPrintGrant({ ...signed, signedAgreementRecordedDate: undefined }, verified)).toBe(false);
+    expect(canPrintGrant({ ...signed, replacedByContractId: "replacement" }, verified)).toBe(false);
+    expect(canPrintGrant({ ...signed, cancellation: { status: "requested" } as Contract["cancellation"] }, verified)).toBe(false);
+    expect(canPrintGrant({ ...signed, requiredInitialCentavos: null }, verified)).toBe(false);
+    expect(canPrintGrant({ ...signed, schemeStatus: undefined }, verified)).toBe(false);
+    expect(canPrintGrant({ ...signed, schedule: [{ ...signed.schedule[0], amountCentavos: -100 }, { ...signed.schedule[1], amountCentavos: signed.priceCentavos + 100 }] }, verified)).toBe(false);
+    expect(canPrintGrant(signed, [{ ...verified[0], status: "submitted" } as Payment])).toBe(false);
   });
 
   it("prints only approved, net receipts and keeps the remaining schedule separate", () => {

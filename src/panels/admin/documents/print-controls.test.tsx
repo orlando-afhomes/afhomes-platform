@@ -14,7 +14,7 @@ afterEach(() => {
 
 const customer = { id: "cust-1", displayName: "Ana Santos", firstName: "Ana", lastName: "Santos", restricted: false, status: "approved" };
 
-// Only the fields the controls read. A Gold Spot Cash contract has no supplied Grant template.
+// Only the fields the controls read. A completed Gold Spot Cash contract is eligible for the dynamic Grant.
 const spotCash = {
   id: "contract-1",
   customerId: "cust-1",
@@ -22,8 +22,14 @@ const spotCash = {
   status: "finalized",
   classification: "S",
   schemeId: "scheme-spot-cash",
+  schemeStatus: "configured",
   vipNumber: "26120700001G1C01S",
-  schedule: [],
+  signedAgreementRecordedDate: "2026-12-07",
+  requiredInitialCentavos: 31_200_000,
+  schedule: [
+    { seq: 1, purpose: "reservation", amountCentavos: 1_000_000, label: "Reservation", dueDate: "2026-12-07" },
+    { seq: 2, purpose: "full", amountCentavos: 30_200_000, label: "Balance", dueDate: "2026-12-14" },
+  ],
   priceCentavos: 31_200_000,
   genealogy: [],
   sellerMemberId: null,
@@ -83,11 +89,25 @@ describe("ContractPrintControls", () => {
     expect(screen.queryByRole("button", { name: "Print Grant" })).toBeNull();
   });
 
-  it("shows no Print Grant button and no warning box for a plan without a Grant template", async () => {
+  it("shows no Print Grant button and no warning box for an incomplete payment schedule", async () => {
     renderControls({ ...spotCash, schedule: [{ seq: 1, purpose: "reservation", amountCentavos: 1_000_000, label: "Reservation", dueDate: "2026-12-07" }] } as unknown as ContractView);
     expect(await screen.findByRole("button", { name: /Print Agreement/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Print Grant/ })).toBeNull();
     expect(screen.queryByRole("note")).toBeNull();
+  });
+
+  it("offers Print Grant for an approved Spot Cash plan once the full price is verified", async () => {
+    const paid = { status: "verified", amountCentavos: 31_200_000, adjustments: [] } as unknown as PaymentView;
+    renderControls(spotCash, { payments: [paid] });
+    const grant = await screen.findByRole("button", { name: /Print Grant/ });
+    expect((grant as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("hides Print Grant for Spot Cash when only the reservation fee is verified", async () => {
+    const partial = { status: "verified", amountCentavos: 1_000_000, adjustments: [] } as unknown as PaymentView;
+    renderControls(spotCash, { payments: [partial] });
+    expect(await screen.findByRole("button", { name: /Print Agreement/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Print Grant/ })).toBeNull();
   });
 
   it("offers Print Grant when the signed agreement and required initial payment are recorded", async () => {

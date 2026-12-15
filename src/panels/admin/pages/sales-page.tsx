@@ -15,6 +15,7 @@ import { FormDialog, ReasonDialog } from "@/shared/components/modern/form-dialog
 import { approveDealConfirm, buildSalesMenuProps, detailActionsOf } from "../actions/sales-contract";
 import type { SaleView } from "@/data/contracts/sale-repository";
 import type { SalesTotals } from "@/modules/sales/rules";
+import { activeIdentityRoles } from "@/modules/identity/record-scope";
 import { manilaToday } from "@/shared/lib/dates";
 import { DataTable, TABLE_PAGE_SIZE, type ColumnDef } from "@/shared/components/modern/data-table";
 import { RowActionsMenu } from "@/shared/components/modern/row-menu";
@@ -110,7 +111,9 @@ export function SalesTab() {
   const viewTeam = useOperation("sales.viewTeam");
   const contractHref = useContractHref();
   const monthStart = `${manilaToday().slice(0, 7)}-01`;
-  const [scope, setScope] = useState<SalesScope>(identity.memberId ? "mine" : "all");
+  const [selectedScope, setScope] = useState<SalesScope>();
+  const defaultScope = viewTeam && activeIdentityRoles(identity).includes("super_admin") ? "team" : "mine";
+  const scope = identity.memberId ? selectedScope ?? defaultScope : "all";
   const [status, setStatus] = useState("all");
   const [search, setSearch] = useState("");
   const [from, setFrom] = useState(monthStart);

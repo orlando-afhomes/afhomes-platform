@@ -140,33 +140,11 @@ export type Department = {
   status: DepartmentStatus;
 };
 
-export type DepartmentRoleStatus = "active" | "deactivated";
-
-export type DepartmentRole = {
-  id: string;
-  name: string;
-  departmentId: string;
-  moduleIds: string[];
-  status: DepartmentRoleStatus;
-  createdAt: string;
-  /** Protected Super Admin role: only a Super Administrator may assign, modify, (de)activate, or delete it. */
-  isProtected?: boolean;
-};
-
-/** A department role with the acting identity's authority over it. */
-export type DepartmentRoleOption = DepartmentRole & {
-  /** The actor may modify, reactivate, delete, assign, or remove this role. */
-  manageable: boolean;
-  /** Manageable, active, and in an active department: offered for new assignments. */
-  assignable: boolean;
-};
-
-
 /** What the acting identity may do to one staff record. */
 export type StaffActionPolicy = {
   canDelete: boolean;
   deleteRestriction: string | null;
-  /** Why department and role cannot be changed, or null when they can. */
+  /** Why the department cannot be changed, or null when it can. */
   assignmentRestriction: string | null;
   /** Why the staff name and email cannot be changed, or null when they can. */
   identityRestriction: string | null;
@@ -180,8 +158,6 @@ export type StaffMember = {
   displayName: string;
   position: string;
   departmentId: string | null;
-  /** Primary department role under the Department → Roles → Staff model. */
-  departmentRoleId: string | null;
   status: StaffStatus;
   email: string;
   createdAt: string;

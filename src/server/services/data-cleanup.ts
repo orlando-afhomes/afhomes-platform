@@ -9,6 +9,7 @@ import { customerIdentityFileOf, deleteCustomerIdentityFiles, deletePaymentEvide
 import { newId, nowIso, transact } from "@/server/services/common";
 import { adjustPayment } from "@/server/services/payments";
 import { guardedPurge, PURGE_SETTINGS_KEY, purgeDisabled } from "@/server/services/purge-gate";
+import { remainingSuperAdmin, SUPER_ADMIN_MARKERS, superAdminLock } from "@/server/services/role-approval";
 import type { PurgePreview, PurgeRecordView, PurgeSettings, PurgeType } from "@/modules/data-cleanup/types";
 
 const BULK_CAP = 50;
@@ -59,8 +60,12 @@ async function requirePermanentDelete(actor: Actor): Promise<void> {
   if (!(await settingsRow())?.testingMode) throw purgeDisabled();
 }
 
-function transactPurge<T = void>(actor: Actor, input: Parameters<typeof transact>[1]) {
-  return transact<T>(actor, guardedPurge(input));
+function transactPurge<T = void>(actor: Actor, input: Parameters<typeof transact>[1], removesAccounts = false) {
+  return transact<T>(actor, guardedPurge(removesAccounts ? {
+    ...input,
+    fields: `${superAdminLock}\n${input.fields}\nquery @redact { ${remainingSuperAdmin} }`,
+    markers: { ...SUPER_ADMIN_MARKERS, ...input.markers },
+  } : input));
 }
 
 type PurgeJobPayload = {
@@ -119,7 +124,7 @@ async function assertSafeAccountTargets(actor: Actor, accountIds: readonly strin
   if (targets.size === 0) return;
   if (targets.has(actor.userId)) throw new ApiError(409, "self_delete", "You cannot permanently delete your own login.");
   const activeSuperAdmins = (await dbRead<{ roleAssignments: Array<{ user: { id: string } | null }> }>(
-    `query { roleAssignments(where: { role: { eq: "super_admin" }, status: { eq: "active" } }) { user { id } } }`,
+    `query { roleAssignments(where: { role: { eq: "super_admin" }, status: { eq: "active" }, user: { status: { eq: "active" } } }) { user { id } } }`,
   )).roleAssignments;
   const outside = activeSuperAdmins.filter((row) => row.user && !targets.has(row.user.id));
   if (outside.length === 0 && activeSuperAdmins.length > 0) {
@@ -938,7 +943,7 @@ export async function purgeMember(actor: Actor, input: { memberId: string; confi
     audit: [
       ...plan.closedMonths.map((month) => ({ action: "CLOSED_MONTH_CHANGED_AFTER_CLOSE", entityType: "month", entityId: month, details: { module: "finance", reason } })),
     ],
-  });
+  }, plan.accountIds.length > 0);
   return finishOrPending({ noteId, occurredAt, recordType: "member", recordIds: plan.recordIds, reason, rowsRemoved });
 }
 
@@ -1043,7 +1048,7 @@ export async function purgeStaff(actor: Actor, input: { staffId: string; confirm
   deleteStep("auditIds", "auditEvent", plan.tables.auditEvents);
   await transactPurge(actor, {
     variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [],
-  });
+  }, plan.accountIds.length > 0);
   return finishOrPending({ noteId, occurredAt, recordType: "staff", recordIds: plan.recordIds, reason, rowsRemoved });
 }
 
@@ -1463,7 +1468,7 @@ export async function purgeAccount(actor: Actor, input: { accountId: string; con
     fields.push("audits: auditEvent_deleteMany(where: { id: { in: $auditIds } })");
     variables.auditIds = auditIds;
   }
-  await transactPurge(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [] });
+  await transactPurge(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [] }, true);
   return finishOrPending({ noteId, occurredAt, recordType: "account", recordIds: plan.recordIds, reason, rowsRemoved });
 }
 

@@ -112,7 +112,7 @@ describe("AccreditedSellerDialog existing employee", () => {
   it("does not offer a seller who has no staff record", async () => {
     renderWithApi(<AccreditedSellerDialog mode="IST" open onClose={vi.fn()} />, "dev-super-admin", (url) => {
       if (url.pathname === "/api/v1/staff") {
-        return json({ items: [{ id: "staff-1", displayName: "Ana Reyes", position: "Clerk", departmentId: "d", departmentRoleId: "r", status: "active", email: "ana@afhomes.com.ph", createdAt: "2026-01-01", avatarUrl: null, accountId: "acct-1" }] });
+        return json({ items: [{ id: "staff-1", displayName: "Ana Reyes", position: "Clerk", departmentId: "d", status: "active", email: "ana@afhomes.com.ph", createdAt: "2026-01-01", avatarUrl: null, accountId: "acct-1" }] });
       }
       if (url.pathname === "/api/v1/accounts") {
         return json({ items: [{ id: "acct-1", displayName: "Ana Reyes", email: "ana@afhomes.com.ph", roleIds: ["clerk"], status: "active", departmentId: "d", createdAt: "2026-01-01" }] });

@@ -1,4 +1,13 @@
 import { humanize } from "@/shared/lib/humanize";
+import { customRoleIdOf } from "@/modules/identity/permissions";
+
+/** Clean display name for a system role or a custom assignment (`custom:<id>`), never the raw id. */
+export function getRoleLabel(role: string, customRoleNames?: ReadonlyMap<string, string>): string {
+  const customId = customRoleIdOf(role);
+  if (customId) return customRoleNames?.get(customId) ?? "Custom role";
+  return getSystemRoleLabel(role);
+}
+
 /** Clean display name for a single system role id (never the raw id). */
 export function getSystemRoleLabel(role: string): string {
   switch (role) {

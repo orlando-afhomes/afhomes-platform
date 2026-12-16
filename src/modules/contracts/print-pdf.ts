@@ -1,7 +1,7 @@
 import fontkit from "@pdf-lib/fontkit";
 import { LineCapStyle, PDFDocument, rgb, type PDFImage, type PDFFont, type PDFPage } from "pdf-lib";
 import { buildCollectionLedger } from "@/modules/finance/rules";
-import { firstPaymentSummary, raNumberOf, printHolderName, reservationVerifierName, printHomeAddress, supportedPrintTier, templateKeyFor, grantPrintReady, type PrintCustomer, type PrintDocumentInput, type TemplateKey } from "@/modules/contracts/print-data";
+import { firstPaymentSummary, raNumberOf, printHolderName, reservationVerifierName, printHomeAddress, supportedPrintTier, templateKeyFor, grantPrintBlockReason, type PrintCustomer, type PrintDocumentInput, type TemplateKey } from "@/modules/contracts/print-data";
 import { buildGrantTemplate, GRANT_TEMPLATE_REVISION, grantPesoFigure, type GrantSignature } from "@/modules/contracts/grant-template";
 import type { GrantTextStyle } from "@/modules/contracts/grant-wording";
 import { TEMPLATE_REVISIONS } from "@/modules/contracts/print-templates";
@@ -559,7 +559,10 @@ async function brandArt(pdf: PDFDocument, sources: PrintSources): Promise<BrandA
 export async function renderVipDocument(input: PrintDocumentInput, sources: PrintSources) {
   if (input.kind === "application" && !supportedPrintTier(input.tierCode)) throw new Error("The application form has no selection for this card level.");
   const key: TemplateKey | null = input.kind === "application" ? "application" : input.kind === "reservation" ? templateKeyFor("reservation", input.contract) : null;
-  if (input.kind === "grant" && !grantPrintReady(input.contract, input.payments)) throw new Error("A signed, finalized, numbered contract with verified first payment is required.");
+  if (input.kind === "grant") {
+    const reason = grantPrintBlockReason(input.contract, input.payments);
+    if (reason) throw new Error(reason);
+  }
   if (input.kind !== "finance" && input.kind !== "grant" && !key) throw new Error("No template matches this contract.");
   const wantsBold = input.kind === "application" && sources.boldFonts;
   const [pdf, fonts, boldFonts] = await Promise.all([

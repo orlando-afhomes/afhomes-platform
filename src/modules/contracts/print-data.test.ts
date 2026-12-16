@@ -11,6 +11,8 @@ const contract = {
   classification: "S",
   vipNumber: "26112300001G1T04S",
   priceCentavos: 39_000_000,
+  validityYears: 22,
+  benefits: { vipDiscountPercent: 25, earningCycles: 20, lifetimePoints: 500_000, pointsPerCycle: 25_000, weekdayPointsPerCycle: 17_500, weekendPointsPerCycle: 7_500, minSpendPerCycleCentavos: 300_000, supplementaryHolders: 1 },
   schedule: [
     { seq: 1, label: "Reservation fee", amountCentavos: 1_000_000, purpose: "reservation", dueDate: "2026-11-23" },
     ...Array.from({ length: 4 }, (_, i) => ({ seq: i + 2, label: `MA${i + 1}`, amountCentavos: 9_500_000, purpose: "installment" as const, dueDate: "2026-12-23" })),

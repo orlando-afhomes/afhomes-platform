@@ -3,7 +3,7 @@ export type AuditModule =
   | "customers" | "vip-products" | "experiences" | "contracts" | "finance" | "sales" | "commissions" | "membership" | "stay-points";
 
 export type AuditEntityType =
-  | "member" | "accreditation" | "registration" | "account" | "staff" | "department-role" | "department"
+  | "member" | "accreditation" | "registration" | "account" | "staff" | "department-role" | "custom-role" | "system-role" | "department"
   | "customer" | "customer-import" | "customer-export" | "report-export" | "product" | "payment-scheme" | "contract" | "sale" | "payment" | "membership" | "commission" | "commission-position-rate" | "resort-spend" | "reconciliation" | "redemption-booking" | "redemption-config" | "reference-entry" | "tier-level" | "outlet" | "promo" | "igp-project" | "igp-unit" | "experience" | "restaurant-reservation";
 
 /** Minimal append-only mock audit event for Sales Network / Accreditation / Organization actions. */
@@ -38,12 +38,18 @@ export const AUDIT_ACTIONS = {
   ACCOUNT_STATUS_CHANGED: "ACCOUNT_STATUS_CHANGED",
   ACCOUNT_ROLE_ASSIGNED: "ACCOUNT_ROLE_ASSIGNED",
   ACCOUNT_ROLE_REVOKED: "ACCOUNT_ROLE_REVOKED",
+  ACCOUNT_ROLE_CHANGE_REQUESTED: "ACCOUNT_ROLE_CHANGE_REQUESTED",
+  ACCOUNT_ROLE_CHANGE_APPROVED: "ACCOUNT_ROLE_CHANGE_APPROVED",
+  ACCOUNT_ROLE_CHANGE_REJECTED: "ACCOUNT_ROLE_CHANGE_REJECTED",
   STAFF_CREATED: "STAFF_CREATED",
   STAFF_UPDATED: "STAFF_UPDATED",
   STAFF_DELETED: "STAFF_DELETED",
   ROLE_CREATED: "ROLE_CREATED",
   ROLE_UPDATED: "ROLE_UPDATED",
   ROLE_DELETED: "ROLE_DELETED",
+  ROLE_ACCESS_REQUESTED: "ROLE_ACCESS_REQUESTED",
+  ROLE_ACCESS_APPROVED: "ROLE_ACCESS_APPROVED",
+  ROLE_ACCESS_REJECTED: "ROLE_ACCESS_REJECTED",
   DEPARTMENT_CREATED: "DEPARTMENT_CREATED",
   DEPARTMENT_UPDATED: "DEPARTMENT_UPDATED",
   DEPARTMENT_DELETED: "DEPARTMENT_DELETED",
@@ -55,7 +61,7 @@ export const AUDIT_MODULES = [
   "customers", "vip-products", "experiences", "contracts", "finance", "sales", "commissions", "membership", "stay-points",
 ] as const satisfies ReadonlyArray<AuditEvent["module"]>;
 export const AUDIT_ENTITY_TYPES = [
-  "member", "accreditation", "registration", "account", "staff", "department-role", "department",
+  "member", "accreditation", "registration", "account", "staff", "department-role", "custom-role", "system-role", "department",
   "customer", "report-export", "product", "payment-scheme", "contract", "sale", "payment", "membership", "commission", "commission-position-rate", "resort-spend", "reconciliation", "redemption-booking", "redemption-config", "reference-entry", "tier-level", "outlet", "promo", "igp-project", "igp-unit", "experience",
 ] as const satisfies ReadonlyArray<AuditEvent["entityType"]>;
 
@@ -64,6 +70,8 @@ export const AUDIT_ENTITY_LABELS: Partial<Record<AuditEvent["entityType"], strin
   "igp-project": "IGP project",
   "igp-unit": "IGP unit",
   "tier-level": "Tier level",
+  "custom-role": "Custom role",
+  "system-role": "System role",
 };
 
 export const AUDIT_DEFAULT_PAGE_SIZE = 25;
@@ -81,6 +89,8 @@ export const AUDIT_MODULE_BY_ENTITY: Readonly<Record<string, AuditModule>> = {
   account: "organization",
   staff: "organization",
   "department-role": "organization",
+  "custom-role": "organization",
+  "system-role": "organization",
   department: "organization",
   "report-export": "organization",
   customer: "customers",

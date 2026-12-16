@@ -1,6 +1,5 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { activeRoles } from "@/modules/identity/active-roles";
 import { hasOperationPermission } from "@/modules/identity/permissions";
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import { ApiError } from "@/server/api/errors";
@@ -15,9 +14,7 @@ const forbidden = () => new ApiError(403, "forbidden", "You do not have permissi
 
 /** Staff who may see payroll proofs: the same role set that reads leader payroll (Administrator, Super Administrator, Finance). */
 function canReadEvidence(actor: Actor): boolean {
-  const roles = activeRoles(actor.identity);
-  const staffRole = roles.some((role) => role === "admin" || role === "super_admin" || role === "finance");
-  return staffRole && hasOperationPermission(actor.identity, "commission.approve");
+  return hasOperationPermission(actor.identity, "commission.approve");
 }
 
 /** Uploading or replacing a payout proof is a payout action, so it also needs the payout operation. */

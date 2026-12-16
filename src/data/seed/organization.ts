@@ -2,8 +2,7 @@ import type { Account } from "@/modules/accounts/types";
 import type { AccreditationRecord, RegistrationApplicant, RegistrationApplication } from "@/modules/accreditation/types";
 import { calculateRenewedExpiry } from "@/modules/accreditation/dates";
 import { buildAaNumber, toAaYearMonth } from "@/modules/accreditation/issuance";
-import { DELEGABLE_MODULES } from "@/modules/identity/permissions";
-import type { Department, DepartmentRole, Designation, OrgMember, StaffMember } from "@/modules/organization/types";
+import type { Department, Designation, OrgMember, StaffMember } from "@/modules/organization/types";
 import type { SeatVacancy } from "@/modules/sales-network/vacancy";
 import { vacancyStartDate } from "@/modules/sales-network/vacancy";
 import type { VipTierCode } from "@/modules/vip/types";
@@ -302,29 +301,6 @@ export function buildBaselineDepartments(): Department[] {
 }
 
 
-export function buildRoles(): DepartmentRole[] {
-  return [
-    { id: "role-hr-staff", name: "HR Staff", departmentId: "dept-hr", moduleIds: ["dashboard", "departments", "staff"], status: "active", createdAt: "2026-01-01" },
-    { id: "role-fin-staff", name: "Finance Staff", departmentId: "dept-finance", moduleIds: ["dashboard", "finance"], status: "active", createdAt: "2026-01-01" },
-    { id: "role-ops-staff", name: "Operations Staff", departmentId: "dept-ops", moduleIds: ["dashboard"], status: "active", createdAt: "2026-01-01" },
-    // Single Roles concept: one department Role per system account role, each
-    // belonging to exactly one department. Module grants mirror the system
-    // grants intersected with delegable modules; system-only privileges
-    // (finance operations, protected super-admin rights, sales-network scope)
-    // still come from the linked account's system role, never from these grants.
-    // Stored "accounts" grants on these two roles are inert: accounts is not
-    // delegable (S3-01), so effective access ignores it.
-    { id: "role-super-admin", name: "Super Admin", departmentId: "dept-smart-system", moduleIds: [...DELEGABLE_MODULES], status: "active", createdAt: "2026-01-01", isProtected: true },
-    { id: "role-admin", name: "Administrator", departmentId: "dept-admin", moduleIds: ["dashboard", "departments", "roles", "staff", "accounts"], status: "active", createdAt: "2026-01-01" },
-    { id: "role-hr", name: "Human Resources", departmentId: "dept-hr", moduleIds: ["dashboard", "departments", "staff"], status: "active", createdAt: "2026-01-01" },
-    { id: "role-finance", name: "Finance", departmentId: "dept-finance", moduleIds: ["dashboard"], status: "active", createdAt: "2026-01-01" },
-    { id: "role-svd", name: "Sales Vice Director", departmentId: "dept-sales", moduleIds: ["dashboard"], status: "active", createdAt: "2026-01-01" },
-    { id: "role-ssm", name: "Senior Sales Manager", departmentId: "dept-sales", moduleIds: ["dashboard"], status: "active", createdAt: "2026-01-01" },
-    { id: "role-sm", name: "Sales Manager", departmentId: "dept-sales", moduleIds: ["dashboard"], status: "active", createdAt: "2026-01-01" },
-    { id: "role-ost", name: "OST", departmentId: "dept-sales", moduleIds: ["dashboard"], status: "active", createdAt: "2026-01-01" },
-  ];
-}
-
 /** Office staff. Names are invented; emails use the company domain for display only. */
 export const STAFF_PEOPLE = {
   hr: { firstName: "Carmela", lastName: "Rivera" },
@@ -358,14 +334,13 @@ export function buildAccounts(): Account[] {
 export function buildStaff(): StaffMember[] {
   const p = STAFF_PEOPLE;
   return [
-    { id: "staff-1", displayName: fullName(p.hr), position: "HR Specialist", departmentId: "dept-hr", departmentRoleId: "role-hr-staff", status: "active", email: emailOf(p.hr), createdAt: "2026-01-01", avatarUrl: null, accountId: "acct-hr" },
-    { id: "staff-2", displayName: fullName(p.financeAnalyst), position: "Finance Analyst", departmentId: "dept-finance", departmentRoleId: "role-fin-staff", status: "active", email: emailOf(p.financeAnalyst), createdAt: "2026-01-02", avatarUrl: null, accountId: null },
-    { id: "staff-3", displayName: fullName(p.operations), position: "Operations Coordinator", departmentId: "dept-ops", departmentRoleId: "role-ops-staff", status: "active", email: emailOf(p.operations), createdAt: "2026-01-03", avatarUrl: null, accountId: null },
-    // Linked admin profiles for the My Account page. The department Role grants
-    // stay within existing delegable modules; system privileges come from the account role.
-    { id: "staff-admin", displayName: fullName(p.admin), position: "Administrator", departmentId: "dept-hr", departmentRoleId: "role-hr-staff", status: "active", email: emailOf(p.admin), createdAt: "2026-01-04", avatarUrl: null, accountId: "acct-admin" },
-    { id: "staff-super", displayName: fullName(p.superAdmin), position: "Super Administrator", departmentId: "dept-smart-system", departmentRoleId: "role-super-admin", status: "active", email: emailOf(p.superAdmin), createdAt: "2026-01-04", avatarUrl: null, accountId: "acct-super-admin" },
-    { id: "staff-records", displayName: fullName(p.records), position: "Records Clerk", departmentId: "dept-ops", departmentRoleId: "role-ops-staff", status: "active", email: emailOf(p.records), createdAt: "2026-01-06", avatarUrl: null, accountId: "acct-records" },
-    { id: "staff-clerk", displayName: fullName(p.clerk), position: "Office Clerk", departmentId: "dept-ops", departmentRoleId: "role-ops-staff", status: "active", email: emailOf(p.clerk), createdAt: "2026-01-07", avatarUrl: null, accountId: "acct-clerk" },
+    { id: "staff-1", displayName: fullName(p.hr), position: "HR Specialist", departmentId: "dept-hr", status: "active", email: emailOf(p.hr), createdAt: "2026-01-01", avatarUrl: null, accountId: "acct-hr" },
+    { id: "staff-2", displayName: fullName(p.financeAnalyst), position: "Finance Analyst", departmentId: "dept-finance", status: "active", email: emailOf(p.financeAnalyst), createdAt: "2026-01-02", avatarUrl: null, accountId: null },
+    { id: "staff-3", displayName: fullName(p.operations), position: "Operations Coordinator", departmentId: "dept-ops", status: "active", email: emailOf(p.operations), createdAt: "2026-01-03", avatarUrl: null, accountId: null },
+    // Linked admin profiles for the My Account page.
+    { id: "staff-admin", displayName: fullName(p.admin), position: "Administrator", departmentId: "dept-hr", status: "active", email: emailOf(p.admin), createdAt: "2026-01-04", avatarUrl: null, accountId: "acct-admin" },
+    { id: "staff-super", displayName: fullName(p.superAdmin), position: "Super Administrator", departmentId: "dept-smart-system", status: "active", email: emailOf(p.superAdmin), createdAt: "2026-01-04", avatarUrl: null, accountId: "acct-super-admin" },
+    { id: "staff-records", displayName: fullName(p.records), position: "Records Clerk", departmentId: "dept-ops", status: "active", email: emailOf(p.records), createdAt: "2026-01-06", avatarUrl: null, accountId: "acct-records" },
+    { id: "staff-clerk", displayName: fullName(p.clerk), position: "Office Clerk", departmentId: "dept-ops", status: "active", email: emailOf(p.clerk), createdAt: "2026-01-07", avatarUrl: null, accountId: "acct-clerk" },
   ];
 }

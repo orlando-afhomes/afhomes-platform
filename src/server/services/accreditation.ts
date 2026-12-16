@@ -1,6 +1,6 @@
 import "server-only";
 import { ApiError } from "@/server/api/errors";
-import { activeRoles } from "@/modules/identity/active-roles";
+import { hasOperationPermission } from "@/modules/identity/permissions";
 import { getVisibleMemberIds } from "@/modules/identity/record-scope";
 import type { Actor } from "@/server/auth/actor";
 import { requireModuleAction } from "@/server/auth/authorize";
@@ -27,8 +27,8 @@ import { conflict, invalid, newId, notFound, nowIso, transact, type AuditSpec } 
 import { withAaAllocation } from "@/server/services/sales-network";
 
 /** Doc 03 section 9.1: the Administrator (Supervisor) or Super Administrator approves and changes seller accreditation. */
-const canApproveAccreditation = (actor: Actor) => activeRoles(actor.identity).some((role) => role === "admin" || role === "super_admin");
-const isAdmin = (actor: Actor) => activeRoles(actor.identity).some((role) => role === "super_admin" || role === "admin");
+const canApproveAccreditation = (actor: Actor) => hasOperationPermission(actor.identity, "accreditation.approve");
+const isAdmin = (actor: Actor) => canApproveAccreditation(actor);
 
 function visibleMemberIds(actor: Actor, members: MemberRecord[]): Set<string> {
   return isAdmin(actor) ? new Set(members.map((member) => member.id)) : getVisibleMemberIds(actor.identity, { members });
@@ -148,10 +148,12 @@ export async function updateAccreditationStatus(
       changedAt: nowIso(),
     },
   ];
+  const activateLogin = previousStatus === "pending" && nextStatus === "active";
+  const activation = activateLogin ? '\naccount: userAccount_updateMany(where: { memberId: { eq: $seller }, portal: { eq: "sales" }, status: { eq: "pending" }, staffId: { isNull: true } }, data: { status: "active" })' : "";
   await transact(actor, {
-    variableDefinitions: "$id: UUID!, $status: String!, $history: Any!, $previousStatus: String!, $version: Int!",
-    fields: "accreditation: accreditation_updateMany(where: { id: { eq: $id }, adminStatus: { eq: $previousStatus }, rowVersion: { eq: $version } }, data: { adminStatus: $status, history: $history, rowVersion_update: { inc: 1 } }) @check(expr: \"this == 1\", message: \"STALE_ACCREDITATION\")",
-    variables: { id: recordId, status: nextStatus, history, previousStatus, version: record.rowVersion ?? 0 },
+    variableDefinitions: "$id: UUID!, $status: String!, $history: Any!, $previousStatus: String!, $version: Int!" + (activateLogin ? ", $seller: UUID!" : ""),
+    fields: "accreditation: accreditation_updateMany(where: { id: { eq: $id }, adminStatus: { eq: $previousStatus }, rowVersion: { eq: $version } }, data: { adminStatus: $status, history: $history, rowVersion_update: { inc: 1 } }) @check(expr: \"this == 1\", message: \"STALE_ACCREDITATION\")" + activation,
+    variables: { id: recordId, status: nextStatus, history, previousStatus, version: record.rowVersion ?? 0, ...(activateLogin ? { seller: record.memberId } : {}) },
     audit: [audit(nextStatus === "cancelled" ? "ACCREDITATION_CANCELLED" : "ACCREDITATION_STATUS_CHANGED", recordId, { previousValue: previousStatus, newValue: nextStatus, ...(trimmedReason ? { reason: trimmedReason } : {}), ...(record.aaNumber ? { aaNumber: record.aaNumber } : {}) }, [record.memberId])],
     markers: { STALE_ACCREDITATION: conflict("stale_accreditation", "Accreditation changed since this view loaded; refresh and try again.") },
   });

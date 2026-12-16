@@ -118,6 +118,23 @@ describe.skipIf(!up)("customer applications and record access (emulators)", () =
     expect(approved.status).toBe("approved");
   }, 60_000);
 
+  it("uses the same customer scope on list and detail without borrowing sales permissions", async () => {
+    const { getCustomerView } = await import("@/server/services/views");
+    const own = await customers.createCustomerDraft(clerk, draftInput(94, svd.identity.memberId) as never);
+    const downline = await customers.createCustomerDraft(clerk, draftInput(95, ost.identity.memberId) as never);
+    createdCustomerIds.push(own.id, downline.id);
+    const scoped = (grants: string[]) => ({ ...svd, identity: { ...svd.identity, roleAccess: { svd: ["crud:customers:view", ...grants] } } });
+    const ownOnly = scoped(["op:customers.viewOwn", "op:sales.viewTeam"]);
+    expect((await customers.visibleCustomerList(ownOnly))?.map(({ id }) => id)).toContain(own.id);
+    expect(await getCustomerView(ownOnly, own.id)).toMatchObject({ id: own.id });
+    await expect(getCustomerView(ownOnly, downline.id)).rejects.toMatchObject({ status: 404 });
+
+    const downlineOnly = scoped(["op:customers.viewDownline"]);
+    expect((await customers.visibleCustomerList(downlineOnly))?.map(({ id }) => id)).toContain(downline.id);
+    expect(await getCustomerView(downlineOnly, downline.id)).toMatchObject({ id: downline.id, restricted: true });
+    await expect(getCustomerView(downlineOnly, own.id)).rejects.toMatchObject({ status: 404 });
+  });
+
   it("flags self-approval when the approver also submitted the customer", async () => {
     const members = await network.listMembers(admin);
     const seller = members.find((member) => member.designation === "SM")!;
@@ -271,6 +288,14 @@ describe.skipIf(!up)("customer applications and record access (emulators)", () =
     createdCustomerIds.push(...twins);
     createdCustomerIds.push((await createAndSubmit(72)).draft.id);
     expect(await reconcileCustomerListColumns({ apply: false })).toMatchObject({ mismatched: 0 });
+    const [firstTwin, secondTwin] = [...twins].sort();
+    // The timestamp and the missing date both sort under January 1, 1970 in Manila.
+    const setCreatedDate = (id: string, profile: { createdAt?: string }) => db.dbWrite(
+      "mutation($id: UUID!, $profile: Any!) { customer_update(id: $id, data: { profile: $profile, createdOn: \"1970-01-01\" }) }",
+      { id, profile },
+    );
+    await setCreatedDate(firstTwin, { createdAt: "1969-12-31T17:00:00Z" });
+    await setCreatedDate(secondTwin, {});
 
     const run = async (actor: typeof admin, query: Parameters<typeof customers.listCustomers>[1], sql: boolean) => {
       process.env.AFHOMES_CUSTOMERS_SQL_LIST = sql ? "1" : "0";
@@ -280,6 +305,10 @@ describe.skipIf(!up)("customer applications and record access (emulators)", () =
         delete process.env.AFHOMES_CUSTOMERS_SQL_LIST;
       }
     };
+    const draftQuery = { limit: 5000, page: 1, status: "draft" };
+    const listedTwins = async (sql: boolean) => (await run(admin, draftQuery, sql)).items.map((customer) => customer.id).filter((id) => twins.includes(id));
+    expect(await listedTwins(true)).toEqual([firstTwin, secondTwin]);
+    expect(await listedTwins(false)).toEqual([firstTwin, secondTwin]);
     const withMember = { ...admin, identity: { ...admin.identity, memberId: seller.id } } as typeof admin;
     const noMember = { ...admin, identity: { ...admin.identity, memberId: null } } as typeof admin;
     for (const actor of [admin, clerk, superAdmin, withMember]) {
@@ -298,15 +327,13 @@ describe.skipIf(!up)("customer applications and record access (emulators)", () =
     }
     const mine = await run(noMember, { limit: 10, page: 1, owner: "me" }, true);
     expect(mine).toMatchObject({ items: [], total: 0, nextCursor: null, counts: { submitted: 0, draft: 0 } });
-    // Same date, same status: the id decides, ascending, in the SQL list as in the in-memory one.
-    const listed = (await run(admin, { limit: 5000, page: 1, status: "draft" }, true)).items.map((customer) => customer.id).filter((id) => twins.includes(id));
-    expect(listed).toEqual([...twins].sort());
-    // A filled but wrong value is still a mismatch, the SQL list really follows the stored columns, and a repair run puts it right.
-    await db.dbWrite("mutation($id: UUID!) { customer_update(id: $id, data: { createdOn: \"2001-01-01\", listRank: 9 }) }", { id: twins[0] });
+    // Backdating the first twin reverses the pair regardless of unrelated drafts.
+    await db.dbWrite("mutation($id: UUID!) { customer_update(id: $id, data: { createdOn: \"1969-12-31\", listRank: 9 }) }", { id: firstTwin });
     expect(await reconcileCustomerListColumns({ apply: false })).toMatchObject({ wrongDate: 1, wrongRank: 1, mismatched: 1 });
-    expect((await run(admin, { limit: 5000, page: 1, status: "draft" }, true)).items.at(-1)!.id).toBe(twins[0]);
+    expect(await listedTwins(true)).toEqual([secondTwin, firstTwin]);
     expect(await reconcileCustomerListColumns({ apply: true })).toMatchObject({ mismatched: 1, repaired: 1, skipped: 0 });
     expect(await reconcileCustomerListColumns({ apply: false })).toMatchObject({ mismatched: 0 });
+    expect(await listedTwins(true)).toEqual([firstTwin, secondTwin]);
   }, 120_000);
 
   it("accepts a recommender and referrer whose accreditation is current", async () => {

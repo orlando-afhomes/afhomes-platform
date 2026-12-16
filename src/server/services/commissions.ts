@@ -697,7 +697,7 @@ export async function approvePayoutList(actor: Actor, id: string): Promise<Commi
 // ---------------------------------------------------------------- clawbacks
 export async function clawbacks(actor: Actor): Promise<CommissionClawback[]> {
   requireModuleAction(actor, "commissions", "view");
-  if (hasOperationPermission(actor.identity, "commission.approve")) return loadCommissionClawbacks();
+  if (hasOperationPermission(actor.identity, "commission.approve") || hasOperationPermission(actor.identity, "commission.viewAll")) return loadCommissionClawbacks();
   const memberId = actor.identity.memberId;
   if (!memberId || actor.identity.status !== "active") return [];
   const all = await loadCommissionClawbacks();
@@ -901,7 +901,7 @@ export async function list(actor: Actor): Promise<CommissionView[]> {
   requireModule(actor, "commissions");
   const context = await viewContext();
   const all = await loadCommissions();
-  if (hasOperationPermission(actor.identity, "commission.approve")) {
+  if (hasOperationPermission(actor.identity, "commission.approve") || hasOperationPermission(actor.identity, "commission.viewAll")) {
     return all.map((item) => viewOf(item, context));
   }
   const memberId = actor.identity.memberId;

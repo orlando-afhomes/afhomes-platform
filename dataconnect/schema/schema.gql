@@ -80,6 +80,65 @@ type RoleAccessVersion @table {
   updatedAt: Timestamp
 }
 
+# A delegated role-access proposal awaiting a Super Administrator decision.
+# Super Administrator edits are saved directly and never create a row here.
+type RoleAccessRequest @table @index(fields: ["targetType", "targetId", "status"]) {
+  # system (built-in role key) | department (DepartmentRole UUID)
+  targetType: String!
+  targetId: String!
+  # Proposed crud:/op: grants, including record-scope operations.
+  proposedGrants: Any
+  # Snapshot shown beside the proposal and checked for staleness.
+  currentGrants: Any
+  baseVersion: Int! @default(value: 0)
+  # pending | approved | rejected
+  status: String! @default(value: "pending")
+  requestedById: String!
+  requestedAt: Timestamp! @default(expr: "request.time")
+  decidedById: String
+  decidedAt: Timestamp
+}
+
+# User-created direct-access role, assigned by writing `custom:<id>` to RoleAssignment.role.
+type CustomRole @table {
+  name: String! @unique
+  # crud:<module>:view|create|edit|delete and op:<operation> grants, saved whole.
+  grants: Any
+  # active | deactivated
+  status: String! @default(value: "active")
+  version: Int! @default(value: 1)
+  createdById: String
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedById: String
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+# Pending non-Super role assignment/removal request. Applied to RoleAssignment only after Super approval.
+type UserRoleApproval @table @index(fields: ["userId", "status"]) {
+  userId: String!
+  # system role key or custom:<id>
+  role: String!
+  # assign | remove
+  action: String!
+  # pending | approved | rejected
+  status: String! @default(value: "pending")
+  # manual (requires organization.roles.assign.request from the requester) | workflow (automatic from an approved workflow)
+  source: String! @default(value: "manual")
+  # Existing RoleAssignment status before the request, used for stale-request checks.
+  baseStatus: String
+  # 0 means no assignment existed; null means a legacy unsnapshotted request.
+  baseAssignmentVersion: Int
+  # System/Custom role version and grant snapshot when requested.
+  baseRoleVersion: Int
+  baseRoleGrants: Any
+  # Server-written workflow kind and record IDs; absent on manual or legacy requests.
+  workflow: Any
+  requestedById: String!
+  requestedAt: Timestamp! @default(expr: "request.time")
+  decidedById: String
+  decidedAt: Timestamp
+}
+
 type StaffMember @table {
   displayName: String!
   position: String!
@@ -91,6 +150,12 @@ type StaffMember @table {
   createdAt: Timestamp! @default(expr: "request.time")
   # Person-profile fields (prefix, names, contact, address, government ID).
   profile: Any
+}
+
+# Shared write lock for transactions that can reduce the active Super Administrator pool.
+type SuperAdminGuard @table(key: ["key"]) {
+  key: String!
+  touchedAt: Timestamp!
 }
 
 type AccountStatusEvent @table {
@@ -108,6 +173,7 @@ type RoleAssignment @table(key: ["user", "role"]) {
   role: String!
   # active | inactive
   status: String!
+  version: Int! @default(value: 1)
 }
 
 type Member @table @index(fields: ["normalizedEmail"]) {

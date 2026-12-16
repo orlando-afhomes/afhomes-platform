@@ -178,7 +178,7 @@ describe.skipIf(!up)("card level change (emulators)", () => {
     await expect(contracts.confirmTermsAmendment(finance, contractId)).rejects.toMatchObject({ status: 409 });
     await expect(contracts.approveTermsAmendment(superAdmin, contractId, "SIGNED-AMENDMENT")).rejects.toMatchObject({ status: 422 });
     await contracts.approveTermsAmendment(superAdmin, contractId, "FIRST-APPROVAL");
-    await expect(contracts.confirmTermsAmendment(admin, contractId)).rejects.toMatchObject({ status: 403 });
+    await expect(contracts.confirmTermsAmendment(clerk, contractId)).rejects.toMatchObject({ status: 403 });
     const returned = await tierChange.returnNonStandardLevelChange(finance, contractId, "Correct the signed reference.");
     expect(returned.termsAmendment).toMatchObject({ status: "returned", returnReason: "Correct the signed reference." });
     const corrected = await contracts.proposeTermsAmendment(clerk, contractId, {

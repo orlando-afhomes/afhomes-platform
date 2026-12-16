@@ -12,7 +12,7 @@ import {
   useDepartments,
   useRevokeAccountRole,
   useRequestPasswordReset,
-  useRoleOptions,
+  useRoleApprovals,
   useStaff,
   useStaffPolicies,
   useUpdateAccount,
@@ -21,19 +21,19 @@ import {
 } from "@/data/queries";
 import { useAccessSnapshot } from "@/data/access-snapshot";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
-import { RoleBadge } from "@/shared/components/business/role-badge";
 import { DataTable, type ColumnDef, type DataTableColumnMeta } from "@/shared/components/modern/data-table";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
 import { AdminPage } from "@/shared/components/admin";
 import { RowActionsMenu, type RowActionItem } from "@/shared/components/modern/row-menu";
-import { StatusBadge, ToneBadge } from "@/shared/components/modern/status-badge";
+import { StatusBadge } from "@/shared/components/modern/status-badge";
 import { AppAlert } from "@/shared/components/modern/app-alert";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { EMPTY } from "@/shared/lib/empty-value";
 import type { AccountDialogMode } from "./account-dialogs";
+import { RoleApprovalQueue } from "./role-approvals";
 import {
   accessRowAccountStatus,
   buildAccessRows,
@@ -100,8 +100,6 @@ export function StaffPage({
   const canEditAccount = access.can("accounts", "edit");
   const canDeleteAccount = canPurge && access.can("accounts", "delete");
   const departmentsQuery = useDepartments();
-  // Role names for display and filtering; Staff holders see them without Roles management.
-  const rolesQuery = useRoleOptions();
   const staffQuery = useStaff();
   const isRowUnread = useUnreadRows<AccessRow>((row) => row.kind === "employee" ? "staff" : "account");
   const markStaffRead = useMarkRecordRead("staff");
@@ -110,6 +108,7 @@ export function StaffPage({
   const staffPoliciesQuery = useStaffPolicies();
   const accountsQuery = useAccounts();
   const accountPoliciesQuery = useAccountPolicies();
+  const roleApprovalsQuery = useRoleApprovals({ enabled: canManageAccounts });
   const updateLinkedStatus = useUpdateLinkedAccountStatus();
   const updateAccount = useUpdateAccount();
   const assignRole = useAssignAccountRole();
@@ -145,7 +144,6 @@ export function StaffPage({
   };
   const [search, setSearch] = useState("");
   const [deptFilter, setDeptFilter] = useState("all");
-  const [roleFilter, setRoleFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [sort, setSort] = useState<AccessSort>("newest");
   const [editDialog, setEditDialog] = useState(false);
@@ -158,7 +156,6 @@ export function StaffPage({
 
   const staff = useMemo(() => staffQuery.data ?? [], [staffQuery.data]);
   const departments = useMemo(() => departmentsQuery.data ?? [], [departmentsQuery.data]);
-  const roles = useMemo(() => rolesQuery.data ?? [], [rolesQuery.data]);
   const accounts = useMemo(() => (canManageAccounts ? (accountsQuery.data ?? []) : []), [canManageAccounts, accountsQuery.data]);
   const accountPolicies = canManageAccounts ? accountPoliciesQuery.data : undefined;
   const staffPolicies = staffPoliciesQuery.data;
@@ -172,10 +169,6 @@ export function StaffPage({
     () => [{ value: "all", label: "All departments" }, ...departments.map((dept) => ({ value: dept.id, label: dept.name }))],
     [departments],
   );
-  const roleItems = useMemo(() => {
-    const pool = deptFilter === "all" ? roles : roles.filter((role) => role.departmentId === deptFilter);
-    return [{ value: "all", label: "All roles" }, ...pool.map((role) => ({ value: role.id, label: role.name }))];
-  }, [roles, deptFilter]);
 
   const openAccount = useCallback((mode: AccountDialogMode, id: string | null) => {
     setProfileStaffId(null);
@@ -224,7 +217,7 @@ export function StaffPage({
     const items: { activate?: RowActionItem; roles?: RowActionItem; status?: RowActionItem; password?: RowActionItem } = {};
     if (!account || !policy) return items;
     if (canEditAccount && account.status === "pending" && policy.allowedStatuses.includes("active")) items.activate = { key: "activate", label: "Activate", tone: "success", variant: "success", icon: Power, onClick: () => activate(account) };
-    if (canEditAccount && policy.canManageRoles) items.roles = { key: "roles", label: "System Roles", icon: ShieldCheck, variant: "indigo", onClick: () => openAccount("role", account.id) };
+    if (policy.canManageRoles) items.roles = { key: "roles", label: "Role Assignments", icon: ShieldCheck, variant: "indigo", onClick: () => openAccount("role", account.id) };
     if (canEditAccount && policy.allowedStatuses.length > 0) items.status = { key: "status", label: "Change Status", icon: SlidersHorizontal, variant: "warning", onClick: () => openAccount("status", account.id) };
     if (policy.canResetPassword) items.password = { key: "password", label: "Reset Password", icon: KeyRound, onClick: () => resetPassword(account) };
     return items;
@@ -271,7 +264,6 @@ export function StaffPage({
   // Memoized: TanStack renders cell functions as components, so a new columns
   // array on every render would remount every cell (and its open dialogs/menus).
   const columns = useMemo<ColumnDef<AccessRow, unknown>[]>(() => {
-    const roleById = (id: string | null) => (id ? (roles.find((role) => role.id === id) ?? null) : null);
     const departmentName = (id: string | null) => departments.find((dept) => dept.id === id)?.name ?? EMPTY;
 
     const renderActions = (row: AccessRow) => {
@@ -317,21 +309,6 @@ export function StaffPage({
         meta: SHOW_FROM_LG,
         cell: ({ row }) => departmentName(row.original.kind === "employee" ? row.original.staff.departmentId : row.original.account.departmentId),
       },
-      {
-        id: "role",
-        header: "Role",
-        meta: SHOW_FROM_LG,
-        cell: ({ row }) => {
-          const record = row.original;
-          if (record.kind === "account") return EMPTY;
-          const role = roleById(record.staff.departmentRoleId);
-          return role ? (
-            <RoleBadge roleId={role.id} label={role.name} />
-          ) : (
-            <ToneBadge tone="warning">Unassigned</ToneBadge>
-          );
-        },
-      },
     );
     cols.push(
       {
@@ -357,16 +334,16 @@ export function StaffPage({
       },
     );
     return cols;
-  }, [accountPolicyFor, roles, departments, identity.staffId, staffActions, accountActions, markStaffRead, markAccountRead]);
+  }, [accountPolicyFor, departments, identity.staffId, staffActions, accountActions, markStaffRead, markAccountRead]);
 
   const filtered = useMemo(
     () =>
       filterAccessRows(
         rows,
-        { chip: canManageAccounts ? chip : "all", search, departmentId: deptFilter, roleId: roleFilter, status: statusFilter },
+        { chip: canManageAccounts ? chip : "all", search, departmentId: deptFilter, status: statusFilter },
         sort,
       ),
-    [rows, canManageAccounts, chip, search, deptFilter, roleFilter, statusFilter, sort],
+    [rows, canManageAccounts, chip, search, deptFilter, statusFilter, sort],
   );
 
   // Dialogs read current records, so they reflect each successful mutation.
@@ -378,7 +355,6 @@ export function StaffPage({
   const loading =
     staffQuery.isLoading ||
     departmentsQuery.isLoading ||
-    rolesQuery.isLoading ||
     (canManageAccounts && (accountsQuery.isLoading || accountPoliciesQuery.isLoading));
   const chips: Array<{ value: AccessChip; label: string; icon: LucideIcon }> = [
     { value: "all", label: "All", icon: LayoutGrid },
@@ -392,14 +368,12 @@ export function StaffPage({
   const listError =
     staffQuery.error ??
     departmentsQuery.error ??
-    rolesQuery.error ??
     staffPoliciesQuery.error ??
     accountsQuery.error ??
     accountPoliciesQuery.error;
   const retryLists = () => {
     void staffQuery.refetch();
     void departmentsQuery.refetch();
-    void rolesQuery.refetch();
     void staffPoliciesQuery.refetch();
     if (canManageAccounts) {
       void accountsQuery.refetch();
@@ -446,12 +420,10 @@ export function StaffPage({
               value: deptFilter,
               onChange: (next) => {
                 setDeptFilter(next);
-                setRoleFilter("all");
                 setSelected(new Set());
               },
               options: departmentItems,
             },
-            { label: "Staff role filter", value: roleFilter, onChange: (value) => { setRoleFilter(value); setSelected(new Set()); }, options: roleItems },
             { label: "Staff status filter", value: statusFilter, onChange: (value) => { setStatusFilter(value); setSelected(new Set()); }, options: STATUS_FILTER_ITEMS },
           ]}
         >
@@ -460,6 +432,14 @@ export function StaffPage({
             {sortLabel}
           </Button>
         </FilterBar>
+      {canManageAccounts ? (
+        <RoleApprovalQueue
+          approvals={(roleApprovalsQuery.data?.approvals ?? []).filter((approval) => approval.status === "pending")}
+          canDecide={roleApprovalsQuery.data?.isSuperAdmin ?? false}
+          showAccountName
+          heading="Pending account role-change approvals"
+        />
+      ) : null}
       <div className="tw:flex tw:justify-end">
         <PurgeBulkButton type="staff" ids={[...selected]} onDone={() => setSelected(new Set())} />
       </div>

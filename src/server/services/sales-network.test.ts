@@ -35,6 +35,8 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
   const suffix = Date.now();
   const email = `f2-seller-${suffix}@afhomes.local`;
   const roleTestEmail = `f2-role-${suffix}@afhomes.local`;
+  const workflowLinkEmail = `f2-workflow-link-${suffix}@afhomes.local`;
+  const workflowSellerEmail = `f2-workflow-seller-${suffix}@afhomes.local`;
   const leaderTargetEmail = `f2-leader-target-${suffix}@afhomes.local`;
   const applicantEmail = `f2-applicant-${suffix}@example.com`;
   const conversionEmail = `f2-convert-${suffix}@afhomes.local`;
@@ -63,6 +65,7 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
     if (applicationId) await db.dbWrite(`mutation($id: UUID!) { registrationApplication_delete(id: $id) }`, { id: applicationId }).catch(() => undefined);
     for (const accountId of [...createdAccountIds, roleTestAccountId].filter(Boolean)) {
       await db.dbWrite(`mutation($id: UUID!) { roleAssignment_deleteMany(where: { userId: { eq: $id } }) }`, { id: accountId }).catch(() => undefined);
+      await db.dbWrite(`mutation($id: UUID!) { userRoleApproval_deleteMany(where: { userId: { eq: $id } }) }`, { id: accountId }).catch(() => undefined);
       await db.dbWrite(`mutation($id: UUID!) { accountStatusEvent_deleteMany(where: { accountId: { eq: $id } }) }`, { id: accountId }).catch(() => undefined);
       await db.dbWrite(`mutation($id: UUID!) { userAccount_delete(id: $id) }`, { id: accountId }).catch(() => undefined);
     }
@@ -73,7 +76,7 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
     for (const memberId of createdMemberIds) {
       await db.dbWrite(`mutation($id: UUID!) { member_delete(id: $id) }`, { id: memberId }).catch(() => undefined);
     }
-    for (const address of [email, roleTestEmail, leaderTargetEmail, applicantEmail, conversionEmail, istNoStaffEmail, ...concurrentEmails]) {
+    for (const address of [email, roleTestEmail, workflowLinkEmail, workflowSellerEmail, leaderTargetEmail, applicantEmail, conversionEmail, istNoStaffEmail, ...concurrentEmails]) {
       await getAuth(getAdminApp()).getUserByEmail(address).then((user) => getAuth(getAdminApp()).deleteUser(user.uid)).catch(() => undefined);
     }
   });
@@ -118,8 +121,8 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
   });
 
   it("creates a seller with an issued AA number and renews it with a new number", async () => {
-    const members = await network.listMembers(admin);
-    const parent = members.find((member) => member.designation === "SM")!;
+    const parent = (await network.listEligibleParents(admin, "OST"))[0]!;
+    const lockBefore = await guard();
     const seller = await network.commitAccreditedSeller(superAdmin, {
       mode: "OST", sellerIdentity: "new",
       firstName: "Faye", middleName: "", noMiddleName: true, lastName: "Seller", suffix: null,
@@ -140,6 +143,7 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
     const { loadAccount, loadStaffForAccount } = await import("@/server/repositories/organization");
     const account = await loadAccount(seller.accountId);
     expect(account?.roleIds).toContain("ost");
+    expect(await guard()).not.toBe(lockBefore);
     const { getAuth } = await import("firebase-admin/auth");
     const { getAdminApp } = await import("@/server/firebase-admin");
     const firebaseUser = await getAuth(getAdminApp()).getUserByEmail(email);
@@ -246,12 +250,17 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
     await expect(network.updateMember(superAdmin, sellerMemberId, { governmentIdNumber: "AB1234" })).rejects.toMatchObject({ status: 422 });
   });
 
+  const guard = async () => (await db.dbRead<{ superAdminGuard: { touchedAt: string } | null }>(
+    'query { superAdminGuard(key: { key: "active" }) { touchedAt } }',
+  )).superAdminGuard?.touchedAt;
+
   it("assigns the designation role when createMember links an account", async () => {
     const { createAccount } = await import("@/server/services/organization");
     const newAccount = await createAccount(superAdmin, { displayName: "Role Test", email: roleTestEmail, roleIds: ["clerk"] });
     roleTestAccountId = newAccount.id;
     const parent = (await network.listEligibleParents(superAdmin, "SM"))[0]!;
     expect(parent).toBeTruthy();
+    const lockBefore = await guard();
     const member = await network.createMember(superAdmin, {
       displayName: "Role Test Member",
       designation: "SM",
@@ -262,11 +271,72 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
     const { loadAccount } = await import("@/server/repositories/organization");
     const linked = await loadAccount(newAccount.id);
     expect(linked?.roleIds).toContain("sm");
+    expect(await guard()).toBeDefined();
+    expect(await guard()).not.toBe(lockBefore);
     // The account carries the member reference, so the link survives a reload and drives sales scoping.
     const row = await db.dbRead<{ userAccount: { member: { id: string } | null } | null }>("query($id: UUID!) { userAccount(id: $id) { member { id } } }", { id: newAccount.id });
     expect(row.userAccount?.member?.id).toBe(member.id);
     expect((await network.getMember(superAdmin, member.id)).accountId).toBe(newAccount.id);
   });
+
+  it("queues a linked account's designation role for Super Administrator approval when an Administrator creates the member", async () => {
+    const { createAccount, getAccount } = await import("@/server/services/organization");
+    const { decideRoleApproval } = await import("@/server/services/role-approval");
+    const newAccount = await createAccount(superAdmin, { displayName: "Workflow Link", email: workflowLinkEmail, roleIds: ["clerk"] });
+    createdAccountIds.push(newAccount.id);
+    const parent = (await network.listEligibleParents(superAdmin, "SM"))[0]!;
+    const member = await network.createMember(admin, {
+      displayName: "Workflow Link Member",
+      designation: "SM",
+      parentId: parent.id,
+      accountId: newAccount.id,
+    });
+    createdMemberIds.push(member.id);
+    expect((await getAccount(superAdmin, newAccount.id)).roleIds).not.toContain("sm");
+    const rows = await db.dbRead<{ userRoleApprovals: Array<{ id: string; role: string; status: string; source: string; requestedById: string }> }>(
+      `query($id: String!) { userRoleApprovals(where: { userId: { eq: $id } }) { id role status source requestedById } }`,
+      { id: newAccount.id },
+    );
+    expect(rows.userRoleApprovals).toContainEqual(expect.objectContaining({
+      role: "sm", status: "pending", source: "workflow", requestedById: admin.userId,
+    }));
+    const approval = rows.userRoleApprovals.find((row) => row.role === "sm")!;
+    await decideRoleApproval(superAdmin, approval.id, "approve");
+    expect((await getAccount(superAdmin, newAccount.id)).roleIds).toContain("sm");
+  }, 60_000);
+
+  it("queues a new seller's accreditation role for Super Administrator approval when an Administrator enters the seller", async () => {
+    const { getAccount } = await import("@/server/services/organization");
+    const { decideRoleApproval } = await import("@/server/services/role-approval");
+    const parent = (await network.listEligibleParents(admin, "OST"))[0]!;
+    const seller = await network.commitAccreditedSeller(admin, {
+      mode: "OST", sellerIdentity: "new",
+      firstName: "Workflow", middleName: "", noMiddleName: true, lastName: "Seller", suffix: null,
+      mobileNumber: "09170000004", dateOfBirth: "1991-01-01", email: workflowSellerEmail,
+      profilePhotoName: null, street: "1 Test Street", province: "Laguna", city: "Calamba", barangay: "Banlic", postalCode: "4027",
+      designation: "OST", parentId: parent.id,
+      cardApplicationDate: "2025-08-01", programCategory: "vip_privilege_card_holder", vipCardLevel: "B1",
+      gender: "Male", civilStatus: "Single", governmentIdType: "Passport", governmentIdNumber: "P7654321",
+      approvedStart: "2025-09-01", accreditationStatus: "pending", aaMethod: "automatic",
+    });
+    createdMemberIds.push(seller.memberId);
+    createdAccountIds.push(seller.accountId);
+    createdAccreditationIds.push(seller.accreditationId);
+    expect(await getAccount(superAdmin, seller.accountId)).toMatchObject({ status: "pending" });
+    expect((await getAccount(superAdmin, seller.accountId)).roleIds).not.toContain("ost");
+    const rows = await db.dbRead<{ userRoleApprovals: Array<{ id: string; role: string; status: string; source: string }> }>(
+      `query($id: String!) { userRoleApprovals(where: { userId: { eq: $id } }) { id role status source } }`,
+      { id: seller.accountId },
+    );
+    expect(rows.userRoleApprovals).toContainEqual(expect.objectContaining({ role: "ost", status: "pending", source: "workflow" }));
+    const approval = rows.userRoleApprovals.find((row) => row.role === "ost")!;
+    await expect(decideRoleApproval(superAdmin, approval.id, "approve")).rejects.toMatchObject({ status: 409 });
+    const { updateAccreditationStatus } = await import("@/server/services/accreditation");
+    await updateAccreditationStatus(superAdmin, seller.accreditationId, "active", "pending");
+    expect(await getAccount(superAdmin, seller.accountId)).toMatchObject({ status: "active" });
+    await decideRoleApproval(superAdmin, approval.id, "approve");
+    expect((await getAccount(superAdmin, seller.accountId)).roleIds).toContain("ost");
+  }, 60_000);
 
   it("refuses to link an account and grant a sales role without Accounts authority", async () => {
     const { createAccount } = await import("@/server/services/organization");
@@ -284,7 +354,9 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
   it("updates the account role when a member's designation changes", async () => {
     const parent = (await network.listEligibleParents(superAdmin, "SM"))[0]!;
     expect(parent).toBeTruthy();
+    const lockBefore = await guard();
     await network.transferMember(superAdmin, sellerMemberId, parent.id, { designation: "SM", teamName: null });
+    expect(await guard()).not.toBe(lockBefore);
     const { loadAccount } = await import("@/server/repositories/organization");
     const linked = await loadAccount(sellerAccountId);
     expect(linked?.roleIds).toContain("sm");
@@ -293,18 +365,18 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
 
   it("refuses a designation change on a linked account without Accounts authority", async () => {
     const visible = await network.listMembers(svd);
-    const ost = visible.find((member) => member.designation === "OST" && member.accountId);
+    const seller = visible.find((member) => member.id === ost.identity.memberId);
     const sponsor = visible.find((member) => member.designation === "SVD");
-    expect(ost).toBeTruthy();
+    expect(seller).toBeTruthy();
     expect(sponsor).toBeTruthy();
-    await expect(network.transferMember(svd, ost!.id, sponsor!.id, { designation: "SSM" })).rejects.toMatchObject({ status: 403 });
+    await expect(network.transferMember(svd, seller!.id, sponsor!.id, { designation: "SSM" })).rejects.toMatchObject({ status: 403 });
     // The denied request writes nothing: parent, designation and role stay as they were.
-    const after = await network.getMember(svd, ost!.id);
+    const after = await network.getMember(svd, seller!.id);
     expect(after.designation).toBe("OST");
-    expect(after.parentId).toBe(ost!.parentId);
+    expect(after.parentId).toBe(seller!.parentId);
     const { loadAccount } = await import("@/server/repositories/organization");
-    expect((await loadAccount(ost!.accountId!))?.roleIds).toContain("ost");
-    expect((await loadAccount(ost!.accountId!))?.roleIds).not.toContain("ssm");
+    expect((await loadAccount(seller!.accountId!))?.roleIds).toContain("ost");
+    expect((await loadAccount(seller!.accountId!))?.roleIds).not.toContain("ssm");
   });
 
   it("verifies publicly with a restricted projection and no validity date", async () => {
@@ -324,7 +396,9 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
 
   it("runs the public OST application through office review to an approved seller", async () => {
     const members = await network.listMembers(admin);
-    const sponsor = members.find((member) => member.designation === "SM" && member.referralCode);
+    const candidates = members.filter((member) => member.designation === "SM" && member.referralCode);
+    const eligible = await Promise.all(candidates.map((member) => network.resolveReferralSponsor(member.referralCode!)));
+    const sponsor = candidates.find((_, index) => eligible[index].ok);
     expect(sponsor?.referralCode).toBeTruthy();
     const submit = await import("@/app/api/v1/public/registrations/route");
     const submitted = await call(submit.POST, {
@@ -334,12 +408,12 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
         referralCode: sponsor!.referralCode,
         applicant: {
           firstName: "Faye", middleName: "", noMiddleName: true, lastName: "Applicant", suffix: "",
-          mobileNumber: "09170000002", email: applicantEmail, dateOfBirth: "1991-02-02",
+          mobileNumber: `0917${String(suffix).slice(-7)}`, email: applicantEmail, dateOfBirth: "1991-02-02",
           street: "2 Test Street", province: "Laguna", city: "Calamba", barangay: "Banlic", postalCode: "4027",
         },
       },
     });
-    expect(submitted.status).toBe(201);
+    expect(submitted.status, submitted.body?.error?.message).toBe(201);
     expect(submitted.body.reference).toMatch(/^OSTA-\d{8}$/);
     const queue = await registrations.listRegistrations(clerk);
     applicationId = queue.find((item) => item.reference === submitted.body.reference)!.id;
@@ -368,6 +442,10 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
     const again = await registrations.approveRegistration(admin, applicationId!, { approvedStart: "2026-11-25" });
     expect(again.status).toBe("approved");
     expect(again.memberId).toBe(approvedRegistrationMemberId);
+    const { getRoleApprovalBoard, decideRoleApproval } = await import("@/server/services/role-approval");
+    const roleRequest = (await getRoleApprovalBoard(superAdmin)).approvals.find((request) => request.userId === again.accountId && request.role === "ost")!;
+    expect(roleRequest).toMatchObject({ status: "pending", source: "workflow" });
+    await expect(decideRoleApproval(superAdmin, roleRequest.id, "approve")).resolves.toMatchObject({ status: "approved" });
     const sellers = (await network.listMembers(admin)).filter((member) => member.sellerProfile?.email === applicantEmail);
     expect(sellers).toHaveLength(1);
   }, 60_000);

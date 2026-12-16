@@ -4,16 +4,19 @@
 //
 // A staff record counts as one of those only when ALL of these hold: it sits in
 // the Sales department (code SLS), its account is linked to a sales member, and
-// its department role and position are exactly the member's own position
-// (e.g. Senior Sales Manager). A real employee who works in Sales and also
-// sells has a different role, so their record is never touched.
+// its legacy department role and position are exactly the member's own position
+// (e.g. Senior Sales Manager). Department roles are retired and grant no access;
+// the legacy label is inspected only to identify records created by that old plan.
+// A real employee who works in Sales and also sells has a different role, so
+// their record is never touched.
 //
 // Dry run by default: it only lists what it would remove.
 // Run: npm run db:cleanup:sales-staff            (list only)
 //      npm run db:cleanup:sales-staff -- --apply (remove)
 import { AUDIT_ACTIONS } from "@/modules/audit/types";
 import { designationLabel } from "@/modules/sales-network/display";
-import { DELETED_STATUS, deletedEmail, loadDepartmentRoles, loadDepartments, loadStaff } from "@/server/repositories/organization";
+import { dbRead } from "@/server/db";
+import { DELETED_STATUS, deletedEmail, loadDepartments, loadStaff } from "@/server/repositories/organization";
 import { loadMembers } from "@/server/repositories/sales-network";
 import { transact } from "@/server/services/common";
 
@@ -25,9 +28,14 @@ if (!/^(127\.0\.0\.1|localhost|\[::1\]):\d+$/.test(HOST)) throw new Error(`Refus
 const SALES_DEPARTMENT_CODE = "SLS";
 const apply = process.argv.includes("--apply");
 
-const [members, departments, roles, staff] = await Promise.all([loadMembers(), loadDepartments(), loadDepartmentRoles(), loadStaff()]);
+const [members, departments, staff, legacyRoles] = await Promise.all([
+  loadMembers(),
+  loadDepartments(),
+  loadStaff(),
+  dbRead<{ staffMembers: Array<{ id: string; departmentRole: { name: string } | null }> }>("query { staffMembers { id departmentRole { name } } }"),
+]);
 const memberByAccountId = new Map(members.flatMap((member) => (member.accountId ? [[member.accountId, member] as const] : [])));
-const roleById = new Map(roles.map((role) => [role.id, role]));
+const legacyRoleNameByStaffId = new Map(legacyRoles.staffMembers.map((row) => [row.id, row.departmentRole?.name ?? null]));
 const sales = departments.find((department) => department.code.toUpperCase() === SALES_DEPARTMENT_CODE);
 if (!sales) {
   console.log("No Sales department. Nothing to remove.");
@@ -39,8 +47,8 @@ const candidates = staff.filter((member) => {
   const seller = memberByAccountId.get(member.accountId);
   if (!seller) return false;
   const position = designationLabel(seller.designation).toLowerCase();
-  const role = member.departmentRoleId ? roleById.get(member.departmentRoleId) : undefined;
-  return role?.name.toLowerCase() === position && member.position.trim().toLowerCase() === position;
+  const roleName = legacyRoleNameByStaffId.get(member.id);
+  return roleName?.toLowerCase() === position && member.position.trim().toLowerCase() === position;
 });
 
 if (candidates.length === 0) {

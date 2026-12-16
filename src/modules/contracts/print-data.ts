@@ -1,7 +1,7 @@
 import type { Customer, SupplementaryHolder } from "@/modules/customers/types";
 import { buildScheduleState, netVerifiedCentavos, outstandingBalanceCentavos, totalVerifiedCentavos } from "@/modules/finance/rules";
 import type { Payment } from "@/modules/finance/types";
-import type { Contract } from "./types";
+import type { BenefitsSnapshot, Contract } from "./types";
 
 const TIERS = {
   B1: { name: "Bronze", slug: "bronze" },
@@ -29,22 +29,63 @@ export function templateKeyFor(kind: "reservation", contract: PrintContract): `r
   return tier ? `${kind}-${tier.slug}` : null;
 }
 
-/** Contract and payment readiness shared by the Grant renderer and the print gate. */
-export function grantPrintReady(contract: PrintContract, payments: readonly Payment[]): boolean {
-  if (!supportedPrintTier(contract.productCode) || contract.schemeStatus !== "configured") return false;
+/** Validate the saved terms that the Grant template can express. */
+export function grantSnapshotBlockReason(contract: Pick<Contract, "validityYears" | "benefits">, tierName: string): string | null {
+  if (!Number.isInteger(contract.validityYears) || contract.validityYears < 3) {
+    return "The Grant validity snapshot is missing or cannot be expressed (need at least three years).";
+  }
+  const { benefits } = contract;
+  if (!benefits) return "The finalized contract has no benefits snapshot for the Grant.";
+  const fields: Array<keyof BenefitsSnapshot> = [
+    "vipDiscountPercent", "earningCycles", "lifetimePoints", "pointsPerCycle",
+    "weekdayPointsPerCycle", "weekendPointsPerCycle", "minSpendPerCycleCentavos", "supplementaryHolders",
+  ];
+  if (fields.some((key) => !Number.isSafeInteger(benefits[key]) || benefits[key] < 0)) {
+    return `The ${tierName} Grant benefits snapshot is incomplete.`;
+  }
+  if (benefits.earningCycles < 1) return "The Grant benefits snapshot needs at least one annual gift cycle.";
+  if (benefits.lifetimePoints !== benefits.earningCycles * benefits.pointsPerCycle) {
+    return "The Grant benefits snapshot does not match its annual Welcome Gift tranches.";
+  }
+  if (benefits.pointsPerCycle !== benefits.weekdayPointsPerCycle + benefits.weekendPointsPerCycle) {
+    return "The Grant benefits snapshot weekday and weekend points do not add up to one annual tranche.";
+  }
+  if (benefits.supplementaryHolders > 1) return "Grant wording supports at most one supplementary cardholder.";
+  if (benefits.vipDiscountPercent > 100) return "The Grant discount snapshot is above one hundred percent.";
+  return null;
+}
+
+/** The first reason a Grant cannot print, or null when it is ready. */
+export function grantPrintBlockReason(contract: PrintContract, payments: readonly Payment[]): string | null {
+  if (contract.replacedByContractId) return "This contract has been replaced.";
+  if (contract.status === "cancelled") return "This contract has been cancelled.";
+  if (contract.cancellation?.status === "requested") return "A cancellation request is awaiting a decision.";
+  const tier = supportedPrintTier(contract.productCode);
+  if (!tier) return "There is no Grant for this card level.";
+  if (contract.schemeStatus !== "configured") return "The payment plan is not approved and set up for printing.";
+  if (!contract.vipNumber) return "The VIP Number has not been issued yet.";
+  if (!contract.signedAgreementRecordedDate) return "Record the signed Reservation Agreement first.";
+  if (contract.status !== "finalized") return "The contract has not been finalized yet.";
+
   const { schedule, priceCentavos, requiredInitialCentavos: required } = contract;
-  if (!schedule.length || !Number.isSafeInteger(priceCentavos) || priceCentavos <= 0) return false;
-  if (schedule.some((line) => !Number.isSafeInteger(line.amountCentavos) || line.amountCentavos < 0)) return false;
-  if (schedule.reduce((sum, line) => sum + line.amountCentavos, 0) !== priceCentavos) return false;
-  if (required == null || !Number.isSafeInteger(required) || required <= 0 || required > priceCentavos) return false;
-  if (schedule.some((line) => line.purpose === "full") && required !== priceCentavos) return false;
-  return contract.status === "finalized" && Boolean(contract.vipNumber && contract.signedAgreementRecordedDate)
-    && !contract.replacedByContractId && contract.cancellation?.status !== "requested"
-    && totalVerifiedCentavos(payments) >= required;
+  if (!Number.isSafeInteger(priceCentavos) || priceCentavos <= 0) return "The contract price is missing or invalid.";
+  if (!schedule.length) return "The payment schedule is missing.";
+  if (schedule.some((line) => !Number.isSafeInteger(line.amountCentavos) || line.amountCentavos < 0)) return "The payment schedule contains an invalid amount.";
+  if (schedule.reduce((sum, line) => sum + line.amountCentavos, 0) !== priceCentavos) return "The payment schedule does not match the contract price.";
+  const fullPayment = schedule.some((line) => line.purpose === "full");
+  if (required == null || !Number.isSafeInteger(required) || required <= 0 || required > priceCentavos || (fullPayment && required !== priceCentavos)) {
+    return "The required initial payment is missing or invalid.";
+  }
+  if (!(totalVerifiedCentavos(payments) >= required)) {
+    return fullPayment
+      ? "The full contract price has not been verified after any refunds or reversals."
+      : "Verified payments do not cover the required initial payment after any refunds or reversals.";
+  }
+  return grantSnapshotBlockReason(contract, tier.name);
 }
 
 export function canPrintGrant(contract: PrintContract, payments: readonly Payment[]): boolean {
-  return grantPrintReady(contract, payments);
+  return grantPrintBlockReason(contract, payments) === null;
 }
 
 export function firstPaymentSummary(contract: PrintContract, payments: readonly Payment[], date: string) {

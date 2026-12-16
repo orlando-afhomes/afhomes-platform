@@ -204,6 +204,25 @@ extend type Query {
     first: Contract_FirstRow
   ): Contract @fdc_generated(from: "Contract", purpose: QUERY_SINGLE)
   """
+  ✨ Look up a single `CustomRole` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  customRole(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: CustomRole_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: CustomRole_FirstRow
+  ): CustomRole @fdc_generated(from: "CustomRole", purpose: QUERY_SINGLE)
+  """
   ✨ Look up a single `Customer` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
   """
   customer(
@@ -844,6 +863,25 @@ extend type Query {
     first: ResortSpend_FirstRow
   ): ResortSpend @fdc_generated(from: "ResortSpend", purpose: QUERY_SINGLE)
   """
+  ✨ Look up a single `RoleAccessRequest` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  roleAccessRequest(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: RoleAccessRequest_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: RoleAccessRequest_FirstRow
+  ): RoleAccessRequest @fdc_generated(from: "RoleAccessRequest", purpose: QUERY_SINGLE)
+  """
   ✨ Look up a single `RoleAccessVersion` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
   """
   roleAccessVersion(
@@ -986,6 +1024,20 @@ extend type Query {
     first: StayPointsWaiver_FirstRow
   ): StayPointsWaiver @fdc_generated(from: "StayPointsWaiver", purpose: QUERY_SINGLE)
   """
+  ✨ Look up a single `SuperAdminGuard` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  superAdminGuard(
+    """
+    The key used to identify the object.
+    """
+    key: SuperAdminGuard_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: SuperAdminGuard_FirstRow
+  ): SuperAdminGuard @fdc_generated(from: "SuperAdminGuard", purpose: QUERY_SINGLE)
+  """
   ✨ Look up a single `SystemRoleAccess` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
   """
   systemRoleAccess(
@@ -1061,6 +1113,25 @@ extend type Query {
     """
     first: UserAccount_FirstRow
   ): UserAccount @fdc_generated(from: "UserAccount", purpose: QUERY_SINGLE)
+  """
+  ✨ Look up a single `UserRoleApproval` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  userRoleApproval(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: UserRoleApproval_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: UserRoleApproval_FirstRow
+  ): UserRoleApproval @fdc_generated(from: "UserRoleApproval", purpose: QUERY_SINGLE)
   """
   ✨ Look up a single `VerifySearchQuota` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
   """
@@ -1468,6 +1539,40 @@ extend type Query {
     """
     having: Contract_Having
   ): [Contract!]! @fdc_generated(from: "Contract", purpose: QUERY_MULTIPLE)
+  """
+  ✨ List `CustomRole` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  customRoles(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: CustomRole_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [CustomRole_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: CustomRole_Having
+  ): [CustomRole!]! @fdc_generated(from: "CustomRole", purpose: QUERY_MULTIPLE)
   """
   ✨ List `Customer` objects in the table and return selected fields, optionally filtered by `where` conditions
   """
@@ -2659,6 +2764,40 @@ extend type Query {
     having: ResortSpend_Having
   ): [ResortSpend!]! @fdc_generated(from: "ResortSpend", purpose: QUERY_MULTIPLE)
   """
+  ✨ List `RoleAccessRequest` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  roleAccessRequests(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: RoleAccessRequest_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [RoleAccessRequest_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: RoleAccessRequest_Having
+  ): [RoleAccessRequest!]! @fdc_generated(from: "RoleAccessRequest", purpose: QUERY_MULTIPLE)
+  """
   ✨ List `RoleAccessVersion` objects in the table and return selected fields, optionally filtered by `where` conditions
   """
   roleAccessVersions(
@@ -2931,6 +3070,40 @@ extend type Query {
     having: StayPointsWaiver_Having
   ): [StayPointsWaiver!]! @fdc_generated(from: "StayPointsWaiver", purpose: QUERY_MULTIPLE)
   """
+  ✨ List `SuperAdminGuard` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  superAdminGuards(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: SuperAdminGuard_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [SuperAdminGuard_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: SuperAdminGuard_Having
+  ): [SuperAdminGuard!]! @fdc_generated(from: "SuperAdminGuard", purpose: QUERY_MULTIPLE)
+  """
   ✨ List `SystemRoleAccess` objects in the table and return selected fields, optionally filtered by `where` conditions
   """
   systemRoleAccesses(
@@ -3066,6 +3239,40 @@ extend type Query {
     """
     having: UserAccount_Having
   ): [UserAccount!]! @fdc_generated(from: "UserAccount", purpose: QUERY_MULTIPLE)
+  """
+  ✨ List `UserRoleApproval` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  userRoleApprovals(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: UserRoleApproval_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [UserRoleApproval_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: UserRoleApproval_Having
+  ): [UserRoleApproval!]! @fdc_generated(from: "UserRoleApproval", purpose: QUERY_MULTIPLE)
   """
   ✨ List `VerifySearchQuota` objects in the table and return selected fields, optionally filtered by `where` conditions
   """

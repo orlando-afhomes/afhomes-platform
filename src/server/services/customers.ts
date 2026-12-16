@@ -8,12 +8,12 @@ import { currentManilaYear, nextCustomerId } from "@/modules/customers/customer-
 import { MAX_EXPORT_ROWS } from "@/modules/customers/export";
 import { approvalErrors, canReviewRegistration, isEditableRegistration } from "@/modules/customers/review";
 import { sellerIsReferrer } from "@/modules/customers/referral-number";
-import { composeCustomerName, customerRecordName, restrictCustomer, validateCustomerForSubmit } from "@/modules/customers/rules";
+import { composeCustomerName, customerCreatedOn, customerListRank, customerRecordName, restrictCustomer, validateCustomerForSubmit } from "@/modules/customers/rules";
 import { isEditableContractStatus, preferOpenContract } from "@/modules/contracts/rules";
 import type { Contract } from "@/modules/contracts/types";
 import type { Customer, CustomerDraftInput } from "@/modules/customers/types";
 import { hasOperationPermission } from "@/modules/identity/permissions";
-import { BROAD_ROLES, activeIdentityRoles, canSeeContractRecord, getVisibleCustomerIds, getVisibleMemberIds } from "@/modules/identity/record-scope";
+import { canSeeContractRecord, getCustomerScopeOwners, getVisibleCustomerIds, getVisibleMemberIds } from "@/modules/identity/record-scope";
 import { isSellableProduct } from "@/modules/vip/tier-options";
 import type { Actor } from "@/server/auth/actor";
 import { loadScopeMembers, loadScopeMembersByIds, requireModule, requireModuleAction, requireOperation } from "@/server/auth/authorize";
@@ -38,7 +38,7 @@ import { listPage, type ListConfig, type ListQuery } from "@/server/services/lis
 import { REFERRAL_CLAIM, referralConflict, settleReferralReference, type ReferralIssue } from "@/server/services/referral-numbers";
 import type { OrgMember } from "@/modules/organization/types";
 
-const isBroad = (actor: Actor) => activeIdentityRoles(actor.identity).some((role) => BROAD_ROLES.has(role));
+const isBroad = (actor: Actor) => hasOperationPermission(actor.identity, "customers.viewAll");
 const canManage = (actor: Actor) => hasOperationPermission(actor.identity, "customers.manage");
 
 function failValidation(errors: Record<string, string | undefined>): never {
@@ -62,7 +62,7 @@ export function clientCustomer(customer: Customer): Customer {
 
 /** Full record for the owner and office roles, a restricted projection for downline views (doc 04 section 11). */
 function visibleTo(actor: Actor, customers: Customer[], members: OrgMember[]): Customer[] {
-  const memberIds = getVisibleMemberIds(actor.identity, { members });
+  const memberIds = getCustomerScopeOwners(actor.identity, { members });
   const ids = getVisibleCustomerIds(actor.identity, { customers }, memberIds);
   const broad = isBroad(actor);
   return customers.filter((customer) => ids.has(customer.id)).map((customer) => (broad || customer.ownerMemberId === actor.identity.memberId ? customer : restrictCustomer(customer)));
@@ -78,7 +78,7 @@ const CUSTOMER_LIST: ListConfig<Customer> = {
     // Customer Growth rows: created in the period (Asia/Manila date).
     (!query.from || !query.to || (Boolean(customer.createdAt) && manilaDateOf(customer.createdAt!) >= query.from && manilaDateOf(customer.createdAt!) <= query.to)),
   sorts: {
-    recent: (customer) => (Date.parse(customer.createdAt ?? "") || 0) * 10 + (customer.status === "sent_back" ? 3 : customer.status === "submitted" ? 2 : customer.status === "draft" ? 1 : 0),
+    recent: (customer) => Date.parse(customerCreatedOn(customer.createdAt)) * 10 + customerListRank(customer.status),
     name: (customer) => customerRecordName(customer).toLowerCase(),
     status: (customer) => customer.status,
   },
@@ -142,7 +142,7 @@ export async function listCustomers(actor: Actor, query: ListQuery) {
   const sql = sqlListEligible(actor, query) ? await sqlCustomerPage(actor, query as ListQuery & { page: number }) : null;
   const members = sql ? [] : await loadScopeMembers();
   // Narrow in SQL what the person may see and the status asked for; search, date, sort and counts stay in listPage so the result is unchanged.
-  const ownerIds = isBroad(actor) ? (query.owner === "me" ? (actor.identity.memberId ? [actor.identity.memberId] : []) : undefined) : [...getVisibleMemberIds(actor.identity, { members })];
+  const ownerIds = isBroad(actor) ? (query.owner === "me" ? (actor.identity.memberId ? [actor.identity.memberId] : []) : undefined) : [...getCustomerScopeOwners(actor.identity, { members })];
   const visible = sql ? [] : visibleTo(actor, await loadCustomersWhere({ ownerIds, statuses: storedStatuses(query.status) }), members);
   const result = sql ?? listPage(visible, { ...query, memberId: actor.identity.memberId, userId: actor.userId }, CUSTOMER_LIST);
   const items = result.items.map(clientCustomer);
@@ -160,7 +160,8 @@ export async function listCustomers(actor: Actor, query: ListQuery) {
 /** The owner or an office role; anything else is reported as not found so a record's existence is not leaked. */
 async function ownRecord(actor: Actor, id: string): Promise<Customer> {
   const customer = await loadCustomer(id);
-  if (!customer || (!isBroad(actor) && customer.ownerMemberId !== actor.identity.memberId)) throw notFound("Customer");
+  if (!customer || (!isBroad(actor) && !(customer.ownerMemberId && customer.ownerMemberId === actor.identity.memberId &&
+    hasOperationPermission(actor.identity, "customers.viewOwn")))) throw notFound("Customer");
   return customer;
 }
 

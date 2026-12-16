@@ -17,7 +17,6 @@ const staff: StaffMember = {
   displayName: "Ana Santos Reyes",
   position: "Clerk",
   departmentId: "dept-1",
-  departmentRoleId: "role-1",
   status: "active",
   email: "ana@afhomes.com.ph",
   createdAt: "2026-01-01",
@@ -87,6 +86,14 @@ function renderForm({
 }
 
 describe("StaffForm steps", () => {
+  it("edits an employment position without choosing a department role", async () => {
+    renderForm({ editStaff: staff });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Next" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByRole("textbox", { name: "Position" })).toHaveValue(staff.position);
+    expect(screen.queryByRole("combobox", { name: "Role" })).toBeNull();
+  });
   it("blocks Next on Personal until its errors are fixed", async () => {
     renderForm();
     const user = userEvent.setup();

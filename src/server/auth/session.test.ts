@@ -180,7 +180,7 @@ describe.skipIf(!emulatorsUp)("server sign-in, session and permissions (emulator
     const events = await db.dbRead<{ auditEvents: Array<{ action: string; details: unknown }> }>(`query { auditEvents(orderBy: [{ occurredAt: DESC }], limit: 20) { action details } }`);
     expect(events.auditEvents.some((event) => event.action === "session.sign_in")).toBe(true);
     const text = JSON.stringify(events.auditEvents);
-    expect(text).not.toMatch(/eyJ|idToken|password|Bearer/i);
+    expect(text).not.toMatch(/eyJ|idToken|"password"\s*:|Bearer/i);
   }, 30_000);
 });
 

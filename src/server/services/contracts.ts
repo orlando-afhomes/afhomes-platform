@@ -9,7 +9,7 @@ import { activeRoles } from "@/modules/identity/active-roles";
 import { hasOperationPermission } from "@/modules/identity/permissions";
 import { evaluateSaleParties, salePartyBlockMessage } from "@/modules/sales/accreditation-standing";
 import type { AccreditationRecord } from "@/modules/accreditation/types";
-import { BROAD_ROLES, activeIdentityRoles, canConfirmNonStandardLevelChange, canRequestNonStandardLevelChange, canSeeContractRecord } from "@/modules/identity/record-scope";
+import { canConfirmNonStandardLevelChange, canRequestNonStandardLevelChange, canSeeContractRecord } from "@/modules/identity/record-scope";
 import type { OrgMember } from "@/modules/organization/types";
 import type { Sale } from "@/modules/sales/types";
 import { parseManilaDateOnly } from "@/shared/lib/dates";
@@ -29,7 +29,7 @@ import { ensureMembershipFx } from "@/server/services/membership";
 import { SIGNED_REFERENCE_CLAIM, issueSignedReference, signedReferenceConflict } from "@/server/services/signed-references";
 import { isFullySettled } from "@/modules/finance/rules";
 
-const isBroad = (actor: Actor) => activeIdentityRoles(actor.identity).some((role) => BROAD_ROLES.has(role));
+const isBroad = (actor: Actor) => hasOperationPermission(actor.identity, "sales.viewAll");
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** The seller and their upline at recording time (doc 02, 13 section 4.3); later transfers never change it. */

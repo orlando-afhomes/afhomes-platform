@@ -1,5 +1,5 @@
 import type { AccountStatus } from "@/modules/accounts/types";
-import type { DevIdentity, DevRole } from "@/modules/identity/types";
+import type { CustomRoleAccess, DevIdentity, DevRole } from "@/modules/identity/types";
 import { activeRoles } from "@/modules/identity/active-roles";
 
 export type AdminModuleId =
@@ -41,6 +41,12 @@ export type AdminOperation =
   | "organization.departments.manage"
   | "organization.staff.manage"
   | "organization.roles.manage"
+  /** Propose or apply module, action and special-permission changes to other roles. */
+  | "organization.roles.access.manage"
+  /** Propose or apply Own/Team/All and downline record-scope changes to other roles. */
+  | "organization.roles.scope.manage"
+  /** Request account role assignments or removals; a Super Administrator approves non-Super requests. */
+  | "organization.roles.assign.request"
   /** Maintain the admin-managed lists: program categories, government ID types, banks and outlets (Administrator, Super Administrator). */
   | "settings.lists.manage"
   /** Change the public /verify search limit: tries per device and reset time (Super Administrator only; owner decision 2026-12-02). */
@@ -105,12 +111,19 @@ export type AdminOperation =
   | "data.purge"
   | "sales.viewOwn"
   | "sales.viewTeam"
+  | "sales.viewAll"
   | "customers.viewOwn"
   | "customers.viewDownline"
+  | "customers.viewAll"
+  | "commission.viewAll"
   | "sales-network.create"
   | "sales-network.manage"
   | "sales-network.transfer"
-  | "sales-network.status";
+  | "sales-network.status"
+  /** See all members and perform top-level seller removal, vacant-seat and activation actions. */
+  | "sales-network.oversight"
+  /** Approve, correct and renew seller accreditation records. */
+  | "accreditation.approve";
 
 /** The four boxes of the approved role access model (owner decision, 2026-12-09). */
 export type ModuleAction = "view" | "create" | "edit" | "delete";
@@ -146,15 +159,53 @@ export const READ_ONLY_MODULES: ReadonlySet<AdminModuleId> = new Set(["audit-log
  */
 export const VIEW_ONLY_MODULES: ReadonlySet<AdminModuleId> = new Set([...READ_ONLY_MODULES, "dashboard", "reports"]);
 
-/** Record-scope flags stay as they are; they are not grid boxes (Phase 4 "Kept as they are"). */
+/** Editable record-scope flags; they sit outside the CRUD grid. */
 export const RECORD_SCOPE_OPERATIONS: ReadonlySet<AdminOperation> = new Set([
   "sales.viewOwn",
   "sales.viewTeam",
+  "sales.viewAll",
   "commission.viewOwn",
   "commission.viewTeam",
+  "commission.viewAll",
   "customers.viewOwn",
   "customers.viewDownline",
+  "customers.viewAll",
 ]);
+
+/** Special permissions only a Super Administrator may assign or remove. */
+export const ACCESS_MANAGEMENT_OPERATIONS: ReadonlySet<AdminOperation> = new Set([
+  "organization.roles.access.manage",
+  "organization.roles.scope.manage",
+  "organization.roles.assign.request",
+]);
+
+/** The record-scope choices offered to role editors. */
+export const RECORD_SCOPE_GROUPS: ReadonlyArray<{ label: string; operations: ReadonlyArray<SpecialPermissionEntry> }> = [
+  {
+    label: "Sales and contracts",
+    operations: [
+      { operation: "sales.viewOwn", label: "Own sales", description: "See sales and contracts linked to the person's own seller account." },
+      { operation: "sales.viewTeam", label: "Team sales", description: "See sales, contracts and downline within the person's recorded sales team." },
+      { operation: "sales.viewAll", label: "All sales", description: "See every sale, contract and payment." },
+    ],
+  },
+  {
+    label: "Customers",
+    operations: [
+      { operation: "customers.viewOwn", label: "Own customers", description: "See customers owned by the person's own seller account." },
+      { operation: "customers.viewDownline", label: "Downline customers", description: "See customers owned by the person's downline." },
+      { operation: "customers.viewAll", label: "All customers", description: "See every customer." },
+    ],
+  },
+  {
+    label: "Commissions",
+    operations: [
+      { operation: "commission.viewOwn", label: "Own commissions", description: "See commissions payable to the person's own seller account." },
+      { operation: "commission.viewTeam", label: "Team commissions", description: "See commissions for the person's downline without payout evidence." },
+      { operation: "commission.viewAll", label: "All commissions", description: "See every commission record." },
+    ],
+  },
+];
 
 /**
  * The Create, Edit and Delete boxes each operation implies on day one. View is added
@@ -249,7 +300,13 @@ export const SPECIAL_PERMISSION_GROUPS: ReadonlyArray<SpecialPermissionGroup> = 
   {
     label: "Contracts and sales",
     operations: [
+      { operation: "organization.roles.access.manage", label: "Manage role access", description: "Propose changes to other roles' modules, actions and special permissions. A Super Administrator applies them immediately or approves a proposal." },
+      { operation: "organization.roles.scope.manage", label: "Manage role record scope", description: "Propose Own, Team, All and downline record-scope changes to other roles. A Super Administrator approves proposals." },
+      { operation: "organization.roles.assign.request", label: "Request role assignments", description: "Request assigning or removing System and Custom roles on accounts. Super Administrator changes apply immediately; other requests wait for approval." },
+      { operation: "sales-network.oversight", label: "Sales Network oversight", description: "See all network members and use top-level seller removal, vacant-seat and activation actions." },
+      { operation: "accreditation.approve", label: "Accreditation approval", description: "Approve seller applications and correct or renew accreditation records." },
       { operation: "contracts.approve", label: "Contract approvals", description: "Finalize contracts, approve sales, Non-Standard terms, corrections and month close." },
+      { operation: "vip-documents.print", label: "Print VIP Documents", description: "Preview, print and download VIP documents when the contract also meets the signing and verified-payment rules." },
       { operation: "finance.verify", label: "Verify receipts", description: "Verify, reject or return receipts and resolve unmatched receipts." },
       { operation: "finance.refund", label: "Refunds and reversals", description: "Reverse or refund verified money and decide contract cancellations." },
       { operation: "customers.approve", label: "Customer approvals", description: "Approve, send back, reject or correct customer registrations." },
@@ -307,8 +364,7 @@ const OST_BUSINESS_MODULES: readonly AdminModuleId[] = ["customers", "sales", "c
 
 // Approved scoped module baseline. Organization management is split into
 // Departments, Roles, and Staff submodules. Unresolved modules remain denied.
-// HR manages departments and staff but does not delegate module grants (no
-// "roles"), so department-role privilege assignment stays protected.
+// Departments organize staff only; access comes from System and Custom roles.
 const ROLE_MODULE_GRANTS: Record<DevRole, readonly AdminModuleId[]> = {
   super_admin: [...BASE_MODULES, "departments", "roles", "staff", "accounts", "vip-products", "experiences", "sales-network", "sales-network-members", "sales-network-genealogy", "accreditation-registrations", "accreditation-records", "accreditation-renewals", ...BUSINESS_ADMIN_MODULES],
   admin: [...BASE_MODULES, "departments", "roles", "staff", "accounts", "vip-products", "experiences", "sales-network", "sales-network-members", "sales-network-genealogy", "accreditation-registrations", "accreditation-records", "accreditation-renewals", ...BUSINESS_ADMIN_MODULES],
@@ -333,11 +389,10 @@ export function getRoleModuleGrants(role: DevRole): readonly AdminModuleId[] {
   return ROLE_MODULE_GRANTS[role] ?? [];
 }
 
-// Modules a department role may grant: every real module (owner decision 2026-11-24,
-// replacing the earlier four-module limit and S3-01). Parent navigation scopes and the
-// legacy "accreditation" id are never granted. A module only opens its page; sensitive
-// actions still need their operation permission from a system role, and protected
-// Super Administrator equivalence does not exist here.
+// Modules a Custom role may grant: every real module. Parent navigation scopes and
+// the legacy "accreditation" id are never granted. A module only opens its page;
+// sensitive actions still need their operation permission, and protected Super
+// Administrator equivalence does not exist here.
 export const DELEGABLE_MODULES: readonly AdminModuleId[] = [
   "dashboard",
   "departments",
@@ -363,20 +418,10 @@ export const DELEGABLE_MODULES: readonly AdminModuleId[] = [
   "audit-logs",
 ] as const;
 
-/**
- * Grants a department role can actually confer: delegable modules only,
- * deduplicated. Non-delegable ids stored on a role (legacy "accounts",
- * "finance", unknown ids) are inert and never become effective access.
- */
-export function getDelegableGrants(moduleIds: readonly string[]): AdminModuleId[] {
-  const delegable: readonly string[] = DELEGABLE_MODULES;
-  return [...new Set(moduleIds.filter((moduleId) => delegable.includes(moduleId)))] as AdminModuleId[];
-}
-
 export const VIP_DOCUMENT_PRINT_OPERATION = "vip-documents.print";
 const VIP_DOCUMENT_PRINT_GRANT = `op:${VIP_DOCUMENT_PRINT_OPERATION}`;
 
-/** Operations explicitly offered on department roles, stored with the prefix `op:`. */
+/** Operations that may be included in role access grids, stored with the prefix `op:`. */
 export const DELEGABLE_OPERATIONS = [
   {
     id: "op:commission.payout.early",
@@ -388,49 +433,12 @@ export const DELEGABLE_OPERATIONS = [
     id: VIP_DOCUMENT_PRINT_GRANT,
     operation: VIP_DOCUMENT_PRINT_OPERATION,
     label: "Print VIP Documents",
-    description: "Print VIP documents. This permission only works for active staff assigned to an active IMS/SMD role.",
+    description: "Print VIP documents. Super Administrators already have access. For other users, this permission works only for active IMS/SMD staff.",
   },
 ] as const satisfies ReadonlyArray<{ id: string; operation: AdminOperation; label: string; description: string }>;
 
 export function getDelegableOperations(grantIds: readonly string[]): AdminOperation[] {
   return DELEGABLE_OPERATIONS.filter((entry) => grantIds.includes(entry.id)).map((entry) => entry.operation);
-}
-
-/**
- * Normalized department-role grants: a plain delegable module id means its View box,
- * `crud:<module>:<action>` needs a delegable module, and `op:` entries pass through
- * the same operation list the role-edit guard checks.
- */
-export function getDelegableAccessGrants(grantIds: readonly string[]): string[] {
-  const grants = new Set<string>();
-  for (const grantId of grantIds) {
-    if (grantId.startsWith("op:")) {
-      const operation = grantId.slice(3) as AdminOperation;
-      if (DELEGABLE_OPERATIONS.some((entry) => entry.operation === operation)) grants.add(grantId);
-      continue;
-    }
-    const crud = parseCrudGrant(grantId);
-    if (crud) {
-      if (!DELEGABLE_MODULES.includes(crud.moduleId)) continue;
-      if (VIEW_ONLY_MODULES.has(crud.moduleId) && crud.action !== "view") continue;
-      grants.add(grantId);
-      continue;
-    }
-    if (DELEGABLE_MODULES.includes(grantId as AdminModuleId)) grants.add(crudGrant(grantId as AdminModuleId, "view"));
-  }
-  return [...grants];
-}
-
-/**
- * A department role confers access only while the employee, the role, and the
- * role's department are all present and active.
- */
-export function departmentRoleConfersAccess(chain: {
-  staffStatus: string | null | undefined;
-  roleStatus: string | null | undefined;
-  departmentStatus: string | null | undefined;
-}): boolean {
-  return chain.staffStatus === "active" && chain.roleStatus === "active" && chain.departmentStatus === "active";
 }
 
 /** Display groups for the module checklist, in order. */
@@ -498,6 +506,18 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
     "organization.departments.manage",
     "organization.staff.manage",
     "organization.roles.manage",
+    "organization.roles.access.manage",
+    "organization.roles.scope.manage",
+    "organization.roles.assign.request",
+    "sales.viewOwn",
+    "sales.viewTeam",
+    "sales.viewAll",
+    "customers.viewOwn",
+    "customers.viewDownline",
+    "customers.viewAll",
+    "commission.viewOwn",
+    "commission.viewTeam",
+    "commission.viewAll",
     "settings.lists.manage",
     "settings.security.manage",
     "promos.manage",
@@ -524,6 +544,8 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
     "sales-network.manage",
     "sales-network.transfer",
     "sales-network.status",
+    "sales-network.oversight",
+    "accreditation.approve",
     "customers.manage",
     "customers.draft",
     "customers.approve",
@@ -548,6 +570,10 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
     "organization.departments.manage",
     "organization.staff.manage",
     "organization.roles.manage",
+    "organization.roles.assign.request",
+    "sales.viewAll",
+    "customers.viewAll",
+    "commission.viewAll",
     "settings.lists.manage",
     "promos.manage",
     "promo-points.use",
@@ -574,6 +600,8 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
     "sales-network.manage",
     "sales-network.transfer",
     "sales-network.status",
+    "sales-network.oversight",
+    "accreditation.approve",
     "customers.manage",
     "customers.draft",
     "customers.approve",
@@ -596,8 +624,10 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
   // Prototype counter actions are scoped to a scanned cardholder in the repositories.
   gsd: ["customers.lookup", "stay-points.enter", "promo-points.use", "redemption.book"],
   // Doc 01 §3.7/§3.8: the Clerk enters and completes; never approves (no finance.verify, contracts.approve, membership.activate).
-  clerk: ["customers.manage", "customers.draft", "customers.lookup", "contracts.prepare", "payments.submit", "stay-points.enter", "commission.payout.prepare", "igp.enter", "promo-points.use", "sales-network.create"],
+  clerk: ["customers.manage", "customers.draft", "customers.lookup", "sales.viewAll", "customers.viewAll", "contracts.prepare", "payments.submit", "stay-points.enter", "commission.payout.prepare", "igp.enter", "promo-points.use", "sales-network.create"],
   finance: [
+    "sales.viewAll",
+    "commission.viewAll",
     "customers.lookup",
     "finance.verify",
     "finance.refund",
@@ -615,9 +645,9 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
     "stay-points.approve",
     "stay-points.refund",
   ],
-  svd: ["sales.viewTeam", "customers.viewDownline", "commission.viewOwn", "commission.viewTeam", "customers.draft", "sales-network.manage", "sales-network.transfer", "sales-network.status"],
-  ssm: ["sales.viewTeam", "customers.viewDownline", "commission.viewOwn", "commission.viewTeam", "customers.draft", "sales-network.manage", "sales-network.transfer", "sales-network.status"],
-  sm: ["sales.viewTeam", "customers.viewDownline", "commission.viewOwn", "commission.viewTeam", "customers.draft", "sales-network.manage", "sales-network.transfer", "sales-network.status"],
+  svd: ["sales.viewTeam", "customers.viewOwn", "customers.viewDownline", "commission.viewOwn", "commission.viewTeam", "customers.draft", "sales-network.manage", "sales-network.transfer", "sales-network.status"],
+  ssm: ["sales.viewTeam", "customers.viewOwn", "customers.viewDownline", "commission.viewOwn", "commission.viewTeam", "customers.draft", "sales-network.manage", "sales-network.transfer", "sales-network.status"],
+  sm: ["sales.viewTeam", "customers.viewOwn", "customers.viewDownline", "commission.viewOwn", "commission.viewTeam", "customers.draft", "sales-network.manage", "sales-network.transfer", "sales-network.status"],
   ost: ["sales.viewOwn", "customers.viewOwn", "customers.draft", "commission.viewOwn"],
 };
 
@@ -676,13 +706,6 @@ export function getDefaultRoleGrantIds(role: DevRole): readonly string[] {
   return [...grants];
 }
 
-/** Record-scope operations always come from code; editing a role never drops them. */
-function addRecordScopeGrants(role: DevRole, grants: Set<string>): void {
-  for (const operation of ROLE_OPERATION_GRANTS[role] ?? []) {
-    if (RECORD_SCOPE_OPERATIONS.has(operation)) grants.add(`op:${operation}`);
-  }
-}
-
 /** Reads only valid stored grants; an old plain module id is read as its View box. */
 export function normalizeAccessGrants(grantIds: readonly string[]): string[] {
   const grants = new Set<string>();
@@ -707,8 +730,6 @@ export function normalizeAccessGrants(grantIds: readonly string[]): string[] {
 export function getRoleGrantIds(identity: DevIdentity, role: DevRole): readonly string[] {
   const saved = identity.roleAccess?.[role];
   const grants = new Set<string>(normalizeAccessGrants(saved ?? getDefaultRoleGrantIds(role)));
-  grants.delete(VIP_DOCUMENT_PRINT_GRANT);
-  addRecordScopeGrants(role, grants);
   // The locked Super Administrator permissions are never conferred by another role,
   // even if a stored row were edited outside the app.
   if (role !== "super_admin") {
@@ -727,27 +748,45 @@ export function getGrantedGrantIds(identity: DevIdentity): Set<string> {
     for (const moduleId of DELEGABLE_MODULES) {
       for (const action of MODULE_ACTIONS) grants.add(crudGrant(moduleId, action));
     }
-    for (const operation of BUILT_IN_OPERATIONS) grants.add(`op:${operation}`);
+    for (const operation of ALL_OPERATIONS) grants.add(`op:${operation}`);
   } else {
+    if (identity.roleAccessUnavailable) return grants;
     for (const role of sourceRoles(identity)) {
       for (const grantId of getRoleGrantIds(identity, role)) grants.add(grantId);
     }
   }
-  // Department roles carry the same crud: and op: grants, while staff, role and department are active.
-  for (const grantId of getDelegableAccessGrants(identity.departmentRoleModuleIds ?? [])) {
-    if (grantId === VIP_DOCUMENT_PRINT_GRANT && !(identity.staffId && identity.activeDepartmentRoleCode === "IMS/SMD")) continue;
-    grants.add(grantId);
+  // Departments organize staff only; access comes from System and directly assigned Custom roles.
+  for (const custom of (identity.customRoles ?? []).filter((role) => role.status === "active")) {
+    for (const grantId of normalizeAccessGrants(custom.grants)) {
+      if (grantId.startsWith("op:") && SUPER_ADMIN_ONLY_OPERATIONS.has(grantId.slice(3) as AdminOperation)) continue;
+      grants.add(grantId);
+    }
   }
   return grants;
+}
+
+/** Reads the id from a `custom:<32hex>` RoleAssignment value, or null for a built-in role key. */
+export function customRoleIdOf(role: string): string | null {
+  const match = /^custom:([0-9a-f]{32})$/i.exec(role);
+  return match ? match[1].toLowerCase() : null;
+}
+
+/** Custom roles assigned directly to an account. */
+export function getAssignedCustomRoles(identity: DevIdentity): CustomRoleAccess[] {
+  return (identity.customRoles ?? []).filter((role) => role.status === "active");
 }
 
 export function getGrantedModuleIds(identity: DevIdentity): Set<AdminModuleId> {
   if (identity.status !== "active") return new Set();
   if (isSuperAdminIdentity(identity)) return new Set(DELEGABLE_MODULES);
   const granted = new Set<AdminModuleId>();
-  for (const grantId of getGrantedGrantIds(identity)) {
+  const grantIds = getGrantedGrantIds(identity);
+  for (const grantId of grantIds) {
     const crud = parseCrudGrant(grantId);
     if (crud) granted.add(crud.moduleId);
+  }
+  for (const operation of ACCESS_MANAGEMENT_OPERATIONS) {
+    if (grantIds.has(`op:${operation}`)) granted.add("roles");
   }
   return granted;
 }
@@ -763,6 +802,11 @@ export function hasModuleAction(identity: DevIdentity, moduleId: AdminModuleId, 
   if (VIEW_ONLY_MODULES.has(moduleId) && action !== "view") return false;
   if (isSuperAdminIdentity(identity)) return DELEGABLE_MODULES.includes(moduleId);
   const grants = getGrantedGrantIds(identity);
+  if (moduleId === "roles" && action === "view") {
+    for (const operation of ACCESS_MANAGEMENT_OPERATIONS) {
+      if (grants.has(`op:${operation}`)) return true;
+    }
+  }
   if (grants.has(crudGrant(moduleId, action))) return true;
   if (action === "view") {
     return MODULE_ACTIONS.some((candidate) => candidate !== "view" && grants.has(crudGrant(moduleId, candidate)));
@@ -795,18 +839,15 @@ export function hasOperationPermission(identity: DevIdentity, operation: AdminOp
 }
 
 /**
- * Read-only display of what a linked account can reach: system-role grants plus
- * the delegable grants of the employee's department role. It mirrors the
- * server session rule (src/server/auth/actor.ts) for a
- * record other than the actor's own, and never authorizes anything. No linked
- * account, or one that is not Active, means no access. The department role
- * counts only when `departmentRoleModuleIds` is given, which the caller does
- * only when the employee, role, and department are all active.
+ * Read-only display of what a linked account can reach: System role modules plus
+ * active Custom role grants. It mirrors the server session rule
+ * (src/server/auth/actor.ts) for a record other than the actor's own, and never
+ * authorizes anything. No linked account, or one that is not Active, means no access.
  */
 export function resolveEmployeeEffectiveModules(input: {
   accountStatus: AccountStatus | null;
   systemRoles: readonly DevRole[];
-  departmentRoleModuleIds: readonly string[] | null;
+  customRoles?: ReadonlyArray<{ status: string; grants: readonly string[] }>;
 }): AdminModuleId[] {
   if (input.accountStatus !== "active") return [];
   const granted = new Set<AdminModuleId>();
@@ -814,6 +855,13 @@ export function resolveEmployeeEffectiveModules(input: {
   for (const role of source) {
     for (const moduleId of ROLE_MODULE_GRANTS[role] ?? []) granted.add(moduleId);
   }
-  for (const moduleId of getDelegableGrants(input.departmentRoleModuleIds ?? [])) granted.add(moduleId);
+  for (const role of input.customRoles ?? []) {
+    if (role.status !== "active") continue;
+    for (const grantId of normalizeAccessGrants(role.grants)) {
+      if (grantId.startsWith("op:")) continue;
+      const crud = parseCrudGrant(grantId);
+      if (crud) granted.add(crud.moduleId);
+    }
+  }
   return [...granted];
 }

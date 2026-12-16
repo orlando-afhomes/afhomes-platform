@@ -2,6 +2,8 @@
 
 import { useState, type ReactNode } from "react";
 import { useAccessSnapshot } from "@/data/access-snapshot";
+import { activeRoles } from "@/modules/identity/active-roles";
+import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { AreaPage } from "@/shared/components/admin";
 import { Button } from "@/shared/ui/button";
 import { Plus } from "lucide-react";
@@ -14,6 +16,8 @@ import { RolesPage } from "./roles-page";
 export function OrganizationAreaPage() {
   const access = useAdminAreaTabAccess("organization");
   const snapshot = useAccessSnapshot();
+  const { identity } = useDevIdentity();
+  const superAdmin = identity.status === "active" && activeRoles(identity).includes("super_admin");
   const [addingStaff, setAddingStaff] = useState(false);
   const [creatingDepartment, setCreatingDepartment] = useState(false);
   const [creatingRole, setCreatingRole] = useState(false);
@@ -32,7 +36,7 @@ export function OrganizationAreaPage() {
       actions={(active) => {
         if (active === "staff") return snapshot.can("staff", "create") ? <AddButton onClick={() => setAddingStaff(true)}>Add staff</AddButton> : null;
         if (active === "departments") return snapshot.can("departments", "create") ? <AddButton onClick={() => setCreatingDepartment(true)}>Create department</AddButton> : null;
-        if (active === "roles") return snapshot.can("roles", "create") ? <AddButton onClick={() => setCreatingRole(true)}>Create role</AddButton> : null;
+        if (active === "roles") return superAdmin && snapshot.can("roles", "create") ? <AddButton onClick={() => setCreatingRole(true)}>Create role</AddButton> : null;
         return null;
       }}
     />

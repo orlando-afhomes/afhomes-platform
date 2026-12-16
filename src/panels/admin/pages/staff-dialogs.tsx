@@ -7,7 +7,7 @@ import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
 import { getSystemRoleLabel } from "@/panels/admin/role-label";
-import { departmentRoleConfersAccess, resolveEmployeeEffectiveModules } from "@/modules/identity/permissions";
+import { customRoleIdOf, resolveEmployeeEffectiveModules, SYSTEM_ROLES } from "@/modules/identity/permissions";
 import type { StaffMember } from "@/modules/organization/types";
 import {
   capitalizeAfterSpace,
@@ -71,14 +71,13 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
-import { Label } from "@/shared/ui/label";
 import { LINKED_ACCOUNT_ACTION_LABELS, confirmLinkedAccountStatus, linkedAccountActions } from "./staff-actions";
 import {
   useAccountPolicies,
   useCreateStaff,
+  useCustomRoles,
   useDepartments,
   useEffectiveModuleIds,
-  useRoleOptions,
   useStaff,
   useStaffPolicies,
   useUpdateLinkedAccountStatus,
@@ -150,7 +149,6 @@ type Errors = Partial<Record<string, string>>;
 
 function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDone: () => void }) {
   const departmentsQuery = useDepartments();
-  const rolesQuery = useRoleOptions();
   const staffQuery = useStaff();
   const policiesQuery = useStaffPolicies();
   const accountPoliciesQuery = useAccountPolicies();
@@ -195,7 +193,7 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
   const [governmentIdType, setGovernmentIdType] = useState<string | undefined>(editStaff?.governmentIdType ?? undefined);
   const [governmentIdNumber, setGovernmentIdNumber] = useState(editStaff?.governmentIdNumber ?? "");
   const [departmentId, setDepartmentId] = useState(editStaff?.departmentId ?? "");
-  const [departmentRoleId, setDepartmentRoleId] = useState(editStaff?.departmentRoleId ?? "");
+  const [position, setPosition] = useState(editStaff?.position ?? "");
   const [systemRoleIds, setSystemRoleIds] = useState<string[]>([]);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(editStaff?.avatarUrl ?? null);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
@@ -242,7 +240,7 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
     governmentIdType: governmentIdType ?? null,
     governmentIdNumber,
     departmentId,
-    departmentRoleId,
+    position,
     systemRoleIds: [...systemRoleIds].sort(),
     avatarUrl,
   });
@@ -254,23 +252,9 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
   const canGrantSystemRoles = canProvisionAccounts && granted.has("accounts");
   const creatableRoles = accountPoliciesQuery.data?.creatableRoles ?? [];
   const departments = useMemo(() => departmentsQuery.data ?? [], [departmentsQuery.data]);
-  const roles = useMemo(() => rolesQuery.data ?? [], [rolesQuery.data]);
   const staff = useMemo(() => staffQuery.data ?? [], [staffQuery.data]);
 
   const selectableDepartments = departments.filter((dept) => dept.status === "active" || dept.id === editStaff?.departmentId);
-  // Only roles the actor may assign; the current role stays visible when locked.
-  const availableRoles = useMemo(
-    () => roles.filter((role) => role.departmentId === departmentId && (role.assignable || role.id === editStaff?.departmentRoleId)),
-    [roles, departmentId, editStaff],
-  );
-
-  const handleDepartmentChange = (value: string) => {
-    setDepartmentId(value);
-    const current = roles.find((role) => role.id === departmentRoleId);
-    if (!current || current.departmentId !== value) {
-      setDepartmentRoleId("");
-    }
-  };
 
   const handleAvatarFile = (file: File) => {
     setAvatarError(null);
@@ -320,7 +304,7 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
     governmentIdType: requiredText(governmentIdType, "Government ID type") ?? undefined,
     governmentIdNumber: governmentIdChanged ? (validateGovIdNumber(governmentIdNumber, governmentIdType) ?? undefined) : undefined,
     department: !assignmentLocked && !departmentId ? "Department is required." : undefined,
-    role: !assignmentLocked && !departmentRoleId ? "Department role is required." : undefined,
+    position: requiredText(position, "Position") ?? undefined,
   };
   // Which step owns each rule; Review has no rules of its own.
   const stepOf: Record<string, number> = {
@@ -329,7 +313,7 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
     mobile: 0, email: 0,
     telephone: 1, facebook: 1, tin: 1,
     street: 1, province: 1, city: 1, barangay: 1, postalCode: 1,
-    department: 2, role: 2,
+    department: 2, position: 2,
     password: 3, confirmPassword: 3,
   };
   const liveKeys: Record<string, boolean> = { mobile: true, email: Boolean(email), postalCode: Boolean(postalCode), tin: Boolean(tin) };
@@ -400,18 +384,13 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
   });
 
   /** Duplicate email and assignment checks; throws a user-facing message. */
-  const prepare = (): { departmentId: string; departmentRoleId: string; position: string } | null => {
+  const prepare = (): { departmentId?: string; position: string } => {
     const duplicate = staff.find((member) => member.email.toLowerCase() === email.trim().toLowerCase() && member.id !== editStaff?.id);
     if (duplicate) throw new Error("An employee with this email already exists.");
-    // Department and role are validated and sent only when the actor may change them.
-    if (assignmentLocked) return null;
+    if (assignmentLocked) return { position: position.trim() };
     const dept = departments.find((item) => item.id === departmentId);
     if (!dept || dept.status !== "active") throw new Error("Selected department is not active.");
-    const role = roles.find((item) => item.id === departmentRoleId);
-    if (!role || role.departmentId !== departmentId) throw new Error("Selected role does not belong to the selected department.");
-    if (role.status !== "active") throw new Error("Selected role is not active.");
-    // Single concept: Position mirrors the assigned department Role name.
-    return { departmentId, departmentRoleId, position: role.name };
+    return { departmentId, position: position.trim() };
   };
 
   const save = async () => {
@@ -429,7 +408,7 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
         await updateStaff.mutateAsync({
           id: editStaff.id,
           displayName,
-          ...(assignment ?? {}),
+          ...assignment,
           email: email.trim(),
           avatarUrl: nextAvatarUrl,
           ...profilePayload(),
@@ -439,7 +418,6 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
         toast.success("Staff updated successfully.", { description: `${displayName} has been saved.` });
         return;
       }
-      if (!assignment) throw new Error("Department role is required.");
       // One repository call creates the staff record and its Pending account together.
       const created = await createStaff.mutateAsync({
         displayName,
@@ -644,40 +622,13 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
                       required
                       value={departmentId || undefined}
                       options={selectableDepartments.map((dept) => ({ value: dept.id, label: dept.name }))}
-                      onChange={handleDepartmentChange}
+                      onChange={setDepartmentId}
                       placeholder="Select department"
                       loading={departmentsQuery.isLoading}
                       disabled={assignmentLocked}
                       error={visible("department")}
                     />
-                    {availableRoles.length === 0 ? (
-                      <div className="tw:flex tw:flex-col tw:gap-1.5">
-                        <Label>
-                          Role <span aria-hidden="true">*</span>
-                        </Label>
-                        <p className="tw:text-sm tw:text-muted-foreground">
-                          {departmentId ? "No roles you can assign in this department." : "Select department first to continue."}
-                        </p>
-                        {visible("role") ? (
-                          <p role="alert" className="tw:text-sm tw:text-destructive">
-                            {visible("role")}
-                          </p>
-                        ) : null}
-                      </div>
-                    ) : (
-                      <SelectField
-                        id="staff-role"
-                        label="Role"
-                        required
-                        value={departmentRoleId || undefined}
-                        options={availableRoles.map((role) => ({ value: role.id, label: role.name }))}
-                        onChange={setDepartmentRoleId}
-                        placeholder="Select role"
-                        loading={rolesQuery.isLoading}
-                        disabled={assignmentLocked}
-                        error={visible("role")}
-                      />
-                    )}
+                    <TextField id="staff-position" label="Position" required value={position} maxLength={120} onChange={setPosition} error={visible("position")} />
                   </FormGrid>
                 </FormSection>
               </div>
@@ -697,7 +648,7 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
                 {canGrantSystemRoles ? (
                   <FormSection title="System Access">
                     <p className="tw:text-sm tw:text-muted-foreground">
-                      The account starts Pending until an Administrator or Super Administrator activates it. System roles are optional.
+                      The account starts Pending until an Administrator or Super Administrator activates it. Roles are optional. A Super Administrator&apos;s choices apply immediately; other role choices wait for Super Administrator approval.
                     </p>
                     {creatableRoles.length > 0 ? (
                       <div role="group" aria-label="System roles" className="tw:grid tw:grid-cols-1 tw:gap-1 tw:sm:grid-cols-2">
@@ -747,7 +698,7 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
                     <DetailRow term="Department">
                       {selectableDepartments.find((dept) => dept.id === departmentId)?.name ?? EMPTY}
                     </DetailRow>
-                    <DetailRow term="Role">{roles.find((role) => role.id === departmentRoleId)?.name ?? EMPTY}</DetailRow>
+                    <DetailRow term="Position">{position.trim() || EMPTY}</DetailRow>
                     {canProvisionAccounts ? (
                       <DetailRow term="System Access">
                         {systemRoleIds.length > 0 ? systemRoleIds.map((role) => getSystemRoleLabel(role)).join(", ") : EMPTY}
@@ -827,25 +778,28 @@ function StaffProfileDialog({
   onClose: () => void;
 }) {
   const departmentsQuery = useDepartments();
-  const rolesQuery = useRoleOptions();
+  const customRolesQuery = useCustomRoles({ enabled: account !== null });
   const policiesQuery = useStaffPolicies();
   const departments = useMemo(() => departmentsQuery.data ?? [], [departmentsQuery.data]);
-  const roles = useMemo(() => rolesQuery.data ?? [], [rolesQuery.data]);
   const staffPolicy = profileStaff ? (policiesQuery.data?.[profileStaff.id] ?? null) : null;
   const linkedAccount = staffPolicy?.linkedAccount ?? null;
-  const assignedRole = profileStaff ? (roles.find((item) => item.id === profileStaff.departmentRoleId) ?? null) : null;
-  const roleDepartment = assignedRole ? departments.find((item) => item.id === assignedRole.departmentId) : null;
-  // A department role only confers access while employee, role, and department are all active.
-  const roleConfersAccess = departmentRoleConfersAccess({
-    staffStatus: profileStaff?.status,
-    roleStatus: assignedRole?.status,
-    departmentStatus: roleDepartment?.status,
-  });
+  const systemRoleIds = account
+    ? account.roleIds.filter((role): role is (typeof SYSTEM_ROLES)[number] => (SYSTEM_ROLES as readonly string[]).includes(role))
+    : [];
+  const customCatalog = useMemo(() => customRolesQuery.data?.roles ?? [], [customRolesQuery.data?.roles]);
+  const assignedCustomRoles = account
+    ? account.roleIds.flatMap((roleId) => {
+        const id = customRoleIdOf(roleId);
+        if (!id) return [];
+        const role = customCatalog.find((item) => item.id === id);
+        return [{ id, name: role?.name ?? "Custom role", status: role?.status ?? "deactivated", grants: role?.grants ?? [] }];
+      })
+    : [];
   const effectiveModules = account
     ? resolveEmployeeEffectiveModules({
         accountStatus: account.status,
-        systemRoles: account.roleIds,
-        departmentRoleModuleIds: assignedRole && roleConfersAccess ? assignedRole.moduleIds : null,
+        systemRoles: systemRoleIds,
+        customRoles: assignedCustomRoles,
       })
     : [];
 
@@ -913,7 +867,6 @@ function StaffProfileDialog({
               <DetailList>
                 <DetailRow term="Department">{departments.find((item) => item.id === profileStaff.departmentId)?.name ?? EMPTY}</DetailRow>
                 <DetailRow term="Position">{profileStaff.position || EMPTY}</DetailRow>
-                <DetailRow term="Role">{assignedRole?.name ?? EMPTY}</DetailRow>
                 <DetailRow term="Employment status">
                   <StatusBadge status={profileStaff.status} />
                 </DetailRow>
@@ -930,9 +883,16 @@ function StaffProfileDialog({
                       <StatusBadge status={linkedAccount.status} />
                     </DetailRow>
                     {account ? (
-                      <DetailRow term="System roles">
-                        {account.roleIds.length > 0 ? account.roleIds.map((role) => getSystemRoleLabel(role)).join(", ") : EMPTY}
-                      </DetailRow>
+                      <>
+                        <DetailRow term="System roles">
+                          {systemRoleIds.length > 0 ? systemRoleIds.map((role) => getSystemRoleLabel(role)).join(", ") : EMPTY}
+                        </DetailRow>
+                        <DetailRow term="Custom roles">
+                          {assignedCustomRoles.length > 0
+                            ? assignedCustomRoles.map((role) => role.status === "active" ? role.name : `${role.name} (deactivated)`).join(", ")
+                            : EMPTY}
+                        </DetailRow>
+                      </>
                     ) : null}
                   </DetailList>
                   {account ? (

@@ -1,6 +1,5 @@
 "use client";
 
-import { activeRoles } from "@/modules/identity/active-roles";
 import { isPendingChange } from "@/modules/contracts/rules";
 import Link from "next/link";
 import { useContractHref } from "../components/use-href";
@@ -111,7 +110,7 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
         const special = contract.classification === "N";
         const specialAmendment = special && Boolean(contract.termsAmendment?.productCode);
         const change = isPendingChange(contract.tierChange) ? contract.tierChange : specialAmendment ? contract.termsAmendment : null;
-        const mayReturn = special && (change?.status === "pending_admin" ? isSuperAdmin && canApprove : change?.status === "pending_finance" && canVerify && (isSuperAdmin || activeRoles(identity).includes("finance")));
+        const mayReturn = special && (change?.status === "pending_admin" ? isSuperAdmin && canApprove : change?.status === "pending_finance" && canVerify);
         return (
           <>
             {dialog}
@@ -135,18 +134,12 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
           ) : null}
           {canApprove && contract.cancellation?.status === "requested" ? <InfoNote tone="warning" title="Cancellation Awaiting Finance Confirmation">Finance confirms or declines this request.</InfoNote> : null}
           <ContractCommissionRateNotice {...record} />
-          {canPrepare || canApprove ? (
-            <ContractPrintControls
-              contract={contract}
-              payments={record.payments}
-              referrerId={sale?.referrerMemberId ?? contract.referrerMemberId}
-              summaryControl={canVerify ? <FinancePrintControl contract={contract} payments={record.payments} /> : undefined}
-            />
-          ) : canVerify ? (
-            <div className="tw:grid tw:w-full tw:gap-2 tw:sm:w-fit">
-              <FinancePrintControl contract={contract} payments={record.payments} />
-            </div>
-          ) : null}
+          <ContractPrintControls
+            contract={contract}
+            payments={record.payments}
+            referrerId={sale?.referrerMemberId ?? contract.referrerMemberId}
+            summaryControl={canVerify ? <FinancePrintControl contract={contract} payments={record.payments} /> : undefined}
+          />
           <ContractTiles contract={record.contract} payments={record.payments} />
           <ContractDetailTabs value={tab} onChange={setTab} />
           {tab === "overview" ? (

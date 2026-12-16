@@ -1,11 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
 import { Ban, CircleCheck, Clock, LockKeyhole, UserRound, X } from "lucide-react";
 import type { Account, AccountActionPolicy, AccountStatus } from "@/modules/accounts/types";
+import type { AccountRoleChangeResult } from "@/modules/accounts/role-approval";
 import { LINKED_ACCOUNT_RESTRICTION } from "@/modules/accounts/types";
-import { getSystemRoleLabel } from "@/panels/admin/role-label";
+import { getRoleLabel } from "@/panels/admin/role-label";
+import { useRoleApprovals } from "@/data/queries";
+import { RoleApprovalQueue } from "./role-approvals";
 import { InfoNote } from "@/shared/components/modern/detail-list";
 import { DetailActions, type DetailAction } from "@/shared/components/modern/detail-actions";
 import { RecordDetailsDialog } from "@/shared/components/modern/record-dialog";
@@ -60,10 +64,12 @@ export function AccountDialogs({
   policy: AccountActionPolicy | null;
   close: () => void;
   onUpdate: (id: string, data: AccountFormData) => Promise<unknown>;
-  onAssign: (id: string, role: string) => Promise<unknown>;
-  onRevoke: (id: string, role: string) => Promise<unknown>;
+  onAssign: (id: string, role: string) => Promise<AccountRoleChangeResult>;
+  onRevoke: (id: string, role: string) => Promise<AccountRoleChangeResult>;
   onUpdateStatus: (id: string, status: AccountStatus) => Promise<unknown>;
 }) {
+  const approvalsQuery = useRoleApprovals({ enabled: mode !== null });
+  const customRoleNames = new Map((approvalsQuery.data?.customRoles ?? []).map((item) => [item.id, item.name]));
   const onOpenChange = (next: boolean) => (!next ? close() : undefined);
   return (
     <>
@@ -99,11 +105,11 @@ export function AccountDialogs({
                 {selected?.roleIds.length ? (
                   selected.roleIds.map((role) => (
                     <Badge key={role} variant="outline">
-                      {getSystemRoleLabel(role)}
+                      {getRoleLabel(role, customRoleNames)}
                     </Badge>
                   ))
                 ) : (
-                  <span className="tw:text-sm tw:text-muted-foreground">No system roles assigned.</span>
+                  <span className="tw:text-sm tw:text-muted-foreground">No roles assigned.</span>
                 )}
               </div>
             ),
@@ -144,7 +150,7 @@ export function AccountDialogs({
         <DialogContent className={DIALOG_CLASS}>
           <DialogHeader>
             <DialogTitle>Role Assignments</DialogTitle>
-            <DialogDescription>Assign or revoke system roles for this account.</DialogDescription>
+            <DialogDescription>Assign or remove system and custom roles for this account.</DialogDescription>
           </DialogHeader>
           {selected ? (
             <RoleEditor
@@ -272,20 +278,46 @@ function RoleEditor({
 }: {
   account: Account;
   policy: AccountActionPolicy | null;
-  onAssign: (role: string) => Promise<unknown>;
-  onRevoke: (role: string) => Promise<unknown>;
+  onAssign: (role: string) => Promise<AccountRoleChangeResult>;
+  onRevoke: (role: string) => Promise<AccountRoleChangeResult>;
   onClose: () => void;
 }) {
+  const approvalsQuery = useRoleApprovals();
+  const board = approvalsQuery.data;
+  const customRoles = board?.customRoles ?? [];
+  const customRoleNames = new Map(customRoles.map((item) => [item.id, item.name]));
+  const canDecide = board?.isSuperAdmin ?? false;
+  const canRequest = board?.canRequest ?? false;
+  const canChangeRoles = Boolean(policy?.canManageRoles && (canDecide || canRequest));
   const [role, setRole] = useState("");
   const assignable = policy?.assignableRoles ?? [];
+  const customAssignable = customRoles.filter(
+    (item) => item.status === "active" && item.manageable && !account.roleIds.includes(item.role),
+  );
   const revocable = new Set<string>(policy?.revocableRoles ?? []);
-  const roleItems = assignable.map((value) => ({ value, label: getSystemRoleLabel(value) }));
+  const customRevocable = new Set(
+    customRoles.filter((item) => item.manageable && account.roleIds.includes(item.role)).map((item) => item.role),
+  );
+  const isRevocable = (value: string) => canChangeRoles && (revocable.has(value) || customRevocable.has(value));
+  const roleItems = [
+    ...assignable.map((value) => ({ value, label: getRoleLabel(value, customRoleNames) })),
+    ...customAssignable.map((item) => ({ value: item.role, label: `${item.name} (Custom role)` })),
+  ];
+  const accountApprovals = (board?.approvals ?? []).filter((approval) => approval.userId === account.id);
 
   const handleAssign = async () => {
     if (!role) return;
     try {
-      await onAssign(role);
+      const result = await onAssign(role);
+      const roleName = getRoleLabel(role, customRoleNames);
       setRole("");
+      if (result?.pendingApproval) {
+        toast.success("Submitted for Super Administrator approval.", {
+          description: `${roleName} is not assigned until an active Super Administrator approves the request.`,
+        });
+      } else {
+        toast.success("Role assigned.", { description: `${roleName} now applies to this account.` });
+      }
     } catch (err) {
       notify.actionError(err, "Assign failed.");
     }
@@ -293,7 +325,15 @@ function RoleEditor({
 
   const handleRevoke = async (value: string) => {
     try {
-      await onRevoke(value);
+      const result = await onRevoke(value);
+      const roleName = getRoleLabel(value, customRoleNames);
+      if (result?.pendingApproval) {
+        toast.success("Submitted for Super Administrator approval.", {
+          description: `${roleName} stays assigned until an active Super Administrator approves the removal.`,
+        });
+      } else {
+        toast.success("Role removed.", { description: `${roleName} was removed from this account.` });
+      }
     } catch (err) {
       notify.actionError(err, "Revoke failed.");
     }
@@ -302,16 +342,22 @@ function RoleEditor({
   return (
     <div className="tw:flex tw:flex-col tw:gap-3">
       {policy?.restriction ? <InfoNote>{policy.restriction}</InfoNote> : null}
+      {policy?.canManageRoles && board && !canDecide && canRequest ? (
+        <InfoNote>Role changes are submitted for Super Administrator approval. The account keeps its current roles until approved.</InfoNote>
+      ) : null}
+      {policy?.canManageRoles && board && !canDecide && !canRequest ? (
+        <InfoNote>Your account does not have permission to request role changes.</InfoNote>
+      ) : null}
       <div className="tw:flex tw:flex-wrap tw:gap-1.5">
-        {account.roleIds.length === 0 ? <span className="tw:text-muted-foreground">No system roles assigned.</span> : null}
+        {account.roleIds.length === 0 ? <span className="tw:text-muted-foreground">No roles assigned.</span> : null}
         {account.roleIds.map((value: string) => (
           <Badge key={value} variant="outline" className="tw:h-auto tw:gap-1 tw:py-1">
-            {getSystemRoleLabel(value)}
+            {getRoleLabel(value, customRoleNames)}
             {/* Raw button exception: inline icon-only remove control inside a Badge. */}
-            {revocable.has(value) ? (
+            {isRevocable(value) ? (
               <button
                 type="button"
-                aria-label={`Revoke ${getSystemRoleLabel(value)}`}
+                aria-label={`${canDecide ? "Revoke" : "Request removal of"} ${getRoleLabel(value, customRoleNames)}`}
                 className="tw:inline-flex tw:size-5 tw:items-center tw:justify-center tw:rounded-full tw:hover:bg-muted"
                 onClick={() => void handleRevoke(value)}
               >
@@ -321,16 +367,21 @@ function RoleEditor({
           </Badge>
         ))}
       </div>
-      {policy?.canManageRoles && assignable.length > 0 ? (
+      {canChangeRoles && roleItems.length > 0 ? (
         <div className="tw:flex tw:gap-2">
           <div className="tw:flex-1">
             <SearchSelect items={roleItems} value={role || null} onChange={(next) => setRole(next ?? "")} placeholder="Select role" aria-label="Role to assign" />
           </div>
           <Button type="button" variant="outline" className={BUTTON_CLASS} onClick={() => void handleAssign()} disabled={!role}>
-            Assign
+            {canDecide ? "Assign" : "Request assign"}
           </Button>
         </div>
       ) : null}
+      <RoleApprovalQueue
+        approvals={accountApprovals}
+        canDecide={canDecide}
+        heading="Pending role approvals for this account"
+      />
       <DialogFooter>
         <Button type="button" variant="outline" className={BUTTON_CLASS} onClick={onClose}>
           Close

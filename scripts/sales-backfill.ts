@@ -6,6 +6,7 @@ import { AUDIT_ACTIONS } from "@/modules/audit/types";
 import { loadAccounts } from "@/server/repositories/organization";
 import { loadMembers } from "@/server/repositories/sales-network";
 import { transact } from "@/server/services/common";
+import { loadAssignment, roleAssignmentFields, superAdminLock, SUPER_ADMIN_MARKERS } from "@/server/services/role-approval";
 
 const PROJECT = process.env.FIREBASE_PROJECT_ID ?? "demo-afhomes";
 const HOST = process.env.DATA_CONNECT_EMULATOR_HOST ?? "127.0.0.1:9399";
@@ -22,11 +23,19 @@ if (!process.argv.includes("--apply")) {
   process.exit(0);
 }
 
+let applied = 0;
 for (const plan of plans) {
+  const baseAssignment = await loadAssignment(plan.accountId, plan.role);
+  if (baseAssignment?.status === "active") continue;
+  const assignment = roleAssignmentFields("role", { userId: plan.accountId, role: plan.role, status: "active", baseAssignment });
   await transact(null, {
-    variableDefinitions: "$role: RoleAssignment_Data!",
-    fields: "role: roleAssignment_upsert(data: $role)",
-    variables: { role: { userId: plan.accountId, role: plan.role, status: "active" } },
+    variableDefinitions: `${assignment.variableDefinitions}, $account: UUID!, $member: UUID!, $designation: String!`,
+    fields: [superAdminLock,
+      'query @redact { target: userAccounts(where: { id: { eq: $account }, status: { ne: "deleted" }, member: { id: { eq: $member }, designation: { eq: $designation }, status: { ne: "deleted" } } }, limit: 1) @check(expr: "this.size() == 1", message: "STALE_ROLE_ASSIGNMENT") { id } }',
+      assignment.fields,
+    ].join("\n"),
+    variables: { ...assignment.variables, account: plan.accountId, member: plan.memberId, designation: plan.role.toUpperCase() },
+    markers: SUPER_ADMIN_MARKERS,
     audit: [{
       action: AUDIT_ACTIONS.ACCOUNT_ROLE_ASSIGNED,
       entityType: "account",
@@ -34,5 +43,6 @@ for (const plan of plans) {
       details: { module: "organization", reason: "sales role backfill", memberId: plan.memberId, newValue: plan.role },
     }],
   });
+  applied++;
 }
-console.log(`Applied ${plans.length} role assignment(s).`);
+console.log(`Applied ${applied} role assignment(s).`);

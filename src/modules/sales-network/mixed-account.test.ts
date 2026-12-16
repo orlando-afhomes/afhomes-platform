@@ -3,27 +3,15 @@ import { hasOfficeAccess } from "./mixed-account";
 
 describe("mixed seller/staff account access", () => {
   it("keeps a login with an office system role", () => {
-    expect(hasOfficeAccess({ roleIds: ["ost", "clerk"], staffStatus: null })).toBe(true);
+    expect(hasOfficeAccess({ roleIds: ["ost", "clerk"] })).toBe(true);
   });
 
-  it("keeps a login with an active department role and modules", () => {
-    expect(hasOfficeAccess({
-      roleIds: ["ost"],
-      staffStatus: "active",
-      departmentRoleStatus: "active",
-      departmentStatus: "active",
-      departmentModuleIds: ["customers"],
-    })).toBe(true);
+  it("keeps a login with an active assigned Custom role", () => {
+    expect(hasOfficeAccess({ roleIds: ["ost", `custom:${"a".repeat(32)}`], activeCustomRole: true })).toBe(true);
   });
 
-  it("turns off a sales-only login or an inactive department role", () => {
-    expect(hasOfficeAccess({ roleIds: ["ost"], staffStatus: null })).toBe(false);
-    expect(hasOfficeAccess({
-      roleIds: ["ost"],
-      staffStatus: "active",
-      departmentRoleStatus: "inactive",
-      departmentStatus: "active",
-      departmentModuleIds: ["customers"],
-    })).toBe(false);
+  it("turns off a sales-only login or a custom role that is not active", () => {
+    expect(hasOfficeAccess({ roleIds: ["ost"] })).toBe(false);
+    expect(hasOfficeAccess({ roleIds: ["ost", `custom:${"a".repeat(32)}`], activeCustomRole: false })).toBe(false);
   });
 });

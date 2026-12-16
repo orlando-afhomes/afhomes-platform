@@ -1,6 +1,6 @@
-import type { BenefitsSnapshot, Contract, ScheduleItem } from "./types";
+import type { Contract, ScheduleItem } from "./types";
 import type { PrintCustomer } from "./print-data";
-import { printHolderName, printHomeAddress } from "./print-data";
+import { grantSnapshotBlockReason, printHolderName, printHomeAddress } from "./print-data";
 
 type GrantContract = Pick<Contract, "productCode" | "validityYears" | "benefits" | "schedule" | "priceCentavos" | "vipNumber">;
 import { GRANT_DOCUMENT_REFERENCES, GRANT_SUPPLEMENTARY_REGISTRATION, GRANT_TEXT_BLOCKS, type GrantTextStyle } from "./grant-wording";
@@ -87,31 +87,6 @@ function grantScheduleLabel(line: ScheduleItem): string {
   return line.label;
 }
 
-function validateSnapshot(contract: GrantContract, tier: { name: string }): BenefitsSnapshot {
-  if (!Number.isInteger(contract.validityYears) || contract.validityYears < 3) {
-    throw new Error("The Grant validity snapshot is missing or cannot be expressed (need at least three years).");
-  }
-  const benefits = contract.benefits;
-  if (!benefits) throw new Error("The finalized contract has no benefits snapshot for the Grant.");
-  const fields: Array<keyof BenefitsSnapshot> = [
-    "vipDiscountPercent", "earningCycles", "lifetimePoints", "pointsPerCycle",
-    "weekdayPointsPerCycle", "weekendPointsPerCycle", "minSpendPerCycleCentavos", "supplementaryHolders",
-  ];
-  if (fields.some((key) => !Number.isSafeInteger(benefits[key]) || benefits[key] < 0)) {
-    throw new Error(`The ${tier.name} Grant benefits snapshot is incomplete.`);
-  }
-  if (benefits.earningCycles < 1) throw new Error("The Grant benefits snapshot needs at least one annual gift cycle.");
-  if (benefits.lifetimePoints !== benefits.earningCycles * benefits.pointsPerCycle) {
-    throw new Error("The Grant benefits snapshot does not match its annual Welcome Gift tranches.");
-  }
-  if (benefits.pointsPerCycle !== benefits.weekdayPointsPerCycle + benefits.weekendPointsPerCycle) {
-    throw new Error("The Grant benefits snapshot weekday and weekend points do not add up to one annual tranche.");
-  }
-  if (benefits.supplementaryHolders > 1) throw new Error("Grant wording supports at most one supplementary cardholder.");
-  if (benefits.vipDiscountPercent > 100) throw new Error("The Grant discount snapshot is above one hundred percent.");
-  return benefits;
-}
-
 function validateSchedule(contract: GrantContract) {
   if (!contract.schedule.length) throw new Error("The Grant needs a finalized payment schedule.");
   let total = 0;
@@ -133,7 +108,9 @@ function replaceTokens(text: string, tokens: Record<string, string>): string {
 export function buildGrantTemplate(contract: GrantContract, customer: PrintCustomer): GrantTemplate {
   const tier = TIERS[contract.productCode];
   if (!tier) throw new Error(`No Grant wording exists for card level ${contract.productCode}.`);
-  const benefits = validateSnapshot(contract, tier);
+  const snapshotReason = grantSnapshotBlockReason(contract, tier.name);
+  if (snapshotReason) throw new Error(snapshotReason);
+  const { benefits } = contract;
   validateSchedule(contract);
   const price = contract.priceCentavos;
   if (!Number.isSafeInteger(price) || price <= 0) throw new Error("The Grant needs a positive contract price.");

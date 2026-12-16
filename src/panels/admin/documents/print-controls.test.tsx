@@ -4,7 +4,7 @@ import type { ContractView } from "@/data/contracts/contract-repository";
 import type { PaymentView } from "@/data/contracts/payment-repository";
 import { getGrantedOperations } from "@/modules/identity/permissions";
 import { ApiWrapper, identityById, json, renderWithApi, sessionBody } from "@/test/api-harness";
-import { ContractPrintControls, FinancePrintControl } from "./print-controls";
+import { ApplicationReprint, ContractPrintControls, FinancePrintControl } from "./print-controls";
 
 afterEach(() => {
   cleanup();
@@ -26,6 +26,8 @@ const spotCash = {
   vipNumber: "26120700001G1C01S",
   signedAgreementRecordedDate: "2026-12-07",
   requiredInitialCentavos: 31_200_000,
+  validityYears: 22,
+  benefits: { vipDiscountPercent: 25, earningCycles: 20, lifetimePoints: 500_000, pointsPerCycle: 25_000, weekdayPointsPerCycle: 17_500, weekendPointsPerCycle: 7_500, minSpendPerCycleCentavos: 300_000, supplementaryHolders: 1 },
   schedule: [
     { seq: 1, purpose: "reservation", amountCentavos: 1_000_000, label: "Reservation", dueDate: "2026-12-07" },
     { seq: 2, purpose: "full", amountCentavos: 30_200_000, label: "Balance", dueDate: "2026-12-14" },
@@ -48,7 +50,7 @@ const installment = {
   ],
 } as unknown as ContractView;
 
-const printIdentity = { ...identityById("dev-super-admin"), staffId: "staff-1", activeDepartmentRoleCode: "IMS/SMD", departmentRoleModuleIds: ["op:vip-documents.print"] };
+const printIdentity = { ...identityById("dev-super-admin"), staffId: "staff-1" };
 
 function renderAsPrintStaff(ui: React.ReactNode, handler: (url: URL, init?: RequestInit) => Response | undefined = () => undefined) {
   vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
@@ -82,18 +84,38 @@ function stubBlobUrls() {
 }
 
 describe("ContractPrintControls", () => {
+  it("shows all three VIP print actions to an SSD Super Administrator without a delegated grant", async () => {
+    renderAsPrintStaff(<>
+      <ApplicationReprint customerId="cust-1" />
+      <ContractPrintControls contract={installment} payments={[verified]} />
+    </>);
+    for (const name of ["Print Application", "Print Agreement", "Print Grant"]) {
+      expect(await screen.findByRole("button", { name })).toBeTruthy();
+    }
+  });
   it("hides VIP print actions from built-in administrators without the separate grant", async () => {
-    renderWithApi(<ContractPrintControls contract={installment} payments={[verified]} summaryControl={<FinancePrintControl contract={installment} payments={[verified]} />} />, "dev-super-admin");
+    renderWithApi(<ContractPrintControls contract={installment} payments={[verified]} summaryControl={<FinancePrintControl contract={installment} payments={[verified]} />} />, "dev-admin");
     await screen.findByRole("button", { name: "Print Summary" });
     expect(screen.queryByRole("button", { name: "Print Agreement" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Print Grant" })).toBeNull();
   });
 
-  it("shows no Print Grant button and no warning box for an incomplete payment schedule", async () => {
-    renderControls({ ...spotCash, schedule: [{ seq: 1, purpose: "reservation", amountCentavos: 1_000_000, label: "Reservation", dueDate: "2026-12-07" }] } as unknown as ContractView);
-    expect(await screen.findByRole("button", { name: /Print Agreement/ })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Print Grant/ })).toBeNull();
-    expect(screen.queryByRole("note")).toBeNull();
+  it("explains why the Grant cannot print when its payment schedule is incomplete", async () => {
+    renderControls({ ...spotCash, schedule: [spotCash.schedule[0]] });
+    expect(await screen.findByText(/Grant cannot be printed:.*schedule does not match the contract price/i)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Print Grant" })).toBeNull();
+  });
+
+  it("withholds the Grant even with verified payment when contract validity is under three years", async () => {
+    renderControls({ ...installment, validityYears: 2 }, { payments: [verified] });
+    expect(await screen.findByText(/Grant cannot be printed:.*at least three years/i)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Print Grant" })).toBeNull();
+  });
+
+  it("does not show Grant eligibility details without print permission", async () => {
+    renderWithApi(<ContractPrintControls contract={installment} payments={[]} summaryControl={<FinancePrintControl contract={installment} payments={[verified]} />} />, "dev-admin");
+    await screen.findByRole("button", { name: "Print Summary" });
+    expect(screen.queryByText(/Grant cannot be printed/i)).toBeNull();
   });
 
   it("offers Print Grant for an approved Spot Cash plan once the full price is verified", async () => {

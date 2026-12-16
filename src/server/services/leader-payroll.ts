@@ -4,7 +4,6 @@ import { appendPayroll, carriedEarlyBaExcess, payrollAdjustment, payrollCorrecti
 import { planClawbackOffsets } from "@/modules/commissions/rules";
 import { clawbackRecoveryFx, commissionEffects } from "./commissions";
 import type { AllowanceTotals } from "@/modules/commissions/allowances";
-import { activeRoles } from "@/modules/identity/active-roles";
 import { hasOperationPermission } from "@/modules/identity/permissions";
 import { ApiError } from "@/server/api/errors";
 import type { Actor } from "@/server/auth/actor";
@@ -50,11 +49,8 @@ export function payrollRegisterTotals(
 }
 
 function permissions(actor: Actor) {
-  const roles = activeRoles(actor.identity);
-  const admin = roles.some((role) => role === "admin" || role === "super_admin");
-  const finance = roles.includes("finance");
   const allow = (op: Parameters<typeof hasOperationPermission>[1]) => hasOperationPermission(actor.identity, op);
-  return { staff: (admin || finance) && allow("commission.approve"), prepare: finance && allow("commission.payout.prepare"), approve: admin && allow("commission.approve"), withhold: admin && allow("commission.rates.manage"), record: finance && allow("commission.payout"), confirm: (admin || finance) && allow("commission.payout") };
+  return { staff: allow("commission.approve"), prepare: allow("commission.payout.prepare"), approve: allow("commission.approve"), withhold: allow("commission.rates.manage"), record: allow("commission.payout"), confirm: allow("commission.payout") };
 }
 
 async function compute(month: string, state: State) {

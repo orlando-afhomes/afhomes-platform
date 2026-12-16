@@ -19,7 +19,6 @@ const staff: StaffMember = {
   displayName: "Orlando Dela Cruz",
   position: "Super Administrator",
   departmentId: "dept-1",
-  departmentRoleId: "role-1",
   status: "active",
   email: "orlandodelacruz@afhomes.com.ph",
   createdAt: "2026-01-01",

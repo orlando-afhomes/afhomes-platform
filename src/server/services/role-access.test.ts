@@ -19,7 +19,6 @@ describe.skipIf(!up)("role access by action (emulators)", () => {
   let admin: typeof superAdmin;
   const editedRoles: string[] = [];
   let departmentId: string | null = null;
-  let roleId: string | null = null;
   let tierId: string | null = null;
 
   const uidFor = async (email: string) => {
@@ -40,6 +39,9 @@ describe.skipIf(!up)("role access by action (emulators)", () => {
     catalog = await import("@/server/services/catalog-admin");
     db = await import("@/server/db");
     sessionRoute = await import("@/app/api/v1/session/route");
+    await db.dbWrite(`mutation { roleAccessRequest_deleteMany(where: { status: { ne: "none" } }) }`).catch(() => undefined);
+    await db.dbWrite(`mutation { systemRoleAccess_deleteMany(where: { role: { ne: "" } }) }`).catch(() => undefined);
+    await db.dbWrite(`mutation { roleAccessVersion_deleteMany(where: { key: { ne: "" } }) }`).catch(() => undefined);
     const superCookie = await sessionCookieFor(sessionRoute.POST, account("sample-super-orlando").email, account("sample-super-orlando").password);
     const adminCookie = await sessionCookieFor(sessionRoute.POST, account("sample-admin").email, account("sample-admin").password);
     superAdmin = (await auth.resolveActorFromSessionCookie(superCookie))!;
@@ -51,8 +53,8 @@ describe.skipIf(!up)("role access by action (emulators)", () => {
       await db.dbWrite(`mutation($roles: [String!]!) { systemRoleAccess_deleteMany(where: { role: { in: $roles } }) }`, { roles: editedRoles }).catch(() => undefined);
     }
     if (tierId) await db.dbWrite(`mutation($key: String!) { tierLevel_deleteMany(where: { key: { eq: $key } }) }`, { key: tierId }).catch(() => undefined);
-    if (roleId) await db.dbWrite(`mutation($id: UUID!) { departmentRole_delete(id: $id) }`, { id: roleId }).catch(() => undefined);
     if (departmentId) await db.dbWrite(`mutation($id: UUID!) { department_delete(id: $id) }`, { id: departmentId }).catch(() => undefined);
+    await db.dbWrite(`mutation { roleAccessRequest_deleteMany(where: { requestedById: { ne: "none" } }) }`).catch(() => undefined);
     await db.dbWrite(`mutation { roleAccessVersion_deleteMany(where: { key: { eq: "role-access" } }) }`).catch(() => undefined);
   });
 
@@ -84,15 +86,15 @@ describe.skipIf(!up)("role access by action (emulators)", () => {
       displayName: "Blocked HR Employee", position: "Tester", email: `blocked-hr-${Date.now()}@afhomes.local`,
     })).rejects.toMatchObject({ status: 403 });
 
-    const audits = await db.dbRead<{ auditEvents: Array<{ module: string; details: Record<string, string> | null }> }>(
-      `query { auditEvents(where: { entityType: { eq: "system-role" }, entityId: { eq: "hr" } }) { module details } }`,
+    const audits = await db.dbRead<{ auditEvents: Array<{ module: string; action: string; details: Record<string, string> | null }> }>(
+      `query { auditEvents(where: { action: { eq: "ROLE_UPDATED" }, entityType: { eq: "system-role" }, entityId: { eq: "hr" } }) { module action details } }`,
     );
-    const latest = audits.auditEvents.at(-1)!;
+    const savedEvent = audits.auditEvents.find((event) => event.details?.newValue === "crud:dashboard:view,crud:staff:view");
+    expect(savedEvent).toBeTruthy();
     // The audit module must be a real AuditModule; "roles" (the module id) is not one
     // and crashed the notification shell when the page refetched the event.
-    expect(latest.module).toBe("organization");
-    expect(latest.details?.previousValue).toContain("crud:staff:create");
-    expect(latest.details?.newValue).toBe("crud:dashboard:view,crud:staff:view");
+    expect(savedEvent?.module).toBe("organization");
+    expect(savedEvent?.details?.previousValue).toContain("crud:staff:create");
   });
 
   it("gives a View-only role 403 on create, edit and delete even when the old operation is still held", async () => {
@@ -154,28 +156,19 @@ describe.skipIf(!up)("role access by action (emulators)", () => {
     })).rejects.toMatchObject({ status: 403 });
   });
 
-  it("lets the Administrator retain a Finance grant they do not hold", async () => {
+  it("refuses an Administrator without delegated role-access authority", async () => {
     const before = await roleAccess.listBuiltInRoleAccess(superAdmin);
     const finance = before.roles.find((role) => role.role === "finance")!;
     expect(finance.grants).toContain("op:finance.reconcile");
-    const saved = await roleAccess.saveBuiltInRoleAccess(admin, "finance", {
+    await expect(roleAccess.saveBuiltInRoleAccess(admin, "finance", {
       grants: [...finance.grants, "crud:departments:view"],
       version: finance.version,
-    });
-    editedRoles.push("finance");
-    expect(saved.grants).toContain("op:finance.reconcile");
-    expect(saved.grants).toContain("crud:departments:view");
+    })).rejects.toMatchObject({ status: 403 });
   });
 
   it("turns the Delete box into safe archive actions, never a hard delete", async () => {
     const department = await org.createDepartment(superAdmin, { name: `Phase 4 Safe Delete ${Date.now()}`, description: "Temporary" });
     departmentId = department.id;
-    const role = await org.createDepartmentRole(superAdmin, { name: `Phase 4 Role ${Date.now()}`, departmentId: department.id, moduleIds: ["dashboard"] });
-    roleId = role.id;
-
-    await org.deleteDepartmentRole(superAdmin, role.id);
-    const deletedRole = await db.dbRead<{ departmentRole: { status: string } | null }>(`query($id: UUID!) { departmentRole(id: $id) { status } }`, { id: role.id });
-    expect(deletedRole.departmentRole?.status).toBe("deactivated");
 
     await org.deleteDepartment(superAdmin, department.id);
     const deletedDepartment = await db.dbRead<{ department: { status: string } | null }>(`query($id: UUID!) { department(id: $id) { status } }`, { id: department.id });
@@ -228,6 +221,117 @@ describe.skipIf(!up)("role access by action (emulators)", () => {
     const rejected = results.find((result) => result.status === "rejected") as PromiseRejectedResult;
     expect(rejected.reason).toMatchObject({ status: 409, code: "stale_role_access" });
     editedRoles.push("finance");
+  });
+
+  it("keeps a delegated editor's role change pending until a Super Administrator approves it", async () => {
+    const before = await roleAccess.listBuiltInRoleAccess(superAdmin);
+    const finance = before.roles.find((role) => role.role === "finance")!;
+    await roleAccess.saveBuiltInRoleAccess(superAdmin, "finance", {
+      grants: [...finance.grants, "op:organization.roles.access.manage", "op:sales.viewAll"],
+      version: finance.version,
+    });
+    editedRoles.push("finance");
+    const editor = (await auth.loadActorByUid(await uidFor(account("sample-finance").email)))!;
+    const clerk = (await roleAccess.listBuiltInRoleAccess(editor)).roles.find((role) => role.role === "clerk")!;
+    const proposed = [...clerk.grants, "op:commission.payout.early"];
+    const pending = await roleAccess.saveBuiltInRoleAccess(editor, "clerk", {
+      grants: proposed,
+      version: clerk.version,
+    });
+    editedRoles.push("clerk");
+    expect(pending.pendingApproval).toBe(true);
+    const stillCurrent = (await roleAccess.listBuiltInRoleAccess(superAdmin)).roles.find((role) => role.role === "clerk")!;
+    expect(stillCurrent.saved).toBe(clerk.saved);
+    expect(stillCurrent.grants).not.toContain("op:commission.payout.early");
+    const requests = (await roleAccess.listBuiltInRoleAccess(superAdmin)).requests;
+    const request = requests.find((item) => item.targetId === "clerk" && item.status === "pending")!;
+    expect(request.requestedById).toBe(editor.userId);
+    await roleAccess.decideRoleAccessRequest(superAdmin, request.id, "approve");
+    const applied = (await roleAccess.listBuiltInRoleAccess(superAdmin)).roles.find((role) => role.role === "clerk")!;
+    expect(applied.grants).toContain("op:commission.payout.early");
+    expect((await roleAccess.listBuiltInRoleAccess(superAdmin)).requests.find((item) => item.id === request.id)?.status).toBe("approved");
+  });
+
+  it("refuses a pending request once the target role or requester's authority has changed", async () => {
+    const before = await roleAccess.listBuiltInRoleAccess(superAdmin);
+    const finance = before.roles.find((role) => role.role === "finance")!;
+    const editor = (await auth.loadActorByUid(await uidFor(account("sample-finance").email)))!;
+    if (!editor.identity.roleAccess?.finance?.includes("op:organization.roles.access.manage")) {
+      await roleAccess.saveBuiltInRoleAccess(superAdmin, "finance", {
+        grants: [...finance.grants, "op:organization.roles.access.manage", "op:sales.viewAll"],
+        version: finance.version,
+      });
+      editedRoles.push("finance");
+    }
+    const editorReloaded = (await auth.loadActorByUid(await uidFor(account("sample-finance").email)))!;
+    const hr = (await roleAccess.listBuiltInRoleAccess(editorReloaded)).roles.find((role) => role.role === "hr")!;
+    await roleAccess.saveBuiltInRoleAccess(editorReloaded, "hr", {
+      grants: [...hr.grants, "op:commission.payout.early"],
+      version: hr.version,
+    });
+    const pending = (await roleAccess.listBuiltInRoleAccess(superAdmin)).requests.find((item) => item.targetId === "hr" && item.status === "pending")!;
+    const latestHr = (await roleAccess.listBuiltInRoleAccess(superAdmin)).roles.find((role) => role.role === "hr")!;
+    await roleAccess.saveBuiltInRoleAccess(superAdmin, "hr", {
+      grants: [...latestHr.grants, "crud:staff:delete"],
+      version: latestHr.version,
+    });
+    editedRoles.push("hr");
+    await expect(roleAccess.decideRoleAccessRequest(superAdmin, pending.id, "approve")).rejects.toMatchObject({ status: 409 });
+    expect(await roleAccess.decideRoleAccessRequest(superAdmin, pending.id, "reject")).toMatchObject({ status: "rejected" });
+  });
+
+  it("does not let delegated editors change their own role or grant management authority", async () => {
+    const before = await roleAccess.listBuiltInRoleAccess(superAdmin);
+    const finance = before.roles.find((role) => role.role === "finance")!;
+    const editor = (await auth.loadActorByUid(await uidFor(account("sample-finance").email)))!;
+    await expect(roleAccess.saveBuiltInRoleAccess(editor, "finance", {
+      grants: finance.grants,
+      version: finance.version,
+    })).rejects.toMatchObject({ status: 403 });
+    const staffAdmin = before.roles.find((role) => role.role === "admin")!;
+    await expect(roleAccess.saveBuiltInRoleAccess(editor, "admin", {
+      grants: staffAdmin.grants,
+      version: staffAdmin.version,
+    })).rejects.toMatchObject({ status: 403 });
+    const clerk = before.roles.find((role) => role.role === "clerk")!;
+    await expect(roleAccess.saveBuiltInRoleAccess(editor, "clerk", {
+      grants: [...clerk.grants, "op:organization.roles.scope.manage"],
+      version: clerk.version,
+    })).rejects.toMatchObject({ status: 403 });
+    await expect(roleAccess.saveBuiltInRoleAccess(editor, "clerk", {
+      grants: [...clerk.grants, "op:contracts.approve"],
+      version: clerk.version,
+    })).rejects.toMatchObject({ status: 403 });
+    await expect(roleAccess.saveBuiltInRoleAccess(editor, "clerk", {
+      grants: [...clerk.grants, "op:sales.viewTeam"],
+      version: clerk.version,
+    })).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("refuses approval after the requester loses role-access authority", async () => {
+    const before = await roleAccess.listBuiltInRoleAccess(superAdmin);
+    const finance = before.roles.find((item) => item.role === "finance")!;
+    if (!finance.grants.includes("op:organization.roles.access.manage")) {
+      await roleAccess.saveBuiltInRoleAccess(superAdmin, "finance", {
+        grants: [...finance.grants, "op:organization.roles.access.manage"],
+        version: finance.version,
+      });
+    }
+    const editor = (await auth.loadActorByUid(await uidFor(account("sample-finance").email)))!;
+    const clerk = (await roleAccess.listBuiltInRoleAccess(editor)).roles.find((role) => role.role === "clerk")!;
+    await roleAccess.saveBuiltInRoleAccess(editor, "clerk", {
+      grants: [...clerk.grants, "op:finance.reports.view"],
+      version: clerk.version,
+    });
+    const pending = (await roleAccess.listBuiltInRoleAccess(superAdmin)).requests.find((item) => item.targetId === "clerk" && item.status === "pending")!;
+    const latestFinance = (await roleAccess.listBuiltInRoleAccess(superAdmin)).roles.find((item) => item.role === "finance")!;
+    await roleAccess.saveBuiltInRoleAccess(superAdmin, "finance", {
+      grants: latestFinance.grants.filter((grantId) => grantId !== "op:organization.roles.access.manage"),
+      version: latestFinance.version,
+    });
+    editedRoles.push("finance", "clerk");
+    await expect(roleAccess.decideRoleAccessRequest(superAdmin, pending.id, "approve")).rejects.toMatchObject({ status: 409, code: "requester_ineligible" });
+    expect(await roleAccess.decideRoleAccessRequest(superAdmin, pending.id, "reject")).toMatchObject({ status: "rejected" });
   });
 
   it("warns before leaving a rule-required approval with no active holder", async () => {

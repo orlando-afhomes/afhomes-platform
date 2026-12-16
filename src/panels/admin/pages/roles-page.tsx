@@ -3,12 +3,22 @@
 import { EMPTY } from "@/shared/lib/empty-value";
 import { useCallback, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { ArrowDownAZ, ArrowUpAZ, Pencil, Trash2 } from "lucide-react";
-import { useAccessSnapshot } from "@/data/access-snapshot";
-import { PurgeDialog, usePurgeSelection } from "../components/purge-button";
-import type { DepartmentRole } from "@/modules/organization/types";
-import type { BuiltInRoleAccess } from "@/data/contracts/role-access";
-import { useBuiltInRoleAccess, useDepartments, useDepartmentRoles, useRoleOptions, useStaff } from "@/data/queries";
+import { ArrowDownAZ, ArrowUpAZ, Ban, Pencil } from "lucide-react";
+import { toast } from "sonner";
+import { activeRoles } from "@/modules/identity/active-roles";
+import { MODULE_ACTIONS, MODULE_CATALOG, RECORD_SCOPE_GROUPS, SPECIAL_PERMISSION_GROUPS } from "@/modules/identity/permissions";
+import { useDevIdentity } from "@/shared/providers/identity-provider";
+import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
+import { notify } from "@/shared/components/modern/app-toaster";
+import type { BuiltInRoleAccess, RoleAccessRequestView } from "@/data/contracts/role-access";
+import type { CustomRole, CustomRoleRequestView } from "@/data/contracts/custom-role";
+import {
+  useBuiltInRoleAccess,
+  useCustomRoles,
+  useDecideCustomRoleRequest,
+  useDecideRoleAccessRequest,
+  useDeleteCustomRole,
+} from "@/data/queries";
 import { DataTable, type ColumnDef, type DataTableColumnMeta } from "@/shared/components/modern/data-table";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
@@ -25,17 +35,126 @@ const STATUS_FILTER_ITEMS = [
   { value: "deactivated", label: "Deactivated" },
 ];
 
-// The narrow table keeps name, status, and row actions on screen; department,
-// modules, and staff counts stay available in the role details dialog.
+const TYPE_FILTER_ITEMS = [
+  { value: "all", label: "All role types" },
+  { value: "system", label: "System roles" },
+  { value: "custom", label: "Custom roles" },
+];
+
 const HIDE_BELOW_SM: DataTableColumnMeta = { className: "tw:hidden tw:sm:table-cell" };
 const HIDE_BELOW_LG: DataTableColumnMeta = { className: "tw:hidden tw:lg:table-cell" };
 
+const GRANT_LABELS = new Map<string, string>(
+  [...SPECIAL_PERMISSION_GROUPS, ...RECORD_SCOPE_GROUPS].flatMap((group) =>
+    group.operations.map((entry) => [`op:${entry.operation}`, entry.label] as const),
+  ),
+);
+function grantLabel(grantId: string): string {
+  if (GRANT_LABELS.has(grantId)) return GRANT_LABELS.get(grantId)!;
+  const match = /^crud:([^:]+):([^:]+)$/.exec(grantId);
+  if (match) {
+    const catalogEntry = MODULE_CATALOG.find((entry) => entry.id === match[1]);
+    const action = MODULE_ACTIONS.find((item) => item === match[2]);
+    if (catalogEntry && action) return `${catalogEntry.label} — ${action[0].toUpperCase()}${action.slice(1)}`;
+  }
+  return grantId;
+}
+
+type PendingAccessRequest = {
+  id: string;
+  source: "system" | "custom";
+  label: string;
+  proposedGrants: string[];
+  currentGrants: string[];
+  requestedByName: string;
+  status: RoleAccessRequestView["status"];
+};
+
+function PendingRoleRequests({ requests }: { requests: readonly PendingAccessRequest[] }) {
+  const { identity } = useDevIdentity();
+  const superAdmin = identity.status === "active" && activeRoles(identity).includes("super_admin");
+  const decideSystem = useDecideRoleAccessRequest();
+  const decideCustom = useDecideCustomRoleRequest();
+  const [confirming, setConfirming] = useState<{ request: PendingAccessRequest; decision: "approve" | "reject" } | null>(null);
+  const pending = requests.filter((request) => request.status === "pending");
+  if (pending.length === 0) return null;
+  const busy = decideSystem.isPending || decideCustom.isPending;
+  const run = async () => {
+    if (!confirming) return;
+    const { request, decision } = confirming;
+    try {
+      if (request.source === "custom") await decideCustom.mutateAsync({ id: request.id, decision });
+      else await decideSystem.mutateAsync({ id: request.id, decision });
+      toast.success(decision === "approve" ? "Role access approved." : "Role access request rejected.", {
+        description: decision === "approve" ? "The new access takes effect on the next request." : "The role keeps its current access.",
+      });
+    } catch (error) {
+      notify.actionError(error, decision === "approve" ? "Approval failed." : "Rejection failed.");
+    } finally {
+      setConfirming(null);
+    }
+  };
+  return (
+    <section aria-label="Pending role-access approvals" className="tw:flex tw:flex-col tw:gap-2">
+      <h2 className="tw:text-sm tw:font-semibold">Pending role-access approvals</h2>
+      <div className="tw:flex tw:flex-col tw:gap-2">
+        {pending.map((request) => {
+          const current = new Set(request.currentGrants);
+          const proposed = new Set(request.proposedGrants);
+          const added = request.proposedGrants.filter((grantId) => !current.has(grantId));
+          const removed = request.currentGrants.filter((grantId) => !proposed.has(grantId));
+          return (
+            <article key={request.id} className="tw:flex tw:flex-col tw:gap-3 tw:rounded-xl tw:border tw:border-border tw:bg-card tw:p-3">
+              <div className="tw:flex tw:flex-wrap tw:items-start tw:justify-between tw:gap-2">
+                <div>
+                  <h3 className="tw:text-sm tw:font-semibold">{request.label}</h3>
+                  <p className="tw:text-xs tw:text-muted-foreground">
+                    Requested by {request.requestedByName}. Current access stays in place until approval.
+                  </p>
+                </div>
+                {superAdmin ? (
+                  <div className="tw:flex tw:gap-2">
+                    <Button type="button" size="sm" onClick={() => setConfirming({ request, decision: "approve" })}>Approve</Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => setConfirming({ request, decision: "reject" })}>Reject</Button>
+                  </div>
+                ) : null}
+              </div>
+              <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:md:grid-cols-2">
+                <div>
+                  <p className="tw:text-xs tw:font-medium">Added</p>
+                  {added.length ? <ul className="tw:mt-1 tw:list-disc tw:pl-4 tw:text-xs">{added.map((grantId) => <li key={grantId}>{grantLabel(grantId)}</li>)}</ul> : <p className="tw:text-xs tw:text-muted-foreground">None</p>}
+                </div>
+                <div>
+                  <p className="tw:text-xs tw:font-medium">Removed</p>
+                  {removed.length ? <ul className="tw:mt-1 tw:list-disc tw:pl-4 tw:text-xs">{removed.map((grantId) => <li key={grantId}>{grantLabel(grantId)}</li>)}</ul> : <p className="tw:text-xs tw:text-muted-foreground">None</p>}
+                </div>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+      <ConfirmDialog
+        open={confirming !== null}
+        title={confirming?.decision === "approve" ? "Approve this role-access change?" : "Reject this role-access change?"}
+        description={confirming?.decision === "approve"
+          ? "The proposed access takes effect on the next request. Existing workflow and protected-account safeguards still apply."
+          : "The role keeps its current access. The requester must submit a fresh change."}
+        confirmText={confirming?.decision === "approve" ? "Approve" : "Reject"}
+        tone={confirming?.decision === "approve" ? "default" : "warning"}
+        pending={busy}
+        onConfirm={() => void run()}
+        onClose={() => { if (!busy) setConfirming(null); }}
+      />
+    </section>
+  );
+}
+
 const RoleDialogs = dynamic(() => import("./role-dialogs").then(({ RoleDialogs }) =>
-  function DepartmentRoleRecordDialogs(props: React.ComponentProps<typeof RoleDialogs>) {
+  function CustomRoleRecordDialogs(props: React.ComponentProps<typeof RoleDialogs>) {
     return <>
       <RoleDialogs {...props} />
-      {props.viewRole ? <ReadOpenedRecord type="department-role" id={props.viewRole.id} /> : null}
-      {props.open && props.editRole ? <ReadOpenedRecord type="department-role" id={props.editRole.id} /> : null}
+      {props.viewRole ? <ReadOpenedRecord type="custom-role" id={props.viewRole.id} /> : null}
+      {props.open && props.editRole ? <ReadOpenedRecord type="custom-role" id={props.editRole.id} /> : null}
     </>;
   },
 ), { loading: () => null });
@@ -48,136 +167,200 @@ const BuiltInRoleAccessDialog = dynamic(() => import("./role-dialogs").then(({ B
   },
 ), { loading: () => null });
 
+type RoleRow = { name: string } & (
+  | { type: "system"; role: BuiltInRoleAccess }
+  | { type: "custom"; role: CustomRole }
+);
+
 /** The area page owns "Create role" in the page header and passes `creating` down. */
 export function RolesPage({
   embedded = false,
   creating = false,
   onCreatingChange,
 }: { embedded?: boolean; creating?: boolean; onCreatingChange?: (creating: boolean) => void } = {}) {
-  const rolesQuery = useDepartmentRoles();
-  const roleOptionsQuery = useRoleOptions();
-  const departmentsQuery = useDepartments();
-  const staffQuery = useStaff();
+  const { identity } = useDevIdentity();
+  const superAdmin = identity.status === "active" && activeRoles(identity).includes("super_admin");
   const builtInQuery = useBuiltInRoleAccess();
-  const [purging, setPurging] = useState<DepartmentRole | null>(null);
-  const isRowUnread = useUnreadRows("department-role");
-  const markRead = useMarkRecordRead("department-role");
-  const isBuiltInUnread = useUnreadRows<BuiltInRoleAccess>("system-role", (role) => role.role);
+  const customQuery = useCustomRoles();
+  const deleteRole = useDeleteCustomRole();
+  const isSystemUnread = useUnreadRows<BuiltInRoleAccess>("system-role", (role) => role.role);
+  const isCustomUnread = useUnreadRows<CustomRole>("custom-role");
+  const markCustomRead = useMarkRecordRead("custom-role");
 
   const [search, setSearch] = useState("");
   const [accessRole, setAccessRole] = useState<BuiltInRoleAccess | null>(null);
-  const [departmentFilter, setDepartmentFilter] = useState("all");
+  const [typeFilter, setTypeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [sortAsc, setSortAsc] = useState(true);
   const [editDialog, setEditDialog] = useState(false);
-  const [editRole, setEditRole] = useState<DepartmentRole | null>(null);
-  const [viewRole, setViewRole] = useState<DepartmentRole | null>(null);
+  const [editRole, setEditRole] = useState<CustomRole | null>(null);
+  const [viewRole, setViewRole] = useState<CustomRole | null>(null);
+  const [deactivating, setDeactivating] = useState<CustomRole | null>(null);
   // A stale role from an earlier edit must not leak into the create form.
   if (creating && editRole !== null) setEditRole(null);
 
-  const roles = useMemo(() => rolesQuery.data ?? [], [rolesQuery.data]);
-  const departments = useMemo(() => departmentsQuery.data ?? [], [departmentsQuery.data]);
-  const staff = useMemo(() => staffQuery.data ?? [], [staffQuery.data]);
-  const manageable = useMemo(
-    () => new Set((roleOptionsQuery.data ?? []).filter((role) => role.manageable).map((role) => role.id)),
-    [roleOptionsQuery.data],
-  );
-
-  const departmentItems = useMemo(
-    () => [{ value: "all", label: "All departments" }, ...departments.map((dept) => ({ value: dept.id, label: dept.name }))],
-    [departments],
-  );
+  const systemRoles = useMemo(() => builtInQuery.data?.roles ?? [], [builtInQuery.data?.roles]);
+  const customRoles = useMemo(() => customQuery.data?.roles ?? [], [customQuery.data?.roles]);
 
   // Memoized so the table does not reset its page on unrelated renders.
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return roles
-      .filter((role) => {
-        if (departmentFilter !== "all" && role.departmentId !== departmentFilter) return false;
-        if (statusFilter !== "all" && role.status !== statusFilter) return false;
-        return term === "" || role.name.toLowerCase().includes(term);
+    const rows: RoleRow[] = [
+      ...systemRoles.map((role) => ({ type: "system" as const, name: role.label, role })),
+      ...customRoles.map((role) => ({ type: "custom" as const, name: role.name, role })),
+    ];
+    return rows
+      .filter((row) => {
+        if (typeFilter !== "all" && row.type !== typeFilter) return false;
+        const status = row.type === "system" ? "active" : row.role.status;
+        if (statusFilter !== "all" && status !== statusFilter) return false;
+        return row.name.toLowerCase().includes(term);
       })
       .sort((a, b) => (sortAsc ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name)));
-  }, [roles, departmentFilter, statusFilter, search, sortAsc]);
+  }, [systemRoles, customRoles, typeFilter, statusFilter, search, sortAsc]);
 
-  const access = useAccessSnapshot();
-  const canEdit = access.can("roles", "edit") && access.operations.has("organization.roles.manage");
-  const canPurge = usePurgeSelection();
-  const roleActions = useCallback((record: DepartmentRole): RowActionItem[] => {
-    if (!manageable.has(record.id)) return [];
+  const customRoleActions = useCallback((record: CustomRole): RowActionItem[] => {
     const items: RowActionItem[] = [];
-    if (canEdit) items.push({ key: "edit", label: "Edit Role", icon: Pencil, tone: "warning", variant: "warning", onClick: () => {
-      setViewRole(null);
-      setEditRole(record);
-      setEditDialog(true);
-    } });
-    if (canPurge) items.push({ key: "purge", label: "Delete Permanently", icon: Trash2, tone: "danger", variant: "destructive", onClick: () => setPurging(record) });
+    if (record.editable) items.push({
+      key: "edit",
+      label: "Edit Role",
+      icon: Pencil,
+      tone: "warning",
+      variant: "warning",
+      onClick: () => {
+        setViewRole(null);
+        setEditRole(record);
+        setEditDialog(true);
+      },
+    });
+    if (superAdmin && record.status === "active") items.push({
+      key: "deactivate",
+      label: "Deactivate Role",
+      icon: Ban,
+      tone: "danger",
+      variant: "destructive",
+      onClick: () => setDeactivating(record),
+    });
     return items;
-  }, [manageable, canEdit, canPurge]);
+  }, [superAdmin]);
+
+  const runDeactivate = async () => {
+    if (!deactivating) return;
+    const target = deactivating;
+    try {
+      await deleteRole.mutateAsync(target.id);
+      setDeactivating(null);
+      if (viewRole?.id === target.id) setViewRole(null);
+      toast.success("Role deactivated.", { description: `${target.name} stays on record but gives no access.` });
+    } catch (error) {
+      notify.actionError(error, "Deactivation failed.");
+    }
+  };
 
   // Memoized: TanStack renders cell functions as components, so a new columns
   // array on every render would remount every cell (and its open dialogs).
-  const columns = useMemo<ColumnDef<DepartmentRole, unknown>[]>(() => {
-    const departmentName = (departmentId: string) =>
-      departments.find((item) => item.id === departmentId)?.name ?? EMPTY;
-    return [
-      {
-        id: "name",
-        header: "Name",
-        cell: ({ row }) => (
-          <span className="tw:font-semibold">{row.original.name}</span>
-        ),
-      },
-      { id: "department", header: "Department", meta: HIDE_BELOW_SM, cell: ({ row }) => departmentName(row.original.departmentId) },
-      {
-        id: "modules",
-        header: "Modules",
-        meta: HIDE_BELOW_LG,
-        cell: ({ row }) => row.original.moduleIds.filter((id) => !id.startsWith("op:")).length,
-      },
-      {
-        id: "assigned",
-        header: "Staff",
-        meta: HIDE_BELOW_LG,
-        cell: ({ row }) => staff.filter((member) => member.departmentRoleId === row.original.id).length,
-      },
-      { id: "status", header: "Status", cell: ({ row }) => <StatusBadge status={row.original.status} /> },
-      {
-        id: "actions",
-        header: "Actions",
-        cell: ({ row }) => {
-          const record = row.original;
-          // Protected or out-of-scope roles show no actions; the repository rejects them too.
-          if (!manageable.has(record.id)) {
-            return (
-              <div className="tw:flex tw:justify-end">
-                <Badge variant="outline" title="Your access does not cover this role.">
-                  {record.isProtected ? "Protected" : "Restricted"}
-                </Badge>
-              </div>
-            );
-          }
+  const columns = useMemo<ColumnDef<RoleRow, unknown>[]>(() => [
+    {
+      id: "name",
+      header: "Name",
+      cell: ({ row }) => <span className="tw:font-semibold">{row.original.name}</span>,
+    },
+    { id: "type", header: "Type", cell: ({ row }) => row.original.type === "system" ? "System role" : "Custom role" },
+    {
+      id: "permissions",
+      header: "Permissions",
+      meta: HIDE_BELOW_SM,
+      cell: ({ row }) => row.original.role.grants.length,
+    },
+    {
+      id: "accounts",
+      header: "Assigned accounts",
+      meta: HIDE_BELOW_LG,
+      cell: ({ row }) => row.original.type === "custom" ? row.original.role.assignedCount : EMPTY,
+    },
+    {
+      id: "status",
+      header: "Status",
+      cell: ({ row: { original } }) => {
+        if (original.type === "custom") {
           return (
-            <RowActionsMenu
-              itemName={record.name}
-              onOpen={() => markRead(record.id)}
-              extraItems={roleActions(record)}
-            />
+            <span className="tw:inline-flex tw:flex-wrap tw:items-center tw:gap-1.5">
+              <StatusBadge status={original.role.status} />
+              {original.role.pendingRequest ? <Badge variant="outline">Pending approval</Badge> : null}
+            </span>
           );
-        },
+        }
+        const { locked, pendingRequest, saved } = original.role;
+        return <Badge variant="outline">{locked ? "Locked" : pendingRequest ? "Pending approval" : saved ? "Saved access" : "Default access"}</Badge>;
       },
-    ];
-  }, [departments, staff, manageable, roleActions, markRead]);
+    },
+    {
+      id: "actions",
+      header: "Actions",
+      cell: ({ row }) => {
+        const { original } = row;
+        if (original.type === "system") {
+          const record = original.role;
+          return (
+            <Button type="button" variant="outline" size="sm" className="tw:min-h-11 tw:sm:min-h-8" {...unreadRowProps(isSystemUnread(record))} onClick={() => setAccessRole(record)}>
+              {record.locked || !record.editable ? "View access" : "Edit access"}
+              <span className="tw:sr-only"> for {record.label}</span>
+            </Button>
+          );
+        }
+        const record = original.role;
+        const actions = customRoleActions(record);
+        if (actions.length === 0) {
+          return (
+            <Button type="button" variant="outline" size="sm" className="tw:min-h-11 tw:sm:min-h-8" {...unreadRowProps(isCustomUnread(record))} onClick={() => setViewRole(record)}>
+              View role
+              <span className="tw:sr-only"> for {record.name}</span>
+            </Button>
+          );
+        }
+        return (
+          <RowActionsMenu
+            itemName={record.name}
+            onOpen={() => markCustomRead(record.id)}
+            extraItems={actions}
+          />
+        );
+      },
+    },
+  ], [customRoleActions, isCustomUnread, isSystemUnread, markCustomRead]);
 
   const sortLabel = sortAsc ? "Sort A-Z" : "Sort Z-A";
 
+  const pendingRequests = useMemo<PendingAccessRequest[]>(() => {
+    const systemKeys = new Set(systemRoles.map((role) => role.role));
+    const system = (builtInQuery.data?.requests ?? [])
+      .filter((request: RoleAccessRequestView) => request.targetType === "system" && systemKeys.has(request.targetId as BuiltInRoleAccess["role"]))
+      .map((request) => ({
+        id: request.id,
+        source: "system" as const,
+        label: request.label,
+        proposedGrants: request.proposedGrants,
+        currentGrants: request.currentGrants,
+        requestedByName: request.requestedByName,
+        status: request.status,
+      }));
+    const custom = (customQuery.data?.requests ?? []).map((request: CustomRoleRequestView) => ({
+      id: request.id,
+      source: "custom" as const,
+      label: request.label,
+      proposedGrants: request.proposedGrants,
+      currentGrants: request.currentGrants,
+      requestedByName: request.requestedByName,
+      status: request.status,
+    }));
+    return [...system, ...custom];
+  }, [builtInQuery.data?.requests, customQuery.data?.requests, systemRoles]);
+
   // A failed directory load reads as a retryable error, never as an empty table.
-  const listError = rolesQuery.error ?? roleOptionsQuery.error ?? departmentsQuery.error ?? staffQuery.error;
+  const listError = builtInQuery.error ?? customQuery.error;
   const retryLists = () => {
-    void rolesQuery.refetch();
-    void roleOptionsQuery.refetch();
-    void departmentsQuery.refetch();
-    void staffQuery.refetch();
+    void builtInQuery.refetch();
+    void customQuery.refetch();
   };
 
   return (
@@ -192,7 +375,7 @@ export function RolesPage({
         onSearch={setSearch}
         searchLabel="Search roles"
         filters={[
-          { label: "Role department filter", value: departmentFilter, onChange: setDepartmentFilter, options: departmentItems },
+          { label: "Role type filter", value: typeFilter, onChange: setTypeFilter, options: TYPE_FILTER_ITEMS },
           { label: "Role status filter", value: statusFilter, onChange: setStatusFilter, options: STATUS_FILTER_ITEMS },
         ]}
       >
@@ -201,57 +384,33 @@ export function RolesPage({
           {sortLabel}
         </Button>
       </FilterBar>
-      {builtInQuery.isError ? (
-        <p className="tw:text-sm tw:text-muted-foreground">Built-in role access could not be loaded.</p>
-      ) : builtInQuery.data ? (
-        <section aria-label="Built-in roles" className="tw:flex tw:flex-col tw:gap-2">
-          <div className="tw:flex tw:flex-col tw:gap-0.5">
-            <h2 className="tw:text-sm tw:font-semibold">Built-in roles</h2>
-            <p className="tw:text-xs tw:text-muted-foreground">View, Create, Edit and Delete per module. The Super Administrator is locked.</p>
-          </div>
-          <div className="tw:grid tw:grid-cols-1 tw:gap-2 tw:sm:grid-cols-2 tw:xl:grid-cols-3">
-            {builtInQuery.data.roles.map((role) => {
-              const unread = isBuiltInUnread(role);
-              return (
-                <div key={role.role} className="tw:flex tw:items-center tw:justify-between tw:gap-2 tw:rounded-xl tw:border tw:border-border tw:bg-card tw:p-3 tw:data-[unread]:bg-(--color-brand-soft)/70" data-unread={unread || undefined}>
-                  <div className="tw:flex tw:flex-col">
-                    <span className="tw:text-sm tw:font-medium">
-                      {unread ? <span aria-hidden="true" className="tw:mr-2 tw:inline-block tw:size-2 tw:rounded-full tw:bg-destructive tw:align-middle" /> : null}
-                      {role.label}
-                    </span>
-                    <span className="tw:text-xs tw:text-muted-foreground">
-                      {role.locked ? "Full access, locked" : role.saved ? "Saved access" : "Day-one defaults"}
-                    </span>
-                  </div>
-                  <Button type="button" variant="outline" size="sm" className="tw:min-h-11 tw:sm:min-h-8" {...unreadRowProps(unread)} onClick={() => setAccessRole(role)}>
-                    {role.locked || !role.editable ? "View access" : "Edit access"}
-                  </Button>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      ) : null}
+      <PendingRoleRequests requests={pendingRequests} />
       <QueryState
-        isLoading={rolesQuery.isLoading || departmentsQuery.isLoading || staffQuery.isLoading}
+        isLoading={builtInQuery.isLoading || customQuery.isLoading}
         error={listError}
         onRetry={retryLists}
       >
-      <DataTable<DepartmentRole>
-        caption="Roles"
-        data={filtered}
-        columns={columns}
-        isRowUnread={isRowUnread}
-        getRowId={(role) => role.id}
-        emptyText="No roles found."
-        onRowOpen={(role) => { markRead(role.id); setViewRole(role); }}
-      />
+        <DataTable<RoleRow>
+          caption="Roles"
+          data={filtered}
+          columns={columns}
+          isRowUnread={(row) => row.type === "system" ? isSystemUnread(row.role) : isCustomUnread(row.role)}
+          getRowId={(row) => row.type === "system" ? `system:${row.role.role}` : row.role.id}
+          emptyText="No roles found."
+          onRowOpen={(row) => {
+            if (row.type === "system") setAccessRole(row.role);
+            else {
+              markCustomRead(row.role.id);
+              setViewRole(row.role);
+            }
+          }}
+        />
       </QueryState>
       <RoleDialogs
         open={editDialog || creating}
         editRole={editRole}
         viewRole={viewRole}
-        viewActions={viewRole ? roleActions(viewRole) : []}
+        viewActions={viewRole ? customRoleActions(viewRole) : []}
         onCloseForm={() => {
           setEditDialog(false);
           onCreatingChange?.(false);
@@ -260,20 +419,16 @@ export function RolesPage({
         onCloseView={() => setViewRole(null)}
       />
       <BuiltInRoleAccessDialog role={accessRole} onClose={() => setAccessRole(null)} />
-      {purging ? (
-        <PurgeDialog
-          type="role"
-          recordId={purging.id}
-          open
-          onClose={() => setPurging(null)}
-          onDone={() => {
-            if (viewRole?.id === purging.id) setViewRole(null);
-            setPurging(null);
-            void rolesQuery.refetch();
-            void roleOptionsQuery.refetch();
-          }}
-        />
-      ) : null}
+      <ConfirmDialog
+        open={deactivating !== null}
+        title={`Deactivate ${deactivating?.name ?? "this role"}?`}
+        description="The role stays on record but stops granting access immediately. Assigned accounts keep the assignment history."
+        confirmText="Deactivate"
+        danger
+        pending={deleteRole.isPending}
+        onConfirm={() => void runDeactivate()}
+        onClose={() => { if (!deleteRole.isPending) setDeactivating(null); }}
+      />
     </AdminPage>
   );
 }

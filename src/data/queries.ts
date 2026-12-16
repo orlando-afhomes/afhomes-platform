@@ -6,7 +6,8 @@ import type { AdminModuleId } from "@/modules/identity/permissions";
 import type { DevRole } from "@/modules/identity/types";
 import type { CustomerDraftInput } from "@/modules/customers/types";
 import type { PurgeType } from "@/modules/data-cleanup/types";
-import type { DepartmentRole, Designation, StaffMember } from "@/modules/organization/types";
+import type { Designation, StaffMember } from "@/modules/organization/types";
+import type { CustomRoleStatus } from "@/data/contracts/custom-role";
 import type { CreateAccreditedSellerInput, CreateSalesNetworkMemberInput, UpdateSalesNetworkMemberInput } from "@/modules/sales-network/types";
 import { sellerEntryMayChangeOwnAccess } from "@/modules/sales-network/accredited-seller";
 import type { AccreditationStatusRequest, EndAccreditationInput, LiftSuspensionInput, SuspendAccreditationInput } from "@/data/contracts/accreditation-repository";
@@ -230,16 +231,6 @@ export function useAccountPolicies() {
   });
 }
 
-/** Department roles with the active identity's assign/manage authority. */
-export function useRoleOptions() {
-  const repositories = useRepositories();
-  const { identity } = useDevIdentity();
-  return useQuery({
-    queryKey: ["role-options", identity.id],
-    queryFn: ({ signal }) => repositories.roles.listForAssignment({ signal }),
-  });
-}
-
 /** Staff record actions and linked-account summaries for the active identity. */
 export function useStaffPolicies() {
   const repositories = useRepositories();
@@ -316,9 +307,31 @@ function invalidateAudit(queryClient: ReturnType<typeof useQueryClient>) {
  */
 function invalidateOrganization(queryClient: ReturnType<typeof useQueryClient>, identityId: string) {
   invalidateAudit(queryClient);
-  for (const key of ["staff", "staff-policies", "my-profile", "accounts", "account-policies", "departments", "department-roles", "role-options"]) {
+  for (const key of ["staff", "staff-policies", "my-profile", "accounts", "account-policies", "departments", "custom-roles", "role-approvals"]) {
     queryClient.invalidateQueries({ queryKey: [key, identityId] });
   }
+}
+
+/** Pending and decided manual role-approval requests plus custom role choices for the account screens. */
+export function useRoleApprovals(options: { enabled?: boolean } = {}) {
+  const repositories = useRepositories();
+  const { identity } = useDevIdentity();
+  return useQuery({
+    queryKey: ["role-approvals", identity.id],
+    queryFn: ({ signal }) => repositories.accounts.listRoleApprovals({ signal }),
+    enabled: options.enabled ?? true,
+  });
+}
+
+export function useDecideRoleApproval() {
+  const repositories = useRepositories();
+  const queryClient = useQueryClient();
+  const { identity } = useDevIdentity();
+  return useMutation({
+    meta: { affectsAccess: true },
+    mutationFn: (input: { id: string; decision: "approve" | "reject" }) => repositories.accounts.decideRoleApproval(input.id, input.decision),
+    onSuccess: () => invalidateOrganization(queryClient, identity.id),
+  });
 }
 
 export function useUpdateLinkedAccountStatus() {
@@ -333,7 +346,7 @@ export function useUpdateLinkedAccountStatus() {
   });
 }
 
-/** System role grants plus linked department-role grants for the active identity. */
+/** Effective System and Custom role module grants for the active identity. */
 export function useEffectiveModuleIds(): Set<AdminModuleId> {
   return useAccessSnapshot().modules;
 }
@@ -361,56 +374,69 @@ export function useUpdateDepartment() {
   });
 }
 
-export function useDepartmentRoles() {
+export function useCustomRoles(options: { enabled?: boolean } = {}) {
   const repositories = useRepositories();
   const { identity } = useDevIdentity();
   return useQuery({
-    queryKey: ["department-roles", identity.id],
-    queryFn: ({ signal }) => repositories.roles.list({ signal }),
+    queryKey: ["custom-roles", identity.id],
+    queryFn: ({ signal }) => repositories.customRoles.list({ signal }),
+    enabled: options.enabled ?? true,
   });
 }
 
-export function useCreateDepartmentRole() {
+function invalidateCustomRoles(queryClient: ReturnType<typeof useQueryClient>, identityId: string) {
+  invalidateOrganization(queryClient, identityId);
+  void queryClient.invalidateQueries({ queryKey: ACCESS_QUERY_KEY });
+}
+
+export function useCreateCustomRole() {
   const repositories = useRepositories();
   const queryClient = useQueryClient();
   const { identity } = useDevIdentity();
   return useMutation({
     meta: { affectsAccess: true },
-    mutationFn: (input: {
-      name: string;
-      departmentId: string;
-      moduleIds: string[];
-      status?: DepartmentRole["status"];
-    }) => repositories.roles.create(input),
-    onSuccess: () => invalidateOrganization(queryClient, identity.id),
+    mutationFn: (input: { name: string; grants: string[]; status?: CustomRoleStatus }) => repositories.customRoles.create(input),
+    onSuccess: () => invalidateCustomRoles(queryClient, identity.id),
   });
 }
 
-export function useUpdateDepartmentRole() {
+export function useUpdateCustomRole() {
   const repositories = useRepositories();
   const queryClient = useQueryClient();
   const { identity } = useDevIdentity();
   return useMutation({
     meta: { affectsAccess: true },
-    mutationFn: ({ id, ...body }: {
+    mutationFn: ({ id, ...input }: {
       id: string;
       name?: string;
-      departmentId?: string;
-      moduleIds?: string[];
-      status?: DepartmentRole["status"];
-    }) => repositories.roles.update(id, body),
-    onSuccess: () => invalidateOrganization(queryClient, identity.id),
+      grants?: string[];
+      status?: CustomRoleStatus;
+      version: number;
+      confirmNoHolder?: boolean;
+    }) => repositories.customRoles.update(id, input),
+    onSuccess: () => invalidateCustomRoles(queryClient, identity.id),
   });
 }
 
-export function useDeleteDepartmentRole() {
+export function useDeleteCustomRole() {
   const repositories = useRepositories();
   const queryClient = useQueryClient();
   const { identity } = useDevIdentity();
   return useMutation({
     meta: { affectsAccess: true },
-    mutationFn: (id: string) => repositories.roles.delete(id),
-    onSuccess: () => invalidateOrganization(queryClient, identity.id),
+    mutationFn: (id: string) => repositories.customRoles.delete(id),
+    onSuccess: () => invalidateCustomRoles(queryClient, identity.id),
+  });
+}
+
+export function useDecideCustomRoleRequest() {
+  const repositories = useRepositories();
+  const queryClient = useQueryClient();
+  const { identity } = useDevIdentity();
+  return useMutation({
+    meta: { affectsAccess: true },
+    mutationFn: ({ id, decision }: { id: string; decision: "approve" | "reject" }) => repositories.customRoles.decideRequest(id, decision),
+    onSuccess: () => invalidateCustomRoles(queryClient, identity.id),
   });
 }
 
@@ -437,6 +463,19 @@ export function useSaveBuiltInRoleAccess() {
   });
 }
 
+export function useDecideRoleAccessRequest() {
+  const repositories = useRepositories();
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { affectsAccess: true },
+    mutationFn: ({ id, decision }: { id: string; decision: "approve" | "reject" }) => repositories.roleAccess.decide(id, decision),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["built-in-role-access"] });
+      void queryClient.invalidateQueries({ queryKey: ACCESS_QUERY_KEY });
+    },
+  });
+}
+
 export function useCreateStaff() {
   const repositories = useRepositories();
   const queryClient = useQueryClient();
@@ -448,7 +487,6 @@ export function useCreateStaff() {
       displayName: string;
       position: string;
       departmentId?: string | null;
-      departmentRoleId?: string | null;
       email: string;
       avatarUrl?: string | null;
       accountId?: string | null;
@@ -491,7 +529,6 @@ export function useUpdateStaff() {
       displayName?: string;
       position?: string;
       departmentId?: string | null;
-      departmentRoleId?: string | null;
       status?: StaffMember["status"];
       avatarUrl?: string | null;
       accountId?: string | null;

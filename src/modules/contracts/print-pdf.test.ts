@@ -284,6 +284,11 @@ describe("dynamic VIP Grant template", () => {
     }
   });
 
+  it("refuses to render a Grant before the signed Reservation Agreement is recorded", async () => {
+    const contract = { ...purchase(tierContracts[0]), signedAgreementRecordedDate: undefined };
+    await expect(renderGrantForTest(contract)).rejects.toThrow("Record the signed Reservation Agreement first.");
+  });
+
   it("prints Spot Cash, Move A, Move B, Non-Standard, and a new approved plan from the same layout", async () => {
     const spotCash = planContract(tierContracts[2], {
       schemeId: "scheme-spot-cash", schemeLabel: "Spot Cash", vipNumber: "26112300001G1C01S",

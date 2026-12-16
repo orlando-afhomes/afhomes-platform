@@ -317,21 +317,26 @@ export const DepartmentBody = z.strictObject({
 });
 export const DepartmentPatch = DepartmentBody.partial();
 
-export const DepartmentRoleBody = z.strictObject({
+/** A user-created direct-access role: name plus the full crud:/op: grant list. */
+const customRoleGrants = z.array(z.string().max(80)).max(400);
+export const CustomRoleBody = z.strictObject({
   name: orgName,
-  departmentId: idField,
-  // crud:<module>:<action> and op:<operation> ids; a full grid can exceed the old 50-entry limit.
-  moduleIds: z.array(z.string().max(80)).min(1).max(300),
+  grants: customRoleGrants,
   status: z.enum(["active", "deactivated"]).optional(),
 });
-export const DepartmentRolePatch = z.strictObject({
+export const CustomRolePatch = z.strictObject({
   name: orgName.optional(),
-  departmentId: idField.optional(),
-  moduleIds: z.array(z.string().max(80)).min(1).max(300).optional(),
+  grants: customRoleGrants.optional(),
   status: z.enum(["active", "deactivated"]).optional(),
+  version: z.number().int().min(0),
+  confirmNoHolder: z.boolean().optional(),
 });
 
 /** One built-in role grid: the full box and special-permission list, with the version it was read at. */
+export const RoleAccessDecisionBody = z.strictObject({
+  decision: z.enum(["approve", "reject"]),
+});
+
 export const SystemRoleAccessBody = z.strictObject({
   grants: z.array(z.string().max(80)).max(400),
   version: z.number().int().min(0),
@@ -345,20 +350,18 @@ export const StaffBody = z.strictObject({
   displayName: orgName,
   position: z.string().max(120),
   departmentId: idField.nullable().optional(),
-  departmentRoleId: idField.nullable().optional(),
   email: orgEmail,
   avatarUrl: z.string().max(500).nullable().optional(),
   accountId: idField.nullable().optional(),
   provisionPendingAccount: z.boolean().optional(),
   initialPassword: initialPassword.optional(),
-  systemRoleIds: z.array(z.string().max(30)).max(20).optional(),
+  systemRoleIds: z.array(z.string().max(80)).max(20).optional(),
   ...profileFields,
 });
 export const StaffPatch = z.strictObject({
   displayName: orgName.optional(),
   position: z.string().max(120).optional(),
   departmentId: idField.nullable().optional(),
-  departmentRoleId: idField.nullable().optional(),
   email: orgEmail.optional(),
   avatarUrl: z.string().max(500).nullable().optional(),
   accountId: idField.nullable().optional(),
@@ -368,7 +371,7 @@ export const StaffPatch = z.strictObject({
 export const AccountBody = z.strictObject({
   displayName: orgName,
   email: orgEmail,
-  roleIds: z.array(z.string().max(30)).max(20),
+  roleIds: z.array(z.string().max(80)).max(20),
   departmentId: idField.nullable().optional(),
   initialPassword: initialPassword.optional(),
 });
@@ -377,7 +380,7 @@ export const AccountPatch = z.strictObject({
   email: orgEmail.optional(),
   departmentId: idField.nullable().optional(),
 });
-export const AccountRoleBody = z.strictObject({ role: z.string().min(1).max(30) });
+export const AccountRoleBody = z.strictObject({ role: z.string().min(1).max(80) });
 export const AccountStatusBody = z.strictObject({ status: z.enum(["pending", "active", "suspended", "deactivated"]) });
 export const StaffStatusBody = z.strictObject({ status: z.enum(["active", "suspended", "deactivated"]) });
 

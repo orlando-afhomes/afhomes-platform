@@ -9,11 +9,10 @@ import { assertSeedTarget } from "@/data/seed/target-guard";
 import { buildPaymentSchemes, buildProducts } from "@/data/seed/catalog";
 import { buildSampleSeed } from "@/data/seed/sample";
 import { vipMonthPrefix } from "@/modules/membership/rules";
-import { buildBaselineDepartments, buildDepartments, buildRoles } from "@/data/seed/organization";
+import { buildBaselineDepartments, buildDepartments } from "@/data/seed/organization";
 import { PRINT_TEMPLATES } from "@/modules/contracts/print-templates";
 import { seedExperiences } from "@/modules/experiences/sample-seed";
 import { activeRoles } from "@/modules/identity/active-roles";
-import { DELEGABLE_MODULES } from "@/modules/identity/permissions";
 import { seedOutlets, seedReferenceEntries } from "@/modules/settings/lists";
 import { normalizePhilippineMobile } from "@/shared/utils/input-sanitizers";
 import { customerCreatedOn, customerListRank } from "@/modules/customers/rules";
@@ -327,18 +326,10 @@ if (!sample) {
     departmentIds.set(department.id, id!);
   }
   const departmentId = departmentIds.get("dept-smart-system")!;
-  const roleId = await insert("DepartmentRole", "departmentRole", {
-    name: "Super Admin",
-    departmentId,
-    moduleIds: [...DELEGABLE_MODULES],
-    status: "active",
-    isProtected: true,
-  });
   const staffId = await insert("StaffMember", "staffMember", {
     displayName: superIdentity.displayName,
     position: "Super Administrator",
     departmentId,
-    departmentRoleId: roleId,
     status: "active",
     email: superAccount.email,
     profile: {},
@@ -347,7 +338,7 @@ if (!sample) {
   await gql(`mutation($id: UUID!, $head: String!) { department_update(id: $id, data: { headStaffId: $head }) }`, { id: departmentId, head: staffId });
 }
 
-// Link the sample staff to their sign-in accounts and department roles.
+// Link the sample staff to their sign-in accounts. Departments organize staff; access comes from System/Custom roles.
 if (sample) {
   const departmentIds = new Map<string, string>();
   const departments = buildDepartments();
@@ -361,17 +352,6 @@ if (sample) {
     });
     departmentIds.set(department.id, id!);
   }
-  const roleIds = new Map<string, string>();
-  for (const role of buildRoles()) {
-    const id = await insert("DepartmentRole", "departmentRole", {
-      name: role.name,
-      departmentId: departmentIds.get(role.departmentId),
-      moduleIds: role.moduleIds,
-      status: role.status,
-      isProtected: role.isProtected ?? false,
-    });
-    roleIds.set(role.id, id!);
-  }
   const cleanName = (displayName: string) => displayName.split(" · ")[0];
   let superStaffId: string | undefined;
   for (const spec of sample.staff) {
@@ -381,7 +361,6 @@ if (sample) {
       displayName: cleanName(identity.displayName),
       position: spec.position,
       departmentId: departmentIds.get(spec.departmentId),
-      departmentRoleId: roleIds.get(spec.roleId),
       status: "active",
       email: account.email,
       profile: {},

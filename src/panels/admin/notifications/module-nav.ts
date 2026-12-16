@@ -57,6 +57,7 @@ const RECORD_TABS: Readonly<Record<string, NotificationDestination>> = {
   account: { area: "organization", tab: "staff" },
   department: { area: "organization", tab: "departments" },
   "department-role": { area: "organization", tab: "roles" },
+  "custom-role": { area: "organization", tab: "roles" },
   "system-role": { area: "organization", tab: "roles" },
   commission: { area: "commissions", tab: "commissions" },
   "commission-position-rate": { area: "commissions", tab: "rates" },

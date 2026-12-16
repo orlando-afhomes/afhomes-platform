@@ -17,6 +17,8 @@ export type DevRole =
 
 export type AccountStatus = "active" | "inactive" | "suspended";
 
+export type CustomRoleAccess = { id: string; name?: string; status: string; grants: readonly string[] };
+
 export type DevIdentity = {
   id: string;
   displayName: string;
@@ -25,18 +27,18 @@ export type DevIdentity = {
   memberId: string | null;
   branchId: string | null;
   status: AccountStatus;
-  /** Optional link to a staff record for department-role module grants. */
+  /** Optional link to a staff record for profile and UI presentation. */
   staffId?: string | null;
-  /** Delegable module grants from the linked department role, only while staff, role and department are active. */
-  departmentRoleModuleIds?: readonly string[] | null;
-  /** Code of the active staff department when it matches the active role's department. */
-  activeDepartmentRoleCode?: string | null;
   roleAssignments?: Array<{ role: DevRole; status: "active" | "inactive" | "archived" }>;
   /**
    * Saved built-in role grids (`crud:` boxes and `op:` permissions), read with the
    * account. A missing role key means the code day-one defaults apply.
    */
   roleAccess?: Partial<Record<DevRole, readonly string[]>> | null;
+  /** True when the saved role grids could not be loaded; non-Super accounts then receive no access. */
+  roleAccessUnavailable?: boolean;
+  /** Directly assigned custom roles; only active roles contribute their saved grants. */
+  customRoles?: readonly CustomRoleAccess[] | null;
 };
 
 export type Scope = "own" | "team" | "all";

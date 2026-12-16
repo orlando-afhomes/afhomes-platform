@@ -19,8 +19,8 @@ export type AccountActionPolicy = {
   canManageRoles: boolean;
   /** Administrator and Super Administrator may request a password reset email (owner decision 2026-11-25). */
   canResetPassword: boolean;
-  assignableRoles: DevRole[];
-  revocableRoles: DevRole[];
+  assignableRoles: string[];
+  revocableRoles: string[];
   allowedStatuses: AccountStatus[];
   /** Why actions are limited, or null when nothing is restricted. */
   restriction: string | null;
@@ -51,7 +51,8 @@ export type Account = {
   id: string;
   displayName: string;
   email: string;
-  roleIds: DevRole[];
+  /** Active system roles and `custom:<32hex>` custom-role assignments. */
+  roleIds: string[];
   status: AccountStatus;
   departmentId: string | null;
   createdAt: string;

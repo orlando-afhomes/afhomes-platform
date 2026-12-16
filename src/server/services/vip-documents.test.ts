@@ -14,10 +14,10 @@ vi.mock("@/server/audit", () => ({ recordAudit: records.audit }));
 
 const id = "00000000000040008000000000000001";
 const admin: Actor = { userId: id, accountStatus: "active", portal: "admin", identity: { id, displayName: "Test", memberId: null, branchId: null, roles: ["super_admin"], status: "active" } };
-const ims: Actor = { ...admin, identity: { ...admin.identity, staffId: id, activeDepartmentRoleCode: "IMS/SMD", departmentRoleModuleIds: ["op:vip-documents.print"] } };
+const ordinaryAdmin: Actor = { ...admin, identity: { ...admin.identity, roles: ["admin"] } };
 const contract = {
   id, customerId: id, genealogy: [], status: "finalized", signedAgreementRecordedDate: "2026-12-01",
-  vipNumber: "26120100001B1T04S", productCode: "B1", schemeId: "scheme-installment-4m", classification: "S",
+  vipNumber: "26120100001B1T04S", productCode: "B1", schemeId: "scheme-installment-4m", schemeStatus: "configured", classification: "S",
   priceCentavos: 7_200_000, requiredInitialCentavos: 2_550_000, createdAt: "2026-12-01", customerAccepted: true,
   validityYears: 7,
   benefits: { vipDiscountPercent: 15, earningCycles: 5, lifetimePoints: 50_000, pointsPerCycle: 10_000, weekdayPointsPerCycle: 7_000, weekendPointsPerCycle: 3_000, minSpendPerCycleCentavos: 100_000, supplementaryHolders: 0 },
@@ -34,9 +34,17 @@ describe("preparing a Grant from live records", () => {
     records.customer.mockResolvedValue({ displayName: "Ana Santos", firstName: "Ana", lastName: "Santos" });
   });
 
-  it("denies even a Super Administrator without designated IMS access, before loading the record", async () => {
-    await expect(savedVipDocument(admin, id, "grant")).rejects.toMatchObject({ status: 403 });
+  it("denies an ordinary Administrator without designated IMS access, before loading the record", async () => {
+    await expect(savedVipDocument(ordinaryAdmin, id, "grant")).rejects.toMatchObject({ status: 403 });
     expect(records.contract).not.toHaveBeenCalled();
+  });
+
+  it("returns a Grant conflict for inconsistent saved benefits even when payment is verified", async () => {
+    records.contract.mockResolvedValue({ contract: { ...contract, benefits: { ...contract.benefits, lifetimePoints: 49_000 } } });
+    await expect(savedVipDocument(admin, id, "grant")).rejects.toMatchObject({
+      status: 409, code: "grant_not_ready", message: expect.stringMatching(/annual Welcome Gift tranches/),
+    });
+    expect(records.audit).not.toHaveBeenCalled();
   });
 
   it("issues an audited Spot Cash Grant only after full verification, then blocks reprint after a reversal", async () => {
@@ -45,15 +53,19 @@ describe("preparing a Grant from live records", () => {
       priceCentavos: 5_760_000, requiredInitialCentavos: 5_760_000,
       schedule: [contract.schedule[0], { seq: 2, label: "Balance", amountCentavos: 4_760_000, purpose: "full", dueDate: "2026-12-08" }],
     } });
-    await expect(savedVipDocument(ims, id, "grant")).rejects.toMatchObject({ code: "grant_not_ready" });
+    await expect(savedVipDocument(admin, id, "grant")).rejects.toMatchObject({
+      status: 409, code: "grant_not_ready", message: "The full contract price has not been verified after any refunds or reversals.",
+    });
     expect(records.audit).not.toHaveBeenCalled();
     const paid = { ...payment, amountCentavos: 5_760_000 };
     records.payments.mockResolvedValue([paid]);
-    const copy = await savedVipDocument(ims, id, "grant");
+    const copy = await savedVipDocument(admin, id, "grant");
     expect(new TextDecoder().decode(copy.bytes.subarray(0, 4))).toBe("%PDF");
     expect(records.audit).toHaveBeenCalledWith(expect.objectContaining({ actorUserId: id, entityId: id, details: { kind: "grant", draft: false } }));
     records.payments.mockResolvedValueOnce([{ ...paid, adjustments: [{ amountCentavos: 100 }] }]);
-    await expect(savedVipDocument(ims, id, "grant")).rejects.toMatchObject({ code: "grant_not_ready" });
+    await expect(savedVipDocument(admin, id, "grant")).rejects.toMatchObject({
+      status: 409, code: "grant_not_ready", message: "The full contract price has not been verified after any refunds or reversals.",
+    });
     expect(records.audit).toHaveBeenCalledTimes(1);
   });
 });

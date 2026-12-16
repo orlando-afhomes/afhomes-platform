@@ -8,8 +8,7 @@ import { firstOpenDate } from "@/modules/finance/month-close";
 import { PAYMENT_METHODS, type Payment } from "@/modules/finance/types";
 import { totalVerifiedCentavos } from "@/modules/finance/rules";
 import { hasOperationPermission } from "@/modules/identity/permissions";
-import { BROAD_BUSINESS_ROLES, canSeeContractRecord } from "@/modules/identity/record-scope";
-import { activeRoles } from "@/modules/identity/active-roles";
+import { canSeeContractRecord } from "@/modules/identity/record-scope";
 import type { OrgMember } from "@/modules/organization/types";
 import { DEFAULT_IGP_GRANT_TIER_RULES, type IgpBuyerMembership, type IgpGrantTierRule, type IgpProject, type IgpReceipt, type IgpSale, type IgpScheme, type IgpUnit, type JadAccreditation } from "@/modules/igp/types";
 import { formatIgpSeriesNumber, grantTierRulesProblem, igpChecklist, igpCountedPayments, igpGrantTier, igpMilestones, igpPriceBand, igpReceiptPayment, isIgpDefaultReviewDue, jadAccreditationOn, jadNumberProblem } from "@/modules/igp/rules";
@@ -116,7 +115,7 @@ function toIgpSale(row: IgpRow, computeRegisterMilestones = true): IgpSaleRecord
 function canSeeSale(actor: Actor, sale: Pick<IgpSale, "sellerMemberId" | "referrerMemberId" | "genealogy">): boolean {
   const identity = actor.identity;
   if (identity.status !== "active") return false;
-  if (activeRoles(identity).some((role) => BROAD_BUSINESS_ROLES.has(role))) return true;
+  if (hasOperationPermission(identity, "sales.viewAll")) return true;
   const own = identity.memberId !== null && (identity.memberId === sale.sellerMemberId || identity.memberId === sale.referrerMemberId);
   return (hasOperationPermission(identity, "sales.viewOwn") && own) ||
     (hasOperationPermission(identity, "sales.viewTeam") && (own || canSeeContractRecord(identity, { genealogy: sale.genealogy })));

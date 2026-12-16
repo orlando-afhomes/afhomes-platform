@@ -2,7 +2,8 @@ import { Ban, Check, CreditCard, ExternalLink, FileCheck, FileSignature, Handsha
 import type { RowActionItem, RowActionTone } from "@/shared/components/modern/row-menu";
 import type { DetailAction } from "@/shared/components/modern/detail-actions";
 import type { ContractRowFlags, ContractView } from "@/data/contracts/contract-repository";
-import { activeIdentityRoles, BROAD_ROLES, canConfirmNonStandardLevelChange, canRequestNonStandardLevelChange } from "@/modules/identity/record-scope";
+import { canConfirmNonStandardLevelChange, canRequestNonStandardLevelChange } from "@/modules/identity/record-scope";
+import { hasOperationPermission } from "@/modules/identity/permissions";
 import type { DevIdentity } from "@/modules/identity/types";
 import type { SaleView } from "@/data/contracts/sale-repository";
 import type { ConfirmRunInput } from "@/shared/components/modern/use-confirm";
@@ -320,7 +321,7 @@ export type ContractActionAccess = {
  * `hasActiveMembership`/`hasCard`/`hasVerifiedMoney` follow `actionFlags`; the sale facts come with them.
  */
 export function contractMenuInputs(contract: ContractView, access: ContractActionAccess, identity: DevIdentity, flags: ContractRowFlags | undefined = contract.actionFlags) {
-  const broad = activeIdentityRoles(identity).some((role) => BROAD_ROLES.has(role));
+  const broad = hasOperationPermission(identity, "sales.viewAll");
   const preparer = broad || contract.sellerMemberId === identity.memberId;
   const perms: ContractMenuPerms = {
     canPrepare: access.canPrepare && preparer,

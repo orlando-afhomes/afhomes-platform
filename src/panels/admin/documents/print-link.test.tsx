@@ -4,7 +4,11 @@ import { getGrantedOperations } from "@/modules/identity/permissions";
 import { ApiWrapper, identityById, json, sessionBody } from "@/test/api-harness";
 import { ApplicationReprint, VipPrintControl } from "./print-controls";
 
-const identity = { ...identityById("dev-clerk"), staffId: "staff-1", activeDepartmentRoleCode: "IMS/SMD", departmentRoleModuleIds: ["op:vip-documents.print"] };
+const identity = {
+  ...identityById("dev-clerk"),
+  staffId: "staff-1",
+  customRoles: [{ id: "a".repeat(32), status: "active", grants: ["op:vip-documents.print"] }],
+};
 const draft = { customer: { displayName: "Test Sampleton" }, tierCode: "B1", priceCentavos: 7_200_000, schemeLabel: "Spot Cash", customerId: "c1" };
 
 function renderPrint(ui: React.ReactNode, answer: (url: URL, init: RequestInit) => Response) {

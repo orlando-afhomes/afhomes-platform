@@ -21,7 +21,7 @@ vi.mock("@/server/storage", async (importOriginal) => ({
 vi.mock("@/server/audit", () => ({ recordAudit: mocks.recordAudit }));
 
 const identity = (roles: DevRole[]): DevIdentity => ({
-  id: "u-staff", displayName: "Staff", roles, memberId: null, branchId: null, status: "active", departmentRoleModuleIds: [],
+  id: "u-staff", displayName: "Staff", roles, memberId: null, branchId: null, status: "active",
 });
 const actorWith = (roles: DevRole[]) => ({ userId: "u-staff", identity: identity(roles) }) as unknown as Actor;
 

@@ -8,7 +8,7 @@ import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { Button } from "@/shared/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { Input } from "@/shared/ui/input";
-import { canPrintGrant, templateKeyFor } from "@/modules/contracts/print-data";
+import { grantPrintBlockReason, templateKeyFor } from "@/modules/contracts/print-data";
 import type { CustomerDraftInput } from "@/modules/customers/types";
 import type { ContractView } from "@/data/contracts/contract-repository";
 import type { PaymentView } from "@/data/contracts/payment-repository";
@@ -219,14 +219,20 @@ function VipPrintSession({ title, variant = "info", source, path, allowSignedSam
 const PRINT_ROW_CLASS = "tw:grid tw:w-full tw:gap-2 tw:sm:w-fit tw:sm:auto-cols-fr tw:sm:grid-flow-col";
 
 export function ContractPrintControls({ contract, payments, summaryControl }: { contract: ContractView; payments: PaymentView[]; referrerId?: string | null; summaryControl?: ReactNode }) {
-  const available = Boolean(templateKeyFor("reservation", contract) && contract.schedule.length && contract.priceCentavos > 0 && contract.status !== "cancelled" && !contract.replacedByContractId);
-  const grant = canPrintGrant(contract, payments);
+  const { status } = useDevIdentity();
+  const canPrint = useOperation("vip-documents.print") && status === "signed-in";
+  if (!canPrint && !summaryControl) return null;
+  const available = canPrint && Boolean(templateKeyFor("reservation", contract) && contract.schedule.length && contract.priceCentavos > 0 && contract.status !== "cancelled" && !contract.replacedByContractId);
+  const grantReason = canPrint ? grantPrintBlockReason(contract, payments) : null;
   return (
-    <div className={PRINT_ROW_CLASS}>
-      <VipPrintControl title="Print Agreement" source={available ? { kind: "reservation", id: contract.id } : undefined} allowSignedSample={Boolean(contract.signedAgreementRecordedDate)} currentVipNumber={contract.vipNumber} />
-      <VipPrintControl title="Print Grant" variant="indigo" source={grant ? { kind: "grant", id: contract.id } : undefined} allowSignedSample />
-      {summaryControl}
-    </div>
+    <>
+      <div className={PRINT_ROW_CLASS}>
+        <VipPrintControl title="Print Agreement" source={available ? { kind: "reservation", id: contract.id } : undefined} allowSignedSample={Boolean(contract.signedAgreementRecordedDate)} currentVipNumber={contract.vipNumber} />
+        <VipPrintControl title="Print Grant" variant="indigo" source={canPrint && grantReason === null ? { kind: "grant", id: contract.id } : undefined} allowSignedSample />
+        {summaryControl}
+      </div>
+      {grantReason ? <p className="tw:text-sm tw:text-muted-foreground">Grant cannot be printed: {grantReason}</p> : null}
+    </>
   );
 }
 

@@ -22,7 +22,8 @@ const contentSecurityPolicyReportOnly = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Keep recently visited Webpack dev routes warm while switching between screens.
+  ...(isDev && { onDemandEntries: { maxInactiveAge: 10 * 60 * 1000, pagesBufferLength: 20 } }),
   agentRules: false,
   cacheComponents: true,
   partialPrefetching: true,

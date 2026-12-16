@@ -68,17 +68,27 @@ describe("Organization record actions", () => {
     await expectMatchingActions(role.name, role.name, ["Edit Role", "Deactivate Role"]);
   });
 
-  it("lists both role types together and opens a locked system role from the table", async () => {
+  it.each([
+    ["Super Administrator", "View access", false],
+    ["Finance", "Edit access", true],
+  ] as const)("opens %s access from the system role's row menu", async (label, action, editable) => {
     renderWithApi(<RolesPage embedded />, "dev-super-admin", (url) => url.pathname === "/api/v1/role-access"
-      ? json({ roles: [{ role: "super_admin", label: "Super Administrator", locked: true, editable: false, saved: false, version: 0, grants: [], defaults: [] }], requests: [] })
+      ? json({ roles: [
+        { role: "super_admin", label: "Super Administrator", locked: true, editable: false, saved: false, version: 0, grants: [], defaults: [] },
+        { role: "finance", label: "Finance", locked: false, editable: true, saved: false, version: 0, grants: [], defaults: [] },
+      ], requests: [] })
       : api(url));
     const table = within(await screen.findByRole("table", { name: "Roles" }));
     expect(table.getByRole("row", { name: /Coordinator.*Custom role/ })).toBeVisible();
-    const system = within(table.getByRole("row", { name: /Super Administrator.*System role/ }));
+    const system = within(table.getByRole("row", { name: new RegExp(`${label}.*System role`) }));
     expect(screen.queryByRole("region", { name: "Built-in roles" })).not.toBeInTheDocument();
-    await userEvent.setup().click(system.getByRole("button", { name: /View access/ }));
-    const dialog = await screen.findByRole("dialog", { name: "Super Administrator access" });
-    expect(within(dialog).queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(system.getByRole("button", { name: `Actions for ${label}` }));
+    expect(system.queryByRole("button", { name: new RegExp(action, "i"), hidden: true })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("menuitem", { name: action }));
+    const dialog = await screen.findByRole("dialog", { name: `${label} access` });
+    if (editable) expect(within(dialog).getByRole("button", { name: "Save" })).toBeVisible();
+    else expect(within(dialog).queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
   });
 
   it("matches employee row and profile footer actions across the overflow", async () => {

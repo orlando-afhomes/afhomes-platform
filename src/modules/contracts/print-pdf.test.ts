@@ -284,9 +284,13 @@ describe("dynamic VIP Grant template", () => {
     }
   });
 
-  it("refuses to render a Grant before the signed Reservation Agreement is recorded", async () => {
-    const contract = { ...purchase(tierContracts[0]), signedAgreementRecordedDate: undefined };
-    await expect(renderGrantForTest(contract)).rejects.toThrow("Record the signed Reservation Agreement first.");
+  it("renders the latest customer details on a pre-signing Grant without acknowledging full payment", async () => {
+    const contract = { ...purchase(tierContracts[0]), status: "submitted" as const, signedAgreementRecordedDate: undefined };
+    const { text } = await renderGrantForTest(contract, { ...customer, firstName: "Lucia" });
+    expect(text).toContain("Lucia Peña");
+    expect(text).toContain(`VIP Number: ${contract.vipNumber}`);
+    expect(text).toContain("only upon the PRIMARY CARDHOLDER’S complete settlement");
+    expect(text).not.toContain("receipt of which is acknowledged herein");
   });
 
   it("prints Spot Cash, Move A, Move B, Non-Standard, and a new approved plan from the same layout", async () => {

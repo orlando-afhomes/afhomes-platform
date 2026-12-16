@@ -35,7 +35,7 @@ export function grantSnapshotBlockReason(contract: Pick<Contract, "validityYears
     return "The Grant validity snapshot is missing or cannot be expressed (need at least three years).";
   }
   const { benefits } = contract;
-  if (!benefits) return "The finalized contract has no benefits snapshot for the Grant.";
+  if (!benefits) return "The contract has no benefits snapshot for the Grant.";
   const fields: Array<keyof BenefitsSnapshot> = [
     "vipDiscountPercent", "earningCycles", "lifetimePoints", "pointsPerCycle",
     "weekdayPointsPerCycle", "weekendPointsPerCycle", "minSpendPerCycleCentavos", "supplementaryHolders",
@@ -64,21 +64,21 @@ export function grantPrintBlockReason(contract: PrintContract, payments: readonl
   if (!tier) return "There is no Grant for this card level.";
   if (contract.schemeStatus !== "configured") return "The payment plan is not approved and set up for printing.";
   if (!contract.vipNumber) return "The VIP Number has not been issued yet.";
-  if (!contract.signedAgreementRecordedDate) return "Record the signed Reservation Agreement first.";
-  if (contract.status !== "finalized") return "The contract has not been finalized yet.";
 
-  const { schedule, priceCentavos, requiredInitialCentavos: required } = contract;
+  const { schedule, priceCentavos } = contract;
   if (!Number.isSafeInteger(priceCentavos) || priceCentavos <= 0) return "The contract price is missing or invalid.";
   if (!schedule.length) return "The payment schedule is missing.";
   if (schedule.some((line) => !Number.isSafeInteger(line.amountCentavos) || line.amountCentavos < 0)) return "The payment schedule contains an invalid amount.";
   if (schedule.reduce((sum, line) => sum + line.amountCentavos, 0) !== priceCentavos) return "The payment schedule does not match the contract price.";
-  const fullPayment = schedule.some((line) => line.purpose === "full");
-  if (required == null || !Number.isSafeInteger(required) || required <= 0 || required > priceCentavos || (fullPayment && required !== priceCentavos)) {
-    return "The required initial payment is missing or invalid.";
+  const reservation = schedule.reduce((sum, line) => sum + (line.purpose === "reservation" ? line.amountCentavos : 0), 0);
+  // Use the same threshold as VIP Number issuance for plans without a reservation fee.
+  const required = reservation || contract.requiredInitialCentavos;
+  if (required == null || !Number.isSafeInteger(required) || required <= 0 || required > priceCentavos) {
+    return "The required payment is missing or invalid.";
   }
-  if (!(totalVerifiedCentavos(payments) >= required)) {
-    return fullPayment
-      ? "The full contract price has not been verified after any refunds or reversals."
+  if (totalVerifiedCentavos(payments) < required) {
+    return reservation > 0
+      ? "Verified payments do not cover the full reservation fee after any refunds or reversals."
       : "Verified payments do not cover the required initial payment after any refunds or reversals.";
   }
   return grantSnapshotBlockReason(contract, tier.name);

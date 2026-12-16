@@ -256,7 +256,7 @@ export function buildContractMenuProps(contract: ContractMenuContract, perms: Co
     add(extraItems, { key: "approve-deal", label: "Approve Deal", tone: "success", icon: Check, onClick: cb.onApproveDeal });
   }
   if (perms.canApprove && open && saleOpen && !pendingCancel && contract.vipNumber && !contract.signedAgreementRecordedDate && cb.onRecordSignedAgreement) {
-    add(extraItems, { key: "record-signed-agreement", label: "Record Signed Agreement", tone: "success", icon: FileSignature, onClick: cb.onRecordSignedAgreement });
+    add(extraItems, { key: "record-signed-agreement", label: "Record Agreement", tone: "success", icon: FileSignature, onClick: cb.onRecordSignedAgreement });
   }
   if (perms.canApprove && inReview && saleOpen && !pendingCancel && contract.signedAgreementRecordedDate && contract.holds.length === 0 && cb.onFinalize) {
     add(extraItems, { key: "finalize-contract", label: "Finalize Contract", tone: "success", icon: FileCheck, onClick: cb.onFinalize });

@@ -3,7 +3,7 @@
 import { EMPTY } from "@/shared/lib/empty-value";
 import { useCallback, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { ArrowDownAZ, ArrowUpAZ, Ban, Pencil } from "lucide-react";
+import { ArrowDownAZ, ArrowUpAZ, Ban, Eye, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { activeRoles } from "@/modules/identity/active-roles";
 import { MODULE_ACTIONS, MODULE_CATALOG, RECORD_SCOPE_GROUPS, SPECIAL_PERMISSION_GROUPS } from "@/modules/identity/permissions";
@@ -184,6 +184,7 @@ export function RolesPage({
   const customQuery = useCustomRoles();
   const deleteRole = useDeleteCustomRole();
   const isSystemUnread = useUnreadRows<BuiltInRoleAccess>("system-role", (role) => role.role);
+  const markSystemRead = useMarkRecordRead("system-role");
   const isCustomUnread = useUnreadRows<CustomRole>("custom-role");
   const markCustomRead = useMarkRecordRead("custom-role");
 
@@ -301,11 +302,19 @@ export function RolesPage({
         const { original } = row;
         if (original.type === "system") {
           const record = original.role;
+          const editable = !record.locked && record.editable;
           return (
-            <Button type="button" variant="outline" size="sm" className="tw:min-h-11 tw:sm:min-h-8" {...unreadRowProps(isSystemUnread(record))} onClick={() => setAccessRole(record)}>
-              {record.locked || !record.editable ? "View access" : "Edit access"}
-              <span className="tw:sr-only"> for {record.label}</span>
-            </Button>
+            <RowActionsMenu
+              itemName={record.label}
+              onOpen={() => markSystemRead(record.role)}
+              extraItems={[{
+                key: "access",
+                label: editable ? "Edit access" : "View access",
+                icon: editable ? Pencil : Eye,
+                tone: editable ? "warning" : "default",
+                onClick: () => setAccessRole(record),
+              }]}
+            />
           );
         }
         const record = original.role;
@@ -327,7 +336,7 @@ export function RolesPage({
         );
       },
     },
-  ], [customRoleActions, isCustomUnread, isSystemUnread, markCustomRead]);
+  ], [customRoleActions, isCustomUnread, markCustomRead, markSystemRead]);
 
   const sortLabel = sortAsc ? "Sort A-Z" : "Sort Z-A";
 

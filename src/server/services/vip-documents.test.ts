@@ -47,25 +47,27 @@ describe("preparing a Grant from live records", () => {
     expect(records.audit).not.toHaveBeenCalled();
   });
 
-  it("issues an audited Spot Cash Grant only after full verification, then blocks reprint after a reversal", async () => {
+  it("prints the numbered Agreement and Grant at reservation verification and rechecks the Grant after a reversal", async () => {
     records.contract.mockResolvedValue({ contract: {
-      ...contract, vipNumber: "26120100001B1C01S", schemeId: "scheme-spot-cash", schemeStatus: "configured",
+      ...contract, status: "submitted", signedAgreementRecordedDate: undefined,
+      vipNumber: "26120100001B1C01S", schemeId: "scheme-spot-cash", schemeLabel: "Spot Cash",
       priceCentavos: 5_760_000, requiredInitialCentavos: 5_760_000,
       schedule: [contract.schedule[0], { seq: 2, label: "Balance", amountCentavos: 4_760_000, purpose: "full", dueDate: "2026-12-08" }],
     } });
-    await expect(savedVipDocument(admin, id, "grant")).rejects.toMatchObject({
-      status: 409, code: "grant_not_ready", message: "The full contract price has not been verified after any refunds or reversals.",
-    });
-    expect(records.audit).not.toHaveBeenCalled();
-    const paid = { ...payment, amountCentavos: 5_760_000 };
+    const paid = { ...payment, purpose: "reservation", amountCentavos: 1_000_000 };
     records.payments.mockResolvedValue([paid]);
-    const copy = await savedVipDocument(admin, id, "grant");
-    expect(new TextDecoder().decode(copy.bytes.subarray(0, 4))).toBe("%PDF");
-    expect(records.audit).toHaveBeenCalledWith(expect.objectContaining({ actorUserId: id, entityId: id, details: { kind: "grant", draft: false } }));
+    for (const kind of ["reservation", "grant"] as const) {
+      const copy = await savedVipDocument(admin, id, kind);
+      expect(new TextDecoder().decode(copy.bytes.subarray(0, 4))).toBe("%PDF");
+      expect(records.audit).toHaveBeenCalledWith(expect.objectContaining({ actorUserId: id, entityId: id, details: { kind, draft: false } }));
+    }
+    records.customer.mockResolvedValue({ displayName: "Ana Reyes", firstName: "Ana", lastName: "Reyes" });
+    await savedVipDocument(admin, id, "grant");
+    expect(records.customer).toHaveBeenCalledTimes(3);
     records.payments.mockResolvedValueOnce([{ ...paid, adjustments: [{ amountCentavos: 100 }] }]);
     await expect(savedVipDocument(admin, id, "grant")).rejects.toMatchObject({
-      status: 409, code: "grant_not_ready", message: "The full contract price has not been verified after any refunds or reversals.",
+      status: 409, code: "grant_not_ready", message: expect.stringMatching(/full reservation fee/),
     });
-    expect(records.audit).toHaveBeenCalledTimes(1);
+    expect(records.audit).toHaveBeenCalledTimes(3);
   });
 });

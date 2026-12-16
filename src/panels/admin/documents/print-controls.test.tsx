@@ -125,17 +125,11 @@ describe("ContractPrintControls", () => {
     expect((grant as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it("hides Print Grant for Spot Cash when only the reservation fee is verified", async () => {
-    const partial = { status: "verified", amountCentavos: 1_000_000, adjustments: [] } as unknown as PaymentView;
-    renderControls(spotCash, { payments: [partial] });
-    expect(await screen.findByRole("button", { name: /Print Agreement/ })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Print Grant/ })).toBeNull();
-  });
-
-  it("offers Print Grant when the signed agreement and required initial payment are recorded", async () => {
-    renderControls(installment, { payments: [verified] });
-    const grant = await screen.findByRole("button", { name: /Print Grant/ });
-    expect((grant as HTMLButtonElement).disabled).toBe(false);
+  it.each([spotCash, installment])("offers both print buttons after the reservation fee is verified, before signing or finalization", async (plan) => {
+    const reservation = { status: "verified", amountCentavos: 1_000_000, adjustments: [] } as unknown as PaymentView;
+    renderControls({ ...plan, status: "submitted", signedAgreementRecordedDate: undefined }, { payments: [reservation] });
+    expect(await screen.findByRole("button", { name: "Print Agreement" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Print Grant" })).toBeEnabled();
   });
 
   it("hides Print Grant until the VIP Number is issued, and keeps the summary control in the same row", async () => {

@@ -88,7 +88,7 @@ function grantScheduleLabel(line: ScheduleItem): string {
 }
 
 function validateSchedule(contract: GrantContract) {
-  if (!contract.schedule.length) throw new Error("The Grant needs a finalized payment schedule.");
+  if (!contract.schedule.length) throw new Error("The Grant needs a saved payment schedule.");
   let total = 0;
   for (const line of contract.schedule) {
     if (!Number.isSafeInteger(line.amountCentavos) || line.amountCentavos < 0) throw new Error("The Grant payment schedule contains an invalid amount.");

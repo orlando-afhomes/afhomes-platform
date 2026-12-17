@@ -208,6 +208,7 @@ describe("buildContractMenuProps", () => {
       allContractCallbacks(),
     );
     expect(keysOf(menu)).toEqual(["record-signed-agreement", "submit-payment", "request-cancellation"]);
+    expect(menu.extraItems.find((item) => item.key === "record-signed-agreement")?.label).toBe("Record Agreement");
   });
 
   it("offers nothing on a cancelled contract without a visible sale", () => {

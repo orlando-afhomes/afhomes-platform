@@ -152,7 +152,7 @@ describe.skipIf(!up)("card level change (emulators)", () => {
   async function payToRelease(contractId: string, requiredInitialCentavos: number, installmentCentavos: number, month: string) {
     const reservation = 1_000_000;
     await pay(contractId, "reservation", reservation, `${month}-01`);
-    await contracts.recordSignedAgreement(admin, contractId);
+    await contracts.recordSignedAgreement(admin, contractId, { bytes: Buffer.from("%PDF-1.4\nsigned"), fileName: "signed.pdf" });
     const rest = Math.max(0, requiredInitialCentavos - reservation);
     if (rest > 0) await pay(contractId, "installment", rest, `${month}-05`);
     await pay(contractId, "installment", installmentCentavos, `${month}-10`);
@@ -178,7 +178,7 @@ describe.skipIf(!up)("card level change (emulators)", () => {
     await expect(contracts.confirmTermsAmendment(finance, contractId)).rejects.toMatchObject({ status: 409 });
     await expect(contracts.approveTermsAmendment(superAdmin, contractId, "SIGNED-AMENDMENT")).rejects.toMatchObject({ status: 422 });
     await contracts.approveTermsAmendment(superAdmin, contractId, "FIRST-APPROVAL");
-    await expect(contracts.confirmTermsAmendment(admin, contractId)).rejects.toMatchObject({ status: 403 });
+    await expect(contracts.confirmTermsAmendment(clerk, contractId)).rejects.toMatchObject({ status: 403 });
     const returned = await tierChange.returnNonStandardLevelChange(finance, contractId, "Correct the signed reference.");
     expect(returned.termsAmendment).toMatchObject({ status: "returned", returnReason: "Correct the signed reference." });
     const corrected = await contracts.proposeTermsAmendment(clerk, contractId, {
@@ -356,7 +356,7 @@ describe.skipIf(!up)("card level change (emulators)", () => {
     const { contractId, saleId } = await openContract("B1", "scheme-spot-cash");
     await contracts.finalizeContract(admin, contractId);
     await pay(contractId, "full", 5_400_000, `${pastMonth}-05`);
-    await contracts.recordSignedAgreement(admin, contractId);
+    await contracts.recordSignedAgreement(admin, contractId, { bytes: Buffer.from("%PDF-1.4\nsigned"), fileName: "signed.pdf" });
     const oldMembership = await records.loadMembershipForContract(contractId);
     expect(oldMembership).toBeTruthy();
     await memberships.activate(admin, oldMembership!.id);
@@ -401,7 +401,7 @@ describe.skipIf(!up)("card level change (emulators)", () => {
     const { contractId, saleId } = await openContract("G1", "scheme-spot-cash");
     await contracts.finalizeContract(admin, contractId);
     const goldPaymentId = await pay(contractId, "full", 31_200_000, manilaToday());
-    await contracts.recordSignedAgreement(admin, contractId);
+    await contracts.recordSignedAgreement(admin, contractId, { bytes: Buffer.from("%PDF-1.4\nsigned"), fileName: "signed.pdf" });
     expect((await records.loadContract(contractId))!.contract.vipNumber).toHaveLength(17);
     const oldMembership = await records.loadMembershipForContract(contractId);
     expect(oldMembership?.status).toBe("pending");

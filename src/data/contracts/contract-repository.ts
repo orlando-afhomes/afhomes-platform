@@ -4,6 +4,19 @@ import type { Contract, ContractCancellationGround } from "@/modules/contracts/t
 import type { Sale } from "@/modules/sales/types";
 import type { CommissionRole } from "@/modules/commissions/types";
 
+export type SignedAgreementFileView = {
+  fileId: string;
+  fileName: string;
+  size: number;
+  contentType: string;
+  uploadedAt: string;
+  uploadedByName: string;
+  version: number;
+  reason: string | null;
+  /** Authenticated API address for this stored version. */
+  url: string;
+};
+
 /** Contract plus joined display values, so roles without customer access never need the customer record. */
 export type ContractView = Contract & {
   customerName: string;
@@ -12,6 +25,8 @@ export type ContractView = Contract & {
   /** Reasons finalization is currently held; empty when the contract can be finalized. */
   holds: string[];
   missingCommissionRates: { role: CommissionRole; memberName: string | null }[];
+  /** Stored signed Reservation Agreement PDFs in upload order. */
+  signedAgreementFiles?: SignedAgreementFileView[];
   /** Detail endpoint only; the paged list returns the same facts in `rowFlags`. */
   actionFlags?: ContractRowFlags;
 };
@@ -100,8 +115,12 @@ export interface ContractRepository {
   requestCancellation(id: string, ground: ContractCancellationGround, reason: string, options?: MockAsyncOptions): Promise<ContractView>;
   /** Finance (not the requester) confirms or declines a requested cancellation (OD-2). */
   decideCancellation(id: string, decision: "confirm" | "decline", reason: string, options?: MockAsyncOptions): Promise<ContractView>;
-  /** Records the Reservation Agreement reference from the signed form; collisions are flagged, not suffixed. */
-  recordSignedAgreement(id: string, options?: MockAsyncOptions): Promise<ContractView>;
+  /** Records the signed Reservation Agreement date with its required signed PDF. */
+  recordSignedAgreement(id: string, input: { file: File }): Promise<ContractView>;
+  /** Attaches the missing signed PDF for a contract recorded before file storage was required. */
+  attachSignedAgreement(id: string, input: { file: File }): Promise<ContractView>;
+  /** Replaces the signed PDF, keeping every earlier version, with a required reason. */
+  replaceSignedAgreement(id: string, input: { file: File; reason: string }): Promise<ContractView>;
   /** One server-side Approve Deal action; the rate and cancellation checks run before any write. */
   approveDeal(id: string, approvalReference?: string, options?: MockAsyncOptions): Promise<ApproveDealResult>;
   /** Super Admin records the written approval of a Move arrangement (owner decision 2026-11-09). */

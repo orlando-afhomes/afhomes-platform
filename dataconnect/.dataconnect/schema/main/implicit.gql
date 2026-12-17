@@ -156,6 +156,12 @@ extend type Contract {
   """
   sellerMemberId: UUID @fdc_generated(from: "Contract.sellerMember", purpose: IMPLICIT_REF_FIELD)
 }
+extend type CustomRole {
+  """
+  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
+  """
+  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "CustomRole", purpose: IMPLICIT_KEY_FIELD)
+}
 extend type Customer {
   """
   ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
@@ -500,6 +506,12 @@ extend type ResortSpend {
   """
   venueId: UUID @fdc_generated(from: "ResortSpend.venue", purpose: IMPLICIT_REF_FIELD)
 }
+extend type RoleAccessRequest {
+  """
+  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
+  """
+  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "RoleAccessRequest", purpose: IMPLICIT_KEY_FIELD)
+}
 extend type RoleAccessVersion {
   """
   ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
@@ -655,6 +667,12 @@ extend type UserAccount {
   ✨ Implicit foreign key field based on `UserAccount`.`staff`. It must match the value of `StaffMember`.`id`. See `@ref` for how to customize it.
   """
   staffId: UUID @fdc_generated(from: "UserAccount.staff", purpose: IMPLICIT_REF_FIELD)
+}
+extend type UserRoleApproval {
+  """
+  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
+  """
+  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "UserRoleApproval", purpose: IMPLICIT_KEY_FIELD)
 }
 extend type VerifySearchQuota {
   """

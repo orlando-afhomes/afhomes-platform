@@ -32,13 +32,13 @@ export function deriveMilestones(input: {
   const encodedDate = vip && /^\d{11}[A-Z0-9]{2}[CT]\d{2}[SN]$/.test(vip) ? `20${vip.slice(0, 2)}-${vip.slice(2, 4)}-${vip.slice(4, 6)}` : null;
   const issueDate = input.vipNumberIssuedDate ?? (encodedDate && parseManilaDateOnly(encodedDate) ? encodedDate : null) ?? (input.cardId ? input.activationDate : null);
   return [
-    { key: "recorded", label: "Payment recorded", date: recorded },
-    { key: "verified", label: "Payment verified by Finance", date: verified },
-    { key: "card", label: "VIP Number issued", date: issueDate, note: vip ?? input.cardId ?? undefined },
-    { key: "agreement", label: "Signed Reservation Agreement recorded", date: input.signedAgreementRecordedDate ?? null },
-    { key: "sale", label: "Sale confirmed", date: input.saleConfirmedDate },
-    { key: "release", label: "Stage 1 · 40% collected", date: stageOne?.date ?? null, note: paymentReference ? `Payment reference ${paymentReference}` : undefined },
-    { key: "paid", label: "Fully paid", date: fullPayment?.date ?? null },
-    { key: "activated", label: "Membership activated", date: input.activationDate },
+    { key: "recorded", label: "Payment Recorded", date: recorded },
+    { key: "verified", label: "Payment Verified By Finance", date: verified },
+    { key: "card", label: "VIP Number Issued", date: issueDate, note: vip ?? input.cardId ?? undefined },
+    { key: "agreement", label: "Signed Reservation Agreement Recorded", date: input.signedAgreementRecordedDate ?? null },
+    { key: "sale", label: "Sale Confirmed", date: input.saleConfirmedDate },
+    { key: "release", label: "Stage 1 · 40% Collected", date: stageOne?.date ?? null, note: paymentReference ? `Payment reference ${paymentReference}` : undefined },
+    { key: "paid", label: "Fully Paid", date: fullPayment?.date ?? null },
+    { key: "activated", label: "Membership Activated", date: input.activationDate },
   ];
 }

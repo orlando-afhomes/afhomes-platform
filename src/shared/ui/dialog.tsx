@@ -99,11 +99,21 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
 function DialogFooter({
   className,
   showCloseButton = false,
+  showAllActions = false,
   children,
   ...props
 }: React.ComponentProps<"div"> & {
   showCloseButton?: boolean
+  showAllActions?: boolean
 }) {
+  const actions = <>
+    {children}
+    {showCloseButton && (
+      <DialogPrimitive.Close render={<Button variant="outline" />}>
+        Close
+      </DialogPrimitive.Close>
+    )}
+  </>
   return (
     <div
       data-slot="dialog-footer"
@@ -113,15 +123,12 @@ function DialogFooter({
       )}
       {...props}
     >
-      {/* Owner rule (2026-12-14): at most two footer buttons show; any others move into the "..." menu. */}
-      <PageActions keep="end" className="tw:ml-auto">
-        {children}
-        {showCloseButton && (
-          <DialogPrimitive.Close render={<Button variant="outline" />}>
-            Close
-          </DialogPrimitive.Close>
-        )}
-      </PageActions>
+      {/* Keep the standard overflow unless this dialog explicitly shows every action. */}
+      {showAllActions ? (
+        <div data-actions-managed className="tw:flex tw:w-full tw:flex-wrap tw:justify-end tw:gap-2">{actions}</div>
+      ) : (
+        <PageActions keep="end" className="tw:ml-auto">{actions}</PageActions>
+      )}
     </div>
   )
 }

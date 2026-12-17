@@ -1,6 +1,6 @@
 import { isValidTierCode, type VipTierCode } from "@/modules/vip/types";
 import { humanize } from "@/shared/lib/humanize";
-import { BROAD_ROLES, activeIdentityRoles } from "@/modules/identity/record-scope";
+import { hasOperationPermission } from "@/modules/identity/permissions";
 import type { DevIdentity } from "@/modules/identity/types";
 import type { BusinessAddress, Designation } from "@/modules/organization/types";
 import {
@@ -169,7 +169,7 @@ export type AccreditedSellerResult = {
  */
 export function sellerEntryMayChangeOwnAccess(identity: DevIdentity, input: Pick<CreateAccreditedSellerInput, "sellerIdentity" | "existingAccountId">): boolean {
   if (input.sellerIdentity === "existing" && input.existingAccountId === identity.id) return true;
-  return !activeIdentityRoles(identity).some((role) => BROAD_ROLES.has(role));
+  return !hasOperationPermission(identity, "customers.viewAll");
 }
 
 /** True for 02-29 starts, whose annual convention is owner-unresolved. */

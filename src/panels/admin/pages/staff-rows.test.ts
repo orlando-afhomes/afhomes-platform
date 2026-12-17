@@ -26,7 +26,7 @@ const staffPolicies: Record<string, StaffActionPolicy> = {
   },
 };
 
-const noFilters: AccessFilters = { chip: "all", search: "", departmentId: "all", roleId: "all", status: "all" };
+const noFilters: AccessFilters = { chip: "all", search: "", departmentId: "all", status: "all" };
 const ids = (rows: { id: string }[]) => rows.map((row) => row.id);
 
 describe("staff access rows", () => {
@@ -62,16 +62,12 @@ describe("staff access rows", () => {
     expect(ids(filterAccessRows(hrRows, { ...noFilters, chip: "pending" }, "asc"))).toEqual(["staff-1"]);
   });
 
-  it("applies search, department, role, and employment filters", () => {
+  it("applies search, department, and employment filters", () => {
     const rows = buildAccessRows(store.staff, store.accounts, accountPolicies, staffPolicies, true);
     const pendingEmail = store.accounts.find((account) => account.id === "acct-pending")!.email;
     expect(ids(filterAccessRows(rows, { ...noFilters, search: pendingEmail.toUpperCase() }, "asc"))).toEqual(["acct-pending"]);
     expect(ids(filterAccessRows(rows, { ...noFilters, search: "analyst" }, "asc"))).toEqual(["staff-2"]);
     expect(ids(filterAccessRows(rows, { ...noFilters, departmentId: "dept-finance" }, "asc"))).toEqual(["staff-2"]);
-    const byRole = filterAccessRows(rows, { ...noFilters, roleId: "role-ops-staff" }, "asc");
-    const opsStaff = store.staff.filter((member) => member.departmentRoleId === "role-ops-staff");
-    expect(ids(byRole).sort()).toEqual(["staff-3", "staff-clerk", "staff-records"]);
-    expect(ids(byRole)).toEqual(opsStaff.sort((a, b) => a.displayName.localeCompare(b.displayName)).map((member) => member.id));
     expect(filterAccessRows(rows, { ...noFilters, status: "active" }, "asc").some((row) => row.kind === "account")).toBe(false);
   });
 

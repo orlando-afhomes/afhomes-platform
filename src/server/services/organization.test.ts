@@ -17,7 +17,7 @@ describe.skipIf(!up)("organization services (emulators)", () => {
   let admin: typeof superAdmin;
   let hr: typeof superAdmin;
   let departmentId: string | null = null;
-  let roleId: string | null = null;
+  const customRoleIds: string[] = [];
   let staffId: string | null = null;
   let accountId: string | null = null;
   const email = `f1-test-${Date.now()}@afhomes.local`;
@@ -40,33 +40,28 @@ describe.skipIf(!up)("organization services (emulators)", () => {
     if (accountId) {
       await db.dbWrite(`mutation($id: UUID!) { accountStatusEvent_deleteMany(where: { accountId: { eq: $id } }) }`, { id: accountId }).catch(() => undefined);
       await db.dbWrite(`mutation($id: UUID!) { roleAssignment_deleteMany(where: { userId: { eq: $id } }) }`, { id: accountId }).catch(() => undefined);
+      await db.dbWrite(`mutation($id: UUID!) { userRoleApproval_deleteMany(where: { userId: { eq: $id } }) }`, { id: accountId }).catch(() => undefined);
       await db.dbWrite(`mutation($id: UUID!) { userAccount_delete(id: $id) }`, { id: accountId }).catch(() => undefined);
     }
+    for (const roleId of customRoleIds) {
+      await db.dbWrite(`mutation($id: UUID!) { customRole_delete(id: $id) }`, { id: roleId }).catch(() => undefined);
+    }
     if (staffId) await db.dbWrite(`mutation($id: UUID!) { staffMember_delete(id: $id) }`, { id: staffId }).catch(() => undefined);
-    if (roleId) await db.dbWrite(`mutation($id: UUID!) { departmentRole_delete(id: $id) }`, { id: roleId }).catch(() => undefined);
     if (departmentId) await db.dbWrite(`mutation($id: UUID!) { department_delete(id: $id) }`, { id: departmentId }).catch(() => undefined);
     const { getAuth } = await import("firebase-admin/auth");
     const { getAdminApp } = await import("@/server/firebase-admin");
     await getAuth(getAdminApp()).getUserByEmail(email).then((user) => getAuth(getAdminApp()).deleteUser(user.uid)).catch(() => undefined);
   });
 
-  it("lets the Super Admin create a department, role, staff member and pending account, then activate it", async () => {
+  it("lets the Super Admin create a department, staff member and pending account, then activate it", async () => {
     const department = await org.createDepartment(superAdmin, { name: `F1 Test Department ${suffix}`, description: "Created by the F1 test." });
     departmentId = department.id;
     expect(department.code).toMatch(/^[A-Z0-9-]+$/);
-
-    const role = await org.createDepartmentRole(superAdmin, { name: `F1 Test Role ${suffix}`, departmentId: department.id, moduleIds: ["dashboard", "experiences"] });
-    roleId = role.id;
-    expect(role.moduleIds).toEqual(["crud:dashboard:view", "crud:experiences:view"]);
-
-    const options = await org.listRoleOptions(superAdmin);
-    expect(options.find((item) => item.id === role.id)).toMatchObject({ manageable: true, assignable: true });
 
     const staff = await org.createStaff(superAdmin, {
       displayName: "F1 Test Employee",
       position: "Tester",
       departmentId: department.id,
-      departmentRoleId: role.id,
       email,
       provisionPendingAccount: true,
       systemRoleIds: ["clerk"],
@@ -91,8 +86,8 @@ describe.skipIf(!up)("organization services (emulators)", () => {
     const activated = await org.updateAccountStatus(superAdmin, pending.id, "active");
     expect(activated.status).toBe("active");
 
-    // Exit scenario: the new account signs in and receives the department-role module it
-    // lacks from its system role. The Admin SDK password stands in for the reset email.
+    // The new account signs in with the Clerk grants from its System role. The Admin SDK
+    // password stands in for the reset email.
     const { getAuth } = await import("firebase-admin/auth");
     const { getAdminApp } = await import("@/server/firebase-admin");
     const firebaseUser = await getAuth(getAdminApp()).getUserByEmail(email);
@@ -106,42 +101,112 @@ describe.skipIf(!up)("organization services (emulators)", () => {
       street: "1 Example Street", province: "Laguna", city: "Calamba", barangay: "Banlic", postalCode: "4027",
     } });
     const modules = (await import("@/modules/identity/permissions")).getGrantedModuleIds(signedIn.identity);
-    expect(modules.has("experiences")).toBe(true);
+    expect(modules.has("customers")).toBe(true);
+    expect(modules.has("experiences")).toBe(false);
   }, 60_000);
 
-  it("lets an Administrator designate an IMS/SMD role without holding print access and revoke it from staff", async () => {
+  it("lets a Super Administrator assign and revoke Custom role print access", async () => {
     const { hasOperationPermission } = await import("@/modules/identity/permissions");
-    const existingDepartment = (await org.listDepartments(admin)).find(({ code }) => code === "IMS/SMD");
-    const department = existingDepartment ?? await org.createDepartment(admin, { name: `IMS/SMD Test ${suffix}`, code: "IMS/SMD" });
+    const { createCustomRole, deleteCustomRole } = await import("@/server/services/custom-roles");
     const grant = "op:vip-documents.print";
-    let printRoleId: string | undefined;
+    const role = await createCustomRole(superAdmin, { name: `Designated VIP Printer ${suffix}`, grants: ["crud:dashboard:view", grant] });
+    customRoleIds.push(role.id);
+    const roleKey = `custom:${role.id}`;
     try {
-      expect(hasOperationPermission(admin.identity, "vip-documents.print")).toBe(false);
-      const role = await org.createDepartmentRole(admin, { name: `Designated VIP Printer ${suffix}`, departmentId: department.id, moduleIds: ["dashboard", grant] });
-      printRoleId = role.id;
-      expect((await org.listRoleOptions(admin)).find(({ id }) => id === role.id)).toMatchObject({ manageable: true, assignable: true });
-      await org.updateStaff(admin, staffId!, { departmentId: department.id, departmentRoleId: role.id });
+      expect(role.grants).toEqual(["crud:dashboard:view", grant]);
       const { getAuth } = await import("firebase-admin/auth");
       const { getAdminApp } = await import("@/server/firebase-admin");
       const { uid } = await getAuth(getAdminApp()).getUserByEmail(email);
       const canPrint = async () => hasOperationPermission((await auth.loadActorByUid(uid))!.identity, "vip-documents.print");
+      await org.assignAccountRole(superAdmin, accountId!, roleKey);
       expect(await canPrint()).toBe(true);
-      await org.updateDepartmentRole(admin, role.id, { moduleIds: ["dashboard"] });
+      await deleteCustomRole(superAdmin, role.id);
       expect(await canPrint()).toBe(false);
-      await org.updateDepartmentRole(admin, role.id, { moduleIds: ["dashboard", grant] });
-      expect(await canPrint()).toBe(true);
-      await org.updateStaff(admin, staffId!, { departmentRoleId: null });
-      expect(await canPrint()).toBe(false);
+      await org.revokeAccountRole(superAdmin, accountId!, roleKey);
     } finally {
-      await org.updateStaff(superAdmin, staffId!, { departmentId: departmentId!, departmentRoleId: roleId! });
-      if (printRoleId) await db.dbWrite("mutation($id: UUID!) { departmentRole_delete(id: $id) }", { id: printRoleId });
-      if (!existingDepartment) await db.dbWrite("mutation($id: UUID!) { department_delete(id: $id) }", { id: department.id });
+      await org.revokeAccountRole(superAdmin, accountId!, roleKey).catch(() => undefined);
+    }
+  }, 60_000);
+
+  it("queues initial staff-account roles for Super Administrator approval when a non-Super provisions the account", async () => {
+    const setupEmail = `f1-setup-${suffix}@afhomes.local`;
+    let setupStaffId: string | null = null;
+    let setupAccountId: string | null = null;
+    try {
+      const created = await org.createStaff(admin, {
+        displayName: "F1 Setup Employee",
+        position: "Tester",
+        departmentId: departmentId!,
+        email: setupEmail,
+        provisionPendingAccount: true,
+        systemRoleIds: ["clerk"],
+      });
+      setupStaffId = created.id;
+      setupAccountId = created.accountId;
+      expect(setupAccountId).toBeTruthy();
+      expect((await org.getAccount(superAdmin, setupAccountId!)).roleIds).toEqual([]);
+      const rows = await db.dbRead<{ userRoleApprovals: Array<{ id: string; role: string; action: string; status: string; source: string; requestedById: string }> }>(
+        `query($id: String!) { userRoleApprovals(where: { userId: { eq: $id } }) { id role action status source requestedById } }`,
+        { id: setupAccountId },
+      );
+      expect(rows.userRoleApprovals).toEqual([expect.objectContaining({
+        role: "clerk", action: "assign", status: "pending", source: "workflow", requestedById: admin.userId,
+      })]);
+      const { decideRoleApproval } = await import("@/server/services/role-approval");
+      await decideRoleApproval(superAdmin, rows.userRoleApprovals[0].id, "approve");
+      expect((await org.getAccount(superAdmin, setupAccountId!)).roleIds).toEqual(["clerk"]);
+    } finally {
+      if (setupAccountId) {
+        await db.dbWrite(`mutation($id: UUID!) { roleAssignment_deleteMany(where: { userId: { eq: $id } }) }`, { id: setupAccountId }).catch(() => undefined);
+        await db.dbWrite(`mutation($id: UUID!) { userRoleApproval_deleteMany(where: { userId: { eq: $id } }) }`, { id: setupAccountId }).catch(() => undefined);
+        await db.dbWrite(`mutation($id: UUID!) { accountStatusEvent_deleteMany(where: { accountId: { eq: $id } }) }`, { id: setupAccountId }).catch(() => undefined);
+        await db.dbWrite(`mutation($id: UUID!) { userAccount_delete(id: $id) }`, { id: setupAccountId }).catch(() => undefined);
+      }
+      if (setupStaffId) await db.dbWrite(`mutation($id: UUID!) { staffMember_delete(id: $id) }`, { id: setupStaffId }).catch(() => undefined);
+      const { getAuth } = await import("firebase-admin/auth");
+      const { getAdminApp } = await import("@/server/firebase-admin");
+      await getAuth(getAdminApp()).getUserByEmail(setupEmail).then((user) => getAuth(getAdminApp()).deleteUser(user.uid)).catch(() => undefined);
+    }
+  }, 60_000);
+
+  it("queues initial System and Custom roles on direct account creation for approval, and assigns them after approval", async () => {
+    const setupEmail = `f1-direct-setup-${suffix}@afhomes.local`;
+    const { createCustomRole } = await import("@/server/services/custom-roles");
+    const { decideRoleApproval } = await import("@/server/services/role-approval");
+    const customRole = await createCustomRole(superAdmin, { name: `Initial Setup Custom ${suffix}`, grants: ["crud:dashboard:view"] });
+    customRoleIds.push(customRole.id);
+    let setupAccountId: string | null = null;
+    try {
+      const customKey = `custom:${customRole.id}`;
+      const created = await org.createAccount(admin, { displayName: "Direct Setup", email: setupEmail, roleIds: ["clerk", customKey] });
+      setupAccountId = created.id;
+      expect(created.roleIds).toEqual([]);
+      const rows = await db.dbRead<{ userRoleApprovals: Array<{ id: string; role: string; status: string; source: string }> }>(
+        `query($id: String!) { userRoleApprovals(where: { userId: { eq: $id } }, orderBy: [{ role: ASC }]) { id role status source } }`,
+        { id: setupAccountId },
+      );
+      expect(rows.userRoleApprovals).toEqual([
+        expect.objectContaining({ role: "clerk", status: "pending", source: "workflow" }),
+        expect.objectContaining({ role: customKey, status: "pending", source: "workflow" }),
+      ]);
+      for (const approval of rows.userRoleApprovals) await decideRoleApproval(superAdmin, approval.id, "approve");
+      expect((await org.getAccount(superAdmin, setupAccountId)).roleIds.sort()).toEqual(["clerk", customKey].sort());
+    } finally {
+      if (setupAccountId) {
+        await db.dbWrite(`mutation($id: UUID!) { roleAssignment_deleteMany(where: { userId: { eq: $id } }) }`, { id: setupAccountId }).catch(() => undefined);
+        await db.dbWrite(`mutation($id: UUID!) { userRoleApproval_deleteMany(where: { userId: { eq: $id } }) }`, { id: setupAccountId }).catch(() => undefined);
+        await db.dbWrite(`mutation($id: UUID!) { accountStatusEvent_deleteMany(where: { accountId: { eq: $id } }) }`, { id: setupAccountId }).catch(() => undefined);
+        await db.dbWrite(`mutation($id: UUID!) { userAccount_delete(id: $id) }`, { id: setupAccountId }).catch(() => undefined);
+      }
+      const { getAuth } = await import("firebase-admin/auth");
+      const { getAdminApp } = await import("@/server/firebase-admin");
+      await getAuth(getAdminApp()).getUserByEmail(setupEmail).then((user) => getAuth(getAdminApp()).deleteUser(user.uid)).catch(() => undefined);
     }
   }, 60_000);
 
   it("checks staff and account email duplicates case-insensitively with a targeted lookup", async () => {
     const staffEmail = `F1_Email_${suffix}@Afhomes.Local`;
-    const base = { position: "Tester", departmentId: departmentId!, departmentRoleId: roleId! };
+    const base = { position: "Tester", departmentId: departmentId! };
     const first = await org.createStaff(superAdmin, { ...base, displayName: "Email Case Employee", email: staffEmail });
     try {
       // Another case of the same address is a duplicate; an underscore in the address is not a wildcard.
@@ -157,12 +222,10 @@ describe.skipIf(!up)("organization services (emulators)", () => {
 
   it("rejects a staff ID number that is invalid for its selected type", async () => {
     expect(departmentId).toBeTruthy();
-    expect(roleId).toBeTruthy();
     await expect(org.createStaff(superAdmin, {
       displayName: "Invalid ID Employee",
       position: "Tester",
       departmentId: departmentId!,
-      departmentRoleId: roleId!,
       email: `f1-invalid-id-${suffix}@afhomes.local`,
       provisionPendingAccount: true,
       systemRoleIds: ["clerk"],
@@ -222,11 +285,10 @@ describe.skipIf(!up)("organization services (emulators)", () => {
     expect(audits.auditEvents.length).toBeGreaterThan(0);
   });
 
-  it("allows HR to reset their own password but denies role creation and resetting another account", async () => {
+  it("allows HR to reset their own password but denies account management and resetting another account", async () => {
     const staff = await org.listStaff(hr);
     expect(staff.length).toBeGreaterThan(0);
-    expect(departmentId).toBeTruthy();
-    await expect(org.createDepartmentRole(hr, { name: `HR Attempt ${suffix}`, departmentId: departmentId!, moduleIds: ["dashboard"] })).rejects.toMatchObject({ status: 403 });
+    await expect(org.createAccount(hr, { displayName: "HR Attempt", email: `hr-attempt-${suffix}@afhomes.local`, roleIds: [] })).rejects.toMatchObject({ status: 403 });
     await expect(org.requestPasswordReset(hr, admin.userId)).rejects.toMatchObject({ status: 403 });
     // Authority is checked before the target lookup, so a nonexistent id cannot be probed for existence.
     await expect(org.requestPasswordReset(hr, "00000000000000000000000000000000")).rejects.toMatchObject({ status: 403 });
@@ -244,8 +306,8 @@ describe.skipIf(!up)("organization services (emulators)", () => {
   });
 
   it("refuses to delegate parent navigation scopes", async () => {
-    expect(departmentId).toBeTruthy();
-    await expect(org.createDepartmentRole(admin, { name: `Parent Scope ${suffix}`, departmentId: departmentId!, moduleIds: ["sales-group"] })).rejects.toMatchObject({ status: 422 });
+    const { createCustomRole } = await import("@/server/services/custom-roles");
+    await expect(createCustomRole(superAdmin, { name: `Parent Scope ${suffix}`, grants: ["sales-group"] })).rejects.toMatchObject({ status: 422 });
   });
 
   it("protects the last active Super Administrator from deactivation", async () => {
@@ -264,6 +326,22 @@ describe.skipIf(!up)("organization services (emulators)", () => {
       await expect(org.updateAccountStatus(superAdmin, primary.id, "deactivated")).rejects.toMatchObject({ status: 409 });
     } finally {
       await setSecondary("active");
+    }
+  });
+
+  it("keeps an active Super Administrator when two maintenance changes overlap", async () => {
+    const secondary = (await org.listAccounts(superAdmin)).find((item) => item.email === account("sample-super-claud").email)!;
+    try {
+      const changes = await Promise.allSettled([
+        org.updateAccountStatus(superAdmin, secondary.id, "deactivated"),
+        org.revokeAccountRole(superAdmin, superAdmin.userId, "super_admin"),
+      ]);
+      expect(changes.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
+      expect(changes.find(({ status }) => status === "rejected")).toMatchObject({ reason: { status: 409, code: expect.stringMatching(/^(last_super_admin|stale_role_assignment)$/) } });
+      const active = (await org.listAccounts(superAdmin)).filter((item) => item.roleIds.includes("super_admin") && item.status === "active");
+      expect(active).toHaveLength(1);
+    } finally {
+      await db.dbWrite("mutation($primary: UUID!, $secondary: UUID!) @transaction { primary: roleAssignment_upsert(data: { userId: $primary, role: \"super_admin\", status: \"active\" }) secondary: userAccount_update(id: $secondary, data: { status: \"active\" }) }", { primary: superAdmin.userId, secondary: secondary.id });
     }
   });
 

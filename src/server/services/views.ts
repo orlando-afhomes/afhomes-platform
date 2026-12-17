@@ -6,27 +6,25 @@ import { finalizationHolds, nonStandardStage } from "@/modules/contracts/rules";
 import { daysPastDue, findSuggestedMatch, isFullySettled, paymentCountedDate, totalVerifiedCentavos } from "@/modules/finance/rules";
 import { mySales, referredSales, teamSales } from "@/modules/sales/rules";
 import type { Payment, PaymentAdjustment } from "@/modules/finance/types";
-import { BROAD_BUSINESS_ROLES, BROAD_ROLES, activeIdentityRoles, canSeeContractRecord, getVisibleMemberIds } from "@/modules/identity/record-scope";
+import { hasOperationPermission } from "@/modules/identity/permissions";
+import { canSeeContractRecord, getCustomerScopeOwners, getVisibleCustomerIds, getVisibleMemberIds } from "@/modules/identity/record-scope";
 import type { Customer } from "@/modules/customers/types";
 import { restrictCustomer } from "@/modules/customers/rules";
 import type { OrgMember } from "@/modules/organization/types";
 import { tierDisplayName } from "@/modules/vip/tier-options";
 import type { Actor } from "@/server/auth/actor";
-import { requireAnyModule, requireModuleAction } from "@/server/auth/authorize";
+import { loadScopeMembers, requireAnyModule, requireModuleAction } from "@/server/auth/authorize";
 import { listAll, dbRead } from "@/server/db";
-import { CONTRACT_FIELDS, PAYMENT_FIELDS, SALE_FIELDS, loadCommissionRateSettings, loadCustomer, loadMembersFull, loadMembershipForContract, loadPaymentAdjustments, loadPaymentsOfContract, paymentEvidenceOf, toContract, toPayment, toSale, type ContractRow, type PaymentRow, type SaleRow } from "@/server/repositories/records";
+import { CONTRACT_FIELDS, PAYMENT_FIELDS, SALE_FIELDS, loadCommissionRateSettings, loadCustomer, loadMembersFull, loadMembershipForContract, loadPaymentAdjustments, loadPaymentsOfContract, paymentEvidenceOf, signedAgreementFilesOf, toContract, toPayment, toSale, type ContractRow, type PaymentRow, type SaleRow } from "@/server/repositories/records";
 import type { CommissionRateSetting } from "@/modules/commissions/types";
 import { loadPaymentSchemes, loadProducts, loadTierLevels } from "@/server/repositories/catalog";
 import type { VipProduct } from "@/modules/vip/types";
 import { notFound } from "@/server/services/common";
 import { listPage, type ListConfig, type ListQuery } from "@/server/services/list-page";
 import { clientCustomer } from "@/server/services/customers";
-import { activeRoles } from "@/modules/identity/active-roles";
 import { missingCommissionRatesFor } from "@/modules/commissions/readiness";
 import { manilaToday } from "@/shared/lib/dates";
 import { int64ToCentavos } from "@/server/money";
-
-const isBroadBusiness = (actor: Actor) => activeRoles(actor.identity).some((role) => BROAD_BUSINESS_ROLES.has(role));
 
 // ---------------------------------------------------------------- contracts
 /** SQL Connect cannot select a field twice, so a view widens the sub-selection the base fields already have. */
@@ -50,8 +48,11 @@ const missingRatesOf = (
 ): ContractView["missingCommissionRates"] =>
   missingCommissionRatesFor(contract, sale, sellerId, rateSettings, memberNames).map((item) => ({ role: item.role, memberName: item.memberName }));
 
+const signedAgreementUrl = (contractId: string, fileId: string) => `/api/v1/contracts/${contractId}/signed-agreement/${fileId}`;
+
 function contractViewOf(row: ContractViewJoin, sales: Awaited<ReturnType<typeof salesByContract>>, rateSettings: readonly CommissionRateSetting[], memberNames: Map<string, string>): ContractView {
-  const contract = toContract(row);
+  const stored = toContract(row);
+  const contract = { ...stored, schedule: stored.schedule ?? [] };
   const sale = sales.get(row.id);
   return {
     ...contract,
@@ -60,6 +61,17 @@ function contractViewOf(row: ContractViewJoin, sales: Awaited<ReturnType<typeof 
     sale: sale ? { id: sale.id, status: sale.status as never, confirmedDate: sale.confirmedDate } : null,
     holds: finalizationHolds(contract),
     missingCommissionRates: missingRatesOf(contract, sale, row.sellerMember?.id ?? null, rateSettings, memberNames),
+    signedAgreementFiles: signedAgreementFilesOf(row.details).map((file) => ({
+      fileId: file.fileId,
+      fileName: file.fileName,
+      size: file.size,
+      contentType: file.contentType,
+      uploadedAt: file.uploadedAt,
+      uploadedByName: file.uploadedByName,
+      version: file.version,
+      reason: file.reason,
+      url: signedAgreementUrl(row.id, file.fileId),
+    })),
   } as ContractView;
 }
 
@@ -136,13 +148,13 @@ export async function getContractView(actor: Actor, id: string): Promise<Contrac
 }
 
 // ---------------------------------------------------------------- payments
-const PAYMENT_VIEW_FIELDS = widen(PAYMENT_FIELDS, { customer: "id displayName", submittedBy: "id displayName", verifiedBy: "id displayName", contract: "id productCode status details" });
-type PaymentViewJoin = PaymentRow & { customer: { id: string; displayName: string } | null; submittedBy: { id: string; displayName: string } | null; verifiedBy: { id: string; displayName: string } | null; contract: { id: string; productCode: string; status: string; details: Record<string, unknown> | null } | null };
+const PAYMENT_VIEW_FIELDS = widen(PAYMENT_FIELDS, { customer: "id displayName", submittedBy: "id displayName", verifiedBy: "id displayName", contract: "id productCode status details sellerMember { id }" });
+type PaymentViewJoin = PaymentRow & { customer: { id: string; displayName: string } | null; submittedBy: { id: string; displayName: string } | null; verifiedBy: { id: string; displayName: string } | null; contract: { id: string; productCode: string; status: string; details: Record<string, unknown> | null; sellerMember: { id: string } | null } | null };
 
 /** Where a receipt's evidence is served. The file stays private: this address answers only to a signed-in person who may see the receipt. */
 export const evidenceUrl = (paymentId: string, fileId: string) => `/api/v1/payments/${paymentId}/evidence/${fileId}`;
 
-function paymentViewOf(row: PaymentViewJoin, sales: Awaited<ReturnType<typeof salesByContract>>, products: readonly VipProduct[], adjustments: Map<string, PaymentAdjustment[]>): PaymentView & { genealogy: ReadonlyArray<{ memberId: string }> } {
+function paymentViewOf(row: PaymentViewJoin, sales: Awaited<ReturnType<typeof salesByContract>>, products: readonly VipProduct[], adjustments: Map<string, PaymentAdjustment[]>): PaymentView & { sellerMemberId: string | null; genealogy: ReadonlyArray<{ memberId: string }> } {
   const sale = row.contract ? sales.get(row.contract.id) : undefined;
   const payment = toPayment(row, sale?.id ?? null, adjustments.get(row.id) ?? []);
   const evidence = paymentEvidenceOf(row.details);
@@ -158,13 +170,15 @@ function paymentViewOf(row: PaymentViewJoin, sales: Awaited<ReturnType<typeof sa
     approvalBlocked: !row.contract || row.contract.status === "cancelled" || !sale?.approved,
     referenceConflict: false, // the database refuses a duplicate reference, so one can never exist here
     // The uploaded file's own name is the display name when the receipt did not capture one at entry.
-    ...(evidence ? { evidenceFileDataUrl: evidenceUrl(row.id, evidence.fileId), evidenceContentType: evidence.contentType, evidenceFileName: payment.evidenceFileName ?? evidence.fileName } : {}),
+    ...(evidence ? { evidenceFileDataUrl: evidenceUrl(row.id, evidence.fileId), evidenceContentType: evidence.contentType, evidenceFileName: payment.evidenceFileName ?? evidence.fileName, evidenceUploadedAt: evidence.uploadedAt } : {}),
+    sellerMemberId: row.contract?.sellerMember?.id ?? null,
     genealogy: ((details.genealogy as Array<{ memberId: string }> | undefined) ?? []),
   };
 }
 
-const withoutScope = ({ genealogy: _genealogy, ...view }: ReturnType<typeof paymentViewOf>): PaymentView => {
-  void _genealogy;
+const withoutScope = ({ genealogy, sellerMemberId, ...view }: ReturnType<typeof paymentViewOf>): PaymentView => {
+  void genealogy;
+  void sellerMemberId;
   return view;
 };
 
@@ -187,7 +201,8 @@ function paymentList(visible: PaymentRowView[]): ListConfig<PaymentRowView> {
     id: (view) => view.id,
     text: (view) => [view.customerName, view.referenceNo, view.contractLabel],
     filter: (view, query) =>
-      (!query.contractId || view.contractId === query.contractId) && (query.submittedBy !== "me" || (query.userId != null && view.submittedBy === query.userId)) &&
+      (!query.contractId || view.contractId === query.contractId) && (!query.customerId || view.customerId === query.customerId) &&
+      (query.submittedBy !== "me" || (query.userId != null && view.submittedBy === query.userId)) &&
       (!query.from || !query.to || paymentInPeriod(view, query.from, query.to)),
     status: (view, status) => (status === "waiting" ? isWaiting(view) : status === "exceptions" ? exceptionIds.has(view.id) : view.status === status),
     // Newest receipt date first; unreviewed and blocked receipts rise ahead on the same date (owner ruling 2026-11-20).
@@ -257,11 +272,10 @@ function saleViewOf(row: SaleViewJoin, adjustments: Map<string, AdjustmentRow[]>
 }
 
 /** Sales follow the team recorded at the time of sale (doc 13 section 4.3); a referrer also sees the sale. Office roles see every sale of a contract they may see. */
-function canSeeSale(actor: Actor, sale: SaleView, genealogy: ReadonlyArray<{ memberId: string }>): boolean {
-  if (actor.identity.status !== "active") return false;
-  if (isBroadBusiness(actor)) return canSeeContractRecord(actor.identity, { genealogy });
-  const member = actor.identity.memberId;
-  return Boolean(member) && (sale.team.some((entry) => entry.memberId === member) || sale.referrerMemberId === member);
+function canSeeSale(actor: Actor, sale: SaleView): boolean {
+  return canSeeContractRecord(actor.identity, { sellerMemberId: sale.sellerMemberId, genealogy: sale.team }) ||
+    (actor.identity.memberId != null && sale.referrerMemberId === actor.identity.memberId &&
+      (hasOperationPermission(actor.identity, "sales.viewOwn") || hasOperationPermission(actor.identity, "sales.viewTeam")));
 }
 
 /** The sales page scopes: mine, referred by me, my team (recording-time team), or all the person may see. */
@@ -298,7 +312,7 @@ export async function visibleSaleViews(actor: Actor): Promise<SaleView[]> {
   const views: SaleView[] = [];
   for (const row of rows) {
     const view = saleViewOf(row, adjustments);
-    if (canSeeSale(actor, view, ((row.contract?.details?.genealogy as Array<{ memberId: string }> | undefined) ?? []))) views.push(view);
+    if (canSeeSale(actor, view)) views.push(view);
   }
   return views;
 }
@@ -314,7 +328,7 @@ export async function getSaleView(actor: Actor, id: string): Promise<SaleView> {
   const result = await dbRead<{ sale: SaleViewJoin | null }>(`query($id: UUID!) { sale(id: $id) { ${SALE_VIEW_FIELDS} } }`, { id });
   if (!result.sale) throw notFound("Sale");
   const view = saleViewOf(result.sale, await adjustmentsBySale(result.sale.id));
-  if (!canSeeSale(actor, view, ((result.sale.contract?.details?.genealogy as Array<{ memberId: string }> | undefined) ?? []))) throw notFound("Sale");
+  if (!canSeeSale(actor, view)) throw notFound("Sale");
   return view;
 }
 
@@ -322,14 +336,14 @@ export async function getSaleView(actor: Actor, id: string): Promise<SaleView> {
 export async function getCustomerView(actor: Actor, id: string): Promise<Customer> {
   requireModuleAction(actor, "customers", "view");
   const customer = await loadCustomer(id);
-  const broad = activeIdentityRoles(actor.identity).some((role) => BROAD_ROLES.has(role));
+  const broad = hasOperationPermission(actor.identity, "customers.viewAll");
   if (!customer) throw notFound("Customer");
-  if (broad || customer.ownerMemberId === actor.identity.memberId) return clientCustomer(customer);
-  // Downline view: name, plan and status only (doc 04 section 11), and only for a seller in the person's scope.
-  const members = await loadMembersFull();
-  const visible = getVisibleMemberIds(actor.identity, { members });
-  if (!customer.ownerMemberId || !visible.has(customer.ownerMemberId)) throw notFound("Customer");
-  return restrictCustomer(customer);
+  if (broad) return clientCustomer(customer);
+  const members = hasOperationPermission(actor.identity, "customers.viewDownline") ? await loadScopeMembers() : [];
+  const owners = getCustomerScopeOwners(actor.identity, { members });
+  if (!getVisibleCustomerIds(actor.identity, { customers: [customer] }, owners).has(id)) throw notFound("Customer");
+  // Downline view never receives the full profile (doc 04 section 11).
+  return customer.ownerMemberId === actor.identity.memberId ? clientCustomer(customer) : restrictCustomer(customer);
 }
 
 /** Members the person may see: everyone for office roles, the downline for IST, themselves for OST. */

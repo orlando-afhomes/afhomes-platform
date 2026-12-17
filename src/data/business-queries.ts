@@ -156,7 +156,7 @@ export function useUpdateContract() {
   return useBusinessMutation((r, v: { id: string; input: UpdateContractInput }) => r.contracts.update(v.id, v.input));
 }
 export type ContractAction =
-  | { id: string; action: "submit" | "recordSignedAgreement" | "finalize" | "confirmNonStandard" | "confirmTermsAmendment" | "confirmTierChange" }
+  | { id: string; action: "submit" | "finalize" | "confirmNonStandard" | "confirmTermsAmendment" | "confirmTierChange" }
   | { id: string; action: "approveTermsAmendment" | "approveTierChange"; reference?: string }
   | { id: string; action: "proposeTermsAmendment"; priceCentavos: number; schemeId: string; reason: string; signedReference?: string; months?: number; dueDates?: Record<number, string>; productCode?: string }
   | { id: string; action: "requestTierChange"; productCode: string; schemeId: string; signedReference?: string; reason: string; priceCentavos?: number; months?: number; sellerMemberId?: string; referrerMemberId?: string | null }
@@ -165,11 +165,19 @@ export type ContractAction =
   | { id: string; action: "decideCancel"; decision: "confirm" | "decline"; reason: string }
   | { id: string; action: "approveArrangement"; reference: string }
   | { id: string; action: "resolvePaymentCode"; reference: string };
+export function useRecordSignedAgreement() {
+  return useBusinessMutation((r, v: { id: string; file: File }) => r.contracts.recordSignedAgreement(v.id, { file: v.file }));
+}
+export function useAttachSignedAgreement() {
+  return useBusinessMutation((r, v: { id: string; file: File }) => r.contracts.attachSignedAgreement(v.id, { file: v.file }));
+}
+export function useReplaceSignedAgreement() {
+  return useBusinessMutation((r, v: { id: string; file: File; reason: string }) => r.contracts.replaceSignedAgreement(v.id, { file: v.file, reason: v.reason }));
+}
 export function useContractAction() {
   return useBusinessMutation((r, v: ContractAction) => {
     switch (v.action) {
       case "submit": return r.contracts.submit(v.id);
-      case "recordSignedAgreement": return r.contracts.recordSignedAgreement(v.id);
       case "finalize": return r.contracts.finalize(v.id);
       case "confirmNonStandard": return r.contracts.confirmNonStandard(v.id);
       case "approveTermsAmendment": return r.contracts.approveTermsAmendment(v.id, v.reference);

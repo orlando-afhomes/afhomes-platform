@@ -2,7 +2,8 @@ import { Ban, Check, CreditCard, ExternalLink, FileCheck, FileSignature, Handsha
 import type { RowActionItem, RowActionTone } from "@/shared/components/modern/row-menu";
 import type { DetailAction } from "@/shared/components/modern/detail-actions";
 import type { ContractRowFlags, ContractView } from "@/data/contracts/contract-repository";
-import { activeIdentityRoles, BROAD_ROLES, canConfirmNonStandardLevelChange, canRequestNonStandardLevelChange } from "@/modules/identity/record-scope";
+import { canConfirmNonStandardLevelChange, canRequestNonStandardLevelChange } from "@/modules/identity/record-scope";
+import { hasOperationPermission } from "@/modules/identity/permissions";
 import type { DevIdentity } from "@/modules/identity/types";
 import type { SaleView } from "@/data/contracts/sale-repository";
 import type { ConfirmRunInput } from "@/shared/components/modern/use-confirm";
@@ -58,7 +59,7 @@ export type SalesMenuProps = {
 export function approveDealConfirm(approve: () => Promise<ApproveDealOutcome>): ConfirmRunInput {
   return {
     title: "Approve This Deal?",
-    description: "Approves the customer and sale. The VIP Number is issued when verified payments cover the reservation fee. Record the signed agreement separately.",
+    description: "Approves the customer and sale. Record the signed agreement separately.",
     confirmText: "Approve Deal",
     tone: "success",
     action: approve,
@@ -77,15 +78,6 @@ export function confirmNonStandardConfirm(confirm: () => Promise<unknown>): Conf
     action: confirm,
     successTitle: "Non-Standard terms confirmed.",
     errorTitle: "Could not confirm the Non-Standard terms",
-  };
-}
-
-export function recordSignedAgreementConfirm(action: () => Promise<unknown>): ConfirmRunInput {
-  return {
-    title: "Record Signed Reservation Agreement?",
-    description: "Confirm only if the agreement with this VIP Number has been signed and is already on file.",
-    confirmText: "Record Signed Agreement", tone: "success", action,
-    successTitle: "Signed agreement recorded.", errorTitle: "Could not record the signed agreement",
   };
 }
 
@@ -255,7 +247,7 @@ export function buildContractMenuProps(contract: ContractMenuContract, perms: Co
     add(extraItems, { key: "approve-deal", label: "Approve Deal", tone: "success", icon: Check, onClick: cb.onApproveDeal });
   }
   if (perms.canApprove && open && saleOpen && !pendingCancel && contract.vipNumber && !contract.signedAgreementRecordedDate && cb.onRecordSignedAgreement) {
-    add(extraItems, { key: "record-signed-agreement", label: "Record Signed Agreement", tone: "success", icon: FileSignature, onClick: cb.onRecordSignedAgreement });
+    add(extraItems, { key: "record-signed-agreement", label: "Record Agreement", tone: "success", icon: FileSignature, onClick: cb.onRecordSignedAgreement });
   }
   if (perms.canApprove && inReview && saleOpen && !pendingCancel && contract.signedAgreementRecordedDate && contract.holds.length === 0 && cb.onFinalize) {
     add(extraItems, { key: "finalize-contract", label: "Finalize Contract", tone: "success", icon: FileCheck, onClick: cb.onFinalize });
@@ -320,7 +312,7 @@ export type ContractActionAccess = {
  * `hasActiveMembership`/`hasCard`/`hasVerifiedMoney` follow `actionFlags`; the sale facts come with them.
  */
 export function contractMenuInputs(contract: ContractView, access: ContractActionAccess, identity: DevIdentity, flags: ContractRowFlags | undefined = contract.actionFlags) {
-  const broad = activeIdentityRoles(identity).some((role) => BROAD_ROLES.has(role));
+  const broad = hasOperationPermission(identity, "sales.viewAll");
   const preparer = broad || contract.sellerMemberId === identity.memberId;
   const perms: ContractMenuPerms = {
     canPrepare: access.canPrepare && preparer,

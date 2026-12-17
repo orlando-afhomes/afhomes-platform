@@ -9,7 +9,7 @@ import { activeRoles } from "@/modules/identity/active-roles";
 import { hasOperationPermission } from "@/modules/identity/permissions";
 import { evaluateSaleParties, salePartyBlockMessage } from "@/modules/sales/accreditation-standing";
 import type { AccreditationRecord } from "@/modules/accreditation/types";
-import { BROAD_ROLES, activeIdentityRoles, canConfirmNonStandardLevelChange, canRequestNonStandardLevelChange, canSeeContractRecord } from "@/modules/identity/record-scope";
+import { canConfirmNonStandardLevelChange, canRequestNonStandardLevelChange, canSeeContractRecord } from "@/modules/identity/record-scope";
 import type { OrgMember } from "@/modules/organization/types";
 import type { Sale } from "@/modules/sales/types";
 import { parseManilaDateOnly } from "@/shared/lib/dates";
@@ -19,7 +19,8 @@ import type { Actor } from "@/server/auth/actor";
 import { loadScopeMembers, requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import { listAll } from "@/server/db";
 import { centavosToInt64 } from "@/server/money";
-import { contractColumns, loadContract, loadContractsOfCustomer, loadCustomer, loadMembershipForContract, loadSaleForContract, loadPaymentsOfContract } from "@/server/repositories/records";
+import { CONTRACT_SIGNED_FILES, contractColumns, loadContract, loadContractSignedFiles, loadContractsOfCustomer, loadCustomer, loadMembershipForContract, loadSaleForContract, loadPaymentsOfContract, type SignedAgreementFileMeta, type ContractWithSignedFiles } from "@/server/repositories/records";
+import { deleteSignedAgreementFile, storeSignedAgreementFile } from "@/server/storage";
 import { loadPaymentSchemes, loadProducts } from "@/server/repositories/catalog";
 import { loadAccreditations } from "@/server/repositories/sales-network";
 import { conflict, invalid, newId, notFound, nowIso, today, transact, type AuditSpec } from "@/server/services/common";
@@ -29,7 +30,7 @@ import { ensureMembershipFx } from "@/server/services/membership";
 import { SIGNED_REFERENCE_CLAIM, issueSignedReference, signedReferenceConflict } from "@/server/services/signed-references";
 import { isFullySettled } from "@/modules/finance/rules";
 
-const isBroad = (actor: Actor) => activeIdentityRoles(actor.identity).some((role) => BROAD_ROLES.has(role));
+const isBroad = (actor: Actor) => hasOperationPermission(actor.identity, "sales.viewAll");
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** The seller and their upline at recording time (doc 02, 13 section 4.3); later transfers never change it. */
@@ -705,20 +706,120 @@ export async function resolvePaymentCode(actor: Actor, id: string, approvalRefer
   return (await loadContract(contract.id))!.contract;
 }
 
-/** Records the Administrator's confirmation that the numbered, signed agreement is actually on file. */
-export async function recordSignedAgreement(actor: Actor, id: string): Promise<Contract> {
+export type SignedAgreementUploadInput = { bytes: Buffer; fileName: string | null; reason?: string | null };
+
+function withSignedAgreementFiles(contract: Contract, files: SignedAgreementFileMeta[]): Contract {
+  return { ...contract, [CONTRACT_SIGNED_FILES]: files } as ContractWithSignedFiles;
+}
+
+function assertSignedAgreementOpenForUpload(contract: Contract): void {
+  if (contract.replacedByContractId || contract.cancellation?.status === "requested" || contract.status === "cancelled") {
+    throw conflict("agreement_not_uploadable", "The signed agreement PDF cannot be changed for a cancelled or replaced contract.");
+  }
+}
+
+/** Records the Administrator's confirmation that the numbered, signed agreement is on file, with its PDF. */
+export async function recordSignedAgreement(actor: Actor, id: string, input: SignedAgreementUploadInput): Promise<Contract> {
   requireOperation(actor, "contracts.approve");
   const { contract, version } = await visibleContract(actor, id);
-  if (contract.signedAgreementRecordedDate) return contract;
+  if (contract.signedAgreementRecordedDate) {
+    const existing = await loadContractSignedFiles(contract.id);
+    if (existing.length > 0) return contract;
+    throw conflict("agreement_file_missing", "The signed agreement date is already recorded. Attach the signed PDF instead.");
+  }
   if (contract.replacedByContractId || contract.cancellation?.status === "requested" || !["submitted", "under_review", "finalized"].includes(contract.status)) {
     throw conflict("agreement_not_recordable", "Only an open submitted contract can record the signed agreement.");
   }
   if (!contract.vipNumber) throw conflict("vip_number_required", "The VIP Number must be issued before recording the signed agreement.");
   const sale = (await loadSaleForContract(contract.id))?.sale;
   if (!sale?.approval || !["pending", "confirmed", "defaulted"].includes(sale.status)) throw conflict("sale_not_approved", "An open approved sale is required to record the signed agreement.");
-  contract.signedAgreementRecordedDate = today();
+  const meta = await storeSignedAgreementFile(actor, contract.id, input.bytes, input.fileName, 1, null);
   const event = BUSINESS_AUDIT_ACTIONS.CONTRACT_RA_RECORDED;
-  contract.history.push({ at: nowIso(), actorId: actor.userId, event, note: null });
-  await saveContract(actor, contract, version, [{ action: event, entityType: "contract", entityId: contract.id, details: { module: "contracts", newValue: contract.signedAgreementRecordedDate, displayReference: contract.vipNumber } }]);
-  return contract;
+  const recordedDate = today();
+  const updated = withSignedAgreementFiles({
+    ...contract,
+    signedAgreementRecordedDate: recordedDate,
+    history: [...contract.history, { at: nowIso(), actorId: actor.userId, event, note: meta.fileName }],
+  }, [meta]);
+  try {
+    await saveContract(actor, updated, version, [{
+      action: event,
+      entityType: "contract",
+      entityId: contract.id,
+      details: { module: "contracts", newValue: recordedDate, displayReference: contract.vipNumber, fileName: meta.fileName, fileId: meta.fileId, version: meta.version },
+    }]);
+  } catch (error) {
+    await deleteSignedAgreementFile(meta).catch(() => undefined);
+    throw error;
+  }
+  return (await loadContract(contract.id))!.contract;
+}
+
+/** Attaches the missing signed PDF for a contract recorded before file storage was required. */
+export async function attachSignedAgreement(actor: Actor, id: string, input: SignedAgreementUploadInput): Promise<Contract> {
+  requireOperation(actor, "contracts.approve");
+  const { contract, version } = await visibleContract(actor, id);
+  if (!contract.signedAgreementRecordedDate) throw conflict("agreement_not_recorded", "Record the signed agreement before attaching its PDF.");
+  assertSignedAgreementOpenForUpload(contract);
+  const existing = await loadContractSignedFiles(contract.id);
+  if (existing.length > 0) throw conflict("agreement_file_exists", "A signed agreement PDF is already stored for this contract. Replace it instead.");
+  const meta = await storeSignedAgreementFile(actor, contract.id, input.bytes, input.fileName, 1, null);
+  const event = BUSINESS_AUDIT_ACTIONS.CONTRACT_RA_FILE_ATTACHED;
+  const updated = withSignedAgreementFiles({
+    ...contract,
+    history: [...contract.history, { at: nowIso(), actorId: actor.userId, event, note: meta.fileName }],
+  }, [meta]);
+  try {
+    await saveContract(actor, updated, version, [{
+      action: event,
+      entityType: "contract",
+      entityId: contract.id,
+      details: { module: "contracts", newValue: meta.fileName, displayReference: contract.vipNumber, fileName: meta.fileName, fileId: meta.fileId, version: meta.version },
+    }]);
+  } catch (error) {
+    await deleteSignedAgreementFile(meta).catch(() => undefined);
+    throw error;
+  }
+  return (await loadContract(contract.id))!.contract;
+}
+
+/** Replaces the current signed PDF with a new version, keeping every earlier version. */
+export async function replaceSignedAgreement(actor: Actor, id: string, input: SignedAgreementUploadInput): Promise<Contract> {
+  requireOperation(actor, "contracts.approve");
+  const reason = input.reason?.trim() ?? "";
+  if (!reason) throw invalid("Provide a reason for replacing the signed agreement PDF.", { reason: "A reason is required." });
+  const { contract, version } = await visibleContract(actor, id);
+  if (!contract.signedAgreementRecordedDate) throw conflict("agreement_not_recorded", "Record the signed agreement before replacing its PDF.");
+  assertSignedAgreementOpenForUpload(contract);
+  const existing = await loadContractSignedFiles(contract.id);
+  if (existing.length === 0) throw conflict("agreement_file_missing", "Upload the signed agreement PDF first.");
+  const nextVersion = Math.max(...existing.map((file) => file.version)) + 1;
+  const meta = await storeSignedAgreementFile(actor, contract.id, input.bytes, input.fileName, nextVersion, reason);
+  const previous = existing[existing.length - 1];
+  const event = BUSINESS_AUDIT_ACTIONS.CONTRACT_RA_FILE_REPLACED;
+  const updated = withSignedAgreementFiles({
+    ...contract,
+    history: [...contract.history, { at: nowIso(), actorId: actor.userId, event, note: reason }],
+  }, [...existing, meta]);
+  try {
+    await saveContract(actor, updated, version, [{
+      action: event,
+      entityType: "contract",
+      entityId: contract.id,
+      details: {
+        module: "contracts",
+        previousValue: previous.fileName,
+        newValue: meta.fileName,
+        reason,
+        fileName: meta.fileName,
+        fileId: meta.fileId,
+        previousFileId: previous.fileId,
+        version: meta.version,
+      },
+    }]);
+  } catch (error) {
+    await deleteSignedAgreementFile(meta).catch(() => undefined);
+    throw error;
+  }
+  return (await loadContract(contract.id))!.contract;
 }

@@ -31,7 +31,6 @@ export type AccessFilters = {
   chip: AccessChip;
   search: string;
   departmentId: string;
-  roleId: string;
   status: string;
 };
 
@@ -105,7 +104,6 @@ export function filterAccessRows(rows: AccessRow[], filters: AccessFilters, sort
       if (row.kind === "employee") {
         const { staff } = row;
         if (filters.departmentId !== "all" && staff.departmentId !== filters.departmentId) return false;
-        if (filters.roleId !== "all" && staff.departmentRoleId !== filters.roleId) return false;
         if (filters.status !== "all" && staff.status !== filters.status) return false;
         return (
           term === "" ||
@@ -114,8 +112,8 @@ export function filterAccessRows(rows: AccessRow[], filters: AccessFilters, sort
           staff.position.toLowerCase().includes(term)
         );
       }
-      // Account-only rows have no department role or employment status.
-      if (filters.roleId !== "all" || filters.status !== "all") return false;
+      // Account-only rows have no employment status.
+      if (filters.status !== "all") return false;
       if (filters.departmentId !== "all" && row.account.departmentId !== filters.departmentId) return false;
       return (
         term === "" ||

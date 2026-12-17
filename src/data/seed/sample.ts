@@ -20,13 +20,13 @@ const team = [
 ] as const;
 
 export const sampleStaff = [
-  { identityId: "sample-super-orlando", position: "Super Administrator", departmentId: "dept-smart-system", roleId: "role-super-admin" },
-  { identityId: "sample-super-claud", position: "Super Administrator", departmentId: "dept-smart-system", roleId: "role-super-admin" },
-  { identityId: "sample-admin", position: "Administrator", departmentId: "dept-admin", roleId: "role-admin" },
-  { identityId: "sample-clerk", position: "Office Clerk", departmentId: "dept-ops", roleId: "role-ops-staff" },
-  { identityId: "sample-gsd", position: "Guest Services Staff", departmentId: "dept-ops", roleId: "role-ops-staff" },
-  { identityId: "sample-finance", position: "Finance Officer", departmentId: "dept-finance", roleId: "role-finance" },
-  { identityId: "sample-hr", position: "HR Specialist", departmentId: "dept-hr", roleId: "role-hr-staff" },
+  { identityId: "sample-super-orlando", position: "Super Administrator", departmentId: "dept-smart-system" },
+  { identityId: "sample-super-claud", position: "Super Administrator", departmentId: "dept-smart-system" },
+  { identityId: "sample-admin", position: "Administrator", departmentId: "dept-admin" },
+  { identityId: "sample-clerk", position: "Office Clerk", departmentId: "dept-ops" },
+  { identityId: "sample-gsd", position: "Guest Services Staff", departmentId: "dept-ops" },
+  { identityId: "sample-finance", position: "Finance Officer", departmentId: "dept-finance" },
+  { identityId: "sample-hr", position: "HR Specialist", departmentId: "dept-hr" },
 ];
 
 export function buildSampleSeed(today?: string) {

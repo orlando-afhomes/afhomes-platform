@@ -10,8 +10,8 @@ import { recordLabel } from "@/shared/lib/record-label";
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Trash2 } from "lucide-react";
-import { useApproveCustomer, useContractsPage, useDeleteRejectedCustomer, useDiscardCustomerDraft, useMemberships, useOperation, usePaymentSchemes, useRejectCustomer, useSaleOfContract, useSendBackCustomer } from "@/data/business-queries";
+import { BadgeCheck, CalendarDays, Coins, CreditCard, FileText, IdCard, Trash2 } from "lucide-react";
+import { useApproveCustomer, useContractsPage, useDeleteRejectedCustomer, useDiscardCustomerDraft, useMemberships, useOperation, usePaymentSchemes, usePaymentsPage, useRejectCustomer, useSaleOfContract, useSendBackCustomer } from "@/data/business-queries";
 import { useAccessSnapshot } from "@/data/access-snapshot";
 import { canPrepareVipContract, isEditableContractStatus, preferOpenContract } from "@/modules/contracts/rules";
 import { supportedPrintTier } from "@/modules/contracts/print-data";
@@ -40,6 +40,7 @@ import { ApplicationReprint } from "../documents/print-controls";
 import { useTierDisplayName } from "../components/use-name";
 import { CustomerDetailHero } from "../components/customer-hero";
 import { CustomerDetailTabs, type CustomerDetailTab } from "../components/customer-tabs";
+import { CustomerFilesSection } from "../components/contract-files";
 import {
   AuditTabPanel,
   ContractTabPanel,
@@ -101,6 +102,7 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
     { entityType: "customer", entityId: customerId, pageSize: 20 },
     { enabled: tab === "audit" && canReadAudit },
   );
+  const filesPayments = usePaymentsPage({ limit: 500, page: 1, customerId }, { enabled: tab === "files" });
 
   const activity = (() => {
     const items: { id: string; label: string; timestamp: string }[] = [];
@@ -191,7 +193,7 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
     },
   );
   const headerActions: DetailAction[] = [
-    ...actionSet.extraItems.map((item) => ({ key: item.key, label: item.label, icon: item.icon, onClick: item.onClick, variant: TONE_VARIANT[item.tone ?? "default"] })),
+    ...actionSet.extraItems.map((item) => ({ key: item.key, label: item.label, icon: item.icon, onClick: item.onClick, variant: item.variant ?? TONE_VARIANT[item.tone ?? "default"] })),
     ...(actionSet.onDelete || actionSet.deleteDisabledReason ? [{ key: "delete", label: actionSet.deleteLabel, icon: Trash2, variant: "destructive" as const, onClick: () => actionSet.onDelete ? setDiscarding(true) : setShowDeleteRestriction(true) }] : []),
   ];
 
@@ -256,10 +258,10 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
           <ContractTabPanel
             summary={{ title: `${tierName(contract.productCode) ?? "VIP"} Contract`, status: contract.replacedByContractId ? "Replaced" : contract.status }}
             facts={[
-              { label: "VIP Number", value: contract.vipNumber ?? "Not issued yet" },
-              { label: "Payment Plan", value: contract.schemeLabel || EMPTY },
-              { label: "Contract Type", value: contract.classification === "N" ? "Non-Standard (N)" : "Standard (S)" },
-              { label: "Contract Price", value: formatPeso(contract.priceCentavos) },
+              { icon: IdCard, label: "VIP Number", value: contract.vipNumber ?? "Not issued yet" },
+              { icon: CreditCard, label: "Payment Plan", value: contract.schemeLabel || EMPTY },
+              { icon: FileText, label: "Contract Type", value: contract.classification === "N" ? "Non-Standard (N)" : "Standard (S)" },
+              { icon: Coins, label: "Contract Price", value: formatPeso(contract.priceCentavos) },
             ]}
             contractHref={contractHref(contract.id)}
           />
@@ -271,8 +273,8 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
         <SalesTabPanel
           summary={sale ? { title: `${tierName(contract?.productCode) ?? "VIP"} Sale`, status: sale.status } : null}
           facts={sale ? [
-            { label: "Recorded", value: formatDate(sale.recordedDate) },
-            { label: "Confirmed", value: sale.confirmedDate ? formatDate(sale.confirmedDate) : "Not confirmed yet" },
+            { icon: CalendarDays, label: "Recorded", value: formatDate(sale.recordedDate) },
+            { icon: BadgeCheck, label: "Confirmed", value: sale.confirmedDate ? formatDate(sale.confirmedDate) : "Not confirmed yet" },
           ] : []}
           saleValueCentavos={ownRecord ? (sale?.valueCentavos ?? null) : null}
         />
@@ -283,6 +285,14 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
           cardId={ownRecord ? (membership?.cardId ?? null) : null}
           validUntil={membership?.validityEndDate ?? null}
           onHold={membership?.financialHold ?? false}
+        />
+      ) : null}
+      {tab === "files" ? (
+        <CustomerFilesSection
+          customer={customer}
+          contracts={purchases}
+          payments={filesPayments.data?.items ?? []}
+          paymentsError={filesPayments.isError}
         />
       ) : null}
       {tab === "audit" ? (

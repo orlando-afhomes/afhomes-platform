@@ -9,7 +9,7 @@ import {
   applyCancellationClawback, buildAllowanceReviews, buildAuditEvents, buildClosedMonths, buildMemberQr, buildPromoPoints, buildPromos,
   buildReconciliation, buildRedemption, buildStayPointsExtras, buildUnmatchedReceipts,
 } from "./operations";
-import { buildAccounts, buildDepartments, buildNetwork, buildRoles, buildStaff } from "./organization";
+import { buildAccounts, buildDepartments, buildNetwork, buildStaff } from "./organization";
 
 export { createSeedClock, type SeedClock } from "./anchor";
 
@@ -115,7 +115,6 @@ export function buildSeed(today?: string) {
     promoPoints,
     accounts: buildAccounts(),
     departments: buildDepartments(),
-    roles: buildRoles(),
     staff: buildStaff(),
     auditEvents,
     reconciliationEntries: reconciliation.entries,

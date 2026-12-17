@@ -39,9 +39,9 @@ export interface StaffRepository {
    * `provisionPendingAccount` atomically creates and links a Pending account (doc 01 §5, §6.2).
    * `systemRoleIds` grants system roles on that account; Accounts-module holders only.
    */
-  create(input: { displayName: string; position: string; departmentId?: string | null; departmentRoleId?: string | null; email: string; avatarUrl?: string | null; accountId?: string | null; provisionPendingAccount?: boolean; initialPassword?: string; systemRoleIds?: string[] } & StaffProfileInput, options?: MockAsyncOptions): Promise<StaffMember>;
+  create(input: { displayName: string; position: string; departmentId?: string | null; email: string; avatarUrl?: string | null; accountId?: string | null; provisionPendingAccount?: boolean; initialPassword?: string; systemRoleIds?: string[] } & StaffProfileInput, options?: MockAsyncOptions): Promise<StaffMember>;
   /** Staff/Employees authority: suspend or deactivate a linked non-protected account (doc 01 §7). */
   updateLinkedAccountStatus(staffId: string, status: AccountStatus, options?: MockAsyncOptions): Promise<LinkedAccountSummary>;
-  update(id: string, input: { displayName?: string; position?: string; departmentId?: string | null; departmentRoleId?: string | null; status?: StaffStatus; avatarUrl?: string | null; accountId?: string | null; email?: string } & StaffProfileInput, options?: MockAsyncOptions): Promise<StaffMember>;
+  update(id: string, input: { displayName?: string; position?: string; departmentId?: string | null; status?: StaffStatus; avatarUrl?: string | null; accountId?: string | null; email?: string } & StaffProfileInput, options?: MockAsyncOptions): Promise<StaffMember>;
   delete(id: string, options?: MockAsyncOptions): Promise<void>;
 }

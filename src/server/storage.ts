@@ -6,7 +6,7 @@ import { AUDIT_ACTIONS, BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import { ApiError } from "@/server/api/errors";
 import { getAdminApp } from "@/server/firebase-admin";
 import { dbRead } from "@/server/db";
-import { paymentEvidenceOf, type PaymentEvidenceMeta } from "@/server/repositories/records";
+import { normalizeId, paymentEvidenceOf, signedAgreementFilesOf, type PaymentEvidenceMeta, type SignedAgreementFileMeta } from "@/server/repositories/records";
 import type { Actor } from "@/server/auth/actor";
 import { invalid, notFound, nowIso, transact } from "@/server/services/common";
 import type { SellerPhotoFile } from "@/modules/organization/types";
@@ -30,9 +30,9 @@ export function detectEvidenceType(bytes: Buffer): EvidenceType | null {
 }
 
 /** A display name derived from the browser's, with path characters and quotes removed; the stored path never uses it. */
-function displayName(original: string | null, extension: string): string {
+function displayName(original: string | null, extension: string, fallback = "receipt"): string {
   const cleaned = (original ?? "").split(/[\\/]/).pop()?.replace(/[^\w.\- ()]/g, "").trim().slice(0, 120) ?? "";
-  return cleaned || `receipt.${extension}`;
+  return cleaned || `${fallback}.${extension}`;
 }
 
 function bucket() {
@@ -124,6 +124,82 @@ export async function downloadPaymentEvidence(paymentId: string, fileId: string)
     return { bytes, meta };
   } catch (error) {
     if ((error as { code?: number }).code === 404) throw notFound("Receipt file");
+    throw error;
+  }
+}
+
+// ---------------------------------------------------------------- signed Reservation Agreement PDFs
+
+/** Stores one signed agreement version in the private bucket. The caller validates the contract and saves the metadata. */
+export async function storeSignedAgreementFile(
+  actor: Actor,
+  contractId: string,
+  bytes: Buffer,
+  originalName: string | null,
+  version: number,
+  reason: string | null,
+): Promise<SignedAgreementFileMeta> {
+  if (bytes.length === 0) throw invalid("The signed agreement PDF is empty.");
+  if (bytes.length > MAX_EVIDENCE_BYTES) throw new ApiError(413, "file_too_large", `Attach a PDF of ${MAX_UPLOAD_LABEL} or less.`);
+  if (detectEvidenceType(bytes) !== "application/pdf") throw invalid("Attach the signed agreement as a PDF file.");
+  const fileId = randomUUID().replaceAll("-", "");
+  const storagePath = `contracts/${contractId}/signed-agreement/${fileId}.pdf`;
+  const meta: SignedAgreementFileMeta = {
+    fileId,
+    storagePath,
+    fileName: displayName(originalName, "pdf", "signed-agreement"),
+    size: bytes.length,
+    contentType: "application/pdf",
+    uploadedBy: actor.userId,
+    uploadedByName: actor.identity.displayName,
+    uploadedAt: nowIso(),
+    version,
+    reason,
+  };
+  await bucket().file(storagePath).save(bytes, { contentType: "application/pdf", resumable: false, metadata: { metadata: { contractId, uploaderId: actor.userId } } });
+  return meta;
+}
+
+/** Removes one stored signed agreement version; true when the object is gone (missing counts as removed). */
+export async function deleteSignedAgreementFile(meta: SignedAgreementFileMeta): Promise<boolean> {
+  try {
+    await bucket().file(meta.storagePath).delete();
+    return true;
+  } catch (error) {
+    if ((error as { code?: number }).code === 404) return true;
+    try {
+      await bucket().file(meta.storagePath).delete();
+      return true;
+    } catch (retryError) {
+      return (retryError as { code?: number }).code === 404;
+    }
+  }
+}
+
+/** Removes every signed agreement version during an approved permanent cleanup. */
+export async function deleteSignedAgreementFiles(details: Record<string, unknown> | null): Promise<{ removed: number; failures: string[] }> {
+  let removed = 0;
+  const failures: string[] = [];
+  for (const meta of signedAgreementFilesOf(details as never)) {
+    if (await deleteSignedAgreementFile(meta)) removed += 1;
+    else failures.push("signed agreement PDF");
+  }
+  return { removed, failures };
+}
+
+/** Reads one signed agreement version after the route has checked that the actor may see the contract. */
+export async function downloadSignedAgreementFile(contractId: string, fileId: string): Promise<{ bytes: Buffer; meta: SignedAgreementFileMeta }> {
+  const found = await dbRead<{ contract: { details: Record<string, unknown> | null } | null }>(
+    `query($id: UUID!) { contract(id: $id) { details } }`,
+    { id: contractId },
+  );
+  const meta = signedAgreementFilesOf(found.contract?.details ?? null).find((item) => item.fileId === fileId || normalizeId(item.fileId) === fileId);
+  if (!meta) throw notFound("Signed agreement file");
+  try {
+    const [bytes] = await bucket().file(meta.storagePath).download();
+    return { bytes, meta };
+  } catch (error) {
+    if ((error as { code?: number }).code === 404) throw notFound("Signed agreement file");
     throw error;
   }
 }

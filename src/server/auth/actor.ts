@@ -6,7 +6,8 @@ import { getAdminApp } from "@/server/firebase-admin";
 import { MUST_CHANGE_PASSWORD_CLAIM } from "@/server/auth/firebase-login";
 import { timed } from "@/server/api/timing";
 import { manilaToday } from "@/modules/accreditation/dates";
-import type { AccountStatus, DevIdentity, DevRole } from "@/modules/identity/types";
+import type { AccountStatus, CustomRoleAccess, DevIdentity, DevRole } from "@/modules/identity/types";
+import { customRoleIdOf } from "@/modules/identity/permissions";
 
 /** `mustChangePassword`: the person still has the starting password an administrator typed (claim on the Firebase user). */
 export type Actor = {
@@ -23,12 +24,11 @@ export type Actor = {
 const KNOWN_ROLES = new Set<string>(["super_admin", "admin", "finance", "hr", "clerk", "gsd", "svd", "ssm", "sm", "ost"]);
 const SALES_ROLES = new Set<string>(["gsd", "svd", "ssm", "sm", "ost"]);
 
-type DepartmentRoleRow = { id: string; status: string; moduleIds: string[] | null; department: { id: string; code: string; status: string } | null };
-type StaffRow = { id: string; status: string; department: { id: string } | null; departmentRole: DepartmentRoleRow | null };
-type RoleRow = { role: string; status: string };
+export type StaffRow = { id: string; status: string; department: { id: string } | null };
+export type RoleRow = { role: string; status: string };
 type SystemRoleAccessRow = { role: string; grants: unknown };
 type AccreditationRow = { adminStatus: string; endDate: string | null; effectiveDate: string | null; ambiguous?: boolean };
-type UserRow = {
+export type UserRow = {
   id: string;
   email: string;
   displayName: string;
@@ -38,13 +38,6 @@ type UserRow = {
   staff: StaffRow | null;
   roleAssignments_on_user: RoleRow[];
 };
-
-/** Department-role module grants count only while the staff member, role and department are all active. */
-function departmentModuleIds(staff: StaffRow | null): string[] {
-  const role = staff?.departmentRole;
-  const active = staff?.status === "active" && role?.status === "active" && role.department?.status === "active";
-  return active ? (role.moduleIds ?? []) : [];
-}
 
 /** Current accreditation by latest effective date; a tie is marked ambiguous and fails the login closed. */
 export function latestAccreditation(rows: AccreditationRow[]): AccreditationRow | null {
@@ -64,10 +57,11 @@ async function currentAccreditationForMember(memberId: string): Promise<Accredit
   return latestAccreditation(result.accreditations);
 }
 
-/** A login with an active office role or active department-role modules survives the seller's end date. */
+/** A login with an active office role or active Custom role survives the seller's end date. */
 function hasOtherActiveAccess(identity: DevIdentity): boolean {
   if (identity.roleAssignments?.some((assignment) => assignment.status === "active" && !SALES_ROLES.has(assignment.role))) return true;
-  return Boolean(identity.staffId) && Boolean(identity.departmentRoleModuleIds?.length);
+  if ((identity.customRoles ?? []).some((role) => role.status === "active")) return true;
+  return false;
 }
 
 /** True when the seller's current accreditation has ended and the login has no other active role to keep it open. */
@@ -95,25 +89,24 @@ function savedRoleAccess(rows: SystemRoleAccessRow[]): Partial<Record<DevRole, r
  * so a missing table, a stale connector or a transient database error falls back to the
  * code defaults while the person can still enter the app.
  */
-async function savedRoleAccessRows(): Promise<SystemRoleAccessRow[]> {
+async function savedRoleAccessRows(): Promise<SystemRoleAccessRow[] | null> {
   try {
     const result = await dbRead<{ systemRoleAccesses: SystemRoleAccessRow[] }>(
       `query { systemRoleAccesses { role grants } }`,
     );
     return result.systemRoleAccesses ?? [];
   } catch (error) {
-    console.warn("[auth] saved role access could not be read; using code defaults:", error instanceof Error ? error.message : "unknown error");
-    return [];
+    // Saved revocations must not fall back to permissive defaults during a read failure.
+    console.warn("[auth] saved role access could not be read; non-Super access is denied:", error instanceof Error ? error.message : "unknown error");
+    return null;
   }
 }
 
-function toIdentity(user: UserRow, roleRows: RoleRow[], roleAccessRows: SystemRoleAccessRow[]): DevIdentity {
+export function toIdentity(user: UserRow, roleRows: RoleRow[], roleAccessRows: SystemRoleAccessRow[] | null, customRoles: readonly CustomRoleAccess[] = []): DevIdentity {
   const assignments = roleRows
     .filter((row) => KNOWN_ROLES.has(row.role))
     .map((row) => ({ role: row.role as DevRole, status: row.status === "active" ? ("active" as const) : ("inactive" as const) }));
   const status: AccountStatus = user.status === "active" ? "active" : user.status === "suspended" ? "suspended" : "inactive";
-  const department = user.staff?.departmentRole?.department;
-  const departmentRoleModuleIds = departmentModuleIds(user.staff);
   return {
     id: user.id,
     displayName: user.displayName,
@@ -123,30 +116,54 @@ function toIdentity(user: UserRow, roleRows: RoleRow[], roleAccessRows: SystemRo
     branchId: user.member?.branchId ?? null,
     status,
     staffId: user.staff?.id ?? null,
-    departmentRoleModuleIds,
-    activeDepartmentRoleCode: department && departmentRoleModuleIds.length > 0 && department.id === user.staff?.department?.id ? department.code : null,
-    roleAccess: savedRoleAccess(roleAccessRows),
+    roleAccess: roleAccessRows ? savedRoleAccess(roleAccessRows) : {},
+    roleAccessUnavailable: roleAccessRows === null,
+    customRoles,
   };
+}
+
+/** Custom role definitions are read separately so a missing table cannot block sign-in; failed reads grant no custom access. */
+async function assignedCustomRoles(roleRows: readonly RoleRow[]): Promise<CustomRoleAccess[]> {
+  const ids = [...new Set(roleRows.filter((row) => row.status === "active").map((row) => customRoleIdOf(row.role)).filter((id): id is string => id !== null))];
+  if (ids.length === 0) return [];
+  try {
+    const result = await dbRead<{ customRoles: Array<{ id: string; name: string; status: string; grants: unknown }> }>(
+      `query($ids: [UUID!]!) { customRoles(where: { id: { in: $ids } }) { id name status grants } }`,
+      { ids },
+    );
+    return result.customRoles.map((role) => ({
+      id: role.id,
+      name: role.name,
+      status: role.status,
+      grants: Array.isArray(role.grants) ? role.grants.filter((value): value is string => typeof value === "string") : [],
+    }));
+  } catch (error) {
+    console.warn("[auth] custom roles could not be read; custom access is denied:", error instanceof Error ? error.message : "unknown error");
+    return [];
+  }
 }
 
 /** Loads the account linked to a verified Firebase user, with its current status and roles. Null when none is linked. */
 export async function loadActorByUid(uid: string): Promise<Actor | null> {
   const users = await dbRead<{ userAccounts: UserRow[] }>(
-    `query($uid: String!, $roles: [String!]!) {
+    `query($uid: String!) {
       userAccounts(where: { firebaseUid: { eq: $uid } }, limit: 1) {
         id email displayName status portal
         member { id branchId }
-        staff { id status department { id } departmentRole { id status moduleIds department { id code status } } }
-        roleAssignments_on_user(where: { role: { in: $roles } }, orderBy: [{ role: ASC }]) { role status }
+        staff { id status department { id } }
+        roleAssignments_on_user(orderBy: [{ role: ASC }]) { role status }
       }
     }`,
-    { uid, roles: [...KNOWN_ROLES] },
+    { uid },
   );
   const user = users.userAccounts[0];
   if (!user) return null;
-  const roleAccessRows = await savedRoleAccessRows();
+  const [roleAccessRows, customRoles] = await Promise.all([
+    savedRoleAccessRows(),
+    assignedCustomRoles(user.roleAssignments_on_user),
+  ]);
   return {
-    identity: toIdentity(user, user.roleAssignments_on_user, roleAccessRows),
+    identity: toIdentity(user, user.roleAssignments_on_user, roleAccessRows, customRoles),
     userId: user.id,
     portal: user.portal,
     accountStatus: user.status,

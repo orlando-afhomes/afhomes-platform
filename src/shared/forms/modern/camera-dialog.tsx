@@ -197,7 +197,9 @@ export function CameraCaptureDialog({ open, onClose, onCapture, facingMode = "en
         </div>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => { stopStream(); onClose(); }}>Cancel</Button>
-          <Button type="button" loading={capturing} onClick={capture} disabled={status !== "ready" || capturing}>Capture photo</Button>
+          <Button type="button" loading={capturing} onClick={capture} disabled={status !== "ready" || capturing}>
+            <Camera aria-hidden="true" /> Capture photo
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

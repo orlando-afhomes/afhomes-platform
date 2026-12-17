@@ -82,7 +82,7 @@ An employee assigned both "HR Manager" and "Dept Head" has Departments and Staff
 
 ### 3.6 Super Admin Full Control (owner decision, 2026-11-10)
 
-The Super Admin role holds the **union of every role's module and operation grants**, including all Finance work (payment verification, reversals and refunds, reconciliation, Finance reporting, commission approval and payout, membership activation). There are no module or operation blockers on Super Admin access.
+An active account with an active Super Administrator role has **every supported module and operation permission** and system-wide record access. Department (including SSD), staff assignment, delegated grants, and team do not limit that authority. Existing document eligibility, required approvals, audit history, and protected-account safeguards still apply.
 
 Separation-of-duties blockers do not apply to Super Admin (owner decision, 2026-11-10): a Super Administrator may (a) verify a payment submission they made themselves, (b) both request and confirm/decline the same contract cancellation, and (c) modify their own account, roles, and status. Carve-out: last-Super-Admin lockout protection still applies to everyone, including Super Administrators. Other protected-account restrictions remain in force.
 
@@ -241,7 +241,7 @@ The following restrictions override ordinary module access and action permission
 - Activation approval by the Admin/Super Admin, or by HR for office staff accounts
 - Reactivation approval by the Admin/Super Admin, or by HR for office staff accounts
 - Backend authorization enforcement
-- VIP document printing: only active IMS/SMD staff whose active department role explicitly grants VIP document printing may access print-ready Reservation Agreements, VPCAFs and VIP Grants. Administrator and Super Administrator access does not bypass this check. Existing record-level access still applies (owner decision, 2026-12-15; doc 06 §8).
+- VIP document printing: active Super Administrators may preview, print and download Reservation Agreements, VPCAFs and VIP Grants regardless of department, staff assignment, delegated permissions or team. All other users need an active role grant for `vip-documents.print`; it is an editable role setting, not tied to an IMS/SMD job restriction. Existing document eligibility safeguards and record-level checks still apply; Super Administrators have system-wide record scope (doc 06 §8).
 - Audit logging
 
 Module access must not allow users to bypass these restrictions. Document these as system integrity and security constraints, not as separate CRUD permission toggles.
@@ -382,3 +382,25 @@ This amendment adds a CRUD grid to every role. The approved per-module action ma
 ## Owner decision amendment (2026-12-09, HR role access)
 
 The HR role does not grant access to the Roles screen or permission to edit role access. HR keeps its existing authority to manage office staff accounts as defined in sections 3.8 and 6.2.
+
+## Owner decision amendment (2026-12-16, dynamic roles and Super Administrator approval)
+
+This amendment supersedes earlier statements that fixed particular permissions to a job role (including the IMS/SMD-only VIP printing restriction) while retaining workflow, payment, audit, protected-account and last-Super-Administrator safeguards.
+
+1. **All roles are dynamic.** Built-in and department roles start from business-rule defaults, but an authorized editor can change module View, Create, Edit and Delete boxes, special permissions, and record scope. The locked Super Administrator role always has every supported module, operation and system-wide record access and is never stored or edited.
+2. **Editable record scope.** Own, team, downline and all-record visibility is stored as `sales.viewOwn`, `sales.viewTeam`, `sales.viewAll`, `customers.viewOwn`, `customers.viewDownline`, `customers.viewAll`, `commission.viewOwn`, `commission.viewTeam` and `commission.viewAll`. Defaults preserve the previous visibility rules. Granting View does not widen record scope.
+3. **Who may change access.** Only a Super Administrator may assign or remove `organization.roles.access.manage` and `organization.roles.scope.manage`. `data.purge` and `admin.protected` remain Super Administrator-only and cannot be assigned to another role. A role holding either access-management operation can open the Roles screen for that purpose.
+4. **Delegated changes need approval.** A non-Super editor's change to another role's permissions or record scope is stored as a pending request; the role keeps its current settings until an active Super Administrator approves it. Rejection changes nothing. A delegated editor cannot edit a role assigned to them, change access-management authorities, or grant a permission or scope they do not hold themselves.
+5. **Super Administrator changes are immediate.** A Super Administrator's direct role edit applies without a second approval. An approved request applies to users on their next request; no sign-out is required.
+6. **Stale or unauthorized requests are refused.** Approval is refused if the role changed after submission or the requester no longer has the required active authority. The request must be rejected and a fresh proposal submitted.
+7. **Department roles.** Only a Super Administrator creates, activates or deactivates a role. A delegated editor's module/permission/scope change to an existing department role follows the same pending-approval flow. All supported non-Super-only operations and module actions may be stored on department roles within the editor's authority.
+8. **Audit.** Proposal, approval, rejection and direct role updates record actor, target and before/after grants in the organization audit history. Applied priorities and UI presentation continue to follow the server's effective grants; if saved role settings cannot be read, non-Super access fails closed rather than falling back to permissive defaults.
+
+## Owner decision amendment (2026-12-16, System and Custom roles; departments have no access control)
+
+1. **Roles grant access; departments only organize staff.** There are two role types: **System** roles (the preconfigured Administrator, Finance, HR, Clerk and seller roles with editable business-rule defaults) and **Custom** roles created by authorized users. Both are assigned directly to accounts. Moving a staff member to another department never grants or removes access.
+2. **Legacy department roles are retired.** Department-role grants are not part of role-based access. Existing localhost department-role test records are removed together with their staff links and pending requests; accounts, departments, System role settings and unrelated records stay.
+3. **Separate assignment permission.** `organization.roles.assign.request` governs manual account role assignment and removal requests. Super Administrators may grant or remove management permissions only; it is separate from permission to edit what a role grants or its record scope.
+4. **Super Admin approval for assignments.** A Super Administrator's manual assignment or removal applies immediately. Any other account's request stays pending and does not change access until an active Super Administrator approves it. The request is refused if it became stale or the requester lost authority.
+5. **Initial and workflow assignments also wait.** Non-Super role assignments made during staff/account setup, Sales Network changes or seller accreditation are recorded as workflow-originated pending approvals. The workflow record (staff, account, seller, accreditation) may still be created, but no system or custom role access takes effect until Super Administrator approval. Super Administrator changes apply directly.
+6. **Custom roles stay bounded.** A delegated editor can propose Custom roles only within their own permissions and record scope, cannot grant management authority or Super-only operations, and cannot edit roles assigned to themselves. Custom role changes follow the same Super Administrator approval flow as System roles.

@@ -2131,6 +2131,151 @@ extend type Contract {
   """
   _id: ID! @fdc_generated(from: "Contract.id", purpose: ENTITY_ID)
 }
+extend type CustomRole {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "CustomRole", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `CustomRole` table.
+  """
+  _count: Int! @fdc_generated(from: "CustomRole.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `CustomRole` table where the `createdAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  createdAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "CustomRole.createdAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `CustomRole` table where the `createdById` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  createdById_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "CustomRole.createdById", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `CustomRole` table where the `grants` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  grants_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "CustomRole.grants", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `CustomRole` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  id_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "CustomRole.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `CustomRole` table where the `name` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  name_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "CustomRole.name", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `CustomRole` table where the `status` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  status_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "CustomRole.status", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `CustomRole` table where the `updatedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  updatedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "CustomRole.updatedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `CustomRole` table where the `updatedById` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  updatedById_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "CustomRole.updatedById", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `CustomRole` table where the `version` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  version_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "CustomRole.version", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `version` field in the `CustomRole` table.
+  """
+  version_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "CustomRole.version", purpose: QUERY_SUM)
+  """
+  ✨ Average the `version` field in the `CustomRole` table.
+  """
+  version_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "CustomRole.version", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `createdAt` field in the `CustomRole` table.
+  """
+  createdAt_min: Timestamp @fdc_generated(from: "CustomRole.createdAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `grants` field in the `CustomRole` table.
+  """
+  grants_min: Any @fdc_generated(from: "CustomRole.grants", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `updatedAt` field in the `CustomRole` table.
+  """
+  updatedAt_min: Timestamp @fdc_generated(from: "CustomRole.updatedAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `version` field in the `CustomRole` table.
+  """
+  version_min: Int @fdc_generated(from: "CustomRole.version", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `createdAt` field in the `CustomRole` table.
+  """
+  createdAt_max: Timestamp @fdc_generated(from: "CustomRole.createdAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `grants` field in the `CustomRole` table.
+  """
+  grants_max: Any @fdc_generated(from: "CustomRole.grants", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `updatedAt` field in the `CustomRole` table.
+  """
+  updatedAt_max: Timestamp @fdc_generated(from: "CustomRole.updatedAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `version` field in the `CustomRole` table.
+  """
+  version_max: Int @fdc_generated(from: "CustomRole.version", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "CustomRole.id", purpose: ENTITY_ID)
+}
 extend type Customer {
   """
   ✨ List `Contract` objects in a one-to-many relationship (where `Contract`.`customer` is this object).
@@ -9566,6 +9711,177 @@ extend type ResortSpend {
   """
   _id: ID! @fdc_generated(from: "ResortSpend.id", purpose: ENTITY_ID)
 }
+extend type RoleAccessRequest {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "RoleAccessRequest", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `RoleAccessRequest` table.
+  """
+  _count: Int! @fdc_generated(from: "RoleAccessRequest.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `RoleAccessRequest` table where the `baseVersion` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  baseVersion_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "RoleAccessRequest.baseVersion", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `RoleAccessRequest` table where the `currentGrants` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  currentGrants_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "RoleAccessRequest.currentGrants", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `RoleAccessRequest` table where the `decidedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  decidedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "RoleAccessRequest.decidedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `RoleAccessRequest` table where the `decidedById` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  decidedById_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "RoleAccessRequest.decidedById", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `RoleAccessRequest` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  id_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "RoleAccessRequest.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `RoleAccessRequest` table where the `proposedGrants` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  proposedGrants_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "RoleAccessRequest.proposedGrants", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `RoleAccessRequest` table where the `requestedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  requestedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "RoleAccessRequest.requestedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `RoleAccessRequest` table where the `requestedById` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  requestedById_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "RoleAccessRequest.requestedById", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `RoleAccessRequest` table where the `status` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  status_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "RoleAccessRequest.status", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `RoleAccessRequest` table where the `targetId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  targetId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "RoleAccessRequest.targetId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `RoleAccessRequest` table where the `targetType` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  targetType_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "RoleAccessRequest.targetType", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `baseVersion` field in the `RoleAccessRequest` table.
+  """
+  baseVersion_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "RoleAccessRequest.baseVersion", purpose: QUERY_SUM)
+  """
+  ✨ Average the `baseVersion` field in the `RoleAccessRequest` table.
+  """
+  baseVersion_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "RoleAccessRequest.baseVersion", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `baseVersion` field in the `RoleAccessRequest` table.
+  """
+  baseVersion_min: Int @fdc_generated(from: "RoleAccessRequest.baseVersion", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `currentGrants` field in the `RoleAccessRequest` table.
+  """
+  currentGrants_min: Any @fdc_generated(from: "RoleAccessRequest.currentGrants", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `decidedAt` field in the `RoleAccessRequest` table.
+  """
+  decidedAt_min: Timestamp @fdc_generated(from: "RoleAccessRequest.decidedAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `proposedGrants` field in the `RoleAccessRequest` table.
+  """
+  proposedGrants_min: Any @fdc_generated(from: "RoleAccessRequest.proposedGrants", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `requestedAt` field in the `RoleAccessRequest` table.
+  """
+  requestedAt_min: Timestamp @fdc_generated(from: "RoleAccessRequest.requestedAt", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `baseVersion` field in the `RoleAccessRequest` table.
+  """
+  baseVersion_max: Int @fdc_generated(from: "RoleAccessRequest.baseVersion", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `currentGrants` field in the `RoleAccessRequest` table.
+  """
+  currentGrants_max: Any @fdc_generated(from: "RoleAccessRequest.currentGrants", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `decidedAt` field in the `RoleAccessRequest` table.
+  """
+  decidedAt_max: Timestamp @fdc_generated(from: "RoleAccessRequest.decidedAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `proposedGrants` field in the `RoleAccessRequest` table.
+  """
+  proposedGrants_max: Any @fdc_generated(from: "RoleAccessRequest.proposedGrants", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `requestedAt` field in the `RoleAccessRequest` table.
+  """
+  requestedAt_max: Timestamp @fdc_generated(from: "RoleAccessRequest.requestedAt", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "RoleAccessRequest.id", purpose: ENTITY_ID)
+}
 extend type RoleAccessVersion {
   """
   Implicit metadata field that cannot be written. It provides extra information about query results.
@@ -9686,6 +10002,41 @@ extend type RoleAssignment {
     """
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "RoleAssignment.userId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `RoleAssignment` table where the `version` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  version_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "RoleAssignment.version", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `version` field in the `RoleAssignment` table.
+  """
+  version_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "RoleAssignment.version", purpose: QUERY_SUM)
+  """
+  ✨ Average the `version` field in the `RoleAssignment` table.
+  """
+  version_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "RoleAssignment.version", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `version` field in the `RoleAssignment` table.
+  """
+  version_min: Int @fdc_generated(from: "RoleAssignment.version", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `version` field in the `RoleAssignment` table.
+  """
+  version_max: Int @fdc_generated(from: "RoleAssignment.version", purpose: QUERY_MAX)
   """
   A generated field that is used for caching results in SDKs.
   """
@@ -10707,6 +11058,46 @@ extend type StayPointsWaiver {
   A generated field that is used for caching results in SDKs.
   """
   _id: ID! @fdc_generated(from: "StayPointsWaiver.id", purpose: ENTITY_ID)
+}
+extend type SuperAdminGuard {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "SuperAdminGuard", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `SuperAdminGuard` table.
+  """
+  _count: Int! @fdc_generated(from: "SuperAdminGuard.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `SuperAdminGuard` table where the `key` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  key_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "SuperAdminGuard.key", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `SuperAdminGuard` table where the `touchedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  touchedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "SuperAdminGuard.touchedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Minimum of the `touchedAt` field in the `SuperAdminGuard` table.
+  """
+  touchedAt_min: Timestamp @fdc_generated(from: "SuperAdminGuard.touchedAt", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `touchedAt` field in the `SuperAdminGuard` table.
+  """
+  touchedAt_max: Timestamp @fdc_generated(from: "SuperAdminGuard.touchedAt", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "SuperAdminGuard.key", purpose: ENTITY_ID)
 }
 extend type SystemRoleAccess {
   """
@@ -12489,6 +12880,239 @@ extend type UserAccount {
   A generated field that is used for caching results in SDKs.
   """
   _id: ID! @fdc_generated(from: "UserAccount.id", purpose: ENTITY_ID)
+}
+extend type UserRoleApproval {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "UserRoleApproval", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `UserRoleApproval` table.
+  """
+  _count: Int! @fdc_generated(from: "UserRoleApproval.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `UserRoleApproval` table where the `action` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  action_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "UserRoleApproval.action", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `UserRoleApproval` table where the `baseAssignmentVersion` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  baseAssignmentVersion_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "UserRoleApproval.baseAssignmentVersion", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `UserRoleApproval` table where the `baseRoleGrants` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  baseRoleGrants_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "UserRoleApproval.baseRoleGrants", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `UserRoleApproval` table where the `baseRoleVersion` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  baseRoleVersion_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "UserRoleApproval.baseRoleVersion", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `UserRoleApproval` table where the `baseStatus` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  baseStatus_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "UserRoleApproval.baseStatus", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `UserRoleApproval` table where the `decidedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  decidedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "UserRoleApproval.decidedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `UserRoleApproval` table where the `decidedById` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  decidedById_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "UserRoleApproval.decidedById", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `UserRoleApproval` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  id_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "UserRoleApproval.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `UserRoleApproval` table where the `requestedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  requestedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "UserRoleApproval.requestedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `UserRoleApproval` table where the `requestedById` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  requestedById_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "UserRoleApproval.requestedById", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `UserRoleApproval` table where the `role` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  role_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "UserRoleApproval.role", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `UserRoleApproval` table where the `source` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  source_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "UserRoleApproval.source", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `UserRoleApproval` table where the `status` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  status_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "UserRoleApproval.status", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `UserRoleApproval` table where the `userId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  userId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "UserRoleApproval.userId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `UserRoleApproval` table where the `workflow` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  workflow_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "UserRoleApproval.workflow", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `baseAssignmentVersion` field in the `UserRoleApproval` table.
+  """
+  baseAssignmentVersion_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "UserRoleApproval.baseAssignmentVersion", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `baseRoleVersion` field in the `UserRoleApproval` table.
+  """
+  baseRoleVersion_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "UserRoleApproval.baseRoleVersion", purpose: QUERY_SUM)
+  """
+  ✨ Average the `baseAssignmentVersion` field in the `UserRoleApproval` table.
+  """
+  baseAssignmentVersion_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "UserRoleApproval.baseAssignmentVersion", purpose: QUERY_AVG)
+  """
+  ✨ Average the `baseRoleVersion` field in the `UserRoleApproval` table.
+  """
+  baseRoleVersion_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "UserRoleApproval.baseRoleVersion", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `baseAssignmentVersion` field in the `UserRoleApproval` table.
+  """
+  baseAssignmentVersion_min: Int @fdc_generated(from: "UserRoleApproval.baseAssignmentVersion", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `baseRoleGrants` field in the `UserRoleApproval` table.
+  """
+  baseRoleGrants_min: Any @fdc_generated(from: "UserRoleApproval.baseRoleGrants", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `baseRoleVersion` field in the `UserRoleApproval` table.
+  """
+  baseRoleVersion_min: Int @fdc_generated(from: "UserRoleApproval.baseRoleVersion", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `decidedAt` field in the `UserRoleApproval` table.
+  """
+  decidedAt_min: Timestamp @fdc_generated(from: "UserRoleApproval.decidedAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `requestedAt` field in the `UserRoleApproval` table.
+  """
+  requestedAt_min: Timestamp @fdc_generated(from: "UserRoleApproval.requestedAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `workflow` field in the `UserRoleApproval` table.
+  """
+  workflow_min: Any @fdc_generated(from: "UserRoleApproval.workflow", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `baseAssignmentVersion` field in the `UserRoleApproval` table.
+  """
+  baseAssignmentVersion_max: Int @fdc_generated(from: "UserRoleApproval.baseAssignmentVersion", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `baseRoleGrants` field in the `UserRoleApproval` table.
+  """
+  baseRoleGrants_max: Any @fdc_generated(from: "UserRoleApproval.baseRoleGrants", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `baseRoleVersion` field in the `UserRoleApproval` table.
+  """
+  baseRoleVersion_max: Int @fdc_generated(from: "UserRoleApproval.baseRoleVersion", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `decidedAt` field in the `UserRoleApproval` table.
+  """
+  decidedAt_max: Timestamp @fdc_generated(from: "UserRoleApproval.decidedAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `requestedAt` field in the `UserRoleApproval` table.
+  """
+  requestedAt_max: Timestamp @fdc_generated(from: "UserRoleApproval.requestedAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `workflow` field in the `UserRoleApproval` table.
+  """
+  workflow_max: Any @fdc_generated(from: "UserRoleApproval.workflow", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "UserRoleApproval.id", purpose: ENTITY_ID)
 }
 extend type VerifySearchQuota {
   """

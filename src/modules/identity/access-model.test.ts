@@ -11,6 +11,7 @@ import {
   type AdminModuleId,
   type ModuleAction,
 } from "@/modules/identity/permissions";
+import { canSeeContractRecord, getVisibleCustomerIds } from "@/modules/identity/record-scope";
 
 const byRole = (role: DevRole): DevIdentity => ({ ...getDevIdentity("dev-admin"), roles: [role], roleAssignments: [{ role, status: "active" }] });
 const actions = (identity: DevIdentity, moduleId: AdminModuleId): ModuleAction[] =>
@@ -87,24 +88,48 @@ describe("role access model", () => {
     expect(hasModuleAction({ ...identity, status: "inactive" }, "customers", "view")).toBe(false);
   });
 
-  it("uses a saved grid instead of the default and restores record-scope flags", () => {
+  it("uses a saved grid instead of both permission and record-scope defaults", () => {
     const identity: DevIdentity = {
       ...byRole("svd"),
       roleAccess: { svd: [crudGrant("customers", "view")] },
     };
     expect(actions(identity, "customers")).toEqual(["view"]);
     expect(actions(identity, "sales-network")).toEqual([]);
-    // Record scope is not an editable box, so it survives a saved grid.
-    expect(getGrantedOperations(identity).has("sales.viewTeam")).toBe(true);
+    expect(getGrantedOperations(identity).has("sales.viewTeam")).toBe(false);
   });
 
-  it("honours department-role crud grants while the chain is active", () => {
+  it("decides contract visibility from the editable record-scope grant, not the role name", () => {
+    const contract = { genealogy: [{ memberId: "seller-1" }] };
+    const admin = { ...getDevIdentity("dev-admin"), memberId: null };
+    expect(canSeeContractRecord(admin, contract)).toBe(true);
+    const withoutAll = { ...admin, roleAccess: { admin: [crudGrant("sales", "view")] } };
+    expect(canSeeContractRecord(withoutAll, contract)).toBe(false);
+    const clerk = { ...getDevIdentity("dev-clerk"), memberId: null, roleAccess: { clerk: [crudGrant("sales", "view"), "op:sales.viewAll"] } };
+    expect(canSeeContractRecord(clerk, contract)).toBe(true);
+  });
+
+  it("keeps Own contracts separate from recorded Team contracts", () => {
+    const own = { ...byRole("svd"), memberId: "leader", roleAccess: { svd: ["op:sales.viewOwn"] } };
+    const contract = { sellerMemberId: "seller", genealogy: [{ memberId: "seller" }, { memberId: "leader" }] };
+    expect(canSeeContractRecord(own, contract)).toBe(false);
+    expect(canSeeContractRecord(own, { ...contract, sellerMemberId: "leader", genealogy: [] })).toBe(true);
+    expect(canSeeContractRecord({ ...own, roleAccess: { svd: ["op:sales.viewTeam"] } }, contract)).toBe(true);
+  });
+
+  it("does not use Team sales access to widen Own customer access", () => {
+    const own = { ...byRole("svd"), memberId: "leader", roleAccess: { svd: ["op:sales.viewTeam", "op:customers.viewOwn"] } };
+    const customers = [{ id: "own", ownerMemberId: "leader" }, { id: "team", ownerMemberId: "seller" }];
+    expect([...getVisibleCustomerIds(own, { customers }, new Set(["leader", "seller"]))]).toEqual(["own"]);
+  });
+
+  it("honours active Custom role crud grants and ignores deactivated ones", () => {
     const identity: DevIdentity = {
       ...getDevIdentity("dev-hr"),
-      departmentRoleModuleIds: [crudGrant("experiences", "view"), crudGrant("experiences", "edit")],
+      customRoles: [{ id: "a".repeat(32), status: "active", grants: [crudGrant("experiences", "view"), crudGrant("experiences", "edit")] }],
     };
     expect(actions(identity, "experiences")).toEqual(["view", "edit"]);
     expect(hasModuleAction(identity, "experiences", "create")).toBe(false);
+    expect(actions({ ...identity, customRoles: [{ id: "b".repeat(32), status: "deactivated", grants: [crudGrant("experiences", "view")] }] }, "experiences")).toEqual([]);
   });
 
   it("never offers Create, Edit or Delete on audit history", () => {

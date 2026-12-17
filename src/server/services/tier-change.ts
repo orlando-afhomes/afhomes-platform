@@ -8,7 +8,8 @@ import { firstOpenDate } from "@/modules/finance/month-close";
 import { isFullySettled, netVerifiedCentavos, totalVerifiedCentavos } from "@/modules/finance/rules";
 import { CREDIT_TRANSFER_METHOD, type Payment } from "@/modules/finance/types";
 import { activeRoles } from "@/modules/identity/active-roles";
-import { BROAD_ROLES, activeIdentityRoles, canConfirmNonStandardLevelChange, canRequestNonStandardLevelChange, canSeeContractRecord } from "@/modules/identity/record-scope";
+import { hasOperationPermission } from "@/modules/identity/permissions";
+import { canConfirmNonStandardLevelChange, canRequestNonStandardLevelChange, canSeeContractRecord } from "@/modules/identity/record-scope";
 import type { OrgMember } from "@/modules/organization/types";
 import { evaluateSaleParties, salePartyBlockMessage } from "@/modules/sales/accreditation-standing";
 import type { Sale } from "@/modules/sales/types";
@@ -25,7 +26,7 @@ import { applyCommissionTriggerFx, commissionEffects, isVipNumberTaken, issueVip
 import { ensureMembershipFx } from "@/server/services/membership";
 import { SIGNED_REFERENCE_CLAIM, issueSignedReference, signedReferenceConflict } from "@/server/services/signed-references";
 
-const isBroad = (actor: Actor) => activeIdentityRoles(actor.identity).some((role) => BROAD_ROLES.has(role));
+const isBroad = (actor: Actor) => hasOperationPermission(actor.identity, "sales.viewAll");
 
 export type TierChangeInput = {
   productCode: string;

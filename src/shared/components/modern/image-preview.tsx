@@ -97,7 +97,9 @@ export function ImagePreview({
         }}
       >
         <DialogContent dimParentDialog className="tw:max-w-[min(64rem,calc(100%-2rem))] tw:sm:max-w-[min(64rem,calc(100%-2rem))] tw:gap-2 tw:p-2">
-          <DialogTitle className="tw:px-2 tw:pt-1 tw:text-sm">{label}</DialogTitle>
+          <DialogTitle className="tw:px-2 tw:pt-1 tw:text-sm tw:wrap-anywhere">
+            {label}{fileName ? ` (${fileName})` : ""}
+          </DialogTitle>
           <div className="tw:flex tw:max-h-[78vh] tw:items-center tw:justify-center tw:overflow-auto tw:rounded-md tw:bg-muted/60">
             {/* eslint-disable-next-line @next/next/no-img-element -- private API route or in-memory data URL, never a public asset */}
             <img
@@ -112,7 +114,6 @@ export function ImagePreview({
               }
             />
           </div>
-          {fileName ? <p className="tw:px-2 tw:pb-1 tw:text-xs tw:text-muted-foreground">{fileName}</p> : null}
         </DialogContent>
       </Dialog>
     </>

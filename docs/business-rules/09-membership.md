@@ -501,3 +501,7 @@ Approved by the owner on 2026-12-08 and built under doc 06 §9.3.
 3. **Fresh Welcome Gift.** The replacement contract's own benefits and Card Claim Date drive the new card's Annual Welcome Gift. A carry-in entry is not a tranche release, so it never marks a new tranche as given. Carried points expire with the new card's validity.
 4. **No double counting.** A point appears on exactly one active card: it is closed on the old card before it is carried to the new one. A later card transfer to another person still forfeits whatever is unused at that time.
 5. **Replacement membership timing (owner decision, 2026-12-09).** The new membership cannot start until the replacement is fully paid and the normal activation steps are complete. For example, even if the old Bronze contract was fully paid, a Silver replacement waits until the Silver balance is fully paid. Issuing the replacement VIP Number does not activate the membership. Card validity still starts on the new card's own Card Claim Date.
+
+## Owner decision amendment (2026-12-17, Stay Points bill receipt number)
+
+System-issued Stay Points bill receipt numbers use the `SPB-YYYYMMDD-NNNN` prefix under doc 07 2026-12-17 cash receipt numbering rule. Existing recorded bill numbers stay unchanged. Uniqueness checks and paper-number reservations cover SPB alongside the payment prefixes.

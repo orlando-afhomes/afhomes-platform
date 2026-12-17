@@ -121,7 +121,6 @@ export const ADMIN_AREA_TABS = {
   ],
   membership: [
     { value: "memberships", label: "Memberships", formerHref: "/admin/membership", rule: { grants: ["membership"] } },
-    { value: "activation", label: "To Activate", formerHref: "/admin/membership/activation", rule: { grants: ["membership"], operation: "membership.activate" } },
   ],
   "stay-points": [
     { value: "welcome-gift", label: "Annual Points", formerHref: "/admin/stay-points", rule: { grants: ["stay-points"] } },

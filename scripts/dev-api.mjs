@@ -16,6 +16,10 @@ if (!envFile) throw new Error("--env needs a file path.");
 const settings = parseEnv(readFileSync(resolve(process.cwd(), envFile), "utf8"));
 const next = new URL("../node_modules/next/dist/bin/next", import.meta.url);
 const command = args[0] && !args[0].startsWith("-") ? args.shift() : "dev";
+// Next's default Node source-map flag crashes the Turbopack CSS worker on Windows.
+if (process.platform === "win32" && command === "dev" && !args.includes("--webpack") && !args.includes("--disable-source-maps")) {
+  args.push("--disable-source-maps");
+}
 const child = spawn(process.execPath, [next.pathname.replace(/^\/([A-Za-z]:)/, "$1"), command, ...args], {
   stdio: "inherit",
   env: { ...process.env, ...settings },

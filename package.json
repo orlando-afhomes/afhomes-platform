@@ -10,6 +10,7 @@
   },
   "scripts": {
     "dev": "node scripts/dev-api.mjs",
+    "preview:local": "node scripts/dev-api.mjs build --webpack && node scripts/dev-api.mjs start --hostname 127.0.0.1 --port 3100",
     "build": "next build",
     "start": "next start",
     "lint": "eslint && node scripts/check-names.mjs && node scripts/check-architecture.mjs",

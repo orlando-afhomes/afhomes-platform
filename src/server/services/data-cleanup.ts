@@ -5,10 +5,12 @@ import type { Actor } from "@/server/auth/actor";
 import { ApiError } from "@/server/api/errors";
 import { dbRead, dbWrite, listAll, uniqueViolation } from "@/server/db";
 import { getAdminApp } from "@/server/firebase-admin";
-import { customerIdentityFileOf, deleteCustomerIdentityFiles, deletePaymentEvidenceFile, deleteSellerAvatarFile, deleteStaffAvatarFile, staffAvatarFileOf } from "@/server/storage";
+import { customerIdentityFileOf, deleteCustomerIdentityFiles, deletePaymentEvidenceFile, deleteSellerAvatarFile, deleteSignedAgreementFiles, deleteStaffAvatarFile, staffAvatarFileOf } from "@/server/storage";
+import { signedAgreementFilesOf } from "@/server/repositories/records";
 import { newId, nowIso, transact } from "@/server/services/common";
 import { adjustPayment } from "@/server/services/payments";
 import { guardedPurge, PURGE_SETTINGS_KEY, purgeDisabled } from "@/server/services/purge-gate";
+import { remainingSuperAdmin, SUPER_ADMIN_MARKERS, superAdminLock } from "@/server/services/role-approval";
 import type { PurgePreview, PurgeRecordView, PurgeSettings, PurgeType } from "@/modules/data-cleanup/types";
 
 const BULK_CAP = 50;
@@ -59,13 +61,18 @@ async function requirePermanentDelete(actor: Actor): Promise<void> {
   if (!(await settingsRow())?.testingMode) throw purgeDisabled();
 }
 
-function transactPurge<T = void>(actor: Actor, input: Parameters<typeof transact>[1]) {
-  return transact<T>(actor, guardedPurge(input));
+function transactPurge<T = void>(actor: Actor, input: Parameters<typeof transact>[1], removesAccounts = false) {
+  return transact<T>(actor, guardedPurge(removesAccounts ? {
+    ...input,
+    fields: `${superAdminLock}\n${input.fields}\nquery @redact { ${remainingSuperAdmin} }`,
+    markers: { ...SUPER_ADMIN_MARKERS, ...input.markers },
+  } : input));
 }
 
 type PurgeJobPayload = {
   customerProfile?: Record<string, unknown> | null;
   paymentDetails?: Array<Record<string, unknown> | null>;
+  contractDetails?: Array<Record<string, unknown> | null>;
   memberProfile?: Record<string, unknown> | null;
   staffProfile?: Record<string, unknown> | null;
   firebaseUids?: string[];
@@ -119,7 +126,7 @@ async function assertSafeAccountTargets(actor: Actor, accountIds: readonly strin
   if (targets.size === 0) return;
   if (targets.has(actor.userId)) throw new ApiError(409, "self_delete", "You cannot permanently delete your own login.");
   const activeSuperAdmins = (await dbRead<{ roleAssignments: Array<{ user: { id: string } | null }> }>(
-    `query { roleAssignments(where: { role: { eq: "super_admin" }, status: { eq: "active" } }) { user { id } } }`,
+    `query { roleAssignments(where: { role: { eq: "super_admin" }, status: { eq: "active" }, user: { status: { eq: "active" } } }) { user { id } } }`,
   )).roleAssignments;
   const outside = activeSuperAdmins.filter((row) => row.user && !targets.has(row.user.id));
   if (outside.length === 0 && activeSuperAdmins.length > 0) {
@@ -210,6 +217,11 @@ async function finalizePurgeJob(
     if (await deleteStaffAvatarFile(payload.staffProfile ?? null)) filesRemoved += payload.expectedFiles ? 1 : 0;
     else failures.push("staff avatar");
     for (const uid of payload.firebaseUids ?? []) if (!(await deleteFirebaseUser(uid))) failures.push(`Firebase login ${uid}`);
+  }
+  for (const details of payload.contractDetails ?? []) {
+    const signed = await deleteSignedAgreementFiles(details);
+    filesRemoved += signed.removed;
+    failures.push(...signed.failures);
   }
 
   const rowsRemoved = overrides.rowsRemoved ?? job.rowsRemoved ?? {};
@@ -389,6 +401,7 @@ type CustomerPlan = PurgePreview & {
   customerId: string;
   customerProfile: Record<string, unknown> | null;
   paymentDetails: Array<Record<string, unknown> | null>;
+  contractDetails: Array<Record<string, unknown> | null>;
   payoutLists: Array<{ id: string; month: string; entries: Array<Record<string, unknown>>; approvedCommissionIds: string[]; offsets: Array<Record<string, unknown>>; paid: boolean }>;
   ledgerKeys: Array<{ membershipId: string; tranche: number; bucket: string; type: string }>;
   tables: Record<string, string[]>;
@@ -401,8 +414,9 @@ async function planCustomer(customerId: string): Promise<CustomerPlan> {
   )).customer;
   if (!customer) throw new ApiError(404, "not_found", "Customer not found.");
 
-  const contracts = await listAll<{ id: string; vipNumber: string | null }>("contracts", "id vipNumber", { where: "{ customer: { id: { eq: $id } } }", variableDefinitions: "$id: UUID!", variables: { id: customerId } });
+  const contracts = await listAll<{ id: string; vipNumber: string | null; details: Record<string, unknown> | null }>("contracts", "id vipNumber details", { where: "{ customer: { id: { eq: $id } } }", variableDefinitions: "$id: UUID!", variables: { id: customerId } });
   const contractIds = contracts.map((row) => row.id);
+  const contractDetails = contracts.map((row) => row.details);
   const sales = await listIds("sales", "{ customer: { id: { eq: $id } } }", "$id: UUID!", { id: customerId });
   const payments = await listAll<{ id: string; amountCentavos: string; status: string; countedDate: string | null; paidDate: string; details: Record<string, unknown> | null }>(
     "payments", "id amountCentavos status countedDate paidDate details", { where: "{ customer: { id: { eq: $id } } }", variableDefinitions: "$id: UUID!", variables: { id: customerId } },
@@ -487,11 +501,13 @@ async function planCustomer(customerId: string): Promise<CustomerPlan> {
     customerId,
     customerProfile: customer.profile,
     paymentDetails: payments.map((payment) => payment.details),
+    contractDetails,
     payoutLists,
     ledgerKeys,
     counts,
     files: ["primary", "supplementary"].filter((holder) => customerIdentityFileOf(customer.profile, holder as "primary" | "supplementary")).length
-      + payments.filter((payment) => payment.details?.evidence).length,
+      + payments.filter((payment) => payment.details?.evidence).length
+      + contractDetails.reduce((sum, details) => sum + signedAgreementFilesOf(details as never).length, 0),
     moneyCentavos,
     vipNumbers: contracts.map((contract) => contract.vipNumber).filter((value): value is string => Boolean(value)),
     closedMonths: touchedClosed,
@@ -523,7 +539,7 @@ export async function purgeCustomer(actor: Actor, input: { customerId: string; c
   if (plan.ledgerKeys.length > 0) rowsRemoved.stayPointsLedgerEntries = plan.ledgerKeys.length;
   const noteId = newId();
   const occurredAt = nowIso();
-  const jobPayload: PurgeJobPayload = { customerProfile: plan.customerProfile, paymentDetails: plan.paymentDetails, expectedFiles: plan.files };
+  const jobPayload: PurgeJobPayload = { customerProfile: plan.customerProfile, paymentDetails: plan.paymentDetails, contractDetails: plan.contractDetails, expectedFiles: plan.files };
   const definitions: string[] = ["$purgeJob: PurgeJob_Data!"];
   const fields: string[] = ["purgeJob: purgeJob_insert(data: $purgeJob)"];
   const variables: Record<string, unknown> = {
@@ -613,6 +629,7 @@ function saleLabel(vipNumber: string | null, customerName: string, productCode: 
 type SalePlan = PurgePreview & {
   saleId: string;
   contractId: string;
+  contractDetails: Array<Record<string, unknown> | null>;
   paymentDetails: Array<Record<string, unknown> | null>;
   payoutLists: PayoutRewrite[];
   tables: Record<string, string[]>;
@@ -620,11 +637,12 @@ type SalePlan = PurgePreview & {
 
 async function planSale(saleId: string): Promise<SalePlan> {
   const sale = (await dbRead<{
-    sale: { id: string; productCode: string; valueCentavos: string; status: string; recordedDate: string; contract: { id: string; vipNumber: string | null } | null; customer: { displayName: string } | null } | null;
-  }>(`query($id: UUID!) { sale(id: $id) { id productCode valueCentavos status recordedDate contract { id vipNumber } customer { displayName } } }`, { id: saleId })).sale;
+    sale: { id: string; productCode: string; valueCentavos: string; status: string; recordedDate: string; contract: { id: string; vipNumber: string | null; details: Record<string, unknown> | null } | null; customer: { displayName: string } | null } | null;
+  }>(`query($id: UUID!) { sale(id: $id) { id productCode valueCentavos status recordedDate contract { id vipNumber details } customer { displayName } } }`, { id: saleId })).sale;
   if (!sale) throw new ApiError(404, "not_found", "Sale not found.");
   const contractId = sale.contract?.id;
   if (!contractId) throw new ApiError(409, "contract_missing", "This sale has no contract to delete with it.");
+  const contractDetails = [sale.contract?.details ?? null];
 
   const payments = await listAll<{ id: string; amountCentavos: string; status: string; countedDate: string | null; paidDate: string; details: Record<string, unknown> | null }>(
     "payments", "id amountCentavos status countedDate paidDate details", { where: "{ contract: { id: { eq: $id } } }", variableDefinitions: "$id: UUID!", variables: { id: contractId } },
@@ -653,13 +671,13 @@ async function planSale(saleId: string): Promise<SalePlan> {
   };
   return {
     type: "sale", recordIds: [saleId], recordLabel: label, saleId, contractId,
-    paymentDetails: payments.map((row) => row.details), payoutLists: lists, tables,
+    contractDetails, paymentDetails: payments.map((row) => row.details), payoutLists: lists, tables,
     counts: {
       sales: 1, contracts: 1, payments: paymentIds.length, paymentAdjustments: paymentAdjustments.length,
       saleAdjustments: saleAdjustments.length, commissions: commissions.length, commissionClawbacks: clawbacks.length,
       memberships: memberships.length, unmatchedReceipts: unmatched.length, auditEvents: auditIds.length,
     },
-    files: payments.filter((row) => row.details?.evidence).length,
+    files: payments.filter((row) => row.details?.evidence).length + contractDetails.reduce((sum, details) => sum + signedAgreementFilesOf(details as never).length, 0),
     moneyCentavos,
     vipNumbers: sale.contract?.vipNumber ? [sale.contract.vipNumber] : [],
     closedMonths: closedTouched,
@@ -685,7 +703,7 @@ export async function purgeSale(actor: Actor, input: { saleId: string; confirmat
   const rowsRemoved = Object.fromEntries(Object.entries(plan.tables).filter(([, ids]) => ids.length > 0).map(([table, ids]) => [table, ids.length]));
   const noteId = newId();
   const occurredAt = nowIso();
-  const jobPayload: PurgeJobPayload = { paymentDetails: plan.paymentDetails, expectedFiles: plan.files };
+  const jobPayload: PurgeJobPayload = { paymentDetails: plan.paymentDetails, contractDetails: plan.contractDetails, expectedFiles: plan.files };
   const definitions: string[] = ["$purgeJob: PurgeJob_Data!"];
   const fields: string[] = ["purgeJob: purgeJob_insert(data: $purgeJob)"];
   const variables: Record<string, unknown> = {
@@ -938,7 +956,7 @@ export async function purgeMember(actor: Actor, input: { memberId: string; confi
     audit: [
       ...plan.closedMonths.map((month) => ({ action: "CLOSED_MONTH_CHANGED_AFTER_CLOSE", entityType: "month", entityId: month, details: { module: "finance", reason } })),
     ],
-  });
+  }, plan.accountIds.length > 0);
   return finishOrPending({ noteId, occurredAt, recordType: "member", recordIds: plan.recordIds, reason, rowsRemoved });
 }
 
@@ -1043,7 +1061,7 @@ export async function purgeStaff(actor: Actor, input: { staffId: string; confirm
   deleteStep("auditIds", "auditEvent", plan.tables.auditEvents);
   await transactPurge(actor, {
     variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [],
-  });
+  }, plan.accountIds.length > 0);
   return finishOrPending({ noteId, occurredAt, recordType: "staff", recordIds: plan.recordIds, reason, rowsRemoved });
 }
 
@@ -1463,7 +1481,7 @@ export async function purgeAccount(actor: Actor, input: { accountId: string; con
     fields.push("audits: auditEvent_deleteMany(where: { id: { in: $auditIds } })");
     variables.auditIds = auditIds;
   }
-  await transactPurge(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [] });
+  await transactPurge(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: [] }, true);
   return finishOrPending({ noteId, occurredAt, recordType: "account", recordIds: plan.recordIds, reason, rowsRemoved });
 }
 

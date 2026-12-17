@@ -508,3 +508,19 @@ The owner chose to retire customer, historical receipt and IGP history imports (
 - **IGP (decided 2026-12-14):** build the IGP receipt submit and verify workflow now, so verified IGP collections count in Leader Payroll from the start.
 - **Live flags:** `AFHOMES_LEADER_PAYROLL_LIVE` and `AFHOMES_LEADER_PAYROLL_EARLY_BA`, both default off. Approval, payment recording and confirmation return a preview or disabled response until the owner enables them.
 - **Recorded in:** doc 08 §15.2 and §16.1, this register, and `docs/tasks/todo.md` Phase 3 (go-live remaining work). Local build only; no deployment or live action was authorized.
+
+### Signed Reservation Agreement PDF (2026-12-17)
+
+- **Required upload:** recording the signed Reservation Agreement requires uploading the signed PDF; the date cannot be recorded without it. Only a non-empty PDF up to 10 MB is accepted and it is stored privately.
+- **Replace history:** replacing the signed PDF requires a reason and keeps every earlier version in the contract version history and audit log; the latest version is current.
+- **Viewer access:** anyone who can view the contract can preview or download every stored version; uploading, attaching or replacing requires `contracts.approve`.
+- **Legacy backfill:** contracts recorded before this rule keep their recorded date, show a "Signed PDF Missing" notice, and may have the missing PDF attached at any time without changing the date.
+- **Print Agreement:** reuses the latest stored signed PDF instead of asking for another upload; the temporary merge copy picker remains only for legacy contracts with no stored PDF.
+- **Recorded in:** doc 06 §8.3 and doc 05 owner amendment (2026-12-17), this register.
+
+### Payment purpose amount, cash receipt numbers and receipt upload (2026-12-17)
+
+- **Purpose and Amount:** Purpose stays editable on Submit Payment. Changing Purpose fills Amount with that purpose remaining unpaid amount: Reservation uses the remaining reservation fee, Down payment the remaining down payment, Installment the next unpaid installment remaining amount, and Full payment the Outstanding Balance (contract price minus verified payments). Amount stays editable for partial payments; a fully paid purpose clears Amount.
+- **Cash receipt numbers:** replace `OR-YYYYMMDD-NNNN` with `RES-` Reservation, `DWN-` Down payment, `INS-` Installment, `FUL-` Full payment and `SPB-` Stay Points bill receipt, format `PREFIX-YYYYMMDD-NNNN`, each prefix with its own daily sequence. Applied to all auto-assigned cash receipts: VIP payments, customer reservation payments, IGP receipts and Stay Points bills. `PAY-YYYYMMDD-NNNN` is unchanged. Existing recorded numbers are never renumbered; uniqueness checks and paper-number reservations work across all prefixes and earlier OR numbers.
+- **Cash copy and upload:** disabled Cash receipt field shows "Assigned Automatically"; helper text reads "Payment reference is generated automatically." Other methods keep their placeholders. Receipt upload uses a dashed card with circular camera icon, "No image selected" or selected file name, "Image or PDF up to 10 MB.", green Select File, outline Take Picture and Remove with preview for images and PDFs.
+- **Recorded in:** docs 07, 09 and 14 owner amendments (2026-12-17), this register.

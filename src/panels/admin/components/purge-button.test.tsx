@@ -141,6 +141,33 @@ describe("bulk purge retry selection", () => {
     expect(screen.getByRole("button", { name: /^delete \(1\)$/i })).toBeInTheDocument();
   });
 
+  it("shows the preview summary and marks only the field that needs attention", async () => {
+    mocks.preview.mockResolvedValueOnce({
+      ...preview(["a"]),
+      counts: { customers: 1, contracts: 2 },
+      files: 3,
+      moneyCentavos: 31200000,
+      vipNumbers: ["26070100001G1C01S"],
+      warnings: ["Verified money is included; past reports and payout totals will change."],
+    });
+    const user = userEvent.setup();
+    renderButton(["a"]);
+
+    await user.click(await screen.findByRole("button", { name: /^delete \(1\)$/i }));
+    await user.click(await screen.findByRole("button", { name: "Preview delete" }));
+    expect(await screen.findByRole("heading", { name: "What will be deleted" })).toBeVisible();
+    expect(screen.getByRole("rowheader", { name: "Customers" })).toBeVisible();
+    expect(screen.getByText("3 rows across 2 tables")).toBeVisible();
+    expect(screen.getByText("26070100001G1C01S")).toBeVisible();
+    expect(screen.getByText(/past reports and payout totals/i)).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Delete permanently" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Type DELETE to confirm a bulk delete.");
+    expect(screen.getByLabelText(/type delete to confirm/i)).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText(/reason/i)).not.toHaveAttribute("aria-invalid");
+  });
+
   it("deletes ticked audit events through the same preview", async () => {
     mocks.preview.mockResolvedValueOnce({
       type: "audit",

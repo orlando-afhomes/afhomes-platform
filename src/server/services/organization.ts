@@ -4,9 +4,12 @@ import { ApiError } from "@/server/api/errors";
 import { AUDIT_ACTIONS } from "@/modules/audit/types";
 import { selfApprovalNote } from "@/modules/audit/self-approval";
 import { ACCOUNT_STATUS_TRANSITIONS, type Account, type AccountActionPolicy, type AccountPolicies, type AccountStatus, type LinkedAccountSummary } from "@/modules/accounts/types";
-import { getGrantedModuleIds, normalizeAccessGrants, SYSTEM_ROLES } from "@/modules/identity/permissions";
+import type { AccountRoleChangeResult } from "@/modules/accounts/role-approval";
+import { canRequestRoleChanges, changeAccountRole, loadSystemSnapshot, remainingSuperAdmin, roleApprovalInsertFields, SUPER_ADMIN_MARKERS, superAdminLock } from "@/server/services/role-approval";
+import { customRoleIdOf, getGrantedModuleIds, hasModuleAction, hasOperationPermission, normalizeAccessGrants, SYSTEM_ROLES } from "@/modules/identity/permissions";
+import { canManageRoleAccess } from "@/server/services/role-access";
 import type { DevRole } from "@/modules/identity/types";
-import { type Department, type DepartmentRole, type DepartmentRoleOption, type StaffActionPolicy, type StaffMember } from "@/modules/organization/types";
+import { type Department, type StaffActionPolicy, type StaffMember } from "@/modules/organization/types";
 import type { StaffProfileInput, StaffSelfProfile } from "@/data/contracts/staff-repository";
 import { validateGovIdNumber } from "@/shared/forms/validation/identification";
 import type { Actor } from "@/server/auth/actor";
@@ -14,20 +17,15 @@ import { createFirebaseLogin } from "@/server/auth/firebase-login";
 import { requireModuleAction, requireOperation, requireModule } from "@/server/auth/authorize";
 import { getAdminApp } from "@/server/firebase-admin";
 import {
-  ADMIN_ACTIVATION_ERROR,
   LAST_SUPER_ADMIN_ERROR,
   LINKED_ACCOUNT_ERROR,
   OWN_ACCOUNT_ERROR,
   PROTECTED_ACCOUNT_ERROR,
-  PROTECTED_ROLE_ERROR,
   PROTECTED_STAFF_ERROR,
   SELF_MODIFICATION_ERROR,
   assertCanAssignSystemRole,
-  assertCanDelegate,
   assertCanDelegateAccess,
-  assertCanManageRoleGrants,
   canAssignSystemRole,
-  canManageRoleGrants,
   hasActiveRole,
   isSuperAdmin,
 } from "@/server/auth/guards";
@@ -36,8 +34,6 @@ import {
   loadAccount,
   loadAccounts,
   loadDepartment,
-  loadDepartmentRole,
-  loadDepartmentRoles,
   findIdsByEmail,
   loadDepartments,
   loadStaff,
@@ -47,7 +43,7 @@ import {
   deletedEmail,
   DELETED_STATUS,
 } from "@/server/repositories/organization";
-import { dbRead } from "@/server/db";
+import { dbRead, listAll } from "@/server/db";
 import { attachStaffAvatar, deleteStaffAvatar, downloadStaffAvatar, loadStaffProfile, mergeStaffProfile } from "@/server/storage";
 import { conflict, invalid, newId, notFound, transact } from "@/server/services/common";
 import { manilaToday } from "@/shared/lib/dates";
@@ -82,6 +78,69 @@ function uniqueCode(base: string, taken: readonly string[]): string {
 }
 
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+
+type InitialRoleRequest = { role: string; version: number; grants: readonly string[] };
+
+/** Validates initial account/system or custom roles against the actor's delegation authority. */
+async function validateInitialRoles(actor: Actor, inputs: readonly string[]): Promise<InitialRoleRequest[]> {
+  const unique = [...new Set(inputs.map((value) => value.trim()).filter(Boolean))];
+  const roles: InitialRoleRequest[] = [];
+  for (const raw of unique) {
+    const customId = customRoleIdOf(raw);
+    if (customId) {
+      const canonical = `custom:${customId}`;
+      const result = await dbRead<{ customRole: { id: string; grants: unknown; status: string; version: number } | null }>(
+        "query($id: UUID!) { customRole(id: $id) { id grants status version } }",
+        { id: customId },
+      );
+      const customRole = result.customRole;
+      if (!customRole) throw invalid("Choose a valid system or custom role.");
+      if (customRole.status !== "active") throw conflict("role_inactive", "This custom role is deactivated and cannot be assigned.");
+      const grants = Array.isArray(customRole.grants) ? customRole.grants.filter((item): item is string => typeof item === "string") : [];
+      assertCanDelegateAccess(actor, normalizeAccessGrants(grants));
+      roles.push({ role: canonical, version: customRole.version, grants: normalizeAccessGrants(grants).sort() });
+      continue;
+    }
+    if (!(SYSTEM_ROLES as readonly string[]).includes(raw)) throw invalid("Choose a valid system or custom role.");
+    const snapshot = await loadSystemSnapshot(raw as DevRole, actor);
+    assertCanAssignSystemRole(actor, raw as DevRole, snapshot.grants);
+    roles.push({ role: raw, ...snapshot });
+  }
+  return roles;
+}
+
+/** Initial role assignments for a new account: Super Admin writes them directly; other actors queue workflow approvals. */
+function initialRoleTransactionFields(actor: Actor, accountId: string, roles: readonly InitialRoleRequest[], staffId?: string) {
+  const direct = isSuperAdmin(actor);
+  const definitions: string[] = [];
+  const fields: string[] = [];
+  const variables: Record<string, unknown> = {};
+  if (direct && roles.length > 0) {
+    definitions.push("$roles: [RoleAssignment_Data!]!");
+    fields.push("roles: roleAssignment_insertMany(data: $roles)");
+    variables.roles = roles.map(({ role }) => ({ userId: accountId, role, status: "active" }));
+  }
+  if (!direct) {
+    roles.forEach(({ role, version, grants }, index) => {
+      const alias = `approval${index}`;
+      const pending = roleApprovalInsertFields(alias, {
+        userId: accountId,
+        role,
+        action: "assign",
+        baseAssignment: null,
+        baseRoleVersion: version,
+        baseRoleGrants: grants,
+        workflow: staffId ? { kind: "staff-create", staffId } : { kind: "account-create" },
+        requestedById: actor.userId,
+        source: "workflow",
+      });
+      definitions.push(pending.variableDefinitions);
+      fields.push(pending.fields);
+      Object.assign(variables, pending.variables);
+    });
+  }
+  return { definitions, fields, variables, direct };
+}
 
 /** Profile fields a staff record keeps in the jsonb column. Blank optional values become null. */
 function profileData(input: StaffProfileInput): Record<string, string | null> {
@@ -124,7 +183,33 @@ function assertKeepsActiveSuperAdmin(accounts: Account[], accountId: string, nex
   if (!accounts.some((account) => account.id !== accountId && isActiveSuperAdmin(account))) throw conflict("last_super_admin", LAST_SUPER_ADMIN_ERROR);
 }
 
-const canActivateAccounts = (actor: Actor) => isSuperAdmin(actor) || hasActiveRole(actor, "admin");
+const canEditAccounts = (actor: Actor) => hasModuleAction(actor.identity, "accounts", "edit");
+const canEditStaff = (actor: Actor) => hasModuleAction(actor.identity, "staff", "edit") && hasOperationPermission(actor.identity, "organization.staff.manage");
+
+const NON_HR_ACTIVATION_ROLES = ["super_admin", "admin", "svd", "ssm", "sm", "ost"];
+const OFFICE_SYSTEM_ROLES = ["super_admin", "admin", "hr", "finance", "clerk"];
+const activeRoleFilter = (roles: readonly string[], absent = false) => `roleAssignments_on_user: { exist: { role: { in: ${JSON.stringify(roles)} }, status: { eq: "active" } }${absent ? ", count: { eq: 0 }" : ""} }`;
+const approvedAccreditation = 'adminStatus: { eq: "active" }';
+
+const hrActivationFilter = `staff: { status: { ne: "deleted" } }, memberId: { isNull: true }, portal: { eq: "staff" }, ${activeRoleFilter(NON_HR_ACTIVATION_ROLES, true)}`;
+const hasOfficeApproval = (actor: Actor) => hasActiveRole(actor, "hr") && !hasActiveRole(actor, "admin") && !isSuperAdmin(actor);
+
+type ActivationTarget = {
+  id: string;
+  portal: string;
+  staff: { status: string } | null;
+  member: { accreditations_on_member: { id: string }[] } | null;
+};
+
+async function activationTargets(actor: Actor, account?: Account): Promise<ReadonlyMap<string, ActivationTarget>> {
+  const hr = hasOfficeApproval(actor);
+  if (!hr && (!(hasActiveRole(actor, "admin") || isSuperAdmin(actor)) || (account && account.status !== "pending"))) return new Map();
+  const rows = await listAll<ActivationTarget>("userAccounts", `id portal staff { status } member { accreditations_on_member(where: { ${approvedAccreditation} }, limit: 1) { id } }`, {
+    where: `{ status: { in: ${hr ? '["pending", "suspended", "deactivated"]' : '["pending"]'} }${account ? ", id: { eq: $id }" : ""} }`,
+    ...(account ? { variableDefinitions: "$id: UUID!", variables: { id: account.id } } : {}),
+  });
+  return new Map(rows.map((row) => [row.id, row]));
+}
 
 /**
  * Why this account cannot be removed, or null when it can. Archive and retention are internal company
@@ -132,7 +217,7 @@ const canActivateAccounts = (actor: Actor) => isSuperAdmin(actor) || hasActiveRo
  * `viaStaff`: the account is removed together with its employee record, so the staff link is no obstacle.
  */
 function accountDeleteBlock(actor: Actor, account: Account, accounts: Account[], linkedToStaff: boolean, viaStaff = false): string | null {
-  if (!canActivateAccounts(actor)) return "Only an Administrator or Super Administrator can delete accounts.";
+  if (!canEditAccounts(actor)) return "Only an Administrator or Super Administrator can delete accounts.";
   if (account.id === actor.userId) return OWN_ACCOUNT_ERROR;
   if (isActiveSuperAdmin(account) && !isSuperAdmin(actor)) return PROTECTED_ACCOUNT_ERROR;
   if (removesLastSuperAdmin(accounts, account.id, { roleIds: [], status: DELETED_STATUS })) return LAST_SUPER_ADMIN_ERROR;
@@ -145,9 +230,11 @@ function accountRemovalFields(alias: string, accountId: string, account: Account
   return {
     variableDefinitions: [`$${alias}Id: UUID!`, `$${alias}Email: String!`, `$${alias}Event: AccountStatusEvent_Data!`],
     fields: [
-      `${alias}: userAccount_update(id: $${alias}Id, data: { status: "${DELETED_STATUS}", email: $${alias}Email })`,
-      `${alias}Roles: roleAssignment_updateMany(where: { userId: { eq: $${alias}Id } }, data: { status: "inactive" })`,
+      superAdminLock,
+      `${alias}: userAccount_updateMany(where: { id: { eq: $${alias}Id }, status: { eq: "${account.status}" } }, data: { status: "${DELETED_STATUS}", email: $${alias}Email }) @check(expr: "this == 1", message: "STALE_ROW")`,
+      `${alias}Roles: roleAssignment_updateMany(where: { userId: { eq: $${alias}Id }, status: { ne: "inactive" } }, data: { status: "inactive", version_update: { inc: 1 } })`,
       `${alias}Event: accountStatusEvent_insert(data: $${alias}Event)`,
+      `query @redact { ${remainingSuperAdmin} }`,
     ],
     variables: (actorId: string) => ({
       [`${alias}Id`]: accountId,
@@ -171,9 +258,35 @@ async function endFirebaseLogin(accountId: string): Promise<void> {
   }
 }
 
-/** An Administrator target needs an Administrator or Super Administrator to activate it. */
-function canActivateTarget(actor: Actor, account: Account): boolean {
-  return !account.roleIds.includes("admin") || isSuperAdmin(actor) || hasActiveRole(actor, "admin");
+/** Activation is a manual approval, not a grant implied by Edit. */
+function activationBlock(actor: Actor, account: Account, targets: ReadonlyMap<string, ActivationTarget>): ApiError | null {
+  const target = targets.get(account.id);
+  if (isSuperAdmin(actor) || (hasActiveRole(actor, "admin") && !account.roleIds.includes("super_admin"))) {
+    // Only initial activation depends on accreditation; expiration is not a sign-in gate.
+    if (account.status === "pending" && (!target || (target.member && target.member.accreditations_on_member.length === 0
+      && !account.roleIds.some((role) => OFFICE_SYSTEM_ROLES.includes(role))))) {
+      return conflict("accreditation_required", "Approve the seller's accreditation before activating this account.");
+    }
+    return null;
+  }
+  if (hasOfficeApproval(actor) && target?.staff && target.staff.status !== DELETED_STATUS && target.portal === "staff" && !target.member
+    && !account.roleIds.some((role) => NON_HR_ACTIVATION_ROLES.includes(role))) return null;
+  return new ApiError(403, "forbidden", "Only an Administrator or Super Administrator can approve activation, except HR for office staff accounts.");
+}
+
+/** Recheck target restrictions at the write, in case its links or roles changed during approval. */
+function accountStatusWrite(actor: Actor, account: Account, status: AccountStatus, staffId?: string): string {
+  const filters = ["id: { eq: $id }", "status: { eq: $previous }"];
+  if (staffId) filters.push("staffId: { eq: $staffId }");
+  if (status === "active") {
+    if (hasOfficeApproval(actor)) filters.push(hrActivationFilter);
+    else {
+      if (staffId || !isSuperAdmin(actor)) filters.push(activeRoleFilter(["super_admin"], true));
+      if (account.status === "pending") filters.push(`_or: [{ memberId: { isNull: true } }, { ${activeRoleFilter(OFFICE_SYSTEM_ROLES)} }, { member: { accreditations_on_member: { exist: { ${approvedAccreditation} } } } }]`);
+    }
+  }
+  const where = filters.length === 1 ? filters[0] : `_and: [${filters.map((filter) => `{ ${filter} }`).join(", ")}]`;
+  return `account: userAccount_updateMany(where: { ${where} }, data: { status: $status }) @check(expr: "this == 1", message: "STALE_ROW")`;
 }
 
 /** Protected Super Administrator records stay with Super Administrators. */
@@ -199,42 +312,19 @@ async function createFirebaseUser(email: string, displayName: string, password?:
 
 // ---------------------------------------------------------------- reads
 export async function listDepartments(actor: Actor): Promise<Department[]> {
-  if (!moduleGranted(actor, "departments")) return [];
+  if (!moduleGranted(actor, "departments") && !canManageRoleAccess(actor)) return [];
   return loadDepartments();
 }
 
 export async function getDepartment(actor: Actor, id: string): Promise<Department> {
-  requireModule(actor, "departments");
+  if (!moduleGranted(actor, "departments") && !canManageRoleAccess(actor)) requireModule(actor, "departments");
   const department = await loadDepartment(id);
   if (!department) throw notFound("Department");
   return department;
 }
 
-export async function listDepartmentRoles(actor: Actor): Promise<DepartmentRole[]> {
-  if (!moduleGranted(actor, "roles")) return [];
-  return loadDepartmentRoles();
-}
-
-export async function getDepartmentRole(actor: Actor, id: string): Promise<DepartmentRole> {
-  requireModule(actor, "roles");
-  const role = await loadDepartmentRole(id);
-  if (!role) throw notFound("Role");
-  return role;
-}
-
-/** Roles with the actor's authority over each, for Staff assignment and role actions (doc 01 section 5). */
-export async function listRoleOptions(actor: Actor): Promise<DepartmentRoleOption[]> {
-  if (!moduleGranted(actor, "roles") && !moduleGranted(actor, "staff")) return [];
-  const [roles, departments] = await Promise.all([loadDepartmentRoles(), loadDepartments()]);
-  return roles.map((role) => {
-    const manageable = canManageRoleGrants(actor, role);
-    const departmentActive = departments.some((department) => department.id === role.departmentId && department.status === "active");
-    return { ...role, manageable, assignable: manageable && role.status === "active" && departmentActive };
-  });
-}
-
 export async function listStaff(actor: Actor): Promise<StaffMember[]> {
-  requireModule(actor, "staff");
+  if (!moduleGranted(actor, "staff") && !canManageRoleAccess(actor)) requireModule(actor, "staff");
   return loadStaff();
 }
 
@@ -260,12 +350,12 @@ export async function downloadStaffAvatarImage(actor: Actor, id: string, fileId:
   return downloadStaffAvatar(id, await loadStaffProfile(id), fileId);
 }
 
-function linkedSummary(actor: Actor, staff: StaffMember, account: Account): LinkedAccountSummary {
+function linkedSummary(actor: Actor, staff: StaffMember, account: Account, targets: ReadonlyMap<string, ActivationTarget>): LinkedAccountSummary {
   const protectedAccount = account.roleIds.includes("super_admin");
-  const self = actor.identity.staffId === staff.id;
+  const self = actor.identity.staffId === staff.id || actor.userId === account.id;
   const allowed =
-    moduleGranted(actor, "staff") && !protectedAccount && !self
-      ? ACCOUNT_STATUS_TRANSITIONS[account.status].filter((status) => STAFF_ACCOUNT_STATUSES.includes(status) && (status !== "active" || canActivateTarget(actor, account)))
+    canEditStaff(actor) && !protectedAccount && !self
+      ? ACCOUNT_STATUS_TRANSITIONS[account.status].filter((status) => STAFF_ACCOUNT_STATUSES.includes(status) && (status !== "active" || !activationBlock(actor, account, targets)))
       : [];
   return { id: account.id, email: account.email, status: account.status, isProtected: protectedAccount, allowedStatuses: [...allowed] };
 }
@@ -275,29 +365,27 @@ export async function getStaffSelf(actor: Actor): Promise<StaffSelfProfile | nul
   const staff = await loadStaffMember(actor.identity.staffId);
   if (!staff) return null;
   const account = staff.accountId ? await loadAccount(staff.accountId) : null;
-  return { staff, linkedAccount: account ? linkedSummary(actor, staff, account) : null };
+  return { staff, linkedAccount: account ? linkedSummary(actor, staff, account, new Map()) : null };
 }
 
 export async function listStaffPolicies(actor: Actor): Promise<Record<string, StaffActionPolicy>> {
   if (!moduleGranted(actor, "staff")) return {};
-  const [staff, roles, accounts] = await Promise.all([loadStaff(), loadDepartmentRoles(), loadAccounts()]);
+  const [staff, accounts, targets] = await Promise.all([loadStaff(), loadAccounts(), activationTargets(actor)]);
   const accountsById = new Map(accounts.map((account) => [account.id, account]));
   const policies: Record<string, StaffActionPolicy> = {};
   for (const member of staff) {
     const account = member.accountId ? (accountsById.get(member.accountId) ?? null) : null;
     const self = actor.identity.staffId === member.id;
-    const currentRole = member.departmentRoleId ? (roles.find((role) => role.id === member.departmentRoleId) ?? null) : null;
     const lockedProtected = Boolean(account?.roleIds.includes("super_admin")) && !isSuperAdmin(actor);
     let assignmentRestriction: string | null = null;
-    if (self) assignmentRestriction = "You cannot change your own department or role.";
-    else if (lockedProtected) assignmentRestriction = "Only a Super Administrator can change this record's department or role.";
-    else if (currentRole && !canManageRoleGrants(actor, currentRole)) assignmentRestriction = "Your access does not cover this employee's current role.";
+    if (self) assignmentRestriction = "You cannot change your own department.";
+    else if (lockedProtected) assignmentRestriction = "Only a Super Administrator can change this record's department.";
     const identityRestriction =
       account && account.roleIds.includes("super_admin") && !self && !isSuperAdmin(actor)
         ? "Only a Super Administrator can change this record's name or email."
         : null;
     const deleteRestriction = staffDeleteBlock(actor, member, account, accounts);
-    policies[member.id] = { canDelete: deleteRestriction === null, deleteRestriction, assignmentRestriction, identityRestriction, linkedAccount: account ? linkedSummary(actor, member, account) : null };
+    policies[member.id] = { canDelete: deleteRestriction === null, deleteRestriction, assignmentRestriction, identityRestriction, linkedAccount: account ? linkedSummary(actor, member, account, targets) : null };
   }
   return policies;
 }
@@ -323,22 +411,23 @@ function removesLastSuperAdmin(accounts: Account[], accountId: string, next: { r
   }
 }
 
-function accountPolicy(actor: Actor, account: Account, accounts: Account[], staff: StaffMember[]): AccountActionPolicy {
+function accountPolicy(actor: Actor, account: Account, accounts: Account[], staff: StaffMember[], targets: ReadonlyMap<string, ActivationTarget>): AccountActionPolicy {
   const linkedToStaff = staff.some((member) => member.accountId === account.id);
   const deleteRestriction = accountDeleteBlock(actor, account, accounts, linkedToStaff);
   const deletion = { canDelete: deleteRestriction === null, deleteRestriction };
   const none = { canManageRoles: false, canResetPassword: false, assignableRoles: [], revocableRoles: [], allowedStatuses: [], linkedToStaff, ...deletion };
   if (isActiveSuperAdmin(account) && !isSuperAdmin(actor)) return { ...none, canEdit: false, restriction: PROTECTED_ACCOUNT_ERROR };
   if (account.id === actor.userId) return { ...none, canEdit: true, restriction: OWN_ACCOUNT_ERROR };
-  const assignable = (role: DevRole) => canAssignSystemRole(actor, role);
+  const systemRole = (role: string): role is DevRole => (SYSTEM_ROLES as readonly string[]).includes(role);
+  const assignable = (role: string) => systemRole(role) && canAssignSystemRole(actor, role);
   return {
     canEdit: true,
-    canManageRoles: true,
-    canResetPassword: canActivateAccounts(actor),
+    canManageRoles: canRequestRoleChanges(actor),
+    canResetPassword: canEditAccounts(actor),
     assignableRoles: SYSTEM_ROLES.filter((role) => !account.roleIds.includes(role) && assignable(role)),
     revocableRoles: account.roleIds.filter((role) => assignable(role) && !removesLastSuperAdmin(accounts, account.id, { roleIds: account.roleIds.filter((item) => item !== role), status: account.status })),
     allowedStatuses: ACCOUNT_STATUS_TRANSITIONS[account.status].filter(
-      (status) => (status !== "active" || canActivateTarget(actor, account)) && !removesLastSuperAdmin(accounts, account.id, { roleIds: account.roleIds, status }),
+      (status) => canEditAccounts(actor) && (status !== "active" || !activationBlock(actor, account, targets)) && !removesLastSuperAdmin(accounts, account.id, { roleIds: account.roleIds, status }),
     ),
     restriction: null,
     linkedToStaff,
@@ -348,9 +437,9 @@ function accountPolicy(actor: Actor, account: Account, accounts: Account[], staf
 
 export async function getAccountPolicies(actor: Actor): Promise<AccountPolicies> {
   if (!moduleGranted(actor, "accounts")) return { creatableRoles: [], accounts: {} };
-  const [accounts, staff] = await Promise.all([loadAccounts(), loadStaff()]);
+  const [accounts, staff, targets] = await Promise.all([loadAccounts(), loadStaff(), activationTargets(actor)]);
   const policies: Record<string, AccountActionPolicy> = {};
-  for (const account of accounts) policies[account.id] = accountPolicy(actor, account, accounts, staff);
+  for (const account of accounts) policies[account.id] = accountPolicy(actor, account, accounts, staff, targets);
   const creatableRoles = SYSTEM_ROLES.filter((role) => canAssignSystemRole(actor, role));
   return { creatableRoles, accounts: policies };
 }
@@ -389,7 +478,7 @@ export async function updateDepartment(actor: Actor, id: string, input: { name?:
   const department = await loadDepartment(id);
   if (!department) throw notFound("Department");
   if (input.headStaffId !== undefined) throw invalid("Department Head assignment is not supported yet.");
-  const [departments, roles] = await Promise.all([loadDepartments(), loadDepartmentRoles()]);
+  const departments = await loadDepartments();
   const next = { name: department.name, code: department.code, description: department.description, status: department.status };
   if (input.name !== undefined) {
     const name = text(input.name);
@@ -404,17 +493,7 @@ export async function updateDepartment(actor: Actor, id: string, input: { name?:
     next.code = code;
   }
   if (input.description !== undefined) next.description = text(input.description);
-  if (input.status !== undefined) {
-    const nextStatus = normalizeStatus(input.status);
-    if (nextStatus !== department.status) {
-      const departmentRoles = roles.filter((role) => role.departmentId === id);
-      // Department status gates its roles' grants, so it gates the protected role too.
-      if (departmentRoles.some((role) => role.isProtected) && !isSuperAdmin(actor)) throw new ApiError(403, "forbidden", PROTECTED_ROLE_ERROR);
-      // Reactivation restores the grants of the department's active roles.
-      if (nextStatus === "active") for (const role of departmentRoles.filter((item) => item.status === "active")) assertCanDelegate(actor, role.moduleIds);
-    }
-    next.status = nextStatus;
-  }
+  if (input.status !== undefined) next.status = normalizeStatus(input.status);
   const changes: Array<[string, string, string]> = [];
   if (next.name !== department.name) changes.push(["name", department.name, next.name]);
   if (next.code !== department.code) changes.push(["code", department.code, next.code]);
@@ -442,105 +521,7 @@ export async function deleteDepartment(actor: Actor, id: string): Promise<void> 
   await updateDepartment(actor, id, { status: "deactivated" });
 }
 
-// ---------------------------------------------------------------- department roles
-export async function createDepartmentRole(actor: Actor, input: { name: string; departmentId: string; moduleIds: string[]; status?: "active" | "deactivated" }): Promise<DepartmentRole> {
-  requireOperation(actor, "organization.roles.manage");
-  requireModuleAction(actor, "roles", "create");
-  const name = text(input.name);
-  if (!name) throw invalid("Role name is required.", { name: "Role name is required." });
-  const department = await loadDepartment(input.departmentId);
-  if (!department) throw invalid("Department does not exist.", { departmentId: "Choose a department." });
-  if (department.status !== "active") throw conflict("department_inactive", "Roles cannot be created under a deactivated department.");
-  if (!Array.isArray(input.moduleIds) || !input.moduleIds.some((id) => !id.startsWith("op:"))) throw invalid("At least one authorized module is required.", { moduleIds: "Choose at least one module." });
-  const roles = await loadDepartmentRoles();
-  if (roles.some((role) => role.departmentId === input.departmentId && role.name.toLowerCase() === name.toLowerCase())) throw conflict("role_exists", "A role with this name already exists in the department.");
-  assertCanDelegateAccess(actor, input.moduleIds, { departmentRole: true });
-  const moduleIds = normalizeAccessGrants(input.moduleIds);
-  const role: DepartmentRole = {
-    id: newId(),
-    name,
-    departmentId: department.id,
-    moduleIds,
-    status: normalizeStatus(input.status),
-    createdAt: manilaToday(),
-    isProtected: false,
-  };
-  await transact(actor, {
-    variableDefinitions: "$d: DepartmentRole_Data!",
-    fields: "role: departmentRole_insert(data: $d)",
-    variables: { d: { id: role.id, name: role.name, departmentId: role.departmentId, moduleIds: role.moduleIds, status: role.status, isProtected: false } },
-    audit: [{ action: AUDIT_ACTIONS.ROLE_CREATED, entityType: "department-role", entityId: role.id, details: { module: "organization", newValue: `${name} [${moduleIds.join(",")}]` } }],
-  });
-  return role;
-}
-
-export async function updateDepartmentRole(actor: Actor, id: string, input: { name?: string; departmentId?: string; moduleIds?: string[]; status?: "active" | "deactivated" }): Promise<DepartmentRole> {
-  requireOperation(actor, "organization.roles.manage");
-  // Deactivation is the safe Delete action; every other change is Edit.
-  requireModuleAction(actor, "roles", input.status === "deactivated" ? "delete" : "edit");
-  const role = await loadDepartmentRole(id);
-  if (!role) throw notFound("Role");
-  // Any modification requires authority over everything the role confers.
-  assertCanManageRoleGrants(actor, role);
-  const [roles, staff] = await Promise.all([loadDepartmentRoles(), loadStaff()]);
-  const next = { name: role.name, departmentId: role.departmentId, moduleIds: role.moduleIds, status: role.status };
-  if (input.name !== undefined) {
-    const name = text(input.name);
-    if (!name) throw invalid("Role name is required.");
-    next.name = name;
-  }
-  if (input.departmentId !== undefined && input.departmentId !== role.departmentId) {
-    if (staff.some((member) => member.departmentRoleId === id)) throw conflict("role_assigned", "This role cannot be transferred while staff members are assigned to it.");
-    const department = await loadDepartment(input.departmentId);
-    if (!department) throw invalid("Department does not exist.");
-    if (department.status !== "active") throw conflict("department_inactive", "Roles cannot be moved to a deactivated department.");
-    next.departmentId = department.id;
-  }
-  if (roles.some((item) => item.id !== id && item.departmentId === next.departmentId && item.name.toLowerCase() === next.name.toLowerCase())) {
-    throw conflict("role_exists", "A role with this name already exists in the department.");
-  }
-  if (input.moduleIds !== undefined) {
-    if (!Array.isArray(input.moduleIds) || !input.moduleIds.some((id) => !id.startsWith("op:"))) throw invalid("At least one authorized module is required.");
-    assertCanDelegateAccess(actor, input.moduleIds, { departmentRole: true });
-    const normalized = normalizeAccessGrants(input.moduleIds);
-    next.moduleIds = normalized;
-  }
-  if (input.status !== undefined) next.status = normalizeStatus(input.status);
-  const changes: Array<[string, string, string]> = [];
-  if (next.name !== role.name) changes.push(["name", role.name, next.name]);
-  if (next.departmentId !== role.departmentId) changes.push(["department", role.departmentId, next.departmentId]);
-  const sameModules = next.moduleIds.length === role.moduleIds.length && next.moduleIds.every((moduleId) => role.moduleIds.includes(moduleId));
-  if (!sameModules) changes.push(["modules", role.moduleIds.join(","), next.moduleIds.join(",")]);
-  if (next.status !== role.status) changes.push(["status", role.status, next.status]);
-  await transact(actor, {
-    variableDefinitions: "$id: UUID!, $d: DepartmentRole_Data!",
-    fields: "role: departmentRole_update(id: $id, data: $d)",
-    variables: { id, d: { name: next.name, departmentId: next.departmentId, moduleIds: next.moduleIds, status: next.status } },
-    audit:
-      changes.length > 0
-        ? [{ action: AUDIT_ACTIONS.ROLE_UPDATED, entityType: "department-role", entityId: id, details: { module: "organization", previousValue: changes.map(([field, before]) => `${field}:${before}`).join(";"), newValue: changes.map(([field, , after]) => `${field}:${after}`).join(";") } }]
-        : [],
-  });
-  return { ...role, ...next };
-}
-
-/** Phase 4 Delete box: archive/deactivate; the role stops granting at once and its history stays (doc 01 section 8). */
-export async function deleteDepartmentRole(actor: Actor, id: string): Promise<void> {
-  requireOperation(actor, "organization.roles.manage");
-  requireModuleAction(actor, "roles", "delete");
-  await updateDepartmentRole(actor, id, { status: "deactivated" });
-}
-
 // ---------------------------------------------------------------- staff
-function assertCompatibleRole(roles: DepartmentRole[], roleId: string | null | undefined, departmentId: string | null): DepartmentRole | null {
-  if (!roleId) return null;
-  const role = roles.find((item) => item.id === roleId);
-  if (!role) throw invalid("Assigned department role does not exist.");
-  if (role.departmentId !== departmentId) throw invalid("Assigned department role does not belong to the staff member's department.");
-  if (role.status !== "active") throw invalid("Assigned department role is not active.");
-  return role;
-}
-
 async function assertAssignableDepartment(departmentId: string): Promise<Department> {
   const department = await loadDepartment(departmentId);
   if (!department) throw invalid("Invalid department reference.");
@@ -551,7 +532,7 @@ async function assertAssignableDepartment(departmentId: string): Promise<Departm
 export async function createStaff(
   actor: Actor,
   input: {
-    displayName: string; position: string; departmentId?: string | null; departmentRoleId?: string | null; email: string;
+    displayName: string; position: string; departmentId?: string | null; email: string;
     avatarUrl?: string | null; accountId?: string | null; provisionPendingAccount?: boolean; initialPassword?: string; systemRoleIds?: string[];
   } & StaffProfileInput,
 ): Promise<StaffMember> {
@@ -565,21 +546,13 @@ export async function createStaff(
   if (!position) throw invalid("Position is required.");
   const departmentId = input.departmentId ?? null;
   if (departmentId) await assertAssignableDepartment(departmentId);
-  const roles = await loadDepartmentRoles();
-  if (input.departmentRoleId) {
-    const role = assertCompatibleRole(roles, input.departmentRoleId, departmentId);
-    if (role) assertCanManageRoleGrants(actor, role);
-  }
-  const requestedRoleIds = [...new Set(input.systemRoleIds ?? [])];
-  const unknown = requestedRoleIds.find((role) => !(SYSTEM_ROLES as readonly string[]).includes(role));
-  if (unknown) throw invalid("Unknown system role.");
-  const systemRoleIds = requestedRoleIds as DevRole[];
-  if (systemRoleIds.length > 0) {
-    if (!input.provisionPendingAccount) throw invalid("System roles can only be granted to a newly provisioned account.");
+  const requestedRoles = input.systemRoleIds ?? [];
+  if (requestedRoles.length > 0) {
+    if (!input.provisionPendingAccount) throw invalid("Roles can only be granted to a newly provisioned account.");
     requireModule(actor, "accounts");
-    if (systemRoleIds.includes("super_admin") && !isSuperAdmin(actor)) throw invalid("Cannot create a protected Super Administrator account.");
-    for (const role of systemRoleIds) assertCanAssignSystemRole(actor, role);
+    if (requestedRoles.includes("super_admin") && !isSuperAdmin(actor)) throw invalid("Cannot create a protected Super Administrator account.");
   }
+  const initialRoles = requestedRoles.length > 0 ? await validateInitialRoles(actor, requestedRoles) : [];
   if (input.provisionPendingAccount && input.accountId) throw invalid("A staff record cannot link an existing account and provision a new one.");
   // Observe a rejection immediately; a login that finishes after a later failure is deleted below.
   const firebaseLogin = input.provisionPendingAccount ? Promise.allSettled([createFirebaseUser(email, displayName, input.initialPassword)]) : undefined;
@@ -598,22 +571,26 @@ export async function createStaff(
   const staffId = newId();
   const profile = { ...profileData(input), avatarUrl: input.avatarUrl ?? null };
   validateGovernmentIdProfile(profile);
-  const staffData = { id: staffId, displayName, position, departmentId: departmentId ?? undefined, departmentRoleId: input.departmentRoleId ?? undefined, status: "active", email, profile };
+  const staffData = { id: staffId, displayName, position, departmentId: departmentId ?? undefined, status: "active", email, profile };
   const login = (await firebaseLogin)?.[0];
   if (login?.status === "rejected") throw login.reason;
   const firebaseUid = login?.value;
   const accountId = input.provisionPendingAccount ? newId() : (input.accountId ?? null);
-  const audit = { action: AUDIT_ACTIONS.STAFF_CREATED, entityType: "staff", entityId: staffId, details: { module: "organization", newValue: systemRoleIds.length > 0 ? `active; system roles [${[...systemRoleIds].sort().join(",")}]` : "active", ...(accountId ? { accountId } : {}) } };
+  const roleFields = accountId ? initialRoleTransactionFields(actor, accountId, initialRoles, staffId) : null;
+  const audit = { action: AUDIT_ACTIONS.STAFF_CREATED, entityType: "staff", entityId: staffId, details: { module: "organization", newValue: initialRoles.length > 0 ? `active; ${roleFields?.direct ? "roles" : "pending role approvals"} [${initialRoles.map(({ role }) => role).sort().join(",")}]` : "active", ...(accountId ? { accountId } : {}) } };
   {
-    if (input.provisionPendingAccount && accountId) {
+    if (input.provisionPendingAccount && accountId && roleFields) {
+      const initialDefinitions = ["$staff: StaffMember_Data!", "$account: UserAccount_Data!", ...roleFields.definitions];
+      const initialFields = ["staff: staffMember_insert(data: $staff)", "account: userAccount_insert(data: $account)", ...roleFields.fields];
+      const initialVariables: Record<string, unknown> = {
+        staff: staffData,
+        account: { id: accountId, email, displayName, status: "pending", portal: portalForRoles(initialRoles.map(({ role }) => role)), staffId, firebaseUid, createdById: actor.userId },
+        ...roleFields.variables,
+      };
       await transact(actor, {
-        variableDefinitions: ["$staff: StaffMember_Data!", "$account: UserAccount_Data!", ...(systemRoleIds.length > 0 ? ["$roles: [RoleAssignment_Data!]!"] : [])].join(", "),
-        fields: ["staff: staffMember_insert(data: $staff)", "account: userAccount_insert(data: $account)", ...(systemRoleIds.length > 0 ? ["roles: roleAssignment_insertMany(data: $roles)"] : [])].join("\n"),
-        variables: {
-          staff: staffData,
-          account: { id: accountId, email, displayName, status: "pending", portal: portalForRoles(systemRoleIds), staffId, firebaseUid, createdById: actor.userId },
-          ...(systemRoleIds.length > 0 ? { roles: systemRoleIds.map((role) => ({ userId: accountId, role, status: "active" })) } : {}),
-        },
+        variableDefinitions: initialDefinitions.join(", "),
+        fields: initialFields.join("\n"),
+        variables: initialVariables,
         audit: [audit],
       });
     } else if (accountId) {
@@ -627,7 +604,7 @@ export async function createStaff(
       await transact(actor, { variableDefinitions: "$staff: StaffMember_Data!", fields: "staff: staffMember_insert(data: $staff)", variables: { staff: staffData }, audit: [audit] });
     }
   }
-  return { id: staffId, displayName, position, departmentId, departmentRoleId: input.departmentRoleId ?? null, status: "active", email, createdAt: manilaToday(), accountId, ...profile } as StaffMember;
+  return { id: staffId, displayName, position, departmentId, status: "active", email, createdAt: manilaToday(), accountId, ...profile } as StaffMember;
   } catch (error) {
     const created = (await firebaseLogin)?.[0];
     if (created?.status === "fulfilled" && created.value) await getAuth(getAdminApp()).deleteUser(created.value).catch(() => undefined);
@@ -639,7 +616,7 @@ export async function updateStaff(
   actor: Actor,
   id: string,
   input: {
-    displayName?: string; position?: string; departmentId?: string | null; departmentRoleId?: string | null; status?: StaffMember["status"];
+    displayName?: string; position?: string; departmentId?: string | null; status?: StaffMember["status"];
     avatarUrl?: string | null; accountId?: string | null; email?: string;
   } & StaffProfileInput,
 ): Promise<StaffMember> {
@@ -648,8 +625,7 @@ export async function updateStaff(
   const staff = await loadStaffMember(id);
   if (!staff) throw notFound("Staff member");
   if (input.status !== undefined) throw invalid("Employment status changes are not supported.");
-  const roles = await loadDepartmentRoles();
-  const next = { displayName: staff.displayName, position: staff.position, email: staff.email, departmentId: staff.departmentId, departmentRoleId: staff.departmentRoleId, avatarUrl: staff.avatarUrl, accountId: staff.accountId };
+  const next = { displayName: staff.displayName, position: staff.position, email: staff.email, departmentId: staff.departmentId, avatarUrl: staff.avatarUrl, accountId: staff.accountId };
   if (input.displayName !== undefined) {
     const displayName = text(input.displayName);
     if (!displayName) throw invalid("Display name is required.");
@@ -664,12 +640,6 @@ export async function updateStaff(
   if (input.departmentId !== undefined) {
     if (input.departmentId && input.departmentId !== staff.departmentId) await assertAssignableDepartment(input.departmentId);
     next.departmentId = input.departmentId;
-    const currentRole = next.departmentRoleId ? roles.find((role) => role.id === next.departmentRoleId) : null;
-    if (currentRole && currentRole.departmentId !== next.departmentId) next.departmentRoleId = null;
-  }
-  if (input.departmentRoleId !== undefined) {
-    if (input.departmentRoleId) assertCompatibleRole(roles, input.departmentRoleId, next.departmentId);
-    next.departmentRoleId = input.departmentRoleId;
   }
   if (input.avatarUrl !== undefined) {
     // The upload route owns the URL; an ordinary save may only clear it. The newest value is read again below.
@@ -678,23 +648,12 @@ export async function updateStaff(
   if (input.accountId !== undefined) next.accountId = input.accountId;
 
   const departmentChanged = next.departmentId !== staff.departmentId;
-  const roleChanged = next.departmentRoleId !== staff.departmentRoleId;
   const accountChanged = next.accountId !== staff.accountId;
   const identityChanged = next.displayName !== staff.displayName || next.email.toLowerCase() !== staff.email.toLowerCase();
   const linked = accountChanged ? null : staff.accountId ? await loadAccount(staff.accountId) : null;
-  if (departmentChanged || roleChanged || accountChanged) {
+  if (departmentChanged || accountChanged) {
     if (actor.identity.staffId === staff.id && !isSuperAdmin(actor)) throw new ApiError(403, "forbidden", SELF_MODIFICATION_ERROR);
     if (linked && linked.roleIds.includes("super_admin") && !isSuperAdmin(actor)) throw new ApiError(403, "forbidden", PROTECTED_STAFF_ERROR);
-  }
-  if (roleChanged) {
-    const previousRole = staff.departmentRoleId ? (roles.find((role) => role.id === staff.departmentRoleId) ?? null) : null;
-    if (previousRole) assertCanManageRoleGrants(actor, previousRole);
-    const nextRole = next.departmentRoleId ? (roles.find((role) => role.id === next.departmentRoleId) ?? null) : null;
-    if (nextRole) {
-      const department = await loadDepartment(nextRole.departmentId);
-      if (!department || department.status !== "active") throw invalid("Assigned department role belongs to a deactivated department.");
-      assertCanManageRoleGrants(actor, nextRole);
-    }
   }
   if (accountChanged && next.accountId) {
     const target = await loadAccount(next.accountId);
@@ -710,7 +669,6 @@ export async function updateStaff(
   if (next.displayName !== staff.displayName) changes.push(["displayName", staff.displayName, next.displayName]);
   if (next.email.toLowerCase() !== staff.email.toLowerCase()) changes.push(["email", staff.email, next.email]);
   if (next.departmentId !== staff.departmentId) changes.push(["department", staff.departmentId, next.departmentId]);
-  if (next.departmentRoleId !== staff.departmentRoleId) changes.push(["role", staff.departmentRoleId, next.departmentRoleId]);
   if (next.accountId !== staff.accountId) changes.push(["account", staff.accountId, next.accountId]);
   const describe = (value: string | null) => value ?? "none";
   // Read the profile again just before the write: an avatar upload may have committed while the checks ran.
@@ -731,7 +689,7 @@ export async function updateStaff(
     fields: ["staff: staffMember_update(id: $id, data: $staff)", ...(syncAccount ? ["account: userAccount_update(id: $syncId, data: $sync)"] : [])].join("\n"),
     variables: {
       id,
-      staff: { displayName: next.displayName, position: next.position, email: next.email, departmentId: next.departmentId, departmentRoleId: next.departmentRoleId, profile: nextProfile },
+      staff: { displayName: next.displayName, position: next.position, email: next.email, departmentId: next.departmentId, profile: nextProfile },
       ...(syncAccount ? { syncId: linked!.id, sync: { displayName: next.displayName, email: next.email } } : {}),
     },
     audit:
@@ -753,19 +711,22 @@ export async function updateLinkedAccountStatus(actor: Actor, staffId: string, s
   if (!account) throw notFound("Account");
   if (!STAFF_ACCOUNT_STATUSES.includes(status)) throw invalid("This account status cannot be set from Staff & Access.");
   if (account.roleIds.includes("super_admin")) throw new ApiError(403, "forbidden", PROTECTED_ACCOUNT_ERROR);
-  if (status === "active" && !canActivateTarget(actor, account)) throw new ApiError(403, "forbidden", ADMIN_ACTIVATION_ERROR);
-  if (actor.identity.staffId === staff.id && !isSuperAdmin(actor)) throw new ApiError(403, "forbidden", SELF_MODIFICATION_ERROR);
+  if ((actor.identity.staffId === staff.id || actor.userId === account.id) && !isSuperAdmin(actor)) throw new ApiError(403, "forbidden", SELF_MODIFICATION_ERROR);
   if (!ACCOUNT_STATUS_TRANSITIONS[account.status].includes(status)) throw conflict("invalid_transition", `Invalid status transition from ${account.status} to ${status}.`);
+  const targets = status === "active" ? await activationTargets(actor, account) : new Map<string, ActivationTarget>();
+  const block = status === "active" ? activationBlock(actor, account, targets) : null;
+  if (block) throw block;
   const accounts = await loadAccounts();
   assertKeepsActiveSuperAdmin(accounts, account.id, { roleIds: account.roleIds, status });
   const selfNote = account.status === "pending" && status === "active" ? selfApprovalNote(account.createdBy, actor.userId, "requested this account") : undefined;
   await transact(actor, {
-    variableDefinitions: "$id: UUID!, $status: String!, $event: AccountStatusEvent_Data!",
-    fields: ["account: userAccount_update(id: $id, data: { status: $status })", "event: accountStatusEvent_insert(data: $event)"].join("\n"),
-    variables: { id: account.id, status, event: { accountId: account.id, actorId: actor.userId, previousStatus: account.status, newStatus: status, reason: selfNote } },
+    variableDefinitions: "$id: UUID!, $status: String!, $previous: String!, $event: AccountStatusEvent_Data!, $staffId: UUID!",
+    fields: [superAdminLock, accountStatusWrite(actor, account, status, staffId), "event: accountStatusEvent_insert(data: $event)", ...(status !== "active" ? [`query @redact { ${remainingSuperAdmin} }`] : [])].join("\n"),
+    markers: SUPER_ADMIN_MARKERS,
+    variables: { id: account.id, staffId, status, previous: account.status, event: { accountId: account.id, actorId: actor.userId, previousStatus: account.status, newStatus: status, reason: selfNote } },
     audit: [{ action: AUDIT_ACTIONS.ACCOUNT_STATUS_CHANGED, entityType: "account", entityId: account.id, details: { module: "organization", previousValue: account.status, newValue: status, ...(selfNote ? { reason: selfNote } : {}) } }],
   });
-  return linkedSummary(actor, staff, { ...account, status });
+  return linkedSummary(actor, staff, { ...account, status }, targets);
 }
 
 /** Why this employee record cannot be removed, or null when it can. A linked account goes with it and follows the account guards. */
@@ -794,6 +755,7 @@ export async function deleteStaff(actor: Actor, id: string): Promise<void> {
       ...(removal?.fields ?? []),
     ].join("\n"),
     variables: { id, email: deletedEmail(id), ...(removal?.variables(actor.userId) ?? {}) },
+    markers: SUPER_ADMIN_MARKERS,
     audit: [{ action: AUDIT_ACTIONS.STAFF_DELETED, entityType: "staff", entityId: id, details: { module: "organization", previousValue: staff.email, newValue: DELETED_STATUS, ...(account ? { accountId: account.id } : {}) } }],
   });
   if (account) await endFirebaseLogin(account.id);
@@ -834,6 +796,7 @@ export async function deleteAccount(actor: Actor, id: string): Promise<void> {
     variableDefinitions: removal.variableDefinitions.join(", "),
     fields: removal.fields.join("\n"),
     variables: removal.variables(actor.userId),
+    markers: SUPER_ADMIN_MARKERS,
     audit: [{ action: AUDIT_ACTIONS.ACCOUNT_DELETED, entityType: "account", entityId: id, details: { module: "organization", previousValue: account.email, newValue: DELETED_STATUS } }],
   });
   await endFirebaseLogin(id);
@@ -848,29 +811,31 @@ export async function createAccount(actor: Actor, input: { displayName: string; 
   const email = text(input.email);
   if (!displayName) throw invalid("Display name is required.", { displayName: "Display name is required." });
   if (!email) throw invalid("Email is required.", { email: "Email is required." });
-  const roleIds = [...new Set(input.roleIds)] as DevRole[];
-  const unknown = roleIds.find((role) => !(SYSTEM_ROLES as readonly string[]).includes(role));
-  if (unknown) throw invalid("Unknown system role.");
-  if (roleIds.includes("super_admin") && !isSuperAdmin(actor)) throw new ApiError(403, "forbidden", "Cannot create a protected Super Administrator account.");
-  for (const role of roleIds) assertCanAssignSystemRole(actor, role);
+  if (input.roleIds.includes("super_admin") && !isSuperAdmin(actor)) throw new ApiError(403, "forbidden", "Cannot create a protected Super Administrator account.");
+  const initialRoles = await validateInitialRoles(actor, input.roleIds);
+  const roleIds = initialRoles.map(({ role }) => role);
   await uniqueEmail(email, null, null);
   const accountId = newId();
   const firebaseUid = await createFirebaseUser(email, displayName, input.initialPassword);
+  const roleFields = initialRoleTransactionFields(actor, accountId, initialRoles);
   try {
+    const initialDefinitions = ["$account: UserAccount_Data!", ...roleFields.definitions];
+    const initialFields = ["account: userAccount_insert(data: $account)", ...roleFields.fields];
+    const initialVariables: Record<string, unknown> = {
+      account: { id: accountId, email, displayName, status: "pending", portal: portalForRoles(roleIds), firebaseUid, createdById: actor.userId },
+      ...roleFields.variables,
+    };
     await transact(actor, {
-      variableDefinitions: ["$account: UserAccount_Data!", ...(roleIds.length > 0 ? ["$roles: [RoleAssignment_Data!]!"] : [])].join(", "),
-      fields: ["account: userAccount_insert(data: $account)", ...(roleIds.length > 0 ? ["roles: roleAssignment_insertMany(data: $roles)"] : [])].join("\n"),
-      variables: {
-        account: { id: accountId, email, displayName, status: "pending", portal: portalForRoles(roleIds), firebaseUid, createdById: actor.userId },
-        ...(roleIds.length > 0 ? { roles: roleIds.map((role) => ({ userId: accountId, role, status: "active" })) } : {}),
-      },
-      audit: [{ action: AUDIT_ACTIONS.ACCOUNT_CREATED, entityType: "account", entityId: accountId, details: { module: "organization", newValue: roleIds.length > 0 ? `pending [${[...roleIds].sort().join(",")}]` : "pending" } }],
+      variableDefinitions: initialDefinitions.join(", "),
+      fields: initialFields.join("\n"),
+      variables: initialVariables,
+      audit: [{ action: AUDIT_ACTIONS.ACCOUNT_CREATED, entityType: "account", entityId: accountId, details: { module: "organization", newValue: roleIds.length > 0 ? `${roleFields.direct ? "roles" : "pending role approvals"} [${[...roleIds].sort().join(",")}]` : "pending" } }],
     });
   } catch (error) {
     if (firebaseUid) await getAuth(getAdminApp()).deleteUser(firebaseUid).catch(() => undefined);
     throw error;
   }
-  return { id: accountId, displayName, email, roleIds, status: "pending", departmentId: null, createdAt: manilaToday(), createdBy: actor.userId };
+  return { id: accountId, displayName, email, roleIds: roleFields.direct ? roleIds : [], status: "pending", departmentId: null, createdAt: manilaToday(), createdBy: actor.userId };
 }
 
 export async function updateAccount(actor: Actor, id: string, input: { displayName?: string; email?: string; departmentId?: string | null }): Promise<Account> {
@@ -907,8 +872,6 @@ export async function updateAccount(actor: Actor, id: string, input: { displayNa
   return { ...account, ...next };
 }
 
-type AssignmentRow = { role: string; status: string };
-
 /**
  * A member link grants a sales role on the account, which is an Accounts access change. It therefore needs
  * the same authority as a role change from the Accounts screen, not the Sales Network record permission.
@@ -925,51 +888,14 @@ export async function assertCanChangeSalesAccountRole(actor: Actor, accountId: s
   return account;
 }
 
-async function loadAssignments(accountId: string): Promise<AssignmentRow[]> {
-  const result = await dbRead<{ roleAssignments: AssignmentRow[] }>(`query($id: UUID!) { roleAssignments(where: { userId: { eq: $id } }) { role status } }`, { id: accountId });
-  return result.roleAssignments;
+/** Manual assignment through the account screen. Super Admin applies; other holders store a pending approval request. */
+export async function assignAccountRole(actor: Actor, id: string, role: string): Promise<AccountRoleChangeResult> {
+  return changeAccountRole(actor, id, role, "assign");
 }
 
-export async function assignAccountRole(actor: Actor, id: string, role: DevRole): Promise<Account> {
-  requireModule(actor, "accounts");
-  requireModuleAction(actor, "accounts", "edit");
-  const account = await loadAccount(id);
-  if (!account) throw notFound("Account");
-  assertAccountEditable(actor, account);
-  if (actor.userId === account.id && !isSuperAdmin(actor)) throw new ApiError(403, "forbidden", OWN_ACCOUNT_ERROR);
-  assertCanAssignSystemRole(actor, role);
-  if (account.roleIds.includes(role)) throw conflict("role_assigned", "This role is already assigned.");
-  const assignments = await loadAssignments(id);
-  const existing = assignments.some((assignment) => assignment.role === role);
-  await transact(actor, {
-    variableDefinitions: "$id: UUID!, $role: String!",
-    fields: existing
-      ? "assignment: roleAssignment_update(key: { userId: $id, role: $role }, data: { status: \"active\" })"
-      : "assignment: roleAssignment_insert(data: { userId: $id, role: $role, status: \"active\" })",
-    variables: { id, role },
-    audit: [{ action: AUDIT_ACTIONS.ACCOUNT_ROLE_ASSIGNED, entityType: "account", entityId: id, details: { module: "organization", newValue: role } }],
-  });
-  return { ...account, roleIds: [...account.roleIds, role] };
-}
-
-export async function revokeAccountRole(actor: Actor, id: string, role: DevRole): Promise<Account> {
-  requireModule(actor, "accounts");
-  requireModuleAction(actor, "accounts", "edit");
-  const account = await loadAccount(id);
-  if (!account) throw notFound("Account");
-  assertAccountEditable(actor, account);
-  if (actor.userId === account.id && !isSuperAdmin(actor)) throw new ApiError(403, "forbidden", OWN_ACCOUNT_ERROR);
-  assertCanAssignSystemRole(actor, role);
-  if (!account.roleIds.includes(role)) throw conflict("role_not_assigned", "This role is not assigned.");
-  const accounts = await loadAccounts();
-  assertKeepsActiveSuperAdmin(accounts, id, { roleIds: account.roleIds.filter((item) => item !== role), status: account.status });
-  await transact(actor, {
-    variableDefinitions: "$id: UUID!, $role: String!",
-    fields: "assignment: roleAssignment_update(key: { userId: $id, role: $role }, data: { status: \"inactive\" })",
-    variables: { id, role },
-    audit: [{ action: AUDIT_ACTIONS.ACCOUNT_ROLE_REVOKED, entityType: "account", entityId: id, details: { module: "organization", previousValue: role } }],
-  });
-  return { ...account, roleIds: account.roleIds.filter((item) => item !== role) };
+/** Manual removal through the account screen. Super Admin applies; other holders store a pending approval request. */
+export async function revokeAccountRole(actor: Actor, id: string, role: string): Promise<AccountRoleChangeResult> {
+  return changeAccountRole(actor, id, role, "remove");
 }
 
 export async function updateAccountStatus(actor: Actor, id: string, status: AccountStatus): Promise<Account> {
@@ -980,14 +906,18 @@ export async function updateAccountStatus(actor: Actor, id: string, status: Acco
   assertAccountEditable(actor, account);
   if (actor.userId === account.id && !isSuperAdmin(actor)) throw new ApiError(403, "forbidden", OWN_ACCOUNT_ERROR);
   if (!ACCOUNT_STATUS_TRANSITIONS[account.status].includes(status)) throw conflict("invalid_transition", `Invalid status transition from ${account.status} to ${status}.`);
-  if (status === "active" && !canActivateAccounts(actor)) throw new ApiError(403, "forbidden", "Only an Administrator or Super Administrator can activate or reactivate accounts.");
+  if (status === "active") {
+    const block = activationBlock(actor, account, await activationTargets(actor, account));
+    if (block) throw block;
+  }
   const accounts = await loadAccounts();
   assertKeepsActiveSuperAdmin(accounts, id, { roleIds: account.roleIds, status });
   const selfNote = account.status === "pending" && status === "active" ? selfApprovalNote(account.createdBy, actor.userId, "requested this account") : undefined;
   await transact(actor, {
-    variableDefinitions: "$id: UUID!, $status: String!, $event: AccountStatusEvent_Data!",
-    fields: ["account: userAccount_update(id: $id, data: { status: $status })", "event: accountStatusEvent_insert(data: $event)"].join("\n"),
-    variables: { id, status, event: { accountId: id, actorId: actor.userId, previousStatus: account.status, newStatus: status, reason: selfNote } },
+    variableDefinitions: "$id: UUID!, $status: String!, $previous: String!, $event: AccountStatusEvent_Data!",
+    fields: [superAdminLock, accountStatusWrite(actor, account, status), "event: accountStatusEvent_insert(data: $event)", ...(status !== "active" ? [`query @redact { ${remainingSuperAdmin} }`] : [])].join("\n"),
+    markers: SUPER_ADMIN_MARKERS,
+    variables: { id, status, previous: account.status, event: { accountId: id, actorId: actor.userId, previousStatus: account.status, newStatus: status, reason: selfNote } },
     audit: [{ action: AUDIT_ACTIONS.ACCOUNT_STATUS_CHANGED, entityType: "account", entityId: id, details: { module: "organization", previousValue: account.status, newValue: status, ...(selfNote ? { reason: selfNote } : {}) } }],
   });
   return { ...account, status };
@@ -999,7 +929,7 @@ export async function requestPasswordReset(actor: Actor, id: string): Promise<{ 
   if (!self) {
     // Check authority before loading another account, so the response cannot reveal whether an ID exists.
     requireModule(actor, "accounts");
-    if (!canActivateAccounts(actor)) throw new ApiError(403, "forbidden", "Only an Administrator or Super Administrator can reset a password.");
+    if (!canEditAccounts(actor)) throw new ApiError(403, "forbidden", "Only an Administrator or Super Administrator can reset a password.");
   }
   const account = await loadAccount(id);
   if (!account) throw notFound("Account");

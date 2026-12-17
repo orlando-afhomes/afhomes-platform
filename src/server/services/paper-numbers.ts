@@ -28,7 +28,7 @@ function surrogateSequence(number: string): number {
  */
 export function paperNumberClaim(number: string, paidDate: string, attempt = 0): PaperNumberClaim {
   const value = number.trim().toUpperCase();
-  const generated = /^(PAY|OR)-(\d{8})-(\d{4})$/.exec(value);
+  const generated = /^(PAY|OR|RES|DWN|INS|FUL|SPB)-(\d{8})-(\d{4})$/.exec(value);
   if (generated && generated[2] === paidDate.replaceAll("-", "")) {
     return { data: { numberType: generated[1], number: value, month: paidDate, sequence: Number(generated[3]) } };
   }

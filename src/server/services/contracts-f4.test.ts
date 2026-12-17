@@ -131,7 +131,7 @@ describe.skipIf(!up)("catalog and contract completion (emulators)", () => {
     const sale = (await db.dbRead<{ sales: Array<{ id: string }> }>(`query($c: UUID!) { sales(where: { contract: { id: { eq: $c } } }) { id } }`, { c: contract.id })).sales[0];
     expect(sale?.id).toBeTruthy();
     await sales.approveSale(admin, sale.id);
-    await expect(contracts.recordSignedAgreement(admin, contract.id)).rejects.toMatchObject({ code: "vip_number_required" });
+    await expect(contracts.recordSignedAgreement(admin, contract.id, { bytes: Buffer.from("%PDF-1.4\nsigned"), fileName: "signed.pdf" })).rejects.toMatchObject({ code: "vip_number_required" });
     expect((await records.loadContract(contract.id))!.contract.signedAgreementRecordedDate).toBeUndefined();
 
     const amendment = await contracts.proposeTermsAmendment(clerk, contract.id, {

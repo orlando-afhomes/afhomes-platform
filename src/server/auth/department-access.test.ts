@@ -1,5 +1,5 @@
 // @vitest-environment node
-// Department-role module grants reach the session only while staff, role and department are active.
+// Department records organize staff only; legacy department-role links never grant access.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { call, configureEmulatorEnv, emulatorsUp, sessionCookieFor } from "@/server/testing/emulator";
 
@@ -10,7 +10,7 @@ const { account } = await import("@/server/testing/sample-accounts");
 type SessionBody = { modules: string[]; operations: string[] };
 type Key = { id: string };
 
-describe.skipIf(!up)("department-role access (emulators)", () => {
+describe.skipIf(!up)("department records do not grant access (emulators)", () => {
   let session: typeof import("@/app/api/v1/session/route");
   let db: typeof import("@/server/db");
   let cookie: string;
@@ -39,7 +39,7 @@ describe.skipIf(!up)("department-role access (emulators)", () => {
     if (departmentId) await db.dbWrite(`mutation($id: UUID!) { department_delete(id: $id) }`, { id: departmentId }).catch(() => undefined);
   });
 
-  it("adds a delegable module from an active department role, never operations or parent scopes", async () => {
+  it("never adds modules or operations from a legacy department role, regardless of department or role status", async () => {
     const department = await db.dbWrite<{ department_insert: Key }>(
       `mutation($code: String!) { department_insert(data: { name: "Test Department", code: $code, description: "Access test", status: "active" }) }`,
       { code: `test-dept-${suffix}` },
@@ -47,7 +47,7 @@ describe.skipIf(!up)("department-role access (emulators)", () => {
     departmentId = department.department_insert.id;
     const role = await db.dbWrite<{ departmentRole_insert: Key }>(
       `mutation($department: UUID!, $mods: Any!) { departmentRole_insert(data: { name: "Customers Role", departmentId: $department, moduleIds: $mods, status: "active", isProtected: false }) }`,
-      { department: departmentId, mods: ["customers", "sales-group"] },
+      { department: departmentId, mods: ["customers", "sales-group", "op:vip-documents.print"] },
     );
     roleId = role.departmentRole_insert.id;
     const staff = await db.dbWrite<{ staffMember_insert: Key }>(
@@ -58,9 +58,8 @@ describe.skipIf(!up)("department-role access (emulators)", () => {
     await db.dbWrite(`mutation($id: UUID!, $staff: UUID!) { userAccount_update(id: $id, data: { staffId: $staff }) }`, { id: userId, staff: staffId });
 
     const body = await modules();
-    expect(body.modules).toContain("customers");
-    expect(body.modules).not.toContain("sales-group"); // parent navigation scopes are never granted
-    expect(body.operations).not.toContain("customers.export"); // modules do not grant operations
+    expect(body.modules).not.toContain("customers");
+    expect(body.operations).not.toContain("vip-documents.print");
 
     await db.dbWrite(`mutation($id: UUID!) { departmentRole_update(id: $id, data: { status: "deactivated" }) }`, { id: roleId });
     expect((await modules()).modules).not.toContain("customers");
@@ -74,6 +73,6 @@ describe.skipIf(!up)("department-role access (emulators)", () => {
     expect((await modules()).modules).not.toContain("customers");
 
     await db.dbWrite(`mutation($id: UUID!) { staffMember_update(id: $id, data: { status: "active" }) }`, { id: staffId });
-    expect((await modules()).modules).toContain("customers");
+    expect((await modules()).modules).not.toContain("customers");
   }, 60_000);
 });

@@ -1,5 +1,5 @@
 import type { Customer } from "@/modules/customers/types";
-import type { OrgMember, Department, DepartmentRole, StaffMember } from "@/modules/organization/types";
+import type { OrgMember, Department, StaffMember } from "@/modules/organization/types";
 import type { AccreditationRecord, RegistrationApplication } from "@/modules/accreditation/types";
 import type { SeatVacancy } from "@/modules/sales-network/vacancy";
 import type { VipProduct, PaymentScheme, TierLevel } from "@/modules/vip/types";
@@ -63,7 +63,6 @@ export type SeedStore = {
   experiences: Experience[];
   accounts: Account[];
   departments: Department[];
-  roles: DepartmentRole[];
   staff: StaffMember[];
   auditEvents: AuditEvent[];
   reconciliationEntries: ReconciliationEntry[];
@@ -71,7 +70,6 @@ export type SeedStore = {
   customerSequence: number;
   accountSequence: number;
   departmentSequence: number;
-  roleSequence: number;
   staffSequence: number;
   memberSequence: number;
   accreditationSequence: number;
@@ -128,7 +126,6 @@ export function createSeedStore(seed: SeedStore = buildStore()): SeedStore {
     experiences: clone(seed.experiences),
     accounts: seed.accounts.map((item) => ({ ...item, roleIds: [...item.roleIds] })),
     departments: seed.departments.map((item) => ({ ...item })),
-    roles: seed.roles.map((item) => ({ ...item, moduleIds: [...item.moduleIds] })),
     staff: seed.staff.map((item) => ({ ...item })),
     auditEvents: seed.auditEvents.map((item) => ({ ...item, relatedRecordIds: item.relatedRecordIds ? [...item.relatedRecordIds] : undefined })),
     reconciliationEntries: clone(seed.reconciliationEntries),
@@ -136,7 +133,6 @@ export function createSeedStore(seed: SeedStore = buildStore()): SeedStore {
     customerSequence: seed.customerSequence,
     accountSequence: seed.accountSequence,
     departmentSequence: seed.departmentSequence,
-    roleSequence: seed.roleSequence,
     staffSequence: seed.staffSequence,
     memberSequence: seed.memberSequence,
     accreditationSequence: seed.accreditationSequence,
@@ -182,7 +178,6 @@ function buildStore(today?: string): SeedStore {
     experiences: seedExperiences(),
     accounts: seed.accounts,
     departments: seed.departments,
-    roles: seed.roles,
     staff: seed.staff,
     auditEvents: seed.auditEvents,
     reconciliationEntries: seed.reconciliationEntries,
@@ -190,7 +185,6 @@ function buildStore(today?: string): SeedStore {
     customerSequence: seed.customers.length + 1,
     accountSequence: seed.accounts.length + 1,
     departmentSequence: seed.departments.length + 1,
-    roleSequence: seed.roles.length + 1,
     staffSequence: seed.staff.length + 1,
     memberSequence: seed.members.length + 1,
     accreditationSequence: seed.accreditationSequence,

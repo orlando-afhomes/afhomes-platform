@@ -62,7 +62,13 @@ When the seed finishes, go on to step 5. Leave the emulators running.
 npm run dev
 ```
 
-Open **http://localhost:3000** in your browser.
+Open **http://localhost:3000** in your browser. On Windows, `npm run dev` disables Node's source-map flag for Turbopack to avoid a CSS worker crash. Automatic reload still works, but server stack traces may point to compiled code. If Turbopack still fails, use `npm run dev -- --webpack` instead.
+
+### Fast preview for demos and performance checks
+
+With the local emulators still running, use `npm run preview:local` and open **http://localhost:3100** after the build finishes. This builds the app before you open it, so the first visit doesn't wait for development compilation. It uses the same local emulator data, including any edits you make in the preview.
+
+The preview only listens on this computer. It does not reload code changes: stop it with `Ctrl+C` and rerun the command to pick up edits. Use `npm run dev` when you want changes to reload as you work.
 
 ## 6. Sample accounts
 

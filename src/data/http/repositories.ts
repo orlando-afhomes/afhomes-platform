@@ -25,14 +25,15 @@ import type { AuditActorOption, AuditPage } from "@/modules/audit/types";
 import type { ReconciliationEntry, SourceTotal } from "@/modules/reconciliation/rules";
 import type { MonthSwitchSignOff, MonthSwitchStatus } from "@/modules/reconciliation/switch-signoff";
 import type { Repositories } from "@/data/contracts/repositories";
-import type { DepartmentRoleRepository } from "@/data/contracts/role-repository";
-import type { BuiltInRoleAccess, BuiltInRoleAccessList, RoleAccessRepository } from "@/data/contracts/role-access";
+import type { CustomRole, CustomRoleCatalog, CustomRoleRepository, CustomRoleRequestView } from "@/data/contracts/custom-role";
+import type { BuiltInRoleAccess, BuiltInRoleAccessList, RoleAccessRepository, RoleAccessRequestView } from "@/data/contracts/role-access";
 import type { SaleRepository, SaleView } from "@/data/contracts/sale-repository";
 import type { ClosedMonth } from "@/modules/finance/month-close";
 import type { StaffRepository } from "@/data/contracts/staff-repository";
 import { getCurrentAccreditationRecord } from "@/modules/accreditation/eligibility";
 import type { AccreditationRecord, RegistrationApplication } from "@/modules/accreditation/types";
 import type { Account, AccountPolicies, AccountStatus } from "@/modules/accounts/types";
+import type { AccountRoleChangeResult, RoleApprovalBoard, RoleApprovalView } from "@/modules/accounts/role-approval";
 import type { Customer, CustomerDraftInput } from "@/modules/customers/types";
 import type { Experience } from "@/modules/experiences/types";
 import type { IgpCatalogRepository, IgpCatalog, IgpProjectView, IgpUnitView } from "@/data/contracts/igp-catalog";
@@ -40,7 +41,7 @@ import type { IgpRegister, IgpRepository } from "@/data/contracts/igp-repository
 import type { CommissionRateDirectory, CommissionRepository, CommissionView } from "@/data/contracts/commission-repository";
 import type { CommissionClawback, CommissionPayoutList } from "@/modules/commissions/types";
 import type { IgpSale } from "@/modules/igp/types";
-import type { Department, DepartmentRole, DepartmentRoleOption, OrgMember, StaffMember } from "@/modules/organization/types";
+import type { Department, OrgMember, StaffMember } from "@/modules/organization/types";
 import type { AccreditedSellerResult, ReferralSponsorVerificationResult } from "@/modules/sales-network/types";
 import type { SeatVacancy } from "@/modules/sales-network/vacancy";
 import type { PaymentScheme, VipProduct } from "@/modules/vip/types";
@@ -269,8 +270,23 @@ const contracts = (): Partial<ContractRepository> => ({
     await apiFetch(`/contracts/${id}/payment-code`, { method: "POST", body: { reference } });
     return contractView(id);
   },
-  recordSignedAgreement: async (id) => {
-    await apiFetch(`/contracts/${id}/signed-agreement`, { method: "POST" });
+  recordSignedAgreement: async (id, input) => {
+    const form = new FormData();
+    form.append("file", input.file, input.file.name);
+    await apiFetch(`/contracts/${id}/signed-agreement`, { method: "POST", form });
+    return contractView(id);
+  },
+  attachSignedAgreement: async (id, input) => {
+    const form = new FormData();
+    form.append("file", input.file, input.file.name);
+    await apiFetch(`/contracts/${id}/signed-agreement/attach`, { method: "POST", form });
+    return contractView(id);
+  },
+  replaceSignedAgreement: async (id, input) => {
+    const form = new FormData();
+    form.append("file", input.file, input.file.name);
+    form.append("reason", input.reason);
+    await apiFetch(`/contracts/${id}/signed-agreement/replace`, { method: "POST", form });
     return contractView(id);
   },
   approveDeal: async (id, approvalReference, options) =>
@@ -526,20 +542,20 @@ const departments = (): Partial<DepartmentRepository> => ({
   },
 });
 
-const roles = (): Partial<DepartmentRoleRepository> => ({
-  list: async (options) => (await apiFetch<{ items: DepartmentRole[] }>("/roles", { signal: signalOf(options) })).items,
-  listForAssignment: async (options) => (await apiFetch<{ items: DepartmentRoleOption[] }>("/roles/options", { signal: signalOf(options) })).items,
-  getById: async (id, options) => (await fetchOrNull<{ role: DepartmentRole }>(`/roles/${id}`, signalOf(options)))?.role ?? null,
-  create: async (input) => (await apiFetch<{ role: DepartmentRole }>("/roles", { method: "POST", body: input })).role,
-  update: async (id, input) => (await apiFetch<{ role: DepartmentRole }>(`/roles/${id}`, { method: "POST", body: input })).role,
+const customRoles = (): Partial<CustomRoleRepository> => ({
+  list: async (options) => apiFetch<CustomRoleCatalog>("/custom-roles", { signal: signalOf(options) }),
+  create: async (input) => (await apiFetch<{ role: CustomRole }>("/custom-roles", { method: "POST", body: input })).role,
+  update: async (id, input) => (await apiFetch<{ role: CustomRole }>(`/custom-roles/${encodeURIComponent(id)}`, { method: "POST", body: input })).role,
   delete: async (id) => {
-    await apiFetch(`/roles/${id}/delete`, { method: "POST" });
+    await apiFetch(`/custom-roles/${encodeURIComponent(id)}/delete`, { method: "POST" });
   },
+  decideRequest: async (id, decision) => (await apiFetch<{ request: CustomRoleRequestView }>(`/custom-roles/requests/${encodeURIComponent(id)}`, { method: "POST", body: { decision } })).request,
 });
 
 const roleAccess = (): Partial<RoleAccessRepository> => ({
   list: async (options) => apiFetch<BuiltInRoleAccessList>("/role-access", { signal: signalOf(options) }),
   save: async (role, input) => (await apiFetch<{ role: BuiltInRoleAccess }>(`/role-access/${role}`, { method: "POST", body: input })).role,
+  decide: async (id, decision) => (await apiFetch<{ request: RoleAccessRequestView }>(`/role-access/requests/${id}`, { method: "POST", body: { decision } })).request,
 });
 
 const staff = (): Partial<StaffRepository> => ({
@@ -570,8 +586,10 @@ const accounts = (): Partial<AccountRepository> => ({
   delete: async (id) => {
     await apiFetch(`/accounts/${id}/delete`, { method: "POST" });
   },
-  assignRole: async (id, role, options) => (await apiFetch<{ account: Account }>(`/accounts/${id}/roles`, { method: "POST", body: { role }, signal: signalOf(options) })).account,
-  revokeRole: async (id, role, options) => (await apiFetch<{ account: Account }>(`/accounts/${id}/roles/revoke`, { method: "POST", body: { role }, signal: signalOf(options) })).account,
+  assignRole: async (id, role, options) => apiFetch<AccountRoleChangeResult>(`/accounts/${id}/roles`, { method: "POST", body: { role }, signal: signalOf(options) }),
+  revokeRole: async (id, role, options) => apiFetch<AccountRoleChangeResult>(`/accounts/${id}/roles/revoke`, { method: "POST", body: { role }, signal: signalOf(options) }),
+  listRoleApprovals: async (options) => apiFetch<RoleApprovalBoard>("/role-approvals", { signal: signalOf(options) }),
+  decideRoleApproval: async (id, decision, options) => (await apiFetch<{ approval: RoleApprovalView }>(`/role-approvals/${id}`, { method: "POST", body: { decision }, signal: signalOf(options) })).approval,
   updateStatus: async (id, status, options) => (await apiFetch<{ account: Account }>(`/accounts/${id}/status`, { method: "POST", body: { status }, signal: signalOf(options) })).account,
   requestPasswordReset: async (id, options) => {
     const result = await apiFetch<{ email: string; resetLink?: string }>(`/accounts/${id}/password-reset`, { method: "POST", signal: signalOf(options) });
@@ -721,7 +739,7 @@ export function createHttpRepositories(): Repositories {
     referenceLists: partial("referenceLists", referenceLists()),
     outlets: partial("outlets", outlets()),
     departments: partial("departments", departments()),
-    roles: partial("roles", roles()),
+    customRoles: partial("customRoles", customRoles()),
     roleAccess: partial("roleAccess", roleAccess()),
     staff: partial("staff", staff()),
     accounts: partial("accounts", accounts()),

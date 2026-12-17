@@ -118,7 +118,7 @@ describe("buildCustomerMenuProps", () => {
     }
   });
 
-  it("offers approve (success), send back (warning) and reject (danger) on submitted with the approve right", () => {
+  it("offers approve (success), send back (warning) and reject (gray) on submitted with the approve right", () => {
     const menu = buildCustomerMenuProps(
       customer("submitted"),
       { canManage: false, canDraft: false, canDelete: false, canApprove: true, canPrepare: false, ownRecord: true },
@@ -126,7 +126,7 @@ describe("buildCustomerMenuProps", () => {
     );
     expect(keysOf(menu)).toEqual(["approve", "send-back", "reject"]);
     expect(menu.extraItems.map((item) => item.label)).toEqual(["Approve", "Send Back", "Reject"]);
-    expect(menu.extraItems.map((item) => item.tone)).toEqual(["success", "warning", "danger"]);
+    expect(menu.extraItems.map((item) => item.variant ?? item.tone)).toEqual(["success", "warning", "gray"]);
     expect(menu.onEdit).toBeUndefined();
     expect(menu.onDelete).toBeUndefined();
   });
@@ -155,7 +155,8 @@ describe("buildCustomerMenuProps", () => {
     const onNewPurchase = vi.fn();
     const menu = buildCustomerMenuProps(customer("approved"), { ...FULL_PERMS, hasContract: true }, { ...rowCb(), onOpenContract, onNewPurchase });
     expect(keysOf(menu)).toEqual(["open-contract", "new-purchase", "edit"]);
-    expect(menu.extraItems[0]).toMatchObject({ label: "Open Contract", onClick: onOpenContract });
+    expect(menu.extraItems[0]).toMatchObject({ label: "Open Contract", tone: "info", onClick: onOpenContract });
+    expect(menu.extraItems[1]).toMatchObject({ label: "New Purchase", variant: "violet", onClick: onNewPurchase });
   });
 
   it("omits slots whose callbacks are not wired", () => {
@@ -167,6 +168,16 @@ describe("buildCustomerMenuProps", () => {
 
   it("never offers a View full details slot", () => {
     expect("onView" in buildCustomerMenuProps(customer("draft"), FULL_PERMS, rowCb())).toBe(false);
+  });
+
+  it("gives the submitted customer actions distinct colors", () => {
+    const menu = buildCustomerMenuProps(customer("submitted"), { ...FULL_PERMS, hasContract: true, canPurge: true }, {
+      ...rowCb(), onOpenContract: vi.fn(), onNewPurchase: vi.fn(), onPurge: vi.fn(),
+    });
+    expect(menu.extraItems.map(({ key, variant, tone }) => [key, variant ?? tone])).toEqual([
+      ["open-contract", "info"], ["approve", "success"], ["send-back", "warning"],
+      ["new-purchase", "violet"], ["edit", "orange"], ["reject", "gray"], ["purge", "burgundy"],
+    ]);
   });
 
   it("uses the detail page labels in the shared list", () => {

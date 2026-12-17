@@ -80,6 +80,51 @@ type RoleAccessVersion @table {
   updatedAt: Timestamp
 }
 
+# Delegated role grant changes await a Super Administrator decision.
+type RoleAccessRequest @table @index(fields: ["targetType", "targetId", "status"]) {
+  targetType: String!
+  targetId: String!
+  proposedGrants: Any
+  currentGrants: Any
+  baseVersion: Int! @default(value: 0)
+  status: String! @default(value: "pending")
+  requestedById: String!
+  requestedAt: Timestamp! @default(expr: "request.time")
+  decidedById: String
+  decidedAt: Timestamp
+}
+
+# Direct-access role, assigned as custom:<id> on RoleAssignment.
+type CustomRole @table {
+  name: String! @unique
+  grants: Any
+  status: String! @default(value: "active")
+  version: Int! @default(value: 1)
+  createdById: String
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedById: String
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+# Pending account role assignment or removal awaiting a Super Administrator decision.
+type UserRoleApproval @table @index(fields: ["userId", "status"]) {
+  userId: String!
+  role: String!
+  action: String!
+  status: String! @default(value: "pending")
+  source: String! @default(value: "manual")
+  baseStatus: String
+  # 0 means no assignment existed; null means a legacy unsnapshotted request.
+  baseAssignmentVersion: Int
+  baseRoleVersion: Int
+  baseRoleGrants: Any
+  workflow: Any
+  requestedById: String!
+  requestedAt: Timestamp! @default(expr: "request.time")
+  decidedById: String
+  decidedAt: Timestamp
+}
+
 type StaffMember @table {
   displayName: String!
   position: String!
@@ -91,6 +136,12 @@ type StaffMember @table {
   createdAt: Timestamp! @default(expr: "request.time")
   # Person-profile fields (prefix, names, contact, address, government ID).
   profile: Any
+}
+
+# Shared write lock for transactions that can reduce the active Super Administrator pool.
+type SuperAdminGuard @table(key: ["key"]) {
+  key: String!
+  touchedAt: Timestamp!
 }
 
 type AccountStatusEvent @table {
@@ -108,6 +159,7 @@ type RoleAssignment @table(key: ["user", "role"]) {
   role: String!
   # active | inactive
   status: String!
+  version: Int! @default(value: 1)
 }
 
 type Member @table @index(fields: ["normalizedEmail"]) {

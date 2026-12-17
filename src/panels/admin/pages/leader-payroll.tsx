@@ -25,6 +25,7 @@ import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
+import { FilePicker } from "@/shared/forms/modern/file-picker";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
 import { AdminStatCard, AdminStatGrid } from "@/shared/components/admin";
 import { initialsOf } from "@/shared/forms/formatting/text";
@@ -136,9 +137,9 @@ function PaymentForm({ form, row, month, close, submit }: {
       <SelectField label="Method" value={method} options={methods} onChange={setMethod} required disabled={pending} />
       <TextField label="Payment reference" value={reference} onChange={setReference} maxLength={120} required disabled={pending} />
       <div className="tw:flex tw:flex-col tw:gap-1.5">
-        <Label htmlFor="payroll-proof">Payment proof</Label>
-        <Input id="payroll-proof" type="file" accept="image/*,application/pdf" disabled={uploading || pending} onChange={(event) => void chooseProof(event.target.files?.[0])} />
-        <p className="tw:text-xs tw:text-muted-foreground">{proofName ? `${proofName} uploaded.` : `Image or PDF up to ${MAX_UPLOAD_LABEL}. It stays private.`}</p>
+        <FilePicker label="Payment proof" fileName={proofName || undefined} accept="image/*,application/pdf" disabled={uploading || pending}
+          onSelect={(file) => void chooseProof(file)} onClear={() => { setProof(""); setProofName(""); setError(undefined); }} />
+        <p className="tw:text-xs tw:text-muted-foreground">Image or PDF up to {MAX_UPLOAD_LABEL}. It stays private.</p>
       </div>
       <TextField label="Payment proof reference" value={proof} onChange={setProof} maxLength={240} required disabled={pending} hint="Filled by the upload. Paste a proof reference only when it was uploaded earlier." />
     </> : null}

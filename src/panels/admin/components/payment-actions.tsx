@@ -8,16 +8,17 @@ import { useContract, useContractPayments, useContractsPage, useOperation, usePa
 import type { PaymentView, UnmatchedReceiptView } from "@/data/contracts/payment-repository";
 import { canCorrectPayment } from "@/modules/identity/record-scope";
 import { useReferenceEntries } from "@/data/settings-queries";
-import { adjustableCentavos, adjustmentTotalCentavos, buildScheduleState } from "@/modules/finance/rules";
+import { adjustableCentavos, adjustmentTotalCentavos, buildScheduleState, unpaidAmountForPurpose } from "@/modules/finance/rules";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { PAYMENT_METHODS, PAYMENT_PURPOSES, type PaymentMethod, type PaymentPurpose } from "@/modules/finance/types";
 import { manilaToday } from "@/shared/lib/dates";
 import { centavosToInputText, formatPeso, parsePesoToCentavos } from "@/shared/lib/money";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, readFileAsDataUrl } from "@/shared/lib/file-data";
-import { receiptNumberExample } from "@/shared/forms/example-text";
-import { MoneyField, SelectField, StandardDateField, TakePictureButton, TextAreaField, TextField } from "@/shared/forms/modern";
+import { CASH_RECEIPT_HINT, receiptNumberExample } from "@/shared/forms/example-text";
+import { MoneyField, SelectField, StandardDateField, TextAreaField, TextField } from "@/shared/forms/modern";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
+import { ReceiptUploader } from "@/shared/forms/modern/receipt-uploader";
 import { ImagePreview } from "@/shared/components/modern/image-preview";
 import { Money } from "@/shared/components/modern/money";
 import { toast } from "sonner";
@@ -33,27 +34,30 @@ import { EMPTY } from "@/shared/lib/empty-value";
 
 const PURPOSE_LABELS: Record<PaymentPurpose, string> = { reservation: "Reservation", down_payment: "Down payment", installment: "Installment", full: "Full payment", credit_transfer: "Credit transfer" };
 
-/** The next unpaid schedule line of a contract (purpose and remaining amount), or null when it cannot be derived. */
-function useNextUnpaidLine(contractId: string): { purpose: PaymentPurpose; amountCentavos: number } | null {
-  const contractQuery = useContract(contractId);
-  const payments = useContractPayments(contractId);
-  const contract = contractQuery.data;
-  if (!contract || !payments.data) return null;
-  const state = buildScheduleState(contract, payments.data.items, manilaToday());
-  const line = state.find((item) => item.status !== "paid");
-  const purpose = line ? contract.schedule.find((item) => item.seq === line.seq)?.purpose : undefined;
-  return line && purpose ? { purpose, amountCentavos: line.amountCentavos - line.allocatedCentavos } : null;
-}
-
 /** Submit a payment for a contract (Staff, IST and OST for their own scope). The receipt is kept for the Finance viewer. */
 export function PaymentSubmitDialog({ contractId, open, onClose }: { contractId: string; open: boolean; onClose: () => void }) {
   const submit = useSubmitPayment();
-  const suggestion = useNextUnpaidLine(contractId);
+  const contractQuery = useContract(contractId);
+  const paymentsQuery = useContractPayments(contractId);
+  const contract = contractQuery.data;
+  const paymentItems = paymentsQuery.data?.items;
   // Purpose and amount follow the next unpaid schedule line until the user edits them.
+  const suggestion = useMemo(() => {
+    if (!contract || !paymentItems) return null;
+    const state = buildScheduleState(contract, paymentItems, manilaToday());
+    const line = state.find((item) => item.status !== "paid");
+    const linePurpose = line ? contract.schedule.find((item) => item.seq === line.seq)?.purpose : undefined;
+    return line && linePurpose ? { purpose: linePurpose, amountCentavos: line.amountCentavos - line.allocatedCentavos } : null;
+  }, [contract, paymentItems]);
   const [purposeEdit, setPurpose] = useState<PaymentPurpose | null>(null);
   const [amountEdit, setAmount] = useState<string | null>(null);
   const purpose = purposeEdit ?? suggestion?.purpose ?? "installment";
   const amount = amountEdit ?? (suggestion ? centavosToInputText(suggestion.amountCentavos) : "");
+  const changePurpose = (next: PaymentPurpose) => {
+    setPurpose(next);
+    const remaining = contract && paymentItems ? unpaidAmountForPurpose(contract, paymentItems, next, manilaToday()) : null;
+    setAmount(remaining === null ? "" : centavosToInputText(remaining));
+  };
   const [method, setMethod] = useState<PaymentMethod>("Cash");
   const [paidDate, setPaidDate] = useState(manilaToday());
   const [documentNo, setDocumentNo] = useState("");
@@ -108,7 +112,7 @@ export function PaymentSubmitDialog({ contractId, open, onClose }: { contractId:
 
   return (
     <FormDialog open={open} title="Submit Payment" description="Finance verifies every payment. A submitted payment is not yet counted as paid." submitText="Submit Payment" pending={submit.isPending} error={error} onClose={onClose} onSubmit={() => void send()}>
-      <SelectField label="Purpose" required value={purpose} options={PAYMENT_PURPOSES.map((value) => ({ value, label: PURPOSE_LABELS[value] }))} onChange={setPurpose} />
+      <SelectField label="Purpose" required value={purpose} options={PAYMENT_PURPOSES.map((value) => ({ value, label: PURPOSE_LABELS[value] }))} onChange={changePurpose} />
       <MoneyField label="Amount" required value={amount} onChange={setAmount} />
       <SelectField label="Method" required value={method} options={PAYMENT_METHODS.map((value) => ({ value, label: value }))} onChange={setMethod} />
       {usesBank && bankOptions.length > 0 ? <SelectField label="Bank" value={bankId} options={bankOptions} onChange={setBankId} allowClear placeholder="Select bank (optional)" /> : null}
@@ -121,16 +125,18 @@ export function PaymentSubmitDialog({ contractId, open, onClose }: { contractId:
         disabled={method === "Cash"}
         maxLength={40}
         hint={method === "Cash"
-          ? "Assigned when you submit a cash payment (OR-YYYYMMDD-NNNN). Finance sees the assigned number during review."
+          ? undefined
           : "Number of the Invoice, Official Receipt, Collection Receipt, or Acknowledgment Receipt issued for this collection."}
       />
-      <p className="tw:text-xs tw:text-muted-foreground">The system generates the payment reference (PAY-YYYYMMDD-NNNN). Finance verifies the payment before it counts.</p>
-      <div className="tw:flex tw:flex-col tw:gap-1.5">
-        <Label htmlFor="payment-evidence">Receipt file</Label>
-        <Input id="payment-evidence" type="file" accept="image/*,application/pdf" onChange={(event) => chooseEvidence(event.target.files?.[0])} />
-        <TakePictureButton onCapture={chooseEvidence} facingMode="environment" className="tw:min-h-11 tw:sm:min-h-8" />
-        <p className="tw:text-xs tw:text-muted-foreground">{evidenceFile ? `${evidenceFile.name}. Finance can view it full size.` : `Image or PDF up to ${MAX_UPLOAD_LABEL}; Finance can view it full size.`}</p>
-      </div>
+      {method === "Cash" ? <p className="tw:m-0 tw:text-xs tw:text-muted-foreground">{CASH_RECEIPT_HINT}</p> : null}
+      <ReceiptUploader
+        label="Receipt file"
+        file={evidenceFile}
+        accept="image/*,application/pdf"
+        disabled={submit.isPending}
+        onSelect={chooseEvidence}
+        onClear={() => { setEvidenceFile(null); setError(undefined); }}
+      />
     </FormDialog>
   );
 }
@@ -208,12 +214,14 @@ export function UnmatchedReceiptDialog({ open, onClose }: { open: boolean; onClo
         hint="The number on the receipt slip. A number already used anywhere in the system is refused."
       />
       <TextAreaField label="Why no match was found" required value={reason} onChange={setReason} />
-      <div className="tw:flex tw:flex-col tw:gap-1.5">
-        <Label htmlFor="unmatched-evidence">Receipt file</Label>
-        <Input id="unmatched-evidence" type="file" accept="image/*,application/pdf" onChange={(event) => chooseEvidence(event.target.files?.[0])} />
-        <TakePictureButton onCapture={chooseEvidence} facingMode="environment" className="tw:min-h-11 tw:sm:min-h-8" />
-        <p className="tw:text-xs tw:text-muted-foreground">{evidenceFile ? `${evidenceFile.name}. Finance can view it full size.` : `Image or PDF up to ${MAX_UPLOAD_LABEL}; Finance can view it full size.`}</p>
-      </div>
+      <ReceiptUploader
+        label="Receipt file"
+        file={evidenceFile}
+        accept="image/*,application/pdf"
+        disabled={submit.isPending}
+        onSelect={chooseEvidence}
+        onClear={() => { setEvidenceFile(null); setError(undefined); }}
+      />
     </FormDialog>
   );
 }
@@ -280,7 +288,8 @@ function MatchUnmatchedDialog({ record, onClose }: { record: UnmatchedReceiptVie
           amountCentavos,
           method,
           paidDate,
-          documentNo: documentNo.trim() || null,
+          // A Cash receipt keeps its recorded system number; a method change to Cash lets the server assign one.
+          documentNo: method === "Cash" ? (payment.method === "Cash" ? documentNo.trim() || null : null) : documentNo.trim() || null,
           ...(evidenceFile ? { evidenceFileName: evidenceFile.name, evidenceDataUrl } : {}),
         },
       });
@@ -307,11 +316,24 @@ function MatchUnmatchedDialog({ record, onClose }: { record: UnmatchedReceiptVie
         <Label htmlFor="payment-resend-reference">Payment reference (system)</Label>
         <Input id="payment-resend-reference" value={payment.referenceNo ?? ""} readOnly />
       </div>
-      <TextField label="Invoice / Receipt number" value={documentNo} onChange={setDocumentNo} maxLength={40} hint="Invoice, Official Receipt, Collection Receipt, or Acknowledgment Receipt number." />
+      <TextField
+        label="Invoice / Receipt number"
+        value={method === "Cash" ? "" : documentNo}
+        onChange={setDocumentNo}
+        placeholder={receiptNumberExample(method)}
+        disabled={method === "Cash"}
+        maxLength={40}
+        hint={method === "Cash" ? CASH_RECEIPT_HINT : "Invoice, Official Receipt, Collection Receipt, or Acknowledgment Receipt number."}
+      />
       <div className="tw:flex tw:flex-col tw:gap-1.5">
-        <Label htmlFor="payment-resend-evidence">New receipt file</Label>
-        <Input id="payment-resend-evidence" type="file" accept="image/*,application/pdf" onChange={(event) => chooseEvidence(event.target.files?.[0])} />
-        <TakePictureButton onCapture={chooseEvidence} facingMode="environment" className="tw:min-h-11 tw:sm:min-h-8" />
+        <ReceiptUploader
+          label="New receipt file"
+          file={evidenceFile}
+          accept="image/*,application/pdf"
+          disabled={action.isPending}
+          onSelect={chooseEvidence}
+          onClear={() => { setEvidenceFile(null); setError(undefined); }}
+        />
         {payment.evidenceFileDataUrl ? (
           <ImagePreview
             src={payment.evidenceFileDataUrl}

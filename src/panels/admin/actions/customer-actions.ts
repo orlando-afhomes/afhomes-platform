@@ -86,25 +86,25 @@ export function buildCustomerMenuProps(
   const contracts = perms.canPrepare && perms.ownRecord;
   const fixFirst = isDraft || customer.status === "sent_back";
   const editItem: RowActionItem | null = canEdit && cb.onEdit
-    ? { key: "edit", label: isDraft ? "Edit Draft" : customer.status === "sent_back" ? "Fix And Resubmit" : "Correct Data", tone: "warning", icon: Pencil, onClick: cb.onEdit }
+    ? { key: "edit", label: isDraft ? "Edit Draft" : customer.status === "sent_back" ? "Fix And Resubmit" : "Correct Data", variant: fixFirst ? "teal" : "orange", icon: Pencil, onClick: cb.onEdit }
     : null;
   const purchase = contracts && canPrepareVipContract(customer.status)
     ? perms.hasContract
-      ? cb.onNewPurchase && { key: "new-purchase", label: "New Purchase", icon: FilePlus2, onClick: cb.onNewPurchase }
+      ? cb.onNewPurchase && { key: "new-purchase", label: "New Purchase", variant: "violet", icon: FilePlus2, onClick: cb.onNewPurchase }
       : cb.onPrepare && { key: "prepare-contract", label: "Prepare Contract", icon: FilePlus2, onClick: cb.onPrepare }
     : null;
 
   // Keep the next steps first and destructive actions at the end.
   const extraItems = [
     contracts && cb.onContinueContract && { key: "continue-contract", label: "Continue Contract", icon: FileText, onClick: cb.onContinueContract },
-    contracts && cb.onOpenContract && { key: "open-contract", label: "Open Contract", icon: FileText, onClick: cb.onOpenContract },
+    contracts && cb.onOpenContract && { key: "open-contract", label: "Open Contract", tone: "info", icon: FileText, onClick: cb.onOpenContract },
     review && cb.onApprove && { key: "approve", label: "Approve", tone: "success", icon: Check, onClick: cb.onApprove },
     review && cb.onSendBack && { key: "send-back", label: "Send Back", tone: "warning", icon: RotateCcw, onClick: cb.onSendBack },
     fixFirst && editItem,
     purchase,
     !fixFirst && editItem,
-    review && cb.onReject && { key: "reject", label: "Reject", tone: "danger", icon: X, onClick: cb.onReject },
-    perms.canPurge && cb.onPurge && { key: "purge", label: "Permanent Delete", tone: "danger", icon: Trash2, onClick: cb.onPurge },
+    review && cb.onReject && { key: "reject", label: "Reject", variant: "gray", icon: X, onClick: cb.onReject },
+    perms.canPurge && cb.onPurge && { key: "purge", label: "Permanent Delete", variant: "burgundy", icon: Trash2, onClick: cb.onPurge },
   ].filter((item): item is RowActionItem => Boolean(item));
 
   return {

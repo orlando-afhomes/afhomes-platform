@@ -1,12 +1,8 @@
 # Current implementation tasks
 
-How this file works: it holds the latest implementation plan and only the work that is not finished. When a task is finished it is removed from this file, and when a new plan is approved it is added here. Phases are listed in the order they will be done, and after every addition or removal they are renumbered so the list always starts at Phase 1 with no gaps. Last updated: 2026-12-14 (Leader Payroll decisions finalized; go-live is a separately authorized phase).
+How this file works: it holds the latest implementation plan and only the work that is not finished. When a task is finished it is removed from this file, and when a new plan is approved it is added here. Phases are listed in the order they will be done, and after every addition or removal they are renumbered so the list always starts at Phase 1 with no gaps. Last updated: 2026-12-17 (Permanent-delete switch restored and removed from In progress; Payment/receipt/upload plan and recent UI refinements completed; later phases renumbered).
 
 Rules that apply to every phase (`AGENTS.md`): each phase starts only on the owner's yes. Commit, push, release, production migration, deletion and any cloud change each need the owner's direct command. Check read-only first. Report real results.
-
-## In progress: Restore the permanent-delete switch
-
-- [ ] Restore the default-off Super Administrator switch in Data Cleanup. Enforce it at the server for record purges, audit entries, and delete-note removal. Verify transaction ordering and recovery on disposable emulators.
 
 ## Phase 1: Retire spreadsheet imports
 

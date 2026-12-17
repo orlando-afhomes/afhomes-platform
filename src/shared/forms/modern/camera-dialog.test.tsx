@@ -53,6 +53,7 @@ describe("CameraCaptureDialog", () => {
     const onClose = vi.fn();
     render(<CameraCaptureDialog open onClose={onClose} onCapture={onCapture} />);
     const captureButton = await screen.findByRole("button", { name: "Capture photo" });
+    expect(captureButton.querySelector("svg")?.classList.contains("lucide-camera")).toBe(true);
     await waitFor(() => expect(captureButton).toBeEnabled());
     await userEvent.click(captureButton);
     await waitFor(() => expect(onCapture).toHaveBeenCalledTimes(1));

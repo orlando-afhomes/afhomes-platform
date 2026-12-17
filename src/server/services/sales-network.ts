@@ -2,8 +2,8 @@ import "server-only";
 import { getAuth } from "firebase-admin/auth";
 import { createFirebaseLogin } from "@/server/auth/firebase-login";
 import { ApiError } from "@/server/api/errors";
-import { activeRoles } from "@/modules/identity/active-roles";
-import { getGrantedModuleIds, getGrantedOperations } from "@/modules/identity/permissions";
+import { customRoleIdOf, getGrantedModuleIds, getGrantedOperations, hasModuleAction, hasOperationPermission } from "@/modules/identity/permissions";
+import { isSuperAdmin } from "@/server/auth/guards";
 import { getDescendantIds, getUplineSummaries, getVisibleMemberIds } from "@/modules/identity/record-scope";
 import type { Actor } from "@/server/auth/actor";
 import type { AccreditationRecord } from "@/modules/accreditation/types";
@@ -58,7 +58,8 @@ import {
   sellerAvatarFileOf,
   writeSellerAvatarObject,
 } from "@/server/storage";
-import { loadAccount, loadDepartment, loadDepartmentRole, loadStaffForAccount } from "@/server/repositories/organization";
+import { loadAccount } from "@/server/repositories/organization";
+import { loadAssignment, workflowRoleChangeFields, remainingSuperAdmin, SUPER_ADMIN_MARKERS, superAdminLock } from "@/server/services/role-approval";
 import { loadVipPositionRates } from "@/server/repositories/records";
 import { assertCanChangeSalesAccountRole, planLinkedAccountRemoval } from "@/server/services/organization";
 import { loadReferenceEntries } from "@/server/repositories/content";
@@ -71,10 +72,10 @@ const MODULE = "sales-network" as const;
 
 export function canManageNetwork(actor: Actor): boolean {
   if (!getGrantedModuleIds(actor.identity).has(MODULE)) return false;
-  return activeRoles(actor.identity).some((role) => ["super_admin", "admin", "svd", "ssm", "sm"].includes(role));
+  return hasModuleAction(actor.identity, MODULE, "edit");
 }
 
-const isAdmin = (actor: Actor) => activeRoles(actor.identity).some((role) => role === "super_admin" || role === "admin");
+const isAdmin = (actor: Actor) => hasOperationPermission(actor.identity, "sales-network.oversight");
 
 function requireManager(actor: Actor): void {
   if (!canManageNetwork(actor)) throw new ApiError(403, "forbidden", "Sales Network changes are not allowed for this account.");
@@ -190,6 +191,16 @@ export async function resolveReferralSponsor(code: string): Promise<ReferralSpon
 // ---------------------------------------------------------------- member writes
 const newBranchId = () => `branch-${newId().slice(0, 8)}`;
 
+async function hasActiveCustomRole(roleIds: readonly string[]): Promise<boolean> {
+  const ids = [...new Set(roleIds.map(customRoleIdOf).filter((id): id is string => id !== null))];
+  if (ids.length === 0) return false;
+  const result = await dbRead<{ customRoles: Array<{ status: string }> }>(
+    "query($ids: [UUID!]!) { customRoles(where: { id: { in: $ids } }) { status } }",
+    { ids },
+  );
+  return result.customRoles.some((role) => role.status === "active");
+}
+
 function createHistoryEntry(actor: Actor, parentId: string | null, branchId: string): NonNullable<OrgMember["parentHistory"]>[number] {
   return { previousParentId: null, newParentId: parentId, previousBranchId: branchId, newBranchId: branchId, operation: "create", actorId: actor.userId, changedAt: nowIso() };
 }
@@ -237,12 +248,28 @@ export async function createMember(actor: Actor, input: CreateSalesNetworkMember
   }
   if (member.accountId && salesRole) {
     // Link and role change commit with the member in one transaction, so neither can exist without the other.
-    definitionParts.push("$accountId: UUID!", "$memberId: UUID!", "$role: RoleAssignment_Data!");
-    fieldParts.push("account: userAccount_update(id: $accountId, data: { memberId: $memberId })", "role: roleAssignment_upsert(data: $role)");
-    variables.accountId = member.accountId;
-    variables.memberId = member.id;
-    variables.role = { userId: member.accountId, role: salesRole, status: "active" };
-    audits.push({ action: AUDIT_ACTIONS.ACCOUNT_ROLE_ASSIGNED, entityType: "account", entityId: member.accountId, details: { module: "organization", newValue: salesRole } });
+    const roleChange = await workflowRoleChangeFields(actor, "role", {
+      userId: member.accountId,
+      role: salesRole,
+      action: "assign",
+      baseAssignment: await loadAssignment(member.accountId, salesRole),
+      workflow: { kind: "member-create", memberId: member.id, designation: member.designation },
+    });
+    definitionParts.push("$accountId: UUID!", "$memberId: UUID!");
+    fieldParts.push('account: userAccount_updateMany(where: { id: { eq: $accountId }, memberId: { isNull: true }, status: { ne: "deleted" } }, data: { memberId: $memberId }) @check(expr: "this == 1", message: "STALE_ROW")');
+    Object.assign(variables, { accountId: member.accountId, memberId: member.id });
+    if (roleChange) {
+      if (!roleChange.pending) fieldParts.unshift(superAdminLock);
+      definitionParts.push(roleChange.variableDefinitions);
+      fieldParts.push(roleChange.fields);
+      Object.assign(variables, roleChange.variables);
+      audits.push({
+        action: roleChange.pending ? AUDIT_ACTIONS.ACCOUNT_ROLE_CHANGE_REQUESTED : AUDIT_ACTIONS.ACCOUNT_ROLE_ASSIGNED,
+        entityType: "account",
+        entityId: member.accountId,
+        details: { module: "organization", newValue: salesRole, ...(roleChange.approvalId ? { approvalId: roleChange.approvalId } : {}) },
+      });
+    }
   }
   await transact(actor, {
     variableDefinitions: definitionParts.join(", "),
@@ -555,10 +582,15 @@ export async function transferMember(actor: Actor, id: string, newParentId: stri
     variables[`m${index}`] = { ...columns, details, rowVersion: item.rowVersion + 1 };
   });
   if (roleChange) {
-    definitions.push("$oldRole: RoleAssignment_Data!", "$newRole: RoleAssignment_Data!");
-    fields.push("oldRole: roleAssignment_upsert(data: $oldRole)", "newRole: roleAssignment_upsert(data: $newRole)");
-    variables.oldRole = { userId: roleChange.accountId, role: roleChange.oldRole, status: "inactive" };
-    variables.newRole = { userId: roleChange.accountId, role: roleChange.newRole, status: "active" };
+    const workflow = { kind: "member-transfer" as const, memberId: member.id, designation: newDesignation, previousRole: roleChange.oldRole };
+    for (const [alias, role, action] of [["oldRole", roleChange.oldRole, "remove"], ["newRole", roleChange.newRole, "assign"]] as const) {
+      const change = await workflowRoleChangeFields(actor, alias, { userId: roleChange.accountId, role, action, baseAssignment: await loadAssignment(roleChange.accountId, role), workflow });
+      if (!change) continue;
+      if (!change.pending && fields[0] !== superAdminLock) fields.unshift(superAdminLock);
+      definitions.push(change.variableDefinitions);
+      fields.push(change.fields);
+      Object.assign(variables, change.variables);
+    }
   }
   if (conversion && convertedAa && conversionParts?.ok) {
     const today = manilaToday();
@@ -623,9 +655,10 @@ export async function transferMember(actor: Actor, id: string, newParentId: stri
     });
   }
   if (roleChange) {
+    const pending = !isSuperAdmin(actor);
     audits.push(
-      { action: AUDIT_ACTIONS.ACCOUNT_ROLE_REVOKED, entityType: "account", entityId: roleChange.accountId, details: { module: "organization", previousValue: roleChange.oldRole } },
-      { action: AUDIT_ACTIONS.ACCOUNT_ROLE_ASSIGNED, entityType: "account", entityId: roleChange.accountId, details: { module: "organization", newValue: roleChange.newRole } },
+      { action: pending ? AUDIT_ACTIONS.ACCOUNT_ROLE_CHANGE_REQUESTED : AUDIT_ACTIONS.ACCOUNT_ROLE_REVOKED, entityType: "account", entityId: roleChange.accountId, details: { module: "organization", previousValue: roleChange.oldRole } },
+      { action: pending ? AUDIT_ACTIONS.ACCOUNT_ROLE_CHANGE_REQUESTED : AUDIT_ACTIONS.ACCOUNT_ROLE_ASSIGNED, entityType: "account", entityId: roleChange.accountId, details: { module: "organization", newValue: roleChange.newRole } },
     );
   }
   await transact(actor, {
@@ -680,15 +713,9 @@ export async function changeMemberStatus(actor: Actor, id: string, status: OrgMe
   if (admin && member.accountId && (status === "inactive" || status === "active")) {
     const account = await assertCanChangeSalesAccountRole(actor, member.accountId, []);
     if (status === "inactive") {
-      const staff = await loadStaffForAccount(account.id);
-      const departmentRole = staff?.departmentRoleId ? await loadDepartmentRole(staff.departmentRoleId) : null;
-      const department = staff?.departmentId ? await loadDepartment(staff.departmentId) : null;
       const hasOfficeRole = hasOfficeAccess({
         roleIds: account.roleIds,
-        staffStatus: staff?.status,
-        departmentRoleStatus: departmentRole?.status,
-        departmentStatus: department?.status,
-        departmentModuleIds: departmentRole?.moduleIds,
+        activeCustomRole: await hasActiveCustomRole(account.roleIds),
       });
       if (account.status === "active" && !hasOfficeRole) {
         accountUpdate = {
@@ -711,14 +738,15 @@ export async function changeMemberStatus(actor: Actor, id: string, status: OrgMe
 
   const definitions = [
     "$id: UUID!", "$status: String!", "$version: Int!", "$nextVersion: Int!",
-    ...(accountUpdate ? ["$accountId: UUID!", "$accountStatus: String!", "$accountEvent: AccountStatusEvent_Data!"] : []),
+    ...(accountUpdate ? ["$accountId: UUID!", "$accountStatus: String!", "$previousAccountStatus: String!", "$accountEvent: AccountStatusEvent_Data!"] : []),
   ].join(", ");
   const fields = [
+    ...(accountUpdate ? [superAdminLock] : []),
     "memberUpdate: member_updateMany(where: { id: { eq: $id }, rowVersion: { eq: $version } }, data: { status: $status, rowVersion: $nextVersion })",
     ...(accountUpdate
-      ? ["account: userAccount_update(id: $accountId, data: { status: $accountStatus })", "accountEvent: accountStatusEvent_insert(data: $accountEvent)"]
+      ? ['account: userAccount_updateMany(where: { id: { eq: $accountId }, status: { eq: $previousAccountStatus }, roleAssignments_on_user: { exist: { role: { eq: "super_admin" }, status: { eq: "active" } }, count: { eq: 0 } } }, data: { status: $accountStatus }) @check(expr: "this == 1", message: "STALE_ROW")', "accountEvent: accountStatusEvent_insert(data: $accountEvent)"]
       : []),
-    `query @redact { member(id: $id) @check(expr: "response.memberUpdate == 1", message: "STALE_MEMBER") { id } }`,
+    `query @redact { member(id: $id) @check(expr: "response.memberUpdate == 1", message: "STALE_MEMBER") { id } ${accountUpdate?.status === "deactivated" ? remainingSuperAdmin : ""} }`,
   ].join("\n");
   const audits: AuditSpec[] = [
     audit("MEMBER_STATUS_CHANGED", "member", id, { previousValue: member.status, newValue: status, ...(accountUpdate ? { accountId: accountUpdate.accountId } : {}) }),
@@ -739,10 +767,10 @@ export async function changeMemberStatus(actor: Actor, id: string, status: OrgMe
       status,
       version: member.rowVersion,
       nextVersion: member.rowVersion + 1,
-      ...(accountUpdate ? { accountId: accountUpdate.accountId, accountStatus: accountUpdate.status, accountEvent: accountUpdate.event } : {}),
+      ...(accountUpdate ? { accountId: accountUpdate.accountId, accountStatus: accountUpdate.status, previousAccountStatus: accountUpdate.event.previousStatus, accountEvent: accountUpdate.event } : {}),
     },
     audit: audits,
-    markers: { STALE_MEMBER: conflict("member_changed", "The network changed while you were working. Reload and try again.") },
+    markers: { ...SUPER_ADMIN_MARKERS, STALE_MEMBER: conflict("member_changed", "The network changed while you were working. Reload and try again.") },
   });
   return { ...member, status };
 }
@@ -776,6 +804,7 @@ export async function deleteMember(actor: Actor, id: string): Promise<void> {
       ...(account?.fields ?? []),
     ].join("\n"),
     variables: { id, version: member.rowVersion + 1, today: manilaToday(), ...(account?.variables ?? {}) },
+    markers: SUPER_ADMIN_MARKERS,
     audit: [audit("MEMBER_DELETED", "member", id, { previousValue: member.status, newValue: "deleted" }, member.accountId ? [member.accountId] : undefined), ...(account ? [account.audit] : [])],
   });
   await account?.finish();
@@ -899,14 +928,14 @@ export async function createAccreditedSeller(actor: Actor, input: CreateAccredit
     throw new ApiError(403, "forbidden", "Seller entry is not allowed for this account.");
   }
   requireModuleAction(actor, "sales-network-members", "create");
-  return commitAccreditedSeller(actor, input);
+  return commitAccreditedSeller(actor, input, undefined, "seller-entry");
 }
 
 /**
  * Validated all-or-nothing commit of seller + account + accreditation + AA number.
  * The caller authorizes: createAccreditedSeller (Super Admin) and registration approval (Administrator or Super Admin).
  */
-export async function commitAccreditedSeller(actor: Actor, input: CreateAccreditedSellerInput, keepProgramCategory?: string): Promise<AccreditedSellerResult> {
+export async function commitAccreditedSeller(actor: Actor, input: CreateAccreditedSellerInput, keepProgramCategory?: string, workflowKind: "seller-entry" | "registration" = keepProgramCategory ? "registration" : "seller-entry"): Promise<AccreditedSellerResult> {
   const referenceEntries = await loadReferenceEntries("program-category");
   const fieldError = validateAccreditedSellerFields(input, allowedValues(referenceEntries, "program-category", [keepProgramCategory]));
   if (fieldError) throw invalid(fieldError);
@@ -922,7 +951,7 @@ export async function commitAccreditedSeller(actor: Actor, input: CreateAccredit
   const firebaseLogin = input.sellerIdentity === "existing" ? undefined
     : Promise.allSettled([timed("fbuser", () => createSalesUser(email, displayName, input.initialPassword))]);
   try {
-    return await saveAccreditedSeller(actor, input, { email, displayName, yymm, expiryDate, firebaseLogin });
+    return await saveAccreditedSeller(actor, input, { email, displayName, yymm, expiryDate, firebaseLogin, workflowKind });
   } catch (error) {
     const login = (await firebaseLogin)?.[0];
     if (login?.status === "fulfilled") await getAuth(getAdminApp()).deleteUser(login.value).catch(() => undefined);
@@ -933,9 +962,10 @@ export async function commitAccreditedSeller(actor: Actor, input: CreateAccredit
 async function saveAccreditedSeller(
   actor: Actor,
   input: CreateAccreditedSellerInput,
-  { email, displayName, yymm, expiryDate, firebaseLogin }: {
+  { email, displayName, yymm, expiryDate, firebaseLogin, workflowKind }: {
     email: string; displayName: string; yymm: string; expiryDate: string;
     firebaseLogin?: Promise<[PromiseSettledResult<string>]>;
+    workflowKind: "seller-entry" | "registration";
   },
 ): Promise<AccreditedSellerResult> {
   const parentId = input.designation === "SVD" ? null : input.parentId;
@@ -1057,7 +1087,7 @@ async function saveAccreditedSeller(
     member.aaNumber = aaNumber;
     accreditation.aaNumber = aaNumber;
     const { columns, details } = memberColumns(member);
-    const definitionParts = ["$member: Member_Data!", "$accreditation: Accreditation_Data!", "$number: AccreditationNumber_Data!", "$reservation: IssuedNumberReservation_Data!", "$role: RoleAssignment_Data!"];
+    const definitionParts = ["$member: Member_Data!", "$accreditation: Accreditation_Data!", "$number: AccreditationNumber_Data!", "$reservation: IssuedNumberReservation_Data!"];
     const fieldParts = ["member: member_insert(data: $member)"];
     const variables: Record<string, unknown> = {
       member: { id: memberId, ...columns, details },
@@ -1069,12 +1099,12 @@ async function saveAccreditedSeller(
       definitionParts.unshift("$account: UserAccount_Data!");
       fieldParts.push("account: userAccount_insert(data: $account)");
       // Doc 02 section 4.2: a Sales Network account becomes Active when its seller record is approved.
-      variables.account = { id: accountId, email, displayName, status: "active", portal: "sales", memberId, firebaseUid };
+      variables.account = { id: accountId, email, displayName, status: adminStatus === "active" ? "active" : "pending", portal: "sales", memberId, firebaseUid };
     } else {
       definitionParts.unshift("$accountId: UUID!", "$memberId: UUID!");
       if (input.returningMemberId) definitionParts.unshift("$previousMemberId: UUID!");
       fieldParts.push(
-        `account: userAccount_updateMany(where: { id: { eq: $accountId }, ${input.returningMemberId ? "memberId: { eq: $previousMemberId }" : "memberId: { isNull: true }"} }, data: { memberId: $memberId }) @check(expr: "this == 1", message: "STALE_RETURN")`,
+        `account: userAccount_updateMany(where: { id: { eq: $accountId }, status: { ne: "deleted" }, ${input.returningMemberId ? "memberId: { eq: $previousMemberId }" : "memberId: { isNull: true }"} }, data: { memberId: $memberId }) @check(expr: "this == 1", message: "STALE_RETURN")`,
       );
       Object.assign(variables, {
         accountId,
@@ -1086,13 +1116,19 @@ async function saveAccreditedSeller(
     const previousSalesRole = returningMember && returningMember.designation !== input.designation
       ? salesRoleForDesignation(returningMember.designation)
       : null;
-    if (previousSalesRole) {
-      definitionParts.push("$previousRole: RoleAssignment_Data!");
-      fieldParts.push("previousRole: roleAssignment_upsert(data: $previousRole)");
-      variables.previousRole = { userId: accountId, role: previousSalesRole, status: "inactive" };
+    const workflow = { kind: workflowKind, memberId, accreditationId, designation: input.designation, previousRole: previousSalesRole ?? undefined };
+    const roleAudits: AuditSpec[] = [];
+    for (const [alias, role, action] of [["previousRole", previousSalesRole, "remove"], ["role", salesRole, "assign"]] as const) {
+      if (!role) continue;
+      const change = await workflowRoleChangeFields(actor, alias, { userId: accountId, role, action, baseAssignment: await loadAssignment(accountId, role), workflow, waitForAccreditation: adminStatus !== "active" });
+      if (!change) continue;
+      if (!change.pending && fieldParts[0] !== superAdminLock) fieldParts.unshift(superAdminLock);
+      definitionParts.push(change.variableDefinitions);
+      fieldParts.push(change.fields);
+      Object.assign(variables, change.variables);
+      roleAudits.push({ action: change.pending ? AUDIT_ACTIONS.ACCOUNT_ROLE_CHANGE_REQUESTED : action === "assign" ? AUDIT_ACTIONS.ACCOUNT_ROLE_ASSIGNED : AUDIT_ACTIONS.ACCOUNT_ROLE_REVOKED, entityType: "account", entityId: accountId, details: { module: "organization", role, action, approvalId: change.approvalId } });
     }
-    fieldParts.push("role: roleAssignment_upsert(data: $role)", "accreditation: accreditation_insert(data: $accreditation)", "number: accreditationNumber_insert(data: $number)", "reservation: issuedNumberReservation_insert(data: $reservation)");
-    variables.role = { userId: accountId, role: salesRole, status: "active" };
+    fieldParts.push("accreditation: accreditation_insert(data: $accreditation)", "number: accreditationNumber_insert(data: $number)", "reservation: issuedNumberReservation_insert(data: $reservation)");
     // A new seller starts on the approved VIP position standard (doc 08 section 6). No figure is
     // invented: a position without an approved standard keeps its rate warning.
     const defaultRates = defaultVipRateSettings(memberId, input.designation, positionRates);
@@ -1105,7 +1141,7 @@ async function saveAccreditedSeller(
     const audits: AuditSpec[] = [
       { action: "MEMBER_CREATED", entityType: "member", entityId: memberId, details: { module: MODULE, newValue: input.designation } },
       { action: "ACCREDITATION_ISSUED", entityType: "accreditation", entityId: accreditationId, details: { module: "accreditation", newValue: "pending", aaNumber } },
-      { action: AUDIT_ACTIONS.ACCOUNT_ROLE_ASSIGNED, entityType: "account", entityId: accountId, details: { module: "organization", newValue: salesRole } },
+      ...roleAudits,
     ];
     if (referralCode) {
       audits.push({ action: BUSINESS_AUDIT_ACTIONS.REFERRAL_CODE_ISSUED, entityType: "member", entityId: memberId, details: { module: MODULE, newValue: "issued" } });
@@ -1123,9 +1159,7 @@ async function saveAccreditedSeller(
           newAaNumber: aaNumber,
         },
       });
-      if (previousSalesRole) {
-        audits.push({ action: AUDIT_ACTIONS.ACCOUNT_ROLE_REVOKED, entityType: "account", entityId: accountId, details: { module: "organization", previousValue: previousSalesRole } });
-      }
+
     }
     await transact(actor, {
       variableDefinitions: definitionParts.join(", "),

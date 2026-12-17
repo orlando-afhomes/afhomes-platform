@@ -71,6 +71,36 @@ export function buildScheduleState(contract: Pick<Contract, "schedule">, payment
   });
 }
 
+/**
+ * Remaining unpaid amount for a chosen payment purpose on the Submit Payment form.
+ * Reservation and down payment use their schedule lines; Installment uses the next
+ * unpaid installment; Full payment uses the contract's outstanding balance.
+ * Returns null when the purpose is already fully paid, so the form clears Amount.
+ */
+export function unpaidAmountForPurpose(
+  contract: Pick<Contract, "priceCentavos" | "schedule">,
+  payments: readonly Payment[],
+  purpose: PaymentPurpose,
+  today: string,
+): number | null {
+  if (purpose === "full") {
+    const balance = outstandingBalanceCentavos(contract, payments);
+    return balance > 0 ? balance : null;
+  }
+  if (purpose === "credit_transfer") return null;
+  const state = buildScheduleState(contract, payments, today);
+  const remainingOf = (line: ScheduleLineState) => Math.max(0, line.amountCentavos - line.allocatedCentavos);
+  if (purpose === "installment") {
+    const next = state.find((line) => contract.schedule.some((item) => item.seq === line.seq && item.purpose === purpose) && line.status !== "paid");
+    const remaining = next ? remainingOf(next) : 0;
+    return remaining > 0 ? remaining : null;
+  }
+  const remaining = state
+    .filter((line) => contract.schedule.some((item) => item.seq === line.seq && item.purpose === purpose))
+    .reduce((total, line) => total + remainingOf(line), 0);
+  return remaining > 0 ? remaining : null;
+}
+
 export type CollectionState = {
   verified: number;
   balance: number;

@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { ArrowDownAZ, ArrowUpAZ, Pencil, Trash2 } from "lucide-react";
-import { useDepartments, useDepartmentRoles, useStaff } from "@/data/queries";
+import { useDepartments, useStaff } from "@/data/queries";
 import { useAccessSnapshot } from "@/data/access-snapshot";
 import { DataTable, type ColumnDef, type DataTableColumnMeta } from "@/shared/components/modern/data-table";
 import { QueryState } from "@/shared/components/modern/query-state";
@@ -45,7 +45,6 @@ export function DepartmentsPage({
   const departmentsQuery = useDepartments();
   const isRowUnread = useUnreadRows("department");
   const markRead = useMarkRecordRead("department");
-  const rolesQuery = useDepartmentRoles();
   const staffQuery = useStaff();
   const access = useAccessSnapshot();
   const canEdit = access.can("departments", "edit");
@@ -63,7 +62,6 @@ export function DepartmentsPage({
   if (creating && editDept !== null) setEditDept(null);
 
   const departments = useMemo(() => departmentsQuery.data ?? [], [departmentsQuery.data]);
-  const roles = useMemo(() => rolesQuery.data ?? [], [rolesQuery.data]);
   const staff = useMemo(() => staffQuery.data ?? [], [staffQuery.data]);
 
   // Memoized so the table does not reset its page on unrelated renders.
@@ -77,7 +75,6 @@ export function DepartmentsPage({
       .sort((a, b) => (sortAsc ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name)));
   }, [departments, search, statusFilter, sortAsc]);
 
-  const roleCountByDept = useCallback((departmentId: string) => roles.filter((role) => role.departmentId === departmentId).length, [roles]);
   const staffCountByDept = useCallback((departmentId: string) => staff.filter((member) => member.departmentId === departmentId).length, [staff]);
 
   const departmentActions = useCallback((dept: Department): RowActionItem[] => {
@@ -103,7 +100,6 @@ export function DepartmentsPage({
       ),
     },
     { id: "status", header: "Status", cell: ({ row }) => <StatusBadge status={row.original.status} /> },
-    { id: "roles", header: "Roles", meta: HIDE_ON_MOBILE, cell: ({ row }) => roleCountByDept(row.original.id) },
     { id: "staff", header: "Staff", meta: HIDE_ON_MOBILE, cell: ({ row }) => staffCountByDept(row.original.id) },
     {
       id: "actions",
@@ -117,16 +113,15 @@ export function DepartmentsPage({
       ),
     },
     ],
-    [roleCountByDept, staffCountByDept, departmentActions, markRead],
+    [staffCountByDept, departmentActions, markRead],
   );
 
   const sortLabel = sortAsc ? "Sort A-Z" : "Sort Z-A";
 
   // A failed directory load reads as a retryable error, never as an empty table.
-  const listError = departmentsQuery.error ?? rolesQuery.error ?? staffQuery.error;
+  const listError = departmentsQuery.error ?? staffQuery.error;
   const retryLists = () => {
     void departmentsQuery.refetch();
-    void rolesQuery.refetch();
     void staffQuery.refetch();
   };
 
@@ -149,7 +144,7 @@ export function DepartmentsPage({
         </Button>
       </FilterBar>
       <QueryState
-        isLoading={departmentsQuery.isLoading || rolesQuery.isLoading || staffQuery.isLoading}
+        isLoading={departmentsQuery.isLoading || staffQuery.isLoading}
         error={listError}
         onRetry={retryLists}
       >
@@ -168,7 +163,6 @@ export function DepartmentsPage({
         editDept={editDept}
         viewDept={viewDept}
         viewActions={viewDept ? departmentActions(viewDept) : []}
-        roleCount={viewDept ? roleCountByDept(viewDept.id) : 0}
         staffCount={viewDept ? staffCountByDept(viewDept.id) : 0}
         onCloseForm={() => {
           setEditDialog(false);

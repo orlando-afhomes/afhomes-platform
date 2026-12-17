@@ -23,15 +23,20 @@ import {
   Coins,
   CreditCard,
   Crown,
+  FilePlus,
   FileText,
+  History,
   Link2,
   Mail,
   MapPin,
   Phone,
+  Send,
   Share2,
   ShieldAlert,
   ShoppingCart,
+  Upload,
   User,
+  XCircle,
   type LucideIcon,
 } from "lucide-react";
 import type { Customer } from "@/modules/customers/types";
@@ -43,7 +48,7 @@ import { ErrorState } from "@/shared/components/modern/error-state";
 import { ImagePreview } from "@/shared/components/modern/image-preview";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
 import { buttonVariants } from "@/shared/ui/button";
-import { StatusBadge, ToneBadge } from "@/shared/components/modern/status-badge";
+import { StatusBadge, ToneBadge, toneClass, type BadgeTone } from "@/shared/components/modern/status-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
 
 /** Asia/Manila timestamp such as "Sep 29, 2026, 10:24 AM". Raw value on parse failure. */
@@ -457,6 +462,8 @@ export function RecentActivityCard({
 export type CustomerDetailFact = {
   label: string;
   value: string;
+  /** Optional icon shown in a tinted tile so facts scan like the customer info groups. */
+  icon?: LucideIcon;
 };
 
 function TabPanelShell({ label, children }: { label: string; children: React.ReactNode }) {
@@ -488,12 +495,22 @@ function TabSummary({ summary, icon: Icon }: { summary: CustomerTabSummary; icon
 function FactsGrid({ rows }: { rows: readonly CustomerDetailFact[] }) {
   return (
     <dl className="tw:m-0 tw:grid tw:grid-cols-1 tw:gap-3 tw:sm:grid-cols-2">
-      {rows.map((row) => (
-        <div key={row.label} className="tw:rounded-xl tw:border tw:border-border tw:bg-muted/30 tw:px-4 tw:py-3">
-          <dt className="tw:text-xs tw:font-medium tw:text-muted-foreground">{row.label}</dt>
-          <dd className="tw:m-0 tw:mt-1 tw:wrap-break-word tw:text-base tw:font-semibold tw:text-foreground">{row.value}</dd>
-        </div>
-      ))}
+      {rows.map((row) => {
+        const Icon = row.icon;
+        return (
+          <div key={row.label} className="tw:flex tw:items-center tw:gap-3 tw:rounded-xl tw:border tw:border-border tw:bg-muted/30 tw:px-4 tw:py-3.5">
+            {Icon ? (
+              <span aria-hidden="true" className="customer-detail__fact-icon tw:flex tw:size-9 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-xl">
+                <Icon className="tw:size-4.5" />
+              </span>
+            ) : null}
+            <div className="tw:min-w-0 tw:flex-1">
+              <dt className="tw:text-xs tw:font-medium tw:text-muted-foreground">{row.label}</dt>
+              <dd className="tw:m-0 tw:mt-0.5 tw:wrap-break-word tw:text-base tw:font-semibold tw:text-foreground">{row.value}</dd>
+            </div>
+          </div>
+        );
+      })}
     </dl>
   );
 }
@@ -596,6 +613,35 @@ export function MembershipTabPanel({
   );
 }
 
+function auditIcon(label: string): { Icon: LucideIcon; tone: BadgeTone } {
+  const text = label.toLowerCase();
+  if (text.includes("reject") || text.includes("delete") || text.includes("fail")) return { Icon: XCircle, tone: "danger" };
+  if (text.includes("approv") || text.includes("confirm") || text.includes("verif")) return { Icon: BadgeCheck, tone: "success" };
+  if (text.includes("submit") || text.includes("sent")) return { Icon: Send, tone: "info" };
+  if (text.includes("upload")) return { Icon: Upload, tone: "indigo" };
+  if (text.includes("document") || text.includes("print") || text.includes("prepar")) return { Icon: FileText, tone: "brand" };
+  if (text.includes("payment") || text.includes("receipt") || text.includes("price")) return { Icon: Coins, tone: "warning" };
+  if (text.includes("created") || text.includes("new")) return { Icon: FilePlus, tone: "teal" };
+  return { Icon: History, tone: "neutral" };
+}
+
+function AuditHeading({ count }: { count?: number }) {
+  return (
+    <div className="tw:mb-4 tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3">
+      <div className="tw:flex tw:min-w-0 tw:items-center tw:gap-3">
+        <span aria-hidden="true" className="tw:flex tw:size-10 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-xl tw:bg-primary/10 tw:text-primary">
+          <History className="tw:size-5" />
+        </span>
+        <div className="tw:min-w-0">
+          <h3 className="tw:m-0 tw:text-lg tw:font-semibold tw:text-foreground">Audit Log</h3>
+          <p className="tw:m-0 tw:text-sm tw:text-muted-foreground">Recorded actions for this customer.</p>
+        </div>
+      </div>
+      {count != null && count > 0 ? <ToneBadge tone="neutral">{count} {count === 1 ? "Event" : "Events"}</ToneBadge> : null}
+    </div>
+  );
+}
+
 export function AuditTabPanel({
   events,
   authorized,
@@ -633,22 +679,32 @@ export function AuditTabPanel({
   }
   return (
     <TabPanelShell label="Audit log">
+      <AuditHeading count={events.length} />
       {events.length === 0 ? (
         <p className="tw:m-0 tw:text-sm tw:text-muted-foreground">No audit events.</p>
       ) : (
-        <ul className="tw:m-0 tw:flex tw:list-none tw:flex-col tw:p-0">
-          {events.map((event) => (
-            <li
-              key={event.id}
-              className="tw:flex tw:flex-wrap tw:items-baseline tw:gap-x-3 tw:gap-y-0.5 tw:border-b tw:border-border tw:py-2 tw:last:border-b-0"
-            >
-              <span className="tw:min-w-0 tw:flex-1 tw:text-sm tw:font-medium tw:text-foreground">{event.label}</span>
-              <time dateTime={event.timestamp} className="tw:shrink-0 tw:text-xs tw:text-muted-foreground">
-                {formatManilaDateTime(event.timestamp)}
-              </time>
-            </li>
-          ))}
-        </ul>
+        <ol className="tw:m-0 tw:flex tw:list-none tw:flex-col tw:gap-2.5 tw:p-0">
+          {events.map((event) => {
+            const { Icon, tone } = auditIcon(event.label);
+            return (
+              <li
+                key={event.id}
+                className="tw:flex tw:items-start tw:gap-3 tw:rounded-xl tw:border tw:border-border tw:bg-muted/20 tw:p-3.5 tw:transition-colors tw:hover:border-primary/25 tw:hover:bg-muted/40"
+              >
+                <span aria-hidden="true" className={cn("tw:flex tw:size-9 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-lg", toneClass(tone))}>
+                  <Icon className="tw:size-4" />
+                </span>
+                <div className="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-1">
+                  <span className="tw:text-sm tw:font-medium tw:wrap-break-word tw:text-foreground">{event.label}</span>
+                  <time dateTime={event.timestamp} className="tw:flex tw:items-center tw:gap-1 tw:text-xs tw:text-muted-foreground">
+                    <Clock3 aria-hidden="true" className="tw:size-3.5 tw:shrink-0" />
+                    {formatManilaDateTime(event.timestamp)}
+                  </time>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
       )}
     </TabPanelShell>
   );

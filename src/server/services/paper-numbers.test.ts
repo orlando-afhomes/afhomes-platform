@@ -3,9 +3,15 @@ import { describe, expect, it } from "vitest";
 import { paperNumberClaim, paperNumberConflict } from "./paper-numbers";
 
 describe("paper number claims", () => {
-  it("claims a generated Cash OR number in its own family", () => {
+  it("claims a legacy generated Cash OR number in its own family", () => {
     expect(paperNumberClaim(" OR-20261214-0007 ", "2026-12-14").data).toEqual({
       numberType: "OR", number: "OR-20261214-0007", month: "2026-12-14", sequence: 7,
+    });
+  });
+
+  it.each(["RES", "DWN", "INS", "FUL", "SPB"])("claims a generated %s cash receipt number in its own family", (prefix) => {
+    expect(paperNumberClaim(` ${prefix}-20261214-0007 `, "2026-12-14").data).toEqual({
+      numberType: prefix, number: `${prefix}-20261214-0007`, month: "2026-12-14", sequence: 7,
     });
   });
 

@@ -245,7 +245,7 @@ export function AdminDashboard() {
                 ) : null}
                 {canSeeActivation ? (
                   <DashboardPendingItem
-                    href="/admin/membership?tab=activation"
+                    href="/admin/membership?status=pending"
                     label="Membership Activation"
                     count={countPendingMembershipActivations(memberships.data ?? [])}
                     icon={ListChecks}

@@ -14,7 +14,6 @@ import {
   useMembers,
   useMyProfile,
   useRequestPasswordReset,
-  useRoleOptions,
   useUpdateStaff,
   useUploadStaffAvatar,
 } from "@/data/queries";
@@ -179,20 +178,18 @@ const STEP_OF: Record<string, number> = {
 
 /**
  * The edit form, opened only from the Edit button: personal profile only, in
- * the same steps as Edit Staff. Department, role, permissions, and account
+ * the same steps as Edit Staff. Department, permissions, and account
  * status are read-only here: they cannot be self-modified (S3-04) and are not sent.
  */
 function MyAccountEditForm({ staff, linkedAccount, onClose }: { staff: StaffMember; linkedAccount: LinkedAccountSummary | null; onClose: () => void }) {
   const granted = useEffectiveModuleIds();
   const departmentsQuery = useDepartments();
-  const rolesQuery = useRoleOptions();
   const updateStaff = useUpdateStaff();
   const uploadAvatar = useUploadStaffAvatar();
   const formRef = useRef<HTMLFormElement>(null);
 
   const canEditProfile = granted.has("staff");
   const departments = useMemo(() => departmentsQuery.data ?? [], [departmentsQuery.data]);
-  const roles = useMemo(() => rolesQuery.data ?? [], [rolesQuery.data]);
 
   const split = splitDisplayName(staff.displayName);
   const [prefix, setPrefix] = useState(staff.prefix ?? "");
@@ -528,9 +525,8 @@ function MyAccountEditForm({ staff, linkedAccount, onClose }: { staff: StaffMemb
               </DetailRow>
               <DetailRow term="Linked account">{linkedAccount?.email ?? EMPTY}</DetailRow>
               <DetailRow term="Department">{departments.find((item) => item.id === staff.departmentId)?.name ?? EMPTY}</DetailRow>
-              <DetailRow term="Role">{roles.find((item) => item.id === staff.departmentRoleId)?.name ?? EMPTY}</DetailRow>
             </DetailList>
-            <p className="tw:text-xs tw:text-muted-foreground">Your department, role, and account status are managed by an authorized administrator.</p>
+            <p className="tw:text-xs tw:text-muted-foreground">Your department and account status are managed by an authorized administrator.</p>
           </FormSection>
         </div>
       ) : null}
@@ -556,7 +552,6 @@ function MyAccountEditForm({ staff, linkedAccount, onClose }: { staff: StaffMemb
                 : EMPTY}
             </DetailRow>
             <DetailRow term="Department">{departments.find((item) => item.id === staff.departmentId)?.name ?? EMPTY}</DetailRow>
-            <DetailRow term="Role">{roles.find((item) => item.id === staff.departmentRoleId)?.name ?? EMPTY}</DetailRow>
           </DetailList>
         </FormSection>
       ) : null}
@@ -623,11 +618,9 @@ function MyAccountProfileForm({
 
 function MyAccountDetails({ staff, linkedAccount }: { staff: StaffMember; linkedAccount: LinkedAccountSummary | null }) {
   const departmentsQuery = useDepartments();
-  const rolesQuery = useRoleOptions();
   const requestPasswordReset = useRequestPasswordReset();
   const [resetNotice, setResetNotice] = useState<string | null>(null);
   const departments = useMemo(() => departmentsQuery.data ?? [], [departmentsQuery.data]);
-  const roles = useMemo(() => rolesQuery.data ?? [], [rolesQuery.data]);
   const address = [staff.street, staff.barangay, staff.city, staff.province, staff.postalCode].map((part) => (part ?? "").trim()).filter(Boolean).join(", ");
 
   const sendPasswordReset = async () => {
@@ -683,9 +676,8 @@ function MyAccountDetails({ staff, linkedAccount }: { staff: StaffMember; linked
           </DetailRow>
           <DetailRow term="Linked account">{linkedAccount?.email ?? EMPTY}</DetailRow>
           <DetailRow term="Department">{departments.find((item) => item.id === staff.departmentId)?.name ?? EMPTY}</DetailRow>
-          <DetailRow term="Role">{roles.find((item) => item.id === staff.departmentRoleId)?.name ?? EMPTY}</DetailRow>
         </DetailList>
-        <p className="tw:text-xs tw:text-muted-foreground">Your department, role, and account status are managed by an authorized administrator.</p>
+        <p className="tw:text-xs tw:text-muted-foreground">Your department and account status are managed by an authorized administrator.</p>
       </CardSection>
 
       <CardSection title="Change Password">

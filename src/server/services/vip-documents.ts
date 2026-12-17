@@ -13,7 +13,7 @@ import { auditActorClass } from "@/modules/audit/event-access";
 import { activeRoles } from "@/modules/identity/active-roles";
 import { canSeeContractRecord } from "@/modules/identity/record-scope";
 import { manilaToday } from "@/modules/accreditation/dates";
-import { canPrintGrant, printCustomerData, supportedPrintTier, templateKeyFor, type PrintDocumentInput, type SaleContacts } from "@/modules/contracts/print-data";
+import { grantPrintBlockReason, printCustomerData, supportedPrintTier, templateKeyFor, type PrintDocumentInput, type SaleContacts } from "@/modules/contracts/print-data";
 import { renderVipDocument, type PrintSources } from "@/modules/contracts/print-pdf";
 import { preferOpenContract } from "@/modules/contracts/rules";
 import type { Contract } from "@/modules/contracts/types";
@@ -27,6 +27,7 @@ const fonts = (weight: 400 | 700) => Promise.all(["latin", "latin-ext"].map((sub
 const sources: PrintSources = {
   template: (key) => read(join(templatesDir, `${key}.pdf`)),
   brand: (band) => read(join(templatesDir, `brand-${band}.jpg`)),
+  bankLogo: (key) => read(join(templatesDir, `bank-${key}.png`)),
   fonts: () => fonts(400),
   boldFonts: () => fonts(700),
 };
@@ -106,7 +107,10 @@ export async function savedVipDocument(actor: Actor, id: string, kind: PrintDocu
     const customer = await loadCustomer(contract.customerId);
     return renderVipDocument({ kind, contract, payments, customerName: customer?.displayName ?? "Unknown customer", date }, sources);
   }
-  if (kind === "grant" && !canPrintGrant(contract, payments)) throw conflict("grant_not_ready", "Grant printing requires a signed, finalized contract, an approved payment plan, and verified coverage of the required initial payment.");
+  if (kind === "grant") {
+    const reason = grantPrintBlockReason(contract, payments);
+    if (reason) throw conflict("grant_not_ready", reason);
+  }
   if (kind === "reservation" && (!templateKeyFor(kind, contract) || !contract.schedule.length || contract.priceCentavos <= 0 || contract.status === "cancelled" || contract.replacedByContractId)) {
     throw conflict("print_unavailable", "No Reservation Agreement is available for this contract.");
   }

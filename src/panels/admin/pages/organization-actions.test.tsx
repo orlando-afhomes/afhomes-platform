@@ -22,6 +22,7 @@ const api: ApiHandler = (url) => {
     case "/api/v1/departments": return json({ items: [department] });
     case "/api/v1/roles": return json({ items: [role] });
     case "/api/v1/role-access": return json({ roles: [] });
+    case "/api/v1/custom-roles": return json({ roles: [{ id: "custom-1", name: "Coordinator", grants: [], status: "active", version: 1, assignedCount: 0, editable: true }], requests: [] });
     case "/api/v1/roles/options": return json({ items: [{ ...role, manageable: true }] });
     case "/api/v1/staff": return json({ items: [employee] });
     case "/api/v1/staff/policies": return json({ policies: { [employee.id]: { canDelete: true, linkedAccount: { id: linked.id, email: linked.email, status: linked.status, allowedStatuses: ["active"] } } } });
@@ -62,14 +63,37 @@ describe("Organization record actions", () => {
     await expectMatchingActions(department.name, department.name, ["Edit Department", "Delete Permanently"]);
   });
 
-  it("matches department role row and footer actions", async () => {
+  it("matches custom role row and footer actions", async () => {
     renderWithApi(<RolesPage embedded />, "dev-super-admin", api);
-    await expectMatchingActions(role.name, role.name, ["Edit Role", "Delete Permanently"]);
+    await expectMatchingActions(role.name, role.name, ["Edit Role", "Deactivate Role"]);
+  });
+
+  it.each([
+    ["Super Administrator", "View access", false],
+    ["Finance", "Edit access", true],
+  ] as const)("opens %s access from the system role's row menu", async (label, action, editable) => {
+    renderWithApi(<RolesPage embedded />, "dev-super-admin", (url) => url.pathname === "/api/v1/role-access"
+      ? json({ roles: [
+        { role: "super_admin", label: "Super Administrator", locked: true, editable: false, saved: false, version: 0, grants: [], defaults: [] },
+        { role: "finance", label: "Finance", locked: false, editable: true, saved: false, version: 0, grants: [], defaults: [] },
+      ], requests: [] })
+      : api(url));
+    const table = within(await screen.findByRole("table", { name: "Roles" }));
+    expect(table.getByRole("row", { name: /Coordinator.*Custom role/ })).toBeVisible();
+    const system = within(table.getByRole("row", { name: new RegExp(`${label}.*System role`) }));
+    expect(screen.queryByRole("region", { name: "Built-in roles" })).not.toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(system.getByRole("button", { name: `Actions for ${label}` }));
+    expect(system.queryByRole("button", { name: new RegExp(action, "i"), hidden: true })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("menuitem", { name: action }));
+    const dialog = await screen.findByRole("dialog", { name: `${label} access` });
+    if (editable) expect(within(dialog).getByRole("button", { name: "Save" })).toBeVisible();
+    else expect(within(dialog).queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
   });
 
   it("matches employee row and profile footer actions across the overflow", async () => {
     renderWithApi(<StaffPage embedded />, "dev-super-admin", api);
-    await expectMatchingActions(employee.displayName, "Employee Profile", ["System Roles", "Change Status", "Edit", "Activate", "Reset Password", "Delete Permanently"], false);
+    await expectMatchingActions(employee.displayName, "Employee Profile", ["Role Assignments", "Change Status", "Edit", "Activate", "Reset Password", "Delete Permanently"], false);
   });
 
   it("keeps the Staff-only status shortcut in both action lists without granting permanent delete", async () => {
@@ -79,18 +103,18 @@ describe("Organization record actions", () => {
 
   it("matches account-only row and footer actions across the overflow", async () => {
     renderWithApi(<StaffPage embedded />, "dev-super-admin", api);
-    await expectMatchingActions(standalone.displayName, standalone.displayName, ["Edit Account", "Activate", "System Roles", "Change Status", "Reset Password", "Delete Permanently"]);
+    await expectMatchingActions(standalone.displayName, standalone.displayName, ["Edit Account", "Activate", "Role Assignments", "Change Status", "Reset Password", "Delete Permanently"]);
   });
 
   it.each([
     ["department", () => <DepartmentsPage embedded />, department.name, department.name, ["Edit Department"]],
-    ["department role", () => <RolesPage embedded />, role.name, role.name, ["Edit Role"]],
-    ["employee", () => <StaffPage embedded />, employee.displayName, "Employee Profile", ["System Roles", "Change Status", "Edit", "Activate", "Reset Password"]],
-    ["account", () => <StaffPage embedded />, standalone.displayName, standalone.displayName, ["Edit Account", "Activate", "System Roles", "Change Status", "Reset Password"]],
-  ] as const)("omits permanent delete for a %s while the switch is off", async (_kind, page, name, title, expected) => {
+    ["custom role", () => <RolesPage embedded />, role.name, role.name, ["Edit Role", "Deactivate Role"]],
+    ["employee", () => <StaffPage embedded />, employee.displayName, "Employee Profile", ["Role Assignments", "Change Status", "Edit", "Activate", "Reset Password"]],
+    ["account", () => <StaffPage embedded />, standalone.displayName, standalone.displayName, ["Edit Account", "Activate", "Role Assignments", "Change Status", "Reset Password"]],
+  ] as const)("omits permanent delete for a %s while the switch is off", async (kind, page, name, title, expected) => {
     permanentDelete = false;
     renderWithApi(page(), "dev-super-admin", api);
-    await waitFor(() => expect(settingsRequested).toBe(true));
+    if (kind !== "custom role") await waitFor(() => expect(settingsRequested).toBe(true));
     await expectMatchingActions(name, title, [...expected], title !== "Employee Profile");
     expect(screen.queryByRole("menuitem", { name: "Delete Permanently" })).toBeNull();
   });

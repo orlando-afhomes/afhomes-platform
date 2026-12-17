@@ -6,11 +6,8 @@ import { useFormDirty } from "@/shared/forms/modern/use-dirty";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
 import type { Department } from "@/modules/organization/types";
-import { useCreateDepartment, useRoleOptions, useUpdateDepartment } from "@/data/queries";
-import { useDevIdentity } from "@/shared/providers/identity-provider";
-import { activeRoles } from "@/modules/identity/active-roles";
+import { useCreateDepartment, useUpdateDepartment } from "@/data/queries";
 import { cleanTitleInput, isValidName } from "@/shared/utils/input-sanitizers";
-import { Alert, AlertDescription } from "@/shared/ui/alert";
 import { Button } from "@/shared/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { Input } from "@/shared/ui/input";
@@ -32,7 +29,6 @@ export function DepartmentDialogs({
   editDept,
   viewDept,
   viewActions,
-  roleCount,
   staffCount,
   onCloseForm,
   onCloseView,
@@ -41,14 +37,13 @@ export function DepartmentDialogs({
   editDept: Department | null;
   viewDept: Department | null;
   viewActions: readonly DetailAction[];
-  roleCount: number;
   staffCount: number;
   onCloseForm: () => void;
   onCloseView: () => void;
 }) {
   return (
     <>
-      <DepartmentViewDialog viewDept={viewDept} viewActions={viewActions} roleCount={roleCount} staffCount={staffCount} onClose={onCloseView} />
+      <DepartmentViewDialog viewDept={viewDept} viewActions={viewActions} staffCount={staffCount} onClose={onCloseView} />
       <Dialog open={open} onOpenChange={(next) => (!next ? onCloseForm() : undefined)}>
         <DialogContent className="tw:sm:max-w-md">
           <DialogHeader>
@@ -67,13 +62,11 @@ export function DepartmentDialogs({
 function DepartmentViewDialog({
   viewDept,
   viewActions,
-  roleCount,
   staffCount,
   onClose,
 }: {
   viewDept: Department | null;
   viewActions: readonly DetailAction[];
-  roleCount: number;
   staffCount: number;
   onClose: () => void;
 }) {
@@ -91,7 +84,6 @@ function DepartmentViewDialog({
           rows: [
             { label: "Name", value: viewDept?.name ?? "—" },
             { label: "Status", value: <StatusBadge status={viewDept?.status ?? ""} /> },
-            { label: "Roles", value: roleCount },
             { label: "Staff", value: staffCount },
           ],
         },
@@ -111,8 +103,6 @@ function DepartmentViewDialog({
 function DepartmentForm({ editDept, onDone }: { editDept: Department | null; onDone: () => void }) {
   const createDepartment = useCreateDepartment();
   const updateDepartment = useUpdateDepartment();
-  const rolesQuery = useRoleOptions();
-  const { identity } = useDevIdentity();
   const nameId = useId();
   const nameErrorId = useId();
   const [name, setName] = useState(editDept?.name ?? "");
@@ -121,13 +111,6 @@ function DepartmentForm({ editDept, onDone }: { editDept: Department | null; onD
   const [confirmSave, setConfirmSave] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const { dirty } = useFormDirty({ name, status });
-  // The department holding the protected Super Admin role keeps its status
-  // Super Admin only; metadata edits stay available to departments holders.
-  // The repository re-checks every status change.
-  const holdsProtectedRole = editDept
-    ? (rolesQuery.data ?? []).some((role) => role.departmentId === editDept.id && role.isProtected)
-    : false;
-  const statusLocked = holdsProtectedRole && !activeRoles(identity).includes("super_admin");
 
   const validate = (): string | null => {
     const trimmed = name.trim();
@@ -202,17 +185,11 @@ function DepartmentForm({ editDept, onDone }: { editDept: Department | null; onD
         <Label>
           Status <span aria-hidden="true">*</span>
         </Label>
-        {statusLocked ? (
-          <Alert>
-            <AlertDescription>Only a Super Administrator can change this department&apos;s status.</AlertDescription>
-          </Alert>
-        ) : null}
         <div className="tw:w-full">
           <SearchSelect
             items={STATUS_ITEMS}
             value={status}
             onChange={(next) => setStatus(next === "deactivated" ? "deactivated" : "active")}
-            disabled={statusLocked}
             aria-label="Department status"
           />
         </div>

@@ -8,8 +8,7 @@ import { firstOpenDate } from "@/modules/finance/month-close";
 import { PAYMENT_METHODS, type Payment } from "@/modules/finance/types";
 import { totalVerifiedCentavos } from "@/modules/finance/rules";
 import { hasOperationPermission } from "@/modules/identity/permissions";
-import { BROAD_BUSINESS_ROLES, canSeeContractRecord } from "@/modules/identity/record-scope";
-import { activeRoles } from "@/modules/identity/active-roles";
+import { canSeeContractRecord } from "@/modules/identity/record-scope";
 import type { OrgMember } from "@/modules/organization/types";
 import { DEFAULT_IGP_GRANT_TIER_RULES, type IgpBuyerMembership, type IgpGrantTierRule, type IgpProject, type IgpReceipt, type IgpSale, type IgpScheme, type IgpUnit, type JadAccreditation } from "@/modules/igp/types";
 import { formatIgpSeriesNumber, grantTierRulesProblem, igpChecklist, igpCountedPayments, igpGrantTier, igpMilestones, igpPriceBand, igpReceiptPayment, isIgpDefaultReviewDue, jadAccreditationOn, jadNumberProblem } from "@/modules/igp/rules";
@@ -116,7 +115,7 @@ function toIgpSale(row: IgpRow, computeRegisterMilestones = true): IgpSaleRecord
 function canSeeSale(actor: Actor, sale: Pick<IgpSale, "sellerMemberId" | "referrerMemberId" | "genealogy">): boolean {
   const identity = actor.identity;
   if (identity.status !== "active") return false;
-  if (activeRoles(identity).some((role) => BROAD_BUSINESS_ROLES.has(role))) return true;
+  if (hasOperationPermission(identity, "sales.viewAll")) return true;
   const own = identity.memberId !== null && (identity.memberId === sale.sellerMemberId || identity.memberId === sale.referrerMemberId);
   return (hasOperationPermission(identity, "sales.viewOwn") && own) ||
     (hasOperationPermission(identity, "sales.viewTeam") && (own || canSeeContractRecord(identity, { genealogy: sale.genealogy })));
@@ -469,7 +468,7 @@ async function submitReceipt(actor: Actor, sale: IgpSaleRecord, input: SubmitIgp
   if (typed && (await paperNumberTaken(typed))) throw conflict("duplicate_number", "This OR or reference number is already used by another payment. A duplicate is not accepted.");
   const existing = sale.receipts;
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    const documentNo = typed ?? (input.method === "Cash" ? await nextFreeCashDocumentNo(paidDate) : null);
+    const documentNo = typed ?? (input.method === "Cash" ? await nextFreeCashDocumentNo(paidDate, input.purpose) : null);
     if (!documentNo) throw invalid("Enter the OR or bank reference number.", { documentNo: "Enter the OR or bank reference number." });
     const submittedAt = nowIso();
     const receipt: Receipt = {
@@ -575,7 +574,7 @@ async function recordSale(actor: Actor, input: RecordIgpSale): Promise<IgpSaleRe
     const same = Boolean(input.referrerMemberId) && input.referrerMemberId === input.sellerMemberId;
     const { reference, issue } = await settleReferralReference({ same, date: input.referralDate, field: "referralDate" });
     if (reference) sale.referralReference = reference;
-    const documentNo = input.payment.documentNo?.trim() || (input.payment.method === "Cash" ? await nextFreeCashDocumentNo(input.payment.paidDate) : null);
+    const documentNo = input.payment.documentNo?.trim() || (input.payment.method === "Cash" ? await nextFreeCashDocumentNo(input.payment.paidDate, input.entry === "reservation" ? "reservation" : "down_payment") : null);
     if (!documentNo) throw invalid("Enter the OR or bank reference number.");
     const receipt = receiptFor(actor, input, documentNo);
     sale.receipts = [receipt];

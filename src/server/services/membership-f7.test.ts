@@ -141,7 +141,7 @@ describe.skipIf(!up)("membership and Stay Points end to end (emulators)", () => 
       return row;
     };
     await pay("reservation", 1_000_000, "res");
-    await contracts.recordSignedAgreement(admin, contract.id);
+    await contracts.recordSignedAgreement(admin, contract.id, { bytes: Buffer.from("%PDF-1.4\nsigned"), fileName: "signed.pdf" });
     // Spot cash settles in full: the balance receipt completes the membership purchase (full settlement).
     const settlement = await pay("full", 9_000_000, "full");
     return { contract: (await records.loadContract(contract.id))!.contract, sale: submitted.sale!, settlement };
@@ -184,6 +184,7 @@ describe.skipIf(!up)("membership and Stay Points end to end (emulators)", () => 
     });
     const bill = entered.spends.find((item) => item.status === "submitted")!;
     expect(bill.verificationRef).toBeTruthy();
+    expect(bill.verificationRef).toMatch(new RegExp(`^SPB-${bill.date.replaceAll("-", "")}-\\d{4}$`));
     await stayPoints.act(finance, { action: "approve", spendId: bill.id });
 
     // The Year 1 period qualifies, so the fixed Bronze-like tranche releases in full: 7,000 weekday + 3,000 weekend.

@@ -111,38 +111,47 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 # Latest Session Snapshot
 
 ## 1. Session Metadata
-- Saved 2026-12-15 12:13 Asia/Manila; repository `afhomes-platform`; branch `orlando/develop`; HEAD `d0f736a0f0e30c6f79a8c4f5448a5c9c1cc7a9b8`.
-- Claude Code. Objective: diagnose the empty production Sales view, change the Super Admin default, and release it. Phase: default live; specific missing record follow-up remains open.
+- Saved 2026-12-17 (Asia/Manila, approximate morning). Repository `afhomes-platform`, branch `orlando/develop`, HEAD `b237547`. Tool: OpenCode; model DeepSeek V4.1 Flash 1214 Fast (`opencode-go`). Objective: improve local development speed, apply owner print/UI refinements, and keep local work verified. Earlier context came from the prior saved snapshot and this conversation; no missing context was invented.
 
 ## 2. Current Project State
-- Firebase App Hosting in Singapore showed `9a51c6291b8300bf9dce8c80fae9bdb29c06575e` as live. The signed-in production browser confirmed Sales opened on **Team sales** for a Super Admin.
-- Earlier production inspection found a sample sale as **Awaiting Approval** under **Team sales** while **My sales** was empty. After deployment, both Team sales and Contracts showed zero rows for the checked session. The specific finalized contract in the owner's later screenshot was not located; no deletion, access issue, or root cause was confirmed.
-- Local Next.js was restarted with `npm run dev -- --webpack --hostname 127.0.0.1 --port 3000` after Turbopack returned HTTP 500 with CSS worker exit `0xc0000142`. Firebase emulators were left running; current process state should be rechecked if needed.
+- Integration commit `b237547` is pushed to `orlando/develop`, `develop`, and `claud/develop`; working changes made afterward remain uncommitted. Windows `npm run dev` now uses Turbopack with Node source maps disabled automatically in `scripts/dev-api.mjs`; `next.config.ts` keeps Webpack dev routes warm for 10 minutes. Local port 3000 was restarted with `npm run dev -- --hostname 127.0.0.1` after the Grant rule change and `/login` returned 200. Port 3100 was the prebuilt preview (`npm run preview:local`); current health was not rechecked during save.
+- Owner rule in `docs/business-rules/06-issuance.md` now makes numbered Reservation Agreement and VIP Grant ready to print once the sale is approved, full scheduled reservation fee is net verified, and VIP Number is issued. Printing is dynamic from latest saved customer details and approved contract terms, keeps the same VIP Number, and does not sign, acknowledge full payment, or activate membership. Grant reprints pause below the applicable net threshold.
 
 ## 3. Important Decisions
-- Team sales is the default only for active Super Admins with a member link and the existing Team sales option. Manual switching, other defaults, and server visibility rules stay unchanged.
-- Customer registration approval does not create a sale. First VIP contract submission records a Pending sale; approval and 25% approved collections are separate from visibility in the list.
-- Prior decision: use `portal.afhomes.com.ph`; replacing the existing A record switches traffic away from the old server. Use Firebase's **Migrate domain** flow if it must stay available until cutover. All prior approvals are limited to the actions already authorized.
+- Owner explicitly directed the 2026-12-16 rule change above, replacing Grant requirements for signed agreement, finalized contract, and first installment. Plans without a reservation fee use the saved initial-payment threshold used for VIP issuance.
+- System role table actions (Edit Access / View Access) belong inside each row's three-dot menu; locked roles only view. Contract button label is “Record Agreement”. Customer action menu uses distinct text colors only, with no solid backgrounds.
+- Staged file selection must be reversible (Change / Remove) across upload fields. Removal only clears the unsaved selection/reference in the dialog; it does not delete saved signed documents or verified evidence. Print preview dialog shows all actions in the footer (no overflow dropdown), scrolls its body while keeping footer reachable, and uses short “Generated · date/time” metadata.
+- Git and deployment actions require explicit owner commands. The last all-files authorization covered commit `b237547`; current edits have not been committed or pushed.
 
 ## 4. Completed Work
-- Updated `src/panels/admin/pages/sales-page.tsx` and added `src/panels/admin/pages/sales-page.test.tsx`. Local commit `d0f736a`; isolated release commit `9a51c62` has parent `fba56a3` and exactly the same two changed files, excluding investigation notes in `198574e`.
-- With explicit owner approval, pushed `9a51c62` directly to `release/v1.0` without force or a PR; verified the remote branch and Firebase automatic rollout. No production database writes, migration, connector deployment, or Storage rule changes.
+- Committed `31224c0` (Windows Turbopack dev startup), `81c2461` (saved notes), and `b237547` (`Enable VIP Grant printing after reservation verification`): print rule, Grant eligibility tests and print dialog behavior, system role row menu, “Record Agreement” label. `b237547` included 11 files; 61 focused tests and TypeScript passed before commit; atomic non-force push verified all three targets at `b237547`.
+- Uncommitted this session:
+  - Customer actions: `src/panels/admin/actions/customer-actions.ts`, `.test.ts`, `src/panels/admin/pages/customer-detail.tsx`, `src/shared/ui/button.tsx`, `src/shared/components/modern/row-menu.test.tsx`. Distinct menu text colors: Open Contract info/blue, Approve success/green, Send Back warning/amber, New Purchase violet, Correct Data orange (teal for draft/sent-back fix), Reject gray, Permanent Delete burgundy; burgundy menu style is text-only.
+  - Shared reversible picker: new `src/shared/forms/modern/file-picker.tsx` and `.test.tsx`; integrated in `src/panels/admin/documents/print-controls.tsx`, `src/panels/admin/components/payment-actions.tsx`, `src/panels/admin/components/commission-shared.tsx`, and `src/panels/admin/pages/leader-payroll.tsx`. Existing photo/document uploaders and customer-wizard already had change/remove controls and were not redesigned.
+  - Print dialog polish: `src/shared/ui/dialog.tsx` adds opt-in `showAllActions` footer; `print-controls.tsx` uses a flex column with scrollable content and fixed wrapping footer. Signed PDF section has short inline note “Optional PDF · 5 MB max · Not saved”; generated timestamp shown as “Generated · date/time”; Download Signed appears in footer when attached. Tests updated in `print-controls.test.tsx`.
 
 ## 5. Git Working Tree
-- Before this save: clean; no staged, unstaged, untracked, deleted, or renamed files. This save changes only `workflow/save-session.md` (this-session, unstaged). No Git writes during `/save`.
+- Branch `orlando/develop`, HEAD `b237547`. Staged: none.
+- Unstaged modified (all this-session): `src/panels/admin/actions/customer-actions.test.ts`, `src/panels/admin/actions/customer-actions.ts`, `src/panels/admin/components/commission-shared.tsx`, `src/panels/admin/components/payment-actions.tsx`, `src/panels/admin/documents/print-controls.test.tsx`, `src/panels/admin/documents/print-controls.tsx`, `src/panels/admin/pages/customer-detail.tsx`, `src/panels/admin/pages/leader-payroll.tsx`, `src/shared/components/modern/row-menu.test.tsx`, `src/shared/ui/button.tsx`, `src/shared/ui/dialog.tsx`.
+- Untracked (new, this-session): `src/shared/forms/modern/file-picker.tsx`, `src/shared/forms/modern/file-picker.test.tsx`.
+- No deletions or renames. During this save only `workflow/save-session.md` is modified (this-session, unstaged); no Git writes occurred.
 
 ## 6. Pending Tasks
-- If asked, trace the exact production contract by reference and check Sales scope, contract linkage, and audit history read-only. Do not retry approvals or create test records in production without explicit approval.
-- Domain cutover still pending from prior snapshot: last recorded **Needs setup**. See `docs/deployment/deployment-record.md` for DNS, HTTPS, sign-in and Turnstile checks; no DNS changes in this session.
-- Prior Dec 14 customer approval 422 and deal approval 409s remain unresolved; see `198574e:workflow/save-session.md` for evidence and the Dec 9 purge/sign-in 500s. The earlier `b35d1a7` release evidence entry and Finance info-icon browser check remain open.
+- Owner review and explicit commit/push/merge instruction for the current uncommitted UI/upload changes. Do not include unrelated work or infer push authorization.
+- Verify final uncommitted changes after the last layout/Generated timestamp edits; a signed-in browser check of the print dialog, menus, and upload change/remove behavior is still outstanding.
+- Earlier release gates remain separate: rerun the 50-record bulk-cleanup emulator timeout test before full emulator confirmation; obtain exact VIP Grant legal wording sign-off; reconcile `docs/review/implementation-review.md` status contradiction; review and separately authorize production schema/migration/deployment. Do not push or deploy without explicit owner instruction.
 
 ## 7. Verification State
-- Focused Sales test failed on the old default, then all four cases passed. Frontend/domain suite: 1,646 passed. Lint, TypeScript, build, and diff checks passed. Build logged two missing local emulator environment messages during page generation but completed. The full server/API emulator suite was not run for this UI change.
-- Local `/` and `/login` returned HTTP 200 after restart; local sign-in not tested. Production browser verified default filter, not visibility of the specific finalized contract. Custom-domain HTTPS/sign-in checks not performed.
+- Latest `src/panels/admin/documents/print-controls.test.tsx`: 14/14 passed after the “Generated” metadata change; `git diff --check` passed for the working tree.
+- Earlier this session: FilePicker + print-controls 15/15 passed; file-picker, profile-uploader, print-controls, leader-payroll, commission-shared total 30/30 passed; customer-actions + row-menu 23/23 passed after gray/orange changes. TypeScript passed before the last Print dialog layout/Generated timestamp refinements; `check-names` passed earlier during the FilePicker integration. Full lint, full production build, and full emulator suite were not rerun after the latest uncommitted edits. No live browser QA was performed for the latest UI changes.
+- Prior full emulator run recorded 432 passed, 1 timed out (`bulk deletes exactly the previewed records at the 50-record cap` at 120000 ms); prior browser checks were limited to local HTTP/Turbopack pages.
 
 ## 8. Next Session Instructions
-- Run `/load`, verify Git, and wait for the owner. For a missing sale use `src/panels/admin/pages/sales-page.tsx`, `src/server/services/views.ts`, and `src/server/services/contracts.ts`. Prefer read-only evidence and preserve the scope and approval rules. Before any future release, compare its exact diff with the live branch; do not publish session notes as a side effect.
+- Run `/load`, verify branch/HEAD and the unstaged/untracked changes above. Inspect `print-controls.tsx`, `file-picker.tsx`, `dialog.tsx`, `customer-actions.ts`, and their tests before editing further.
+- If owner authorizes verification, run focused Vitest files for changed areas, `npx tsc --noEmit`, and a signed-in browser check of print dialog layout, footer actions, timestamp, menu colors, and uploads. Wait for explicit owner command before Git staging/commit/push or deployment. Preserve existing uncommitted work and local emulator data.
 
 ## 9. Execution Recommendation
-- Start with read-only investigation. For a focused evidence check, Sonnet 5.5 at medium effort is the project recommendation; Ultracode off. Use narrow audit or log filters and verify the exact record.
+- Phase: local UI refinement and verification handoff.
+- Recommended next mode: focused implementation/verification after owner authorization; medium effort; current model `DeepSeek V4.1 Flash 1214 Fast` (`opencode-go`). Ultracode not needed. Token optimization: targeted reads and focused tests only; reason to resume is finishing/reviewing current local changes before any explicit integration instruction.
+
 <!-- SESSION_SNAPSHOT_END -->

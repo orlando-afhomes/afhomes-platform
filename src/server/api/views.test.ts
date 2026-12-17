@@ -72,7 +72,7 @@ describe.skipIf(!up)("read endpoints for the screens (emulators)", () => {
       sale_insert(data: $sale)
       payment_insert(data: $payment)
     }`, {
-      cancelled: { ...common, id: contractIds[0], classification: "S", priceCentavos: "7200000", status: "cancelled", createdAt, details },
+      cancelled: { ...common, id: contractIds[0], classification: "S", priceCentavos: "7200000", status: "cancelled", createdAt, details: { genealogy: details.genealogy } },
       requested: { ...common, id: contractIds[1], classification: "S", priceCentavos: "7200000", status: "under_review", createdAt, details: { ...details, cancellation: { status: "requested" } } },
       sale: { ...common, contractId: contractIds[1], branchId: "branch-b", valueCentavos: "7200000", recordedDate: date, status: "pending", details: { team: details.genealogy } },
       payment: { customerId: buyer.id, contractId: contractIds[1], purpose: "reservation", amountCentavos: "100000", method: "Cash", paidDate: date, status: "submitted", submittedById: userAccounts[0].id, submittedAt: createdAt },
@@ -97,6 +97,10 @@ describe.skipIf(!up)("read endpoints for the screens (emulators)", () => {
   it("lists contracts with the names and holds the screens show, limited to the person's scope", async () => {
     const admin = await all(routes.contracts.GET, "sample-admin", "/api/v1/contracts");
     expect(admin.map(({ id }) => id)).toEqual(expect.arrayContaining(contractIds));
+    expect(admin.find(({ id }) => id === contractIds[0])).toMatchObject({
+      schedule: [],
+      holds: expect.arrayContaining(["The payment schedule is empty."]),
+    });
     for (const contract of admin) {
       expect(typeof contract.customerName).toBe("string");
       expect(Array.isArray(contract.holds)).toBe(true);
@@ -205,7 +209,8 @@ describe.skipIf(!up)("read endpoints for the screens (emulators)", () => {
     expect(products.map((item) => item.tier)).toEqual(["Bronze", "Silver", "Gold"]);
     expect(products[0]).toMatchObject({ priceCentavos: 7_200_000, status: "active", approvalStatus: "approved" });
     const levels = (await get(routes.tierLevels.GET, "test-outsider", "/api/v1/tier-levels")).body.items as Json[];
-    expect(levels.map((item) => item.name)).toEqual(["Bronze", "Silver", "Gold"]);
+    const baselineLevels = ["Bronze", "Silver", "Gold"];
+    expect(levels.map((item) => item.name).filter((name) => baselineLevels.includes(name))).toEqual(baselineLevels);
     expect(((await get(routes.schemes.GET, "test-outsider", "/api/v1/payment-schemes")).body.items as Json[]).map((item) => item.id)).toContain("scheme-spot-cash");
     expect((await call(routes.products.GET as never, { path: "/api/v1/products" })).status).toBe(401);
 

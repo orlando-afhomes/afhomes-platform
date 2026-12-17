@@ -11,6 +11,19 @@ afterEach(() => {
 });
 
 describe("RowActionsMenu item tones", () => {
+  it("distinguishes destructive actions by text color without a solid fill", async () => {
+    const user = userEvent.setup();
+    render(<RowActionsMenu itemName="Customer" extraItems={[
+      { key: "reject", label: "Reject", tone: "danger", icon: X, onClick: () => {} },
+      { key: "purge", label: "Permanent Delete", variant: "burgundy", icon: Circle, onClick: () => {} },
+    ]} />);
+    await user.click(screen.getByRole("button", { name: "Actions for Customer" }));
+    const remove = await screen.findByRole("menuitem", { name: "Permanent Delete" });
+    expect(remove).toHaveClass("tw:text-(--color-burgundy)!");
+    expect(remove).not.toHaveClass("tw:bg-(--color-burgundy)!");
+    expect(screen.getByRole("menuitem", { name: "Reject" })).toHaveAttribute("data-variant", "destructive");
+  });
+
   it("colors extra items by tone and keeps the danger boolean working", async () => {
     const user = userEvent.setup();
     render(

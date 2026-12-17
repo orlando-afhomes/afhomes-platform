@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Contract } from "@/modules/contracts/types";
-import { buildCollectionLedger, buildScheduleState, collectionStateFor, customerCollections, daysPastDue, exceedsContractPrice, findDocumentConflict, findDuplicatePayment, findReferenceConflict, findSuggestedMatch,periodCollections, isFullySettled, meetsRequiredInitial, netVerifiedCentavos, outstandingBalanceCentavos, totalVerifiedCentavos } from "./rules";
+import { buildCollectionLedger, buildScheduleState, collectionStateFor, customerCollections, daysPastDue, exceedsContractPrice, findDocumentConflict, findDuplicatePayment, findReferenceConflict, findSuggestedMatch,periodCollections, isFullySettled, meetsRequiredInitial, netVerifiedCentavos, outstandingBalanceCentavos, totalVerifiedCentavos, unpaidAmountForPurpose } from "./rules";
 import type { Payment } from "./types";
 
 const payment = (over: Partial<Payment> = {}): Payment => ({
@@ -70,6 +70,41 @@ describe("buildScheduleState", () => {
   it("never marks a line with no due date overdue, and one payment can settle every line", () => {
     expect(buildScheduleState({ schedule }, [], "2030-01-01")[3].status).toBe("upcoming");
     expect(buildScheduleState({ schedule }, [payment({ amountCentavos: 4_000_000 })], "2030-01-01").every((state) => state.status === "paid")).toBe(true);
+  });
+});
+
+describe("unpaidAmountForPurpose", () => {
+  const plan = {
+    priceCentavos: 10_000_000,
+    schedule: [
+      { seq: 1, label: "Reservation fee", purpose: "reservation" as const, amountCentavos: 1_000_000, dueDate: null },
+      { seq: 2, label: "Down payment", purpose: "down_payment" as const, amountCentavos: 2_000_000, dueDate: null },
+      { seq: 3, label: "MA1", purpose: "installment" as const, amountCentavos: 1_500_000, dueDate: null },
+      { seq: 4, label: "MA2", purpose: "installment" as const, amountCentavos: 1_500_000, dueDate: null },
+      { seq: 5, label: "Balance", purpose: "full" as const, amountCentavos: 4_000_000, dueDate: null },
+    ],
+  };
+
+  it("returns the remaining unpaid amount for each purpose", () => {
+    const payments = [payment({ amountCentavos: 600_000 }), payment({ id: "pending", status: "submitted", amountCentavos: 5_000_000 })];
+    expect(unpaidAmountForPurpose(plan, payments, "reservation", "2026-11-10")).toBe(400_000);
+    expect(unpaidAmountForPurpose(plan, payments, "down_payment", "2026-11-10")).toBe(2_000_000);
+    expect(unpaidAmountForPurpose(plan, payments, "installment", "2026-11-10")).toBe(1_500_000);
+    expect(unpaidAmountForPurpose(plan, payments, "full", "2026-11-10")).toBe(9_400_000);
+  });
+
+  it("uses the next unpaid installment's remaining amount after an earlier installment is partly paid", () => {
+    const payments = [payment({ amountCentavos: 3_500_000 })];
+    // 1,000,000 reservation + 2,000,000 down payment + 500,000 of MA1: MA1 still has 1,000,000 unpaid.
+    expect(unpaidAmountForPurpose(plan, payments, "installment", "2026-11-10")).toBe(1_000_000);
+  });
+
+  it("clears a purpose that is already fully paid and clears every purpose when settled", () => {
+    expect(unpaidAmountForPurpose(plan, [payment({ amountCentavos: 1_000_000 })], "reservation", "2026-11-10")).toBeNull();
+    expect(unpaidAmountForPurpose(plan, [payment({ amountCentavos: 10_000_000 })], "reservation", "2026-11-10")).toBeNull();
+    expect(unpaidAmountForPurpose(plan, [payment({ amountCentavos: 10_000_000 })], "down_payment", "2026-11-10")).toBeNull();
+    expect(unpaidAmountForPurpose(plan, [payment({ amountCentavos: 10_000_000 })], "installment", "2026-11-10")).toBeNull();
+    expect(unpaidAmountForPurpose(plan, [payment({ amountCentavos: 10_000_000 })], "full", "2026-11-10")).toBeNull();
   });
 });
 

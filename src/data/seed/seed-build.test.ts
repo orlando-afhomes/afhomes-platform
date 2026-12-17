@@ -54,7 +54,7 @@ describe("seed build", () => {
     const payment = store.payments.find((item) => item.method === "Cash" && item.status === "submitted" &&
       store.igp.sales.some((sale) => sale.id === item.saleId))!;
 
-    expect(payment.documentNo).toMatch(/^OR-20261119-\d{4}$/);
+    expect(payment.documentNo).toMatch(/^RES-20261119-\d{4}$/);
     expect(store.payments.filter((item) => item.documentNo === payment.documentNo)).toHaveLength(1);
   });
 });

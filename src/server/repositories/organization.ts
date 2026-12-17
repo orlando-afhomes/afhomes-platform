@@ -2,8 +2,8 @@ import "server-only";
 import { dbRead, listAll } from "@/server/db";
 import { manilaDateOf } from "@/shared/lib/dates";
 import type { Account } from "@/modules/accounts/types";
-import type { DevRole } from "@/modules/identity/types";
-import type { Department, DepartmentRole, StaffMember } from "@/modules/organization/types";
+import { customRoleAssignment } from "@/modules/accounts/role-approval";
+import type { Department, StaffMember } from "@/modules/organization/types";
 
 type Json = Record<string, unknown>;
 
@@ -37,38 +37,13 @@ export async function loadDepartment(id: string): Promise<Department | null> {
   return result.department ? toDepartment(result.department) : null;
 }
 
-// ------------------------------------------------------------ department roles
-export type DepartmentRoleRow = { id: string; name: string; moduleIds: string[] | null; status: string; isProtected: boolean; createdAt: string; department: { id: string } | null };
-export const ROLE_FIELDS = "id name moduleIds status isProtected createdAt department { id }";
-
-export function toDepartmentRole(row: DepartmentRoleRow): DepartmentRole {
-  return {
-    id: row.id,
-    name: row.name,
-    departmentId: row.department?.id ?? "",
-    moduleIds: row.moduleIds ?? [],
-    status: row.status === "deactivated" ? "deactivated" : "active",
-    createdAt: manilaDateOf(row.createdAt),
-    isProtected: row.isProtected,
-  };
-}
-
-export async function loadDepartmentRoles(): Promise<DepartmentRole[]> {
-  return (await listAll<DepartmentRoleRow>("departmentRoles", ROLE_FIELDS)).map(toDepartmentRole);
-}
-
-export async function loadDepartmentRole(id: string): Promise<DepartmentRole | null> {
-  const result = await dbRead<{ departmentRole: DepartmentRoleRow | null }>(`query($id: UUID!) { departmentRole(id: $id) { ${ROLE_FIELDS} } }`, { id });
-  return result.departmentRole ? toDepartmentRole(result.departmentRole) : null;
-}
-
 // ---------------------------------------------------------------- staff
 export type StaffRow = {
   id: string; displayName: string; position: string; status: string; email: string; createdAt: string;
-  profile: Json | null; department: { id: string } | null; departmentRole: { id: string } | null;
+  profile: Json | null; department: { id: string } | null;
   userAccounts_on_staff: Array<{ id: string }>;
 };
-export const STAFF_FIELDS = "id displayName position status email createdAt profile department { id } departmentRole { id } userAccounts_on_staff { id }";
+export const STAFF_FIELDS = "id displayName position status email createdAt profile department { id } userAccounts_on_staff { id }";
 
 export function toStaff(row: StaffRow): StaffMember {
   return {
@@ -76,7 +51,6 @@ export function toStaff(row: StaffRow): StaffMember {
     displayName: row.displayName,
     position: row.position,
     departmentId: row.department?.id ?? null,
-    departmentRoleId: row.departmentRole?.id ?? null,
     status: row.status as StaffMember["status"],
     email: row.email,
     createdAt: manilaDateOf(row.createdAt),
@@ -133,8 +107,13 @@ const KNOWN_ROLES = new Set<string>(["super_admin", "admin", "finance", "hr", "c
 
 export function toAccount(row: AccountRow): Account {
   const roleIds = row.roleAssignments_on_user
-    .filter((assignment) => assignment.status === "active" && KNOWN_ROLES.has(assignment.role))
-    .map((assignment) => assignment.role as DevRole);
+    .filter((assignment) => assignment.status === "active")
+    .map((assignment) => {
+      const custom = customRoleAssignment(assignment.role);
+      if (custom) return custom;
+      return KNOWN_ROLES.has(assignment.role) ? assignment.role : null;
+    })
+    .filter((role): role is string => role !== null);
   return {
     id: row.id,
     displayName: row.displayName,

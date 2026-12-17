@@ -4,7 +4,7 @@ import type { MemberRepository } from "@/data/contracts/member-repository";
 import type { ProductRepository } from "@/data/contracts/product-repository";
 import type { AccountRepository } from "@/data/contracts/account-repository";
 import type { DepartmentRepository } from "@/data/contracts/department-repository";
-import type { DepartmentRoleRepository } from "@/data/contracts/role-repository";
+import type { CustomRoleRepository } from "@/data/contracts/custom-role";
 import type { RoleAccessRepository } from "@/data/contracts/role-access";
 import type { StaffRepository } from "@/data/contracts/staff-repository";
 import type { ContractRepository } from "@/data/contracts/contract-repository";
@@ -37,7 +37,7 @@ export type Repositories = {
   products: ProductRepository;
   accounts: AccountRepository;
   departments: DepartmentRepository;
-  roles: DepartmentRoleRepository;
+  customRoles: CustomRoleRepository;
   roleAccess: RoleAccessRepository;
   staff: StaffRepository;
   accreditations: AccreditationRepository;

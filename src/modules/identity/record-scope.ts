@@ -4,7 +4,7 @@ import type { Customer } from "@/modules/customers/types";
 
 
 import { activeRoles } from "./active-roles";
-import { hasModuleAction } from "./permissions";
+import { hasModuleAction, hasOperationPermission } from "./permissions";
 
 export type MemberScope = { members: readonly OrgMember[] };
 export type CustomerScope = { customers: readonly Pick<Customer, "id" | "ownerMemberId">[] };
@@ -15,22 +15,25 @@ export const BROAD_ROLES = new Set(["super_admin", "admin", "clerk"]);
 /** Contracts, sales and payments are also visible to Finance without being in the sales team. */
 export const BROAD_BUSINESS_ROLES = new Set(["super_admin", "admin", "finance", "clerk"]);
 
-/** Admin, Super Admin, Finance and Clerk see every contract; sellers see contracts whose recorded team includes them. */
-export function canSeeContractRecord(identity: DevIdentity, contract: { genealogy: ReadonlyArray<{ memberId: string }> }): boolean {
+/** Own follows the closing seller. Team follows the sales attribution recorded on the deal. */
+export function canSeeContractRecord(identity: DevIdentity, contract: { sellerMemberId?: string | null; genealogy: ReadonlyArray<{ memberId: string }> }): boolean {
   if (!isActiveIdentity(identity)) return false;
-  if (activeRoles(identity).some((role) => BROAD_BUSINESS_ROLES.has(role))) return true;
-  return Boolean(identity.memberId) && (contract.genealogy ?? []).some((entry) => entry.memberId === identity.memberId);
+  if (hasOperationPermission(identity, "sales.viewAll")) return true;
+  const memberId = identity.memberId;
+  if (!memberId) return false;
+  const own = contract.sellerMemberId === memberId;
+  return (own && hasOperationPermission(identity, "sales.viewOwn")) ||
+    (hasOperationPermission(identity, "sales.viewTeam") && (own || (contract.genealogy ?? []).some((entry) => entry.memberId === memberId)));
 }
 
 export function canRequestNonStandardLevelChange(identity: DevIdentity, contract: Parameters<typeof canSeeContractRecord>[1]): boolean {
   if (!hasModuleAction(identity, "sales", "view") || !canSeeContractRecord(identity, contract)) return false;
-  const roles = activeRoles(identity);
-  return (roles.includes("clerk") && hasModuleAction(identity, "sales", "edit")) || roles.some((role) => role === "svd" || role === "ssm" || role === "sm" || role === "ost");
+  return hasModuleAction(identity, "sales", "edit") || hasOperationPermission(identity, "sales.viewOwn") || hasOperationPermission(identity, "sales.viewTeam");
 }
 
 export function canConfirmNonStandardLevelChange(identity: DevIdentity, approvedBy: string | null): boolean {
-  const roles = activeIdentityRoles(identity);
-  return identity.id === approvedBy ? roles.includes("super_admin") : roles.includes("finance");
+  if (identity.id === approvedBy) return activeRoles(identity).includes("super_admin");
+  return hasOperationPermission(identity, "finance.verify");
 }
 
 export function isActiveIdentity(identity: DevIdentity) {
@@ -44,8 +47,7 @@ export function activeIdentityRoles(identity: DevIdentity): string[] {
 
 /** A Clerk can correct only the receipt they entered. Office administrators retain their override. */
 export function canCorrectPayment(identity: DevIdentity, submittedBy: string): boolean {
-  return isActiveIdentity(identity) && (identity.id === submittedBy ||
-    activeIdentityRoles(identity).some((role) => role === "super_admin" || role === "admin"));
+  return isActiveIdentity(identity) && (identity.id === submittedBy || hasOperationPermission(identity, "finance.verify"));
 }
 
 /** Everyone below `memberId`. One pass groups people by parent, then a walk collects them, so 14,000 sellers stay fast. */
@@ -73,43 +75,42 @@ export function getDescendantIds(memberId: string, members: readonly OrgMember[]
 
 export function getVisibleMemberIds(identity: DevIdentity, store: MemberScope): Set<string> {
   if (!isActiveIdentity(identity)) return new Set();
-  const roles = activeIdentityRoles(identity);
-  if (roles.some((role) => BROAD_ROLES.has(role))) {
+  if (hasOperationPermission(identity, "customers.viewAll")) {
     return new Set(store.members.map((member) => member.id));
   }
   const member = identity.memberId ? store.members.find((item) => item.id === identity.memberId) : null;
-  if (!member) return new Set();
+  const own = hasOperationPermission(identity, "sales.viewOwn") || hasOperationPermission(identity, "sales.viewTeam");
+  const team = hasOperationPermission(identity, "sales.viewTeam");
+  if (!member || (!own && !team)) return new Set();
   const visible = new Set<string>([member.id]);
-  // SVD/SSM/SM designations are automatically IST (doc 02 §2.1); no separate ist role.
-  const hasManagerRole = roles.some((role) => role === "svd" || role === "ssm" || role === "sm");
-  if (hasManagerRole) {
-    for (const descendant of getDescendantIds(member.id, store.members)) {
-      visible.add(descendant);
-    }
-  } else if (roles.includes("ost")) {
-    visible.clear();
-    visible.add(member.id);
+  if (team) {
+    for (const descendant of getDescendantIds(member.id, store.members)) visible.add(descendant);
   }
   return visible;
 }
 
+export function getCustomerScopeOwners(identity: DevIdentity, store: MemberScope): Set<string> {
+  if (!isActiveIdentity(identity) || !identity.memberId) return new Set();
+  const owners = hasOperationPermission(identity, "customers.viewDownline")
+    ? getDescendantIds(identity.memberId, store.members) : new Set<string>();
+  if (hasOperationPermission(identity, "customers.viewOwn")) owners.add(identity.memberId);
+  return owners;
+}
+
 export function getVisibleCustomerIds(identity: DevIdentity, store: CustomerScope, visibleMembers: Set<string>): Set<string> {
   if (!isActiveIdentity(identity)) return new Set();
-  const roles = activeIdentityRoles(identity);
-  if (roles.some((role) => BROAD_ROLES.has(role))) {
+  if (hasOperationPermission(identity, "customers.viewAll")) {
     return new Set(store.customers.map((customer) => customer.id));
   }
-  return new Set(
-    store.customers
-      .filter((customer) => customer.ownerMemberId !== null && visibleMembers.has(customer.ownerMemberId))
-      .map((customer) => customer.id),
-  );
+  const own = hasOperationPermission(identity, "customers.viewOwn");
+  const downline = hasOperationPermission(identity, "customers.viewDownline");
+  return new Set(store.customers.filter(({ ownerMemberId }) => ownerMemberId !== null && (
+    ownerMemberId === identity.memberId ? own : (downline && visibleMembers.has(ownerMemberId))
+  )).map(({ id }) => id));
 }
 
 export function canManageCustomers(identity: DevIdentity) {
-  return isActiveIdentity(identity) && activeIdentityRoles(identity).some((role) =>
-    BROAD_ROLES.has(role) || role === "svd" || role === "ssm" || role === "sm" || role === "ost",
-  );
+  return isActiveIdentity(identity) && (hasModuleAction(identity, "customers", "edit") || hasOperationPermission(identity, "customers.draft"));
 }
 
 export type UplineSummary = {

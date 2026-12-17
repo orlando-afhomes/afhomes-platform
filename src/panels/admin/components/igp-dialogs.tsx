@@ -11,7 +11,7 @@ import { IGP_DOCUMENT_LABELS, JAD_PREFIXES, buildJadNumber, defaultJadPrefix, ja
 import type { IgpClauses, IgpDocumentKey, IgpEntry, IgpScheme } from "@/modules/igp/types";
 import type { ConfirmTone } from "@/shared/components/modern/app-alert";
 import { FormDialog } from "@/shared/components/modern/form-dialog";
-import { receiptNumberExample } from "@/shared/forms/example-text";
+import { CASH_RECEIPT_HINT, receiptNumberExample } from "@/shared/forms/example-text";
 import { MoneyField, PercentField, SelectField, StandardDateField, TextAreaField, TextField } from "@/shared/forms/modern";
 import { manilaToday } from "@/shared/lib/dates";
 import { centavosToInputText, parsePesoToCentavos } from "@/shared/lib/money";
@@ -130,7 +130,7 @@ export function IgpSaleDialog({ register, sale, mode, onClose }: {
           disabled={method === "Cash"}
           maxLength={40}
           hint={method === "Cash"
-            ? "Assigned when you submit a cash payment (OR-YYYYMMDD-NNNN)."
+            ? CASH_RECEIPT_HINT
             : "Number of the Invoice, Official Receipt, or Collection Receipt issued for this collection."}
         />
       </>}
@@ -168,7 +168,7 @@ export function IgpReceiptDialog({ sale, onClose }: { sale: IgpSaleView; onClose
         disabled={method === "Cash"}
         maxLength={40}
         hint={method === "Cash"
-          ? "Assigned when you submit a cash payment (OR-YYYYMMDD-NNNN)."
+          ? CASH_RECEIPT_HINT
           : "Number of the Invoice, Official Receipt, or Collection Receipt issued for this collection."}
       />
     </IgpForm>

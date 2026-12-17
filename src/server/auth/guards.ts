@@ -2,16 +2,16 @@ import "server-only";
 import { ApiError } from "@/server/api/errors";
 import { activeRoles } from "@/modules/identity/active-roles";
 import {
+  ACCESS_MANAGEMENT_OPERATIONS,
   ALL_OPERATIONS,
   DELEGABLE_MODULES,
-  DELEGABLE_OPERATIONS,
   getGrantedModuleIds,
-  getRoleModuleGrants,
+  getRoleGrantIds,
   hasModuleAction,
   hasOperationPermission,
   parseCrudGrant,
+  RECORD_SCOPE_GROUPS,
   SUPER_ADMIN_ONLY_OPERATIONS,
-  VIP_DOCUMENT_PRINT_OPERATION,
   VIEW_ONLY_MODULES,
   type AdminModuleId,
   type AdminOperation,
@@ -21,7 +21,6 @@ import type { Actor } from "@/server/auth/actor";
 
 /** Organization guard messages shared with the API and the policies the screens render. */
 export const SELF_MODIFICATION_ERROR = "You cannot change your own roles, department, permissions, or account status.";
-export const PROTECTED_ROLE_ERROR = "The protected Super Admin role can only be managed by a Super Administrator.";
 export const PROTECTED_STAFF_ERROR = "Protected Super Administrator records can only be changed by a Super Administrator.";
 export const PROTECTED_ACCOUNT_ERROR = "Protected Super Administrator account. Only a Super Administrator can change it.";
 export const LAST_SUPER_ADMIN_ERROR = "The last active Super Administrator cannot be removed.";
@@ -39,60 +38,9 @@ export function isSuperAdmin(actor: Actor): boolean {
   return hasActiveRole(actor, "super_admin");
 }
 
-/** Modules the actor effectively holds: system roles plus active department-role grants. */
+/** Modules the actor effectively holds: active System role grants plus active Custom roles. */
 export function actorModules(actor: Actor): Set<AdminModuleId> {
   return getGrantedModuleIds(actor.identity);
-}
-
-export function canManageRoleGrants(actor: Actor, role: { moduleIds: readonly string[]; isProtected?: boolean }): boolean {
-  try {
-    assertCanManageRoleGrants(actor, role);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** Assigning, changing, reactivating or deleting a role needs authority over everything it confers. */
-export function assertCanManageRoleGrants(actor: Actor, role: { moduleIds: readonly string[]; isProtected?: boolean }): void {
-  if (role.isProtected && !isSuperAdmin(actor)) throw new ApiError(403, "forbidden", PROTECTED_ROLE_ERROR);
-  // Handing out or managing a role also needs every box and operation the role carries.
-  assertCanDelegateAccess(
-    actor,
-    role.moduleIds.filter((id) => id.startsWith("crud:") || id.startsWith("op:") || DELEGABLE.has(id as AdminModuleId)),
-    { departmentRole: true },
-  );
-}
-
-function assertCanDesignateVipDocumentPrinting(actor: Actor): void {
-  if (!hasOperationPermission(actor.identity, "organization.roles.manage")) {
-    throw new ApiError(403, "outside_scope", "Print VIP Documents is outside the acting account's authorized scope.");
-  }
-}
-
-/** Department roles can delegate only listed operations and modules within the actor's authority. */
-export function assertCanDelegate(actor: Actor, moduleIds: readonly string[]): void {
-  const granted = actorModules(actor);
-  for (const moduleId of moduleIds) {
-    const operation = DELEGABLE_OPERATIONS.find((entry) => entry.id === moduleId);
-    if (operation) {
-      // VIP document printing is designated by the role managers even though they do not print.
-      if (operation.operation === VIP_DOCUMENT_PRINT_OPERATION) {
-        assertCanDesignateVipDocumentPrinting(actor);
-        continue;
-      }
-      if (!hasOperationPermission(actor.identity, operation.operation)) {
-        throw new ApiError(403, "outside_scope", `"${operation.label}" is outside the acting account's authorized scope.`);
-      }
-      continue;
-    }
-    if (!DELEGABLE.has(moduleId as AdminModuleId)) {
-      throw new ApiError(422, "module_not_delegable", `Module "${moduleId}" cannot be delegated through a department role.`);
-    }
-    if (!granted.has(moduleId as AdminModuleId)) {
-      throw new ApiError(403, "outside_scope", `Module "${moduleId}" is outside the acting account's authorized scope.`);
-    }
-  }
 }
 
 /**
@@ -100,22 +48,23 @@ export function assertCanDelegate(actor: Actor, moduleIds: readonly string[]): v
  * permissions and legacy plain module ids. The locked Super Administrator is the
  * only holder of the Super Administrator-only operations; no one may pass them on.
  */
-export function assertCanDelegateAccess(actor: Actor, grantIds: readonly string[], scope: { departmentRole?: boolean } = {}): void {
+export function assertCanDelegateAccess(actor: Actor, grantIds: readonly string[]): void {
   for (const grantId of grantIds) {
     if (grantId.startsWith("op:")) {
       const operation = grantId.slice(3) as AdminOperation;
-      if (operation === VIP_DOCUMENT_PRINT_OPERATION) {
-        if (!scope.departmentRole) throw new ApiError(422, "invalid_grant", "Print VIP Documents can only be granted through a department role.");
-        assertCanDesignateVipDocumentPrinting(actor);
-        continue;
-      }
       if (!ALL_OPERATIONS.has(operation)) {
         throw new ApiError(422, "invalid_grant", `Operation "${operation}" does not exist.`);
       }
-      if (SUPER_ADMIN_ONLY_OPERATIONS.has(operation) && !isSuperAdmin(actor)) {
-        throw new ApiError(403, "forbidden", `"${operation}" is reserved for the Super Administrator.`);
+      if (SUPER_ADMIN_ONLY_OPERATIONS.has(operation)) {
+        throw new ApiError(403, "forbidden", `"${operation}" is reserved for the Super Administrator and cannot be assigned to a role.`);
       }
-      if (!hasOperationPermission(actor.identity, operation)) {
+      if (ACCESS_MANAGEMENT_OPERATIONS.has(operation) && !isSuperAdmin(actor)) {
+        throw new ApiError(403, "forbidden", `"${operation}" can only be assigned by a Super Administrator.`);
+      }
+      const scope = RECORD_SCOPE_GROUPS.find(({ operations }) => operations.some((entry) => entry.operation === operation));
+      const coversScope = scope?.operations.slice(scope.operations.findIndex((entry) => entry.operation === operation) + 1)
+        .some((entry) => hasOperationPermission(actor.identity, entry.operation));
+      if (!coversScope && !hasOperationPermission(actor.identity, operation)) {
         throw new ApiError(403, "outside_scope", `"${operation}" is outside the acting account's authorized scope.`);
       }
       continue;
@@ -142,8 +91,8 @@ export function assertCanDelegateAccess(actor: Actor, grantIds: readonly string[
   }
 }
 
-/** Administrator and Super Administrator roles are reserved for a Super Administrator; others stay inside the actor's modules. */
-export function assertCanAssignSystemRole(actor: Actor, role: DevRole): void {
+/** Reserved roles require Super Administrator; other roles cannot pass on authority the requester lacks. */
+export function assertCanAssignSystemRole(actor: Actor, role: DevRole, grants = getRoleGrantIds(actor.identity, role)): void {
   if (role === "super_admin" || role === "admin") {
     if (!isSuperAdmin(actor)) {
       throw new ApiError(403, "forbidden", "Only a Super Administrator can assign or revoke the Administrator or Super Administrator role.");
@@ -151,10 +100,10 @@ export function assertCanAssignSystemRole(actor: Actor, role: DevRole): void {
     return;
   }
   if (isSuperAdmin(actor)) return;
-  const granted = actorModules(actor);
-  if (getRoleModuleGrants(role).some((moduleId) => !granted.has(moduleId))) {
-    throw new ApiError(403, "outside_scope", `Role "${role}" grants authority outside the acting account's scope.`);
+  if (actor.identity.roleAccessUnavailable) {
+    throw new ApiError(403, "outside_scope", "Current System role access could not be verified.");
   }
+  assertCanDelegateAccess(actor, grants);
 }
 
 export function canAssignSystemRole(actor: Actor, role: DevRole): boolean {

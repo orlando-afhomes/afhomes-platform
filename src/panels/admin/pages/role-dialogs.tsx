@@ -1,41 +1,34 @@
 "use client";
 
-import { EMPTY } from "@/shared/lib/empty-value";
 import { useEffect, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
-import { Ban, CircleCheck, LayoutGrid, LockKeyhole, ShieldCheck, UserRound, UsersRound } from "lucide-react";
+import { Ban, CircleCheck, LayoutGrid, ShieldCheck, UsersRound } from "lucide-react";
 import {
+  ACCESS_MANAGEMENT_OPERATIONS,
   crudGrant,
-  DELEGABLE_MODULES,
-  DELEGABLE_OPERATIONS,
   MODULE_ACTIONS,
   MODULE_CATALOG,
   MODULE_GROUPS,
   normalizeAccessGrants,
+  RECORD_SCOPE_GROUPS,
   VIEW_ONLY_MODULES,
   RULE_REQUIRED_OPERATIONS,
   SPECIAL_PERMISSION_GROUPS,
   SUPER_ADMIN_ONLY_OPERATIONS,
-  VIP_DOCUMENT_PRINT_OPERATION,
   type AdminModuleId,
   type AdminOperation,
   type ModuleAction,
   type SpecialPermissionEntry,
 } from "@/modules/identity/permissions";
 import type { BuiltInRoleAccess } from "@/data/contracts/role-access";
+import type { CustomRole } from "@/data/contracts/custom-role";
 import { ApiRequestError } from "@/data/http/client";
-import { useOperation } from "@/data/business-queries";
 import { useAccessSnapshot } from "@/data/access-snapshot";
-import { useSaveBuiltInRoleAccess } from "@/data/queries";
-import type { DepartmentRole } from "@/modules/organization/types";
+import { activeRoles } from "@/modules/identity/active-roles";
+import { useDevIdentity } from "@/shared/providers/identity-provider";
+import { useCreateCustomRole, useSaveBuiltInRoleAccess, useUpdateCustomRole } from "@/data/queries";
 import { cleanTitleInput, isValidName } from "@/shared/utils/input-sanitizers";
-import {
-  useCreateDepartmentRole,
-  useDepartments,
-  useStaff,
-  useUpdateDepartmentRole,
-} from "@/data/queries";
 import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
 import { ModuleAccessList } from "@/shared/components/modern/module-access";
 import { DetailActions, type DetailAction } from "@/shared/components/modern/detail-actions";
@@ -44,18 +37,17 @@ import { StatusBadge, ToneBadge } from "@/shared/components/modern/status-badge"
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
-import { FieldShell, RadioCardField, TextField, useFieldIds } from "@/shared/forms/modern";
+import { RadioCardField, TextField } from "@/shared/forms/modern";
 import { useFormDirty } from "@/shared/forms/modern/use-dirty";
-import { SearchSelect } from "@/shared/components/modern/search-select";
 const STATUS_OPTIONS = [
-  { value: "active" as const, label: "Active", description: "The role gives its modules to staff.", icon: <CircleCheck className="tw:size-4" /> },
+  { value: "active" as const, label: "Active", description: "The role grants access to assigned accounts.", icon: <CircleCheck className="tw:size-4" /> },
   { value: "deactivated" as const, label: "Deactivated", description: "The role stays on record but gives no access.", icon: <Ban className="tw:size-4" /> },
 ];
 
 // Long module lists scroll inside the dialog instead of pushing it off screen.
 const FORM_DIALOG_CLASS = "tw:max-h-[calc(100dvh-2rem)] tw:overflow-y-auto tw:sm:max-w-3xl";
 
-/** Lazy-loaded department-role dialog group: view, create, edit. */
+/** Lazy-loaded custom-role dialog group: view, create, edit. */
 export function RoleDialogs({
   open,
   editRole,
@@ -65,8 +57,8 @@ export function RoleDialogs({
   onCloseView,
 }: {
   open: boolean;
-  editRole: DepartmentRole | null;
-  viewRole: DepartmentRole | null;
+  editRole: CustomRole | null;
+  viewRole: CustomRole | null;
   viewActions: readonly DetailAction[];
   onCloseForm: () => void;
   onCloseView: () => void;
@@ -85,7 +77,7 @@ export function RoleDialogs({
           <DialogHeader>
             <DialogTitle>{editRole ? "Edit Role" : "Create Role"}</DialogTitle>
             <DialogDescription>
-              {editRole ? "Update the role name, department, module actions, or status." : "Add a department role and choose its module actions."}
+              {editRole ? "Update the role name, module actions, permissions, record scope, or status." : "Add a custom role and choose its module actions and permissions."}
             </DialogDescription>
           </DialogHeader>
           {open ? <RoleForm key={editRole ? editRole.id : "new"} editRole={editRole} onDone={onCloseForm} onDirtyChange={setDirty} /> : null}
@@ -108,30 +100,23 @@ export function RoleDialogs({
   );
 }
 
-function RoleViewDialog({ viewRole, viewActions, onClose }: { viewRole: DepartmentRole | null; viewActions: readonly DetailAction[]; onClose: () => void }) {
-  const departmentsQuery = useDepartments();
-  const departments = useMemo(() => departmentsQuery.data ?? [], [departmentsQuery.data]);
-  const staffQuery = useStaff();
-  const staff = useMemo(() => staffQuery.data ?? [], [staffQuery.data]);
-
-  const assigned = viewRole ? staff.filter((member) => member.departmentRoleId === viewRole.id) : [];
-  const departmentName = viewRole ? (departments.find((item) => item.id === viewRole.departmentId)?.name ?? EMPTY) : EMPTY;
+function RoleViewDialog({ viewRole, viewActions, onClose }: { viewRole: CustomRole | null; viewActions: readonly DetailAction[]; onClose: () => void }) {
+  const grants = viewRole?.grants ?? [];
+  const operationIds = grants.filter((grantId) => grantId.startsWith("op:"));
+  const scopeIds = operationIds.filter((grantId) => (RECORD_SCOPE_GROUPS.flatMap((group) => group.operations).some((entry) => `op:${entry.operation}` === grantId)));
+  const specialIds = operationIds.filter((grantId) => !scopeIds.includes(grantId));
 
   return (
     <RecordDetailsDialog
       open={viewRole !== null}
       onClose={onClose}
       title={viewRole?.name ?? "Role Details"}
-      subtitle={viewRole ? `Role Details · ${departmentName}` : undefined}
+      subtitle={viewRole ? "Custom Role" : undefined}
       icon={<ShieldCheck />}
       badge={viewRole ? (
         <>
           <StatusBadge status={viewRole.status} />
-          {viewRole.isProtected ? (
-            <ToneBadge tone="brand" icon={LockKeyhole}>
-              Protected
-            </ToneBadge>
-          ) : null}
+          {viewRole.pendingRequest ? <ToneBadge tone="amber">Pending approval</ToneBadge> : null}
         </>
       ) : null}
       sections={[
@@ -139,23 +124,24 @@ function RoleViewDialog({ viewRole, viewActions, onClose }: { viewRole: Departme
           title: "Overview",
           rows: [
             { label: "Role Name", value: viewRole?.name ?? "—" },
-            { label: "Department", value: departmentName },
+            { label: "Type", value: "Custom role" },
             { label: "Status", value: <StatusBadge status={viewRole?.status ?? ""} /> },
+            { label: "Assigned accounts", value: viewRole?.assignedCount ?? 0 },
             { label: "Created", value: viewRole?.createdAt ?? "—" },
           ],
         },
         {
           title: "Authorized Modules",
           icon: <LayoutGrid />,
-          content: <ModuleAccessList moduleIds={viewRole?.moduleIds ?? []} showAll label="Authorized modules" />,
+          content: <ModuleAccessList moduleIds={grants} showAll label="Authorized modules" />,
         },
         {
           title: "Special Permissions",
           icon: <ShieldCheck />,
-          content: DELEGABLE_OPERATIONS.some((entry) => viewRole?.moduleIds.includes(entry.id)) ? (
+          content: specialIds.length > 0 ? (
             <div className="tw:flex tw:flex-wrap tw:gap-1.5">
-              {DELEGABLE_OPERATIONS.filter((entry) => viewRole?.moduleIds.includes(entry.id)).map((entry) => (
-                <ToneBadge key={entry.id} tone="brand" icon={CircleCheck}>{entry.label}</ToneBadge>
+              {specialIds.map((grantId) => (
+                <ToneBadge key={grantId} tone="brand" icon={CircleCheck}>{OP_LABELS.get(grantId.slice(3)) ?? grantId.slice(3)}</ToneBadge>
               ))}
             </div>
           ) : (
@@ -163,20 +149,17 @@ function RoleViewDialog({ viewRole, viewActions, onClose }: { viewRole: Departme
           ),
         },
         {
-          title: `Assigned Staff (${assigned.length})`,
+          title: "Record Scope",
           icon: <UsersRound />,
-          content:
-            assigned.length === 0 ? (
-              <p className="tw:text-sm tw:text-muted-foreground">No staff assigned to this role.</p>
-            ) : (
-              <div className="tw:flex tw:flex-wrap tw:gap-1.5">
-                {assigned.map((member) => (
-                  <ToneBadge key={member.id} tone="brand" icon={UserRound}>
-                    {member.displayName}
-                  </ToneBadge>
-                ))}
-              </div>
-            ),
+          content: scopeIds.length > 0 ? (
+            <div className="tw:flex tw:flex-wrap tw:gap-1.5">
+              {scopeIds.map((grantId) => (
+                <ToneBadge key={grantId} tone="indigo" icon={CircleCheck}>{OP_LABELS.get(grantId.slice(3)) ?? grantId.slice(3)}</ToneBadge>
+              ))}
+            </div>
+          ) : (
+            <p className="tw:text-sm tw:text-muted-foreground">No record-scope grants.</p>
+          ),
         },
       ]}
       footer={
@@ -191,28 +174,19 @@ function RoleViewDialog({ viewRole, viewActions, onClose }: { viewRole: Departme
   );
 }
 
-const DELEGABLE = new Set<AdminModuleId>(DELEGABLE_MODULES);
-
-type FieldErrors = { name?: string; department?: string; modules?: string };
-
-/** One operation a Super Administrator can hand to a role; locked for anyone who does not hold it. */
-function SpecialPermissionOption({ entry, checked, onChange }: { entry: (typeof DELEGABLE_OPERATIONS)[number]; checked: boolean; onChange: (checked: boolean) => void }) {
-  const holdsOperation = useOperation(entry.operation);
-  const managesRoles = useOperation("organization.roles.manage");
-  // Role managers designate VIP document printing without holding it (the server applies the same rule).
-  const held = entry.operation === VIP_DOCUMENT_PRINT_OPERATION ? managesRoles : holdsOperation;
-  return (
-    <label className={`tw:flex tw:min-h-11 tw:items-start tw:gap-2 tw:rounded-xl tw:border tw:border-border tw:bg-card tw:p-3 tw:sm:min-h-8 ${held ? "tw:cursor-pointer" : "tw:cursor-not-allowed tw:text-muted-foreground"}`}>
-      <Checkbox checked={checked} disabled={!held} onCheckedChange={(next) => onChange(next === true)} />
-      <span className="tw:flex tw:flex-col">
-        <span className="tw:font-medium">{entry.label}{held ? null : <span className="tw:ml-2 tw:text-xs tw:font-normal">Not held</span>}</span>
-        <span className="tw:text-xs tw:text-muted-foreground">{entry.description}</span>
-      </span>
-    </label>
-  );
-}
+type FieldErrors = { name?: string; grants?: string };
 
 const ACTION_LABELS: Record<ModuleAction, string> = { view: "View", create: "Create", edit: "Edit", delete: "Delete" };
+const OP_LABELS = new Map<string, string>(
+  [...SPECIAL_PERMISSION_GROUPS, ...RECORD_SCOPE_GROUPS].flatMap((group) =>
+    group.operations.map((entry) => [entry.operation, entry.label] as const),
+  ),
+);
+const sameGrantSet = (left: readonly string[], right: readonly string[]) => {
+  const a = [...left].sort();
+  const b = [...right].sort();
+  return a.length === b.length && a.every((value, index) => value === b[index]);
+};
 
 /**
  * Grants the editor may assign: View on every visible module, plus each action the module supports
@@ -377,6 +351,8 @@ function SpecialPermissionsSection({
   held: (operation: AdminOperation) => boolean;
   disabled?: boolean;
 }) {
+  const { identity } = useDevIdentity();
+  const superAdmin = identity.status === "active" && activeRoles(identity).includes("super_admin");
   const granted = new Set(grants);
   return (
     <div className="role-special-permissions tw:flex tw:flex-col tw:gap-3">
@@ -392,11 +368,13 @@ function SpecialPermissionsSection({
             {operations.map((entry) => {
               const id = `op:${entry.operation}`;
               const superOnly = SUPER_ADMIN_ONLY_OPERATIONS.has(entry.operation);
+              const management = ACCESS_MANAGEMENT_OPERATIONS.has(entry.operation);
+              const managementLocked = management && !superAdmin;
               return (
-                <label key={id} className={`tw:flex tw:min-h-11 tw:items-start tw:gap-2 tw:rounded-xl tw:border tw:border-border tw:bg-card tw:p-3 tw:sm:min-h-8 ${disabled || superOnly || !held(entry.operation) ? "tw:cursor-not-allowed tw:text-muted-foreground" : "tw:cursor-pointer"}`}>
+                <label key={id} className={`tw:flex tw:min-h-11 tw:items-start tw:gap-2 tw:rounded-xl tw:border tw:border-border tw:bg-card tw:p-3 tw:sm:min-h-8 ${disabled || superOnly || managementLocked || !held(entry.operation) ? "tw:cursor-not-allowed tw:text-muted-foreground" : "tw:cursor-pointer"}`}>
                   <Checkbox
                     checked={granted.has(id)}
-                    disabled={disabled || superOnly || !held(entry.operation)}
+                    disabled={disabled || superOnly || managementLocked || !held(entry.operation)}
                     onCheckedChange={(checked) => {
                       const next = new Set(grants);
                       if (checked === true) next.add(id);
@@ -408,7 +386,8 @@ function SpecialPermissionsSection({
                     <span className="tw:font-medium">
                       {entry.label}
                       {superOnly ? <span className="tw:ml-2 tw:text-xs tw:font-normal">Super Administrator only</span> : null}
-                      {!superOnly && !held(entry.operation) ? <span className="tw:ml-2 tw:text-xs tw:font-normal">Not held</span> : null}
+                      {management ? <span className="tw:ml-2 tw:text-xs tw:font-normal">{superAdmin ? "Super Administrator assigns" : "Only Super Admin can assign"}</span> : null}
+                      {!superOnly && !managementLocked && !held(entry.operation) ? <span className="tw:ml-2 tw:text-xs tw:font-normal">Not held</span> : null}
                     </span>
                     <span className="tw:text-xs tw:text-muted-foreground">{entry.description}</span>
                   </span>
@@ -422,24 +401,27 @@ function SpecialPermissionsSection({
   );
 }
 
-function RoleForm({ editRole, onDone, onDirtyChange }: { editRole: DepartmentRole | null; onDone: () => void; onDirtyChange?: (dirty: boolean) => void }) {
-  const createRole = useCreateDepartmentRole();
-  const updateRole = useUpdateDepartmentRole();
-  const departmentsQuery = useDepartments();
+function RoleForm({ editRole, onDone, onDirtyChange }: { editRole: CustomRole | null; onDone: () => void; onDirtyChange?: (dirty: boolean) => void }) {
+  const createRole = useCreateCustomRole();
+  const updateRole = useUpdateCustomRole();
   const access = useAccessSnapshot();
-  const departmentIds = useFieldIds();
+  const { identity } = useDevIdentity();
+  const superAdmin = identity.status === "active" && activeRoles(identity).includes("super_admin");
+  const canAccess = superAdmin || access.operations.has("organization.roles.access.manage");
+  const canScope = superAdmin || access.operations.has("organization.roles.scope.manage");
   const modulesLabelId = useId();
   const modulesErrorId = useId();
 
   const [name, setName] = useState(editRole?.name ?? "");
-  const [departmentId, setDepartmentId] = useState(editRole?.departmentId ?? "");
-  const [moduleIds, setModuleIds] = useState<string[]>(editRole ? normalizeAccessGrants(editRole.moduleIds) : []);
+  const [grants, setGrants] = useState<string[]>(editRole ? normalizeAccessGrants(editRole.grants) : []);
   const [status, setStatus] = useState<"active" | "deactivated">(editRole?.status ?? "active");
   const [errors, setErrors] = useState<FieldErrors>({});
   const [confirmSave, setConfirmSave] = useState(false);
+  const [warning, setWarning] = useState<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const { dirty } = useFormDirty({ name, departmentId, moduleIds: [...moduleIds].sort(), status });
+  const { dirty } = useFormDirty({ name, grants: [...grants].sort(), status });
+  const submitLabel = editRole ? (superAdmin || sameGrantSet(grants, editRole.grants) ? "Save" : "Submit for approval") : "Create";
 
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -450,53 +432,37 @@ function RoleForm({ editRole, onDone, onDirtyChange }: { editRole: DepartmentRol
     else onDone();
   };
 
-  const toggleGrant = (grantId: string, checked: boolean) => {
-    setModuleIds((current) => (checked ? [...new Set([...current, grantId])] : current.filter((id) => id !== grantId)));
-    if (errors.modules) setErrors((current) => ({ ...current, modules: undefined }));
-  };
-
-  // A creator may only delegate boxes they hold themselves; the rest show locked.
-  const delegableModules = useMemo(
-    () => MODULE_CATALOG.filter((entry) => DELEGABLE.has(entry.id)),
-    [],
-  );
-
-  const departmentItems = useMemo(() => {
-    const all = departmentsQuery.data ?? [];
-    return (editRole ? all : all.filter((dept) => dept.status === "active")).map((dept) => ({
-      value: dept.id,
-      label: dept.name,
-    }));
-  }, [departmentsQuery.data, editRole]);
-
   const validate = (): FieldErrors => {
     const trimmed = name.trim();
     const next: FieldErrors = {};
     if (!trimmed) next.name = "Role name is required.";
     else if (!isValidName(trimmed)) next.name = "Role name must contain letters only.";
-    if (!departmentId) next.department = "Department is required.";
-    if (!moduleIds.some((id) => id.startsWith("crud:") && id.endsWith(":view"))) next.modules = "Select View on at least one module.";
+    if (!grants.some((id) => id.startsWith("crud:") && id.endsWith(":view"))) next.grants = "Select View on at least one module.";
     return next;
   };
 
-  const save = async () => {
+  const save = async (confirmNoHolder = false) => {
     const trimmed = name.trim();
     setSubmitting(true);
     try {
-      const payload = { name: trimmed, departmentId, moduleIds, status };
       if (editRole) {
-        await updateRole.mutateAsync({ id: editRole.id, ...payload });
+        const updated = await updateRole.mutateAsync({ id: editRole.id, name: trimmed, grants, status, version: editRole.version, ...(confirmNoHolder ? { confirmNoHolder: true } : {}) });
         setConfirmSave(false);
         onDone();
-        toast.success("Role updated successfully.", { description: `${trimmed} has been saved.` });
+        if (updated.pendingApproval) {
+          toast.success("Submitted for Super Administrator approval.", { description: "The role keeps its current access until the request is approved." });
+        } else {
+          toast.success("Role updated successfully.", { description: `${trimmed} has been saved.` });
+        }
       } else {
-        await createRole.mutateAsync(payload);
+        await createRole.mutateAsync({ name: trimmed, grants, status });
         onDone();
         toast.success("Role created successfully.", { description: `${trimmed} has been added.` });
       }
     } catch (err) {
       setConfirmSave(false);
-      notify.actionError(err, editRole ? "Update failed." : "Create failed.");
+      if (err instanceof ApiRequestError && err.code === "rule_required_holder") setWarning(err.message);
+      else notify.actionError(err, editRole ? "Update failed." : "Create failed.");
     } finally {
       setSubmitting(false);
     }
@@ -513,39 +479,23 @@ function RoleForm({ editRole, onDone, onDirtyChange }: { editRole: DepartmentRol
 
   return (
     <form onSubmit={handleSubmit} noValidate className="tw:flex tw:flex-col tw:gap-5">
-      <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:sm:grid-cols-2">
       <TextField
         label="Role Name"
-        placeholder="HR Staff"
+        placeholder="Front Desk"
         required
         value={name}
         maxLength={80}
         hint={`${name.length} / 80`}
+        disabled={Boolean(editRole) && !superAdmin}
         error={errors.name}
         onChange={(next) => {
           setName(cleanTitleInput(next));
           if (errors.name) setErrors((current) => ({ ...current, name: undefined }));
         }}
       />
-      <FieldShell ids={departmentIds} label="Department" required error={errors.department} labelFor={false}>
-        <SearchSelect
-          items={departmentItems}
-          value={departmentId || null}
-          onChange={(next) => {
-            setDepartmentId(next ?? "");
-            if (errors.department) setErrors((current) => ({ ...current, department: undefined }));
-          }}
-          placeholder="Select department"
-          aria-labelledby={`${departmentIds.id}-label`}
-          aria-required="true"
-          aria-invalid={errors.department ? true : undefined}
-          aria-describedby={errors.department ? departmentIds.errorId : undefined}
-        />
-      </FieldShell>
-      </div>
       <fieldset
         aria-labelledby={modulesLabelId}
-        aria-describedby={errors.modules ? modulesErrorId : undefined}
+        aria-describedby={errors.grants ? modulesErrorId : undefined}
         className="tw:m-0 tw:flex tw:min-w-0 tw:flex-col tw:gap-1.5 tw:border-0 tw:p-0"
       >
         <legend id={modulesLabelId} className="tw:mb-2 tw:flex tw:w-full tw:items-center tw:justify-between tw:p-0 tw:font-medium">
@@ -553,62 +503,99 @@ function RoleForm({ editRole, onDone, onDirtyChange }: { editRole: DepartmentRol
             Module Actions <span aria-hidden="true">*</span>
           </span>
           <span className="tw:text-xs tw:font-normal tw:text-muted-foreground">
-            {new Set(moduleIds.filter((id) => id.startsWith("crud:") && id.endsWith(":view"))).size} modules
+            {new Set(grants.filter((id) => id.startsWith("crud:") && id.endsWith(":view"))).size} modules
           </span>
         </legend>
         <AccessGrid
-          grants={moduleIds}
+          grants={grants}
           onChange={(next) => {
-            setModuleIds(next);
-            if (errors.modules) setErrors((current) => ({ ...current, modules: undefined }));
+            setGrants(next);
+            if (errors.grants) setErrors((current) => ({ ...current, grants: undefined }));
           }}
-          modules={delegableModules}
+          modules={MODULE_CATALOG}
           held={(moduleId, action) => access.can(moduleId, action)}
+          disabled={!canAccess}
           errorId={modulesErrorId}
-          invalid={Boolean(errors.modules)}
+          invalid={Boolean(errors.grants)}
         />
-        {errors.modules ? (
+        {errors.grants ? (
           <p id={modulesErrorId} role="alert" className="tw:text-sm tw:text-destructive">
-            {errors.modules}
+            {errors.grants}
           </p>
         ) : null}
       </fieldset>
-      <fieldset className="tw:m-0 tw:flex tw:min-w-0 tw:flex-col tw:gap-1.5 tw:border-0 tw:p-0">
-        <legend className="tw:mb-2 tw:p-0 tw:font-medium">Special Permissions</legend>
-        {DELEGABLE_OPERATIONS.map((entry) => (
-          <SpecialPermissionOption key={entry.id} entry={entry} checked={moduleIds.includes(entry.id)} onChange={(checked) => toggleGrant(entry.id, checked)} />
-        ))}
+      <fieldset className="tw:m-0 tw:flex tw:min-w-0 tw:flex-col tw:gap-2 tw:border-0 tw:p-0">
+        <legend className="tw:mb-1 tw:p-0 tw:font-medium">Special Permissions</legend>
+        <SpecialPermissionsSection
+          grants={grants}
+          onChange={setGrants}
+          groups={SPECIAL_PERMISSION_GROUPS}
+          held={(operation) => access.operations.has(operation)}
+          disabled={!canAccess}
+        />
+      </fieldset>
+      <fieldset className="tw:m-0 tw:flex tw:min-w-0 tw:flex-col tw:gap-2 tw:border-0 tw:p-0">
+        <legend className="tw:mb-1 tw:p-0 tw:font-medium">Record Scope</legend>
+        <SpecialPermissionsSection
+          grants={grants}
+          onChange={setGrants}
+          groups={RECORD_SCOPE_GROUPS}
+          held={(operation) => access.operations.has(operation)}
+          disabled={!canScope}
+        />
       </fieldset>
       <div className="tw:border-t tw:border-border tw:pt-4">
-        <RadioCardField<"active" | "deactivated">
-          label="Status"
-          required
-          value={status}
-          options={STATUS_OPTIONS}
-          onChange={setStatus}
-          variant="card"
-          groupClassName="tw:md:grid-cols-1 tw:xl:grid-cols-1"
-        />
+        {superAdmin ? (
+          <RadioCardField<"active" | "deactivated">
+            label="Status"
+            required
+            value={status}
+            options={STATUS_OPTIONS}
+            onChange={setStatus}
+            variant="card"
+            groupClassName="tw:md:grid-cols-1 tw:xl:grid-cols-1"
+          />
+        ) : (
+          <p className="tw:text-sm tw:text-muted-foreground">Only a Super Administrator can activate or deactivate a role.</p>
+        )}
       </div>
+      {editRole && !superAdmin ? (
+        <p role="status" className="tw:rounded-lg tw:border tw:border-border tw:bg-muted/40 tw:p-3 tw:text-sm tw:text-muted-foreground">
+          Changes to another role are submitted for Super Administrator approval and take effect only after approval.
+        </p>
+      ) : null}
       <DialogFooter className="tw:sticky tw:bottom-0 tw:-mx-4 tw:-mb-4 tw:border-t tw:border-border tw:bg-popover tw:px-4 tw:py-3">
         <Button type="button" variant="outline" onClick={requestClose} className="tw:min-h-11 tw:sm:min-h-8">
           Cancel
         </Button>
         <Button type="submit" loading={submitting} disabled={!dirty} className="tw:min-h-11 tw:sm:min-h-8">
-          {editRole ? "Save" : "Create"}
+          {submitLabel}
         </Button>
       </DialogFooter>
       {editRole ? (
         <ConfirmDialog
           open={confirmSave}
-          title={`Save Changes to ${name.trim()}?`}
-          description="The role record will be updated."
-          confirmText="Save"
+          title={superAdmin ? `Save Changes to ${name.trim()}?` : `Submit changes to ${name.trim()}?`}
+          description={superAdmin ? "The role record will be updated." : "A Super Administrator must approve the new access before it takes effect."}
+          confirmText={submitLabel}
           pending={submitting}
           onConfirm={() => void save()}
           onClose={() => setConfirmSave(false)}
         />
       ) : null}
+      <ConfirmDialog
+        open={warning !== null}
+        title={superAdmin ? "Save without an active holder?" : "Submit without an active holder?"}
+        description={warning ?? ""}
+        confirmText={superAdmin ? "Save anyway" : "Submit anyway"}
+        tone="warning"
+        pending={submitting}
+        onConfirm={() => {
+          setWarning(null);
+          void save(true);
+        }}
+        onClose={() => setWarning(null)}
+      />
       <ConfirmDialog
         open={confirmDiscard}
         title="Discard changes?"
@@ -684,6 +671,10 @@ function BuiltInRoleAccessForm({
 }) {
   const access = useAccessSnapshot();
   const save = useSaveBuiltInRoleAccess();
+  const { identity } = useDevIdentity();
+  const superAdmin = identity.status === "active" && activeRoles(identity).includes("super_admin");
+  const canAccess = superAdmin || access.operations.has("organization.roles.access.manage");
+  const canScope = superAdmin || access.operations.has("organization.roles.scope.manage");
   const [grants, setGrants] = useState<string[]>([...role.grants]);
   const [submitting, setSubmitting] = useState(false);
   const [warning, setWarning] = useState<string | null>(null);
@@ -702,9 +693,13 @@ function BuiltInRoleAccessForm({
   const runSave = async (confirmNoHolder = false) => {
     setSubmitting(true);
     try {
-      await save.mutateAsync({ role: role.role, grants, version: role.version, confirmNoHolder });
+      const saved = await save.mutateAsync({ role: role.role, grants, version: role.version, confirmNoHolder });
       onDone();
-      toast.success("Role access saved.", { description: `${role.label} takes effect on the next request.` });
+      if (saved.pendingApproval) {
+        toast.success("Submitted for Super Administrator approval.", { description: `${role.label} keeps its current access until approved.` });
+      } else {
+        toast.success("Role access saved.", { description: `${role.label} takes effect on the next request.` });
+      }
     } catch (error) {
       if (error instanceof ApiRequestError && error.code === "rule_required_holder") {
         setWarning(error.message);
@@ -739,7 +734,7 @@ function BuiltInRoleAccessForm({
           onChange={setGrants}
           modules={MODULE_CATALOG}
           held={(moduleId, action) => access.can(moduleId, action)}
-          disabled={locked}
+          disabled={locked || !canAccess}
         />
       </fieldset>
       <fieldset className="tw:m-0 tw:flex tw:min-w-0 tw:flex-col tw:gap-2 tw:border-0 tw:p-0">
@@ -749,9 +744,24 @@ function BuiltInRoleAccessForm({
           onChange={setGrants}
           groups={SPECIAL_PERMISSION_GROUPS}
           held={(operation) => access.operations.has(operation)}
-          disabled={locked}
+          disabled={locked || !canAccess}
         />
       </fieldset>
+      <fieldset className="tw:m-0 tw:flex tw:min-w-0 tw:flex-col tw:gap-2 tw:border-0 tw:p-0">
+        <legend className="tw:mb-1 tw:p-0 tw:font-medium">Record Scope</legend>
+        <SpecialPermissionsSection
+          grants={grants}
+          onChange={setGrants}
+          groups={RECORD_SCOPE_GROUPS}
+          held={(operation) => access.operations.has(operation)}
+          disabled={locked || !canScope}
+        />
+      </fieldset>
+      {!superAdmin && !locked ? (
+        <p role="status" className="tw:rounded-lg tw:border tw:border-border tw:bg-muted/40 tw:p-3 tw:text-sm tw:text-muted-foreground">
+          Changes to another role are submitted for Super Administrator approval and take effect only after approval.
+        </p>
+      ) : null}
       {removedRuleRequired.length > 0 ? (
         <p role="status" className="tw:rounded-lg tw:border tw:border-amber-400/60 tw:bg-amber-50/60 tw:p-3 tw:text-sm">
           This save removes the rule-required approval holder for: {removedRuleRequired.join(", ")}. The server warns if no other active account holds it.
@@ -763,7 +773,7 @@ function BuiltInRoleAccessForm({
         ) : (
           <>
             <Button type="button" variant="outline" onClick={onRequestClose} className="tw:min-h-11 tw:sm:min-h-8">Cancel</Button>
-            <Button type="submit" loading={submitting} disabled={!dirty} className="tw:min-h-11 tw:sm:min-h-8">Save</Button>
+            <Button type="submit" loading={submitting} disabled={!dirty} className="tw:min-h-11 tw:sm:min-h-8">{superAdmin ? "Save" : "Submit for approval"}</Button>
           </>
         )}
       </DialogFooter>
@@ -771,7 +781,7 @@ function BuiltInRoleAccessForm({
         open={warning !== null}
         title="Save without an active holder?"
         description={warning ?? ""}
-        confirmText="Save anyway"
+        confirmText={superAdmin ? "Save anyway" : "Submit anyway"}
         tone="warning"
         pending={submitting}
         onConfirm={() => {

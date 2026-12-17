@@ -1,7 +1,7 @@
 import fontkit from "@pdf-lib/fontkit";
 import { LineCapStyle, PDFDocument, rgb, type PDFImage, type PDFFont, type PDFPage } from "pdf-lib";
 import { buildCollectionLedger } from "@/modules/finance/rules";
-import { firstPaymentSummary, raNumberOf, printHolderName, reservationVerifierName, printHomeAddress, supportedPrintTier, templateKeyFor, grantPrintReady, type PrintCustomer, type PrintDocumentInput, type TemplateKey } from "@/modules/contracts/print-data";
+import { firstPaymentSummary, raNumberOf, printHolderName, reservationVerifierName, printHomeAddress, supportedPrintTier, templateKeyFor, grantPrintBlockReason, type PrintCustomer, type PrintDocumentInput, type TemplateKey } from "@/modules/contracts/print-data";
 import { buildGrantTemplate, GRANT_TEMPLATE_REVISION, grantPesoFigure, type GrantSignature } from "@/modules/contracts/grant-template";
 import type { GrantTextStyle } from "@/modules/contracts/grant-wording";
 import { TEMPLATE_REVISIONS } from "@/modules/contracts/print-templates";
@@ -12,6 +12,7 @@ const ink = rgb(0.08, 0.14, 0.19);
 const white = rgb(1, 1, 1);
 // Colors taken from the supplied Grant template: its navy headings, dark red accent and light gray table fill.
 const navy = rgb(0.122, 0.227, 0.373);
+const brandBlue = rgb(0.05, 0.39, 0.71);
 const red = rgb(0.6, 0.106, 0.106);
 const green = rgb(0.18, 0.42, 0.23);
 const tint = rgb(0.953, 0.957, 0.965);
@@ -20,11 +21,15 @@ const money = (centavos: number) => new Intl.NumberFormat("en-PH", { style: "cur
 const displayDate = (date: string | null | undefined) => date ? date.replace(/^(\d{4})-(\d\d)-(\d\d)$/, "$2/$3/$1") : "";
 const showDate = (date: string | null | undefined) => displayDate(date) || "—";
 /** `boldFonts` prints the cardholder names on signature lines; without it those names use the regular font. */
+export type BankLogoKey = "security" | "chinabank";
+
 export type PrintSources = {
   template(key: TemplateKey): Promise<ArrayBuffer>;
   brand(band: "header" | "footer"): Promise<ArrayBuffer>;
   fonts(): Promise<ArrayBuffer[]>;
   boldFonts?(): Promise<ArrayBuffer[]>;
+  /** Official bank logos printed with the application form's company bank account block. */
+  bankLogo?(key: BankLogoKey): Promise<ArrayBuffer>;
 };
 
 function fontRuns(text: string, fonts: { font: PDFFont; characters: Set<number> }[], label: string) {
@@ -110,6 +115,10 @@ function pageWriter(fonts: PDFFont[], boldFonts: PDFFont[] = fonts) {
       if (lines.length > maxLines) throw new Error(`${label} is too long for its space on the form. Review the source record before printing.`);
       return lines;
     },
+    /** Fitted width of one line of text, so a bold value can follow a label on the same line. */
+    width(value: string, label: string, size = 8, bold = false) {
+      return widthOf((value ?? "").replace(/\s+/g, " ").trim(), size, label, bold);
+    },
     wrapLines(value: string, width: number, label: string, size = 8, bold = false) {
       const lines: string[] = [];
       for (const word of value.trim().split(/\s+/)) {
@@ -138,7 +147,62 @@ const TIER_CHOICES: Record<string, { blank: number; marker: number }> = {
   G1: { blank: 495.9, marker: 498.3 },
 };
 
-function fillApplication(writer: Writer, pages: PDFPage[], input: Extract<PrintDocumentInput, { kind: "application" }>) {
+type BankLogos = { securityBank: PDFImage; chinabank: PDFImage } | null;
+
+type BankBlockLayout = { left: number; right: number; top: number };
+
+/** Draws the official company bank account block; `top` is the heading baseline measured from the page top. */
+function drawBankAccounts(writer: Writer, page: PDFPage, logos: BankLogos, { left, right, top }: BankBlockLayout) {
+  const pageHeight = page.getHeight();
+  const width = right - left;
+  const center = left + width / 2;
+  writer.put(page, left, top, width, "OFFICIAL COMPANY BANK ACCOUNTS:", "Bank accounts heading", 10, brandBlue, true);
+  const accountLabel = "Bank Account Name:";
+  const accountLabelSize = 8.6;
+  writer.put(page, left, top + 14, width, accountLabel, "Bank account name label", accountLabelSize);
+  const accountX = left + writer.width(accountLabel, "Bank account name label", accountLabelSize) + 4;
+  writer.put(page, accountX, top + 14, right - accountX, "AFhomes Hotspring & Ecofarm Resort Corp.", "Bank account name", accountLabelSize, ink, true);
+  const columns = [
+    { center: left + width * 0.25, logo: logos?.securityBank, logoWidth: 108, accountNumber: "0000082595577" },
+    { center: left + width * 0.75, logo: logos?.chinabank, logoWidth: 118, accountNumber: "150700006468" },
+  ] as const;
+  for (const column of columns) {
+    if (column.logo) {
+      const logoHeight = column.logoWidth * column.logo.height / column.logo.width;
+      page.drawImage(column.logo, {
+        x: column.center - column.logoWidth / 2,
+        y: pageHeight - (top + 20) - logoHeight,
+        width: column.logoWidth,
+        height: logoHeight,
+      });
+    }
+    const boxWidth = 160;
+    const boxTop = top + 46;
+    const boxHeight = 34;
+    page.drawRectangle({
+      x: column.center - boxWidth / 2,
+      y: pageHeight - boxTop - boxHeight,
+      width: boxWidth,
+      height: boxHeight,
+      borderColor: ink,
+      borderWidth: 0.8,
+    });
+    writer.put(page, column.center - boxWidth / 2 + 10, boxTop + 13, boxWidth - 20, "Account No.:", "Bank account label", 7.5);
+    writer.put(page, column.center - boxWidth / 2 + 10, boxTop + 28, boxWidth - 20, column.accountNumber, "Bank account number", 10.5, ink, true);
+  }
+  const payeeLabel = "For check payments, please make the check payable to:";
+  const payeeSize = 8.3;
+  writer.put(page, left, top + 98, width, payeeLabel, "Bank check payee label", payeeSize);
+  const payeeX = left + writer.width(payeeLabel, "Bank check payee label", payeeSize) + 4;
+  writer.put(page, payeeX, top + 98, right - payeeX, "AFhomes Hotspring & Ecofarm Resort Corp.", "Bank check payee", payeeSize, ink, true);
+  writer.putCentered(page, center, top + 118, width, "Please double-check the provided company bank account details before sending any payment. Thank you!", "Bank reminder", 7.6);
+}
+
+function fillBankAccounts(writer: Writer, page: PDFPage, logos: BankLogos) {
+  drawBankAccounts(writer, page, logos, { left: 30, right: 582, top: 640 });
+}
+
+function fillApplication(writer: Writer, pages: PDFPage[], input: Extract<PrintDocumentInput, { kind: "application" }>, bankLogos: BankLogos = null) {
   const { customer, tierCode, contacts, date } = input;
   const page = pages[0];
   // The Secondary table is not a straight copy of the Primary one: its rows below the address are about 3.5pt
@@ -196,6 +260,7 @@ function fillApplication(writer: Writer, pages: PDFPage[], input: Extract<PrintD
     writer.putCentered(signaturePage, primaryCenter, baseline, 240, printHolderName(customer), "Primary printed name", size, knockout, true);
     if (secondary) writer.putCentered(signaturePage, secondaryCenter, baseline, 240, printHolderName(secondary), "Supplementary printed name", size, knockout, true);
   }
+  if (pages[1]) fillBankAccounts(writer, pages[1], bankLogos);
 }
 
 type ContractDocument = Extract<PrintDocumentInput, { kind: "reservation" | "grant" }>;
@@ -325,7 +390,7 @@ const GRANT_STYLES: Record<GrantTextStyle, { size: number; bold: boolean; center
  * `grant-wording.ts` onto branded pages, then draws the contract snapshot, signature block, and a
  * row-based Annex A that continues onto another page when a plan has more scheduled lines.
  */
-function renderGrantPdf(pdf: PDFDocument, writer: Writer, { contract, customer }: ContractDocument, art: BrandArt) {
+function renderGrantPdf(pdf: PDFDocument, writer: Writer, { contract, customer }: ContractDocument, art: BrandArt, bankLogos: BankLogos = null) {
   const model = buildGrantTemplate(contract, customer);
   const addPage = () => {
     const next = pdf.addPage([GRANT_PAGE_WIDTH, GRANT_PAGE_HEIGHT]);
@@ -454,6 +519,12 @@ function renderGrantPdf(pdf: PDFDocument, writer: Writer, { contract, customer }
       cursor += 11;
     }
   }
+  let bankTop = cursor + 28;
+  if (bankTop + 118 > GRANT_BOTTOM) {
+    page = addPage();
+    bankTop = GRANT_TOP + 16;
+  }
+  drawBankAccounts(writer, page, bankLogos, { left: GRANT_LEFT, right: GRANT_RIGHT, top: bankTop });
 }
 
 /** Height of the supplied Grant's header band (logo and rule) and footer band (rule and head office), in points. */
@@ -559,7 +630,10 @@ async function brandArt(pdf: PDFDocument, sources: PrintSources): Promise<BrandA
 export async function renderVipDocument(input: PrintDocumentInput, sources: PrintSources) {
   if (input.kind === "application" && !supportedPrintTier(input.tierCode)) throw new Error("The application form has no selection for this card level.");
   const key: TemplateKey | null = input.kind === "application" ? "application" : input.kind === "reservation" ? templateKeyFor("reservation", input.contract) : null;
-  if (input.kind === "grant" && !grantPrintReady(input.contract, input.payments)) throw new Error("A signed, finalized, numbered contract with verified first payment is required.");
+  if (input.kind === "grant") {
+    const reason = grantPrintBlockReason(input.contract, input.payments);
+    if (reason) throw new Error(reason);
+  }
   if (input.kind !== "finance" && input.kind !== "grant" && !key) throw new Error("No template matches this contract.");
   const wantsBold = input.kind === "application" && sources.boldFonts;
   const [pdf, fonts, boldFonts] = await Promise.all([
@@ -571,9 +645,15 @@ export async function renderVipDocument(input: PrintDocumentInput, sources: Prin
   const embed = (set: ArrayBuffer[]) => Promise.all(set.map((font) => pdf.embedFont(font, { subset: true })));
   const [embedded, embeddedBold] = await Promise.all([embed(fonts), embed(boldFonts)]);
   const writer = pageWriter(embedded, embeddedBold.length ? embeddedBold : embedded);
-  if (input.kind === "application") fillApplication(writer, pdf.getPages(), input);
+  const bankLogos: BankLogos = (input.kind === "application" || input.kind === "grant") && sources.bankLogo
+    ? {
+        securityBank: await sources.bankLogo("security").then((bytes) => pdf.embedPng(bytes)),
+        chinabank: await sources.bankLogo("chinabank").then((bytes) => pdf.embedPng(bytes)),
+      }
+    : null;
+  if (input.kind === "application") fillApplication(writer, pdf.getPages(), input, bankLogos);
   else if (input.kind === "reservation") fillReservation(pdf, writer, input);
-  else if (input.kind === "grant") renderGrantPdf(pdf, writer, input, await brandArt(pdf, sources));
+  else if (input.kind === "grant") renderGrantPdf(pdf, writer, input, await brandArt(pdf, sources), bankLogos);
   else if (input.kind === "finance") financeSummary(pdf, writer, input, await brandArt(pdf, sources));
   if (input.kind === "application" && input.vipNumber) {
     for (const page of pdf.getPages()) writer.put(page, 25, page.getHeight() - 12, 560, `VIP Number: ${input.vipNumber}`, "VIP Number", 9);

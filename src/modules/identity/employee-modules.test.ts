@@ -4,19 +4,33 @@ import { resolveEmployeeEffectiveModules } from "./permissions";
 describe("resolveEmployeeEffectiveModules", () => {
   it("grants nothing without an Active linked account", () => {
     for (const accountStatus of [null, "pending", "suspended", "deactivated"] as const) {
-      expect(resolveEmployeeEffectiveModules({ accountStatus, systemRoles: ["admin"], departmentRoleModuleIds: ["staff"] })).toEqual([]);
+      expect(resolveEmployeeEffectiveModules({
+        accountStatus,
+        systemRoles: ["admin"],
+        customRoles: [{ status: "active", grants: ["crud:staff:view"] }],
+      })).toEqual([]);
     }
   });
 
-  it("combines system-role grants with delegable department-role grants", () => {
-    const modules = resolveEmployeeEffectiveModules({ accountStatus: "active", systemRoles: ["hr"], departmentRoleModuleIds: ["roles"] });
+  it("combines system-role grants with active Custom role grants", () => {
+    const modules = resolveEmployeeEffectiveModules({
+      accountStatus: "active",
+      systemRoles: ["hr"],
+      customRoles: [{ status: "active", grants: ["crud:roles:view"] }],
+    });
     expect(modules).toEqual(expect.arrayContaining(["dashboard", "departments", "staff", "roles"]));
     expect(modules).not.toContain("accounts");
   });
 
-  it("ignores unknown and parent-scope department-role modules and an inactive department role", () => {
-    const withInert = resolveEmployeeEffectiveModules({ accountStatus: "active", systemRoles: [], departmentRoleModuleIds: ["accounts", "finance", "unknown", "sales-group", "staff"] });
-    expect(withInert).toEqual(["accounts", "finance", "staff"]);
-    expect(resolveEmployeeEffectiveModules({ accountStatus: "active", systemRoles: [], departmentRoleModuleIds: null })).toEqual([]);
+  it("ignores deactivated custom roles, operations and unknown or parent-scope grants", () => {
+    expect(resolveEmployeeEffectiveModules({
+      accountStatus: "active",
+      systemRoles: [],
+      customRoles: [
+        { status: "active", grants: ["op:finance.refund", "customers", "unknown", "sales-group", "crud:finance:view"] },
+        { status: "deactivated", grants: ["crud:accounts:view"] },
+      ],
+    })).toEqual(["customers", "finance"]);
+    expect(resolveEmployeeEffectiveModules({ accountStatus: "active", systemRoles: [] })).toEqual([]);
   });
 });

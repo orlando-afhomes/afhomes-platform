@@ -160,35 +160,70 @@ describe("role-aware permissions", () => {
     expect(hasOperationPermission(getDevIdentity("dev-admin"), "finance.verify")).toBe(true);
   });
 
-  it.each(["dev-admin", "dev-super-admin"])("denies built-in VIP document print access to %s", (id) => {
-    const identity = getDevIdentity(id);
-    expect(getGrantedOperations(identity)).not.toContain("vip-documents.print");
-    expect(getGrantedOperations({
-      ...identity,
-      staffId: "staff-1",
-      activeDepartmentRoleCode: "IMS/SMD",
-      roleAccess: { admin: ["op:vip-documents.print"], super_admin: ["op:vip-documents.print"] },
-    })).not.toContain("vip-documents.print");
+  it("keeps Admin's day-one access while making role and scope management Super Administrator defaults only", () => {
+    const admin = getDevIdentity("dev-admin");
+    expect(hasOperationPermission(admin, "organization.roles.access.manage")).toBe(false);
+    expect(hasOperationPermission(admin, "organization.roles.scope.manage")).toBe(false);
+    const superAdmin = getDevIdentity("dev-super-admin");
+    expect(hasOperationPermission(superAdmin, "organization.roles.access.manage")).toBe(true);
+    expect(hasOperationPermission(superAdmin, "organization.roles.scope.manage")).toBe(true);
   });
 
-  it.each(["dev-clerk", "dev-admin", "dev-super-admin"])("requires both an IMS/SMD staff role and its explicit print grant for %s", (id) => {
+  it("uses saved permission and scope grants without restoring static restrictions", () => {
     const identity = {
-      ...getDevIdentity(id),
-      staffId: "staff-1",
-      activeDepartmentRoleCode: "IMS/SMD",
-      departmentRoleModuleIds: ["op:vip-documents.print"],
+      ...getDevIdentity("dev-clerk"),
+      roleAccess: { clerk: ["crud:dashboard:view", "op:vip-documents.print"] },
     };
     expect(hasOperationPermission(identity, "vip-documents.print")).toBe(true);
+    expect(hasOperationPermission(identity, "sales.viewOwn")).toBe(false);
+    const explicitScope = {
+      ...identity,
+      roleAccess: { clerk: ["crud:dashboard:view", "op:sales.viewOwn", "op:sales.viewTeam", "op:organization.roles.access.manage"] },
+    };
+    expect(hasOperationPermission(explicitScope, "sales.viewTeam")).toBe(true);
+    expect(hasOperationPermission(explicitScope, "organization.roles.access.manage")).toBe(true);
+  });
+
+  it("grants an active Super Administrator every supported operation without a department or staff link", () => {
+    const identity = { ...getDevIdentity("dev-super-admin"), staffId: null };
     expect(getGrantedOperations(identity)).toContain("vip-documents.print");
-    for (const overrides of [
-      { activeDepartmentRoleCode: "SSD" },
-      { activeDepartmentRoleCode: null },
-      { staffId: null },
-      { departmentRoleModuleIds: ["crud:sales:edit"] },
-      { status: "suspended" as const },
-    ]) {
-      expect(hasOperationPermission({ ...identity, ...overrides }, "vip-documents.print")).toBe(false);
-    }
+    expect(hasOperationPermission({ ...identity, staffId: "staff-1" }, "vip-documents.print")).toBe(true);
+    expect(hasOperationPermission({ ...identity, status: "suspended" }, "vip-documents.print")).toBe(false);
+    expect(hasOperationPermission({ ...identity, roleAssignments: [{ role: "super_admin", status: "inactive" }] }, "vip-documents.print")).toBe(false);
+  });
+
+  it("allows any active role to print VIP documents when its saved permission grants it", () => {
+    const identity = {
+      ...getDevIdentity("dev-clerk"),
+      roleAccess: { clerk: ["crud:dashboard:view", "op:vip-documents.print"] },
+    };
+    expect(hasOperationPermission(identity, "vip-documents.print")).toBe(true);
+    expect(hasOperationPermission({ ...identity, roleAccess: { clerk: ["crud:dashboard:view"] } }, "vip-documents.print")).toBe(false);
+    expect(hasOperationPermission({ ...identity, status: "suspended" }, "vip-documents.print")).toBe(false);
+  });
+
+  it("adds grants from active custom roles directly assigned to an account without granting Super-only operations", () => {
+    const identity = {
+      ...getDevIdentity("dev-hr"),
+      customRoles: [
+        { id: "a".repeat(32), status: "active", grants: ["crud:experiences:view", "crud:experiences:edit", "op:data.purge", "op:customers.lookup"] },
+        { id: "b".repeat(32), status: "deactivated", grants: ["crud:finance:view", "op:finance.refund"] },
+      ],
+    };
+    expect(isModuleGranted(identity, "experiences")).toBe(true);
+    expect(hasModuleAction(identity, "experiences", "edit")).toBe(true);
+    expect(hasOperationPermission(identity, "customers.lookup")).toBe(true);
+    expect(hasOperationPermission(identity, "data.purge")).toBe(false);
+    expect(isModuleGranted(identity, "finance")).toBe(false);
+    expect(hasOperationPermission(identity, "finance.refund")).toBe(false);
+  });
+
+  it("fails closed for non-Super accounts when saved role settings could not be read", () => {
+    const clerk = { ...getDevIdentity("dev-clerk"), roleAccess: null, roleAccessUnavailable: true };
+    expect(getGrantedModuleIds(clerk).size).toBe(0);
+    expect(getGrantedOperations(clerk).size).toBe(0);
+    const superAdmin = { ...getDevIdentity("dev-super-admin"), roleAccess: null, roleAccessUnavailable: true };
+    expect(hasOperationPermission(superAdmin, "organization.roles.access.manage")).toBe(true);
   });
 
   it("grants super admin protected operations", () => {

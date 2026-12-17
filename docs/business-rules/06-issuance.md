@@ -162,6 +162,14 @@ Owner decision amendment (2026-12-09, permanent delete): a deleted VIP Number st
 
 A number may exist without a finalized contract, without full payment, and without activation. A Confirmed Sale may exist without an Active Membership.
 
+### 8.3 Signed Reservation Agreement PDF (owner decision, 2026-12-17)
+
+Recording the signed Reservation Agreement requires uploading the signed PDF; the recording cannot be completed without it. Only a non-empty PDF up to 10 MB is accepted. The file is stored privately in Firebase Storage and its metadata on the contract; storage paths never leave the API.
+
+Replacing the signed PDF requires a reason. Every earlier version stays available in the contract's version history and the audit log; the latest version is the current signed PDF. Anyone who can view the contract may preview or download every stored version, while uploading, attaching or replacing requires `contracts.approve`.
+
+Contracts recorded before this rule remain valid without a stored PDF and show a "Signed PDF Missing" notice. Authorized users may attach the missing signed PDF at any time without changing the recorded signed agreement date. Printing the Agreement reuses the latest stored signed PDF; the temporary merge copy is only a fallback for legacy contracts with no stored PDF.
+
 ---
 
 ## 9. Issued Number Preservation, Upgrades and Legacy Data

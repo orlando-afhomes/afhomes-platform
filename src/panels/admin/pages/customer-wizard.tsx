@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import type { ContractView } from "@/data/contracts/contract-repository";
 import { toast } from "sonner";
 import { Collapsible } from "@base-ui/react/collapsible";
-import { ArrowLeft, ArrowRight, ArrowLeftRight, Banknote, CalendarClock, CalendarDays, CircleCheck, CreditCard, FileText, FileUp, Fingerprint, Handshake, HeartHandshake, Landmark, Layers, Mail, MapPin, Megaphone, MessageSquare, Paperclip, Pencil, Plus, Receipt, Save, Share2, ShieldCheck, Smartphone, Tag, TriangleAlert, UserCheck, UserPlus, UserRound, Users, WalletCards, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowLeftRight, Banknote, CalendarClock, CalendarDays, CircleCheck, CreditCard, FileText, Fingerprint, Handshake, HeartHandshake, Landmark, Layers, Mail, MapPin, Megaphone, MessageSquare, Paperclip, Pencil, Plus, Receipt, Save, Share2, ShieldCheck, Smartphone, Tag, TriangleAlert, UserCheck, UserPlus, UserRound, Users, WalletCards, type LucideIcon } from "lucide-react";
 import { CustomerImageUploadError, CustomerValidationError } from "@/data/contracts/customer-repository";
 import { useAccreditations, useCreateCustomerDraft, useCustomerNumberPreview, useMembers } from "@/data/queries";
 import type { Customer } from "@/modules/customers/types";
@@ -19,7 +19,6 @@ import { referralDateError, referralSummary } from "@/modules/customers/referral
 import { PAYMENT_METHODS, type PaymentMethod } from "@/modules/finance/types";
 import { applicablePriceStatus, displayPriceFor } from "@/modules/vip/pricing";
 import { buildSchedule } from "@/modules/contracts/rules";
-import { supportedPrintTier } from "@/modules/contracts/print-data";
 import { isSellableProduct, tierDisplayName } from "@/modules/vip/tier-options";
 import type { VipTierCode } from "@/modules/vip/types";
 import { manilaToday } from "@/shared/lib/dates";
@@ -31,8 +30,9 @@ import { StepIndicator } from "@/shared/components/modern/step-indicator";
 import { InfoNote } from "@/shared/components/modern/detail-list";
 import { CardGridSkeleton } from "@/shared/components/modern/skeletons";
 import { maskGovIdNumber } from "@/shared/forms";
-import { receiptNumberExample } from "@/shared/forms/example-text";
-import { CheckboxField, FieldShell, RadioCardField, StandardDateField, TakePictureButton, TextField, describedBy, useFieldIds } from "@/shared/forms/modern";
+import { CASH_RECEIPT_HINT, receiptNumberExample } from "@/shared/forms/example-text";
+import { CheckboxField, FieldShell, RadioCardField, StandardDateField, TextField, describedBy, useFieldIds } from "@/shared/forms/modern";
+import { ProofUploader } from "../components/proof-uploader";
 import { Button, buttonVariants } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
 import { AppAlert } from "@/shared/components/modern/app-alert";
@@ -64,7 +64,6 @@ import { ReasonDialog } from "@/shared/components/modern/form-dialog";
 import { PaymentOptionGrid, type PaymentOption } from "../components/payment-card";
 import { schemeCardContent } from "../components/scheme-content";
 import { VipCardChoiceGrid } from "../components/vip-choice";
-import { ApplicationReprint, VipPrintControl } from "../documents/print-controls";
 import { useAdminSidebar } from "../layouts/sidebar-context";
 
 /** Every way out of the new-customer wizard that is not a link elsewhere lands here, never on a half-reset earlier step. */
@@ -192,7 +191,6 @@ export function CustomerApplicationWizard({ existing, purchase }: { existing?: C
   // Sellers hold only customers.draft: they start and save their own draft, and the office completes and submits it (doc 04 section 5).
   const canDraft = useOperation("customers.draft");
   const canManage = useOperation("customers.manage");
-  const canPrintVip = useOperation("vip-documents.print");
   const canPrepare = useOperation("contracts.prepare");
   const canPay = useOperation("payments.submit");
   const products = useVipProducts();
@@ -245,7 +243,6 @@ export function CustomerApplicationWizard({ existing, purchase }: { existing?: C
   const rootRef = useRef<HTMLDivElement>(null);
   const previousStep = useRef(step);
   const [focusTick, setFocusTick] = useState(0);
-  const [proofKey, setProofKey] = useState(0);
 
   useEffect(() => {
     if (existing) return;
@@ -472,23 +469,9 @@ export function CustomerApplicationWizard({ existing, purchase }: { existing?: C
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [existing, isSubmitted, products.data, numbering.isPending, pendingOstIds]);
 
-  const applicationDraft = () => {
-    if (!product || !supportedPrintTier(product.code) || !scheme) return;
-    const customer = toInput(draft);
-    // These numbers are not printed, and image attachments are not part of a draft PDF request.
-    return {
-      customer: { ...customer, governmentIdNumber: undefined, supplementaryHolder: customer.supplementaryHolder ? { ...customer.supplementaryHolder, governmentIdNumber: undefined } : customer.supplementaryHolder },
-      customerId: existing?.id,
-      tierCode: product.code,
-      priceCentavos: asksNonStandard ? nonStandardTermsFromText(nonStandardText).priceCentavos : displayPriceFor(product, scheme),
-      schemeLabel: scheme.label,
-    };
-  };
-
   const chooseProof = (file: File) => {
     if (file.size > MAX_UPLOAD_BYTES) {
       setReservationErrors((current) => ({ ...current, proof: `Choose a file up to ${MAX_UPLOAD_LABEL}.` }));
-      setProofKey((key) => key + 1);
       return;
     }
     setProofName(file.name);
@@ -506,7 +489,6 @@ export function CustomerApplicationWizard({ existing, purchase }: { existing?: C
     setDocumentNo("");
     setProofName("");
     setProofFile(null);
-    setProofKey((key) => key + 1);
     setAccepted(false);
     setNonStandardText({ price: "", months: "", reason: "" });
     setReservationErrors({});
@@ -680,11 +662,6 @@ export function CustomerApplicationWizard({ existing, purchase }: { existing?: C
     });
 
   const reviewErrors = step === STEP_REVIEW ? allErrors() : {};
-  const showPrint = canPrintVip && step === STEP_REVIEW && !existing?.restricted;
-  const hasUnsavedApplication = showPrint && (!existing || JSON.stringify(draft) !== JSON.stringify(toDraft(existing)) || Boolean(nonStandardText.price));
-  const printDraft = hasUnsavedApplication && Object.keys(reviewErrors).length === 0 ? applicationDraft() : undefined;
-  const savedPrintTier = purchase?.productCode ?? existing?.vipPlan;
-  const savedPrintAvailable = existing && savedPrintTier && supportedPrintTier(savedPrintTier) && (purchase || existing.paymentSchemeId);
   const reviewErrorList = Object.values(reviewErrors).filter(Boolean) as string[];
   const priceConflict = product != null && applicablePriceStatus(product, scheme) === "conflict";
 
@@ -758,9 +735,9 @@ export function CustomerApplicationWizard({ existing, purchase }: { existing?: C
           <SectionBlock title="Contract Terms" icon={<FileText className="tw:size-4" />}>
             <FieldShell ids={classificationIds} label="Contract type" required error={errors.contractClassification} labelFor={false}>
               <div className="tw:grid tw:grid-cols-1 tw:items-start tw:gap-3 tw:sm:grid-cols-2">
-              <PaymentOptionGrid label="Contract type" value={(draft.contractClassification || "S") as "S" | "N"} onChange={(value: "S" | "N") => { set("contractClassification", value); if (value !== "N") setContractOptionsOpen(false); }} options={CLASSIFICATION_OPTIONS.filter((option) => option.value === "S").map((option) => ({ value: option.value, label: option.label, icon: option.icon }))} columns="two" className="tw:sm:grid-cols-1" describedBy={describedBy(classificationIds, errors.contractClassification)} invalid={Boolean(errors.contractClassification)} />
+              <PaymentOptionGrid label="Contract type" value={(draft.contractClassification || "S") as "S" | "N"} onChange={(value: "S" | "N") => { set("contractClassification", value); if (value !== "N") setContractOptionsOpen(false); }} options={CLASSIFICATION_OPTIONS.filter((option) => option.value === "S").map((option) => ({ value: option.value, label: option.label, icon: option.icon }))} columns="two" className="tw:sm:grid-cols-1 tw:[&_[data-slot=payment-option-card]]:min-h-[4.5rem]" describedBy={describedBy(classificationIds, errors.contractClassification)} invalid={Boolean(errors.contractClassification)} />
               <Collapsible.Root open={contractOptionsOpen} onOpenChange={setContractOptionsOpen}>
-                <Collapsible.Trigger className="tw:group tw:flex tw:min-h-[4.75rem] tw:w-full tw:cursor-pointer tw:items-center tw:gap-3 tw:rounded-xl tw:border-2 tw:border-dashed tw:border-border tw:bg-muted/30 tw:p-4 tw:text-left tw:text-sm tw:font-medium tw:text-foreground tw:transition-colors tw:hover:border-primary/50 tw:hover:bg-primary/5 tw:focus-visible:outline-none tw:focus-visible:ring-2 tw:focus-visible:ring-ring">
+                <Collapsible.Trigger className="tw:group tw:flex tw:min-h-[4.5rem] tw:w-full tw:cursor-pointer tw:items-center tw:gap-3 tw:rounded-xl tw:border-2 tw:border-dashed tw:border-border tw:bg-muted/30 tw:p-4 tw:text-left tw:text-sm tw:font-medium tw:text-foreground tw:transition-colors tw:hover:border-primary/50 tw:hover:bg-primary/5 tw:focus-visible:outline-none tw:focus-visible:ring-2 tw:focus-visible:ring-ring">
                   <span className="tw:grid tw:size-9 tw:shrink-0 tw:place-items-center tw:rounded-lg tw:bg-primary/10 tw:text-primary"><Plus className="tw:size-4 tw:transition-transform tw:duration-300 tw:ease-out tw:group-data-panel-open:rotate-45 tw:motion-reduce:transition-none" aria-hidden="true" /></span>
                   <span className="tw:group-data-panel-open:hidden">More contract options</span>
                   <span className="tw:hidden tw:group-data-panel-open:inline">Hide contract options</span>
@@ -816,10 +793,7 @@ export function CustomerApplicationWizard({ existing, purchase }: { existing?: C
 
       {step === STEP_REVIEW ? (
         <div className="tw:flex tw:flex-col tw:gap-4">
-          <div>
-            <h2 className="tw:text-lg tw:font-semibold">Review the Application</h2>
-            <p className="tw:text-sm tw:text-muted-foreground">Check every detail before continuing. Use Edit to change a section.</p>
-          </div>
+          <h2 className="tw:text-lg tw:font-semibold">Review the Application</h2>
           {reviewErrorList.length === 0 ? (
             <p role="status" className="tw:flex tw:items-center tw:gap-2 tw:rounded-xl tw:border tw:border-success/30 tw:bg-success/10 tw:px-4 tw:py-3 tw:text-sm tw:font-medium tw:text-success">
               <CircleCheck aria-hidden="true" className="tw:size-5 tw:shrink-0" /> Everything required is filled in. Check the details, then continue.
@@ -867,19 +841,12 @@ export function CustomerApplicationWizard({ existing, purchase }: { existing?: C
             <Row label="Reservation fee" value={reservationCentavos ? formatPeso(reservationCentavos) : "None for this payment plan"} icon={Banknote} big={Boolean(reservationCentavos)} />
             <Row label="Payment method" value={reservationCentavos && canPay ? method : "—"} icon={Landmark} />
             <Row label="Date on receipt" value={paidDate || "—"} icon={CalendarClock} />
-            <Row label="Invoice / Receipt no." value={method === "Cash" && reservationCentavos && canPay ? "Assigned on submission" : documentNo || "—"} icon={FileText} />
+            <Row label="Invoice / Receipt no." value={method === "Cash" && reservationCentavos && canPay ? "Assigned Automatically" : documentNo || "—"} icon={FileText} />
             <Row label="Proof" value={proofName || "—"} icon={Paperclip} />
             <div className="tw:sm:col-span-2">
               <CheckboxField variant="card" label="The customer reviewed and accepted the payment schedule." checked={accepted} onChange={(value) => { setAccepted(value); setReservationErrors((current) => ({ ...current, accepted: undefined })); }} error={reservationErrors.accepted} />
             </div>
           </ReviewBlock> : null}
-          {showPrint && (savedPrintAvailable || printDraft || (product && !supportedPrintTier(product.code))) ? (
-            <SectionBlock title="Application Form" icon={<Receipt className="tw:size-4" />}>
-              {product && !supportedPrintTier(product.code) ? <InfoNote title="Application template unavailable">The application covers Bronze, Silver, and Gold.</InfoNote> : null}
-              {existing && savedPrintAvailable ? <ApplicationReprint customerId={existing.id} contractId={purchase?.id} title="Print Saved Application" /> : null}
-              {printDraft ? <VipPrintControl title={existing ? "Preview Draft Application" : "Print Application Form"} source={{ kind: "draft", draft: printDraft }} /> : null}
-            </SectionBlock>
-          ) : null}
         </div>
       ) : null}
 
@@ -904,56 +871,23 @@ export function CustomerApplicationWizard({ existing, purchase }: { existing?: C
                       disabled={method === "Cash"}
                       maxLength={40}
                       hint={method === "Cash"
-                        ? "Assigned when you submit a cash payment (OR-YYYYMMDD-NNNN)."
+                        ? CASH_RECEIPT_HINT
                         : "Number of the Invoice, Official Receipt, Collection Receipt, or Acknowledgment Receipt issued for this collection."}
                     />
                   </div>
                   <FieldShell ids={proofIds} label="Proof of payment" required error={reservationErrors.proof} hint={`Image or PDF up to ${MAX_UPLOAD_LABEL}. Finance reviews this proof with the payment.`}>
-                    <div className="tw:flex tw:items-stretch tw:gap-2">
-                      <input
-                        key={proofKey}
-                        id={proofIds.id}
-                        type="file"
-                        accept="image/*,application/pdf"
-                        aria-invalid={Boolean(reservationErrors.proof) || undefined}
-                        className="tw:peer tw:sr-only"
-                        onChange={(event) => {
-                          const file = event.target.files?.[0];
-                          if (file) chooseProof(file);
-                        }}
-                      />
-                      <label
-                        htmlFor={proofIds.id}
-                        className={cn(
-                          "customer-application__upload tw:flex tw:min-h-11 tw:min-w-0 tw:flex-1 tw:cursor-pointer tw:items-center tw:gap-3 tw:rounded-xl tw:border-2 tw:border-dashed tw:bg-card tw:px-3 tw:py-2 tw:transition-colors tw:hover:border-primary/60 tw:hover:bg-primary/5 tw:peer-focus-visible:ring-3 tw:peer-focus-visible:ring-ring/40",
-                          reservationErrors.proof ? "tw:border-destructive" : proofName ? "tw:border-primary tw:bg-primary/5" : "tw:border-input",
-                        )}
-                      >
-                        <span aria-hidden="true" className="tw:flex tw:size-7 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-full tw:bg-secondary tw:text-primary">
-                          <FileUp className="tw:size-4" />
-                        </span>
-                        <span className="tw:flex tw:min-w-0 tw:flex-1 tw:items-baseline tw:gap-1.5">
-                          <span className="tw:truncate tw:text-sm tw:font-medium">{proofName || "Choose a file"}</span>
-                          <span className="tw:shrink-0 tw:text-xs tw:text-muted-foreground">{proofName ? "Click to replace" : "Image or PDF"}</span>
-                        </span>
-                      </label>
-                      {proofName ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          aria-label="Remove file"
-                          onClick={() => {
-                            setProofName("");
-                            setProofFile(null);
-                            setProofKey((key) => key + 1);
-                          }}
-                        >
-                          <X aria-hidden="true" />
-                        </Button>
-                      ) : null}
-                    </div>
-                    <TakePictureButton onCapture={chooseProof} facingMode="environment" className="tw:min-h-11 tw:sm:min-h-8" />
+                    <ProofUploader
+                      id={proofIds.id}
+                      label="Proof of payment"
+                      file={proofFile}
+                      invalid={Boolean(reservationErrors.proof)}
+                      describedBy={describedBy(proofIds, reservationErrors.proof, `Image or PDF up to ${MAX_UPLOAD_LABEL}. Finance reviews this proof with the payment.`)}
+                      onSelect={chooseProof}
+                      onClear={() => {
+                        setProofName("");
+                        setProofFile(null);
+                      }}
+                    />
                   </FieldShell>
                 </>
               ) : reservationCentavos ? (

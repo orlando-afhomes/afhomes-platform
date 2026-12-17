@@ -70,7 +70,7 @@ export function ProposeTermsAmendmentDialog({ contract, onClose }: DialogProps) 
     {contract.classification === "N" ? <TextField label="Monthly payments (1 to 12)" required value={months} onChange={setMonths} inputMode="numeric" /> : null}
     {contract.schedule.map((line) => <StandardDateField key={line.seq} label={`Payment ${line.seq} due date`} value={dates[line.seq] ?? ""} onChange={(value) => setDates((current) => ({ ...current, [line.seq]: value }))} />)}
     <TextAreaField label="Reason" required value={reason} onChange={setReason} />
-    {contract.signedAgreementRecordedDate ? <TextField label="Signed Reference" value="Assigned on submit (AM-YYYY-NNNN)" onChange={() => undefined} disabled hint="The system numbers the signed terms change." /> : null}
+    {contract.signedAgreementRecordedDate ? <TextField label="Signed Reference" value="Assigned Automatically" onChange={() => undefined} disabled hint="The system numbers the signed terms change." /> : null}
   </FormDialog>;
 }
 
@@ -128,7 +128,7 @@ export function TierChangeDialog({ contract, payments, onClose }: DialogProps & 
 
   const money = (value: number) => `₱${(value / 100).toLocaleString("en-PH", { minimumFractionDigits: 2 })}`;
   return (
-    <FormDialog open title="Change Card Level" description={beforeNumber ? "No VIP Number yet. This change keeps the same contract, sale, and approved payments." : "A new VIP Number and a replacement sale are created. All verified money is credited to the new level; any excess goes to Finance refund review."} submitText={beforeNumber ? "Submit Change" : "Request Level Change"} pending={action.isPending} error={error} onClose={onClose} onSubmit={() => void send()}>
+    <FormDialog open title="Change Card Level" description={beforeNumber ? "No VIP Number yet. This change keeps the same contract, sale, and approved payments." : "New VIP Number and replacement sale. Excess to Finance review."} submitText={beforeNumber ? "Submit Change" : "Request Level Change"} pending={action.isPending} error={error} onClose={onClose} onSubmit={() => void send()}>
       <SelectField label="New card level" required value={productCode} options={products.map((product) => ({ value: product.code, label: product.name || product.tier }))} onChange={chooseProduct} />
       <SelectField label="Payment plan" required value={scheme?.id ?? ""} options={availableSchemes.map((item) => ({ value: item.id, label: item.label }))} onChange={setSchemeId} />
       {special ? <>
@@ -146,10 +146,10 @@ export function TierChangeDialog({ contract, payments, onClose }: DialogProps & 
             <dd className="tw:text-right">{money(split.excessCentavos > 0 ? split.excessCentavos : Math.max(0, priceCentavos - split.creditCentavos))}</dd>
           </dl>
           <hr className="tw:my-4 tw:border-0 tw:border-t tw:border-border" />
-          <p className="tw:text-muted-foreground">{beforeNumber ? "The terms change rebuilds the schedule, benefits, validity and payment code. Any excess is flagged for Finance refund review." : "The old sale closes as Upgraded or Downgraded under OCT R32: released unpaid commissions are held and paid commissions are clawed back. The new sale earns at its own level from zero."}</p>
+          <p className="tw:text-muted-foreground">{beforeNumber ? "Rebuilds the schedule, benefits, validity and payment code. Excess goes to Finance review." : "Old sale closes as Upgraded or Downgraded. New sale starts from zero."}</p>
         </div>
       ) : null}
-      <TextField label={beforeNumber ? "Signed Reference" : "Signed Agreement Reference"} value={returned?.signedReference ?? "Assigned on submit (AM-YYYY-NNNN)"} onChange={() => undefined} disabled hint="The system numbers the signed agreement." />
+      <TextField label={beforeNumber ? "Signed Reference" : "Signed Agreement Reference"} value={returned?.signedReference ?? "Assigned Automatically"} onChange={() => undefined} disabled hint="The system numbers the signed agreement." />
       <TextAreaField label="Reason" required value={reason} onChange={setReason} />
     </FormDialog>
   );

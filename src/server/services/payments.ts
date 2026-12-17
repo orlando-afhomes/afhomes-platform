@@ -3,9 +3,9 @@ import type { SubmitPaymentInput } from "@/data/contracts/payment-repository";
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import { collectionState } from "@/modules/finance/application/collection-state";
 import { closedMonthSnapshot, firstOpenDate, type ClosedMonth } from "@/modules/finance/month-close";
-import { nextOfficialReceiptNo, nextPaymentReference } from "@/modules/finance/payment-reference";
+import { cashReceiptPrefixForPurpose, nextCashReceiptNo, nextPaymentReference } from "@/modules/finance/payment-reference";
 import { adjustableCentavos, exceedsContractPrice, findDuplicatePayment, findReferenceConflict, findSuggestedMatch, totalVerifiedCentavos } from "@/modules/finance/rules";
-import { PAYMENT_METHODS, PAYMENT_PURPOSES, type Payment, type PaymentAdjustment, type SubmitUnmatchedReceiptInput, type UnmatchedReceipt } from "@/modules/finance/types";
+import { PAYMENT_METHODS, PAYMENT_PURPOSES, type Payment, type PaymentAdjustment, type PaymentPurpose, type SubmitUnmatchedReceiptInput, type UnmatchedReceipt } from "@/modules/finance/types";
 import { canCorrectPayment, canSeeContractRecord } from "@/modules/identity/record-scope";
 import type { Sale } from "@/modules/sales/types";
 import { parseManilaDateOnly } from "@/shared/lib/dates";
@@ -42,17 +42,26 @@ async function assertActiveBank(method: string, bankId: string | null | undefine
   if (!banks.some((bank) => bank.key === bankId && bank.status === "active")) throw invalid("Select an active bank.", { bankId: "Select an active bank." });
 }
 
-/** The next Cash OR number that is free across payments, unmatched receipts and IGP receipts. */
-export async function nextFreeCashDocumentNo(paidDate: string): Promise<string> {
+/** The next free cash receipt number for its purpose prefix across payments, unmatched receipts, IGP receipts and Stay Points bills. */
+export async function nextFreeCashDocumentNo(paidDate: string, purpose: PaymentPurpose | "stay_points_bill"): Promise<string> {
+  const prefix = purpose === "stay_points_bill" ? "SPB" : cashReceiptPrefixForPurpose(purpose);
+  if (!prefix) throw invalid("Select a valid payment purpose.");
   const datePrefix = paidDate.replaceAll("-", "");
-  const payments = [...(await loadNumbersWithPrefix(`PAY-${datePrefix}`)), ...(await loadNumbersWithPrefix(`OR-${datePrefix}`))];
-  const unmatched = (await listAll<{ orNumber: string }>("unmatchedReceipts", "orNumber", { where: `{ status: { eq: "unmatched" } }` }))
-    .map((row) => ({ documentNo: row.orNumber }));
-  const igp = await listAll<{ details: { receipts?: Array<{ documentNo: string | null }> } | null }>("igpSales", "details");
-  const igpNumbers = igp.flatMap((sale) => (sale.details?.receipts ?? []).map((receipt) => ({ documentNo: receipt.documentNo })));
+  const [payments, unmatched, igp, spends, reserved] = await Promise.all([
+    loadNumbersWithPrefix(`${prefix}-${datePrefix}`),
+    listAll<{ orNumber: string }>("unmatchedReceipts", "orNumber", { where: `{ status: { eq: "unmatched" } }` }),
+    listAll<{ details: { receipts?: Array<{ documentNo: string | null }> } | null }>("igpSales", "details"),
+    listAll<{ verificationRef: string | null }>("resortSpends", "verificationRef"),
+    loadReservedPaperNumbers(`${prefix}-${datePrefix}`),
+  ]);
+  const existing = [
+    ...payments,
+    ...unmatched.map((row) => ({ documentNo: row.orNumber })),
+    ...igp.flatMap((sale) => (sale.details?.receipts ?? []).map((receipt) => ({ documentNo: receipt.documentNo }))),
+    ...spends.map((row) => ({ documentNo: row.verificationRef })),
+  ];
   // A number claimed by a receipt still being saved is skipped as well.
-  const reserved = await loadReservedPaperNumbers(`OR-${datePrefix}`);
-  return nextOfficialReceiptNo([...payments, ...unmatched, ...igpNumbers], paidDate, (candidate) => reserved.includes(candidate));
+  return nextCashReceiptNo(prefix, existing, paidDate, (candidate) => reserved.includes(candidate));
 }
 
 const detailsOf = (payment: Payment) => ({ history: payment.history, evidenceFileName: payment.evidenceFileName, ...(payment.bankId ? { bankId: payment.bankId } : {}) });
@@ -84,7 +93,7 @@ export async function submitPayment(actor: Actor, input: SubmitPaymentInput): Pr
     const datePrefix = input.paidDate.replaceAll("-", "");
     const taken = [...(await loadNumbersWithPrefix(`PAY-${datePrefix}`)), ...(await loadNumbersWithPrefix(`OR-${datePrefix}`))];
     const referenceNo = nextPaymentReference(taken, input.paidDate);
-    const documentNo = typed ?? (input.method === "Cash" ? await nextFreeCashDocumentNo(input.paidDate) : null);
+    const documentNo = typed ?? (input.method === "Cash" ? await nextFreeCashDocumentNo(input.paidDate, input.purpose) : null);
     const history = [{ at: submittedAt, actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.PAYMENT_SUBMITTED, note: null }];
     const details = { history, evidenceFileName: input.evidenceFileName?.trim() || null, ...(input.bankId ? { bankId: input.bankId } : {}) };
     // The claim commits with the payment, so the IGP store can never take the same number at the same moment.
@@ -341,7 +350,7 @@ export async function resubmitPayment(actor: Actor, id: string, input: Partial<O
   if (input.referenceNo !== undefined && input.referenceNo?.trim() !== payment.referenceNo) throw conflict("reference_change", "A resent receipt must keep its original payment reference.");
   let documentNo = input.documentNo !== undefined ? input.documentNo?.trim() || null : payment.documentNo ?? null;
   if (method === "Cash" && !documentNo) {
-    documentNo = await nextFreeCashDocumentNo(paidDate);
+    documentNo = await nextFreeCashDocumentNo(paidDate, purpose);
   }
   if (documentNo && (await paperNumberTaken(documentNo, { paymentId: payment.id }))) {
     throw conflict("duplicate_number", "This OR or reference number is already used by another payment. A duplicate is not accepted.");

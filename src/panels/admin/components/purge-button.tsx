@@ -1,23 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
 import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
-import { InfoNote } from "@/shared/components/modern/detail-list";
-import { Money } from "@/shared/components/modern/money";
-import { humanize } from "@/shared/lib/humanize";
 import { useOperation } from "@/data/business-queries";
 import { ApiRequestError } from "@/data/http/client";
 import { usePurgePreview, usePurgeSettings, useRunPurge } from "@/data/queries";
 import type { PurgePreview, PurgeType } from "@/modules/data-cleanup/types";
 import { Button } from "@/shared/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
+import { Dialog } from "@/shared/ui/dialog";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Textarea } from "@/shared/ui/textarea";
+import { PurgeDialogFrame, PurgeErrorMessage, PurgeFieldError, PurgePreviewPrompt, PurgePreviewSummary } from "./purge-preview";
+
+type PurgeError = { field: "confirmation" | "reason" | null; message: string };
 
 type RecordType = Exclude<PurgeType, "audit">;
 /** Bulk delete also accepts Audit Log rows. */
@@ -106,8 +106,10 @@ function PurgeDialogContent({ type, recordId, open, onClose, onDone }: { type: R
   const [plan, setPlan] = useState<PurgePreview | null>(null);
   const [confirmation, setConfirmation] = useState("");
   const [reason, setReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<PurgeError | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const confirmationRef = useRef<HTMLInputElement>(null);
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
 
   const loadPreview = () => {
     setError(null);
@@ -118,11 +120,13 @@ function PurgeDialogContent({ type, recordId, open, onClose, onDone }: { type: R
     event.preventDefault();
     if (!plan) return;
     if (confirmation.trim() !== plan.recordLabel) {
-      setError(`Type the ${LABEL[type]} exactly: ${plan.recordLabel}`);
+      setError({ field: "confirmation", message: `Type the ${LABEL[type]} exactly: ${plan.recordLabel}` });
+      confirmationRef.current?.focus();
       return;
     }
     if (!reason.trim()) {
-      setError("Provide a reason for this delete.");
+      setError({ field: "reason", message: "Provide a reason for this delete." });
+      reasonRef.current?.focus();
       return;
     }
     setError(null);
@@ -157,66 +161,73 @@ function PurgeDialogContent({ type, recordId, open, onClose, onDone }: { type: R
   return (
     <>
       <Dialog open={open} onOpenChange={(next) => (!next ? close() : undefined)}>
-        <DialogContent className="tw:sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Permanently delete this {TITLE[type]}?</DialogTitle>
-            <DialogDescription>
-              This permanently deletes the record. It removes every linked row and file, and it cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-          {!plan ? (
-            <div className="tw:flex tw:flex-col tw:gap-4">
-              <InfoNote title="Preview first">
-                The preview lists every linked row, money, VIP Numbers, closed months and files before anything is deleted.
-              </InfoNote>
-              <DialogFooter>
-                <Button type="button" variant="outline" className="tw:min-h-11 tw:sm:min-h-8" onClick={close}>Cancel</Button>
-                <Button type="button" variant="destructive" loading={preview.isPending} className="tw:min-h-11 tw:sm:min-h-8" onClick={loadPreview}>Preview delete</Button>
-              </DialogFooter>
-            </div>
+        <PurgeDialogFrame
+          title={`Permanently delete this ${TITLE[type]}?`}
+          description="This permanently deletes the record. It removes every linked row and file, and it cannot be undone."
+          onSubmit={plan ? submit : undefined}
+          footer={!plan ? (
+            <>
+              <Button type="button" variant="outline" className="tw:min-h-11 tw:sm:min-h-8" onClick={close}>Cancel</Button>
+              <Button type="button" variant="destructive" loading={preview.isPending} className="tw:min-h-11 tw:sm:min-h-8" onClick={loadPreview}>Preview delete</Button>
+            </>
           ) : (
-            <form onSubmit={submit} noValidate className="tw:flex tw:flex-col tw:gap-4">
-              <div className="tw:max-h-60 tw:overflow-auto tw:rounded-lg tw:border tw:border-border">
-                <table className="tw:w-full tw:text-sm">
-                  <caption className="tw:sr-only">Records that will be deleted</caption>
-                  <tbody>
-                    {Object.entries(plan.counts).filter(([, count]) => count > 0).map(([table, count]) => (
-                      <tr key={table} className="tw:border-b tw:border-border last:tw:border-0">
-                        <th scope="row" className="tw:px-3 tw:py-2 tw:text-left tw:font-medium">{humanize(table)}</th>
-                        <td className="tw:px-3 tw:py-2 tw:text-right">{count}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="tw:flex tw:flex-wrap tw:gap-4 tw:text-sm">
-                <span>Files: {plan.files}</span>
-                <span>Money: <Money value={plan.moneyCentavos} /></span>
-                <span>VIP Numbers: {plan.vipNumbers.length ? plan.vipNumbers.join(", ") : "None"}</span>
-              </div>
-              {plan.warnings.map((warning) => <InfoNote key={warning} title="Warning">{warning}</InfoNote>)}
-              <div className="tw:flex tw:flex-col tw:gap-1.5">
-                <Label htmlFor={`purge-${type}-confirmation`}>Type the {LABEL[type]} to confirm <span aria-hidden="true">*</span></Label>
-                <Input
-                  id={`purge-${type}-confirmation`}
-                  value={confirmation}
-                  onChange={(event) => { setConfirmation(event.target.value); setError(null); }}
-                  aria-required="true"
-                  aria-invalid={error ? true : undefined}
-                />
-              </div>
-              <div className="tw:flex tw:flex-col tw:gap-1.5">
-                <Label htmlFor={`purge-${type}-reason`}>Reason <span aria-hidden="true">*</span></Label>
-                <Textarea id={`purge-${type}-reason`} rows={3} value={reason} onChange={(event) => { setReason(event.target.value); setError(null); }} aria-required="true" />
-              </div>
-              {error ? <p role="alert" className="tw:text-sm tw:text-destructive">{error}</p> : null}
-              <DialogFooter>
-                <Button type="button" variant="outline" disabled={run.isPending} className="tw:min-h-11 tw:sm:min-h-8" onClick={close}>Cancel</Button>
-                <Button type="submit" variant="destructive" className="tw:min-h-11 tw:sm:min-h-8">Delete permanently</Button>
-              </DialogFooter>
-            </form>
+            <>
+              <Button type="button" variant="outline" disabled={run.isPending} className="tw:min-h-11 tw:sm:min-h-8" onClick={close}>Cancel</Button>
+              <Button type="submit" variant="destructive" className="tw:min-h-11 tw:sm:min-h-8">Delete permanently</Button>
+            </>
           )}
-        </DialogContent>
+        >
+          {!plan ? (
+            <PurgePreviewPrompt confirmation={`the ${LABEL[type]}`} />
+          ) : (
+            <div className="tw:flex tw:flex-col tw:gap-5">
+              <PurgePreviewSummary plan={plan} />
+              <div className="tw:flex tw:flex-col tw:gap-4">
+                <div className="tw:flex tw:flex-col tw:gap-1.5">
+                  <Label htmlFor={`purge-${type}-confirmation`}>
+                    Type the {LABEL[type]} to confirm <span aria-hidden="true" className="tw:text-destructive">*</span>
+                  </Label>
+                  <Input
+                    ref={confirmationRef}
+                    id={`purge-${type}-confirmation`}
+                    value={confirmation}
+                    placeholder={plan.recordLabel}
+                    autoComplete="off"
+                    spellCheck={false}
+                    className="tw:placeholder:text-muted-foreground"
+                    onChange={(event) => { setConfirmation(event.target.value); setError(null); }}
+                    aria-required="true"
+                    aria-invalid={error?.field === "confirmation" ? true : undefined}
+                    aria-describedby={error?.field === "confirmation" ? `purge-${type}-confirmation-error` : undefined}
+                  />
+                  {error?.field === "confirmation" ? (
+                    <PurgeFieldError id={`purge-${type}-confirmation-error`}>{error.message}</PurgeFieldError>
+                  ) : null}
+                </div>
+                <div className="tw:flex tw:flex-col tw:gap-1.5">
+                  <Label htmlFor={`purge-${type}-reason`}>
+                    Reason <span aria-hidden="true" className="tw:text-destructive">*</span>
+                  </Label>
+                  <Textarea
+                    ref={reasonRef}
+                    id={`purge-${type}-reason`}
+                    rows={3}
+                    value={reason}
+                    placeholder="Why is this record being permanently deleted?"
+                    className="tw:placeholder:text-muted-foreground"
+                    onChange={(event) => { setReason(event.target.value); setError(null); }}
+                    aria-required="true"
+                    aria-invalid={error?.field === "reason" ? true : undefined}
+                    aria-describedby={error?.field === "reason" ? `purge-${type}-reason-error` : undefined}
+                  />
+                  {error?.field === "reason" ? (
+                    <PurgeFieldError id={`purge-${type}-reason-error`}>{error.message}</PurgeFieldError>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          )}
+        </PurgeDialogFrame>
       </Dialog>
       <ConfirmDialog
         open={confirmOpen}
@@ -251,9 +262,11 @@ function PurgeBulkContent({ type, ids, onDone }: { type: BulkType; ids: readonly
   const [plan, setPlan] = useState<PurgePreview | null>(null);
   const [confirmation, setConfirmation] = useState("");
   const [reason, setReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<PurgeError | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [retryIds, setRetryIds] = useState<string[] | null>(null);
+  const confirmationRef = useRef<HTMLInputElement>(null);
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
   const activeIds = retryIds ?? [...ids];
   const close = () => {
     setOpen(false);
@@ -279,7 +292,7 @@ function PurgeBulkContent({ type, ids, onDone }: { type: BulkType; ids: readonly
   const loadPreview = () => {
     setError(null);
     if (activeIds.length === 0) {
-      setError("No records remain to delete.");
+      setError({ field: null, message: "No records remain to delete." });
       return;
     }
     void preview.mutateAsync({ type, ids: activeIds }).then(
@@ -309,11 +322,13 @@ function PurgeBulkContent({ type, ids, onDone }: { type: BulkType; ids: readonly
     event.preventDefault();
     if (!plan) return;
     if (confirmation.trim() !== "DELETE") {
-      setError("Type DELETE to confirm a bulk delete.");
+      setError({ field: "confirmation", message: "Type DELETE to confirm a bulk delete." });
+      confirmationRef.current?.focus();
       return;
     }
     if (!reason.trim()) {
-      setError("Provide a reason for this delete.");
+      setError({ field: "reason", message: "Provide a reason for this delete." });
+      reasonRef.current?.focus();
       return;
     }
     setError(null);
@@ -342,7 +357,7 @@ function PurgeBulkContent({ type, ids, onDone }: { type: BulkType; ids: readonly
           setRetryIds(remaining);
           setPlan(null);
           setConfirmation("");
-          setError(`Deleted ${fields?.completedRecordIds?.split(",").filter(Boolean).length ?? "some"} records. ${remaining.length} remain selected; preview them again to retry.`);
+          setError({ field: null, message: `Deleted ${fields?.completedRecordIds?.split(",").filter(Boolean).length ?? "some"} records. ${remaining.length} remain selected; preview them again to retry.` });
           onDone?.();
           return;
         }
@@ -353,64 +368,82 @@ function PurgeBulkContent({ type, ids, onDone }: { type: BulkType; ids: readonly
 
   return (
     <>
-      <Button type="button" variant="outline" className="tw:min-h-11 tw:sm:min-h-8 tw:text-destructive" onClick={openDialog}>
+      <Button type="button" variant="destructive" className="tw:min-h-11 tw:sm:min-h-8" onClick={openDialog}>
         <Trash2 aria-hidden="true" className="tw:size-4" />
         Delete ({activeIds.length})
       </Button>
       <Dialog open={open} onOpenChange={(next) => (!next && !run.isPending ? close() : undefined)}>
-        <DialogContent className="tw:sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Permanently delete {activeIds.length} selected {activeIds.length === 1 ? BULK_NOUN[type] : BULK_LABEL[type]}?</DialogTitle>
-            <DialogDescription>{type === "audit" ? "The ticked audit events are permanently removed. It cannot be undone." : "Each record and its linked rows and files are permanently removed. It cannot be undone."}</DialogDescription>
-          </DialogHeader>
+        <PurgeDialogFrame
+          title={`Permanently delete ${activeIds.length} selected ${activeIds.length === 1 ? BULK_NOUN[type] : BULK_LABEL[type]}?`}
+          description={type === "audit" ? "Deletes the selected audit events. Cannot be undone." : "Deletes the records, linked rows and files. Cannot be undone."}
+          onSubmit={plan ? submit : undefined}
+          footer={!plan ? (
+            <>
+              <Button type="button" variant="outline" className="tw:min-h-11 tw:sm:min-h-8" onClick={close}>Cancel</Button>
+              <Button type="button" variant="destructive" loading={preview.isPending} className="tw:min-h-11 tw:sm:min-h-8" onClick={loadPreview}>Preview delete</Button>
+            </>
+          ) : (
+            <>
+              <Button type="button" variant="outline" disabled={run.isPending} className="tw:min-h-11 tw:sm:min-h-8" onClick={close}>Cancel</Button>
+              <Button type="submit" variant="destructive" className="tw:min-h-11 tw:sm:min-h-8">Delete permanently</Button>
+            </>
+          )}
+        >
           {!plan ? (
             <div className="tw:flex tw:flex-col tw:gap-4">
-              <InfoNote title="Preview first">{type === "audit" ? "The preview counts the audit events that still exist before anything is deleted." : "The preview lists every linked row, money, VIP Numbers, closed months and files before anything is deleted."}</InfoNote>
-              {error ? <p role="alert" className="tw:text-sm tw:text-destructive">{error}</p> : null}
-              <DialogFooter>
-                <Button type="button" variant="outline" className="tw:min-h-11 tw:sm:min-h-8" onClick={close}>Cancel</Button>
-                <Button type="button" variant="destructive" loading={preview.isPending} className="tw:min-h-11 tw:sm:min-h-8" onClick={loadPreview}>Preview delete</Button>
-              </DialogFooter>
+              {error ? <PurgeErrorMessage>{error.message}</PurgeErrorMessage> : null}
+              <PurgePreviewPrompt audit={type === "audit"} confirmation="DELETE" />
             </div>
           ) : (
-            <form onSubmit={submit} noValidate className="tw:flex tw:flex-col tw:gap-4">
-              <div className="tw:max-h-60 tw:overflow-auto tw:rounded-lg tw:border tw:border-border">
-                <table className="tw:w-full tw:text-sm">
-                  <caption className="tw:sr-only">Records that will be deleted</caption>
-                  <tbody>
-                    {Object.entries(plan.counts).filter(([, count]) => count > 0).map(([table, count]) => (
-                      <tr key={table} className="tw:border-b tw:border-border last:tw:border-0">
-                        <th scope="row" className="tw:px-3 tw:py-2 tw:text-left tw:font-medium">{humanize(table)}</th>
-                        <td className="tw:px-3 tw:py-2 tw:text-right">{count}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {type === "audit" ? null : (
-                <div className="tw:flex tw:flex-wrap tw:gap-4 tw:text-sm">
-                  <span>Files: {plan.files}</span>
-                  <span>Money: <Money value={plan.moneyCentavos} /></span>
-                  <span>VIP Numbers: {plan.vipNumbers.length ? plan.vipNumbers.join(", ") : "None"}</span>
+            <div className="tw:flex tw:flex-col tw:gap-5">
+              <PurgePreviewSummary plan={plan} showMoney={type !== "audit"} />
+              <div className="tw:flex tw:flex-col tw:gap-4">
+                <div className="tw:flex tw:flex-col tw:gap-1.5">
+                  <Label htmlFor="purge-bulk-confirmation">
+                    Type DELETE to confirm <span aria-hidden="true" className="tw:text-destructive">*</span>
+                  </Label>
+                  <Input
+                    ref={confirmationRef}
+                    id="purge-bulk-confirmation"
+                    value={confirmation}
+                    placeholder="DELETE"
+                    autoComplete="off"
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    className="tw:placeholder:text-muted-foreground"
+                    onChange={(event) => { setConfirmation(event.target.value); setError(null); }}
+                    aria-required="true"
+                    aria-invalid={error?.field === "confirmation" ? true : undefined}
+                    aria-describedby={error?.field === "confirmation" ? "purge-bulk-confirmation-error" : undefined}
+                  />
+                  {error?.field === "confirmation" ? (
+                    <PurgeFieldError id="purge-bulk-confirmation-error">{error.message}</PurgeFieldError>
+                  ) : null}
                 </div>
-              )}
-              {plan.warnings.map((warning) => <InfoNote key={warning} title="Warning">{warning}</InfoNote>)}
-              <div className="tw:flex tw:flex-col tw:gap-1.5">
-                <Label htmlFor="purge-bulk-confirmation">Type DELETE to confirm <span aria-hidden="true">*</span></Label>
-                <Input id="purge-bulk-confirmation" value={confirmation} onChange={(event) => { setConfirmation(event.target.value); setError(null); }} aria-required="true" aria-invalid={error ? true : undefined} />
+                <div className="tw:flex tw:flex-col tw:gap-1.5">
+                  <Label htmlFor="purge-bulk-reason">
+                    Reason <span aria-hidden="true" className="tw:text-destructive">*</span>
+                  </Label>
+                  <Textarea
+                    ref={reasonRef}
+                    id="purge-bulk-reason"
+                    rows={3}
+                    value={reason}
+                    placeholder="Why are these records being permanently deleted?"
+                    className="tw:placeholder:text-muted-foreground"
+                    onChange={(event) => { setReason(event.target.value); setError(null); }}
+                    aria-required="true"
+                    aria-invalid={error?.field === "reason" ? true : undefined}
+                    aria-describedby={error?.field === "reason" ? "purge-bulk-reason-error" : undefined}
+                  />
+                  {error?.field === "reason" ? (
+                    <PurgeFieldError id="purge-bulk-reason-error">{error.message}</PurgeFieldError>
+                  ) : null}
+                </div>
               </div>
-              <div className="tw:flex tw:flex-col tw:gap-1.5">
-                <Label htmlFor="purge-bulk-reason">Reason <span aria-hidden="true">*</span></Label>
-                <Textarea id="purge-bulk-reason" rows={3} value={reason} onChange={(event) => { setReason(event.target.value); setError(null); }} aria-required="true" />
-              </div>
-              {error ? <p role="alert" className="tw:text-sm tw:text-destructive">{error}</p> : null}
-              <DialogFooter>
-                <Button type="button" variant="outline" disabled={run.isPending} className="tw:min-h-11 tw:sm:min-h-8" onClick={close}>Cancel</Button>
-                <Button type="submit" variant="destructive" className="tw:min-h-11 tw:sm:min-h-8">Delete permanently</Button>
-              </DialogFooter>
-            </form>
+            </div>
           )}
-        </DialogContent>
+        </PurgeDialogFrame>
       </Dialog>
       <ConfirmDialog
         open={confirmOpen}

@@ -152,31 +152,87 @@ export type ContractRow = {
 };
 export const CONTRACT_FIELDS = "id productCode priceCentavos classification status raNumber vipNumber signedAgreementRecordedDate createdAt collectionVersion details customer { id } sellerMember { id }";
 
+/** Where a contract's signed Reservation Agreement PDFs live. Server-only: storage paths never leave the API. */
+export type SignedAgreementFileMeta = {
+  fileId: string;
+  storagePath: string;
+  fileName: string;
+  size: number;
+  contentType: string;
+  uploadedBy: string;
+  uploadedByName: string;
+  uploadedAt: string;
+  version: number;
+  reason: string | null;
+};
+
+/** Server-only metadata carrier on a loaded Contract; spreads copy it, JSON never serializes it. */
+export const CONTRACT_SIGNED_FILES: unique symbol = Symbol("signedAgreementFiles");
+
+export type ContractWithSignedFiles = Contract & { [CONTRACT_SIGNED_FILES]?: SignedAgreementFileMeta[] };
+
+/** Reads every stored signed agreement version in upload order. Malformed entries are skipped. */
+export function signedAgreementFilesOf(details: Json | null): SignedAgreementFileMeta[] {
+  const raw = (details as { signedAgreementFiles?: unknown } | null)?.signedAgreementFiles;
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((entry) => {
+    if (!entry || typeof entry !== "object") return [];
+    const item = entry as Partial<SignedAgreementFileMeta>;
+    if (typeof item.fileId !== "string" || typeof item.storagePath !== "string" || typeof item.contentType !== "string") return [];
+    return [{
+      fileId: item.fileId,
+      storagePath: item.storagePath,
+      fileName: typeof item.fileName === "string" ? item.fileName : "signed-agreement.pdf",
+      size: typeof item.size === "number" ? item.size : 0,
+      contentType: item.contentType,
+      uploadedBy: typeof item.uploadedBy === "string" ? item.uploadedBy : "",
+      uploadedByName: typeof item.uploadedByName === "string" ? item.uploadedByName : "",
+      uploadedAt: typeof item.uploadedAt === "string" ? item.uploadedAt : "",
+      version: typeof item.version === "number" ? item.version : 1,
+      reason: typeof item.reason === "string" ? item.reason : null,
+    }];
+  });
+}
+
 export function toContract(row: ContractRow): Contract {
+  const signedFiles = signedAgreementFilesOf(row.details ?? null);
+  const { signedAgreementFiles: _signedAgreementFiles, ...details } = (row.details ?? {}) as Record<string, unknown>;
+  void _signedAgreementFiles;
   const contract = {
-    ...(row.details ?? {}),
+    ...details,
     id: row.id, customerId: row.customer?.id, productCode: row.productCode, priceCentavos: int64ToCentavos(row.priceCentavos),
     classification: row.classification, status: row.status, raNumber: row.raNumber, sellerMemberId: row.sellerMember?.id ?? null,
     createdAt: manilaDateOf(row.createdAt),
     ...(row.vipNumber ? { vipNumber: row.vipNumber, vipNumberIssueBlocker: undefined } : {}),
     ...(row.signedAgreementRecordedDate ? { signedAgreementRecordedDate: row.signedAgreementRecordedDate } : {}),
+    [CONTRACT_SIGNED_FILES]: signedFiles,
   };
   return contract as unknown as Contract;
 }
 
 /** Columns for a contract write; the remaining domain fields travel in `details`. */
 export function contractColumns(contract: Contract) {
-  const { id: _id, customerId, productCode, priceCentavos, classification, status, raNumber, vipNumber, signedAgreementRecordedDate, sellerMemberId, createdAt: _created, ...details } = contract;
+  const signedFiles = (contract as ContractWithSignedFiles)[CONTRACT_SIGNED_FILES];
+  const { id: _id, customerId, productCode, priceCentavos, classification, status, raNumber, vipNumber, signedAgreementRecordedDate, sellerMemberId, createdAt: _created, ...rest } = contract;
   void _id; void _created;
+  const details: Record<PropertyKey, unknown> = { ...rest };
+  delete details[CONTRACT_SIGNED_FILES];
+  if (signedFiles && signedFiles.length > 0) details.signedAgreementFiles = signedFiles;
   return {
     columns: { customerId, productCode, priceCentavos: centavosToInt64(priceCentavos), classification, status, raNumber: raNumber ?? null, vipNumber: vipNumber ?? null, signedAgreementRecordedDate: signedAgreementRecordedDate ?? null, sellerMemberId: sellerMemberId ?? null },
-    details,
+    details: details as Record<string, unknown>,
   };
 }
 
 export async function loadContract(id: string): Promise<{ contract: Contract; version: number } | null> {
   const result = await dbRead<{ contract: ContractRow | null }>(`query($id: UUID!) { contract(id: $id) { ${CONTRACT_FIELDS} } }`, { id });
   return result.contract ? { contract: toContract(result.contract), version: result.contract.collectionVersion } : null;
+}
+
+/** Loads only the server-side signed agreement metadata for a contract. */
+export async function loadContractSignedFiles(id: string): Promise<SignedAgreementFileMeta[]> {
+  const result = await dbRead<{ contract: { details: Json | null } | null }>(`query($id: UUID!) { contract(id: $id) { details } }`, { id });
+  return signedAgreementFilesOf(result.contract?.details ?? null);
 }
 
 // ---------------------------------------------------------------- payments

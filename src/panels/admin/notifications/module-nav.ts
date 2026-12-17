@@ -80,8 +80,7 @@ export function notificationRowDestination(event: Pick<AuditEventView, "entityTy
   const destination = notificationDestination(event);
   const row = RECORD_TABS[event.entityType];
   // Preserve specific workflow destinations only where the same record has a row there.
-  if ((event.entityType === "membership" && destination.tab === "activation")
-    || (event.entityType === "contract" && destination.tab === "collections")) return destination;
+  if (event.entityType === "contract" && destination.tab === "collections") return destination;
   if (event.entityType === "sale" && event.action.startsWith("IGP_")) return { area: "sales", tab: "igp" };
   return row;
 }
@@ -113,7 +112,6 @@ const ACTION_TABS: Partial<Record<AuditModule, Readonly<Record<string, string>>>
     COMMISSION_CLAWBACK_RAISED: "recovery", COMMISSION_CLAWBACK_RECOVERED: "recovery", COMMISSION_CLAWBACK_WRITTEN_OFF: "recovery",
     COMMISSION_ALLOWANCE_REVIEWED: "allowances",
   },
-  membership: { MEMBERSHIP_CREATED: "activation" },
   "stay-points": {
     RESORT_BILL_ENTERED: "resort-bills", RESORT_BILL_APPROVED: "resort-bills", RESORT_BILL_REFUNDED: "resort-bills",
     COMPASSIONATE_WAIVER_REQUESTED: "waivers", COMPASSIONATE_WAIVER_GRANTED: "waivers", COMPASSIONATE_WAIVER_REFUSED: "waivers",

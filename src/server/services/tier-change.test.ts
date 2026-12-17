@@ -152,7 +152,7 @@ describe.skipIf(!up)("card level change (emulators)", () => {
   async function payToRelease(contractId: string, requiredInitialCentavos: number, installmentCentavos: number, month: string) {
     const reservation = 1_000_000;
     await pay(contractId, "reservation", reservation, `${month}-01`);
-    await contracts.recordSignedAgreement(admin, contractId);
+    await contracts.recordSignedAgreement(admin, contractId, { bytes: Buffer.from("%PDF-1.4\nsigned"), fileName: "signed.pdf" });
     const rest = Math.max(0, requiredInitialCentavos - reservation);
     if (rest > 0) await pay(contractId, "installment", rest, `${month}-05`);
     await pay(contractId, "installment", installmentCentavos, `${month}-10`);
@@ -356,7 +356,7 @@ describe.skipIf(!up)("card level change (emulators)", () => {
     const { contractId, saleId } = await openContract("B1", "scheme-spot-cash");
     await contracts.finalizeContract(admin, contractId);
     await pay(contractId, "full", 5_400_000, `${pastMonth}-05`);
-    await contracts.recordSignedAgreement(admin, contractId);
+    await contracts.recordSignedAgreement(admin, contractId, { bytes: Buffer.from("%PDF-1.4\nsigned"), fileName: "signed.pdf" });
     const oldMembership = await records.loadMembershipForContract(contractId);
     expect(oldMembership).toBeTruthy();
     await memberships.activate(admin, oldMembership!.id);
@@ -401,7 +401,7 @@ describe.skipIf(!up)("card level change (emulators)", () => {
     const { contractId, saleId } = await openContract("G1", "scheme-spot-cash");
     await contracts.finalizeContract(admin, contractId);
     const goldPaymentId = await pay(contractId, "full", 31_200_000, manilaToday());
-    await contracts.recordSignedAgreement(admin, contractId);
+    await contracts.recordSignedAgreement(admin, contractId, { bytes: Buffer.from("%PDF-1.4\nsigned"), fileName: "signed.pdf" });
     expect((await records.loadContract(contractId))!.contract.vipNumber).toHaveLength(17);
     const oldMembership = await records.loadMembershipForContract(contractId);
     expect(oldMembership?.status).toBe("pending");

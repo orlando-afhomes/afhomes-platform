@@ -1,13 +1,13 @@
 "use client";
 
 import { useRef } from "react";
-import { Crown, FileText, History, Home, ShoppingCart } from "lucide-react";
+import { Crown, FileText, FolderOpen, History, Home, ShoppingCart } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 
-export const CUSTOMER_DETAIL_TABS = ["overview", "contract", "sales", "membership", "audit"] as const;
+export const CUSTOMER_DETAIL_TABS = ["overview", "contract", "sales", "membership", "files", "audit"] as const;
 export type CustomerDetailTab = (typeof CUSTOMER_DETAIL_TABS)[number];
 
-/** Underline tab bar for the customer detail page (Overview, Contract, Sales, Membership, Audit Log). */
+/** Underline tab bar for the customer detail page (Overview, Contract, Sales, Membership, Files, Audit Log). */
 export function CustomerDetailTabs({
   value,
   onChange,
@@ -21,6 +21,7 @@ export function CustomerDetailTabs({
     { value: "contract", label: "Contract", Icon: FileText },
     { value: "sales", label: "Sales", Icon: ShoppingCart },
     { value: "membership", label: "Membership", Icon: Crown },
+    { value: "files", label: "Files", Icon: FolderOpen },
     { value: "audit", label: "Audit Log", Icon: History },
   ] as const;
 

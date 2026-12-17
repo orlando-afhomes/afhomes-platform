@@ -20,6 +20,31 @@ const membership: MembershipView = {
   createdAt: "2026-12-01", history: [], eligible: false, blockers: [],
 };
 
+const pendingMembership: MembershipView = {
+  ...membership, id: "member-2", customerName: "Pending Customer", status: "pending",
+  activationDate: null, fullSettlementDate: null, cardId: null, eligible: true,
+};
+
+it("filters pending activation memberships from the Pending status option", async () => {
+  const user = userEvent.setup();
+  renderWithApi(<MembershipTable data={[membership, pendingMembership]} caption="Memberships" emptyText="No memberships" />, "dev-admin",
+    (url) => url.pathname === "/api/v1/memberships" ? json({ items: [membership, pendingMembership] }) : undefined);
+
+  await screen.findByRole("row", { name: "Open membership of Test Customer" });
+  await user.click(screen.getByRole("combobox", { name: "Status filter" }));
+  await user.click(await screen.findByRole("option", { name: "Pending" }));
+  expect(screen.getByRole("row", { name: "Open membership of Pending Customer" })).toBeVisible();
+  expect(screen.queryByRole("row", { name: "Open membership of Test Customer" })).not.toBeInTheDocument();
+});
+
+it("opens already filtered when the URL requests a status", async () => {
+  renderWithApi(<MembershipTable data={[membership, pendingMembership]} initialStatus="pending" caption="Memberships" emptyText="No memberships" />, "dev-admin",
+    (url) => url.pathname === "/api/v1/memberships" ? json({ items: [membership, pendingMembership] }) : undefined);
+
+  expect(await screen.findByRole("row", { name: "Open membership of Pending Customer" })).toBeVisible();
+  expect(screen.queryByRole("row", { name: "Open membership of Test Customer" })).not.toBeInTheDocument();
+});
+
 it("shows card actions and Open Contract in the same order in the row and sheet", async () => {
   const user = userEvent.setup();
   renderWithApi(<MembershipTable data={[membership]} caption="Memberships" emptyText="No memberships" />, "dev-admin",

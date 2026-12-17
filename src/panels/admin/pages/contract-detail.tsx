@@ -19,8 +19,10 @@ import { formatDate } from "@/shared/lib/format-date";
 import { ApproveLevelChangeDialog, ApproveArrangementDialog, ApproveNonStandardDealDialog, CancelContractDialog, EditContractDialog, ProposeTermsAmendmentDialog, RequestCancellationDialog, ResolvePaymentCodeDialog, ReturnContractDialog, SendBackNonStandardDialog, TierChangeDialog } from "../components/contract-dialogs";
 import { AmendmentCard } from "../components/amendment-card";
 import { ContractDetailTabs, type ContractDetailTab } from "../components/contract-tabs";
-import { approveDealConfirm, approveTierChangeConfirm, buildContractMenuProps, confirmNonStandardConfirm, confirmTierChangeConfirm, contractMenuInputs, distinctActionButtonVariants, finalizeContractConfirm, needsNonStandardApproval, orderActionItems, recordSignedAgreementConfirm } from "../actions/sales-contract";
+import { approveDealConfirm, approveTierChangeConfirm, buildContractMenuProps, confirmNonStandardConfirm, confirmTierChangeConfirm, contractMenuInputs, distinctActionButtonVariants, finalizeContractConfirm, needsNonStandardApproval, orderActionItems } from "../actions/sales-contract";
 import { ContractStatusCard, ContractSummaryCard } from "../components/contract-cards";
+import { ContractFilesSection } from "../components/contract-files";
+import { SignedAgreementDialog, SignedAgreementPanel } from "../components/signed-agreement";
 import { ContractCommissionRateNotice, ContractHistorySection, ContractLedgerSection, ContractMilestonesSection, ContractNonStandardSection, ContractPageFrame, ContractPaymentsSection, ContractScheduleSection, ContractTermsSection, ContractTiles } from "../components/contract-sections";
 import { PaymentSubmitDialog, usePaymentActions, useUnmatchedReceiptActions } from "../components/payment-actions";
 import { ContractPrintControls, FinancePrintControl } from "../documents/print-controls";
@@ -47,7 +49,7 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
   const approveDeal = useApproveDeal();
   const markDefaulted = useMarkSaleDefaulted();
   const isSuperAdmin = identity.status === "active" && identity.roles.includes("super_admin");
-  const [dialogKind, setDialogKind] = useState<"payment" | "edit" | "amend" | "cancel" | "return" | "requestCancel" | "approveArrangement" | "resolvePaymentCode" | "approveNonStandard" | "sendBack" | "tierChange" | "approveLevelChange" | "returnLevelChange" | null>(null);
+  const [dialogKind, setDialogKind] = useState<"payment" | "edit" | "amend" | "cancel" | "return" | "requestCancel" | "approveArrangement" | "resolvePaymentCode" | "approveNonStandard" | "sendBack" | "tierChange" | "approveLevelChange" | "returnLevelChange" | "recordAgreement" | null>(null);
   const [saleDefaultOpen, setSaleDefaultOpen] = useState(false);
   const [tab, setTab] = useState<ContractDetailTab>("overview");
   const close = () => setDialogKind(null);
@@ -75,7 +77,7 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
           onSubmitPayment: () => setDialogKind("payment"),
           onSubmitContract: () => confirmRun({ title: "Submit This Contract?", description: "It will be sent to Admin review and a Pending sale will be recorded.", confirmText: "Submit This Contract", action: () => action.mutateAsync({ id: contract.id, action: "submit" }), successTitle: "Contract submitted.", errorTitle: "Action failed" }),
           onApproveDeal: () => needsNonStandardApproval(contract) ? setDialogKind("approveNonStandard") : confirmRun(approveDealConfirm(() => approveDeal.mutateAsync({ contractId: contract.id }))),
-          onRecordSignedAgreement: () => confirmRun(recordSignedAgreementConfirm(() => action.mutateAsync({ id: contract.id, action: "recordSignedAgreement" }))),
+          onRecordSignedAgreement: () => setDialogKind("recordAgreement"),
           onFinalize: () => confirmRun(finalizeContractConfirm(() => action.mutateAsync({ id: contract.id, action: "finalize" }))),
           onConfirmNonStandard: () => confirmRun(confirmNonStandardConfirm(() => action.mutateAsync({ id: contract.id, action: "confirmNonStandard" }))),
           onSendBackNonStandard: () => setDialogKind("sendBack"),
@@ -114,6 +116,7 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
         return (
           <>
             {dialog}
+            {dialogKind === "recordAgreement" ? <SignedAgreementDialog contract={contract} mode="record" onClose={close} /> : null}
             <ReasonDialog open={saleDefaultOpen} title="Mark Sale as Stopped Paying" description={sale?.customerName ?? ""} confirmText="Stopped Paying" tone="warning" successText="Sale marked as Stopped Paying." onClose={() => setSaleDefaultOpen(false)} onSubmit={(reason) => sale ? markDefaulted.mutateAsync({ id: sale.id, reason }) : Promise.resolve()} />
           {record.contract.status === "returned" && record.contract.returnReason ? <InfoNote tone="warning" title="Returned for Correction">{record.contract.returnReason}</InfoNote> : null}
           {contract.termsAmendment ? <AmendmentCard approver={specialAmendment ? "Super Administrator" : "Administrator"} amendment={contract.termsAmendment} title={contract.termsAmendment.status === "returned" ? "Terms Change Returned" : contract.termsAmendment.status === "pending_admin" ? (specialAmendment ? "Level Change Awaiting Super Administrator" : "Terms Change Awaiting Administrator") : contract.termsAmendment.status === "pending_finance" ? "Terms Change Awaiting Finance" : "Terms Change Confirmed"} actions={<>
@@ -168,6 +171,7 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
                   verifiedCentavos={totalVerifiedCentavos(record.payments)}
                   outstandingCentavos={outstandingBalanceCentavos(record.contract, record.payments)}
                 /> : null}
+                <SignedAgreementPanel contract={contract} canApprove={canApprove} />
               </div>
             </div>
           ) : null}
@@ -195,6 +199,7 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
               <ContractLedgerSection record={record} />
             </div>
           ) : null}
+          {tab === "files" ? <ContractFilesSection record={record} /> : null}
           <PaymentSubmitDialog contractId={record.contract.id} open={dialogKind === "payment"} onClose={close} />
           {dialogKind === "edit" ? <EditContractDialog contract={record.contract} onClose={close} /> : null}
           <CancelContractDialog contract={record.contract} open={dialogKind === "cancel"} onClose={close} />

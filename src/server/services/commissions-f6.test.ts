@@ -200,7 +200,7 @@ describe.skipIf(!up)("commissions end to end (emulators)", () => {
     expect(deal.contract.status).toBe("submitted");
     expect(deal.contract.signedAgreementRecordedDate).toBeUndefined();
     expect(deal.vipNumberIssued).toBe(false);
-    await expect(contracts.recordSignedAgreement(admin, contract.id)).rejects.toMatchObject({ code: "vip_number_required" });
+    await expect(contracts.recordSignedAgreement(admin, contract.id, { bytes: Buffer.from("%PDF-1.4\nsigned"), fileName: "signed.pdf" })).rejects.toMatchObject({ code: "vip_number_required" });
 
     const required = (await records.loadContract(contract.id))!.contract.requiredInitialCentavos!;
     await payAndVerify(contract.id, { purpose: "reservation", amountCentavos: 400_000, paidDate: `${lastMonthKey}-01`, tag: "res-partial" });
@@ -212,10 +212,11 @@ describe.skipIf(!up)("commissions end to end (emulators)", () => {
     expect(issued.vipNumberIssuedDate).toBe(todayISO);
     expect(await records.loadMembershipForContract(contract.id)).toBeNull();
     expect(await records.loadCommissionsOfSale(sale.id)).toEqual([]);
-    const signed = await contracts.recordSignedAgreement(admin, contract.id);
+    const signedPdf = { bytes: Buffer.from("%PDF-1.4\nsigned agreement"), fileName: "signed.pdf" };
+    const signed = await contracts.recordSignedAgreement(admin, contract.id, signedPdf);
     expect(signed.signedAgreementRecordedDate).toBe(todayISO);
     expect(signed.vipNumber).toBe(issued.vipNumber);
-    const retried = await contracts.recordSignedAgreement(admin, contract.id);
+    const retried = await contracts.recordSignedAgreement(admin, contract.id, signedPdf);
     expect(retried.history.filter((event) => event.event === "CONTRACT_RA_RECORDED")).toHaveLength(1);
     await payAndVerify(contract.id, { purpose: "installment", amountCentavos: required - 1_000_000, paidDate: `${lastMonthKey}-10`, tag: "inst" });
     expect(issued.vipNumber!.endsWith(`${productCode}C01S`)).toBe(true);

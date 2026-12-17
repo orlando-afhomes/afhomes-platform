@@ -5,7 +5,7 @@ import type { Contract, ContractEvent, GenealogyEntry, ScheduleItem } from "@/mo
 import { formatCustomerId } from "@/modules/customers/customer-number";
 import type { Customer, CustomerStatus, AcquisitionChannel } from "@/modules/customers/types";
 import { collectionState } from "@/modules/finance/application/collection-state";
-import { nextOfficialReceiptNo, nextPaymentReference } from "@/modules/finance/payment-reference";
+import { cashReceiptPrefixForPurpose, nextCashReceiptNo, nextPaymentReference } from "@/modules/finance/payment-reference";
 import type { Payment, PaymentMethod, PaymentPurpose } from "@/modules/finance/types";
 import { buildVipNumber, computeValidityEnd } from "@/modules/membership/rules";
 import type { Membership } from "@/modules/membership/types";
@@ -301,8 +301,9 @@ function receipt(ctx: Ctx, input: {
 }): Payment {
   const { clock } = ctx;
   const verifiedDate = input.status === "verified" ? clock.addDays(input.paidDate, Math.min(input.verifyAfterDays ?? 1, Math.max(0, daysBetween(input.paidDate, clock.today)))) : null;
-  const documentNo = input.method === "Cash"
-    ? nextOfficialReceiptNo(ctx.payments, input.paidDate)
+  const cashPrefix = cashReceiptPrefixForPurpose(input.purpose);
+  const documentNo = input.method === "Cash" && cashPrefix
+    ? nextCashReceiptNo(cashPrefix, ctx.payments, input.paidDate)
     : input.method === "Bank Transfer" ? `AR-${String(41_200 + input.serial * 7).padStart(7, "0")}`
       : input.method === "Cheque" ? `CHK-${String(830_000 + input.serial * 13)}`
         : `${input.method === "GCash" ? "GC" : "MY"}${String(9_000_000_000_000 + input.serial * 104_729).slice(0, 13)}`;
@@ -691,7 +692,7 @@ function buildResortSpends(clock: SeedClock, memberships: readonly Membership[])
       serial += 1;
       spends.push({
         id, membershipId: membership.id, date, amountCentavos: peso(amount), grossCentavos: peso(amount), excludedCentavos: 0, description, status,
-        verificationRef: status === "verified" ? `BILL-${date.replaceAll("-", "")}-${String(serial).padStart(3, "0")}` : null, venueId, holder: "primary",
+        verificationRef: status === "verified" ? `SPB-${date.replaceAll("-", "")}-${String(serial).padStart(4, "0")}` : null, venueId, holder: "primary",
         enteredBy: "dev-gsd", ...(status === "verified" ? { approvedBy: "dev-finance", approvedDate: clock.addDays(date, 1) > clock.today ? date : clock.addDays(date, 1) } : {}),
       });
     }

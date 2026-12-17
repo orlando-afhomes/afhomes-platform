@@ -6,6 +6,7 @@ import { ArrowLeftRight, Banknote, CalendarClock, CalendarDays, Database, Pencil
 import { applicablePriceStatus, displayPriceFor } from "@/modules/vip/pricing";
 import { isHexColor, readableTextColor } from "@/modules/vip/tier-levels";
 import type { PaymentScheme, TierColorKey, VipProduct, VipTierCode } from "@/modules/vip/types";
+import { labelCase } from "@/shared/lib/label-case";
 import { formatPeso } from "@/shared/lib/money";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
@@ -85,14 +86,14 @@ export function PlanFacts({ product, scheme }: { product: VipProduct; scheme?: P
           <Database className="tw:mt-0.5 tw:size-4 tw:shrink-0 tw:text-primary" aria-hidden="true" />
           <span className="tw:flex tw:flex-col">
             <span className="tw:text-sm tw:font-semibold tw:text-foreground">{product.lifetimePoints.toLocaleString("en-PH")}</span>
-            <span className="tw:text-xs tw:text-muted-foreground">Stay points</span>
+            <span className="tw:text-xs tw:text-muted-foreground">Stay Points</span>
           </span>
         </span>
         <span className="tw:flex tw:items-start tw:gap-2">
           <Tag className="tw:mt-0.5 tw:size-4 tw:shrink-0 tw:text-primary" aria-hidden="true" />
           <span className="tw:flex tw:flex-col">
             <span className="tw:text-sm tw:font-semibold tw:text-foreground">{product.vipDiscountPercent}%</span>
-            <span className="tw:text-xs tw:text-muted-foreground">VIP discount</span>
+            <span className="tw:text-xs tw:text-muted-foreground">VIP Discount</span>
           </span>
         </span>
         <span className="tw:flex tw:items-start tw:gap-2">
@@ -101,7 +102,7 @@ export function PlanFacts({ product, scheme }: { product: VipProduct; scheme?: P
             <span className="tw:text-sm tw:font-semibold tw:text-foreground">
               {product.supplementaryHolders > 0 ? product.supplementaryHolders : "—"}
             </span>
-            <span className="tw:text-xs tw:text-muted-foreground">Extra cardholder</span>
+            <span className="tw:text-xs tw:text-muted-foreground">Extra Cardholder</span>
           </span>
         </span>
       </span>
@@ -111,7 +112,7 @@ export function PlanFacts({ product, scheme }: { product: VipProduct; scheme?: P
             <SchemeIcon aria-hidden="true" className="tw:size-4" />
           </span>
           <span className="tw:flex tw:min-w-0 tw:flex-col">
-            <span className="tw:text-xs tw:text-muted-foreground">Payment plan</span>
+            <span className="tw:text-xs tw:text-muted-foreground">Payment Plan</span>
             <span className="tw:text-sm tw:font-semibold tw:leading-tight tw:text-foreground tw:[overflow-wrap:anywhere]">{scheme.label}</span>
           </span>
         </span>
@@ -140,7 +141,7 @@ export function PlanSummary({ product, scheme, onChange }: { product: VipProduct
           <PlanCardImage code={product.code} colorKey={product.tierColorKey} priority />
           <div className="tw:flex tw:flex-col tw:gap-0.5">
             <h2 className="tw:text-base tw:font-semibold">{product.name}</h2>
-            <span className="tw:inline-flex tw:self-start tw:rounded-full tw:bg-secondary tw:px-2 tw:py-0.5 tw:text-xs tw:font-medium tw:text-secondary-foreground">{product.tier} level</span>
+            <span className="tw:inline-flex tw:self-start tw:rounded-full tw:bg-secondary tw:px-2 tw:py-0.5 tw:text-xs tw:font-medium tw:text-secondary-foreground">{labelCase(`${product.tier} level`)}</span>
           </div>
           <PlanFacts product={product} scheme={scheme} />
           <Button type="button" variant="outline" size="sm" onClick={onChange}>
@@ -170,7 +171,7 @@ export function PlanSummary({ product, scheme, onChange }: { product: VipProduct
         <DialogContent className="tw:top-auto tw:bottom-0 tw:left-0 tw:max-w-full tw:translate-x-0 tw:translate-y-0 tw:rounded-b-none tw:sm:max-w-full">
           <DialogHeader>
             <DialogTitle>{product.name}</DialogTitle>
-            <DialogDescription><span className="tw:inline-flex tw:self-start tw:rounded-full tw:bg-secondary tw:px-2 tw:py-0.5 tw:text-xs tw:font-medium tw:text-secondary-foreground">{product.tier} level</span></DialogDescription>
+            <DialogDescription><span className="tw:inline-flex tw:self-start tw:rounded-full tw:bg-secondary tw:px-2 tw:py-0.5 tw:text-xs tw:font-medium tw:text-secondary-foreground">{labelCase(`${product.tier} level`)}</span></DialogDescription>
           </DialogHeader>
           <PlanCardImage code={product.code} colorKey={product.tierColorKey} className="tw:mx-auto tw:w-3/4 tw:max-w-xs" />
           <PlanFacts product={product} scheme={scheme} />

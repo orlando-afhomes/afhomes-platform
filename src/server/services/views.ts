@@ -15,7 +15,7 @@ import { tierDisplayName } from "@/modules/vip/tier-options";
 import type { Actor } from "@/server/auth/actor";
 import { loadScopeMembers, requireAnyModule, requireModuleAction } from "@/server/auth/authorize";
 import { listAll, dbRead } from "@/server/db";
-import { CONTRACT_FIELDS, PAYMENT_FIELDS, SALE_FIELDS, loadCommissionRateSettings, loadCustomer, loadMembersFull, loadMembershipForContract, loadPaymentAdjustments, loadPaymentsOfContract, paymentEvidenceOf, toContract, toPayment, toSale, type ContractRow, type PaymentRow, type SaleRow } from "@/server/repositories/records";
+import { CONTRACT_FIELDS, PAYMENT_FIELDS, SALE_FIELDS, loadCommissionRateSettings, loadCustomer, loadMembersFull, loadMembershipForContract, loadPaymentAdjustments, loadPaymentsOfContract, paymentEvidenceOf, signedAgreementFilesOf, toContract, toPayment, toSale, type ContractRow, type PaymentRow, type SaleRow } from "@/server/repositories/records";
 import type { CommissionRateSetting } from "@/modules/commissions/types";
 import { loadPaymentSchemes, loadProducts, loadTierLevels } from "@/server/repositories/catalog";
 import type { VipProduct } from "@/modules/vip/types";
@@ -48,6 +48,8 @@ const missingRatesOf = (
 ): ContractView["missingCommissionRates"] =>
   missingCommissionRatesFor(contract, sale, sellerId, rateSettings, memberNames).map((item) => ({ role: item.role, memberName: item.memberName }));
 
+const signedAgreementUrl = (contractId: string, fileId: string) => `/api/v1/contracts/${contractId}/signed-agreement/${fileId}`;
+
 function contractViewOf(row: ContractViewJoin, sales: Awaited<ReturnType<typeof salesByContract>>, rateSettings: readonly CommissionRateSetting[], memberNames: Map<string, string>): ContractView {
   const stored = toContract(row);
   const contract = { ...stored, schedule: stored.schedule ?? [] };
@@ -59,6 +61,17 @@ function contractViewOf(row: ContractViewJoin, sales: Awaited<ReturnType<typeof 
     sale: sale ? { id: sale.id, status: sale.status as never, confirmedDate: sale.confirmedDate } : null,
     holds: finalizationHolds(contract),
     missingCommissionRates: missingRatesOf(contract, sale, row.sellerMember?.id ?? null, rateSettings, memberNames),
+    signedAgreementFiles: signedAgreementFilesOf(row.details).map((file) => ({
+      fileId: file.fileId,
+      fileName: file.fileName,
+      size: file.size,
+      contentType: file.contentType,
+      uploadedAt: file.uploadedAt,
+      uploadedByName: file.uploadedByName,
+      version: file.version,
+      reason: file.reason,
+      url: signedAgreementUrl(row.id, file.fileId),
+    })),
   } as ContractView;
 }
 
@@ -157,7 +170,7 @@ function paymentViewOf(row: PaymentViewJoin, sales: Awaited<ReturnType<typeof sa
     approvalBlocked: !row.contract || row.contract.status === "cancelled" || !sale?.approved,
     referenceConflict: false, // the database refuses a duplicate reference, so one can never exist here
     // The uploaded file's own name is the display name when the receipt did not capture one at entry.
-    ...(evidence ? { evidenceFileDataUrl: evidenceUrl(row.id, evidence.fileId), evidenceContentType: evidence.contentType, evidenceFileName: payment.evidenceFileName ?? evidence.fileName } : {}),
+    ...(evidence ? { evidenceFileDataUrl: evidenceUrl(row.id, evidence.fileId), evidenceContentType: evidence.contentType, evidenceFileName: payment.evidenceFileName ?? evidence.fileName, evidenceUploadedAt: evidence.uploadedAt } : {}),
     sellerMemberId: row.contract?.sellerMember?.id ?? null,
     genealogy: ((details.genealogy as Array<{ memberId: string }> | undefined) ?? []),
   };
@@ -188,7 +201,8 @@ function paymentList(visible: PaymentRowView[]): ListConfig<PaymentRowView> {
     id: (view) => view.id,
     text: (view) => [view.customerName, view.referenceNo, view.contractLabel],
     filter: (view, query) =>
-      (!query.contractId || view.contractId === query.contractId) && (query.submittedBy !== "me" || (query.userId != null && view.submittedBy === query.userId)) &&
+      (!query.contractId || view.contractId === query.contractId) && (!query.customerId || view.customerId === query.customerId) &&
+      (query.submittedBy !== "me" || (query.userId != null && view.submittedBy === query.userId)) &&
       (!query.from || !query.to || paymentInPeriod(view, query.from, query.to)),
     status: (view, status) => (status === "waiting" ? isWaiting(view) : status === "exceptions" ? exceptionIds.has(view.id) : view.status === status),
     // Newest receipt date first; unreviewed and blocked receipts rise ahead on the same date (owner ruling 2026-11-20).

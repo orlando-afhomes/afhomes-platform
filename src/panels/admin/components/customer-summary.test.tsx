@@ -145,20 +145,20 @@ describe("PlanFacts scheme-aware headline and conflict note", () => {
     expect(screen.getByText("22 years")).toBeInTheDocument();
     expect(screen.getByText("Validity")).toBeInTheDocument();
     expect(screen.getByText("500,000")).toBeInTheDocument();
-    expect(screen.getByText("Stay points")).toBeInTheDocument();
+    expect(screen.getByText("Stay Points")).toBeInTheDocument();
     expect(screen.getByText("25%")).toBeInTheDocument();
-    expect(screen.getByText("VIP discount")).toBeInTheDocument();
+    expect(screen.getByText("VIP Discount")).toBeInTheDocument();
     expect(screen.getByText("1")).toBeInTheDocument();
-    expect(screen.getByText("Extra cardholder")).toBeInTheDocument();
+    expect(screen.getByText("Extra Cardholder")).toBeInTheDocument();
   });
 
   it("shows the Payment plan caption above the selected scheme row, and none without a scheme", () => {
     render(<PlanFacts product={gold} scheme={spotCash()} />);
-    expect(screen.getByText("Payment plan")).toBeInTheDocument();
+    expect(screen.getByText("Payment Plan")).toBeInTheDocument();
     expect(screen.getByText("Spot Cash")).toBeInTheDocument();
     cleanup();
     render(<PlanFacts product={gold} />);
-    expect(screen.queryByText("Payment plan")).toBeNull();
+    expect(screen.queryByText("Payment Plan")).toBeNull();
   });
 
   it("still warns for a synthetic catalog conflict, even on a scheme without its own price", () => {
@@ -232,19 +232,19 @@ describe("PlanSummary scheme pass-through", () => {
     render(<PlanSummary product={gold} scheme={spotCash()} onChange={() => {}} />);
 
     const aside = screen.getByRole("complementary", { name: "Selected VIP card" });
-    expect(within(aside).getByText("Gold level")).toBeInTheDocument();
+    expect(within(aside).getByText("Gold Level")).toBeInTheDocument();
     expect(within(aside).getByText("Validity")).toBeInTheDocument();
-    expect(within(aside).getByText("Stay points")).toBeInTheDocument();
-    expect(within(aside).getByText("VIP discount")).toBeInTheDocument();
-    expect(within(aside).getByText("Extra cardholder")).toBeInTheDocument();
-    expect(within(aside).getByText("Payment plan")).toBeInTheDocument();
+    expect(within(aside).getByText("Stay Points")).toBeInTheDocument();
+    expect(within(aside).getByText("VIP Discount")).toBeInTheDocument();
+    expect(within(aside).getByText("Extra Cardholder")).toBeInTheDocument();
+    expect(within(aside).getByText("Payment Plan")).toBeInTheDocument();
     expect(within(aside).getByText("Spot Cash")).toBeInTheDocument();
     const change = within(aside).getByRole("button", { name: "Change Card" });
     expect(change.querySelector("svg")).not.toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Details" }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText("Gold level")).toBeInTheDocument();
+    expect(within(dialog).getByText("Gold Level")).toBeInTheDocument();
     const dialogChange = within(dialog).getByRole("button", { name: "Change Card" });
     expect(dialogChange.querySelector("svg")).not.toBeNull();
   });

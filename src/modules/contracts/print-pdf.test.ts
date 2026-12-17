@@ -11,6 +11,7 @@ const load = async (filename: string) => Uint8Array.from(await readFile(resolve(
 const sources = {
   template: (key: TemplateKey) => load(`src/server/print-templates/${key}.pdf`),
   brand: (band: "header" | "footer") => load(`src/server/print-templates/brand-${band}.jpg`),
+  bankLogo: (key: "security" | "chinabank") => load(`src/server/print-templates/bank-${key}.png`),
   fonts: () => Promise.all(["latin", "latin-ext"].map((subset) => load(`node_modules/@fontsource/noto-sans/files/noto-sans-${subset}-400-normal.woff`))),
   boldFonts: () => Promise.all(["latin", "latin-ext"].map((subset) => load(`node_modules/@fontsource/noto-sans/files/noto-sans-${subset}-700-normal.woff`))),
 };
@@ -128,6 +129,44 @@ describe("fixed-layout VIP print samples", () => {
     await checkPdf(await renderVipDocument({
       kind: "application", customer, tierCode: "G1", schemeLabel: "Four-Month Installment", priceCentavos: 39_000_000, contacts: {}, date,
     }, sources), 2, 936);
+  });
+
+  it("prints the official company bank accounts on the application form", async () => {
+    const drawText = vi.spyOn(PDFPage.prototype, "drawText");
+    const drawImage = vi.spyOn(PDFPage.prototype, "drawImage");
+    try {
+      await renderVipDocument({
+        kind: "application", customer, tierCode: "G1", schemeLabel: "Spot Cash", priceCentavos: 31_200_000, contacts: {}, date,
+      }, sources);
+      const texts = drawText.mock.calls.map(([text]) => text);
+      expect(texts).toContain("OFFICIAL COMPANY BANK ACCOUNTS:");
+      expect(texts).toContain("0000082595577");
+      expect(texts).toContain("150700006468");
+      expect(texts).toContain("Bank Account Name:");
+      expect(texts).toContain("For check payments, please make the check payable to:");
+      const company = "AFhomes Hotspring & Ecofarm Resort Corp.";
+      const headingFont = drawText.mock.calls.find(([text]) => text === "OFFICIAL COMPANY BANK ACCOUNTS:")?.[1]?.font;
+      expect(drawText.mock.calls.filter(([text, options]) => text === company && options?.font === headingFont)).toHaveLength(2);
+      expect(drawImage.mock.calls.some(([, options]) => options?.width === 108)).toBe(true);
+      expect(drawImage.mock.calls.some(([, options]) => options?.width === 118)).toBe(true);
+
+      drawText.mockClear();
+      drawImage.mockClear();
+      await checkPdf(await renderVipDocument({
+        kind: "grant", contract: purchase(tierContracts[2]), customer, date, contacts: {},
+        payments: [payment, { ...payment, id: "installment-one", purpose: "installment", amountCentavos: 9_500_000 }],
+      }, sources), 7, 936);
+      const grantTexts = drawText.mock.calls.map(([text]) => text);
+      expect(grantTexts).toContain("OFFICIAL COMPANY BANK ACCOUNTS:");
+      expect(grantTexts).toContain("0000082595577");
+      expect(grantTexts).toContain("150700006468");
+      expect(grantTexts.filter((text) => text === company)).toHaveLength(2);
+      expect(drawImage.mock.calls.some(([, options]) => options?.width === 108)).toBe(true);
+      expect(drawImage.mock.calls.some(([, options]) => options?.width === 118)).toBe(true);
+    } finally {
+      drawText.mockRestore();
+      drawImage.mockRestore();
+    }
   });
 
   it("prints the cardholder names over the signature lines in bold", async () => {
@@ -339,7 +378,8 @@ describe("dynamic VIP Grant template", () => {
       (object as { dict?: { get(key: PDFName): unknown } }).dict?.get(PDFName.of("Subtype"))?.toString(),
     );
     expect(subtypes).not.toContain("/Form");
-    expect(subtypes.filter((kind) => kind === "/Image")).toHaveLength(2);
+    // Two brand bands plus the two company bank logos and their alpha masks.
+    expect(subtypes.filter((kind) => kind === "/Image")).toHaveLength(6);
     expect(spot.pdf.getPageCount()).toBe(7);
     expect(spot.text).toContain("The total purchase price is THREE HUNDRED TWELVE THOUSAND PESOS (Php 312,000.00). The Primary Cardholder shall pay this amount in accordance with Annex A — Schedule of Payments, which forms part of this Agreement. No interest shall be charged.");
     expect(spot.text).toContain("Balance");

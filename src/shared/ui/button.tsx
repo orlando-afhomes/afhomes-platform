@@ -137,7 +137,7 @@ const MENU_COLOR: Partial<Record<ActionVariant, string>> = {
   rose: "tw:text-(--color-rose) tw:dark:text-[color-mix(in_oklch,var(--color-rose),white_45%)]",
   indigo: "tw:text-(--color-indigo) tw:dark:text-[color-mix(in_oklch,var(--color-indigo),white_55%)]",
   cyan: "tw:text-(--color-cyan) tw:dark:text-[color-mix(in_oklch,var(--color-cyan),white_50%)]",
-  burgundy: "tw:text-(--color-burgundy) tw:dark:text-[color-mix(in_oklch,var(--color-burgundy),white_60%)]",
+  burgundy: "tw:text-(--color-burgundy)! tw:*:[svg]:text-current! tw:dark:text-[color-mix(in_oklch,var(--color-burgundy),white_60%)]!",
   orange: "tw:text-(--color-orange) tw:dark:text-[color-mix(in_oklch,var(--color-orange),white_55%)]",
   gray: "tw:text-gray-600 tw:dark:text-gray-300",
 };

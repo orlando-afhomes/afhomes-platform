@@ -468,7 +468,7 @@ async function submitReceipt(actor: Actor, sale: IgpSaleRecord, input: SubmitIgp
   if (typed && (await paperNumberTaken(typed))) throw conflict("duplicate_number", "This OR or reference number is already used by another payment. A duplicate is not accepted.");
   const existing = sale.receipts;
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    const documentNo = typed ?? (input.method === "Cash" ? await nextFreeCashDocumentNo(paidDate) : null);
+    const documentNo = typed ?? (input.method === "Cash" ? await nextFreeCashDocumentNo(paidDate, input.purpose) : null);
     if (!documentNo) throw invalid("Enter the OR or bank reference number.", { documentNo: "Enter the OR or bank reference number." });
     const submittedAt = nowIso();
     const receipt: Receipt = {
@@ -574,7 +574,7 @@ async function recordSale(actor: Actor, input: RecordIgpSale): Promise<IgpSaleRe
     const same = Boolean(input.referrerMemberId) && input.referrerMemberId === input.sellerMemberId;
     const { reference, issue } = await settleReferralReference({ same, date: input.referralDate, field: "referralDate" });
     if (reference) sale.referralReference = reference;
-    const documentNo = input.payment.documentNo?.trim() || (input.payment.method === "Cash" ? await nextFreeCashDocumentNo(input.payment.paidDate) : null);
+    const documentNo = input.payment.documentNo?.trim() || (input.payment.method === "Cash" ? await nextFreeCashDocumentNo(input.payment.paidDate, input.entry === "reservation" ? "reservation" : "down_payment") : null);
     if (!documentNo) throw invalid("Enter the OR or bank reference number.");
     const receipt = receiptFor(actor, input, documentNo);
     sale.receipts = [receipt];

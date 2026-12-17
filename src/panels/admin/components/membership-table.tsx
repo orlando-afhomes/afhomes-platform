@@ -18,7 +18,6 @@ import { RowActionsMenu, type RowActionItem } from "@/shared/components/modern/r
 import { BizBadge } from "@/shared/components/business/biz-badge";
 import { formatDate } from "@/shared/lib/format-date";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
-import { humanize } from "@/shared/lib/humanize";
 import { matchesSearch, optionsFrom } from "@/shared/lib/search";
 import { useContractHref } from "./use-href";
 import { CardServiceDialog } from "./card-dialog";
@@ -31,7 +30,15 @@ const MEMBERSHIP_ORDER: TableOrder<MembershipView> = {
 
 /** A Financial Hold is shown as the membership's status (one badge, one filter value). */
 const statusKey = (item: MembershipView) => (item.financialHold ? "financial_hold" : item.status);
-const statusLabel = (key: string) => (key === "financial_hold" ? "Payment Hold" : humanize(key));
+const STATUS_FILTER_OPTIONS = [
+  { value: "all", label: "All statuses" },
+  { value: "pending", label: "Pending" },
+  { value: "active", label: "Active" },
+  { value: "financial_hold", label: "Payment Hold" },
+  { value: "expired", label: "Expired" },
+  { value: "cancelled", label: "Cancelled" },
+  { value: "suspended", label: "Suspended" },
+];
 function MembershipStatusBadge({ item }: { item: MembershipView }) {
   if (item.status === "cancelled" && item.replacementPlanName) {
     return <BizBadge status="cancelled" label={`Cancelled · Replaced by ${item.replacementPlanName}`} />;
@@ -39,8 +46,8 @@ function MembershipStatusBadge({ item }: { item: MembershipView }) {
   return item.financialHold ? <BizBadge status="on_hold" label="Payment Hold" /> : <BizBadge status={item.status} />;
 }
 
-/** Membership table with its details sheet and the Activate action (gated by membership.activate). Shared by Memberships and Activation Queue. */
-export function MembershipTable({ data, caption, emptyText }: { data: MembershipView[]; caption: string; emptyText: string }) {
+/** Membership table with its details sheet and the Activate action (gated by membership.activate). */
+export function MembershipTable({ data, caption, emptyText, initialStatus = "all" }: { data: MembershipView[]; caption: string; emptyText: string; initialStatus?: string }) {
   const memberships = useMemberships();
   const isRowUnread = useUnreadRows<MembershipView>("membership");
   const activate = useActivateMembership();
@@ -55,13 +62,14 @@ export function MembershipTable({ data, caption, emptyText }: { data: Membership
   const all = useMemo(() => memberships.data ?? [], [memberships.data]);
   const [search, setSearch] = useState("");
   const [planFilter, setPlanFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState(() =>
+    STATUS_FILTER_OPTIONS.some((option) => option.value === initialStatus) ? initialStatus : "all",
+  );
   const visible = useMemo(
     () => data.filter((item) => (planFilter === "all" || item.productName === planFilter) && (statusFilter === "all" || statusKey(item) === statusFilter) && matchesSearch(search, item.customerName, item.cardId)),
     [data, search, planFilter, statusFilter],
   );
   const planOptions = useMemo(() => optionsFrom("All plans", data.map((item) => item.productName)), [data]);
-  const statusOptions = useMemo(() => optionsFrom("All statuses", data.map(statusKey), statusLabel), [data]);
 
   const columns = useMemo<ColumnDef<MembershipView, unknown>[]>(
     () => [
@@ -112,7 +120,7 @@ export function MembershipTable({ data, caption, emptyText }: { data: Membership
       {servicing ? <CardServiceDialog membership={servicing} onClose={() => setServicing(null)} /> : null}
       <FilterBar search={search} onSearch={setSearch} searchLabel="Search memberships" filters={[
         { label: "Plan filter", value: planFilter, onChange: setPlanFilter, options: planOptions },
-        { label: "Status filter", value: statusFilter, onChange: setStatusFilter, options: statusOptions },
+        { label: "Status filter", value: statusFilter, onChange: setStatusFilter, options: STATUS_FILTER_OPTIONS },
       ]} />
       <DataTable data={visible} columns={columns} getRowId={(row) => row.id} isRowUnread={isRowUnread} emptyText={data.length === 0 ? emptyText : "No memberships match the filters."} caption={caption} orderBy={MEMBERSHIP_ORDER} {...tableProps} />
       {detail ? <ReadOpenedRecord type="membership" id={detail.id} /> : null}

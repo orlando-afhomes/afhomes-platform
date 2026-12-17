@@ -113,8 +113,8 @@ export function DataCleanupPanel() {
               <p className="tw:text-sm tw:text-muted-foreground">One note per permanent delete. Removing a note keeps no record at all.</p>
             </div>
             {enabled && (records.data?.length ?? 0) > 0 ? (
-              <Button type="button" variant="outline" className="tw:min-h-11 tw:text-destructive tw:sm:min-h-8" onClick={() => setClearingNotes(true)}>
-                <Trash2 aria-hidden="true" /> Clear all notes
+              <Button type="button" variant="destructive" className="tw:min-h-11 tw:sm:min-h-8" onClick={() => setClearingNotes(true)}>
+                <Trash2 aria-hidden="true" /> Clear notes
               </Button>
             ) : null}
           </div>
@@ -151,7 +151,7 @@ export function DataCleanupPanel() {
         open={clearingNotes}
         title="Clear all delete notes?"
         description="Every note is removed with no audit entry and no replacement note."
-        confirmText="Clear all notes"
+        confirmText="Clear notes"
         danger
         tone="destructive"
         pending={removeNotes.isPending}

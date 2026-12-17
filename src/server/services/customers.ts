@@ -53,7 +53,7 @@ export function clientCustomer(customer: Customer): Customer {
   const { identityFile: _file, supplementaryIdentityFile: _extra, ...rest } = customer as Customer & { identityFile?: unknown; supplementaryIdentityFile?: unknown };
   void _file;
   void _extra;
-  const url = (holder: string, meta: { fileId: string; fileName: string }) => ({ fileName: meta.fileName, dataUrl: `/api/v1/customers/${customer.id}/id-image/${meta.fileId}${holder === "supplementary" ? "?holder=supplementary" : ""}` });
+  const url = (holder: string, meta: { fileId: string; fileName: string; uploadedAt?: string }) => ({ fileName: meta.fileName, uploadedAt: meta.uploadedAt ?? null, dataUrl: `/api/v1/customers/${customer.id}/id-image/${meta.fileId}${holder === "supplementary" ? "?holder=supplementary" : ""}` });
   const out = { ...rest } as Customer;
   if (file) out.governmentIdImage = url("primary", file);
   if (extraFile && out.supplementaryHolder) out.supplementaryHolder = { ...out.supplementaryHolder, governmentIdImage: url("supplementary", extraFile) };

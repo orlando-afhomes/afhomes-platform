@@ -3,7 +3,7 @@ import { exampleFor, receiptNumberExample } from "./example-text";
 
 describe("receipt number example", () => {
   it.each([
-    ["Cash", "Assigned when you submit"],
+    ["Cash", "Assigned Automatically"],
     ["Bank Transfer", "Bank reference, e.g. FT26121301234"],
     ["GCash", "GCash reference, e.g. 1023456789123"],
     ["Maya", "Maya reference, e.g. 8F2A1B3C4D5E"],

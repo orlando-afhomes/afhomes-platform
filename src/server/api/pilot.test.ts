@@ -89,13 +89,14 @@ describe.skipIf(!up)("pilot API: customer, contract, receipt approval, collectio
     expect(first.status, JSON.stringify(first.body)).toBe(201);
     const payment1 = first.body.payment as Json;
     expect(payment1.referenceNo).toMatch(/^PAY-\d{8}-\d{4}$/);
-    expect(payment1.documentNo).toMatch(/^OR-\d{8}-\d{4}$/);
+    expect(payment1.documentNo).toMatch(/^RES-\d{8}-\d{4}$/);
     const v1 = await verify(payment1.id);
     expect(v1.status, JSON.stringify(v1.body)).toBe(200);
     expect(v1.body.payment.status).toBe("verified");
     expect(v1.body.saleStatus).toBe("pending"); // â‚±10,000 is under 25% of â‚±54,000
 
     const second = await submitReceipt(contractId, 500_000, { purpose: "down_payment" });
+    expect((second.body.payment as Json).documentNo).toMatch(/^DWN-\d{8}-\d{4}$/);
     const v2 = await verify(second.body.payment.id);
     expect(v2.status, JSON.stringify(v2.body)).toBe(200);
     expect(v2.body.saleStatus).toBe("confirmed"); // â‚±15,000 reaches 25% (â‚±13,500)

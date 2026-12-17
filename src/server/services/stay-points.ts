@@ -1,7 +1,6 @@
 import "server-only";
 import type { MembershipPoints, StayPointsAction } from "@/data/contracts/stay-points";
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
-import { nextOfficialReceiptNo } from "@/modules/finance/payment-reference";
 import { canSeeContractRecord } from "@/modules/identity/record-scope";
 import type { Membership } from "@/modules/membership/types";
 import { WAIVER_GROUNDS } from "@/modules/stay-points/types";
@@ -14,7 +13,8 @@ import {
   loadContract, loadCustomers, loadMembership, loadMembershipSpends, loadMemberships, loadWaiversOfMembership,
 } from "@/server/repositories/records";
 import { conflict, invalid, newId, notFound, today, transact, versionedUpdate } from "@/server/services/common";
-import { paperNumberTaken } from "@/server/services/payments";
+import { nextFreeCashDocumentNo, paperNumberTaken } from "@/server/services/payments";
+import { PAPER_CLAIM_DEFINITION, PAPER_CLAIM_FIELD, paperNumberClaim, paperNumberConflict, paperNumberSequenceConflict } from "@/server/services/paper-numbers";
 import { ledgerOf } from "@/server/services/stay-ledger";
 
 /** The membership's points view for one visible membership; null when the viewer may not see its contract. */
@@ -49,23 +49,6 @@ export async function venues(actor: Actor) {
   return outlets.filter((outlet) => outlet.status === "active").map(({ id, name, type }) => ({ id, name, type: type as never }));
 }
 
-/** Finance or office staff record the bill's Official Receipt number; the system issues one when none is supplied. */
-async function nextBillReference(date: string): Promise<string> {
-  const [payments, unmatched, igp, spends] = await Promise.all([
-    listAll<{ documentNo: string | null }>("payments", "documentNo"),
-    listAll<{ orNumber: string }>("unmatchedReceipts", "orNumber"),
-    listAll<{ details: { receipts?: Array<{ documentNo: string | null }> } | null }>("igpSales", "details"),
-    listAll<{ verificationRef: string | null }>("resortSpends", "verificationRef"),
-  ]);
-  const existing = [
-    ...payments.map((row) => ({ documentNo: row.documentNo })),
-    ...unmatched.map((row) => ({ documentNo: row.orNumber })),
-    ...igp.flatMap((sale) => (sale.details?.receipts ?? []).map((receipt) => ({ documentNo: receipt.documentNo }))),
-    ...spends.map((row) => ({ documentNo: row.verificationRef })),
-  ];
-  return nextOfficialReceiptNo(existing, date, (reference) => existing.some((row) => row.documentNo === reference));
-}
-
 /** Bill entry, approval, refund and Compassionate Waiver actions (doc 09 §11–14). */
 export async function act(actor: Actor, input: StayPointsAction): Promise<MembershipPoints> {
   switch (input.action) {
@@ -88,23 +71,37 @@ export async function act(actor: Actor, input: StayPointsAction): Promise<Member
       }
       const supplied = input.reference?.trim() ?? "";
       if (supplied && await paperNumberTaken(supplied)) throw conflict("duplicate_number", "This official receipt number is already used.");
-      const reference = supplied || await nextBillReference(input.date);
       const id = newId();
-      await transact(actor, {
-        variableDefinitions: "$d: ResortSpend_Data!",
-        fields: "bill: resortSpend_insert(data: $d)",
-        variables: {
-          d: {
-            id, membershipId: membership.id, venueId: input.venueId, date: input.date,
-            grossCentavos: centavosToInt64(input.grossCentavos), excludedCentavos: centavosToInt64(input.excludedCentavos),
-            amountCentavos: centavosToInt64(input.grossCentavos - input.excludedCentavos),
-            status: "submitted", verificationRef: reference, holder: input.holder, description: input.description.trim(),
-            enteredById: actor.userId, refunds: [],
-          },
-        },
-        audit: [{ action: BUSINESS_AUDIT_ACTIONS.RESORT_BILL_ENTERED, entityType: "resort-spend", entityId: id, details: { module: "stay-points", displayReference: reference, newValue: "submitted", relatedRecordIds: [membership.id] } }],
-      });
-      return (await build(actor, (await loadMembership(membership.id))!))!;
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        const reference = supplied || await nextFreeCashDocumentNo(input.date, "stay_points_bill");
+        const claim = paperNumberClaim(reference, input.date, attempt);
+        try {
+          await transact(actor, {
+            variableDefinitions: `$d: ResortSpend_Data!, ${PAPER_CLAIM_DEFINITION}`,
+            fields: `bill: resortSpend_insert(data: $d)\n${PAPER_CLAIM_FIELD}`,
+            variables: {
+              d: {
+                id, membershipId: membership.id, venueId: input.venueId, date: input.date,
+                grossCentavos: centavosToInt64(input.grossCentavos), excludedCentavos: centavosToInt64(input.excludedCentavos),
+                amountCentavos: centavosToInt64(input.grossCentavos - input.excludedCentavos),
+                status: "submitted", verificationRef: reference, holder: input.holder, description: input.description.trim(),
+                enteredById: actor.userId, refunds: [],
+              },
+              claim: claim.data,
+            },
+            audit: [{ action: BUSINESS_AUDIT_ACTIONS.RESORT_BILL_ENTERED, entityType: "resort-spend", entityId: id, details: { module: "stay-points", displayReference: reference, newValue: "submitted", relatedRecordIds: [membership.id] } }],
+          });
+          return (await build(actor, (await loadMembership(membership.id))!))!;
+        } catch (error) {
+          if (paperNumberConflict(error)) {
+            if (supplied) throw conflict("duplicate_number", "This official receipt number is already used.");
+            continue;
+          }
+          if (paperNumberSequenceConflict(error)) continue;
+          throw error;
+        }
+      }
+      throw conflict("number_busy", "Could not assign a receipt number. Try again.");
     }
     case "approve": {
       requireOperation(actor, "stay-points.approve");

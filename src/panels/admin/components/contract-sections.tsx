@@ -32,7 +32,9 @@ import { DetailSkeleton } from "@/shared/components/modern/skeletons";
 import { AdminPage, AdminSection, AdminSectionHeading, AdminStatCard, AdminStatGrid } from "@/shared/components/admin";
 import { humanize } from "@/shared/lib/humanize";
 import { formatNotificationAction } from "@/modules/notifications/format-action";
+import { labelCase } from "@/shared/lib/label-case";
 import { recordLabel } from "@/shared/lib/record-label";
+import { cn } from "@/shared/lib/utils";
 import { useAdminAreaTabAccess } from "../use-navigation";
 import { useContractHref } from "./use-href";
 import { useTierDisplayName } from "./use-name";
@@ -167,7 +169,7 @@ export function ContractPageFrame({
     );
   }
   const full: ContractRecord = { ...record, contract };
-  const title = recordLabel(contract.replacedByContractId ? "Replaced Contract" : "Contract", contract.customerName, record.planName);
+  const title = contract.replacedByContractId ? recordLabel("Replaced", contract.customerName) : recordLabel(contract.customerName);
   return (
     <AdminPage anyOf={anyOf} title={title} crumbs={[...parentCrumbs, { label: title }]} actions={actions?.(full)}>
       <ReadOpenedRecord type="contract" id={record.contractError || (requiresCancellation && !contract.cancellation) ? null : contract.id} />
@@ -230,6 +232,12 @@ export function ContractTiles({ contract, payments }: { contract: ContractView; 
   );
 }
 
+/** Short point total for tight rows: 500000 -> 500K; other values keep their thousand separators. */
+function compactPoints(value: number): string {
+  if (value >= 1000 && value % 1000 === 0) return `${value / 1000}K`;
+  return value.toLocaleString("en-PH");
+}
+
 export function ContractTermsSection({ record }: { record: ContractRecord }) {
   const { contract, membership } = record;
   const contractHref = useContractHref();
@@ -251,12 +259,28 @@ export function ContractTermsSection({ record }: { record: ContractRecord }) {
         ]
       : []),
     { icon: Diamond, term: "Contract type", value: contract.classification === "S" ? "Standard (S)" : "Non-Standard (N)" },
-    { icon: Star, term: "Benefits", value: `${contract.benefits.vipDiscountPercent}% VIP discount · ${contract.benefits.lifetimePoints.toLocaleString("en-PH")} lifetime points · ${contract.benefits.pointsPerCycle.toLocaleString("en-PH")} per cycle` },
+    {
+      icon: Star,
+      term: "Benefits",
+      value: (
+        <span className="tw:flex tw:flex-wrap tw:items-center tw:gap-1.5">
+          <span className="tw:inline-flex tw:items-center tw:rounded-full tw:bg-(--color-brand-soft) tw:px-2.5 tw:py-0.5 tw:text-xs tw:font-semibold tw:text-(--color-brand-primary)">
+            {contract.benefits.vipDiscountPercent}% Discount
+          </span>
+          <span className="tw:inline-flex tw:items-center tw:rounded-full tw:bg-(--color-accent-soft) tw:px-2.5 tw:py-0.5 tw:text-xs tw:font-semibold tw:text-(--color-accent-strong) tw:tabular-nums">
+            {compactPoints(contract.benefits.lifetimePoints)} Lifetime
+          </span>
+          <span className="tw:inline-flex tw:items-center tw:rounded-full tw:bg-info/10 tw:px-2.5 tw:py-0.5 tw:text-xs tw:font-semibold tw:text-info tw:tabular-nums">
+            {compactPoints(contract.benefits.pointsPerCycle)} Per Cycle
+          </span>
+        </span>
+      ),
+    },
     { icon: IdCard, term: "VIP Number", value: contract.vipNumber ? (() => {
       const numberStatus = vipNumberStatus(contract, contract.sale?.status);
       return numberStatus === "ACTIVE" ? contract.vipNumber : `${contract.vipNumber} · ${numberStatus === "CANCELLED" ? "Cancelled" : numberStatus === "UPGRADED" ? "Upgraded" : "Downgraded"}`;
     })() : (["submitted", "under_review", "finalized"].includes(contract.status) ? "Pending issuance" : EMPTY) },
-    { icon: CalendarCheck, term: "Signed Reservation Agreement recorded", value: formatDate(contract.signedAgreementRecordedDate) },
+    { icon: CalendarCheck, term: "Signed Agreement", value: formatDate(contract.signedAgreementRecordedDate) },
     ...(contract.raNumber && contract.raNumber !== contract.vipNumber ? [{ icon: IdCard, term: "Historical Reservation Agreement number", value: contract.raNumber }] : []),
     ...(contract.replacesContractId ? [{ icon: Layers, term: "Replaces", value: <Link href={contractHref(contract.replacesContractId)} className="tw:underline">{contract.replacesContractId}</Link> }] : []),
     ...(contract.replacedByContractId ? [{ icon: Layers, term: "Replaced by", value: <Link href={contractHref(contract.replacedByContractId)} className="tw:underline">{contract.replacedByContractId}</Link> }] : []),
@@ -392,16 +416,89 @@ export function ContractScheduleSection({ record }: { record: ContractRecord }) 
 }
 
 export function ContractMilestonesSection({ record }: { record: ContractRecord }) {
+  const total = record.milestones.length;
+  const completed = record.milestones.filter((milestone) => Boolean(milestone.date)).length;
+  const pending = total - completed;
+
   return (
-    <AdminSection title="Collection Milestones">
-      <DetailList>
-        {record.milestones.map((milestone) => (
-          <DetailRow key={milestone.key} term={milestone.label}>
-            {milestone.date ? formatDate(milestone.date) : EMPTY}
-            {milestone.note ? <span className="tw:text-muted-foreground"> · {milestone.note.replace(/\d{4}-\d{2}-\d{2}/, (date) => formatDate(date))}</span> : null}
-          </DetailRow>
-        ))}
-      </DetailList>
+    <AdminSection title="Collection Milestones" icon={CalendarCheck}>
+      <div className="tw:flex tw:flex-col tw:gap-4">
+        <div className="tw:flex tw:flex-col tw:gap-2">
+          <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-x-4 tw:gap-y-1 tw:text-xs tw:font-medium">
+            <span className="tw:inline-flex tw:items-center tw:gap-1.5 tw:text-foreground">
+              <Check aria-hidden="true" className="tw:size-3.5 tw:text-success" strokeWidth={2.25} />
+              {completed} Completed
+            </span>
+            <span className="tw:inline-flex tw:items-center tw:gap-1.5 tw:text-muted-foreground">
+              <Clock aria-hidden="true" className="tw:size-3.5" />
+              {pending} Pending
+            </span>
+          </div>
+          <div
+            role="progressbar"
+            aria-label="Collection milestones completed"
+            aria-valuemin={0}
+            aria-valuemax={total}
+            aria-valuenow={completed}
+            className="tw:flex tw:gap-1.5"
+          >
+            {record.milestones.map((milestone) => (
+              <span
+                key={milestone.key}
+                aria-hidden="true"
+                className={cn("tw:h-1.5 tw:flex-1 tw:rounded-full", milestone.date ? "tw:bg-success" : "tw:bg-border")}
+              />
+            ))}
+          </div>
+        </div>
+
+        <ol className="tw:m-0 tw:grid tw:grid-cols-1 tw:list-none tw:gap-x-8 tw:p-0 tw:lg:grid-cols-2">
+          {record.milestones.map((milestone, index) => {
+            const done = Boolean(milestone.date);
+            const note = milestone.note?.replace(/\d{4}-\d{2}-\d{2}/, (date) => formatDate(date));
+            const isLastRow = index >= total - 2;
+            return (
+              <li
+                key={milestone.key}
+                className={cn(
+                  "tw:flex tw:min-w-0 tw:items-start tw:border-b tw:border-border tw:py-3.5",
+                  index === 0 && "tw:pt-0",
+                  index === 1 && "tw:lg:pt-0",
+                  isLastRow && "tw:lg:border-b-0 tw:lg:pb-0",
+                  index === total - 1 && "tw:border-b-0 tw:pb-0",
+                )}
+              >
+                <div className="tw:flex tw:min-w-0 tw:flex-1 tw:items-start tw:gap-3">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "tw:mt-0.5 tw:flex tw:size-8 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-full tw:border",
+                      done ? "tw:border-success/25 tw:bg-success/10 tw:text-success" : "tw:border-border tw:bg-muted tw:text-muted-foreground",
+                    )}
+                  >
+                    {done ? <Check className="tw:size-4" strokeWidth={2.25} /> : <Clock className="tw:size-4" />}
+                  </span>
+                  <div className="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-0.5">
+                    <div className="tw:flex tw:flex-wrap tw:items-baseline tw:justify-between tw:gap-x-3 tw:gap-y-1">
+                      <p className="tw:m-0 tw:min-w-0 tw:text-sm tw:font-medium tw:leading-snug tw:text-foreground">{milestone.label}</p>
+                      {milestone.date ? (
+                        <time dateTime={milestone.date} className="tw:shrink-0 tw:whitespace-nowrap tw:text-sm tw:font-medium tw:text-foreground tw:tabular-nums">
+                          {formatDate(milestone.date)}
+                        </time>
+                      ) : (
+                        <span className="tw:inline-flex tw:shrink-0 tw:items-center tw:rounded-full tw:border tw:border-border tw:bg-muted/60 tw:px-2.5 tw:py-0.5 tw:text-xs tw:font-medium tw:text-muted-foreground">
+                          Pending
+                        </span>
+                      )}
+                    </div>
+                    {note ? <p className="tw:m-0 tw:wrap-anywhere tw:text-xs tw:text-muted-foreground">{note}</p> : null}
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
     </AdminSection>
   );
 }
@@ -518,13 +615,31 @@ export function ContractHistorySection({ contract }: { contract: ContractView })
   return (
     <ContractCard icon={Clock} title="History">
       {contract.history.length === 0 ? (
-        <p className="tw:text-sm tw:text-muted-foreground">No events yet.</p>
+        <p className="tw:m-0 tw:text-sm tw:text-muted-foreground">No events yet.</p>
       ) : (
-        <ol className="contract-detail__history tw:m-0 tw:flex tw:list-none tw:flex-col tw:gap-2 tw:p-0">
+        <ol className="contract-detail__history tw:m-0 tw:flex tw:list-none tw:flex-col tw:p-0">
           {contract.history.map((event, index) => (
-            <li key={`${event.at}-${index}`} className="tw:flex tw:items-start tw:gap-2.5 tw:rounded-lg tw:bg-[var(--color-bg-subtle)] tw:px-3 tw:py-2.5 tw:text-sm">
-              <FileText aria-hidden="true" className="tw:mt-0.5 tw:size-4 tw:shrink-0 tw:text-muted-foreground" strokeWidth={1.75} />
-              <span>{formatDate(event.at)} · {formatNotificationAction(event.event)}{event.note ? ` — ${event.note}` : ""}</span>
+            <li key={`${event.at}-${index}`} className="tw:relative tw:flex tw:items-start tw:gap-3.5 tw:pb-5 tw:last:pb-0">
+              {index < contract.history.length - 1 ? (
+                <span aria-hidden="true" className="tw:absolute tw:top-8 tw:bottom-0 tw:left-[0.9375rem] tw:w-px tw:bg-border" />
+              ) : null}
+              <span
+                aria-hidden="true"
+                className="tw:relative tw:z-10 tw:flex tw:size-8 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-full tw:border tw:border-primary/15 tw:bg-primary/10 tw:text-primary"
+              >
+                <FileText className="tw:size-4" strokeWidth={1.75} />
+              </span>
+              <div className="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-0.5 tw:pt-0.5">
+                <div className="tw:flex tw:flex-wrap tw:items-baseline tw:justify-between tw:gap-x-3 tw:gap-y-1">
+                  <p className="tw:m-0 tw:min-w-0 tw:text-sm tw:font-medium tw:leading-snug tw:text-foreground">
+                    {labelCase(formatNotificationAction(event.event))}
+                  </p>
+                  <time dateTime={event.at} className="tw:shrink-0 tw:whitespace-nowrap tw:text-xs tw:font-medium tw:text-muted-foreground tw:tabular-nums">
+                    {formatDate(event.at)}
+                  </time>
+                </div>
+                {event.note ? <p className="tw:m-0 tw:wrap-anywhere tw:text-sm tw:leading-relaxed tw:text-muted-foreground">{event.note}</p> : null}
+              </div>
             </li>
           ))}
         </ol>

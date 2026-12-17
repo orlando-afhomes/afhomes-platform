@@ -1,7 +1,7 @@
 import type { Commission } from "@/modules/commissions/types";
 import { commissionStageAmounts } from "@/modules/commissions/rules";
 import type { Payment, PaymentMethod, PaymentPurpose } from "@/modules/finance/types";
-import { nextOfficialReceiptNo, nextPaymentReference } from "@/modules/finance/payment-reference";
+import { cashReceiptPrefixForPurpose, nextCashReceiptNo, nextPaymentReference } from "@/modules/finance/payment-reference";
 import { formatIgpSeriesNumber, igpChecklist, igpMilestones } from "@/modules/igp/rules";
 import type { IgpBuyerMembership, IgpDocumentKey, IgpSale, IgpScheme, JadAccreditation } from "@/modules/igp/types";
 import { DEFAULT_IGP_GRANT_TIER_RULES, seedIgpCatalog } from "@/modules/igp/types";
@@ -139,12 +139,15 @@ export function buildIgp(clock: SeedClock, members: readonly OrgMember[], existi
       const paidDate = clock.ago(item.daysAgo);
       const status = item.status ?? "verified";
       const verifiedDate = status === "verified" ? clock.addDays(paidDate, item.daysAgo > 1 ? 1 : 0) : null;
+      const cashPrefix = cashReceiptPrefixForPurpose(item.purpose);
       const payment: Payment = {
         id: `pay-${paymentId++}`, contractId: sale.id, customerId: spec.customerId, saleId: sale.id, purpose: item.purpose, amountCentavos: item.amountCentavos,
         method: spec.method, paidDate, referenceNo: nextPaymentReference(allPayments, paidDate),
-        documentNo: spec.method === "Cash"
-          ? nextOfficialReceiptNo(allPayments, paidDate)
-          : `AR-${String(77_000 + paymentId * 11).padStart(7, "0")}`,
+        documentNo: spec.method === "Cash" && cashPrefix
+          ? nextCashReceiptNo(cashPrefix, allPayments, paidDate)
+          : spec.method === "Cash"
+            ? null
+            : `AR-${String(77_000 + paymentId * 11).padStart(7, "0")}`,
         evidenceFileName: `igp-receipt-${paidDate.replaceAll("-", "")}.jpg`, submittedBy: "dev-clerk", submittedAt: paidDate, status,
         verifiedBy: verifiedDate ? "dev-finance" : null, verifiedAt: verifiedDate ? clock.at(verifiedDate, "14:20") : null, verifiedDate,
         decisionReason: null, adjustments: [],

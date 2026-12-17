@@ -270,8 +270,23 @@ const contracts = (): Partial<ContractRepository> => ({
     await apiFetch(`/contracts/${id}/payment-code`, { method: "POST", body: { reference } });
     return contractView(id);
   },
-  recordSignedAgreement: async (id) => {
-    await apiFetch(`/contracts/${id}/signed-agreement`, { method: "POST" });
+  recordSignedAgreement: async (id, input) => {
+    const form = new FormData();
+    form.append("file", input.file, input.file.name);
+    await apiFetch(`/contracts/${id}/signed-agreement`, { method: "POST", form });
+    return contractView(id);
+  },
+  attachSignedAgreement: async (id, input) => {
+    const form = new FormData();
+    form.append("file", input.file, input.file.name);
+    await apiFetch(`/contracts/${id}/signed-agreement/attach`, { method: "POST", form });
+    return contractView(id);
+  },
+  replaceSignedAgreement: async (id, input) => {
+    const form = new FormData();
+    form.append("file", input.file, input.file.name);
+    form.append("reason", input.reason);
+    await apiFetch(`/contracts/${id}/signed-agreement/replace`, { method: "POST", form });
     return contractView(id);
   },
   approveDeal: async (id, approvalReference, options) =>

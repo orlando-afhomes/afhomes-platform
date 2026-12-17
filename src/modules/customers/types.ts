@@ -33,6 +33,8 @@ export type ContractClassification = "S" | "N";
 export type CustomerImage = {
   dataUrl: string;
   fileName: string;
+  /** Timestamp when the private file was uploaded, when recorded. */
+  uploadedAt?: string | null;
 };
 
 /** Supplementary cardholder, allowed only when the selected VIP product permits one (Gold: product.supplementaryHolders > 0). */

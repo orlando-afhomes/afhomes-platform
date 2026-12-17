@@ -1,5 +1,5 @@
 import {
-  BadgeCheck, BedDouble, Building2, CalendarDays, CircleX, ClipboardCheck, Coins, CreditCard, Download, FileText, Gift, Globe, GitBranch,
+  BadgeCheck, BedDouble, Building2, CalendarDays, CircleX, Coins, CreditCard, Download, FileText, Gift, Globe, GitBranch,
   HandCoins, History, Home, Layers, LayoutDashboard, ListChecks, Map, MapPin, Network, PartyPopper, Percent, ReceiptText, RotateCcw, ScanSearch,
   Scale, ShieldCheck, ShoppingCart, Sparkles, Table, Tag, Ticket, Trash2, Upload, UserCog, UserRound, UserPlus, Users, Wallet, type LucideIcon,
 } from "lucide-react";
@@ -17,7 +17,7 @@ export const TAB_ICONS: Record<string, LucideIcon> = {
   // Commissions
   commissions: HandCoins, rates: Percent, allowances: Coins, recovery: RotateCcw, summary: LayoutDashboard,
   // Membership, points and redemption
-  membership: BadgeCheck, memberships: BadgeCheck, activation: ClipboardCheck, "stay-points": Gift, "welcome-gift": Gift, "resort-bills": ReceiptText,
+  membership: BadgeCheck, memberships: BadgeCheck, "stay-points": Gift, "welcome-gift": Gift, "resort-bills": ReceiptText,
   waivers: ShieldCheck, promos: Ticket, "promo-points": Sparkles, bookings: BedDouble, "cardholder-points": CreditCard,
   // Settings
   products: Tag, "tier-codes": Layers, "points-table": Table, holidays: PartyPopper, venues: MapPin, lists: ListChecks,

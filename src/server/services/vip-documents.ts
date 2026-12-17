@@ -27,6 +27,7 @@ const fonts = (weight: 400 | 700) => Promise.all(["latin", "latin-ext"].map((sub
 const sources: PrintSources = {
   template: (key) => read(join(templatesDir, `${key}.pdf`)),
   brand: (band) => read(join(templatesDir, `brand-${band}.jpg`)),
+  bankLogo: (key) => read(join(templatesDir, `bank-${key}.png`)),
   fonts: () => fonts(400),
   boldFonts: () => fonts(700),
 };

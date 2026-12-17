@@ -58,6 +58,8 @@ export type Payment = {
   evidenceFileDataUrl?: string | null;
   /** Media type of the stored file, so the preview knows whether to show an image or a PDF link. */
   evidenceContentType?: string | null;
+  /** Timestamp when the private receipt file was uploaded. */
+  evidenceUploadedAt?: string | null;
   /** Optional bank (list entry id) for bank transfers and cheques; absent on older receipts. */
   bankId?: string | null;
   submittedBy: string;

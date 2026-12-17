@@ -10,7 +10,6 @@ import {
   confirmNonStandard,
   confirmTermsAmendment,
   decideCancellation,
-  recordSignedAgreement,
   proposeTermsAmendment,
   requestCancellation,
   resolvePaymentCode,
@@ -51,8 +50,6 @@ export const POST = route({ write: true, template: "POST /contracts/{id}/{action
       return { body: { contract: await confirmNonStandard(actor, id) } };
     case "payment-code":
       return { body: { contract: await resolvePaymentCode(actor, id, parse(ReferenceBody, body).reference) } };
-    case "signed-agreement":
-      return { body: { contract: await recordSignedAgreement(actor, id) } };
     case "tier-change":
       return { body: { contract: await requestTierChange(actor, id, parse(TierChangeBody, body)) } };
     case "tier-change-approve":

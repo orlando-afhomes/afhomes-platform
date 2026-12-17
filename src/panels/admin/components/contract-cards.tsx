@@ -104,7 +104,7 @@ export function ContractSummaryCard({
           <div className="contract-detail__fact tw:flex tw:items-center tw:gap-3 tw:border-b tw:border-border tw:py-2.5">
             <dt className="tw:flex tw:w-32 tw:shrink-0 tw:items-center tw:gap-1.5 tw:text-sm tw:text-muted-foreground">
               <Tag aria-hidden="true" className="tw:size-4 tw:shrink-0" />
-              <span className={`tw:truncate ${LABEL_COLON}`}>Contract price</span>
+              <span className={`tw:truncate ${LABEL_COLON}`}>Price</span>
             </dt>
             <dd className="tw:m-0 tw:min-w-0 tw:flex-1 tw:text-right tw:text-sm tw:font-semibold tw:text-foreground">
               <Money value={priceCentavos} />
@@ -113,7 +113,7 @@ export function ContractSummaryCard({
           <div className="contract-detail__fact tw:flex tw:items-center tw:gap-3 tw:border-b tw:border-border tw:py-2.5">
             <dt className="tw:flex tw:w-32 tw:shrink-0 tw:items-center tw:gap-1.5 tw:text-sm tw:text-muted-foreground">
               <CreditCard aria-hidden="true" className="tw:size-4 tw:shrink-0" />
-              <span className={`tw:truncate ${LABEL_COLON}`}>Verified payments</span>
+              <span className={`tw:truncate ${LABEL_COLON}`}>Verified</span>
             </dt>
             <dd className="tw:m-0 tw:min-w-0 tw:flex-1 tw:text-right tw:text-sm tw:font-semibold tw:text-foreground">
               <Money value={verifiedCentavos} />
@@ -122,7 +122,7 @@ export function ContractSummaryCard({
           <div className="contract-detail__highlight tw:mt-2 tw:flex tw:items-center tw:gap-3 tw:rounded-xl tw:bg-[var(--color-brand-soft)] tw:px-3 tw:py-2.5">
             <dt className="tw:flex tw:w-32 tw:shrink-0 tw:items-center tw:gap-1.5 tw:text-sm tw:font-semibold tw:text-foreground">
               <Scale aria-hidden="true" className="tw:size-4 tw:shrink-0" />
-              <span className={`tw:truncate ${LABEL_COLON}`}>Outstanding balance</span>
+              <span className={`tw:truncate ${LABEL_COLON}`}>Outstanding</span>
             </dt>
             <dd className="tw:m-0 tw:min-w-0 tw:flex-1 tw:text-right tw:text-sm tw:font-bold tw:text-[var(--color-brand-primary)]">
               <Money value={outstandingCentavos} />

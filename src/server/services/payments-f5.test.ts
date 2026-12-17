@@ -81,7 +81,7 @@ describe.skipIf(!up)("finance receipt decisions and closed months (emulators)", 
     const submitted = await payments.submitPayment(clerk, { contractId: contractId!, purpose: "reservation", amountCentavos: reservationCentavos, method: "Cash", paidDate: manilaToday() });
     paymentIds.push(submitted.id);
     expect(submitted.status).toBe("submitted");
-    expect(submitted.documentNo).toBeTruthy();
+    expect(submitted.documentNo).toMatch(/^RES-\d{8}-\d{4}$/);
 
     const returned = await payments.returnPayment(finance, submitted.id, "The receipt image is unreadable.");
     expect(returned.status).toBe("returned");
@@ -177,16 +177,17 @@ describe.skipIf(!up)("finance receipt decisions and closed months (emulators)", 
     await expect(payments.submitUnmatchedReceipt(clerk, { amountCentavos: 700_000, method: "Cash", paidDate: manilaToday(), orNumber: orNumber.toLowerCase(), reason: "Case duplicate" })).rejects.toMatchObject({ status: 409 });
     await expect(payments.submitPayment(clerk, { contractId: contractId!, purpose: "installment", amountCentavos: 1_000, method: "Bank Transfer", paidDate: manilaToday(), documentNo: orNumber })).rejects.toMatchObject({ status: 409 });
 
-    // A Cash receipt must skip an auto-number held by an open unmatched receipt.
-    const { nextOfficialReceiptNo } = await import("@/modules/finance/payment-reference");
+    // A Cash receipt must skip an auto-number held by an open unmatched receipt for the same purpose prefix.
+    const { cashReceiptPrefixForPurpose, nextCashReceiptNo } = await import("@/modules/finance/payment-reference");
+    const prefix = cashReceiptPrefixForPurpose("installment")!;
     const datePrefix = manilaToday().replaceAll("-", "");
-    const taken = [...(await records.loadNumbersWithPrefix(`PAY-${datePrefix}`)), ...(await records.loadNumbersWithPrefix(`OR-${datePrefix}`))];
-    const reserved = nextOfficialReceiptNo(taken, manilaToday());
+    const taken = await records.loadNumbersWithPrefix(`${prefix}-${datePrefix}`);
+    const reserved = nextCashReceiptNo(prefix, taken, manilaToday());
     const reservedHold = await payments.submitUnmatchedReceipt(clerk, { amountCentavos: 10_000, method: "Cash", paidDate: manilaToday(), orNumber: reserved, reason: "Reserved number." });
     unmatchedIds.push(reservedHold.id);
     const cash = await payments.submitPayment(clerk, { contractId: contractId!, purpose: "installment", amountCentavos: 1_000, method: "Cash", paidDate: manilaToday() });
     paymentIds.push(cash.id);
-    expect(cash.documentNo).toBeTruthy();
+    expect(cash.documentNo).toMatch(new RegExp(`^${prefix}-${datePrefix}-\\d{4}$`));
     expect(cash.documentNo).not.toBe(reserved);
 
     const matched = await payments.matchUnmatchedReceipt(finance, unmatched.id, { contractId: contractId!, purpose: "installment", note: "Matched to the new contract." });

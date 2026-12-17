@@ -19,8 +19,9 @@ import { Money } from "@/shared/components/modern/money";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { ReasonDialog } from "@/shared/components/modern/form-dialog";
 import { recordLabel } from "@/shared/lib/record-label";
-import { approveDealConfirm, approveTierChangeConfirm, buildContractMenuProps, confirmNonStandardConfirm, confirmTierChangeConfirm, contractMenuInputs, finalizeContractConfirm, needsNonStandardApproval, orderActionItems, recordSignedAgreementConfirm } from "../actions/sales-contract";
+import { approveDealConfirm, approveTierChangeConfirm, buildContractMenuProps, confirmNonStandardConfirm, confirmTierChangeConfirm, contractMenuInputs, finalizeContractConfirm, needsNonStandardApproval, orderActionItems } from "../actions/sales-contract";
 import { ApproveArrangementDialog, ApproveLevelChangeDialog, ApproveNonStandardDealDialog, CancelContractDialog, EditContractDialog, ProposeTermsAmendmentDialog, RequestCancellationDialog, ResolvePaymentCodeDialog, ReturnContractDialog, SendBackNonStandardDialog, TierChangeDialogForContract } from "./contract-dialogs";
+import { SignedAgreementDialog } from "./signed-agreement";
 import { PaymentSubmitDialog } from "./payment-actions";
 import { useContractHref } from "./use-href";
 import { useTierDisplayName } from "./use-name";
@@ -62,7 +63,7 @@ export function ContractsTable({ initialStatus = "all" }: { initialStatus?: stri
   const { identity } = useDevIdentity();
   // Owner decision 2026-11-09: only Super Admin approves a Move arrangement (the repository enforces it too).
   const isSuperAdmin = identity.status === "active" && identity.roles.includes("super_admin");
-  const [target, setTarget] = useState<{ contract: ContractView; kind: "return" | "cancel" | "requestCancel" | "approveArrangement" | "resolvePaymentCode" | "approveNonStandard" | "edit" | "amend" | "payment" | "tierChange" | "approveLevelChange" | "sendBack" } | null>(null);
+  const [target, setTarget] = useState<{ contract: ContractView; kind: "return" | "cancel" | "requestCancel" | "approveArrangement" | "resolvePaymentCode" | "approveNonStandard" | "edit" | "amend" | "payment" | "tierChange" | "approveLevelChange" | "sendBack" | "recordAgreement" } | null>(null);
   const [defaultTarget, setDefaultTarget] = useState<ContractView | null>(null);
   const closeTarget = () => setTarget(null);
   const contractHref = useContractHref();
@@ -111,7 +112,7 @@ export function ContractsTable({ initialStatus = "all" }: { initialStatus?: stri
               onSubmitPayment: () => setTarget({ contract: row, kind: "payment" }),
               onSubmitContract: () => confirmRun({ title: "Submit This Contract?", description: "It will be sent to Admin review and a Pending sale will be recorded.", confirmText: "Submit This Contract", action: () => contractsAction.mutateAsync({ id: row.id, action: "submit" }), successTitle: "Contract submitted.", errorTitle: "Action failed" }),
               onApproveDeal: () => needsNonStandardApproval(row) ? setTarget({ contract: row, kind: "approveNonStandard" }) : confirmRun(approveDealConfirm(() => approveDeal.mutateAsync({ contractId: row.id }))),
-              onRecordSignedAgreement: () => confirmRun(recordSignedAgreementConfirm(() => contractsAction.mutateAsync({ id: row.id, action: "recordSignedAgreement" }))),
+              onRecordSignedAgreement: () => setTarget({ contract: row, kind: "recordAgreement" }),
               onFinalize: () => confirmRun(finalizeContractConfirm(() => contractsAction.mutateAsync({ id: row.id, action: "finalize" }))),
               onConfirmNonStandard: () => confirmRun(confirmNonStandardConfirm(() => contractsAction.mutateAsync({ id: row.id, action: "confirmNonStandard" }))),
               onSendBackNonStandard: () => setTarget({ contract: row, kind: "sendBack" }),
@@ -133,6 +134,7 @@ export function ContractsTable({ initialStatus = "all" }: { initialStatus?: stri
       <ReasonDialog open={defaultTarget !== null} title="Mark Sale as Stopped Paying" description={defaultTarget?.customerName ?? ""} confirmText="Stopped Paying" tone="warning" successText="Sale marked as Stopped Paying." onClose={() => setDefaultTarget(null)} onSubmit={(reason) => defaultTarget?.sale ? markDefaulted.mutateAsync({ id: defaultTarget.sale.id, reason }) : Promise.resolve()} />
       {target?.kind === "requestCancel" ? <RequestCancellationDialog contract={target.contract} onClose={closeTarget} /> : null}
       {target?.kind === "approveNonStandard" ? <ApproveNonStandardDealDialog contract={target.contract} onClose={closeTarget} /> : null}
+      {target?.kind === "recordAgreement" ? <SignedAgreementDialog contract={target.contract} mode="record" onClose={closeTarget} /> : null}
       {target ? (
         <>
           <ReturnContractDialog contract={target.contract} open={target.kind === "return"} onClose={closeTarget} />

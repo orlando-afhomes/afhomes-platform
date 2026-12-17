@@ -59,7 +59,7 @@ export type SalesMenuProps = {
 export function approveDealConfirm(approve: () => Promise<ApproveDealOutcome>): ConfirmRunInput {
   return {
     title: "Approve This Deal?",
-    description: "Approves the customer and sale. The VIP Number is issued when verified payments cover the reservation fee. Record the signed agreement separately.",
+    description: "Approves the customer and sale. Record the signed agreement separately.",
     confirmText: "Approve Deal",
     tone: "success",
     action: approve,
@@ -78,15 +78,6 @@ export function confirmNonStandardConfirm(confirm: () => Promise<unknown>): Conf
     action: confirm,
     successTitle: "Non-Standard terms confirmed.",
     errorTitle: "Could not confirm the Non-Standard terms",
-  };
-}
-
-export function recordSignedAgreementConfirm(action: () => Promise<unknown>): ConfirmRunInput {
-  return {
-    title: "Record Signed Reservation Agreement?",
-    description: "Confirm only if the agreement with this VIP Number has been signed and is already on file.",
-    confirmText: "Record Signed Agreement", tone: "success", action,
-    successTitle: "Signed agreement recorded.", errorTitle: "Could not record the signed agreement",
   };
 }
 

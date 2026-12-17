@@ -1,13 +1,13 @@
 "use client";
 
 import { useRef } from "react";
-import { CalendarDays, CreditCard, History, Home } from "lucide-react";
+import { CalendarDays, CreditCard, FolderOpen, History, Home } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 
-export const CONTRACT_DETAIL_TABS = ["overview", "schedule", "payments", "history"] as const;
+export const CONTRACT_DETAIL_TABS = ["overview", "schedule", "payments", "files", "history"] as const;
 export type ContractDetailTab = (typeof CONTRACT_DETAIL_TABS)[number];
 
-/** Underline tab bar for the contract detail page (Overview, Payment Schedule, Payments, History). */
+/** Underline tab bar for the contract detail page (Overview, Payment Schedule, Payments, Files, History). */
 export function ContractDetailTabs({
   value,
   onChange,
@@ -20,6 +20,7 @@ export function ContractDetailTabs({
     { value: "overview", label: "Overview", Icon: Home },
     { value: "schedule", label: "Payment Schedule", Icon: CalendarDays },
     { value: "payments", label: "Payments", Icon: CreditCard },
+    { value: "files", label: "Files", Icon: FolderOpen },
     { value: "history", label: "History", Icon: History },
   ] as const;
 

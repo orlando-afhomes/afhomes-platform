@@ -18,7 +18,7 @@ describe("ImagePreview", () => {
     render(<ImagePreview src={PNG} fileName="id.png" label="Government ID image" />);
 
     await user.click(screen.getByRole("button", { name: "View Government ID image full size" }));
-    const dialog = await screen.findByRole("dialog", { name: "Government ID image" });
+    const dialog = await screen.findByRole("dialog", { name: "Government ID image (id.png)" });
     expect(dialog).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Government ID image" })).toHaveAttribute("src", PNG);
 
@@ -30,7 +30,7 @@ describe("ImagePreview", () => {
     const user = userEvent.setup();
     render(<ImagePreview src={PNG} fileName="id.png" label="Government ID image" />);
     await user.click(screen.getByRole("button", { name: "View Government ID image full size" }));
-    const dialog = await screen.findByRole("dialog", { name: "Government ID image" });
+    const dialog = await screen.findByRole("dialog", { name: "Government ID image (id.png)" });
     expect(dialog.className).toContain("tw:sm:max-w-[min(64rem,calc(100%-2rem))]");
     expect(screen.getByRole("img", { name: "Government ID image" }).className).toContain("tw:w-full");
   });

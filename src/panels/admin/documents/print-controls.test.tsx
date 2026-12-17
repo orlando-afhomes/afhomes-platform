@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ContractView } from "@/data/contracts/contract-repository";
 import type { PaymentView } from "@/data/contracts/payment-repository";
@@ -51,11 +51,16 @@ const installment = {
 } as unknown as ContractView;
 
 const printIdentity = { ...identityById("dev-super-admin"), staffId: "staff-1" };
+const printOperations = [...getGrantedOperations(printIdentity)];
 
-function renderAsPrintStaff(ui: React.ReactNode, handler: (url: URL, init?: RequestInit) => Response | undefined = () => undefined) {
+function renderAsPrintStaff(
+  ui: React.ReactNode,
+  handler: (url: URL, init?: RequestInit) => Response | Promise<Response> | undefined = () => undefined,
+  operations: readonly string[] = printOperations,
+) {
   vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
     const url = new URL(input, "http://localhost");
-    if (url.pathname === "/api/v1/session") return json({ ...sessionBody("dev-super-admin"), identity: printIdentity, operations: [...getGrantedOperations(printIdentity)] });
+    if (url.pathname === "/api/v1/session") return json({ ...sessionBody("dev-super-admin"), identity: printIdentity, operations: [...operations] });
     if (url.pathname === "/api/v1/customers/cust-1") return json({ customer });
     return handler(url, init) ?? json({ items: [], nextCursor: null });
   });
@@ -102,20 +107,22 @@ describe("ContractPrintControls", () => {
 
   it("explains why the Grant cannot print when its payment schedule is incomplete", async () => {
     renderControls({ ...spotCash, schedule: [spotCash.schedule[0]] });
-    expect(await screen.findByText(/Grant cannot be printed:.*schedule does not match the contract price/i)).toBeTruthy();
+    expect(await screen.findByText("Grant Unavailable:")).toBeTruthy();
+    expect(screen.getByText("Schedule Does Not Match The Contract Price.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Print Grant" })).toBeNull();
   });
 
   it("withholds the Grant even with verified payment when contract validity is under three years", async () => {
     renderControls({ ...installment, validityYears: 2 }, { payments: [verified] });
-    expect(await screen.findByText(/Grant cannot be printed:.*at least three years/i)).toBeTruthy();
+    expect(await screen.findByText("Grant Unavailable:")).toBeTruthy();
+    expect(screen.getByText("Grant Needs At Least Three Years Of Validity.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Print Grant" })).toBeNull();
   });
 
   it("does not show Grant eligibility details without print permission", async () => {
     renderWithApi(<ContractPrintControls contract={installment} payments={[]} summaryControl={<FinancePrintControl contract={installment} payments={[verified]} />} />, "dev-admin");
     await screen.findByRole("button", { name: "Print Summary" });
-    expect(screen.queryByText(/Grant cannot be printed/i)).toBeNull();
+    expect(screen.queryByText(/Grant unavailable/i)).toBeNull();
   });
 
   it("offers Print Grant for an approved Spot Cash plan once the full price is verified", async () => {
@@ -155,7 +162,8 @@ describe("ContractPrintControls", () => {
     });
     fireEvent.click(await screen.findByRole("button", { name: "Print Grant" }));
     expect(await screen.findByTitle("Print Grant preview")).toBeTruthy();
-    expect(screen.getByText(/template-r2/)).toBeTruthy();
+    expect(screen.getByText("Generated")).toBeVisible();
+    expect(screen.queryByText(/template-r2/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     allowed = false;
@@ -178,6 +186,106 @@ describe("ContractPrintControls", () => {
     fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
     expect((await screen.findByRole("alert")).textContent).toContain("no longer eligible");
     expect(screen.queryByTitle("Print Grant preview")).toBeNull();
+  });
+
+  it("replaces and removes a signed PDF from the print dialog", async () => {
+    stubBlobUrls();
+    renderAsPrintStaff(<ContractPrintControls contract={installment} payments={[verified]} />, (url) => {
+      if (url.pathname === "/api/v1/vip-documents/contract-1" && url.searchParams.get("kind") === "reservation") return pdf();
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Print Agreement" }));
+    await screen.findByTitle("Print Agreement preview");
+    const footer = within(screen.getByRole("dialog").querySelector<HTMLElement>('[data-slot="dialog-footer"]')!);
+    for (const name of ["New Copy", "Open PDF", "Download PDF"]) expect(footer.getByRole("button", { name })).toBeVisible();
+    expect(footer.queryByRole("button", { name: "More actions" })).not.toBeInTheDocument();
+    const input = screen.getByLabelText("Signed PDF", { selector: "input" });
+    const { PDFDocument } = await import("pdf-lib");
+    const document = await PDFDocument.create();
+    document.addPage();
+    const bytes = await document.save();
+    for (const name of ["signed-first.pdf", "signed-revised.pdf"]) {
+      const file = new File([name], name, { type: "application/pdf" });
+      Object.defineProperty(file, "arrayBuffer", { value: async () => bytes.buffer });
+      fireEvent.change(input, { target: { files: [file] } });
+      expect(await screen.findByText(name)).toBeVisible();
+    }
+    expect(screen.queryByText("signed-first.pdf")).not.toBeInTheDocument();
+    expect(footer.getByRole("button", { name: "Download Signed" })).toBeVisible();
+    expect(footer.queryByRole("button", { name: "More actions" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Remove file" }));
+    expect(screen.queryByRole("button", { name: "Download Signed" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Choose file" })).toHaveFocus();
+  });
+
+  it("uses the stored signed PDF instead of asking for another upload", async () => {
+    stubBlobUrls();
+    const storedFile = {
+      fileId: "file-1", fileName: "signed-ra.pdf", size: 1200, contentType: "application/pdf",
+      uploadedAt: "2026-12-07T02:00:00.000Z", uploadedByName: "Admin", version: 2, reason: null,
+      url: "/api/v1/contracts/contract-1/signed-agreement/file-1",
+    };
+    renderAsPrintStaff(<ContractPrintControls contract={{ ...installment, signedAgreementFiles: [storedFile] }} payments={[verified]} />, (url) => {
+      if (url.pathname === "/api/v1/customers/cust-1") return json({ customer });
+      if (url.pathname === "/api/v1/vip-documents/contract-1" && url.searchParams.get("kind") === "reservation") return pdf();
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Print Agreement" }));
+    await screen.findByTitle("Print Agreement preview");
+    expect(screen.queryByLabelText("Signed PDF", { selector: "input" })).not.toBeInTheDocument();
+    expect(screen.getByText("signed-ra.pdf")).toBeVisible();
+    expect(screen.getByText(/Signed PDF · Version 2/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Replace PDF" })).toBeEnabled();
+    expect(screen.getByRole("link", { name: /View PDF/ }).getAttribute("href")).toBe(storedFile.url);
+    const footer = within(screen.getByRole("dialog").querySelector<HTMLElement>('[data-slot="dialog-footer"]')!);
+    expect(footer.queryByRole("link", { name: /Download Signed/ })).not.toBeInTheDocument();
+    const download = screen.getByRole("link", { name: /Download Signed/ });
+    expect(download.getAttribute("href")).toBe(storedFile.url);
+    expect(download.getAttribute("download")).toBe("signed-ra.pdf");
+  });
+
+  it("hides Replace PDF without approval permission or while cancellation is requested", async () => {
+    stubBlobUrls();
+    const storedFile = {
+      fileId: "file-1", fileName: "signed-ra.pdf", size: 1200, contentType: "application/pdf",
+      uploadedAt: "2026-12-07T02:00:00.000Z", uploadedByName: "Admin", version: 2, reason: null,
+      url: "/api/v1/contracts/contract-1/signed-agreement/file-1",
+    };
+    const handler = (url: URL) => {
+      if (url.pathname === "/api/v1/customers/cust-1") return json({ customer });
+      if (url.pathname === "/api/v1/vip-documents/contract-1" && url.searchParams.get("kind") === "reservation") return pdf();
+    };
+    renderAsPrintStaff(
+      <ContractPrintControls contract={{ ...installment, signedAgreementFiles: [storedFile] }} payments={[verified]} />,
+      handler,
+      printOperations.filter((operation) => operation !== "contracts.approve"),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Print Agreement" }));
+    await screen.findByTitle("Print Agreement preview");
+    expect(screen.queryByRole("button", { name: "Replace PDF" })).not.toBeInTheDocument();
+    cleanup();
+
+    renderAsPrintStaff(
+      <ContractPrintControls contract={{ ...installment, cancellation: { status: "requested" }, signedAgreementFiles: [storedFile] } as unknown as ContractView} payments={[verified]} />,
+      handler,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Print Agreement" }));
+    await screen.findByTitle("Print Agreement preview");
+    expect(screen.queryByRole("button", { name: "Replace PDF" })).not.toBeInTheDocument();
+  });
+
+  it("shows the loading state while the PDF is being prepared", async () => {
+    stubBlobUrls();
+    let release!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => { release = resolve; });
+    renderAsPrintStaff(<ContractPrintControls contract={installment} payments={[verified]} />, (url) => {
+      if (url.pathname === "/api/v1/customers/cust-1") return json({ customer });
+      if (url.pathname === "/api/v1/vip-documents/contract-1" && url.searchParams.get("kind") === "reservation") return pending;
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Print Agreement" }));
+    const status = await screen.findByRole("status");
+    expect(status).toHaveTextContent("Preparing PDF…");
+    expect(screen.getByText(/Preparing The PDF/i)).toBeVisible();
+    release(pdf());
+    expect(await screen.findByTitle("Print Agreement preview")).toBeTruthy();
   });
 
   it("loads the finance summary from its own authenticated document kind", async () => {

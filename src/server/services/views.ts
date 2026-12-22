@@ -15,8 +15,9 @@ import { tierDisplayName } from "@/modules/vip/tier-options";
 import type { Actor } from "@/server/auth/actor";
 import { loadScopeMembers, requireAnyModule, requireModuleAction } from "@/server/auth/authorize";
 import { listAll, dbRead } from "@/server/db";
-import { CONTRACT_FIELDS, PAYMENT_FIELDS, SALE_FIELDS, loadCommissionRateSettings, loadCustomer, loadMembersFull, loadMembershipForContract, loadPaymentAdjustments, loadPaymentsOfContract, paymentEvidenceOf, signedAgreementFilesOf, toContract, toPayment, toSale, type ContractRow, type PaymentRow, type SaleRow } from "@/server/repositories/records";
-import type { CommissionRateSetting } from "@/modules/commissions/types";
+import { CONTRACT_FIELDS, PAYMENT_FIELDS, SALE_FIELDS, loadCommissionRatePeriods, loadCommissionRateSettings, loadCustomer, loadMemberDesignations, loadMembersFull, loadMembershipForContract, loadPaymentAdjustments, loadPaymentsOfContract, paymentEvidenceOf, signedAgreementFilesOf, toContract, toPayment, toSale, type ContractRow, type PaymentRow, type SaleRow } from "@/server/repositories/records";
+import type { CommissionRatePeriod, CommissionRateSetting } from "@/modules/commissions/types";
+import type { Designation } from "@/modules/organization/types";
 import { loadPaymentSchemes, loadProducts, loadTierLevels } from "@/server/repositories/catalog";
 import type { VipProduct } from "@/modules/vip/types";
 import { notFound } from "@/server/services/common";
@@ -38,19 +39,29 @@ async function salesByContract(): Promise<Map<string, { id: string; status: stri
   return new Map(rows.filter((row) => row.contract).map((row) => [row.contract!.id, { id: row.id, status: row.status, recordedDate: row.recordedDate, valueCentavos: int64ToCentavos(row.valueCentavos), confirmedDate: row.confirmedDate, approved: Boolean(row.approvedAt), sellerMemberId: row.sellerMember?.id ?? null, referrerMemberId: row.referrerMember?.id ?? null }]));
 }
 
-/** The approved VIP rates still missing before the contract's number can be issued (doc 08 §9; F6). */
+type ContractRateContext = {
+  overrides: readonly CommissionRateSetting[];
+  periods: readonly CommissionRatePeriod[];
+  designations: ReadonlyMap<string, Designation>;
+  memberNames: Map<string, string>;
+};
+
+/** The VIP rates still missing before the contract's number can be issued (doc 08 §9; F6). */
 const missingRatesOf = (
   contract: { vipNumber?: string | null; status: string },
   sale: { sellerMemberId: string | null; referrerMemberId: string | null } | undefined,
   sellerId: string | null,
-  rateSettings: readonly CommissionRateSetting[],
-  memberNames: Map<string, string>,
+  rateContext: ContractRateContext,
+  asOfDate: string,
 ): ContractView["missingCommissionRates"] =>
-  missingCommissionRatesFor(contract, sale, sellerId, rateSettings, memberNames).map((item) => ({ role: item.role, memberName: item.memberName }));
+  missingCommissionRatesFor({
+    contract, sale, sellerId, overrides: rateContext.overrides, periods: rateContext.periods,
+    designations: rateContext.designations, asOfDate, memberNames: rateContext.memberNames,
+  }).map((item) => ({ role: item.role, memberName: item.memberName }));
 
 const signedAgreementUrl = (contractId: string, fileId: string) => `/api/v1/contracts/${contractId}/signed-agreement/${fileId}`;
 
-function contractViewOf(row: ContractViewJoin, sales: Awaited<ReturnType<typeof salesByContract>>, rateSettings: readonly CommissionRateSetting[], memberNames: Map<string, string>): ContractView {
+function contractViewOf(row: ContractViewJoin, sales: Awaited<ReturnType<typeof salesByContract>>, rateContext: ContractRateContext, asOfDate: string): ContractView {
   const stored = toContract(row);
   const contract = { ...stored, schedule: stored.schedule ?? [] };
   const sale = sales.get(row.id);
@@ -60,7 +71,7 @@ function contractViewOf(row: ContractViewJoin, sales: Awaited<ReturnType<typeof 
     sellerName: row.sellerMember?.displayName ?? null,
     sale: sale ? { id: sale.id, status: sale.status as never, confirmedDate: sale.confirmedDate } : null,
     holds: finalizationHolds(contract),
-    missingCommissionRates: missingRatesOf(contract, sale, row.sellerMember?.id ?? null, rateSettings, memberNames),
+    missingCommissionRates: missingRatesOf(contract, sale, row.sellerMember?.id ?? null, rateContext, asOfDate),
     signedAgreementFiles: signedAgreementFilesOf(row.details).map((file) => ({
       fileId: file.fileId,
       fileName: file.fileName,
@@ -105,9 +116,14 @@ export function saleActionFacts(sale: { status: string; approved: boolean; confi
 
 /** Visible contract views with the sale facts their menus need, read once. */
 async function contractViewsAndSales(actor: Actor) {
-  const [rows, sales, rateSettings, members] = await Promise.all([listAll<ContractViewJoin>("contracts", CONTRACT_VIEW_FIELDS), salesByContract(), loadCommissionRateSettings(), loadMembersFull()]);
+  const [rows, sales, overrides, periods, designations, members] = await Promise.all([
+    listAll<ContractViewJoin>("contracts", CONTRACT_VIEW_FIELDS), salesByContract(), loadCommissionRateSettings(),
+    loadCommissionRatePeriods(), loadMemberDesignations(), loadMembersFull(),
+  ]);
   const memberNames = new Map(members.map((member) => [member.id, member.displayName]));
-  return { views: rows.map((row) => contractViewOf(row, sales, rateSettings, memberNames)).filter((view) => canSeeContractRecord(actor.identity, view)), sales };
+  const rateContext = { overrides, periods, designations, memberNames };
+  const asOfDate = manilaToday();
+  return { views: rows.map((row) => contractViewOf(row, sales, rateContext, asOfDate)).filter((view) => canSeeContractRecord(actor.identity, view)), sales };
 }
 
 /** Every contract the person may see (server side only: the lists, summaries and collections all start here). */
@@ -130,14 +146,16 @@ export async function listContractViews(actor: Actor, query: ListQuery) {
 
 export async function getContractView(actor: Actor, id: string): Promise<ContractView> {
   requireAnyModule(actor, ["sales", "vip-products", "finance"]);
-  const [result, sales, rateSettings, members] = await Promise.all([
+  const [result, sales, overrides, periods, designations, members] = await Promise.all([
     dbRead<{ contract: ContractViewJoin | null }>(`query($id: UUID!) { contract(id: $id) { ${CONTRACT_VIEW_FIELDS} } }`, { id }),
     salesByContract(),
     loadCommissionRateSettings(),
+    loadCommissionRatePeriods(),
+    loadMemberDesignations(),
     loadMembersFull(),
   ]);
   const memberNames = new Map(members.map((member) => [member.id, member.displayName]));
-  const view = result.contract ? contractViewOf(result.contract, sales, rateSettings, memberNames) : null;
+  const view = result.contract ? contractViewOf(result.contract, sales, { overrides, periods, designations, memberNames }, manilaToday()) : null;
   if (!view || !canSeeContractRecord(actor.identity, view)) throw notFound("Contract");
   // The detail header uses the same facts as its list row, so both show one action set.
   const [payments, membership] = await Promise.all([loadPaymentsOfContract(view.id, view.sale?.id ?? null), loadMembershipForContract(view.id)]);

@@ -21,7 +21,7 @@ import { ImagePreview } from "@/shared/components/modern/image-preview";
 import { DetailActions } from "@/shared/components/modern/detail-actions";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
 import { PAYOUT_RELEASE_THRESHOLD_BP } from "@/modules/commissions/rules";
-import { PAYOUT_METHODS, commissionRoleLabel, type PayoutMethod } from "@/modules/commissions/types";
+import { PAYOUT_METHODS, commissionRoleLabel, commissionStatusLabel, type PayoutMethod } from "@/modules/commissions/types";
 import { formatDate } from "@/shared/lib/format-date";
 import { designationLabel } from "@/modules/sales-network/display";
 
@@ -66,7 +66,7 @@ export const COMMISSION_COLUMNS: ColumnDef<CommissionView, unknown>[] = [
     { id: "recipient", header: "Seller", cell: ({ row }) => <span className="tw:font-semibold">{row.original.recipientName}</span> },
     { id: "customer", header: "Sale", meta: { className: "tw:hidden tw:md:table-cell" }, cell: ({ row }) => row.original.customerName },
     { id: "amount", header: "Amount", cell: ({ row }) => <Money value={row.original.amountCentavos} /> },
-    { id: "status", header: "Status", cell: ({ row }) => <BizBadge status={row.original.status} /> },
+    { id: "status", header: "Status", cell: ({ row }) => <BizBadge status={row.original.status} label={commissionStatusLabel(row.original.status)} /> },
     { id: "release", header: "Ready-to-Pay Date", meta: { className: "tw:hidden tw:sm:table-cell" }, cell: ({ row }) => (row.original.payoutReleaseDate ? formatDate(row.original.payoutReleaseDate) : "—") },
 ];
 
@@ -87,7 +87,7 @@ export function CommissionDetailsSheet({ detail, onClose, items }: { detail: Com
         onClose={onClose}
         title={detail ? detail.recipientName : "Commission"}
         subtitle={detail ? `Sale: ${detail.customerName}` : undefined}
-        badge={detail ? <BizBadge status={detail.status} /> : undefined}
+        badge={detail ? <BizBadge status={detail.status} label={commissionStatusLabel(detail.status)} /> : undefined}
         icon={<HandCoins />}
         sections={
           detail
@@ -107,7 +107,7 @@ export function CommissionDetailsSheet({ detail, onClose, items }: { detail: Com
                   title: "Payout",
                   rows: [
                     { label: "Ready-to-pay date", value: detail.payoutReleaseDate ? formatDate(detail.payoutReleaseDate) : null },
-                    { label: "Payout", value: detail.payout ? (detail.payout.confirmedAt ? "Payment sent" : "Initiated, not confirmed") : payoutNote(detail) },
+                    { label: "Payout", value: detail.payout ? (detail.payout.confirmedAt ? "Confirmed" : "Waiting for confirmation") : payoutNote(detail) },
                     { label: "Payout reference", value: detail.payout?.reference },
                     { label: "Proof", value: <ImagePreview src={proofSrc} fileName={proofName} label="Payout proof" /> },
                     { label: "On hold because", value: detail.holdReason, wide: true },
@@ -137,20 +137,21 @@ export function AdjustDialog({ commission, onClose }: { commission: CommissionVi
   const [error, setError] = useState<string | undefined>();
   const send = async () => {
     const percentBp = parsePercentToBasisPoints(rate);
-    if (!percentBp) return setError("Enter a valid percentage.");
+    if (percentBp === null || percentBp > 10_000) return setError("Enter a percentage from 0 to 100.");
     if (!reason.trim()) return setError("A reason is required.");
     try {
       await action.mutateAsync({ id: commission.id, action: "adjust", percentBp, reason: reason.trim() });
-      toast.success("Commission adjusted.");
+      toast.success("Commission rate updated.");
       onClose();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Could not adjust.");
+      setError(failure instanceof Error ? failure.message : "Could not update the commission rate.");
     }
   };
+  const role = commission.role ? `${commissionRoleLabel(commission.role)} (${commission.role})` : "Commission";
   return (
-    <FormDialog open title="Adjust Commission" description={commission.recipientName} submitText="Save" submitVariant="warning" pending={action.isPending} error={error} onClose={onClose} onSubmit={() => void send()}>
-      <PercentField label="Percentage" required value={rate} onChange={setRate} />
-      <TextField label="Reason" required value={reason} onChange={setReason} />
+    <FormDialog open title="Edit Rate" description={`${commission.recipientName} · ${role}`} submitText="Save Rate" submitVariant="warning" pending={action.isPending} error={error} onClose={onClose} onSubmit={() => void send()}>
+      <PercentField label="Rate (%)" required hint="Changes only this commission record. The amount is recalculated automatically. Enter 0 for an approved zero." value={rate} onChange={setRate} />
+      <TextField label="Reason" required placeholder="Corrected rate per management approval" value={reason} onChange={setReason} />
     </FormDialog>
   );
 }
@@ -166,7 +167,7 @@ export function awaitingConfirmation(item: CommissionView): boolean {
 }
 
 export function canAdjustCommission(item: CommissionView) {
-  return item.status === "approved" && !item.payout && !item.releaseDate;
+  return !item.approvedBy && !item.approvedAt && !item.payout && (item.status === "released" || item.status === "on_hold");
 }
 
 export function canCancelCommission(item: CommissionView) {

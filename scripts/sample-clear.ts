@@ -94,6 +94,8 @@ await include("accreditation", [["member", "member"]]);
 await include("accreditationNumber", [["accreditation", "accreditation"], ["member", "member"]], "id", true);
 await include("igpAccreditation", [["member", "member"]]);
 await include("commissionRateSetting", [["member", "member"]], "product");
+const sampleRatePeriods = await listAll<{ id: string }>("commissionRatePeriods", "id", { where: "{ sample: { eq: true } }" });
+deletes.set("commissionRatePeriod", { where: "{ sample: { eq: true } }", count: sampleRatePeriods.length });
 await include("allowanceReview", [["member", "member"]]);
 await include("seatVacancy", [["seatMember", "member"]]);
 await include("roleAssignment", [["user", "userAccount"]], "role");

@@ -269,7 +269,7 @@ Example — VIP Price Change: Bronze standard price changes for future contracts
 
 Example — Redemption Basis Change: Admin publishes a new Terms of Use version that raises the points per night for a room type (illustrative figures: 3,000 to 3,500). Cards keep the version in effect on their Card Claim Date, confirmed bookings are not repriced, and both versions remain traceable (doc 10 §8).
 
-Example — Commission Rate Change: an Administrator or the Super Administrator changes a person's DSC or DRI rate, or the position standard changes. The change applies only to sales whose number is issued afterwards; frozen rates, released amounts and actual payouts are never silently recalculated (doc 08 §9.2).
+Example — Commission Rate Change: an Administrator or the Super Administrator changes a dated position DSC or DRI rate period, or sets or removes a seller-specific override. The change applies only to sales whose number is issued afterwards; frozen rates, released amounts and actual payouts are never silently recalculated (doc 08 §9.1–9.2).
 
 Example — Stay Points Policy Revision: a future Grant template sets different tranche terms. Existing memberships keep the terms of the template they were signed on; historical tranche releases are never re-run or rewritten without separately authorized reconciliation (doc 09 §19.1).
 

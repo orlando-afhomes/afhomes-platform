@@ -111,47 +111,114 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 # Latest Session Snapshot
 
 ## 1. Session Metadata
-- Saved 2026-12-17 (Asia/Manila, approximate morning). Repository `afhomes-platform`, branch `orlando/develop`, HEAD `b237547`. Tool: OpenCode; model DeepSeek V4.1 Flash 1214 Fast (`opencode-go`). Objective: improve local development speed, apply owner print/UI refinements, and keep local work verified. Earlier context came from the prior saved snapshot and this conversation; no missing context was invented.
+- Saved at: 2026-12-18 17:05 (Asia/Manila)
+- Repository: afhomes-platform (`C:\Users\SSD-ORLANDO\Documents\Project\afhomes-platform`)
+- Branch: orlando/develop
+- HEAD: f861c8b71d00971f1c7673176ea5a3d82321371f
+- Tool and model: OpenCode; DeepSeek V4.1 Flash 1214 (`opencode-go`)
+- Session objective: fix all five implementation-review findings in the recorded commission-rate edit changes, including lock, payout-list race, concurrent audit-chain, closed-month snapshot and stale-rule issues, and update the canonical review report.
+- Development phase: fixes complete and verified locally on the owner's working branch; working tree remains uncommitted and includes substantial pre-existing owner work on the date-effective commission-rate schedule.
 
 ## 2. Current Project State
-- Integration commit `b237547` is pushed to `orlando/develop`, `develop`, and `claud/develop`; working changes made afterward remain uncommitted. Windows `npm run dev` now uses Turbopack with Node source maps disabled automatically in `scripts/dev-api.mjs`; `next.config.ts` keeps Webpack dev routes warm for 10 minutes. Local port 3000 was restarted with `npm run dev -- --hostname 127.0.0.1` after the Grant rule change and `/login` returned 200. Port 3100 was the prebuilt preview (`npm run preview:local`); current health was not rechecked during save.
-- Owner rule in `docs/business-rules/06-issuance.md` now makes numbered Reservation Agreement and VIP Grant ready to print once the sale is approved, full scheduled reservation fee is net verified, and VIP Number is issued. Printing is dynamic from latest saved customer details and approved contract terms, keeps the same VIP Number, and does not sign, acknowledge full payment, or activate membership. Grant reprints pause below the applicable net threshold.
+- Verified branch `orlando/develop` at `f861c8b`. No commits, pushes, deployments or other Git writes were performed in this session.
+- This session completed the seller-commission row **Edit Rate** feature and fixed all five findings from review run `0f9b6c2a-7d4e-4a11-9c3e-5b8f2a6d1e70`.
+- Key behavior now implemented:
+  - Approved or held-after-approval commissions are locked by `approvedBy`, `approvedAt`, or approved payout-list membership; approval now also writes `approvedAt`.
+  - Recorded-rate edits are serialized with payout-list preparation, month close, approval and other rate edits through the existing `monthLock` row and guarded version bump.
+  - Concurrent edits retry against fresh commission state and guard `percentBp`/`amountCentavos`, preserving continuous audit/history.
+  - A permitted post-close edit before list approval adjusts only the closed month's `releasedCommissionCentavos` snapshot and the prepared list in the same audited transaction.
+  - `docs/business-rules/08-commissions.md` section 9.1 now qualifies frozen issued-sale rates with the audited section 9.3 correction.
+- Canonical report `docs/review/implementation-review.md` saved by the bundled report writer: run `a0b7f9bd-66ab-4368-9070-9795d9def87d`, revision `af564bebb29ff01bce409964e159bcfa2f7cc6f49ca9bbb4ea32f334d778c6c7`. All five findings are marked Resolved with resolution evidence.
 
 ## 3. Important Decisions
-- Owner explicitly directed the 2026-12-16 rule change above, replacing Grant requirements for signed agreement, finalized contract, and first installment. Plans without a reservation fee use the saved initial-payment threshold used for VIP issuance.
-- System role table actions (Edit Access / View Access) belong inside each row's three-dot menu; locked roles only view. Contract button label is “Record Agreement”. Customer action menu uses distinct text colors only, with no solid backgrounds.
-- Staged file selection must be reversible (Change / Remove) across upload fields. Removal only clears the unsaved selection/reference in the dialog; it does not delete saved signed documents or verified evidence. Print preview dialog shows all actions in the footer (no overflow dropdown), scrolls its body while keeping footer reachable, and uses short “Generated · date/time” metadata.
-- Git and deployment actions require explicit owner commands. The last all-files authorization covered commit `b237547`; current edits have not been committed or pushed.
+- Owner decision (2026-12-18): Administrator/Super Administrator (`commission.approve`) may edit one recorded DSC/DRI commission row's rate (0–100%, including approved zero) with a required reason while the row is Released or unapproved On hold, until it appears on an approved payout list, has a recorded payout, or is Paid. Prepared unapproved payout list entries update atomically.
+- Fix design uses existing `monthLock.version` as the shared optimistic lock; no production schema migration or new column was created.
+- Closed-month interpretation documented in `docs/business-rules/08-commissions.md` (9.3 and 2026-12-18 amendment), `docs/business-rules/13-performance.md` §4.5, and `docs/implementation/decision-register.md`: a pre-approval recorded-rate edit after close changes only the closed month's released commission total snapshot in the same audited transaction; other closed-month figures stay frozen.
+- Data Connect transaction debugging finding: an upsert and an updateMany on the same new/same row inside one `@transaction` mutation do not reliably see the upserted row. The implementation now ensures the `monthLock` row with a standalone upsert before reading its version, then does only the guarded version bump inside the transaction. `payments.closeMonth` was updated the same way.
+- Git policy remains strict: owner must directly command staging, commits, pushes, merges, deployments or production schema changes. No such command was given in this session.
+- Preserve all unrelated uncommitted work on the owner's working branch.
 
 ## 4. Completed Work
-- Committed `31224c0` (Windows Turbopack dev startup), `81c2461` (saved notes), and `b237547` (`Enable VIP Grant printing after reservation verification`): print rule, Grant eligibility tests and print dialog behavior, system role row menu, “Record Agreement” label. `b237547` included 11 files; 61 focused tests and TypeScript passed before commit; atomic non-force push verified all three targets at `b237547`.
-- Uncommitted this session:
-  - Customer actions: `src/panels/admin/actions/customer-actions.ts`, `.test.ts`, `src/panels/admin/pages/customer-detail.tsx`, `src/shared/ui/button.tsx`, `src/shared/components/modern/row-menu.test.tsx`. Distinct menu text colors: Open Contract info/blue, Approve success/green, Send Back warning/amber, New Purchase violet, Correct Data orange (teal for draft/sent-back fix), Reject gray, Permanent Delete burgundy; burgundy menu style is text-only.
-  - Shared reversible picker: new `src/shared/forms/modern/file-picker.tsx` and `.test.tsx`; integrated in `src/panels/admin/documents/print-controls.tsx`, `src/panels/admin/components/payment-actions.tsx`, `src/panels/admin/components/commission-shared.tsx`, and `src/panels/admin/pages/leader-payroll.tsx`. Existing photo/document uploaders and customer-wizard already had change/remove controls and were not redesigned.
-  - Print dialog polish: `src/shared/ui/dialog.tsx` adds opt-in `showAllActions` footer; `print-controls.tsx` uses a flex column with scrollable content and fixed wrapping footer. Signed PDF section has short inline note “Optional PDF · 5 MB max · Not saved”; generated timestamp shown as “Generated · date/time”; Download Signed appears in footer when attached. Tests updated in `print-controls.test.tsx`.
+- Earlier in this compacted session: fixed new-customer ID-image upload (raw profile merge, single upload) and added the recorded-rate **Edit Rate** feature, including dialog placeholder `Corrected rate per management approval`.
+- Fixed all five review findings:
+  - `IR-48977A88919A71E3` — approved/held lock uses `approvedBy` and `approvedAt`; approval writes both; UI `canAdjustCommission` checks both; held-restore paths use either marker.
+  - `IR-681DD76238DAEE90` — month-lock ordering serializes `adjust`, `preparePayoutList`, `closeMonth` and `approvePayoutList`; reads occur after lock version; stale attempts retry/refuse; approval rejects stale entry amounts.
+  - `IR-E5B6BB88FBC7DDCE` — `adjust` retries with fresh read and guards previous `percentBp`/`amountCentavos`; tests assert continuous audit chain and both history reasons.
+  - `IR-D23DC9BE4898A64F` — closed-month snapshot released total adjusted by delta with audit details; docs and tests added.
+  - `IR-802E817CFE528B34` — stale `08-commissions.md:174` sentence fixed.
+- Files definitely changed this session (mixed with pre-existing owner edits in some files):
+  - `src/server/services/commissions.ts` (rate edit, locking, retries, approval timestamp, closed-month sync)
+  - `src/server/services/payments.ts` (closeMonth month-lock ensure/order and transaction field)
+  - `src/server/services/rate-edit.test.ts` (new untracked emulator test, 10 tests)
+  - `src/panels/admin/components/commission-shared.tsx` (Edit Rate dialog, cutoff, placeholder)
+  - `src/panels/admin/pages/commission-assignment.test.tsx` (Edit Rate UI tests, 6 tests total)
+  - `src/panels/admin/pages/commissions-page.tsx` (Edit Rate action; mixed with pre-existing changes)
+  - `src/modules/commissions/rules.ts`, `rules.test.ts` (commission stage-amount helper; mixed with pre-existing rate-schedule changes)
+  - `src/server/api/schemas.ts` (commission adjust schema; mixed)
+  - `src/modules/identity/permissions.ts` and `docs/implementation/role-actions.md` (permission description; mixed)
+  - `docs/business-rules/08-commissions.md`, `docs/business-rules/14-igp.md`, `docs/business-rules/13-performance.md`, `docs/implementation/decision-register.md`, `docs/review/implementation-review.md`
+  - `workflow/save-session.md` (this snapshot only)
+- Report updated through `C:\Users\SSD-ORLANDO\.agents\skills\implementation-review\scripts\report.py` using Python at `C:\Users\SSD-ORLANDO\AppData\Local\Microsoft\WindowsApps\python.exe`.
 
 ## 5. Git Working Tree
-- Branch `orlando/develop`, HEAD `b237547`. Staged: none.
-- Unstaged modified (all this-session): `src/panels/admin/actions/customer-actions.test.ts`, `src/panels/admin/actions/customer-actions.ts`, `src/panels/admin/components/commission-shared.tsx`, `src/panels/admin/components/payment-actions.tsx`, `src/panels/admin/documents/print-controls.test.tsx`, `src/panels/admin/documents/print-controls.tsx`, `src/panels/admin/pages/customer-detail.tsx`, `src/panels/admin/pages/leader-payroll.tsx`, `src/shared/components/modern/row-menu.test.tsx`, `src/shared/ui/button.tsx`, `src/shared/ui/dialog.tsx`.
-- Untracked (new, this-session): `src/shared/forms/modern/file-picker.tsx`, `src/shared/forms/modern/file-picker.test.tsx`.
-- No deletions or renames. During this save only `workflow/save-session.md` is modified (this-session, unstaged); no Git writes occurred.
+- Staged changes: none.
+- Branch/HEAD: `orlando/develop` at `f861c8b`; no Git writes in this session.
+- Unstaged changes: 81 tracked files changed (`4266 insertions(+), 1539 deletions(-)` per `git diff --stat`), mixing this session's fixes with pre-existing owner work on the date-effective commission-rate schedule, rate periods, UI, schema copies, seed data and docs. This session's specific touched files are listed in §4; all other modified/deleted tracked files are pre-existing owner work or unknown attribution (compacted context).
+- Pre-existing tracked deletions: `src/app/api/v1/commissions/position-rates/apply/route.ts`, `src/app/api/v1/commissions/position-rates/route.ts`, `src/panels/admin/pages/commission-settings.test.tsx`, `src/panels/admin/pages/commission-settings.tsx`.
+- Untracked files (pre-existing owner work except `src/server/services/rate-edit.test.ts`, which is this session):
+  - `docs/implementation/rate-schedule/rollout.md`
+  - `src/app/admin/commissions/sellers/[id]/page.tsx`
+  - `src/app/api/v1/commissions/rate-periods/[id]/edit/route.ts`
+  - `src/app/api/v1/commissions/rate-periods/[id]/remove/route.ts`
+  - `src/app/api/v1/commissions/rate-periods/route.ts`
+  - `src/app/api/v1/commissions/rate-reconciliation/route.ts`
+  - `src/app/api/v1/commissions/rates/remove/route.ts`
+  - `src/modules/commissions/rate-schedule.test.ts`
+  - `src/modules/commissions/rate-schedule.ts`
+  - `src/modules/customers/application/register-customer.test.ts`
+  - `src/panels/admin/components/contract-sections.test.tsx`
+  - `src/panels/admin/pages/rate-schedule.test.tsx`
+  - `src/panels/admin/pages/rate-schedule.tsx`
+  - `src/panels/admin/pages/seller-commissions.tsx`
+  - `src/server/api/rate-periods.test.ts`
+  - `src/server/services/rate-edit.test.ts` (this session)
+  - `src/server/services/rate-issuance.test.ts`
+  - `src/server/services/rate-recheck.test.ts`
+- Other modified files include generated `dataconnect/.dataconnect/schema/main/*` and schema copies, seed scripts, many commission rate schedule modules/services/tests and docs; do not overwrite or discard them.
 
 ## 6. Pending Tasks
-- Owner review and explicit commit/push/merge instruction for the current uncommitted UI/upload changes. Do not include unrelated work or infer push authorization.
-- Verify final uncommitted changes after the last layout/Generated timestamp edits; a signed-in browser check of the print dialog, menus, and upload change/remove behavior is still outstanding.
-- Earlier release gates remain separate: rerun the 50-record bulk-cleanup emulator timeout test before full emulator confirmation; obtain exact VIP Grant legal wording sign-off; reconcile `docs/review/implementation-review.md` status contradiction; review and separately authorize production schema/migration/deployment. Do not push or deploy without explicit owner instruction.
+- Owner decision/command required to stage, commit, push or deploy any changes. Nothing was committed in this session.
+- Pre-existing reopened report finding `IR-FA5AED27FA149ACE` (`seller-override-stale-audit-previous-value`, override version reuse across delete/recreate) remains Reopened and was not modified.
+- Two unrelated pre-existing failures remain in `src/server/services/commissions-f6.test.ts` for member contract-start/addendum lookups because current rate-directory filtering excludes test members without accreditation (expected `'2026-12-01'`, received `undefined`). They also failed before these fixes.
+- Production schema migration / applying rate-period schema to production still requires separate owner authorization; local schema/gen files are modified only.
+- `check-names` still reports existing `.playwright-mcp` artifact files.
+- Other owner roadmap phases in `docs/tasks/todo.md` remain pending and separately authorized.
 
 ## 7. Verification State
-- Latest `src/panels/admin/documents/print-controls.test.tsx`: 14/14 passed after the “Generated” metadata change; `git diff --check` passed for the working tree.
-- Earlier this session: FilePicker + print-controls 15/15 passed; file-picker, profile-uploader, print-controls, leader-payroll, commission-shared total 30/30 passed; customer-actions + row-menu 23/23 passed after gray/orange changes. TypeScript passed before the last Print dialog layout/Generated timestamp refinements; `check-names` passed earlier during the FilePicker integration. Full lint, full production build, and full emulator suite were not rerun after the latest uncommitted edits. No live browser QA was performed for the latest UI changes.
-- Prior full emulator run recorded 432 passed, 1 timed out (`bulk deletes exactly the previewed records at the 50-record cap` at 120000 ms); prior browser checks were limited to local HTTP/Turbopack pages.
+- Unit/UI/schema tests passed: `npx vitest run src/modules/commissions/rules.test.ts src/panels/admin/pages/commission-assignment.test.tsx src/server/api/schemas.test.ts` → 3 files, 22 tests passed.
+- Disposable emulator tests passed: `AFHOMES_REQUIRE_TEST_EMULATORS=1 npx vitest run src/server/services/rate-edit.test.ts` → 10/10 passed, covering real approval then hold lock, legacy approver-only lock, concurrent rate edits audit chain, post-close snapshot/list sync, edit-vs-prepare, edit-vs-closeMonth, edit-vs-approve with signed clawback offset, IGP full-stage and zero-rate edits.
+- Related emulator regression passed: `commissions-payout.test.ts` (1), `payout-lock.test.ts` (1), `month-race.test.ts` (1), `payments-f5.test.ts` (8).
+- `commissions-f6.test.ts`: 9 passed, 2 known unrelated failures noted above.
+- Static checks passed: `npx tsc --noEmit --incremental false`; ESLint on changed TS/TSX files; `node scripts/check-architecture.mjs` (982 files); `git diff --check` on touched files (only pending CRLF warnings).
+- `node scripts/check-names.mjs` reports only the two existing `.playwright-mcp` files.
+- Not performed this session: production build, browser visual recheck for Edit Rate UI, full emulator suite, production deployment.
+- Disposable test emulators were stopped; no test ports (`9296`, `9596`, `9297`, `5433`, `4496`) remain listening.
+- Git state read-only checks performed after completion; no staged files.
 
 ## 8. Next Session Instructions
-- Run `/load`, verify branch/HEAD and the unstaged/untracked changes above. Inspect `print-controls.tsx`, `file-picker.tsx`, `dialog.tsx`, `customer-actions.ts`, and their tests before editing further.
-- If owner authorizes verification, run focused Vitest files for changed areas, `npx tsc --noEmit`, and a signed-in browser check of print dialog layout, footer actions, timestamp, menu colors, and uploads. Wait for explicit owner command before Git staging/commit/push or deployment. Preserve existing uncommitted work and local emulator data.
+- Run `/load`; verify `pwd`, branch `orlando/develop`, HEAD `f861c8b`, and `git status --short` preserving all pre-existing owner changes.
+- Inspect `src/server/services/commissions.ts` (month-lock ordering, adjust retry, approval lock, closed-month snapshot), `src/server/services/payments.ts` (closeMonth ensure/order), and `src/server/services/rate-edit.test.ts`.
+- Read canonical report with the bundled script: `C:\Users\SSD-ORLANDO\AppData\Local\Microsoft\WindowsApps\python.exe -B C:\Users\SSD-ORLANDO\.agents\skills\implementation-review\scripts\report.py read --root C:\Users\SSD-ORLANDO\Documents\Project\afhomes-platform`; current run `a0b7f9bd-66ab-4368-9070-9795d9def87d`, revision `af564beb...`.
+- Do not run Git writes, commits, pushes, deployments, production migrations or destructive operations without explicit owner command. No production schema change was authorized or made.
+- If continuing fixes, consider whether the owner wants the reopened override-version finding fixed and whether the two unrelated `commissions-f6` test failures belong to the separate rate-directory work. Re-run disposable emulators/tests as needed and stop them afterward.
 
 ## 9. Execution Recommendation
-- Phase: local UI refinement and verification handoff.
-- Recommended next mode: focused implementation/verification after owner authorization; medium effort; current model `DeepSeek V4.1 Flash 1214 Fast` (`opencode-go`). Ultracode not needed. Token optimization: targeted reads and focused tests only; reason to resume is finishing/reviewing current local changes before any explicit integration instruction.
+- Phase: fixes complete / waiting for owner review and Git direction.
+- Recommended next mode: normal implementation only after explicit owner instruction; otherwise review/handoff.
+- Recommended model: DeepSeek V4.1 Flash 1214 (`opencode-go`).
+- Effort: medium.
+- Ultracode: not needed.
+- Token optimization: targeted reads and focused tests only; do not reload all docs or run the full suite unless owner asks.
+- Reason: all five findings are implemented and verified locally; remaining actions depend on the owner (commit/push/review direction, optional reopened finding, production schema decision).
 
 <!-- SESSION_SNAPSHOT_END -->

@@ -5,7 +5,7 @@ import { manilaToday } from "@/shared/lib/dates";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { ListPageQuery } from "@/data/contracts/list-page";
-import type { ApplyVipPositionRateInput, CommissionRateSetting, VipPositionRate } from "@/modules/commissions/types";
+import type { CommissionRatePeriodCreateInput, CommissionRatePeriodEditInput, CommissionRateSetting } from "@/modules/commissions/types";
 import type { AllowanceReviewInput } from "@/modules/commissions/allowances";
 import type { PrepareContractInput, UpdateContractInput } from "@/data/contracts/contract-repository";
 import type { PaymentSchemeInput, ProductCreateInput, ProductUpdateInput } from "@/data/contracts/product-repository";
@@ -445,12 +445,20 @@ export function useSaveCommissionRate() {
   return useBusinessMutation((r, input: CommissionRateSetting & { reason?: string }) => r.commissions.setRate(input));
 }
 
-export function useSaveVipPositionRate() {
-  return useBusinessMutation((r, input: VipPositionRate) => r.commissions.setPositionRate(input));
+export function useRemoveCommissionRate() {
+  return useBusinessMutation((r, input: Pick<CommissionRateSetting, "memberId" | "product" | "role"> & { reason?: string }) => r.commissions.removeRate(input));
 }
 
-export function useApplyVipPositionRate() {
-  return useBusinessMutation((r, input: ApplyVipPositionRateInput) => r.commissions.applyPositionRate(input));
+export function useCreateRatePeriod() {
+  return useBusinessMutation((r, input: CommissionRatePeriodCreateInput) => r.commissions.createRatePeriod(input));
+}
+
+export function useEditRatePeriod() {
+  return useBusinessMutation((r, input: { id: string; period: CommissionRatePeriodEditInput }) => r.commissions.editRatePeriod(input.id, input.period));
+}
+
+export function useRemoveRatePeriod() {
+  return useBusinessMutation((r, input: { id: string; version: number; reason?: string }) => r.commissions.removeRatePeriod(input.id, { version: input.version, reason: input.reason }));
 }
 
 export function useCommissionPayoutLists(enabled: boolean) {

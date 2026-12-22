@@ -18,11 +18,11 @@ import type { Actor } from "@/server/auth/actor";
 import { loadScopeMembers, requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import { listAll } from "@/server/db";
 import { centavosToInt64 } from "@/server/money";
-import { contractColumns, loadCommissionRateSettings, loadContract, loadCustomer, loadMembersFull, loadMembershipForContract, loadPaymentsOfContract, loadSaleForContract } from "@/server/repositories/records";
+import { contractColumns, loadContract, loadCustomer, loadMembersFull, loadMembershipForContract, loadPaymentsOfContract, loadSaleForContract } from "@/server/repositories/records";
 import { loadPaymentSchemes, loadProducts } from "@/server/repositories/catalog";
 import { loadAccreditations } from "@/server/repositories/sales-network";
 import { conflict, invalid, newId, notFound, nowIso, today, transact, type AuditSpec } from "@/server/services/common";
-import { applyCommissionTriggerFx, commissionEffects, isVipNumberTaken, issueVipNumberFx, loadMonthVipNumbers, loadSaleCommissionState, releaseCommissionsFx, vipIssuance, vipReferralVerified } from "@/server/services/commissions";
+import { applyCommissionTriggerFx, commissionEffects, isVipNumberTaken, issueVipNumberFx, loadMonthVipNumbers, loadSaleCommissionState, loadVipIssuanceRateContext, releaseCommissionsFx, vipIssuance, vipReferralVerified } from "@/server/services/commissions";
 import { ensureMembershipFx } from "@/server/services/membership";
 import { SIGNED_REFERENCE_CLAIM, issueSignedReference, signedReferenceConflict } from "@/server/services/signed-references";
 
@@ -383,7 +383,7 @@ export async function confirmTierChange(actor: Actor, id: string): Promise<Contr
 
     const fx = commissionEffects();
     // The replacement number is issued when the customer already has an approved sale, a signed reference, approved rates and credited money.
-    const [rateSettings, issued] = await Promise.all([loadCommissionRateSettings(), loadMonthVipNumbers()]);
+    const [rateContext, issued] = await Promise.all([loadVipIssuanceRateContext(), loadMonthVipNumbers()]);
     const issuerContract = { ...newContract, requiredInitialCentavos: creditCentavos > 0 ? Math.min(newContract.requiredInitialCentavos ?? creditCentavos, creditCentavos) : newContract.requiredInitialCentavos };
     const creditPaymentId = newId();
     const creditPayment = creditCentavos > 0
@@ -395,7 +395,7 @@ export async function confirmTierChange(actor: Actor, id: string): Promise<Contr
       } as unknown as Payment)
       : null;
     const issuance = creditPayment
-      ? vipIssuance(issuerContract, newSale, [creditPayment], rateSettings, issued, vipReferralVerified(newSale, customer))
+      ? vipIssuance(issuerContract, newSale, [creditPayment], rateContext, issued, vipReferralVerified(newSale, customer))
       : null;
     let frozenRates = newSale.commissionRates ?? null;
     let issuedVipNumber: string | null = null;

@@ -110,7 +110,7 @@ if (DRY) {
   process.exit(0);
 }
 
-const TABLES_TO_WIPE = ["reconciliationEntry", "monthSwitchSignOff", "commissionClawback", "commissionPayoutList", "commission", "allowanceReview", "commissionRateSetting", "vipPositionRate", "paymentAdjustment", "closedMonth", "monthLock", "unmatchedReceipt", "igpBuyerMembership", "igpSale", "igpAccreditation", "igpUnit", "igpProject", "igpSettings", "accreditationNumber", "accreditation", "registrationApplication", "seatVacancy", "product", "paymentScheme", "tierLevel", "experience", "outlet", "referenceEntry", "printTemplate", "payment", "saleAdjustment", "sale", "stayPointsLedgerEntry", "resortSpend", "stayPointsWaiver", "membership", "contract", "customer", "auditEvent", "idempotencyRecord", "roleAssignment", "accountStatusEvent", "userAccount", "staffMember", "departmentRole", "department"];
+const TABLES_TO_WIPE = ["reconciliationEntry", "monthSwitchSignOff", "commissionClawback", "commissionPayoutList", "commission", "allowanceReview", "commissionRateSetting", "commissionRatePeriod", "commissionRateLock", "paymentAdjustment", "closedMonth", "monthLock", "unmatchedReceipt", "igpBuyerMembership", "igpSale", "igpAccreditation", "igpUnit", "igpProject", "igpSettings", "accreditationNumber", "accreditation", "registrationApplication", "seatVacancy", "product", "paymentScheme", "tierLevel", "experience", "outlet", "referenceEntry", "printTemplate", "payment", "saleAdjustment", "sale", "stayPointsLedgerEntry", "resortSpend", "stayPointsWaiver", "membership", "contract", "customer", "auditEvent", "idempotencyRecord", "roleAssignment", "accountStatusEvent", "userAccount", "staffMember", "departmentRole", "department"];
 for (const table of TABLES_TO_WIPE) await gql(`mutation { ${table}_deleteMany(all: true) }`);
 // Members reference themselves, so break the parent links before deleting them.
 await gql(`mutation { member_updateMany(all: true, data: { parentId: null }) }`);
@@ -250,24 +250,19 @@ while (pending.length) {
   }
 }
 
-// Sample VIP sellers carry local commission rates.
-// The two rate tables are seed-owned reference rows: a re-seed replaces them instead of duplicating.
+// Sample dated rate schedule and one seller-specific override.
+// Both rate tables are seed-owned rows: a re-seed replaces them instead of duplicating.
 if (sample) {
-  const VIP_RATES = { DSC: 500, DRI: 200 };
-  for (const member of members.filter((item) => item.status === "active")) {
-    const memberId = memberIds.get(member.id);
-    for (const role of ["DSC", "DRI"] as const) {
-      await insert("CommissionRateSetting", "commissionRateSetting", {
-        memberId, product: "VIP", role, rateBp: VIP_RATES[role], standardRateBp: VIP_RATES[role],
-      });
-    }
+  for (const period of sample.ratePeriods) {
+    await insert("CommissionRatePeriod", "commissionRatePeriod", {
+      product: period.product, designation: period.designation, role: period.role, rateBp: period.rateBp,
+      effectiveFrom: period.effectiveFrom, effectiveUntil: period.effectiveUntil, version: period.version, sample: true,
+    });
   }
-  for (const designation of ["SVD", "SSM", "SM", "OST"]) {
-    for (const role of ["DSC", "DRI"] as const) {
-      await insert("VipPositionRate", "vipPositionRate", clean({
-        designation, role, rateBp: VIP_RATES[role], approvalReference: "ADM-MEMO-2026-031",
-      }));
-    }
+  for (const rate of sample.commissionRateSettings) {
+    await insert("CommissionRateSetting", "commissionRateSetting", {
+      memberId: memberIds.get(rate.memberId), product: rate.product, role: rate.role, rateBp: rate.rateBp,
+    });
   }
 }
 

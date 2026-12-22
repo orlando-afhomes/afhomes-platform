@@ -114,9 +114,9 @@ export const ADMIN_AREA_TABS = {
     { value: "reconciliation", label: "Monthly Check", formerHref: "/admin/reports/reconciliation", rule: { grants: ["reports"], operation: "reconciliation.manage" } },
   ],
   commissions: [
-    { value: "commissions", label: "Commissions", formerHref: "/admin/commissions", rule: { grants: ["commissions"] } },
+    { value: "commissions", label: "Seller Commissions", formerHref: "/admin/commissions", rule: { grants: ["commissions"] } },
     { value: "recovery", label: "Commission Paybacks", formerHref: "/admin/commissions", rule: { grants: ["commissions"] } },
-    { value: "rates", label: "Rates", formerHref: "/admin/commissions/assignment", rule: { grants: ["commissions"], operation: "commission.rates.manage" } },
+    { value: "rates", label: "Commission Rates", formerHref: "/admin/commissions/assignment", rule: { grants: ["commissions"], operation: "commission.rates.manage" } },
     { value: "allowances", label: "Leader Allowances", formerHref: "/admin/commissions/allowances", rule: { grants: ["commissions"], operation: "commission.approve" } },
   ],
   membership: [

@@ -104,7 +104,7 @@ export function buildSeed(today?: string) {
     memberships: business.memberships,
     commissions,
     commissionRateSettings: business.commissionRateSettings,
-    vipPositionRates: business.vipPositionRates,
+    commissionRatePeriods: business.commissionRatePeriods,
     commissionClawbacks,
     commissionPayoutLists,
     allowanceReviews,

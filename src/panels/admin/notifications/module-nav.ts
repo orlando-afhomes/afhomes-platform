@@ -61,6 +61,7 @@ const RECORD_TABS: Readonly<Record<string, NotificationDestination>> = {
   "system-role": { area: "organization", tab: "roles" },
   commission: { area: "commissions", tab: "commissions" },
   "commission-position-rate": { area: "commissions", tab: "rates" },
+  "commission-rate-period": { area: "commissions", tab: "rates" },
   membership: { area: "membership", tab: "memberships" },
   "resort-spend": { area: "stay-points", tab: "resort-bills" },
   product: { area: "vip-products", tab: "products" },
@@ -107,7 +108,9 @@ const ACTION_TABS: Partial<Record<AuditModule, Readonly<Record<string, string>>>
   },
   sales: { IGP_SERIES_ISSUED: "igp", IGP_PROJECT_CREATED: "igp-projects", IGP_UNIT_CREATED: "igp-projects" },
   commissions: {
-    COMMISSION_POSITION_RATE_SET: "rates", COMMISSION_POSITION_RATE_APPLIED: "rates", COMMISSION_RATE_SET: "rates",
+    COMMISSION_POSITION_RATE_SET: "commissions", COMMISSION_POSITION_RATE_APPLIED: "commissions",
+    COMMISSION_RATE_SET: "commissions", COMMISSION_RATE_REMOVED: "commissions",
+    COMMISSION_RATE_PERIOD_CREATED: "rates", COMMISSION_RATE_PERIOD_UPDATED: "rates", COMMISSION_RATE_PERIOD_REMOVED: "rates",
     // Payout list and payout events open the default Commissions tab, which hosts the payout bar.
     COMMISSION_CLAWBACK_RAISED: "recovery", COMMISSION_CLAWBACK_RECOVERED: "recovery", COMMISSION_CLAWBACK_WRITTEN_OFF: "recovery",
     COMMISSION_ALLOWANCE_REVIEWED: "allowances",

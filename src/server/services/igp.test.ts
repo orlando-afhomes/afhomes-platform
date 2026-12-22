@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { configureEmulatorEnv, emulatorsUp, sessionCookieFor } from "@/server/testing/emulator";
-import { manilaToday } from "@/shared/lib/dates";
+import { addDaysToDate, manilaToday } from "@/shared/lib/dates";
 
 import { testCustomers } from "@/server/testing/sample-customers";
 
@@ -15,6 +15,7 @@ describe.skipIf(!up)("property sales (IGP) on the emulators", () => {
   const buyers = testCustomers();
   let igp: typeof import("@/server/services/igp");
   let igpCatalogService: typeof import("@/server/services/igp-catalog");
+  let commissions: typeof import("@/server/services/commissions");
   let db: typeof import("@/server/db");
   let auth: typeof import("@/server/auth/actor");
   let admin: Awaited<ReturnType<typeof import("@/server/auth/actor").requireActor>>;
@@ -26,14 +27,18 @@ describe.skipIf(!up)("property sales (IGP) on the emulators", () => {
   const vipContractIds: string[] = [];
   const testMonths = new Set<string>();
   const reservedProbeNumbers: string[] = [];
+  const createdIgpSaleIds: string[] = [];
+  const createdSeriesNumbers: string[] = [];
   let saleSeriesNumber: string | null = null;
   let jadNumber: string | null = null;
   let referrerJadNumber: string | null = null;
+  let sellerMemberId = "";
   let referrerMemberId: string;
 
   beforeAll(async () => {
     igp = await import("@/server/services/igp");
     igpCatalogService = await import("@/server/services/igp-catalog");
+    commissions = await import("@/server/services/commissions");
     db = await import("@/server/db");
     auth = await import("@/server/auth/actor");
     const session = await import("@/app/api/v1/session/route");
@@ -43,7 +48,7 @@ describe.skipIf(!up)("property sales (IGP) on the emulators", () => {
   }, 60_000);
 
   afterAll(async () => {
-    if (saleId) await db.dbWrite(`mutation($id: UUID!) { igpSale_delete(id: $id) }`, { id: saleId }).catch(() => undefined);
+    for (const id of [saleId, ...createdIgpSaleIds].filter(Boolean)) await db.dbWrite(`mutation($id: UUID!) { igpSale_delete(id: $id) }`, { id }).catch(() => undefined);
     const numbers = [jadNumber, referrerJadNumber].filter(Boolean);
     if (numbers.length) await db.dbWrite(`mutation($n: [String!]!) { igpAccreditation_deleteMany(where: { number: { in: $n } }) }`, { n: numbers });
     if (unitId) await db.dbWrite(`mutation($id: UUID!) { igpUnit_delete(id: $id) }`, { id: unitId }).catch(() => undefined);
@@ -52,8 +57,9 @@ describe.skipIf(!up)("property sales (IGP) on the emulators", () => {
       await db.dbWrite(`mutation($id: UUID!) { payment_deleteMany(where: { contract: { id: { eq: $id } } }) }`, { id: vipContractId });
       await db.dbWrite(`mutation($id: UUID!) { contract_delete(id: $id) }`, { id: vipContractId });
     }
-    if (reservedProbeNumbers.length) {
-      await db.dbWrite(`mutation($numbers: [String!]!) { issuedNumberReservation_deleteMany(where: { number: { in: $numbers } }) }`, { numbers: reservedProbeNumbers });
+    const allNumbers = [...reservedProbeNumbers, ...createdSeriesNumbers];
+    if (allNumbers.length) {
+      await db.dbWrite(`mutation($numbers: [String!]!) { issuedNumberReservation_deleteMany(where: { number: { in: $numbers } }) }`, { numbers: allNumbers });
     }
     for (const month of testMonths) {
       await db.dbWrite(`mutation($month: String!) { closedMonth_deleteMany(where: { month: { eq: $month } }) monthLock_deleteMany(where: { month: { eq: $month } }) }`, { month });
@@ -72,6 +78,7 @@ describe.skipIf(!up)("property sales (IGP) on the emulators", () => {
     const { loadScopeMembers } = await import("@/server/auth/authorize");
     const members = await loadScopeMembers();
     const seller = members.find((member) => member.designation === "SM")!;
+    sellerMemberId = seller.id;
     const today = manilaToday();
     const yymm = `${today.slice(2, 4)}${today.slice(5, 7)}`;
     const sequence = String(suffix).slice(-4);
@@ -93,6 +100,7 @@ describe.skipIf(!up)("property sales (IGP) on the emulators", () => {
     });
     expect(sale?.seriesNumber).toMatch(/^A\d{6}\d{4}\d[CT]\d{2}[SN]$/);
     expect(sale?.status).toBe("pending");
+    expect(sale?.commissionRates).toEqual([{ memberId: seller.id, role: "DSC", rateBp: 300 }]);
     expect(sale?.documents.map((document) => document.key)).toContain("cts");
     saleId = sale!.id;
     saleSeriesNumber = sale!.seriesNumber;
@@ -118,13 +126,88 @@ describe.skipIf(!up)("property sales (IGP) on the emulators", () => {
   it("persists a TCP and referrer correction", async () => {
     const corrected = await igp.actIgp(admin, { type: "correct", id: saleId!, input: { priceCentavos: 199_000_000, referrerMemberId, reason: "Corrected within the same band." } });
     expect(corrected?.priceCentavos).toBe(199_000_000);
+    expect(corrected?.commissionRates).toEqual([
+      { memberId: sellerMemberId, role: "DSC", rateBp: 300 },
+      { memberId: referrerMemberId, role: "DRI", rateBp: 100 },
+    ]);
     const reloaded = (await igp.igpRegister(admin)).sales.find((item) => item.id === saleId)!;
     expect(reloaded.priceCentavos).toBe(199_000_000);
     expect(reloaded.referrerMemberId).toBe(referrerMemberId);
+    const audit = await db.dbRead<{ auditEvents: Array<{ action: string; details: { previousValue?: string; newValue?: string } | null }> }>(
+      `query($id: String!) { auditEvents(where: { entityId: { eq: $id }, action: { eq: "IGP_SALE_CORRECTED" } }) { action details } }`, { id: saleId! },
+    );
+    const correctedEvent = audit.auditEvents.at(-1)?.details;
+    expect(correctedEvent?.previousValue).toContain("rates:");
+    expect(correctedEvent?.newValue).toContain("DRI");
+    expect(correctedEvent?.newValue).toContain("100bp");
     await igp.actIgp(admin, { type: "correct", id: saleId!, input: { priceCentavos: 199_000_000, referrerMemberId: null, reason: "Remove the referrer." } });
     const cleared = (await igp.igpRegister(admin)).sales.find((item) => item.id === saleId)!;
     expect(cleared.referrerMemberId).toBeNull();
+    expect(cleared.commissionRates).toEqual([{ memberId: sellerMemberId, role: "DSC", rateBp: 300 }]);
   }, 60_000);
+
+  it("resolves both roles when correcting a legacy IGP sale with no frozen rates", async () => {
+    const row = await db.dbRead<{ igpSale: { details: Record<string, unknown> } }>(
+      `query($id: UUID!) { igpSale(id: $id) { details } }`, { id: saleId! },
+    );
+    await db.dbWrite(`mutation($id: UUID!, $d: Any!) { igpSale_update(id: $id, data: { details: $d }) }`, {
+      id: saleId!, d: { ...row.igpSale.details, commissionRates: [] },
+    });
+    const corrected = await igp.actIgp(admin, { type: "correct", id: saleId!, input: { priceCentavos: 199_000_000, referrerMemberId, reason: "Legacy rate backfill." } });
+    expect(corrected?.commissionRates).toEqual([
+      { memberId: sellerMemberId, role: "DSC", rateBp: 300 },
+      { memberId: referrerMemberId, role: "DRI", rateBp: 100 },
+    ]);
+    await igp.actIgp(admin, { type: "correct", id: saleId!, input: { priceCentavos: 199_000_000, referrerMemberId: null, reason: "Legacy rate test cleanup." } });
+  }, 60_000);
+
+  it("uses an approved IGP seller override before the schedule and pauses issuance when no IGP rate covers the date", async () => {
+    const today = manilaToday();
+    const buyer = await buyers.create();
+    const record = () => igp.actIgp(clerk, {
+      type: "record",
+      input: {
+        customerId: buyer.id, projectId: projectId!, unitId: unitId!, priceCentavos: 150_000_000, scheme: "T", termMonths: 12,
+        clauses: "S", sellerMemberId, referrerMemberId: null, entry: "reservation", date: today,
+        payment: { amountCentavos: 5_000_000, method: "Cash", paidDate: today, documentNo: null },
+      },
+    });
+
+    // An approved seller-specific override wins over the IGP DSC schedule (300 bp).
+    await db.dbWrite(`mutation($d: CommissionRateSetting_Data!) { commissionRateSetting_insert(data: $d) }`, {
+      d: { memberId: sellerMemberId, product: "IGP", role: "DSC", rateBp: 450 },
+    });
+    try {
+      const overridden = await record();
+      expect(overridden?.commissionRates).toEqual([{ memberId: sellerMemberId, role: "DSC", rateBp: 450 }]);
+      if (overridden) {
+        createdIgpSaleIds.push(overridden.id);
+        createdSeriesNumbers.push(overridden.seriesNumber);
+      }
+    } finally {
+      await db.dbWrite(`mutation($m: UUID!) { commissionRateSetting_deleteMany(where: { member: { id: { eq: $m } }, product: { eq: "IGP" }, role: { eq: "DSC" } }) }`, { m: sellerMemberId });
+    }
+
+    // Move the sample IGP SM DSC period to start tomorrow: today's sale has no covering period or override.
+    const periods = await commissions.rateDirectory(admin).then((directory) => directory.periods);
+    const sample = periods.find((item) => item.product === "IGP" && item.designation === "SM" && item.role === "DSC" && item.effectiveUntil === null);
+    if (!sample) throw new Error("Sample IGP SM DSC rate period is missing.");
+    const narrowed = await commissions.editRatePeriod(admin, sample.id, {
+      product: sample.product, designation: sample.designation, role: sample.role, rateBp: sample.rateBp,
+      effectiveFrom: addDaysToDate(today, 1)!, effectiveUntil: null, version: sample.version, reason: "IGP issuance block test",
+    });
+    try {
+      await expect(record()).rejects.toMatchObject({
+        code: "rate_missing",
+        message: expect.stringContaining(`No IGP DSC rate applies to SM on ${today}`),
+      });
+    } finally {
+      await commissions.editRatePeriod(admin, sample.id, {
+        product: sample.product, designation: sample.designation, role: sample.role, rateBp: sample.rateBp,
+        effectiveFrom: sample.effectiveFrom, effectiveUntil: null, version: narrowed.version, reason: "IGP issuance block test restore",
+      }).catch(() => undefined);
+    }
+  }, 120_000);
 
   it("keeps another seller's property sale out of an OST seller's register", async () => {
     const ost = await auth.resolveActorFromSessionCookie(

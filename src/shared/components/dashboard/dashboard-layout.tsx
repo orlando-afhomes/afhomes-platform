@@ -28,13 +28,22 @@ export const DASHBOARD_TONE_COLORS: Record<DashboardTone, string> = {
  * actions on one line (the actions wrap below the title only when space runs
  * out), plus an optional description of one short sentence (prefer none).
  */
-export function DashboardHeader({ title, description, actions, back }: { title: string; description?: string; actions?: ReactNode; /** A Back link shown above the title, outside the actions row. */ back?: ReactNode }) {
+export function DashboardHeader({ title, description, actions, back, backInline = false }: { title: string; description?: ReactNode; actions?: ReactNode; /** A Back link shown above the title, outside the actions row. */ back?: ReactNode; backInline?: boolean }) {
   return (
     <div className="tw:mt-5 tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-x-4 tw:gap-y-3">
       <div className="tw:min-w-0 tw:flex-[1_1_16rem]">
-        {back ? <div className="tw:mb-2">{back}</div> : null}
-        <h1 className="tw:text-[1.75rem] tw:leading-tight tw:font-bold tw:tracking-tight tw:text-foreground">{title}</h1>
-        {description ? <p className="tw:mt-1.5 tw:text-sm tw:text-muted-foreground">{description}</p> : null}
+        {backInline ? (
+          <div className="tw:flex tw:min-w-0 tw:items-center tw:gap-3">
+            {back}
+            <h1 className="tw:min-w-0 tw:text-[1.75rem] tw:leading-tight tw:font-bold tw:tracking-tight tw:text-foreground">{title}</h1>
+          </div>
+        ) : (
+          <>
+            {back ? <div className="tw:mb-2">{back}</div> : null}
+            <h1 className="tw:text-[1.75rem] tw:leading-tight tw:font-bold tw:tracking-tight tw:text-foreground">{title}</h1>
+          </>
+        )}
+        {description ? <div className={`tw:mt-2 tw:text-sm tw:text-muted-foreground ${backInline ? "tw:ml-0 tw:sm:ml-[3.25rem]" : ""}`}>{description}</div> : null}
       </div>
       {actions ? <PageActions>{actions}</PageActions> : null}
     </div>

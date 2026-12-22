@@ -1,10 +1,16 @@
 import "server-only";
 import type { CommissionView } from "@/data/contracts/commission-repository";
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
-import type { ApplyVipPositionRateInput, Commission, CommissionClawback, CommissionClawbackTrigger, CommissionPayoutList, CommissionProduct, CommissionRateSetting, CommissionStage, FrozenCommissionRate, VipPositionRate } from "@/modules/commissions/types";
+import type {
+  Commission, CommissionClawback, CommissionClawbackTrigger, CommissionPayoutList, CommissionProduct,
+  CommissionRatePeriod, CommissionRatePeriodCreateInput, CommissionRatePeriodEditInput, CommissionRatePeriodInput,
+  CommissionRateSetting, CommissionStage, FrozenCommissionRate,
+} from "@/modules/commissions/types";
 import { PAYOUT_METHODS } from "@/modules/commissions/types";
-import { applyBasisPoints } from "@/shared/lib/money";
-import { clawbackBalance, commissionRateProblem, commissionStageAmounts, meetsPayoutRelease, payoutReleaseDateFor, planClawbackOffsets } from "@/modules/commissions/rules";
+import { commissionRateSummary, ratePeriodProblem, ratePeriodStatus, resolveIssuanceCommissionRates } from "@/modules/commissions/rate-schedule";
+import type { Designation } from "@/modules/organization/types";
+import { getCurrentAccreditationRecord, getSellerStanding } from "@/modules/accreditation/eligibility";
+import { clawbackBalance, commissionRateProblem, commissionStageAmount, commissionStageAmounts, meetsPayoutRelease, payoutReleaseDateFor, planClawbackOffsets } from "@/modules/commissions/rules";
 import { calculateAllowances, SHIPPED_ALLOWANCE_TERMS, type AllowanceReview, type AllowanceReviewInput } from "@/modules/commissions/allowances";
 import { assembleAllowanceInputs as assembleInputs } from "@/modules/commissions/allowance-assembly";
 import { mayViewCommissionPayout } from "@/modules/commissions/payout-access";
@@ -13,7 +19,7 @@ import { VIP_CLOSED_DEAL_THRESHOLD_BP } from "@/modules/sales/rules";
 import type { Contract } from "@/modules/contracts/types";
 import type { Payment } from "@/modules/finance/types";
 import { meetsRequiredInitial, totalVerifiedCentavos } from "@/modules/finance/rules";
-import { firstOpenDate } from "@/modules/finance/month-close";
+import { firstOpenDate, type ClosedMonth } from "@/modules/finance/month-close";
 import { collectionState } from "@/modules/finance/application/collection-state";
 import type { Sale } from "@/modules/sales/types";
 import type { SeatVacancy } from "@/modules/sales-network/vacancy";
@@ -22,13 +28,14 @@ import type { Actor } from "@/server/auth/actor";
 import { requireModule, requireModuleAction, requireOperation, visibleMemberIdsFor } from "@/server/auth/authorize";
 import { hasOperationPermission } from "@/modules/identity/permissions";
 import { activeRoles } from "@/modules/identity/active-roles";
-import { dbRead, listAll, uniqueViolation } from "@/server/db";
+import { dbRead, dbWrite, failedCheck, listAll, uniqueViolation } from "@/server/db";
 import { centavosToInt64, int64ToCentavos } from "@/server/money";
 import {
   commissionColumns, loadAllowanceReviews, loadClawback, loadClawbacksOfMember, loadCommission, loadCommissionPayoutEvidence, loadCommissionPayoutList,
-  loadCommissionPayoutLists, loadCommissionRateSettings, loadCommissions, loadCommissionsOfSale, loadCommissionClawbacks,
-  contractColumns, loadContract, loadCustomer, loadMembersFull, loadPaymentsOfContract, loadSaleForContract, loadVipPositionRates,
+  loadCommissionPayoutLists, loadCommissionRatePeriods, loadCommissionRateSettings, loadCommissions, loadCommissionsOfSale, loadCommissionClawbacks,
+  contractColumns, loadContract, loadCustomer, loadMemberDesignations, loadMembersFull, loadPaymentsOfContract, loadSaleForContract, normalizeId,
 } from "@/server/repositories/records";
+import { loadAccreditations } from "@/server/repositories/sales-network";
 import type { AuditSpec } from "@/server/services/common";
 import { conflict, invalid, newId, notFound, nowIso, today, transact, versionedUpdate } from "@/server/services/common";
 
@@ -80,11 +87,11 @@ function commissionInsertData(commission: Commission): Record<string, unknown> {
 
 const UPDATE_FIELD_TYPES: Record<string, string> = {
   status: "String!", releaseDate: "Date", holdReason: "String", holdTrigger: "String", releaseRestorable: "Boolean!",
-  amountCentavos: "Int64!", percentBp: "Int!", approvedById: "UUID",
+  amountCentavos: "Int64!", percentBp: "Int!", approvedById: "UUID", approvedAt: "Timestamp!",
 };
 
 /** One guarded commission update: the write commits only while the row still holds the status that was read. */
-function commissionUpdate(id: string, alias: string, readStatus: Commission["status"], data: Record<string, unknown>, effects: CommissionEffects): void {
+function commissionUpdate(id: string, alias: string, readStatus: Commission["status"], data: Record<string, unknown>, effects: CommissionEffects, check?: string): void {
   effects.definitions.push(`$${alias}Id: UUID!`);
   effects.variables[`${alias}Id`] = id;
   const assignments = Object.entries(data).map(([key, value]) => {
@@ -96,7 +103,7 @@ function commissionUpdate(id: string, alias: string, readStatus: Commission["sta
     effects.variables[name] = value;
     return `${key}: $${name}`;
   }).join(", ");
-  effects.fields.push(`${alias}: commission_updateMany(where: { id: { eq: $${alias}Id }, status: { eq: "${readStatus}" } }, data: { ${assignments} })`);
+  effects.fields.push(`${alias}: commission_updateMany(where: { id: { eq: $${alias}Id }, status: { eq: "${readStatus}" } }, data: { ${assignments} })${check ? ` @check(expr: "this == 1", message: "${check}")` : ""}`);
 }
 
 function appendHistoryFx(id: string, alias: string, history: Commission["history"], effects: CommissionEffects): void {
@@ -121,7 +128,7 @@ export function releaseCommissionsFx(
     index += 1;
     if (existing && !existing.rereleaseAfter) {
       if (existing.status === "on_hold" && !existing.payout && (existing.releaseRestorable || existing.holdTrigger === "returned_cheque" || existing.holdTrigger === "default")) {
-        const status: Commission["status"] = existing.approvedAt ? "approved" : "released";
+        const status: Commission["status"] = existing.approvedAt || existing.approvedBy ? "approved" : "released";
         const restoredDate = status === "released" && existing.releaseDate && state.closedMonths.some((month) => month === existing.releaseDate?.slice(0, 7))
           ? firstOpenDate(state.closedMonths.map((month) => ({ month })), date) : existing.releaseDate ?? null;
         const alias = `cr${index}`;
@@ -144,7 +151,7 @@ export function releaseCommissionsFx(
     const commission: Commission = {
       id: newId(), saleId: input.saleId, contractId: input.contractId, recipientMemberId: release.memberId,
       recipientName: member?.displayName ?? release.memberId, recipientDesignation: member?.designation ?? "",
-      basisCentavos: input.valueCentavos, percentBp: release.rateBp, amountCentavos: release.amountCentavos,
+      basisCentavos: input.valueCentavos, percentBp: release.rateBp, rateEffectiveFrom: release.effectiveFrom, rateSource: release.source, rateIssuedOn: release.issuedOn, amountCentavos: release.amountCentavos,
       product: input.product, role: release.role, stage: release.stage,
       releaseDate: existing?.rereleaseAfter ? firstOpenDate(state.closedMonths.map((month) => ({ month })), existing.rereleaseAfter > date ? existing.rereleaseAfter : date) : date,
       status: "released", approvedBy: "", approvedAt: "", holdReason: null, payout: null,
@@ -265,13 +272,26 @@ export function clawbackRecoveryFx(effects: CommissionEffects, actor: Actor, cla
 // ---------------------------------------------------------------- VIP Number issuance (doc 06 sections 3, 5 and 6)
 type IssuedVip = { vipNumber: string; vipMonth: string; vipSequence: number; issueDate: string; rates: FrozenCommissionRate[] };
 export type IssuanceReadiness = IssuedVip | { blocker: string } | null;
+export type IssuanceRateContext = {
+  overrides: readonly CommissionRateSetting[];
+  periods: readonly CommissionRatePeriod[];
+  designations: ReadonlyMap<string, Designation>;
+};
 type IssuanceContract = Pick<Contract, "status" | "vipNumber" | "productCode" | "paymentCode" | "classification" | "requiredInitialCentavos" | "schedule" | "signedAgreementRecordedDate" | "replacesContractId" | "replacedByContractId" | "cancellation" | "nonStandard">;
+
+/** Rates used at VIP Number issuance: seller overrides, dated schedule periods and member positions. */
+export async function loadVipIssuanceRateContext(): Promise<IssuanceRateContext> {
+  const [overrides, periods, designations] = await Promise.all([
+    loadCommissionRateSettings(), loadCommissionRatePeriods(), loadMemberDesignations(),
+  ]);
+  return { overrides, periods, designations };
+}
 
 export function vipIssuance(
   contract: IssuanceContract,
   sale: Pick<Sale, "approval" | "sellerMemberId" | "referrerMemberId" | "valueCentavos" | "status"> | null,
   payments: readonly Payment[],
-  rateSettings: readonly CommissionRateSetting[],
+  rateContext: IssuanceRateContext,
   issuedNumbers: readonly string[],
   referralVerified = false,
 ): IssuanceReadiness {
@@ -293,19 +313,22 @@ export function vipIssuance(
   if (sale.sellerMemberId === sale.referrerMemberId && !referralVerified) {
     return { blocker: "The Administrator must verify the dated referral reference before VIP Number issuance." };
   }
-  const rateFor = (memberId: string, role: "DSC" | "DRI"): FrozenCommissionRate => {
-    const setting = rateSettings.find((item) => item.memberId === memberId && item.product === "VIP" && item.role === role);
-    if (!setting) throw new Error(`Record the approved ${role} rate for the ${role === "DSC" ? "closing seller" : "referrer"} before issuing the number.`);
-    return { memberId, role, rateBp: setting.rateBp };
-  };
-  let rates: FrozenCommissionRate[];
+  const issueDate = today();
+  const resolved = resolveIssuanceCommissionRates({
+    product: "VIP", issueDate,
+    seller: { memberId: sale.sellerMemberId, designation: rateContext.designations.get(sale.sellerMemberId) },
+    referrer: sale.referrerMemberId
+      ? { memberId: sale.referrerMemberId, designation: rateContext.designations.get(sale.referrerMemberId) }
+      : null,
+    overrides: rateContext.overrides, periods: rateContext.periods,
+  });
+  if ("blocker" in resolved) return { blocker: resolved.blocker };
+  const rates = resolved.rates;
   try {
-    rates = [rateFor(sale.sellerMemberId, "DSC"), ...(sale.referrerMemberId ? [rateFor(sale.referrerMemberId, "DRI")] : [])];
     for (const rate of rates) commissionStageAmounts(sale.valueCentavos, rate.rateBp, "VIP");
   } catch (error) {
     return { blocker: error instanceof Error ? error.message : "Review the payment code and commission rates." };
   }
-  const issueDate = today();
   const vipSequence = nextVipSequence(issuedNumbers, issueDate);
   if (contract.classification !== "S" && contract.classification !== "N") return { blocker: "Record the approved contract classification before issuing the number." };
   try {
@@ -377,18 +400,51 @@ export function issueVipNumberFx(effects: CommissionEffects, actor: Actor, contr
     "vipSale: sale_updateMany(where: { contract: { id: { eq: $vipContract } } }, data: { details: $vipDetails })",
     "vipReservation: issuedNumberReservation_insert(data: $vipReservation)",
   );
-  effects.audits.push({ action: BUSINESS_AUDIT_ACTIONS.VIP_NUMBER_ISSUED, entityType: "contract", entityId: contractId, details: { module: "contracts", newValue: issuance.vipNumber, displayReference: issuance.vipNumber, relatedRecordIds: [sale.id] } });
+  effects.audits.push({
+    action: BUSINESS_AUDIT_ACTIONS.VIP_NUMBER_ISSUED, entityType: "contract", entityId: contractId,
+    details: {
+      module: "contracts", newValue: `${issuance.vipNumber} (rates: ${commissionRateSummary(issuance.rates)})`,
+      displayReference: issuance.vipNumber, relatedRecordIds: [sale.id], ratesFrozen: issuance.rates,
+    },
+  });
 }
 
 // ---------------------------------------------------------------- rate directory and settings
 export async function rateDirectory(actor: Actor) {
   requireOperation(actor, "commission.rates.manage");
-  const [members, rates, positionRates] = await Promise.all([loadMembersFull(), loadCommissionRateSettings(), loadVipPositionRates()]);
+  const [members, rates, periods, accreditations, igpAccreditations] = await Promise.all([
+    loadMembersFull(), loadCommissionRateSettings(), loadCommissionRatePeriods(), loadAccreditations(),
+    listAll<{ member: Ref; approvedDate: string; validUntil: string }>("igpAccreditations", "member { id } approvedDate validUntil"),
+  ]);
+  const asOfDate = today();
   return {
-    members: members.map(({ id, displayName, designation, clawbackAddendumSignedDate, contractStartDate }) => ({ id, name: displayName, designation, clawbackAddendumSignedDate: clawbackAddendumSignedDate ?? null, contractStartDate: contractStartDate ?? null })),
-    positionRates,
+    members: members.flatMap((member) => {
+      const accreditation = getCurrentAccreditationRecord(accreditations.filter((record) => record.memberId === member.id));
+      if (member.status !== "active" || !accreditation || getSellerStanding(accreditation, asOfDate).state === "blocked") return [];
+      const jadAccredited = igpAccreditations.some((record) => record.member?.id === member.id && record.approvedDate <= asOfDate);
+      return [{
+        id: member.id, name: member.displayName, designation: member.designation, status: member.status,
+        eligibleProducts: jadAccredited ? ["VIP", "IGP"] as const : ["VIP"] as const,
+        clawbackAddendumSignedDate: member.clawbackAddendumSignedDate ?? null,
+        contractStartDate: member.contractStartDate ?? null,
+      }];
+    }),
+    periods,
     rates: rates.map((item) => ({ ...item, memberName: members.find((member) => member.id === item.memberId)?.displayName ?? item.memberId })),
   };
+}
+
+const staleRateOverride = () => conflict("rate_override_changed", "This seller override changed while you were working. Reload and try again.");
+
+/** Commit the reconciliation marker with the rate change so a process exit cannot lose it. */
+async function transactRateChange(actor: Actor, vip: boolean, input: Parameters<typeof transact>[1]): Promise<void> {
+  if (!vip) return transact(actor, input);
+  return transact(actor, {
+    ...input,
+    variableDefinitions: `${input.variableDefinitions}, $recheckToken: String!, $recheckAt: Timestamp!`,
+    fields: `${input.fields}\nrecheck: vipIssuanceRecheck_upsert(data: { contractId: "*", reason: $recheckToken, updatedAt: $recheckAt })`,
+    variables: { ...input.variables, recheckToken: `rate-change:${newId()}`, recheckAt: nowIso() },
+  });
 }
 
 export async function setRate(actor: Actor, input: CommissionRateSetting & { reason?: string }): Promise<void> {
@@ -396,61 +452,312 @@ export async function setRate(actor: Actor, input: CommissionRateSetting & { rea
   requireModuleAction(actor, "commissions", "edit");
   const reason = input.reason?.trim() || undefined;
   if (!["VIP", "IGP"].includes(input.product) || (input.role !== "DSC" && input.role !== "DRI")) throw invalid("Choose a product and commission type.");
-  const rateProblem = commissionRateProblem(input.rateBp) ?? (input.standardRateBp != null ? commissionRateProblem(input.standardRateBp) : null);
-  if (rateProblem) throw invalid(rateProblem);
-  const existing = (await loadCommissionRateSettings()).find((item) => item.memberId === input.memberId && item.product === input.product && item.role === input.role);
-  await transact(actor, {
-    variableDefinitions: "$m: UUID!, $p: String!, $r: String!, $rate: Int!, $std: Int, $at: Timestamp!",
-    fields: existing
-      ? "rate: commissionRateSetting_updateMany(where: { member: { id: { eq: $m } }, product: { eq: $p }, role: { eq: $r } }, data: { rateBp: $rate, standardRateBp: $std, updatedAt: $at })"
-      : "rate: commissionRateSetting_insert(data: { memberId: $m, product: $p, role: $r, rateBp: $rate, standardRateBp: $std, updatedAt: $at })",
-    variables: { m: input.memberId, p: input.product, r: input.role, rate: input.rateBp, std: input.standardRateBp ?? null, at: nowIso() },
-    audit: [{ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_RATE_SET, entityType: "member", entityId: input.memberId, details: { module: "commissions", previousValue: existing ? `${existing.rateBp}bp / standard ${existing.standardRateBp ?? "unset"}` : undefined, newValue: `${input.product} ${input.role}: ${input.rateBp}bp / standard ${input.standardRateBp ?? "unset"}`, reason } }],
-  });
-  if (input.product === "VIP") await issueReadyVipNumbers(actor, input.memberId, input.role);
-}
-
-export async function setPositionRate(actor: Actor, input: VipPositionRate): Promise<void> {
-  requireOperation(actor, "commission.rates.manage");
-  requireModuleAction(actor, "commissions", "edit");
-  const approvalReference = input.approvalReference.trim();
-  if (!approvalReference) throw invalid("Enter the approval reference for this standard.", { approvalReference: "Enter the approval reference for this standard." });
   const rateProblem = commissionRateProblem(input.rateBp);
   if (rateProblem) throw invalid(rateProblem);
-  const existing = (await loadVipPositionRates()).find((item) => item.designation === input.designation && item.role === input.role);
-  await transact(actor, {
-    variableDefinitions: "$d: String!, $r: String!, $rate: Int!, $ref: String!, $at: Timestamp!",
-    fields: existing
-      ? "rate: vipPositionRate_updateMany(where: { designation: { eq: $d }, role: { eq: $r } }, data: { rateBp: $rate, approvalReference: $ref, updatedAt: $at })"
-      : "rate: vipPositionRate_insert(data: { designation: $d, role: $r, rateBp: $rate, approvalReference: $ref, updatedAt: $at })",
-    variables: { d: input.designation, r: input.role, rate: input.rateBp, ref: approvalReference, at: nowIso() },
-    audit: [{ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_POSITION_RATE_SET, entityType: "commission-position-rate", entityId: `VIP-${input.designation}-${input.role}`, details: { module: "commissions", previousValue: existing ? `${existing.rateBp}bp, approval ${existing.approvalReference}` : undefined, newValue: `${input.rateBp}bp`, reason: approvalReference } }],
-  });
+  const targetMemberId = normalizeId(input.memberId) ?? input.memberId;
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    // Read the prior override fresh on every attempt; the guarded write below commits only if that exact
+    // row version is still current, so the audit's previous value and the saved value always match.
+    const existing = (await loadCommissionRateSettings()).find((item) =>
+      (normalizeId(item.memberId) ?? item.memberId) === targetMemberId && item.product === input.product && item.role === input.role);
+    try {
+      if (existing) {
+        await transactRateChange(actor, input.product === "VIP", {
+          variableDefinitions: "$m: UUID!, $p: String!, $r: String!, $rate: Int!, $at: Timestamp!, $v: Int!, $previous: Int!",
+          fields: 'rate: commissionRateSetting_updateMany(where: { member: { id: { eq: $m } }, product: { eq: $p }, role: { eq: $r }, version: { eq: $v }, rateBp: { eq: $previous } }, data: { rateBp: $rate, updatedAt: $at, version_update: { inc: 1 } }) @check(expr: "this == 1", message: "STALE_RATE_OVERRIDE")',
+          variables: { m: input.memberId, p: input.product, r: input.role, rate: input.rateBp, at: nowIso(), v: existing.version ?? 1, previous: existing.rateBp },
+          audit: [{ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_RATE_SET, entityType: "member", entityId: input.memberId, details: { module: "commissions", previousValue: `${existing.rateBp}bp`, newValue: `${input.product} ${input.role}: ${input.rateBp}bp`, reason } }],
+        });
+      } else {
+        await transactRateChange(actor, input.product === "VIP", {
+          variableDefinitions: "$d: CommissionRateSetting_Data!",
+          fields: "rate: commissionRateSetting_insert(data: $d)",
+          variables: { d: { memberId: input.memberId, product: input.product, role: input.role, rateBp: input.rateBp, version: 1, updatedAt: nowIso() } },
+          audit: [{ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_RATE_SET, entityType: "member", entityId: input.memberId, details: { module: "commissions", previousValue: null, newValue: `${input.product} ${input.role}: ${input.rateBp}bp`, reason } }],
+        });
+      }
+      if (input.product === "VIP") await issueReadyVipNumbers(actor, input.memberId, input.role, "override-set");
+      return;
+    } catch (error) {
+      // Another save changed or inserted the same key first: read the new row and retry the guarded write.
+      if (attempt < 4 && (uniqueViolation(error) || failedCheck(error, "STALE_RATE_OVERRIDE"))) continue;
+      throw error;
+    }
+  }
+  throw staleRateOverride();
 }
 
-export async function applyPositionRate(actor: Actor, input: ApplyVipPositionRateInput): Promise<void> {
+export async function removeRate(actor: Actor, input: Pick<CommissionRateSetting, "memberId" | "product" | "role"> & { reason?: string }): Promise<void> {
   requireOperation(actor, "commission.rates.manage");
   requireModuleAction(actor, "commissions", "edit");
-  const member = (await loadMembersFull()).find((item) => item.id === input.memberId);
-  if (!member) throw notFound("Seller");
-  if (member.designation !== input.standard.designation) throw conflict("position_mismatch", "The approved rate must be for the seller's current position.");
-  const serviceTermsReference = input.serviceTermsReference.trim();
-  if (!serviceTermsReference) throw invalid("Enter the reference for the seller's approved service terms.", { serviceTermsReference: "Enter the reference for the seller's approved service terms." });
-  const current = (await loadVipPositionRates()).find((item) => item.designation === input.standard.designation && item.role === input.standard.role);
-  if (!current || current.rateBp !== input.standard.rateBp || current.approvalReference !== input.standard.approvalReference) {
-    throw conflict("stale_rate", "The approved position rate has changed. Review the current rate before applying it.");
-  }
-  const storedRateProblem = commissionRateProblem(current.rateBp);
-  if (storedRateProblem) throw invalid("The saved position rate is above 100%. Correct it before applying it to a seller.");
-  const existing = (await loadCommissionRateSettings()).find((item) => item.memberId === input.memberId && item.product === "VIP" && item.role === input.standard.role);
-  if (existing) throw conflict("rate_exists", "This seller already has an approved VIP rate for this commission type.");
-  await transact(actor, {
-    variableDefinitions: "$d: CommissionRateSetting_Data!",
-    fields: "rate: commissionRateSetting_insert(data: $d)",
-    variables: { d: { memberId: input.memberId, product: "VIP", role: input.standard.role, rateBp: current.rateBp, standardRateBp: current.rateBp, updatedAt: nowIso() } },
-    audit: [{ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_POSITION_RATE_APPLIED, entityType: "member", entityId: input.memberId, details: { module: "commissions", newValue: `VIP ${input.standard.role}: ${current.rateBp}bp`, reason: `Service terms: ${serviceTermsReference}. Standard approval: ${current.approvalReference}.`, relatedRecordIds: [`VIP-${input.standard.designation}-${input.standard.role}`] } }],
+  if (!["VIP", "IGP"].includes(input.product) || (input.role !== "DSC" && input.role !== "DRI")) throw invalid("Choose a product and commission type.");
+  const targetMemberId = normalizeId(input.memberId) ?? input.memberId;
+  const existing = (await loadCommissionRateSettings()).find((item) =>
+    (normalizeId(item.memberId) ?? item.memberId) === targetMemberId && item.product === input.product && item.role === input.role);
+  if (!existing) throw notFound("Seller override");
+  const reason = input.reason?.trim() || undefined;
+  await transactRateChange(actor, input.product === "VIP", {
+    variableDefinitions: "$m: UUID!, $p: String!, $r: String!, $v: Int!, $previous: Int!",
+    fields: 'rate: commissionRateSetting_deleteMany(where: { member: { id: { eq: $m } }, product: { eq: $p }, role: { eq: $r }, version: { eq: $v }, rateBp: { eq: $previous } }) @check(expr: "this == 1", message: "STALE_RATE_OVERRIDE")',
+    variables: { m: input.memberId, p: input.product, r: input.role, v: existing.version ?? 1, previous: existing.rateBp },
+    audit: [{
+      action: BUSINESS_AUDIT_ACTIONS.COMMISSION_RATE_REMOVED, entityType: "member", entityId: input.memberId,
+      details: { module: "commissions", previousValue: `${input.product} ${input.role}: ${existing.rateBp}bp`, newValue: "removed; follows the position schedule", ...(reason ? { reason } : {}) },
+    }],
+    markers: { STALE_RATE_OVERRIDE: staleRateOverride() },
   });
-  await issueReadyVipNumbers(actor, input.memberId, input.standard.role);
+  if (input.product === "VIP") await issueReadyVipNumbers(actor, input.memberId, input.role, "override-remove");
+}
+
+const PERIOD_PRODUCTS = ["VIP", "IGP"] as const;
+const PERIOD_DESIGNATIONS = ["SVD", "SSM", "SM", "OST"] as const;
+const PERIOD_ROLES = ["DSC", "DRI"] as const;
+
+const staleRatePeriod = () => conflict("rate_period_changed", "This rate period changed while you were working. Reload and try again.");
+const expiredRatePeriod = () => conflict("rate_period_expired", "Expired rate periods are read-only. Add a new rate period for a later date instead.");
+
+function checkPeriodKey(input: { product: string; designation: string; role: string }): void {
+  if (!(PERIOD_PRODUCTS as readonly string[]).includes(input.product)
+    || !(PERIOD_DESIGNATIONS as readonly string[]).includes(input.designation)
+    || !(PERIOD_ROLES as readonly string[]).includes(input.role)) {
+    throw invalid("Choose a valid product, position and commission type.");
+  }
+}
+
+function periodValue(period: Pick<CommissionRatePeriod, "product" | "designation" | "role" | "rateBp" | "effectiveFrom" | "effectiveUntil">): string {
+  return `${period.product} ${period.designation} ${period.role}: ${period.rateBp}bp, ${period.effectiveFrom} to ${period.effectiveUntil ?? "open"}`;
+}
+
+function periodProblemError(problem: string) {
+  return problem.includes("overlaps") ? conflict("rate_period_overlap", problem) : invalid(problem);
+}
+
+const ratePeriodOverlapMarker = () => conflict("rate_period_overlap", "This period overlaps an existing rate period for the same product, position and commission type.");
+const ratePeriodLockKey = (period: { product: string; designation: string; role: string }) => `${period.product}:${period.designation}:${period.role}`;
+const openEnd = "9999-12-31";
+const VIP_RECHECK_ALL = "*";
+
+const errorText = (error: unknown) => error instanceof Error ? error.message : "Unknown error";
+
+/** Store a durable retry when a post-commit VIP recheck could not finish; the warning is the observable log entry. */
+async function recordVipRecheckFailure(contractId: string, reason: string, error: unknown): Promise<void> {
+  const message = errorText(error);
+  console.warn(`VIP Number recheck queued for retry (${reason}, ${contractId}).`, message);
+  try {
+    await dbWrite(`mutation($id: String!, $reason: String!, $error: String!, $at: Timestamp!) {
+  job: vipIssuanceRecheck_upsert(data: { contractId: $id, reason: $reason, lastError: $error, updatedAt: $at })
+    }`, { id: contractId, reason: `${reason}:${newId()}`, error: message, at: nowIso() });
+  } catch (queueError) {
+    console.warn("Could not record the VIP Number recheck retry.", errorText(queueError));
+  }
+}
+
+async function clearVipRecheckFailure(contractId: string, generation: string | undefined): Promise<void> {
+  if (!generation) return;
+  try {
+    await dbWrite(`mutation($id: String!, $generation: String!) { vipIssuanceRecheck_deleteMany(where: { contractId: { eq: $id }, reason: { eq: $generation } }) }`, { id: contractId, generation });
+  } catch (error) {
+    console.warn("Could not clear a completed VIP Number recheck retry.", errorText(error));
+  }
+}
+
+async function readVipRecheckGeneration(contractId: string): Promise<string | undefined> {
+  try {
+    const result = await dbRead<{ vipIssuanceRecheck: { reason: string } | null }>(
+      `query($id: String!) { vipIssuanceRecheck(key: { contractId: $id }) { reason } }`, { id: contractId });
+    return result.vipIssuanceRecheck?.reason;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Recheck one pending contract without letting a side-effect error fail an already committed rate change or receipt. */
+export async function recheckVipContractSafely(actor: Actor, contractId: string, reason = "post-commit"): Promise<boolean> {
+  try {
+    const generation = await readVipRecheckGeneration(contractId);
+    await issueReadyVipNumber(actor, contractId);
+    await clearVipRecheckFailure(contractId, generation);
+    return true;
+  } catch (error) {
+    await recordVipRecheckFailure(contractId, reason, error);
+    return false;
+  }
+}
+
+/** Recheck pending VIP contracts after a schedule or override change so a cleared blocker issues the number. */
+async function recheckReadyVipNumbers(actor: Actor, reason = "rate-change"): Promise<boolean> {
+  const generation = await readVipRecheckGeneration(VIP_RECHECK_ALL);
+  let contracts: Array<{ id: string }>;
+  try {
+    contracts = await listAll<{ id: string }>("contracts", "id", {
+      where: '{ vipNumber: { isNull: true }, status: { in: ["submitted", "under_review", "finalized"] } }',
+    });
+  } catch (error) {
+    // Keep the committed rate change successful; queue a durable retry of the whole pending-contract pass.
+    await recordVipRecheckFailure(VIP_RECHECK_ALL, reason, error);
+    return false;
+  }
+  for (const row of contracts) await recheckVipContractSafely(actor, row.id, reason);
+  await clearVipRecheckFailure(VIP_RECHECK_ALL, generation);
+  return true;
+}
+
+/** Retries durable VIP Number rechecks queued after a skipped or failed post-commit lookup. Safe to call on any request. */
+export async function reconcilePendingVipIssuances(actor: Actor): Promise<number> {
+  let jobs: Array<{ contractId: string; reason: string }>;
+  try {
+    jobs = await listAll<{ contractId: string; reason: string }>("vipIssuanceRechecks", "contractId reason", { orderBy: "[{ contractId: ASC }]" });
+  } catch (error) {
+    console.warn("Could not load pending VIP Number rechecks.", errorText(error));
+    return 0;
+  }
+  let completed = 0;
+  for (const job of jobs) {
+    if (job.contractId === VIP_RECHECK_ALL) {
+      if (await recheckReadyVipNumbers(actor, "retry")) completed += 1;
+      continue;
+    }
+    if (await recheckVipContractSafely(actor, job.contractId, "retry")) completed += 1;
+  }
+  return completed;
+}
+
+/** Explicitly reconcile all pending contracts after an approved rate cutover. */
+export async function reconcileVipCutover(actor: Actor): Promise<{ issued: number; remaining: number; failed: number }> {
+  requireOperation(actor, "commission.rates.manage");
+  requireModuleAction(actor, "commissions", "edit");
+  await dbWrite(`mutation($reason: String!, $at: Timestamp!) {
+    vipIssuanceRecheck_upsert(data: { contractId: "*", reason: $reason, updatedAt: $at })
+  }`, { reason: `cutover:${newId()}`, at: nowIso() });
+  const generation = await readVipRecheckGeneration(VIP_RECHECK_ALL);
+  const contracts = await listAll<{ id: string }>("contracts", "id", {
+    where: '{ vipNumber: { isNull: true }, status: { in: ["submitted", "under_review", "finalized"] } }',
+  });
+  let issued = 0;
+  let remaining = 0;
+  let failed = 0;
+  for (const contract of contracts) {
+    try {
+      if (await issueReadyVipNumber(actor, contract.id)) issued += 1;
+      else remaining += 1;
+    } catch (error) {
+      failed += 1;
+      await recordVipRecheckFailure(contract.id, "cutover", error);
+    }
+  }
+  if (!failed) await clearVipRecheckFailure(VIP_RECHECK_ALL, generation);
+  return { issued, remaining, failed };
+}
+
+export async function createRatePeriod(actor: Actor, input: CommissionRatePeriodCreateInput): Promise<CommissionRatePeriod> {
+  requireOperation(actor, "commission.rates.manage");
+  requireModuleAction(actor, "commissions", "edit");
+  checkPeriodKey(input);
+  const reason = input.reason?.trim() || undefined;
+  const periods = await loadCommissionRatePeriods();
+  const candidate: CommissionRatePeriodInput = {
+    product: input.product, designation: input.designation, role: input.role,
+    rateBp: input.rateBp, effectiveFrom: input.effectiveFrom, effectiveUntil: input.effectiveUntil,
+  };
+  const problem = ratePeriodProblem(candidate, periods);
+  if (problem) throw periodProblemError(problem);
+  const id = newId();
+  const period: CommissionRatePeriod = { ...candidate, id, version: 1 };
+  const lockKey = ratePeriodLockKey(period);
+  const endDate = period.effectiveUntil ?? openEnd;
+  try {
+    await transactRateChange(actor, input.product === "VIP", {
+      variableDefinitions: "$d: CommissionRatePeriod_Data!, $lockKey: String!, $prod: String!, $desig: String!, $role: String!, $fromDate: Date!, $endDate: Date!",
+      fields: `lock: commissionRateLock_upsert(data: { scheduleKey: $lockKey })
+lockBump: commissionRateLock_updateMany(where: { scheduleKey: { eq: $lockKey } }, data: { version_update: { inc: 1 } })
+query @redact {
+  overlap: commissionRatePeriods(where: { _and: [
+    { product: { eq: $prod } }, { designation: { eq: $desig } }, { role: { eq: $role } },
+    { effectiveFrom: { le: $endDate } },
+    { _or: [{ effectiveUntil: { isNull: true } }, { effectiveUntil: { ge: $fromDate } }] }
+  ] }, limit: 1) @check(expr: "this.size() == 0", message: "RATE_PERIOD_OVERLAP") { id }
+}
+period: commissionRatePeriod_insert(data: $d)`,
+      variables: {
+        d: { id, product: period.product, designation: period.designation, role: period.role, rateBp: period.rateBp, effectiveFrom: period.effectiveFrom, effectiveUntil: period.effectiveUntil, version: period.version, updatedAt: nowIso() },
+        lockKey, prod: period.product, desig: period.designation, role: period.role, fromDate: period.effectiveFrom, endDate,
+      },
+      audit: [{ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_RATE_PERIOD_CREATED, entityType: "commission-rate-period", entityId: id, details: { module: "commissions", newValue: periodValue(period), ...(reason ? { reason } : {}) } }],
+      markers: { RATE_PERIOD_OVERLAP: ratePeriodOverlapMarker() },
+    });
+  } catch (error) {
+    if (uniqueViolation(error)) throw conflict("rate_period_exists", "A rate period with this start date already exists for the same product, position and commission type.");
+    throw error;
+  }
+  if (period.product === "VIP") await recheckReadyVipNumbers(actor);
+  return period;
+}
+
+export async function editRatePeriod(actor: Actor, id: string, input: CommissionRatePeriodEditInput): Promise<CommissionRatePeriod> {
+  requireOperation(actor, "commission.rates.manage");
+  requireModuleAction(actor, "commissions", "edit");
+  const periods = await loadCommissionRatePeriods();
+  const existing = periods.find((item) => item.id === id);
+  if (!existing) throw notFound("Rate period");
+  if (ratePeriodStatus(existing, today()) === "expired") throw expiredRatePeriod();
+  if (input.version !== existing.version) throw staleRatePeriod();
+  checkPeriodKey(input);
+  const reason = input.reason?.trim() || undefined;
+  const candidate: CommissionRatePeriodInput = {
+    id: existing.id, product: input.product, designation: input.designation, role: input.role,
+    rateBp: input.rateBp, effectiveFrom: input.effectiveFrom, effectiveUntil: input.effectiveUntil,
+  };
+  const problem = ratePeriodProblem(candidate, periods);
+  if (problem) throw periodProblemError(problem);
+  if (ratePeriodStatus(candidate, today()) === "expired") {
+    throw invalid("A saved period cannot be changed to an already-expired range. Set Effective until to today or later, or remove the period instead.");
+  }
+  const updated: CommissionRatePeriod = { ...candidate, id: existing.id, version: existing.version + 1 };
+  const lockKey = ratePeriodLockKey(updated);
+  const endDate = updated.effectiveUntil ?? openEnd;
+  try {
+    await transactRateChange(actor, input.product === "VIP" || existing.product === "VIP", {
+      variableDefinitions: "$id: UUID!, $version: Int!, $p: String!, $d: String!, $r: String!, $rate: Int!, $from: Date!, $until: Date, $at: Timestamp!, $lockKey: String!, $fromDate: Date!, $endDate: Date!",
+      fields: `lock: commissionRateLock_upsert(data: { scheduleKey: $lockKey })
+lockBump: commissionRateLock_updateMany(where: { scheduleKey: { eq: $lockKey } }, data: { version_update: { inc: 1 } })
+query @redact {
+  overlap: commissionRatePeriods(where: { _and: [
+    { id: { ne: $id } },
+    { product: { eq: $p } }, { designation: { eq: $d } }, { role: { eq: $r } },
+    { effectiveFrom: { le: $endDate } },
+    { _or: [{ effectiveUntil: { isNull: true } }, { effectiveUntil: { ge: $fromDate } }] }
+  ] }, limit: 1) @check(expr: "this.size() == 0", message: "RATE_PERIOD_OVERLAP") { id }
+}
+period: commissionRatePeriod_updateMany(where: { id: { eq: $id }, version: { eq: $version } }, data: { product: $p, designation: $d, role: $r, rateBp: $rate, effectiveFrom: $from, effectiveUntil: $until, updatedAt: $at, version_update: { inc: 1 } }) @check(expr: "this == 1", message: "STALE_RATE_PERIOD")`,
+      variables: { id: existing.id, version: input.version, p: updated.product, d: updated.designation, r: updated.role, rate: updated.rateBp, from: updated.effectiveFrom, until: updated.effectiveUntil, at: nowIso(), lockKey, fromDate: updated.effectiveFrom, endDate },
+      audit: [{ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_RATE_PERIOD_UPDATED, entityType: "commission-rate-period", entityId: existing.id, details: { module: "commissions", previousValue: periodValue(existing), newValue: periodValue(updated), ...(reason ? { reason } : {}) } }],
+      markers: { STALE_RATE_PERIOD: staleRatePeriod(), RATE_PERIOD_OVERLAP: ratePeriodOverlapMarker() },
+    });
+  } catch (error) {
+    if (uniqueViolation(error)) throw conflict("rate_period_exists", "A rate period with this start date already exists for the same product, position and commission type.");
+    throw error;
+  }
+  if (existing.product === "VIP" || updated.product === "VIP") await recheckReadyVipNumbers(actor);
+  return updated;
+}
+
+export async function removeRatePeriod(actor: Actor, id: string, input: { version: number; reason?: string }): Promise<void> {
+  requireOperation(actor, "commission.rates.manage");
+  requireModuleAction(actor, "commissions", "edit");
+  const periods = await loadCommissionRatePeriods();
+  const existing = periods.find((item) => item.id === id);
+  if (!existing) throw notFound("Rate period");
+  if (ratePeriodStatus(existing, today()) === "expired") throw expiredRatePeriod();
+  if (input.version !== existing.version) throw staleRatePeriod();
+  const reason = input.reason?.trim() || undefined;
+  await transactRateChange(actor, existing.product === "VIP", {
+    variableDefinitions: "$id: UUID!, $version: Int!",
+    fields: 'period: commissionRatePeriod_deleteMany(where: { id: { eq: $id }, version: { eq: $version } }) @check(expr: "this == 1", message: "STALE_RATE_PERIOD")',
+    variables: { id: existing.id, version: input.version },
+    audit: [{ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_RATE_PERIOD_REMOVED, entityType: "commission-rate-period", entityId: existing.id, details: { module: "commissions", previousValue: periodValue(existing), ...(reason ? { reason } : {}) } }],
+    markers: { STALE_RATE_PERIOD: staleRatePeriod() },
+  });
+  if (existing.product === "VIP") await recheckReadyVipNumbers(actor);
 }
 
 export async function setClawbackAddendum(actor: Actor, memberId: string, signedDate: string | null): Promise<void> {
@@ -491,10 +798,17 @@ export async function setContractStartDate(actor: Actor, memberId: string, start
 }
 
 /** Re-issues pending VIP numbers after a rate change; a contract whose rates are still missing keeps its blocker. */
-async function issueReadyVipNumbers(actor: Actor, memberId: string, role: "DSC" | "DRI"): Promise<void> {
-  const sales = await listAll<{ id: string; contract: Ref; sellerMember: Ref; referrerMember: Ref }>("sales", "id contract { id } sellerMember { id } referrerMember { id }");
+async function issueReadyVipNumbers(actor: Actor, memberId: string, role: "DSC" | "DRI", reason = "override-change"): Promise<void> {
+  let sales: Array<{ id: string; contract: Ref; sellerMember: Ref; referrerMember: Ref }>;
+  try {
+    sales = await listAll<{ id: string; contract: Ref; sellerMember: Ref; referrerMember: Ref }>("sales", "id contract { id } sellerMember { id } referrerMember { id }");
+  } catch (error) {
+    // The override save already committed; queue a durable retry of the pending-contract pass.
+    await recordVipRecheckFailure(VIP_RECHECK_ALL, reason, error);
+    return;
+  }
   const targets = sales.filter((row) => (role === "DSC" ? row.sellerMember?.id : row.referrerMember?.id) === memberId && row.contract);
-  for (const target of targets) await issueReadyVipNumber(actor, target.contract!.id);
+  for (const target of targets) await recheckVipContractSafely(actor, target.contract!.id, reason);
 }
 
 /** Recheck existing receipts when another prerequisite (an approval, payment code or rate) changes. */
@@ -509,10 +823,10 @@ export async function issueReadyVipNumber(actor: Actor, contractId: string): Pro
     }
     const sale = (await loadSaleForContract(contract.id))?.sale;
     if (!sale?.approval) return false;
-    const [payments, settings, numbers, referralVerified] = await Promise.all([
-      loadPaymentsOfContract(contract.id, sale.id), loadCommissionRateSettings(), loadMonthVipNumbers(), loadVipReferralVerified(sale),
+    const [payments, rateContext, numbers, referralVerified] = await Promise.all([
+      loadPaymentsOfContract(contract.id, sale.id), loadVipIssuanceRateContext(), loadMonthVipNumbers(), loadVipReferralVerified(sale),
     ]);
-    const issuance = vipIssuance(contract, sale, payments, settings, numbers, referralVerified);
+    const issuance = vipIssuance(contract, sale, payments, rateContext, numbers, referralVerified);
     if (!issuance || "blocker" in issuance) return false;
     const effects = commissionEffects();
     issueVipNumberFx(effects, actor, contract, sale, issuance);
@@ -624,74 +938,135 @@ export async function payoutLists(actor: Actor): Promise<CommissionPayoutList[]>
   }));
 }
 
+const isRetryConflict = (error: unknown): boolean =>
+  error instanceof Error && "code" in error && (error as { code?: string }).code === "retry";
+
+async function readMonthLockVersion(month: string): Promise<number> {
+  await dbWrite(`mutation($m: String!) { monthLock_upsert(data: { month: $m }) }`, { m: month });
+  const read = await dbRead<{ monthLock: { version: number } | null }>(
+    `query($m: String!) { monthLock(key: { month: $m }) { version } }`, { m: month });
+  return read.monthLock?.version ?? 0;
+}
+
+async function loadClosedMonthSnapshot(month: string): Promise<ClosedMonth | null> {
+  const read = await dbRead<{ closedMonths: Array<{ snapshot: ClosedMonth | null }> }>(
+    `query($m: String!) { closedMonths(where: { month: { eq: $m } }, limit: 1) { snapshot } }`, { m: month });
+  return read.closedMonths[0]?.snapshot ?? null;
+}
+
+/** Bumps the month's shared optimistic version so edits, preparation, close and approval do not overlap. */
+function monthLockFields(alias: string): string[] {
+  return [
+    `${alias}: monthLock_updateMany(where: { month: { eq: $m }, version: { eq: $lockVersion } }, data: { version_update: { inc: 1 } }) @check(expr: "this == 1", message: "STALE_MONTH")`,
+  ];
+}
+
 export async function preparePayoutList(actor: Actor, month: string): Promise<CommissionPayoutList> {
   requireOperation(actor, "commission.payout.prepare");
   const clean = month.trim();
-  const [commissions, lists, closed] = await Promise.all([loadCommissions(), loadCommissionPayoutLists(), listAll<{ month: string }>("closedMonths", "month")]);
-  if (!closed.some((row) => row.month === clean)) throw conflict("month_not_closed", "Close the ready-to-pay month before preparing its payout list.");
-  const list = payoutListOf(clean, commissions, lists, actor.userId);
-  if (!list) throw conflict("nothing_to_list", "No commissions ready to pay are waiting for a payout list in this month.");
-  await transact(actor, {
-    variableDefinitions: "$d: CommissionPayoutList_Data!",
-    fields: "list: commissionPayoutList_insert(data: $d)",
-    variables: { d: list.data },
-    audit: [{ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_PAYOUT_LIST_PREPARED, entityType: "commission", entityId: String(list.data.id), details: { module: "commissions", newValue: clean, relatedRecordIds: list.commissionIds } }],
-  });
-  return (await loadCommissionPayoutList(String(list.data.id)))!;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const closed = await listAll<{ month: string }>("closedMonths", "month");
+    if (!closed.some((row) => row.month === clean)) throw conflict("month_not_closed", "Close the ready-to-pay month before preparing its payout list.");
+    const lockVersion = await readMonthLockVersion(clean);
+    const [commissions, lists] = await Promise.all([loadCommissions(), loadCommissionPayoutLists()]);
+    const list = payoutListOf(clean, commissions, lists, actor.userId);
+    if (!list) throw conflict("nothing_to_list", "No commissions ready to pay are waiting for a payout list in this month.");
+    try {
+      await transact(actor, {
+        variableDefinitions: "$d: CommissionPayoutList_Data!, $m: String!, $lockVersion: Int!",
+        fields: [
+          ...monthLockFields("monthBump"),
+          "list: commissionPayoutList_insert(data: $d)",
+        ].join("\n"),
+        variables: { d: list.data, m: clean, lockVersion },
+        audit: [{ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_PAYOUT_LIST_PREPARED, entityType: "commission", entityId: String(list.data.id), details: { module: "commissions", newValue: clean, relatedRecordIds: list.commissionIds } }],
+        markers: { STALE_MONTH: conflict("retry", "The payout list or a commission changed while it was being prepared. Try again.") },
+      });
+      return (await loadCommissionPayoutList(String(list.data.id)))!;
+    } catch (error) {
+      if (isRetryConflict(error) && attempt < 3) continue;
+      if (isRetryConflict(error)) throw conflict("busy", "This payout list is busy. Try again in a moment.");
+      throw error;
+    }
+  }
+  throw conflict("busy", "This payout list is busy. Try again in a moment.");
 }
 
 export async function approvePayoutList(actor: Actor, id: string): Promise<CommissionPayoutList> {
   requireOperation(actor, "commission.approve");
-  const list = await loadCommissionPayoutList(id);
-  if (!list) throw notFound("Payout list");
-  if (list.approvedAt) throw conflict("already_approved", "This payout list is already approved.");
-  const [commissions, clawbacks, members] = await Promise.all([loadCommissions(), loadCommissionClawbacks(), loadMembersFull()]);
-  const records = list.entries.map(({ commissionId }) => commissions.find((item) => item.id === commissionId)).filter((item): item is Commission => Boolean(item));
-  const eligible = records.filter((item) => item.status === "released" && item.releaseDate?.slice(0, 7) === list.month);
-  if (!eligible.length) throw conflict("nothing_eligible", "Every commission on this list is held or cancelled.");
-  const approvedAt = nowIso();
-  // Doc 08 §11.2: the audit flags a self-approval and the roles the same person holds.
-  const roles = activeRoles(actor.identity);
-  const selfNote = list.preparedBy === actor.userId
-    ? `Self-approved: the same person prepared and approved this payout list (roles: ${roles.length ? roles.join(", ") : "none"}).`
-    : undefined;
-  const effects = commissionEffects();
-  for (const [index, commission] of eligible.entries()) {
-    const alias = `ap${index}`;
-    commissionUpdate(commission.id, alias, "released", { status: "approved", approvedById: actor.userId }, effects);
-    appendHistoryFx(commission.id, `${alias}r`, eventOf(commission, actor.userId, BUSINESS_AUDIT_ACTIONS.COMMISSION_APPROVED, selfNote ?? null), effects);
-    effects.audits.push({ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_APPROVED, entityType: "commission", entityId: commission.id, details: { module: "commissions", previousValue: "released", newValue: "approved", ...(selfNote ? { reason: selfNote } : {}), relatedRecordIds: [commission.saleId] } });
-  }
-  // Paybacks come out of each signed IST's approved payouts, oldest first, capped at what is payable (2026-11-22).
-  const offsets: NonNullable<CommissionPayoutList["offsets"]> = [];
-  const byMember = new Map(members.map((member) => [member.id, member]));
-  for (const memberId of new Set(eligible.map((item) => item.recipientMemberId))) {
-    const member = byMember.get(memberId);
-    if (!member || member.designation === "OST") continue;
-    const payable = eligible.filter((item) => item.recipientMemberId === memberId).reduce((sum, item) => sum + item.amountCentavos, 0);
-    const open = clawbacks.filter((item) => item.recipientMemberId === memberId);
-    for (const { clawbackId, amountCentavos } of planClawbackOffsets(open, member.clawbackAddendumSignedDate ?? null, payable)) {
-      const clawback = open.find((item) => item.id === clawbackId)!;
-      clawbackRecoveryFx(effects, actor, clawback, amountCentavos, `PAYOUT-OFFSET:${id}:${clawbackId}`);
-      offsets.push({ recipientMemberId: memberId, clawbackId, amountCentavos });
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const list = await loadCommissionPayoutList(id);
+    if (!list) throw notFound("Payout list");
+    if (list.approvedAt) throw conflict("already_approved", "This payout list is already approved.");
+    const lockVersion = await readMonthLockVersion(list.month);
+    const [commissions, clawbacks, members] = await Promise.all([loadCommissions(), loadCommissionClawbacks(), loadMembersFull()]);
+    const records = list.entries.map(({ commissionId }) => commissions.find((item) => item.id === commissionId)).filter((item): item is Commission => Boolean(item));
+    const eligible = records.filter((item) => item.status === "released" && item.releaseDate?.slice(0, 7) === list.month);
+    if (!eligible.length) throw conflict("nothing_eligible", "Every commission on this list is held or cancelled.");
+    const staleEntry = list.entries.find((entry) => {
+      const commission = commissions.find((item) => item.id === entry.commissionId);
+      return commission && (commission.amountCentavos !== entry.amountCentavos || (commission.status === "released" && commission.releaseDate?.slice(0, 7) !== list.month));
+    });
+    if (staleEntry) throw conflict("list_changed", "A commission on this payout list changed after it was prepared. Refresh before approving.");
+    const approvedAt = nowIso();
+    // Doc 08 §11.2: the audit flags a self-approval and the roles the same person holds.
+    const roles = activeRoles(actor.identity);
+    const selfNote = list.preparedBy === actor.userId
+      ? `Self-approved: the same person prepared and approved this payout list (roles: ${roles.length ? roles.join(", ") : "none"}).`
+      : undefined;
+    const effects = commissionEffects();
+    for (const [index, commission] of eligible.entries()) {
+      const alias = `ap${index}`;
+      commissionUpdate(commission.id, alias, "released", { status: "approved", approvedById: actor.userId, approvedAt }, effects, "COMMISSION_CHANGED");
+      appendHistoryFx(commission.id, `${alias}r`, eventOf(commission, actor.userId, BUSINESS_AUDIT_ACTIONS.COMMISSION_APPROVED, selfNote ?? null), effects);
+      effects.audits.push({ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_APPROVED, entityType: "commission", entityId: commission.id, details: { module: "commissions", previousValue: "released", newValue: "approved", ...(selfNote ? { reason: selfNote } : {}), relatedRecordIds: [commission.saleId] } });
+    }
+    // Paybacks come out of each signed IST's approved payouts, oldest first, capped at what is payable (2026-11-22).
+    const offsets: NonNullable<CommissionPayoutList["offsets"]> = [];
+    const byMember = new Map(members.map((member) => [member.id, member]));
+    for (const memberId of new Set(eligible.map((item) => item.recipientMemberId))) {
+      const member = byMember.get(memberId);
+      if (!member || member.designation === "OST") continue;
+      const payable = eligible.filter((item) => item.recipientMemberId === memberId).reduce((sum, item) => sum + item.amountCentavos, 0);
+      const open = clawbacks.filter((item) => item.recipientMemberId === memberId);
+      for (const { clawbackId, amountCentavos } of planClawbackOffsets(open, member.clawbackAddendumSignedDate ?? null, payable)) {
+        const clawback = open.find((item) => item.id === clawbackId)!;
+        clawbackRecoveryFx(effects, actor, clawback, amountCentavos, `PAYOUT-OFFSET:${id}:${clawbackId}`);
+        offsets.push({ recipientMemberId: memberId, clawbackId, amountCentavos });
+      }
+    }
+    effects.definitions.push("$listId: UUID!", "$approver: UUID!", "$at: Timestamp!", "$approvedIds: Any!", "$offsets: Any!", "$m: String!", "$lockVersion: Int!");
+    effects.variables["listId"] = id;
+    effects.variables["approver"] = actor.userId;
+    effects.variables["at"] = approvedAt;
+    effects.variables["approvedIds"] = eligible.map((item) => item.id);
+    effects.variables["offsets"] = offsets;
+    effects.variables["m"] = list.month;
+    effects.variables["lockVersion"] = lockVersion;
+    effects.fields.unshift(...monthLockFields("monthBump"));
+    effects.fields.push('list: commissionPayoutList_updateMany(where: { id: { eq: $listId }, approvedAt: { isNull: true } }, data: { approvedById: $approver, approvedAt: $at, approvedCommissionIds: $approvedIds, offsets: $offsets })\nquery @redact { l: commissionPayoutList(id: $listId) @check(expr: "response.list == 1", message: "ALREADY_APPROVED") { id } }');
+    effects.audits.push({ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_PAYOUT_LIST_APPROVED, entityType: "commission", entityId: id, details: { module: "commissions", previousValue: "prepared", newValue: "approved", ...(selfNote ? { reason: selfNote } : {}), relatedRecordIds: eligible.map((item) => item.id) } });
+    try {
+      await transact(actor, {
+        variableDefinitions: effects.definitions.join(", "),
+        fields: effects.fields.join("\n"),
+        variables: effects.variables,
+        audit: effects.audits,
+        markers: {
+          ALREADY_APPROVED: conflict("already_approved", "This payout list was approved by someone else."),
+          STALE_MONTH: conflict("retry", "The payout list or a commission changed while it was being approved. Try again."),
+          COMMISSION_CHANGED: conflict("retry", "A commission changed while the payout list was being approved. Try again."),
+          STALE_ROW: conflict("retry", "A payback changed while the payout list was being approved. Try again."),
+        },
+      });
+      return (await loadCommissionPayoutList(id))!;
+    } catch (error) {
+      if (isRetryConflict(error) && attempt < 3) continue;
+      if (isRetryConflict(error)) throw conflict("busy", "This payout list is busy. Try again in a moment.");
+      throw error;
     }
   }
-  effects.definitions.push("$listId: UUID!", "$approver: UUID!", "$at: Timestamp!", "$approvedIds: Any!", "$offsets: Any!");
-  effects.variables["listId"] = id;
-  effects.variables["approver"] = actor.userId;
-  effects.variables["at"] = approvedAt;
-  effects.variables["approvedIds"] = eligible.map((item) => item.id);
-  effects.variables["offsets"] = offsets;
-  effects.fields.push('list: commissionPayoutList_updateMany(where: { id: { eq: $listId }, approvedAt: { isNull: true } }, data: { approvedById: $approver, approvedAt: $at, approvedCommissionIds: $approvedIds, offsets: $offsets })\nquery @redact { l: commissionPayoutList(id: $listId) @check(expr: "response.list == 1", message: "ALREADY_APPROVED") { id } }');
-  effects.audits.push({ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_PAYOUT_LIST_APPROVED, entityType: "commission", entityId: id, details: { module: "commissions", previousValue: "prepared", newValue: "approved", ...(selfNote ? { reason: selfNote } : {}), relatedRecordIds: eligible.map((item) => item.id) } });
-  await transact(actor, {
-    variableDefinitions: effects.definitions.join(", "),
-    fields: effects.fields.join("\n"),
-    variables: effects.variables,
-    audit: effects.audits,
-    markers: { ALREADY_APPROVED: conflict("already_approved", "This payout list was approved by someone else.") },
-  });
-  return (await loadCommissionPayoutList(id))!;
+  throw conflict("busy", "This payout list is busy. Try again in a moment.");
 }
 
 // ---------------------------------------------------------------- clawbacks
@@ -866,13 +1241,13 @@ export async function saveAllowanceReview(actor: Actor, input: AllowanceReviewIn
 }
 
 // ---------------------------------------------------------------- commission views and Finance decisions
-type ViewContext = { customers: Map<string, string>; contractLabels: Map<string, string>; igpLabels: Map<string, string>; customerIdOf: Map<string, string> };
+type ViewContext = { customers: Map<string, string>; contractLabels: Map<string, string>; igpLabels: Map<string, string>; vipIssueDates: Map<string, string>; igpIssueDates: Map<string, string>; customerIdOf: Map<string, string> };
 
 async function viewContext(): Promise<ViewContext> {
   const [customers, contracts, igp] = await Promise.all([
     listAll<{ id: string; displayName: string }>("customers", "id displayName"),
-    listAll<{ id: string; vipNumber: string | null; raNumber: string | null }>("contracts", "id vipNumber raNumber"),
-    listAll<{ id: string; seriesNumber: string }>("igpSales", "id seriesNumber"),
+    listAll<{ id: string; vipNumber: string | null; raNumber: string | null; vipNumberIssuedDate: string | null }>("contracts", "id vipNumber raNumber vipNumberIssuedDate"),
+    listAll<{ id: string; seriesNumber: string; date: string }>("igpSales", "id seriesNumber date"),
   ]);
   const rows = await listAll<{ id: string; contract: { customer: Ref } | null; igpSale: { customer: Ref } | null }>("commissions", "id contract { customer { id } } igpSale { customer { id } }");
   const customerIdOf = new Map<string, string>();
@@ -884,13 +1259,20 @@ async function viewContext(): Promise<ViewContext> {
     customers: new Map(customers.map((row) => [row.id, row.displayName])),
     contractLabels: new Map(contracts.map((row) => [row.id, row.vipNumber ?? row.raNumber ?? row.id])),
     igpLabels: new Map(igp.map((row) => [row.id, row.seriesNumber])),
+    vipIssueDates: new Map(contracts.flatMap((row) => row.vipNumberIssuedDate ? [[row.id, row.vipNumberIssuedDate] as const] : [])),
+    igpIssueDates: new Map(igp.map((row) => [row.id, row.date])),
     customerIdOf,
   };
 }
 
 function viewOf(commission: Commission, context: ViewContext): CommissionView {
+  const issueDate = commission.rateIssuedOn ?? (commission.product === "IGP" ? context.igpIssueDates.get(commission.saleId) : context.vipIssueDates.get(commission.contractId)) ?? null;
+  const rateDate = commission.rateEffectiveFrom ?? issueDate;
+  const rateDateLabel = commission.rateSource === "override" ? "Seller override" : commission.rateEffectiveFrom ? "Effective from" : issueDate ? "Issued on" : "No date recorded";
   return {
     ...commission,
+    rateDate,
+    rateDateLabel,
     customerName: context.customers.get(context.customerIdOf.get(commission.id) ?? "") ?? "Unknown customer",
     saleReference: commission.product === "IGP" ? context.igpLabels.get(commission.saleId) ?? commission.saleId : context.contractLabels.get(commission.contractId),
     payoutReleaseDate: commission.releaseDate ? payoutReleaseDateFor(commission.releaseDate) : null,
@@ -972,22 +1354,87 @@ export async function adjust(actor: Actor, id: string, percentBp: number, reason
   requireOperation(actor, "commission.approve");
   const text = reason.trim();
   if (!text) throw invalid("A reason is required.", { reason: "A reason is required." });
-  const commission = await loadCommissionForDecision(actor, id);
-  if (commission.releaseDate) throw conflict("already_released", "A commission that is ready to pay cannot change its frozen rate.");
-  if (commission.status === "paid" || commission.status === "cancelled") throw conflict("not_adjustable", "A paid or cancelled commission cannot be adjusted here.");
-  if (commission.payout) throw conflict("payout_recorded", "A commission with a recorded payout cannot be adjusted.");
-  if (!Number.isInteger(percentBp) || percentBp <= 0 || percentBp > 10_000) throw invalid("Enter a percentage greater than 0 and at most 100.", { percentBp: "Enter a percentage greater than 0 and at most 100." });
-  const amountCentavos = applyBasisPoints(commission.basisCentavos, percentBp);
-  const previous = `${commission.percentBp}bp / ${commission.amountCentavos}`;
-  const history = eventOf(commission, actor.userId, BUSINESS_AUDIT_ACTIONS.COMMISSION_ADJUSTED, text);
-  await transact(actor, {
-    variableDefinitions: "$id: UUID!, $bp: Int!, $amt: Int64!, $h: Any!",
-    fields: 'row: commission_updateMany(where: { id: { eq: $id }, releaseDate: { isNull: true }, payoutInitiatedAt: { isNull: true } }, data: { percentBp: $bp, amountCentavos: $amt, history: $h })\nquery @redact { c: commission(id: $id) @check(expr: "response.row == 1", message: "NOT_ADJUSTABLE") { id } }',
-    variables: { id, bp: percentBp, amt: centavosToInt64(amountCentavos), h: history },
-    audit: [{ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_ADJUSTED, entityType: "commission", entityId: id, details: { module: "commissions", previousValue: previous, newValue: `${percentBp}bp / ${amountCentavos}`, reason: text } }],
-    markers: { NOT_ADJUSTABLE: conflict("not_adjustable", "This commission can no longer be adjusted.") },
-  });
-  return viewOf((await loadCommission(id))!, await viewContext());
+  if (!Number.isInteger(percentBp) || percentBp < 0 || percentBp > 10_000) throw invalid("Enter a percentage from 0 to 100.", { percentBp: "Enter a percentage from 0 to 100." });
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const commission = await loadCommissionForDecision(actor, id);
+    if (commission.status === "paid" || commission.status === "cancelled") throw conflict("not_adjustable", "A paid or cancelled commission cannot be edited here.");
+    if (commission.status === "approved" || commission.approvedBy || commission.approvedAt) throw conflict("rate_locked", "This commission is already on an approved payout list, so its rate can no longer change.");
+    if (commission.payout) throw conflict("payout_recorded", "A commission with a recorded payout cannot have its rate edited.");
+    if (commission.status !== "released" && commission.status !== "on_hold") throw conflict("not_adjustable", "This commission cannot have its rate edited here.");
+    let amountCentavos: number;
+    try {
+      amountCentavos = commissionStageAmount(commission.basisCentavos, percentBp, commission.product ?? "VIP", commission.stage ?? "stage1");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "This percentage does not produce a whole number of centavos.";
+      throw invalid(message, { percentBp: message });
+    }
+    const releaseMonth = commission.releaseDate?.slice(0, 7) ?? null;
+    const lockMonth = releaseMonth ?? `commission:${commission.id}`;
+    const lockVersion = await readMonthLockVersion(lockMonth);
+    const [lists, closedSnapshot] = await Promise.all([
+      loadCommissionPayoutLists(),
+      releaseMonth ? loadClosedMonthSnapshot(releaseMonth) : Promise.resolve(null),
+    ]);
+    if (lists.some((list) => list.approvedAt && (list.approvedCommissionIds?.includes(id) || list.entries.some((entry) => entry.commissionId === id)))) {
+      throw conflict("rate_locked", "This commission is already on an approved payout list, so its rate can no longer change.");
+    }
+    const preparedLists = lists.filter((list) => !list.approvedAt && list.entries.some((entry) => entry.commissionId === id));
+    const nextClosedSnapshot = releaseMonth && closedSnapshot && typeof closedSnapshot.releasedCommissionCentavos === "number"
+      ? { ...closedSnapshot, releasedCommissionCentavos: closedSnapshot.releasedCommissionCentavos + (amountCentavos - commission.amountCentavos) }
+      : null;
+    const previous = `${commission.percentBp}bp / ${commission.amountCentavos}`;
+    const history = eventOf(commission, actor.userId, BUSINESS_AUDIT_ACTIONS.COMMISSION_ADJUSTED, text);
+    const variableDefinitions = [
+      "$id: UUID!", "$bp: Int!", "$amt: Int64!", "$h: Any!", "$prevBp: Int!", "$prevAmt: Int64!", "$m: String!", "$lockVersion: Int!",
+    ];
+    const variables: Record<string, unknown> = {
+      id, bp: percentBp, amt: centavosToInt64(amountCentavos), h: history,
+      prevBp: commission.percentBp, prevAmt: centavosToInt64(commission.amountCentavos), m: lockMonth, lockVersion,
+    };
+    const fields = [
+      ...monthLockFields("monthBump"),
+      'row: commission_updateMany(where: { id: { eq: $id }, status: { in: ["released", "on_hold"] }, approvedById: { isNull: true }, approvedAt: { isNull: true }, payoutInitiatedAt: { isNull: true }, payoutConfirmedAt: { isNull: true }, percentBp: { eq: $prevBp }, amountCentavos: { eq: $prevAmt } }, data: { percentBp: $bp, amountCentavos: $amt, history: $h }) @check(expr: "this == 1", message: "STALE_COMMISSION")',
+    ];
+    if (nextClosedSnapshot && releaseMonth) {
+      variableDefinitions.push("$cm: String!", "$cs: Any!");
+      variables.cm = releaseMonth;
+      variables.cs = nextClosedSnapshot;
+      fields.push('closedMonth: closedMonth_updateMany(where: { month: { eq: $cm } }, data: { snapshot: $cs }) @check(expr: "this == 1", message: "STALE_MONTH")');
+    }
+    preparedLists.forEach((list, index) => {
+      const alias = `pl${index}`;
+      variableDefinitions.push(`$${alias}Id: UUID!`, `$${alias}Entries: Any!`);
+      variables[`${alias}Id`] = list.id;
+      variables[`${alias}Entries`] = list.entries.map((entry) => entry.commissionId === id ? { ...entry, amountCentavos } : entry);
+      fields.push(`${alias}: commissionPayoutList_updateMany(where: { id: { eq: $${alias}Id }, approvedAt: { isNull: true } }, data: { entries: $${alias}Entries }) @check(expr: "this == 1", message: "LIST_APPROVED")`);
+    });
+    try {
+      await transact(actor, {
+        variableDefinitions: variableDefinitions.join(", "),
+        fields: fields.join("\n"),
+        variables,
+        audit: [{
+          action: BUSINESS_AUDIT_ACTIONS.COMMISSION_ADJUSTED, entityType: "commission", entityId: id,
+          details: {
+            module: "commissions", previousValue: previous, newValue: `${percentBp}bp / ${amountCentavos}`, reason: text,
+            relatedRecordIds: [commission.saleId, ...preparedLists.map((list) => list.id)],
+            ...(nextClosedSnapshot && releaseMonth ? { closedMonth: releaseMonth, closedMonthPreviousValue: String(closedSnapshot!.releasedCommissionCentavos), closedMonthNewValue: String(nextClosedSnapshot.releasedCommissionCentavos) } : {}),
+          },
+        }],
+        markers: {
+          STALE_MONTH: conflict("retry", "The payout list or month changed while the rate was being saved. Try again."),
+          STALE_COMMISSION: conflict("retry", "This commission changed while the rate was being saved. Try again."),
+          LIST_APPROVED: conflict("list_approved", "This commission's payout list was approved while you were working. Reload and try again."),
+        },
+      });
+      return viewOf((await loadCommission(id))!, await viewContext());
+    } catch (error) {
+      if (isRetryConflict(error) && attempt < 5) continue;
+      if (isRetryConflict(error)) throw conflict("busy", "This commission is busy. Try again in a moment.");
+      throw error;
+    }
+  }
+  throw conflict("busy", "This commission is busy. Try again in a moment.");
 }
 
 export async function resolveHold(actor: Actor, id: string, action: "keep" | "cancel" | "restore", reason: string): Promise<CommissionView> {
@@ -1008,7 +1455,7 @@ export async function resolveHold(actor: Actor, id: string, action: "keep" | "ca
   const history = eventOf(commission, actor.userId, BUSINESS_AUDIT_ACTIONS.COMMISSION_HOLD_RESOLVED, `${action}: ${text}`);
   const effects = commissionEffects();
   if (action === "restore") {
-    commissionUpdate(commission.id, "rho", "on_hold", { status: commission.approvedAt ? "approved" : "released", holdReason: null, holdTrigger: null }, effects);
+    commissionUpdate(commission.id, "rho", "on_hold", { status: commission.approvedAt || commission.approvedBy ? "approved" : "released", holdReason: null, holdTrigger: null }, effects);
     appendHistoryFx(commission.id, "rhoh", history, effects);
   } else if (action === "cancel") {
     commissionUpdate(commission.id, "rho", "on_hold", { status: "cancelled" }, effects);

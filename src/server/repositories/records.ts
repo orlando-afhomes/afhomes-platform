@@ -1,6 +1,7 @@
 import "server-only";
 import type { Contract } from "@/modules/contracts/types";
-import type { Commission, CommissionClawback, CommissionPayoutList, CommissionRateSetting, VipPositionRate } from "@/modules/commissions/types";
+import type { Commission, CommissionClawback, CommissionPayoutList, CommissionRatePeriod, CommissionRateSetting } from "@/modules/commissions/types";
+import type { Designation } from "@/modules/organization/types";
 import type { AllowanceReview, AllowanceReviewInput } from "@/modules/commissions/allowances";
 import type { Membership } from "@/modules/membership/types";
 import type { GiftLedgerEntry, ResortSpend, SpendRefund, WaiverRequest } from "@/modules/stay-points/types";
@@ -127,6 +128,12 @@ export async function loadCustomerListPage(filter: { statuses?: readonly string[
 export async function loadCustomer(id: string): Promise<Customer | null> {
   const result = await dbRead<{ customer: CustomerRow | null }>(`query($id: UUID!) { customer(id: $id) { ${CUSTOMER_FIELDS} } }`, { id });
   return result.customer ? toCustomer(result.customer) : null;
+}
+
+/** The raw stored profile JSON, for server-only metadata merges that must not write derived columns back. */
+export async function loadCustomerProfile(id: string): Promise<Json | null> {
+  const result = await dbRead<{ customer: { profile: Json | null } | null }>(`query($id: UUID!) { customer(id: $id) { profile } }`, { id });
+  return result.customer?.profile ?? null;
 }
 
 /** Customers holding one of these official Customer IDs (manual duplicate validation). */
@@ -481,7 +488,7 @@ export async function loadLedgerEntries(membershipId: string): Promise<GiftLedge
 // ---------------------------------------------------------------- commissions (F6)
 type CommissionRow = {
   id: string; product: string; role: string; stage: string; recipientName: string; recipientDesignation: string;
-  basisCentavos: string; percentBp: number; amountCentavos: string; releaseDate: string | null; status: string;
+  basisCentavos: string; percentBp: number; rateEffectiveFrom: string | null; rateSource: string | null; rateIssuedOn: string | null; amountCentavos: string; releaseDate: string | null; status: string;
   approvedAt: string | null; holdTrigger: string | null; holdReason: string | null; releaseRestorable: boolean | null; rereleaseAfter: string | null;
   payoutReference: string | null; payoutMethod: string | null; payoutDate: string | null; payoutCountedDate: string | null;
   payoutInitiatedAt: string | null; payoutConfirmedAt: string | null; payoutEvidenceFileName: string | null;
@@ -489,7 +496,7 @@ type CommissionRow = {
   sale: Ref; igpSale: Ref; contract: Ref; recipientMember: Ref; approvedBy: Ref; payoutProcessedBy: Ref;
 };
 export const COMMISSION_FIELDS = [
-  "id product role stage recipientName recipientDesignation basisCentavos percentBp amountCentavos releaseDate status approvedAt",
+  "id product role stage recipientName recipientDesignation basisCentavos percentBp rateEffectiveFrom rateSource rateIssuedOn amountCentavos releaseDate status approvedAt",
   "holdTrigger holdReason releaseRestorable rereleaseAfter payoutReference payoutMethod payoutDate payoutCountedDate",
   "payoutInitiatedAt payoutConfirmedAt payoutEvidenceFileName voidedPayouts history",
   "sale { id } igpSale { id } contract { id } recipientMember { id } approvedBy { id } payoutProcessedBy { id }",
@@ -500,7 +507,7 @@ export function toCommission(row: CommissionRow, options: { fullEvidence?: boole
   return {
     id: row.id, saleId: row.sale?.id ?? row.igpSale?.id ?? "", contractId: row.contract?.id ?? "",
     recipientMemberId: row.recipientMember?.id ?? "", recipientName: row.recipientName, recipientDesignation: row.recipientDesignation,
-    basisCentavos: int64ToCentavos(row.basisCentavos), percentBp: row.percentBp, amountCentavos: int64ToCentavos(row.amountCentavos),
+    basisCentavos: int64ToCentavos(row.basisCentavos), percentBp: row.percentBp, rateEffectiveFrom: row.rateEffectiveFrom, rateSource: row.rateSource as Commission["rateSource"], rateIssuedOn: row.rateIssuedOn ?? undefined, amountCentavos: int64ToCentavos(row.amountCentavos),
     product: row.product as Commission["product"], role: row.role as Commission["role"], stage: row.stage as Commission["stage"],
     ...(row.releaseDate ? { releaseDate: row.releaseDate } : {}),
     status: row.status as Commission["status"], approvedBy: row.approvedBy?.id ?? "", approvedAt: row.approvedAt ?? "",
@@ -531,6 +538,9 @@ export function commissionColumns(commission: Commission) {
     product: commission.product, role: commission.role, stage: commission.stage,
     basisCentavos: centavosToInt64(commission.basisCentavos), percentBp: commission.percentBp, amountCentavos: centavosToInt64(commission.amountCentavos),
     releaseDate: commission.releaseDate ?? null,
+    rateEffectiveFrom: commission.rateEffectiveFrom ?? null,
+    rateSource: commission.rateSource ?? null,
+    rateIssuedOn: commission.rateIssuedOn ?? null,
     status: commission.status,
     approvedById: commission.approvedBy || undefined,
     approvedAt: commission.approvedAt || null,
@@ -583,17 +593,30 @@ export async function loadCommissions(): Promise<Commission[]> {
   return (await listAll<CommissionRow>("commissions", COMMISSION_FIELDS)).map((row) => toCommission(row));
 }
 
-type RateSettingRow = { id: string; product: string; role: string; rateBp: number; standardRateBp: number | null; member: Ref };
+type RateSettingRow = { id: string; product: string; role: string; rateBp: number; version: number | null; member: Ref };
 export async function loadCommissionRateSettings(): Promise<CommissionRateSetting[]> {
   // The composite-key table has no id column, so the read orders by its updatedAt column instead.
-  const rows = await listAll<RateSettingRow>("commissionRateSettings", "member { id } product role rateBp standardRateBp", { orderBy: "[{ updatedAt: ASC }]" });
-  return rows.map((row) => ({ memberId: row.member?.id ?? "", product: row.product as "VIP" | "IGP", role: row.role as "DSC" | "DRI", rateBp: row.rateBp, standardRateBp: row.standardRateBp }));
+  const rows = await listAll<RateSettingRow>("commissionRateSettings", "member { id } product role rateBp version", { orderBy: "[{ updatedAt: ASC }]" });
+  return rows.map((row) => ({
+    memberId: row.member?.id ?? "", product: row.product as "VIP" | "IGP", role: row.role as "DSC" | "DRI",
+    rateBp: row.rateBp, ...(row.version != null ? { version: row.version } : {}),
+  }));
 }
 
-type PositionRateRow = { id: string; designation: string; role: string; rateBp: number; approvalReference: string };
-export async function loadVipPositionRates(): Promise<VipPositionRate[]> {
-  const rows = await listAll<PositionRateRow>("vipPositionRates", "designation role rateBp approvalReference", { orderBy: "[{ updatedAt: ASC }]" });
-  return rows.map((row) => ({ designation: row.designation as VipPositionRate["designation"], role: row.role as "DSC" | "DRI", rateBp: row.rateBp, approvalReference: row.approvalReference }));
+type RatePeriodRow = { id: string; product: string; designation: string; role: string; rateBp: number; effectiveFrom: string; effectiveUntil: string | null; version: number };
+export async function loadCommissionRatePeriods(): Promise<CommissionRatePeriod[]> {
+  const rows = await listAll<RatePeriodRow>("commissionRatePeriods", "id product designation role rateBp effectiveFrom effectiveUntil version", { orderBy: "[{ effectiveFrom: ASC }]" });
+  return rows.map((row) => ({
+    id: row.id, product: row.product as CommissionRatePeriod["product"], designation: row.designation as CommissionRatePeriod["designation"],
+    role: row.role as CommissionRatePeriod["role"], rateBp: row.rateBp, effectiveFrom: row.effectiveFrom,
+    effectiveUntil: row.effectiveUntil ?? null, version: row.version,
+  }));
+}
+
+/** Member positions used to resolve the dated rate schedule at issuance. */
+export async function loadMemberDesignations(): Promise<Map<string, Designation>> {
+  const rows = await listAll<{ id: string; designation: string }>("members", "id designation");
+  return new Map(rows.map((row) => [row.id, row.designation as Designation]));
 }
 
 type ClawbackRow = {

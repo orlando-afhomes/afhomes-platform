@@ -89,7 +89,7 @@ export const PURGE_KEEP_TABLES = new Set([
   "IssuedNumberReservation",
   "MonthLock",
   "ClosedMonth",
-  "VipPositionRate",
+  "CommissionRatePeriod",
   "TierLevel",
   "Product",
   "Experience",

@@ -244,6 +244,12 @@ describe.skipIf(!up)("customer applications and record access (emulators)", () =
     const draft = await customers.createCustomerDraft(clerk, draftInput(5, seller.id) as never);
     createdCustomerIds.push(draft.id);
     const uploaded = await customers.uploadCustomerIdImage(clerk, draft.id, PNG, "id.png");
+    const raw = await db.dbRead<{ customer: { profile: Record<string, unknown> } }>(`query($id: UUID!) { customer(id: $id) { profile } }`, { id: draft.id });
+    expect(raw.customer.profile.identityFile).toMatchObject({ fileId: uploaded.fileId });
+    expect(raw.customer.profile).toMatchObject({ firstName: "Test", email: `customer-${suffix}-5@example.com` });
+    for (const column of ["id", "displayName", "branchId", "ownerMemberId", "status", "governmentIdImage"]) {
+      expect(raw.customer.profile).not.toHaveProperty(column);
+    }
     const view = await customers.downloadCustomerIdImage(clerk, draft.id, uploaded.fileId);
     expect(view.bytes.length).toBe(PNG.length);
     expect(view.meta.contentType).toBe("image/png");

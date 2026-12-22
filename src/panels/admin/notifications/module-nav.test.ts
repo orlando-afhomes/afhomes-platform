@@ -48,6 +48,12 @@ describe("notificationDestination", () => {
     expect(notificationDestination({ module: "finance", action: "CLOSED_MONTH_CHANGED_AFTER_CLOSE" })).toEqual({ area: "finance", tab: "month-end-close" });
   });
 
+  it("opens commission rate-period events on the Rates tab", () => {
+    for (const action of ["COMMISSION_RATE_PERIOD_CREATED", "COMMISSION_RATE_PERIOD_UPDATED", "COMMISSION_RATE_PERIOD_REMOVED"]) {
+      expect(notificationDestination({ module: "commissions", action })).toEqual({ area: "commissions", tab: "rates" });
+    }
+  });
+
   it("points every badge-producing event to an existing tab", () => {
     for (const auditModule of AUDIT_MODULES) {
       for (const action of CREATION_ACTIONS[auditModule]) {

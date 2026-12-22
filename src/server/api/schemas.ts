@@ -722,26 +722,26 @@ const WorkbookTotals = z.strictObject({ baCentavos: money, paCentavos: money, pb
 const commissionRateBp = z.number().int().min(0).max(10_000);
 export const CommissionRateBody = z.strictObject({
   memberId: idField, product: z.enum(["VIP", "IGP"]), role: z.enum(["DSC", "DRI"]),
-  rateBp: commissionRateBp, standardRateBp: commissionRateBp.nullable(),
+  rateBp: commissionRateBp,
   reason: z.string().max(500).optional(),
 });
-export const VipPositionRateBody = z.strictObject({
-  designation: z.enum(["SVD", "SSM", "SM", "OST"]), role: z.enum(["DSC", "DRI"]),
-  rateBp: commissionRateBp, approvalReference: z.string().min(1).max(200),
+export const CommissionRateRemoveBody = z.strictObject({
+  memberId: idField, product: z.enum(["VIP", "IGP"]), role: z.enum(["DSC", "DRI"]),
+  reason: z.string().max(500).optional(),
 });
-export const ApplyVipPositionRateBody = z.strictObject({
-  memberId: idField,
-  standard: z.strictObject({
-    designation: z.enum(["SVD", "SSM", "SM", "OST"]), role: z.enum(["DSC", "DRI"]),
-    rateBp: commissionRateBp, approvalReference: z.string().min(1).max(200),
-  }),
-  serviceTermsReference: z.string().min(1).max(200),
-});
+const commissionRatePeriodFields = {
+  product: z.enum(["VIP", "IGP"]), designation: z.enum(["SVD", "SSM", "SM", "OST"]), role: z.enum(["DSC", "DRI"]),
+  rateBp: commissionRateBp, effectiveFrom: dateOnly, effectiveUntil: dateOnly.nullable(),
+  reason: z.string().max(500).optional(),
+};
+export const CommissionRatePeriodBody = z.strictObject(commissionRatePeriodFields);
+export const CommissionRatePeriodEditBody = z.strictObject({ ...commissionRatePeriodFields, version: z.number().int().min(1) });
+export const CommissionRatePeriodRemoveBody = z.strictObject({ version: z.number().int().min(1), reason: z.string().max(500).optional() });
 export const ClawbackAddendumBody = z.strictObject({ memberId: idField, signedDate: dateOnly.nullable() });
 export const ContractStartBody = z.strictObject({ memberId: idField, startDate: dateOnly.nullable() });
 export const PreparePayoutListBody = z.strictObject({ month: MONTH });
 export const ClawbackRecoveryBody = z.strictObject({ amountCentavos: z.number().int().min(1), reference: z.string().min(1).max(200) });
-export const CommissionAdjustBody = z.strictObject({ percentBp: z.number().int().min(1).max(10_000), reason: z.string().min(1).max(500) });
+export const CommissionAdjustBody = z.strictObject({ percentBp: z.number().int().min(0).max(10_000), reason: z.string().min(1).max(500) });
 export const CommissionHoldBody = z.strictObject({ action: z.enum(["keep", "cancel", "restore"]), reason: z.string().min(1).max(500) });
 export const CommissionPayoutBody = z.strictObject({
   reference: z.string().min(1).max(200), method: z.string().max(40).nullable().optional(),

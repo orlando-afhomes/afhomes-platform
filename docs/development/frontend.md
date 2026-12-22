@@ -387,7 +387,7 @@ Only eligible actions already visible in Activity count (business rules 12), inc
 | Sales Network and Registration Applications | `member` / canonical ID; `registration` / ID | Member and application lifecycle; loaded member detail or populated application sheet. An AA number is not the audit ID. |
 | Staff & Access, Departments and Roles | `staff`, `account`, `department`, `department-role` / ID; `system-role` / role key | Profile, account and access changes; matching profile, role or account dialog. A linked account is not a staff record. |
 | Commission register and payout lists | `commission` / entry or payout list ID | Commission lifecycle or payout-list preparation and approval; matching sheet. |
-| Commission position rates | `commission-position-rate` / `VIP-${designation}-${role}` | Rate set; populated rate view, not the blank Set Standard form. |
+| Commission rate periods | `commission-rate-period` / period ID | Added or edited periods; matching populated rate-period sheet. Removed periods remain in Activity only. |
 | Memberships and To Activate; Stay Points Pending Bills | `membership`, `resort-spend` / ID | Membership lifecycle and membership-keyed points activity; bill enter, approve and refund; matching populated detail. |
 | Product Catalog, Payment Plans and Card Levels | `product` / code; `payment-scheme` / ID; `tier-level` / level key | Setup create, edit, approval and status changes; matching populated sheet. |
 | Reference Lists, Outlets and Experiences | `reference-entry`, `outlet`, `experience` / ID | Setup edits and lifecycle; matching populated details or edit dialog. |

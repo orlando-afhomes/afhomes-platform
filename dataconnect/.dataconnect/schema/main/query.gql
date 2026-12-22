@@ -171,6 +171,39 @@ extend type Query {
     first: CommissionPayoutList_FirstRow
   ): CommissionPayoutList @fdc_generated(from: "CommissionPayoutList", purpose: QUERY_SINGLE)
   """
+  ✨ Look up a single `CommissionRateLock` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  commissionRateLock(
+    """
+    The key used to identify the object.
+    """
+    key: CommissionRateLock_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: CommissionRateLock_FirstRow
+  ): CommissionRateLock @fdc_generated(from: "CommissionRateLock", purpose: QUERY_SINGLE)
+  """
+  ✨ Look up a single `CommissionRatePeriod` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  commissionRatePeriod(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: CommissionRatePeriod_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: CommissionRatePeriod_FirstRow
+  ): CommissionRatePeriod @fdc_generated(from: "CommissionRatePeriod", purpose: QUERY_SINGLE)
+  """
   ✨ Look up a single `CommissionRateSetting` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
   """
   commissionRateSetting(
@@ -1152,19 +1185,19 @@ extend type Query {
     first: VerifySearchQuota_FirstRow
   ): VerifySearchQuota @fdc_generated(from: "VerifySearchQuota", purpose: QUERY_SINGLE)
   """
-  ✨ Look up a single `VipPositionRate` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  ✨ Look up a single `VipIssuanceRecheck` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
   """
-  vipPositionRate(
+  vipIssuanceRecheck(
     """
     The key used to identify the object.
     """
-    key: VipPositionRate_Key
+    key: VipIssuanceRecheck_Key
 
     """
     Fetch the first row based on the filters and ordering.
     """
-    first: VipPositionRate_FirstRow
-  ): VipPositionRate @fdc_generated(from: "VipPositionRate", purpose: QUERY_SINGLE)
+    first: VipIssuanceRecheck_FirstRow
+  ): VipIssuanceRecheck @fdc_generated(from: "VipIssuanceRecheck", purpose: QUERY_SINGLE)
   """
   ✨ List `AccountStatusEvent` objects in the table and return selected fields, optionally filtered by `where` conditions
   """
@@ -1471,6 +1504,74 @@ extend type Query {
     """
     having: CommissionPayoutList_Having
   ): [CommissionPayoutList!]! @fdc_generated(from: "CommissionPayoutList", purpose: QUERY_MULTIPLE)
+  """
+  ✨ List `CommissionRateLock` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  commissionRateLocks(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: CommissionRateLock_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [CommissionRateLock_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: CommissionRateLock_Having
+  ): [CommissionRateLock!]! @fdc_generated(from: "CommissionRateLock", purpose: QUERY_MULTIPLE)
+  """
+  ✨ List `CommissionRatePeriod` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  commissionRatePeriods(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: CommissionRatePeriod_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [CommissionRatePeriod_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: CommissionRatePeriod_Having
+  ): [CommissionRatePeriod!]! @fdc_generated(from: "CommissionRatePeriod", purpose: QUERY_MULTIPLE)
   """
   ✨ List `CommissionRateSetting` objects in the table and return selected fields, optionally filtered by `where` conditions
   """
@@ -3308,18 +3409,18 @@ extend type Query {
     having: VerifySearchQuota_Having
   ): [VerifySearchQuota!]! @fdc_generated(from: "VerifySearchQuota", purpose: QUERY_MULTIPLE)
   """
-  ✨ List `VipPositionRate` objects in the table and return selected fields, optionally filtered by `where` conditions
+  ✨ List `VipIssuanceRecheck` objects in the table and return selected fields, optionally filtered by `where` conditions
   """
-  vipPositionRates(
+  vipIssuanceRechecks(
     """
     Filter condition to narrow down the query results.
     """
-    where: VipPositionRate_Filter
+    where: VipIssuanceRecheck_Filter
 
     """
     Order the query results by specific fields.
     """
-    orderBy: [VipPositionRate_Order!]
+    orderBy: [VipIssuanceRecheck_Order!]
 
     """
     Number of rows to skip before starting to return the results.
@@ -3339,6 +3440,6 @@ extend type Query {
     """
     Filter condition to apply to the groups of aggregate queries.
     """
-    having: VipPositionRate_Having
-  ): [VipPositionRate!]! @fdc_generated(from: "VipPositionRate", purpose: QUERY_MULTIPLE)
+    having: VipIssuanceRecheck_Having
+  ): [VipIssuanceRecheck!]! @fdc_generated(from: "VipIssuanceRecheck", purpose: QUERY_MULTIPLE)
 }

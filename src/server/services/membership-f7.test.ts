@@ -105,7 +105,7 @@ describe.skipIf(!up)("membership and Stay Points end to end (emulators)", () => 
     sellerMemberId = (await records.loadMembersFull()).find((member) => member.displayName === `F7 Seller ${suffix}`)!.id;
     createdMemberIds.push(sellerMemberId);
     await db.dbWrite(`mutation($d: CommissionRateSetting_Data!) { commissionRateSetting_insert(data: $d) }`, {
-      d: { memberId: sellerMemberId, product: "VIP", role: "DSC", rateBp: 500, standardRateBp: 500 },
+      d: { memberId: sellerMemberId, product: "VIP", role: "DSC", rateBp: 500 },
     });
     return { schemeId: createdSchemeKey!, customerId: await ownCustomer("buyer") };
   }

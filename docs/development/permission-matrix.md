@@ -141,7 +141,7 @@ Every operation below is also allowed to the Administrator and the Super Adminis
 ### Commission Management (`08`)
 - View personal commissions: IST/OST (A, `08` §6, §8.3).
 - View team commissions: SVD/SSM/SM (A, record-scoped; owner ruling R4, 2026-11-12: leaders see their team's pay).
-- Set a person's DSC/DRI rates: Admin or Super Admin, future sales only, logged (A, `08` §9). Rates default to the position standard and are frozen on the sale at VIP Number issuance; Finance does not type percentages.
+- Maintain dated DSC/DRI position rate periods and set or remove a seller-specific approved override: Admin or Super Admin, future issuances only, logged (A, `08` §9.1–9.2). The period covering the issuance date applies unless an approved override exists, and the rate is frozen on the sale at VIP Number or IGP Series Number issuance; Finance does not type percentages.
 - Review eligibility: Finance (A).
 - Approve commissions: Finance (A, `08` Decision 1).
 - Apply holds: system automatic; Finance manual resolution (A).
@@ -466,4 +466,4 @@ Rule-required approvals (proposed; owner decision still pending on the five mark
 ## Consistency update (2026-11-12)
 
 1. Public Customer Lookup is marked removed from scope (owner ruling R11; `11` §21) in sections 1.1, 3, 5 and 12.
-2. Commission rates are per-person DSC/DRI rates set by Admin or Super Admin and frozen on the sale (`08` §9), replacing Finance-set percentages; Stay Points earning is replaced by Annual Welcome Gift tranche release (`09`); receipt approval cites `07` §5.2 (Finance, Admin or Super Admin).
+2. Commission rates are dated position DSC/DRI rate periods with optional seller-specific overrides set by Admin or Super Admin and frozen on the sale (`08` §9.1–9.2; supersedes the 2026-11-12 per-person default wording), replacing Finance-set percentages; Stay Points earning is replaced by Annual Welcome Gift tranche release (`09`); receipt approval cites `07` §5.2 (Finance, Admin or Super Admin).

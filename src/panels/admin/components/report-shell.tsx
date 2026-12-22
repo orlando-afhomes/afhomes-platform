@@ -101,7 +101,7 @@ export function ReportShell({ range, title, description, crumbs, children }: { r
  * Exports always carry every column; `screen: false` keeps a column out of the on-screen table
  * (5 data columns at most) and shows it only in the row's details panel.
  */
-export type ReportColumn<T> = { header: string; value: (row: T) => string; screen?: boolean };
+export type ReportColumn<T> = { header: string; value: (row: T) => string; screen?: boolean; render?: (row: T) => ReactNode };
 
 /** One headline figure shown above a report table; the exports carry it exactly as the card shows it. */
 export type ReportTotal = { label: string; value: string; detail?: string };
@@ -235,7 +235,7 @@ export function ReportTable<T>({ report, fileName, range, metadata, columns, row
         id: `c${index}`,
         header: column.header,
         // The first column names the row: plain bold text, and the whole row opens the details.
-        cell: ({ row }) => (index === 0 ? <span className="tw:font-semibold">{displayValue(column.value(row.original))}</span> : column.value(row.original)),
+        cell: ({ row }) => column.render ? column.render(row.original) : index === 0 ? <span className="tw:font-semibold">{displayValue(column.value(row.original))}</span> : column.value(row.original),
       }));
     },
     [columns],

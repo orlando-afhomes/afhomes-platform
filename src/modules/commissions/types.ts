@@ -33,7 +33,7 @@ export function commissionRoleLabel(role: string): string {
   return COMMISSION_ROLE_LABELS[role as CommissionRole] ?? role;
 }
 export type CommissionStage = "stage1" | "full";
-export type FrozenCommissionRate = { memberId: string; role: CommissionRole; rateBp: number; effectiveFrom?: string | null; source?: "override" | "schedule"; issuedOn?: string };
+export type FrozenCommissionRate = { memberId: string; role: CommissionRole; rateBp: number; effectiveFrom?: string | null; effectiveUntil?: string | null; source?: "override" | "schedule" | "adjusted"; issuedOn?: string };
 
 /** A seller-specific approved override (doc 08 §9.2). It takes precedence over the dated schedule. */
 export type CommissionRateSetting = FrozenCommissionRate & {
@@ -59,6 +59,14 @@ export type CommissionRatePeriodDraft = Omit<CommissionRatePeriod, "id" | "versi
 export type CommissionRatePeriodInput = CommissionRatePeriodDraft & { id?: string };
 export type CommissionRatePeriodCreateInput = CommissionRatePeriodDraft & { reason?: string };
 export type CommissionRatePeriodEditInput = CommissionRatePeriodDraft & { version: number; reason?: string };
+/** The DSC and DRI periods of one product and position, saved or removed together. */
+export type CommissionRatePairEditInput = {
+  periods: Array<{ id: string; version: number; rateBp: number }>;
+  effectiveFrom: string;
+  effectiveUntil: string | null;
+  reason?: string;
+};
+export type CommissionRatePairRemoveInput = { periods: Array<{ id: string; version: number }>; reason?: string };
 export type CommissionRatePeriodStatus = "active" | "scheduled" | "expired";
 export type CommissionRateGap = { from: string; to: string | null };
 
@@ -114,7 +122,14 @@ export type CommissionPayout = {
   evidenceFileDataUrl?: string | null;
 };
 
-export type CommissionEvent = { at: string; actorId: string; event: string; note: string | null };
+export type CommissionEvent = {
+  at: string;
+  actorId: string;
+  event: string;
+  note: string | null;
+  /** Scheduled end date at issuance. Null means explicitly open-ended. */
+  rateEffectiveUntil?: string | null;
+};
 
 /** One record per released stage and DSC or DRI role. */
 export type Commission = {
@@ -130,7 +145,7 @@ export type Commission = {
   percentBp: number;
   /** Effective start of the scheduled rate frozen at issuance. Null for overrides or legacy rows without provenance. */
   rateEffectiveFrom?: string | null;
-  rateSource?: "override" | "schedule";
+  rateSource?: "override" | "schedule" | "adjusted";
   rateIssuedOn?: string;
   amountCentavos: number;
   product?: CommissionProduct;

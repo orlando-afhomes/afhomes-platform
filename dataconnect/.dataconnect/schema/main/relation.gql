@@ -475,6 +475,507 @@ extend type AccreditationNumber {
   """
   _id: ID! @fdc_generated(from: "AccreditationNumber.id", purpose: ENTITY_ID)
 }
+extend type AllowanceOverride {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "AllowanceOverride", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `AllowanceOverride` table.
+  """
+  _count: Int! @fdc_generated(from: "AllowanceOverride.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `AllowanceOverride` table where the `ba` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  ba_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "AllowanceOverride.ba", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `AllowanceOverride` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  id_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "AllowanceOverride.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `AllowanceOverride` table where the `memberId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  memberId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "AllowanceOverride.memberId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `AllowanceOverride` table where the `pa` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  pa_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "AllowanceOverride.pa", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `AllowanceOverride` table where the `pbRateBp` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  pbRateBp_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "AllowanceOverride.pbRateBp", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `AllowanceOverride` table where the `startMonth` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  startMonth_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "AllowanceOverride.startMonth", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `AllowanceOverride` table where the `updatedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  updatedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "AllowanceOverride.updatedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `AllowanceOverride` table where the `version` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  version_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "AllowanceOverride.version", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `ba` field in the `AllowanceOverride` table.
+  """
+  ba_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int64 @fdc_generated(from: "AllowanceOverride.ba", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `pa` field in the `AllowanceOverride` table.
+  """
+  pa_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int64 @fdc_generated(from: "AllowanceOverride.pa", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `pbRateBp` field in the `AllowanceOverride` table.
+  """
+  pbRateBp_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "AllowanceOverride.pbRateBp", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `version` field in the `AllowanceOverride` table.
+  """
+  version_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "AllowanceOverride.version", purpose: QUERY_SUM)
+  """
+  ✨ Average the `ba` field in the `AllowanceOverride` table.
+  """
+  ba_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "AllowanceOverride.ba", purpose: QUERY_AVG)
+  """
+  ✨ Average the `pa` field in the `AllowanceOverride` table.
+  """
+  pa_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "AllowanceOverride.pa", purpose: QUERY_AVG)
+  """
+  ✨ Average the `pbRateBp` field in the `AllowanceOverride` table.
+  """
+  pbRateBp_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "AllowanceOverride.pbRateBp", purpose: QUERY_AVG)
+  """
+  ✨ Average the `version` field in the `AllowanceOverride` table.
+  """
+  version_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "AllowanceOverride.version", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `ba` field in the `AllowanceOverride` table.
+  """
+  ba_min: Int64 @fdc_generated(from: "AllowanceOverride.ba", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `pa` field in the `AllowanceOverride` table.
+  """
+  pa_min: Int64 @fdc_generated(from: "AllowanceOverride.pa", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `pbRateBp` field in the `AllowanceOverride` table.
+  """
+  pbRateBp_min: Int @fdc_generated(from: "AllowanceOverride.pbRateBp", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `updatedAt` field in the `AllowanceOverride` table.
+  """
+  updatedAt_min: Timestamp @fdc_generated(from: "AllowanceOverride.updatedAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `version` field in the `AllowanceOverride` table.
+  """
+  version_min: Int @fdc_generated(from: "AllowanceOverride.version", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `ba` field in the `AllowanceOverride` table.
+  """
+  ba_max: Int64 @fdc_generated(from: "AllowanceOverride.ba", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `pa` field in the `AllowanceOverride` table.
+  """
+  pa_max: Int64 @fdc_generated(from: "AllowanceOverride.pa", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `pbRateBp` field in the `AllowanceOverride` table.
+  """
+  pbRateBp_max: Int @fdc_generated(from: "AllowanceOverride.pbRateBp", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `updatedAt` field in the `AllowanceOverride` table.
+  """
+  updatedAt_max: Timestamp @fdc_generated(from: "AllowanceOverride.updatedAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `version` field in the `AllowanceOverride` table.
+  """
+  version_max: Int @fdc_generated(from: "AllowanceOverride.version", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "AllowanceOverride.id", purpose: ENTITY_ID)
+}
+extend type AllowanceRatePeriod {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "AllowanceRatePeriod", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `AllowanceRatePeriod` table.
+  """
+  _count: Int! @fdc_generated(from: "AllowanceRatePeriod.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `AllowanceRatePeriod` table where the `baTarget` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  baTarget_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "AllowanceRatePeriod.baTarget", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `AllowanceRatePeriod` table where the `ba` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  ba_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "AllowanceRatePeriod.ba", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `AllowanceRatePeriod` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  id_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "AllowanceRatePeriod.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `AllowanceRatePeriod` table where the `paTarget` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  paTarget_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "AllowanceRatePeriod.paTarget", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `AllowanceRatePeriod` table where the `pa` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  pa_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "AllowanceRatePeriod.pa", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `AllowanceRatePeriod` table where the `pbRateBp` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  pbRateBp_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "AllowanceRatePeriod.pbRateBp", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `AllowanceRatePeriod` table where the `pbTarget` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  pbTarget_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "AllowanceRatePeriod.pbTarget", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `AllowanceRatePeriod` table where the `position` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  position_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "AllowanceRatePeriod.position", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `AllowanceRatePeriod` table where the `startMonth` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  startMonth_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "AllowanceRatePeriod.startMonth", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `AllowanceRatePeriod` table where the `updatedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  updatedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "AllowanceRatePeriod.updatedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `AllowanceRatePeriod` table where the `version` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  version_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "AllowanceRatePeriod.version", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `baTarget` field in the `AllowanceRatePeriod` table.
+  """
+  baTarget_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int64 @fdc_generated(from: "AllowanceRatePeriod.baTarget", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `ba` field in the `AllowanceRatePeriod` table.
+  """
+  ba_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int64 @fdc_generated(from: "AllowanceRatePeriod.ba", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `paTarget` field in the `AllowanceRatePeriod` table.
+  """
+  paTarget_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int64 @fdc_generated(from: "AllowanceRatePeriod.paTarget", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `pa` field in the `AllowanceRatePeriod` table.
+  """
+  pa_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int64 @fdc_generated(from: "AllowanceRatePeriod.pa", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `pbRateBp` field in the `AllowanceRatePeriod` table.
+  """
+  pbRateBp_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "AllowanceRatePeriod.pbRateBp", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `pbTarget` field in the `AllowanceRatePeriod` table.
+  """
+  pbTarget_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int64 @fdc_generated(from: "AllowanceRatePeriod.pbTarget", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `version` field in the `AllowanceRatePeriod` table.
+  """
+  version_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "AllowanceRatePeriod.version", purpose: QUERY_SUM)
+  """
+  ✨ Average the `baTarget` field in the `AllowanceRatePeriod` table.
+  """
+  baTarget_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "AllowanceRatePeriod.baTarget", purpose: QUERY_AVG)
+  """
+  ✨ Average the `ba` field in the `AllowanceRatePeriod` table.
+  """
+  ba_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "AllowanceRatePeriod.ba", purpose: QUERY_AVG)
+  """
+  ✨ Average the `paTarget` field in the `AllowanceRatePeriod` table.
+  """
+  paTarget_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "AllowanceRatePeriod.paTarget", purpose: QUERY_AVG)
+  """
+  ✨ Average the `pa` field in the `AllowanceRatePeriod` table.
+  """
+  pa_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "AllowanceRatePeriod.pa", purpose: QUERY_AVG)
+  """
+  ✨ Average the `pbRateBp` field in the `AllowanceRatePeriod` table.
+  """
+  pbRateBp_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "AllowanceRatePeriod.pbRateBp", purpose: QUERY_AVG)
+  """
+  ✨ Average the `pbTarget` field in the `AllowanceRatePeriod` table.
+  """
+  pbTarget_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "AllowanceRatePeriod.pbTarget", purpose: QUERY_AVG)
+  """
+  ✨ Average the `version` field in the `AllowanceRatePeriod` table.
+  """
+  version_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "AllowanceRatePeriod.version", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `baTarget` field in the `AllowanceRatePeriod` table.
+  """
+  baTarget_min: Int64 @fdc_generated(from: "AllowanceRatePeriod.baTarget", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `ba` field in the `AllowanceRatePeriod` table.
+  """
+  ba_min: Int64 @fdc_generated(from: "AllowanceRatePeriod.ba", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `paTarget` field in the `AllowanceRatePeriod` table.
+  """
+  paTarget_min: Int64 @fdc_generated(from: "AllowanceRatePeriod.paTarget", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `pa` field in the `AllowanceRatePeriod` table.
+  """
+  pa_min: Int64 @fdc_generated(from: "AllowanceRatePeriod.pa", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `pbRateBp` field in the `AllowanceRatePeriod` table.
+  """
+  pbRateBp_min: Int @fdc_generated(from: "AllowanceRatePeriod.pbRateBp", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `pbTarget` field in the `AllowanceRatePeriod` table.
+  """
+  pbTarget_min: Int64 @fdc_generated(from: "AllowanceRatePeriod.pbTarget", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `updatedAt` field in the `AllowanceRatePeriod` table.
+  """
+  updatedAt_min: Timestamp @fdc_generated(from: "AllowanceRatePeriod.updatedAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `version` field in the `AllowanceRatePeriod` table.
+  """
+  version_min: Int @fdc_generated(from: "AllowanceRatePeriod.version", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `baTarget` field in the `AllowanceRatePeriod` table.
+  """
+  baTarget_max: Int64 @fdc_generated(from: "AllowanceRatePeriod.baTarget", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `ba` field in the `AllowanceRatePeriod` table.
+  """
+  ba_max: Int64 @fdc_generated(from: "AllowanceRatePeriod.ba", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `paTarget` field in the `AllowanceRatePeriod` table.
+  """
+  paTarget_max: Int64 @fdc_generated(from: "AllowanceRatePeriod.paTarget", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `pa` field in the `AllowanceRatePeriod` table.
+  """
+  pa_max: Int64 @fdc_generated(from: "AllowanceRatePeriod.pa", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `pbRateBp` field in the `AllowanceRatePeriod` table.
+  """
+  pbRateBp_max: Int @fdc_generated(from: "AllowanceRatePeriod.pbRateBp", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `pbTarget` field in the `AllowanceRatePeriod` table.
+  """
+  pbTarget_max: Int64 @fdc_generated(from: "AllowanceRatePeriod.pbTarget", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `updatedAt` field in the `AllowanceRatePeriod` table.
+  """
+  updatedAt_max: Timestamp @fdc_generated(from: "AllowanceRatePeriod.updatedAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `version` field in the `AllowanceRatePeriod` table.
+  """
+  version_max: Int @fdc_generated(from: "AllowanceRatePeriod.version", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "AllowanceRatePeriod.id", purpose: ENTITY_ID)
+}
 extend type AllowanceReview {
   """
   Implicit metadata field that cannot be written. It provides extra information about query results.
@@ -5000,6 +5501,40 @@ extend type Member {
     """
     having: AccreditationNumber_Having
   ): [AccreditationNumber!]! @fdc_generated(from: "AccreditationNumber.member", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
+  """
+  ✨ List `AllowanceOverride` objects in a one-to-many relationship (where `AllowanceOverride`.`member` is this object).
+  """
+  allowanceOverrides_on_member(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: AllowanceOverride_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [AllowanceOverride_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: AllowanceOverride_Having
+  ): [AllowanceOverride!]! @fdc_generated(from: "AllowanceOverride.member", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
   """
   ✨ List `AllowanceReview` objects in a one-to-many relationship (where `AllowanceReview`.`member` is this object).
   """

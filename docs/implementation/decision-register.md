@@ -544,3 +544,15 @@ The owner chose to retire customer, historical receipt and IGP history imports (
 - **Validation and audit:** required reason; rate 0–100% including an approved zero; old and new rate and amount, actor, date, reason and affected payout list are logged in commission history and audit history.
 - **Permission:** `commission.approve` (Administrator and Super Administrator). Clerks, sellers and other users cannot edit a recorded commission rate.
 - **Recorded in:** doc 08 sections 9.3 and 2026-12-18 amendment, doc 14 IGP commission amendment (2026-12-18), this register, and the seller commission screen.
+
+### Allowance rate periods (2026-12-22)
+
+- **Owner decision:** allowances get the same structure as commissions: a Leader Allowances tab and an Allowance Rates tab with add, edit and delete.
+- **Periods:** start month only; current and future periods are editable and deletable; leader overrides move to the new tab and are dated.
+- **Supersedes:** the same day's "a change starts next month" rule, once the new screens are released.
+- **Recorded in:** doc 08 section 15.4, `docs/tasks/allowance-rates.md` and `docs/tasks/todo.md`.
+
+### Leader overrides on Leader Allowances (2026-12-22)
+
+- **Owner decision:** overrides are managed from the Leader Allowances table with one Override button, not a separate table. Rows show an Override badge; the leader's details list every override. Finance sees but cannot change them.
+- **Recorded in:** doc 08 section 15.4 and `docs/tasks/allowance-rates.md`.

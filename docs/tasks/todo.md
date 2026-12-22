@@ -1,6 +1,6 @@
 # Current implementation tasks
 
-How this file works: it holds the latest implementation plan and only the work that is not finished. When a task is finished it is removed from this file, and when a new plan is approved it is added here. Phases are listed in the order they will be done, and after every addition or removal they are renumbered so the list always starts at Phase 1 with no gaps. Last updated: 2026-12-17 (Date-effective commission rate schedule plan added as Phases 1-6; Phases 1-5 completed; Phase 6 preparation completed and production rollout awaits the owner's direct command; later phases renumbered).
+How this file works: it holds the latest implementation plan and only the work that is not finished. When a task is finished it is removed from this file, and when a new plan is approved it is added here. Phases are listed in the order they will be done, and after every addition or removal they are renumbered so the list always starts at Phase 1 with no gaps. Last updated: 2026-12-22 (Allowance Rates added as Phases 7-10; later phases renumbered).
 
 Rules that apply to every phase (`AGENTS.md`): each phase starts only on the owner's yes. Commit, push, release, production migration, deletion and any cloud change each need the owner's direct command. Check read-only first. Report real results.
 
@@ -18,7 +18,7 @@ Rules that apply to every phase (`AGENTS.md`): each phase starts only on the own
 
 - [x] Replace/retire `VipPositionRate` with a new `CommissionRatePeriod` table; keep `CommissionRateSetting` only for seller-specific overrides. Update the local schema copy; the production schema migration needs a separate owner command.
 - [x] Add audited save / edit / remove services and API with validation, concurrency guard and expired-period locking (expired read-only; current and future editable or removable). Record audit events for every rate-period change.
-- [x] Update VIP issuance to resolve rates from the override or the schedule period for the issuance date and freeze them on the sale; recheck ready VIP numbers after a schedule change. Wire IGP rate resolution and freezing (closing seller DSC and referrer DRI) at Series Number issuance. Full IGP commission release/payout stays separate (see Phase 8 gaps).
+- [x] Update VIP issuance to resolve rates from the override or the schedule period for the issuance date and freeze them on the sale; recheck ready VIP numbers after a schedule change. Wire IGP rate resolution and freezing (closing seller DSC and referrer DRI) at Series Number issuance. Full IGP commission release/payout stays separate (see Phase 12 gaps).
 - [x] Update seed/sample data: replace test seller rates and position rates with editable sample rate periods for VIP and IGP, keeping at most one sample seller override to exercise the exception.
 
 ## Phase 4: Date-effective commission rate schedule — UI
@@ -36,26 +36,44 @@ Rules that apply to every phase (`AGENTS.md`): each phase starts only on the own
 - [x] Prepare the local schema migration and rollback notes in [rollout.md](../implementation/rate-schedule/rollout.md): align `dataconnect-production` for only the commission-rate changes, record the expected diff, pre-migration exports, active-period checklist, sequencing and rollback SQL.
 - [ ] On the owner's direct command: before production go-live, enter the active schedule periods for the current date so VIP and IGP issuance is not blocked, then run the reviewed migration, connector deploy, smoke checks and deployment record update.
 
-## Phase 7: Retire spreadsheet imports
+## Phase 7: Allowance rates — rules and domain logic
+
+Plan: [allowance-rates.md](allowance-rates.md). Approved 2026-12-22.
+
+- [x] Amend business rule 08 section 15 and the decision register, and add the period logic with tests.
+
+## Phase 8: Allowance rates — data and API
+
+- [x] New period and override tables, add, edit and delete services, payroll and report read them (no existing rate data needed carrying over).
+
+## Phase 9: Allowance rates — screens
+
+- [x] Allowance Rates tab; remove rate controls from Leader Allowances and Payroll Settings.
+
+## Phase 10: Allowance rates — verification
+
+- [x] Same figures before and after the data move, checks and browser QA.
+
+## Phase 11: Retire spreadsheet imports
 
 - [ ] Production cleanup and migration of the four retired import tables (`ReceiptImportBatch`, `CustomerImportJob`, `CustomerImportRow`, `IgpHistoryBatch`), after every issued IGP Series Number is reserved in `IssuedNumberReservation`. The local removal, cleanup preview and local schema drop are finished; this step needs the owner's separate direct command.
 
-## Phase 8: Staff history entry (separate authorization)
+## Phase 12: Staff history entry (separate authorization)
 
 - [ ] Build an in-app staff history-entry screen with one approval per batch. No workbook upload or separate workbook loader.
 - [ ] Scope: IST and OST accreditation and VIP sales with their existing card numbers, from January 2025 to the newest record. No old commissions or payouts. Reconcile the entered totals with the official historical records. Paid BA/PA history is the exception and must include proof of payment. Bring in every receipt with its number, date and amount (decided 2026-12-14).
 - [ ] **Already-paid BA/PA on a removed Closed Deal (deferred by the owner on 2026-12-13).** Offset the paid Business or Performance Allowance from the leader's future allowances instead of collecting cash, using the imported paid-allowance records above. Allowance reviews do not record paid disbursements today, so this cannot be built until that history exists. Paid Personal Bonus stays manual. Tests: a removed deal with paid BA/PA leaves an offset that reduces the next allowance.
-- [ ] Gaps to weigh then: IGP commissions are not built; leader payroll live rollout (Phase 9); reviews-due list; IST monthly summary; exports for payout list, roster, IGP, clawbacks and allowances; scheduled jobs and reminders; a management dashboard.
+- [ ] Gaps to weigh then: IGP commissions are not built; leader payroll live rollout (Phase 13); reviews-due list; IST monthly summary; exports for payout list, roster, IGP, clawbacks and allowances; scheduled jobs and reminders; a management dashboard.
 
-## Phase 9: Leader Payroll go-live (separate authorization)
+## Phase 13: Leader Payroll go-live (separate authorization)
 
 - [ ] Finance profile access: add a payroll-profile permission for the Administrator, Finance and Super Administrator. Finance may save leader profiles only; changing SM, SSM and SVD position terms still needs `commission.rates.manage`. Update the settings screen and tests.
-- [ ] Enter leader data: Admin and Finance enter every eligible SM, SSM and SVD leader's appointment date, engagement end, suspensions and personal BA, PA or PB overrides. An Admin or Super Administrator confirms the live position terms. Prepare stays blocked until every leader is complete.
+- [ ] Enter leader data: Admin and Finance enter every eligible SM, SSM and SVD leader's appointment date, engagement end, suspensions. An Administrator or Super Administrator enters any leader override on the Leader Allowances tab and confirms the position rates on the Allowance Rates tab. Prepare stays blocked until every leader is complete.
 - [ ] Controlled sign-off: build a closed test month on the disposable emulators with known sales and collections. Print the full breakdown and have Orlando sign off the BA, PA and PB figures against the written rules. No Excel comparison or practice month.
 - [ ] Legacy IGP numbers: preview every IGP receipt created before the shared claim guard, then backfill its receipt number into `IssuedNumberReservation` in the release window. Reconcile the count and stop on any duplicate.
-- [ ] Production rollout: add the payroll tables through the approved migration path, confirm the PDF fonts are packaged, and run the prepare, approve, record, confirm and receipt cycle on the hosted revision. Record the rollback point before the release window.
+- [ ] Production rollout: add the payroll tables, including `AllowanceRatePeriod` and `AllowanceOverride`, through the approved migration path before any release merge (a release deploys the app). Check production for saved `PayrollPositionTerms` rows and `PayrollProfile` overrides, which the app no longer reads, and carry any over. Then confirm the PDF fonts are packaged, and run the prepare, approve, record, confirm and receipt cycle on the hosted revision. Record the rollback point before the release window.
 - [ ] One release window, on the owner's direct command: deploy the approved revision, backfill the IGP claims, then enable `AFHOMES_LEADER_PAYROLL_LIVE` and `AFHOMES_LEADER_PAYROLL_EARLY_BA`. The first live month is January 2027; Orlando approves the first live payroll.
 
-## Phase 10: Custom domain (last, separate task)
+## Phase 14: Custom domain (last, separate task)
 
 - [ ] Follow the procedure in `docs/deployment/deployment-record.md` section 3 item 1 for `platform.afhomes.com.ph`. Only the owner can sign in to Hostinger to add the DNS records.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ratePeriodFor, ratePeriodGaps, ratePeriodProblem, ratePeriodStatus, resolveCommissionRate, resolveIssuanceCommissionRates } from "./rate-schedule";
+import { ratePeriodFor, ratePeriodGaps, ratePeriodProblem, ratePeriodStatus, resolveCommissionRate, resolveIssuanceCommissionRates, adjustedRate } from "./rate-schedule";
 import type { CommissionRateSetting } from "./types";
 
 type Period = {
@@ -186,7 +186,7 @@ describe("commission rate resolution at issuance", () => {
 describe("issuance commission rates", () => {
   const periods = [
     period("svd-dsc", { designation: "SVD", role: "DSC", rateBp: 500, effectiveFrom: "2026-01-01", effectiveUntil: null }),
-    period("ost-dsc", { designation: "OST", role: "DSC", rateBp: 450, effectiveFrom: "2026-01-01", effectiveUntil: null }),
+    period("ost-dsc", { designation: "OST", role: "DSC", rateBp: 450, effectiveFrom: "2026-01-01", effectiveUntil: "2026-12-31" }),
     period("sm-dri", { designation: "SM", role: "DRI", rateBp: 200, effectiveFrom: "2026-01-01", effectiveUntil: null }),
   ];
   const overrides: CommissionRateSetting[] = [
@@ -200,8 +200,8 @@ describe("issuance commission rates", () => {
       referrer: { memberId: "ref", designation: "SM" },
       overrides, periods,
     })).toEqual({ rates: [
-      { memberId: "seller", role: "DSC", rateBp: 450, effectiveFrom: "2026-01-01", source: "schedule" },
-      { memberId: "ref", role: "DRI", rateBp: 0, effectiveFrom: null, source: "override" },
+      { memberId: "seller", role: "DSC", rateBp: 450, effectiveFrom: "2026-01-01", effectiveUntil: "2026-12-31", source: "schedule", issuedOn: "2026-06-15" },
+      { memberId: "ref", role: "DRI", rateBp: 0, effectiveFrom: null, source: "override", issuedOn: "2026-06-15" },
     ] });
   });
 
@@ -210,7 +210,7 @@ describe("issuance commission rates", () => {
       product: "VIP", issueDate: "2026-06-15",
       seller: { memberId: "seller", designation: "SVD" },
       referrer: null, overrides: [], periods,
-    })).toEqual({ rates: [{ memberId: "seller", role: "DSC", rateBp: 500, effectiveFrom: "2026-01-01", source: "schedule" }] });
+    })).toEqual({ rates: [{ memberId: "seller", role: "DSC", rateBp: 500, effectiveFrom: "2026-01-01", effectiveUntil: null, source: "schedule", issuedOn: "2026-06-15" }] });
   });
 
   it("blocks when a party has no position, no covering period and no override", () => {
@@ -227,4 +227,11 @@ describe("issuance commission rates", () => {
       seller: { memberId: "seller", designation: "SVD" }, overrides: [], periods,
     })).toMatchObject({ blocker: expect.stringContaining("No IGP DSC rate applies") });
   });
+});
+
+it("marks a hand-changed frozen rate as adjusted and drops its schedule period", () => {
+  const rate = { memberId: "m", role: "DSC" as const, rateBp: 500, source: "schedule" as const, effectiveFrom: "2027-01-01", effectiveUntil: null, issuedOn: "2027-02-01" };
+  expect(adjustedRate(rate, undefined)).toBe(rate);
+  expect(adjustedRate(rate, 500)).toBe(rate);
+  expect(adjustedRate(rate, 600)).toEqual({ memberId: "m", role: "DSC", rateBp: 600, source: "adjusted", effectiveFrom: null, issuedOn: "2027-02-01" });
 });

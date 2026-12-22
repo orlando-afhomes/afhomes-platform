@@ -8,6 +8,8 @@ import { CLEAN_SEED_ACCOUNT } from "@/data/seed/dev-credentials";
 import { assertSeedTarget } from "@/data/seed/target-guard";
 import { buildPaymentSchemes, buildProducts } from "@/data/seed/catalog";
 import { buildSampleSeed } from "@/data/seed/sample";
+import { SAMPLE_ALLOWANCE_START } from "@/data/seed/sample-marker";
+import { SHIPPED_ALLOWANCE_TERMS } from "@/modules/commissions/allowances";
 import { vipMonthPrefix } from "@/modules/membership/rules";
 import { buildBaselineDepartments, buildDepartments } from "@/data/seed/organization";
 import { PRINT_TEMPLATES } from "@/modules/contracts/print-templates";
@@ -110,7 +112,7 @@ if (DRY) {
   process.exit(0);
 }
 
-const TABLES_TO_WIPE = ["reconciliationEntry", "monthSwitchSignOff", "commissionClawback", "commissionPayoutList", "commission", "allowanceReview", "commissionRateSetting", "commissionRatePeriod", "commissionRateLock", "paymentAdjustment", "closedMonth", "monthLock", "unmatchedReceipt", "igpBuyerMembership", "igpSale", "igpAccreditation", "igpUnit", "igpProject", "igpSettings", "accreditationNumber", "accreditation", "registrationApplication", "seatVacancy", "product", "paymentScheme", "tierLevel", "experience", "outlet", "referenceEntry", "printTemplate", "payment", "saleAdjustment", "sale", "stayPointsLedgerEntry", "resortSpend", "stayPointsWaiver", "membership", "contract", "customer", "auditEvent", "idempotencyRecord", "roleAssignment", "accountStatusEvent", "userAccount", "staffMember", "departmentRole", "department"];
+const TABLES_TO_WIPE = ["reconciliationEntry", "monthSwitchSignOff", "commissionClawback", "commissionPayoutList", "commission", "allowanceReview", "commissionRateSetting", "allowanceOverride", "allowanceRatePeriod", "commissionRatePeriod", "commissionRateLock", "paymentAdjustment", "closedMonth", "monthLock", "unmatchedReceipt", "igpBuyerMembership", "igpSale", "igpAccreditation", "igpUnit", "igpProject", "igpSettings", "accreditationNumber", "accreditation", "registrationApplication", "seatVacancy", "product", "paymentScheme", "tierLevel", "experience", "outlet", "referenceEntry", "printTemplate", "payment", "saleAdjustment", "sale", "stayPointsLedgerEntry", "resortSpend", "stayPointsWaiver", "membership", "contract", "customer", "auditEvent", "idempotencyRecord", "roleAssignment", "accountStatusEvent", "userAccount", "staffMember", "departmentRole", "department"];
 for (const table of TABLES_TO_WIPE) await gql(`mutation { ${table}_deleteMany(all: true) }`);
 // Members reference themselves, so break the parent links before deleting them.
 await gql(`mutation { member_updateMany(all: true, data: { parentId: null }) }`);
@@ -257,6 +259,14 @@ if (sample) {
     await insert("CommissionRatePeriod", "commissionRatePeriod", {
       product: period.product, designation: period.designation, role: period.role, rateBp: period.rateBp,
       effectiveFrom: period.effectiveFrom, effectiveUntil: period.effectiveUntil, version: period.version, sample: true,
+    });
+  }
+  // Dated position allowance rates, so sample reports show an effective date. Same figures as the shipped baseline.
+  for (const [position, terms] of Object.entries(SHIPPED_ALLOWANCE_TERMS)) {
+    await insert("AllowanceRatePeriod", "allowanceRatePeriod", {
+      position, startMonth: SAMPLE_ALLOWANCE_START, version: 1, updatedAt: new Date().toISOString(), pbRateBp: terms.pbRateBp,
+      baTarget: centavosToInt64(terms.baTarget), paTarget: centavosToInt64(terms.paTarget), pbTarget: centavosToInt64(terms.pbTarget),
+      ba: centavosToInt64(terms.ba), pa: centavosToInt64(terms.pa),
     });
   }
   for (const rate of sample.commissionRateSettings) {

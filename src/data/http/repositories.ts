@@ -631,6 +631,12 @@ const commissions = (): Partial<CommissionRepository> => ({
   },
   createRatePeriod: async (input) => (await apiFetch<{ period: Awaited<ReturnType<CommissionRepository["createRatePeriod"]>> }>("/commissions/rate-periods", { method: "POST", body: input })).period,
   editRatePeriod: async (id, input) => (await apiFetch<{ period: Awaited<ReturnType<CommissionRepository["editRatePeriod"]>> }>(`/commissions/rate-periods/${id}/edit`, { method: "POST", body: input })).period,
+  editRatePair: async (input) => {
+    await apiFetch("/commissions/rate-periods/pair/edit", { method: "POST", body: input });
+  },
+  removeRatePair: async (input) => {
+    await apiFetch("/commissions/rate-periods/pair/remove", { method: "POST", body: input });
+  },
   removeRatePeriod: async (id, input) => {
     await apiFetch(`/commissions/rate-periods/${id}/remove`, { method: "POST", body: input });
   },

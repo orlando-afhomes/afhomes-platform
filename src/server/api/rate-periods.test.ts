@@ -49,6 +49,54 @@ describe.skipIf(!up)("commission rate period API (emulators)", () => {
     for (const id of cleanupAuditIds) await db.dbWrite(`mutation($id: String!) { auditEvent_deleteMany(where: { entityId: { eq: $id } }) }`, { id }).catch(() => undefined);
   });
 
+  it("saves and removes a DSC and DRI pair together, or not at all", async () => {
+    const editPair = await import("@/app/api/v1/commissions/rate-periods/pair/edit/route");
+    const removePair = await import("@/app/api/v1/commissions/rate-periods/pair/remove/route");
+    const post = (handler: unknown, path: string, body: unknown) =>
+      adminCall(handler as never, { path: `/api/v1/commissions/rate-periods${path}`, method: "POST", body });
+    // The seeded pair is open-ended, so end it through the pair save to make room for a later period; restored below.
+    const seeded = (await directory()).periods.filter((item) => item.product === "IGP" && item.designation === "SM" && item.effectiveUntil === null);
+    expect(seeded).toHaveLength(2);
+    const saveSeeded = async (effectiveUntil: string | null, versionStep: number) => {
+      const response = await post(editPair.POST, "/pair/edit", {
+        periods: seeded.map(({ id, version, rateBp }) => ({ id, version: version + versionStep, rateBp })), effectiveFrom: seeded[0].effectiveFrom, effectiveUntil,
+      });
+      expect(response.status, JSON.stringify(response.body)).toBe(200);
+    };
+    await saveSeeded("2096-12-31", 0);
+    cleanupAuditIds.push(...seeded.map((item) => item.id));
+    const made: Json[] = [];
+    for (const role of ["DSC", "DRI"]) {
+      const response = await post(createRoute.POST, "", { product: "IGP", designation: "SM", role, rateBp: 400, effectiveFrom: "2097-01-01", effectiveUntil: "2097-12-31" });
+      expect(response.status, JSON.stringify(response.body)).toBe(201);
+      const created = response.body?.period as Json;
+      made.push(created);
+      cleanupPeriodIds.push(created.id);
+      cleanupAuditIds.push(created.id);
+    }
+    const saved = async () => (await directory()).periods.filter((item) => made.some((period) => period.id === item.id));
+    const refs = made.map(({ id, version }) => ({ id, version }));
+
+    // A stale second version must leave the first period untouched too.
+    const stale = await post(editPair.POST, "/pair/edit", {
+      periods: [{ ...refs[0], rateBp: 700 }, { id: refs[1].id, version: 9, rateBp: 700 }], effectiveFrom: "2097-01-01", effectiveUntil: null,
+    });
+    expect(stale.status).toBe(409);
+    expect((await saved()).map((item) => item.rateBp)).toEqual([400, 400]);
+
+    const edited = await post(editPair.POST, "/pair/edit", {
+      periods: [{ ...refs[0], rateBp: 700 }, { ...refs[1], rateBp: 300 }], effectiveFrom: "2097-02-01", effectiveUntil: null,
+    });
+    expect(edited.status, JSON.stringify(edited.body)).toBe(200);
+    expect((await saved()).map((item) => [item.role, item.rateBp, item.effectiveFrom, item.effectiveUntil]).sort())
+      .toEqual([["DRI", 300, "2097-02-01", null], ["DSC", 700, "2097-02-01", null]]);
+
+    const removed = await post(removePair.POST, "/pair/remove", { periods: (await saved()).map(({ id, version }) => ({ id, version })) });
+    expect(removed.status, JSON.stringify(removed.body)).toBe(200);
+    expect(await saved()).toEqual([]);
+    await saveSeeded(null, 1);
+  }, 60_000);
+
   it("validates, audits and protects rate period changes over HTTP", async () => {
     const before = await directory();
     const sample = before.periods.find((item) => item.product === "VIP" && item.designation === "OST" && item.role === "DSC" && item.effectiveUntil === null);

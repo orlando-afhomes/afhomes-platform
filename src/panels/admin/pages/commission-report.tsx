@@ -7,21 +7,37 @@ import { AdminPage, AdminStatGrid, AdminStatCard } from "@/shared/components/adm
 import { BadgeCheck, Banknote, Clock } from "lucide-react";
 import type { CommissionView } from "@/data/contracts/commission-repository";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
+import { parseManilaDateOnly } from "@/shared/lib/dates";
 import { formatDate } from "@/shared/lib/format-date";
 import { commissionRoleLabel, commissionStatusLabel } from "@/modules/commissions/types";
 import { formatBasisPoints, formatPeso } from "@/shared/lib/money";
 import { matchesSearch, optionsFrom } from "@/shared/lib/search";
 import { describeFilters, ReportFrame, ReportTable, useReportRange, type ReportColumn, type ReportTotal } from "../components/report-shell";
 
+function formatEffectiveDate(date: string): string {
+  if (!parseManilaDateOnly(date)) return date;
+  const [year, month, day] = date.split("-");
+  return `${month}/${day}/${year}`;
+}
+
+/** The schedule period when one applies; otherwise why there is none, with the verified issue date. */
+export function ratePeriodText({ rateEffectivePeriod, rateSource, rateAdjusted, rateIssuedOn }: CommissionView): string {
+  if (rateEffectivePeriod) {
+    const { from, until } = rateEffectivePeriod;
+    if (until === undefined) return `From ${formatEffectiveDate(from)}`;
+    return `${formatEffectiveDate(from)} to ${until === null ? "No end date" : formatEffectiveDate(until)}`;
+  }
+  const issued = rateIssuedOn ? `Issued on ${formatEffectiveDate(rateIssuedOn)}` : null;
+  const reason = rateSource === "override" ? "Seller override" : rateSource === "adjusted" || rateAdjusted ? "Adjusted rate" : null;
+  return [reason, issued].filter(Boolean).join(" · ") || "No date recorded";
+}
+
 const COLUMNS: ReportColumn<CommissionView>[] = [
   { header: "Recipient", value: (item) => item.recipientName },
   { header: "Role", value: (item) => (item.role ? commissionRoleLabel(item.role) : ""), screen: false },
   { header: "Rate", value: (item) => `${formatBasisPoints(item.percentBp)}${item.rateSource === "override" ? " (Override)" : ""}`, render: (item) => <span className="tw:flex tw:flex-col"><span>{formatBasisPoints(item.percentBp)}{item.rateSource === "override" ? " (Override)" : ""}</span><span className="tw:text-xs tw:text-muted-foreground">{item.role ?? ""}</span></span> },
-  { header: "Rate date", value: (item) => {
-    const label = item.rateDateLabel ?? (item.rateEffectiveFrom ? "Effective from" : "No date recorded");
-    return label === "Seller override" || label === "No date recorded" ? label : `${label} ${formatDate(item.rateDate ?? item.rateEffectiveFrom)}`;
-  } },
-  { header: "Number issued on", value: (item) => formatDate(item.rateIssuedOn), screen: false },
+  { header: "Rate Effective Period", value: ratePeriodText },
+  { header: "Number issued on", value: (item) => (item.rateIssuedOn ? formatDate(item.rateIssuedOn) : ""), screen: false },
   { header: "Customer", value: (item) => item.customerName },
   { header: "Product", value: (item) => item.product ?? "", screen: false },
   { header: "Amount", value: (item) => formatPeso(item.amountCentavos) },

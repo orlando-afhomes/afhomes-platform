@@ -44,9 +44,13 @@ describe("Commission Rate Schedule", () => {
     const activeRow = await screen.findByRole("row", { name: /Open rate period for VIP.*Closing Seller.*Jan 1, 2020/i });
     expect(within(activeRow).getByText("Active")).toBeInTheDocument();
     expect(within(activeRow).getByText("10%")).toBeInTheDocument();
-    expect(within(activeRow).getByText(/Open-ended/)).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Effective From" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Effective Until" })).toBeInTheDocument();
+    expect(within(activeRow).getByRole("cell", { name: "01/01/2020" })).toBeInTheDocument();
+    expect(within(activeRow).getByRole("cell", { name: "No end date" })).toBeInTheDocument();
     const expiredRow = screen.getByRole("row", { name: /Open rate period for VIP.*Jan 1, 2019/i });
     expect(within(expiredRow).getByText("Expired")).toBeInTheDocument();
+    expect(within(expiredRow).getByRole("cell", { name: "12/31/2019" })).toBeInTheDocument();
     const scheduledRow = screen.getByRole("row", { name: /Open rate period for Property \(IGP\).*Sales Manager.*Referrer.*Jan 1, 2999/i });
     expect(within(scheduledRow).getByText("Scheduled")).toBeInTheDocument();
     expect(within(scheduledRow).getByText("4%")).toBeInTheDocument();
@@ -78,7 +82,7 @@ describe("Commission Rate Schedule", () => {
     expect(screen.queryByRole("row", { name: /Closing Seller/ })).not.toBeInTheDocument();
   });
 
-  it("warns about saved gaps, dates without coverage today and overlapping periods", async () => {
+  it("warns about saved gaps and overlapping periods", async () => {
     renderSchedule([
       period({ id: "gap-1", effectiveFrom: "2020-01-01", effectiveUntil: "2020-12-31" }),
       period({ id: "gap-2", effectiveFrom: "2021-02-01", effectiveUntil: null }),
@@ -86,11 +90,64 @@ describe("Commission Rate Schedule", () => {
       period({ id: "overlap-b", role: "DRI", effectiveFrom: "2021-01-01", effectiveUntil: null }),
     ]);
 
-    expect(await screen.findByText("Schedule Gaps")).toBeInTheDocument();
-    expect(screen.getByText(/VIP · Outsourced Seller \(OST\) · Closing Seller: Jan 1, 2021 to Jan 31, 2021/)).toBeInTheDocument();
-    expect(screen.queryByText("No Rate Covers Today")).not.toBeInTheDocument();
+    expect(await screen.findByText("Rate schedule has gaps")).toBeInTheDocument();
     expect(screen.getByText("Overlapping Rate Periods")).toBeInTheDocument();
     expect(screen.getByText(/VIP · Outsourced Seller \(OST\) · Referrer: periods starting Jan 1, 2020 and Jan 1, 2021 overlap/)).toBeInTheDocument();
+  });
+
+  it("opens the gap list from the warning and starts a new period from it", async () => {
+    const user = userEvent.setup();
+    renderSchedule([period({ effectiveFrom: "2020-01-01", effectiveUntil: "2999-04-16" })]);
+
+    // Every other product, position and type has no period at all, so only this one has a gap.
+    expect(await screen.findByText("VIP rates end Apr 16, 2999")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "View 1 gap" }));
+    const popup = await screen.findByRole("dialog", { name: "VIP rate gaps" });
+    expect(within(popup).getByRole("row", { name: /Outsourced Seller \(OST\) Missing No rate/ })).toBeInTheDocument();
+
+    await user.click(within(popup).getByRole("button", { name: "Add Period" }));
+    expect(await screen.findByRole("dialog", { name: "Add Period" })).toBeInTheDocument();
+  });
+
+  it("names both rates in the row details panel", async () => {
+    const user = userEvent.setup();
+    renderSchedule([period({ id: "dsc" }), period({ id: "dri", role: "DRI", rateBp: 500 })]);
+    await user.click(await screen.findByRole("row", { name: /Open rate period for VIP/ }));
+    const panel = await screen.findByRole("dialog", { name: /VIP · Outsourced Seller \(OST\) from Jan 1, 2020/ });
+    expect(within(panel).getByText("Closing Seller (DSC) rate")).toBeInTheDocument();
+    expect(within(panel).getByText("Referrer (DRI) rate")).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "Edit Rates" })).toBeInTheDocument();
+  });
+
+  it("changes both rates of a row in one save", async () => {
+    const user = userEvent.setup();
+    const sent: unknown[] = [];
+    renderSchedule(
+      [period({ id: "dsc", version: 2 }), period({ id: "dri", role: "DRI", rateBp: 500, version: 3 })],
+      (url, init) => {
+        if (!String(url).endsWith("/commissions/rate-periods/pair/edit")) return undefined;
+        sent.push(JSON.parse(String(init?.body)));
+        return json({ periods: [] });
+      },
+    );
+
+    const row = await screen.findByRole("row", { name: /Open rate period for VIP/ });
+    await user.click(within(row).getByRole("button", { name: /actions/i }));
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Edit Rates", "Remove Period"]);
+    await user.click(within(menu).getByRole("menuitem", { name: "Edit Rates" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Edit Rates" });
+    const referrer = within(dialog).getByRole("textbox", { name: /Referrer \(DRI\)/ });
+    await user.clear(referrer);
+    await user.type(referrer, "6");
+    await user.click(within(dialog).getByRole("button", { name: "Save Rates" }));
+
+    await waitFor(() => expect(sent).toEqual([{
+      periods: [{ id: "dsc", version: 2, rateBp: 1000 }, { id: "dri", version: 3, rateBp: 600 }],
+      effectiveFrom: "2020-01-01",
+      effectiveUntil: null,
+    }]));
   });
 
   it("marks an unread period row and clears its unread event when the sheet opens", async () => {

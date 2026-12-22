@@ -3,7 +3,7 @@ import type { CommissionView } from "@/data/contracts/commission-repository";
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import type {
   Commission, CommissionClawback, CommissionClawbackTrigger, CommissionPayoutList, CommissionProduct,
-  CommissionRatePeriod, CommissionRatePeriodCreateInput, CommissionRatePeriodEditInput, CommissionRatePeriodInput,
+  CommissionRatePairEditInput, CommissionRatePairRemoveInput, CommissionRatePeriod, CommissionRatePeriodCreateInput, CommissionRatePeriodEditInput, CommissionRatePeriodInput,
   CommissionRateSetting, CommissionStage, FrozenCommissionRate,
 } from "@/modules/commissions/types";
 import { PAYOUT_METHODS } from "@/modules/commissions/types";
@@ -34,6 +34,7 @@ import {
   commissionColumns, loadAllowanceReviews, loadClawback, loadClawbacksOfMember, loadCommission, loadCommissionPayoutEvidence, loadCommissionPayoutList,
   loadCommissionPayoutLists, loadCommissionRatePeriods, loadCommissionRateSettings, loadCommissions, loadCommissionsOfSale, loadCommissionClawbacks,
   contractColumns, loadContract, loadCustomer, loadMemberDesignations, loadMembersFull, loadPaymentsOfContract, loadSaleForContract, normalizeId,
+  type ContractRow,
 } from "@/server/repositories/records";
 import { loadAccreditations } from "@/server/repositories/sales-network";
 import type { AuditSpec } from "@/server/services/common";
@@ -155,7 +156,11 @@ export function releaseCommissionsFx(
       product: input.product, role: release.role, stage: release.stage,
       releaseDate: existing?.rereleaseAfter ? firstOpenDate(state.closedMonths.map((month) => ({ month })), existing.rereleaseAfter > date ? existing.rereleaseAfter : date) : date,
       status: "released", approvedBy: "", approvedAt: "", holdReason: null, payout: null,
-      history: [{ at: nowIso(), actorId: actor.userId, event: "COMMISSION_RELEASED", note: null }],
+      history: [{
+        at: nowIso(), actorId: actor.userId, event: "COMMISSION_RELEASED", note: null,
+        ...(release.source === "schedule" && release.effectiveUntil !== undefined
+          ? { rateEffectiveUntil: release.effectiveUntil } : {}),
+      }],
     };
     const alias = `ci${index}`;
     effects.definitions.push(`$${alias}: Commission_Data!`);
@@ -760,6 +765,86 @@ export async function removeRatePeriod(actor: Actor, id: string, input: { versio
   if (existing.product === "VIP") await recheckReadyVipNumbers(actor);
 }
 
+/** The two saved periods behind a schedule row: one DSC and one DRI of the same product and position, still editable and current. */
+async function loadRatePair(refs: ReadonlyArray<{ id: string; version: number }>) {
+  const periods = await loadCommissionRatePeriods();
+  const pair = refs.map((ref) => {
+    const existing = periods.find((item) => item.id === ref.id);
+    if (!existing) throw notFound("Rate period");
+    if (ratePeriodStatus(existing, today()) === "expired") throw expiredRatePeriod();
+    if (ref.version !== existing.version) throw staleRatePeriod();
+    return existing;
+  });
+  const [first, second] = pair;
+  if (pair.length !== 2 || first.product !== second.product || first.designation !== second.designation || first.role === second.role) {
+    throw invalid("Choose the Closing Seller and Referrer periods of one product and position.");
+  }
+  return { periods, pair, vip: first.product === "VIP" };
+}
+
+/** Saves both rates and their shared dates in one transaction, so a row can never be left half changed. */
+export async function editRatePair(actor: Actor, input: CommissionRatePairEditInput): Promise<CommissionRatePeriod[]> {
+  requireOperation(actor, "commission.rates.manage");
+  requireModuleAction(actor, "commissions", "edit");
+  const { periods, pair, vip } = await loadRatePair(input.periods);
+  const reason = input.reason?.trim() || undefined;
+  const updated = pair.map((existing, index): CommissionRatePeriod => ({
+    ...existing, rateBp: input.periods[index].rateBp, effectiveFrom: input.effectiveFrom, effectiveUntil: input.effectiveUntil, version: existing.version + 1,
+  }));
+  for (const candidate of updated) {
+    const problem = ratePeriodProblem(candidate, periods);
+    if (problem) throw periodProblemError(problem);
+    if (ratePeriodStatus(candidate, today()) === "expired") {
+      throw invalid("A saved period cannot be changed to an already-expired range. Set Effective until to today or later, or remove the period instead.");
+    }
+  }
+  const at = nowIso();
+  const variables: Record<string, unknown> = { p: pair[0].product, d: pair[0].designation, from: input.effectiveFrom, until: input.effectiveUntil, endDate: input.effectiveUntil ?? openEnd, at };
+  updated.forEach((period, index) => Object.assign(variables, {
+    [`id${index}`]: period.id, [`v${index}`]: input.periods[index].version, [`r${index}`]: period.role, [`rate${index}`]: period.rateBp, [`key${index}`]: ratePeriodLockKey(period),
+  }));
+  try {
+    await transactRateChange(actor, vip, {
+      variableDefinitions: `$p: String!, $d: String!, $from: Date!, $until: Date, $endDate: Date!, $at: Timestamp!, ${updated.map((_, i) => `$id${i}: UUID!, $v${i}: Int!, $r${i}: String!, $rate${i}: Int!, $key${i}: String!`).join(", ")}`,
+      // A mutation allows only one `query @redact` block, so both overlap checks share it.
+      fields: `${updated.map((_, i) => `lock${i}: commissionRateLock_upsert(data: { scheduleKey: $key${i} })
+lockBump${i}: commissionRateLock_updateMany(where: { scheduleKey: { eq: $key${i} } }, data: { version_update: { inc: 1 } })`).join("\n")}
+query @redact {
+${updated.map((_, i) => `  overlap${i}: commissionRatePeriods(where: { _and: [
+    { id: { ne: $id${i} } }, { product: { eq: $p } }, { designation: { eq: $d } }, { role: { eq: $r${i} } },
+    { effectiveFrom: { le: $endDate } },
+    { _or: [{ effectiveUntil: { isNull: true } }, { effectiveUntil: { ge: $from } }] }
+  ] }, limit: 1) @check(expr: "this.size() == 0", message: "RATE_PERIOD_OVERLAP") { id }`).join("\n")}
+}
+${updated.map((_, i) => `period${i}: commissionRatePeriod_updateMany(where: { id: { eq: $id${i} }, version: { eq: $v${i} } }, data: { rateBp: $rate${i}, effectiveFrom: $from, effectiveUntil: $until, updatedAt: $at, version_update: { inc: 1 } }) @check(expr: "this == 1", message: "STALE_RATE_PERIOD")`).join("\n")}`,
+      variables,
+      audit: updated.map((period, index) => ({ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_RATE_PERIOD_UPDATED, entityType: "commission-rate-period", entityId: period.id, details: { module: "commissions", previousValue: periodValue(pair[index]), newValue: periodValue(period), ...(reason ? { reason } : {}) } })),
+      markers: { STALE_RATE_PERIOD: staleRatePeriod(), RATE_PERIOD_OVERLAP: ratePeriodOverlapMarker() },
+    });
+  } catch (error) {
+    if (uniqueViolation(error)) throw conflict("rate_period_exists", "A rate period with this start date already exists for the same product, position and commission type.");
+    throw error;
+  }
+  if (vip) await recheckReadyVipNumbers(actor);
+  return updated;
+}
+
+/** Removes both periods of a row in one transaction. */
+export async function removeRatePair(actor: Actor, input: CommissionRatePairRemoveInput): Promise<void> {
+  requireOperation(actor, "commission.rates.manage");
+  requireModuleAction(actor, "commissions", "edit");
+  const { pair, vip } = await loadRatePair(input.periods);
+  const reason = input.reason?.trim() || undefined;
+  await transactRateChange(actor, vip, {
+    variableDefinitions: pair.map((_, i) => `$id${i}: UUID!, $v${i}: Int!`).join(", "),
+    fields: pair.map((_, i) => `period${i}: commissionRatePeriod_deleteMany(where: { id: { eq: $id${i} }, version: { eq: $v${i} } }) @check(expr: "this == 1", message: "STALE_RATE_PERIOD")`).join("\n"),
+    variables: Object.fromEntries(pair.flatMap((period, i) => [[`id${i}`, period.id], [`v${i}`, input.periods[i].version]])),
+    audit: pair.map((period) => ({ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_RATE_PERIOD_REMOVED, entityType: "commission-rate-period", entityId: period.id, details: { module: "commissions", previousValue: periodValue(period), ...(reason ? { reason } : {}) } })),
+    markers: { STALE_RATE_PERIOD: staleRatePeriod() },
+  });
+  if (vip) await recheckReadyVipNumbers(actor);
+}
+
 export async function setClawbackAddendum(actor: Actor, memberId: string, signedDate: string | null): Promise<void> {
   requireOperation(actor, "commission.rates.manage");
   requireModuleAction(actor, "commissions", "edit");
@@ -1241,12 +1326,12 @@ export async function saveAllowanceReview(actor: Actor, input: AllowanceReviewIn
 }
 
 // ---------------------------------------------------------------- commission views and Finance decisions
-type ViewContext = { customers: Map<string, string>; contractLabels: Map<string, string>; igpLabels: Map<string, string>; vipIssueDates: Map<string, string>; igpIssueDates: Map<string, string>; customerIdOf: Map<string, string> };
+type ViewContext = { customers: Map<string, string>; contractLabels: Map<string, string>; igpLabels: Map<string, string>; issueDates: Map<string, string>; customerIdOf: Map<string, string> };
 
 async function viewContext(): Promise<ViewContext> {
   const [customers, contracts, igp] = await Promise.all([
     listAll<{ id: string; displayName: string }>("customers", "id displayName"),
-    listAll<{ id: string; vipNumber: string | null; raNumber: string | null; vipNumberIssuedDate: string | null }>("contracts", "id vipNumber raNumber vipNumberIssuedDate"),
+    listAll<Pick<ContractRow, "id" | "vipNumber" | "raNumber" | "details">>("contracts", "id vipNumber raNumber details"),
     listAll<{ id: string; seriesNumber: string; date: string }>("igpSales", "id seriesNumber date"),
   ]);
   const rows = await listAll<{ id: string; contract: { customer: Ref } | null; igpSale: { customer: Ref } | null }>("commissions", "id contract { customer { id } } igpSale { customer { id } }");
@@ -1259,20 +1344,30 @@ async function viewContext(): Promise<ViewContext> {
     customers: new Map(customers.map((row) => [row.id, row.displayName])),
     contractLabels: new Map(contracts.map((row) => [row.id, row.vipNumber ?? row.raNumber ?? row.id])),
     igpLabels: new Map(igp.map((row) => [row.id, row.seriesNumber])),
-    vipIssueDates: new Map(contracts.flatMap((row) => row.vipNumberIssuedDate ? [[row.id, row.vipNumberIssuedDate] as const] : [])),
-    igpIssueDates: new Map(igp.map((row) => [row.id, row.date])),
+    // The day the VIP Number or IGP Series Number was issued, for rows saved before the rate kept it.
+    issueDates: new Map([
+      ...contracts.flatMap((row) => {
+        const date = (row.details as { vipNumberIssuedDate?: unknown } | null)?.vipNumberIssuedDate;
+        return typeof date === "string" && parseManilaDateOnly(date) ? [[row.id, date] as const] : [];
+      }),
+      ...igp.map((row) => [row.id, row.date] as const),
+    ]),
     customerIdOf,
   };
 }
 
 function viewOf(commission: Commission, context: ViewContext): CommissionView {
-  const issueDate = commission.rateIssuedOn ?? (commission.product === "IGP" ? context.igpIssueDates.get(commission.saleId) : context.vipIssueDates.get(commission.contractId)) ?? null;
-  const rateDate = commission.rateEffectiveFrom ?? issueDate;
-  const rateDateLabel = commission.rateSource === "override" ? "Seller override" : commission.rateEffectiveFrom ? "Effective from" : issueDate ? "Issued on" : "No date recorded";
+  const from = commission.rateEffectiveFrom;
+  const wasAdjusted = commission.history.some((entry) => entry.event === BUSINESS_AUDIT_ACTIONS.COMMISSION_ADJUSTED);
+  const release = commission.history.find((entry) => entry.event === "COMMISSION_RELEASED");
+  const rateEffectivePeriod = from && commission.rateSource !== "override" && !wasAdjusted
+    ? { from, until: release?.rateEffectiveUntil }
+    : undefined;
   return {
     ...commission,
-    rateDate,
-    rateDateLabel,
+    rateIssuedOn: commission.rateIssuedOn ?? context.issueDates.get(commission.product === "IGP" ? commission.saleId : commission.contractId),
+    rateAdjusted: wasAdjusted,
+    rateEffectivePeriod,
     customerName: context.customers.get(context.customerIdOf.get(commission.id) ?? "") ?? "Unknown customer",
     saleReference: commission.product === "IGP" ? context.igpLabels.get(commission.saleId) ?? commission.saleId : context.contractLabels.get(commission.contractId),
     payoutReleaseDate: commission.releaseDate ? payoutReleaseDateFor(commission.releaseDate) : null,

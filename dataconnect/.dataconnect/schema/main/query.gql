@@ -57,6 +57,44 @@ extend type Query {
     first: AccreditationNumber_FirstRow
   ): AccreditationNumber @fdc_generated(from: "AccreditationNumber", purpose: QUERY_SINGLE)
   """
+  ✨ Look up a single `AllowanceOverride` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  allowanceOverride(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: AllowanceOverride_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: AllowanceOverride_FirstRow
+  ): AllowanceOverride @fdc_generated(from: "AllowanceOverride", purpose: QUERY_SINGLE)
+  """
+  ✨ Look up a single `AllowanceRatePeriod` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  allowanceRatePeriod(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: AllowanceRatePeriod_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: AllowanceRatePeriod_FirstRow
+  ): AllowanceRatePeriod @fdc_generated(from: "AllowanceRatePeriod", purpose: QUERY_SINGLE)
+  """
   ✨ Look up a single `AllowanceReview` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
   """
   allowanceReview(
@@ -1300,6 +1338,74 @@ extend type Query {
     """
     having: AccreditationNumber_Having
   ): [AccreditationNumber!]! @fdc_generated(from: "AccreditationNumber", purpose: QUERY_MULTIPLE)
+  """
+  ✨ List `AllowanceOverride` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  allowanceOverrides(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: AllowanceOverride_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [AllowanceOverride_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: AllowanceOverride_Having
+  ): [AllowanceOverride!]! @fdc_generated(from: "AllowanceOverride", purpose: QUERY_MULTIPLE)
+  """
+  ✨ List `AllowanceRatePeriod` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  allowanceRatePeriods(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: AllowanceRatePeriod_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [AllowanceRatePeriod_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: AllowanceRatePeriod_Having
+  ): [AllowanceRatePeriod!]! @fdc_generated(from: "AllowanceRatePeriod", purpose: QUERY_MULTIPLE)
   """
   ✨ List `AllowanceReview` objects in the table and return selected fields, optionally filtered by `where` conditions
   """

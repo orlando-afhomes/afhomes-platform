@@ -126,7 +126,27 @@ export function resolveIssuanceCommissionRates(input: {
       product: input.product, designation: party.designation, role, issueDate: input.issueDate, overrideRateBp: override, periods: input.periods,
     });
     if ("blocker" in resolved) return resolved;
-    rates.push({ memberId: party.memberId, role, rateBp: resolved.rateBp, effectiveFrom: resolved.period?.effectiveFrom ?? null, source: resolved.source, issuedOn: input.issueDate });
+    rates.push(frozenRate(party.memberId, role, input.issueDate, resolved));
   }
   return { rates };
+}
+
+/** The frozen record of a resolved rate, keeping where it came from. */
+export function frozenRate(
+  memberId: string, role: FrozenCommissionRate["role"], issuedOn: string,
+  resolved: { rateBp: number; source: "override" | "schedule"; period?: { effectiveFrom: string; effectiveUntil: string | null } | null },
+): FrozenCommissionRate {
+  return {
+    memberId, role, rateBp: resolved.rateBp, source: resolved.source, issuedOn,
+    effectiveFrom: resolved.period?.effectiveFrom ?? null,
+    ...(resolved.period ? { effectiveUntil: resolved.period.effectiveUntil } : {}),
+  };
+}
+
+/** A frozen rate changed by hand no longer belongs to any schedule period or override (doc 08 §9.3). */
+export function adjustedRate(rate: FrozenCommissionRate, rateBp: number | undefined): FrozenCommissionRate {
+  if (rateBp === undefined || rateBp === rate.rateBp) return rate;
+  const kept = { ...rate };
+  delete kept.effectiveUntil;
+  return { ...kept, rateBp, source: "adjusted", effectiveFrom: null };
 }

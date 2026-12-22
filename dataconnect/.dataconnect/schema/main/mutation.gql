@@ -27,6 +27,24 @@ extend type Mutation {
     data: AccreditationNumber_Data!
   ): AccreditationNumber_KeyOutput! @fdc_generated(from: "AccreditationNumber", purpose: INSERT_SINGLE)
   """
+  ✨ Insert a single `AllowanceOverride` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  allowanceOverride_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: AllowanceOverride_Data!
+  ): AllowanceOverride_KeyOutput! @fdc_generated(from: "AllowanceOverride", purpose: INSERT_SINGLE)
+  """
+  ✨ Insert a single `AllowanceRatePeriod` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  allowanceRatePeriod_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: AllowanceRatePeriod_Data!
+  ): AllowanceRatePeriod_KeyOutput! @fdc_generated(from: "AllowanceRatePeriod", purpose: INSERT_SINGLE)
+  """
   ✨ Insert a single `AllowanceReview` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
   allowanceReview_insert(
@@ -620,6 +638,24 @@ extend type Mutation {
     """
     data: [AccreditationNumber_Data!]!
   ): [AccreditationNumber_KeyOutput!]! @fdc_generated(from: "AccreditationNumber", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `AllowanceOverride` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  allowanceOverride_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [AllowanceOverride_Data!]!
+  ): [AllowanceOverride_KeyOutput!]! @fdc_generated(from: "AllowanceOverride", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `AllowanceRatePeriod` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  allowanceRatePeriod_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [AllowanceRatePeriod_Data!]!
+  ): [AllowanceRatePeriod_KeyOutput!]! @fdc_generated(from: "AllowanceRatePeriod", purpose: INSERT_MULTIPLE)
   """
   ✨ Insert `AllowanceReview` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
@@ -1215,6 +1251,24 @@ extend type Mutation {
     data: AccreditationNumber_Data!
   ): AccreditationNumber_KeyOutput! @fdc_generated(from: "AccreditationNumber", purpose: UPSERT_SINGLE)
   """
+  ✨ Insert or update a single `AllowanceOverride` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `AllowanceOverride`.
+  """
+  allowanceOverride_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: AllowanceOverride_Data!
+  ): AllowanceOverride_KeyOutput! @fdc_generated(from: "AllowanceOverride", purpose: UPSERT_SINGLE)
+  """
+  ✨ Insert or update a single `AllowanceRatePeriod` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `AllowanceRatePeriod`.
+  """
+  allowanceRatePeriod_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: AllowanceRatePeriod_Data!
+  ): AllowanceRatePeriod_KeyOutput! @fdc_generated(from: "AllowanceRatePeriod", purpose: UPSERT_SINGLE)
+  """
   ✨ Insert or update a single `AllowanceReview` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `AllowanceReview`.
   """
   allowanceReview_upsert(
@@ -1808,6 +1862,24 @@ extend type Mutation {
     """
     data: [AccreditationNumber_Data!]!
   ): [AccreditationNumber_KeyOutput!]! @fdc_generated(from: "AccreditationNumber", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `AllowanceOverride` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `AllowanceOverride`.
+  """
+  allowanceOverride_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [AllowanceOverride_Data!]!
+  ): [AllowanceOverride_KeyOutput!]! @fdc_generated(from: "AllowanceOverride", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `AllowanceRatePeriod` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `AllowanceRatePeriod`.
+  """
+  allowanceRatePeriod_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [AllowanceRatePeriod_Data!]!
+  ): [AllowanceRatePeriod_KeyOutput!]! @fdc_generated(from: "AllowanceRatePeriod", purpose: UPSERT_MULTIPLE)
   """
   ✨ Insert or update `AllowanceReview` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `AllowanceReview`.
   """
@@ -2447,6 +2519,54 @@ extend type Mutation {
     """
     data: AccreditationNumber_Data!
   ): AccreditationNumber_KeyOutput @fdc_generated(from: "AccreditationNumber", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `AllowanceOverride` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `AllowanceOverride` or `null` if not found.
+  """
+  allowanceOverride_update(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: AllowanceOverride_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: AllowanceOverride_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: AllowanceOverride_Data!
+  ): AllowanceOverride_KeyOutput @fdc_generated(from: "AllowanceOverride", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `AllowanceRatePeriod` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `AllowanceRatePeriod` or `null` if not found.
+  """
+  allowanceRatePeriod_update(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: AllowanceRatePeriod_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: AllowanceRatePeriod_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: AllowanceRatePeriod_Data!
+  ): AllowanceRatePeriod_KeyOutput @fdc_generated(from: "AllowanceRatePeriod", purpose: UPDATE_SINGLE)
   """
   ✨ Update a single `AllowanceReview` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `AllowanceReview` or `null` if not found.
   """
@@ -3962,6 +4082,44 @@ extend type Mutation {
     data: AccreditationNumber_Data!
   ): Int! @fdc_generated(from: "AccreditationNumber", purpose: UPDATE_MULTIPLE)
   """
+  ✨ Update `AllowanceOverride` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  allowanceOverride_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: AllowanceOverride_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: AllowanceOverride_Data!
+  ): Int! @fdc_generated(from: "AllowanceOverride", purpose: UPDATE_MULTIPLE)
+  """
+  ✨ Update `AllowanceRatePeriod` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  allowanceRatePeriod_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: AllowanceRatePeriod_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: AllowanceRatePeriod_Data!
+  ): Int! @fdc_generated(from: "AllowanceRatePeriod", purpose: UPDATE_MULTIPLE)
+  """
   ✨ Update `AllowanceReview` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
   """
   allowanceReview_updateMany(
@@ -5216,6 +5374,44 @@ extend type Mutation {
     first: AccreditationNumber_FirstRow
   ): AccreditationNumber_KeyOutput @fdc_generated(from: "AccreditationNumber", purpose: DELETE_SINGLE)
   """
+  ✨ Delete a single `AllowanceOverride` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  allowanceOverride_delete(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: AllowanceOverride_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: AllowanceOverride_FirstRow
+  ): AllowanceOverride_KeyOutput @fdc_generated(from: "AllowanceOverride", purpose: DELETE_SINGLE)
+  """
+  ✨ Delete a single `AllowanceRatePeriod` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  allowanceRatePeriod_delete(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: AllowanceRatePeriod_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: AllowanceRatePeriod_FirstRow
+  ): AllowanceRatePeriod_KeyOutput @fdc_generated(from: "AllowanceRatePeriod", purpose: DELETE_SINGLE)
+  """
   ✨ Delete a single `AllowanceReview` based on `id`, `key` or `first` and return its key (or `null` if not found).
   """
   allowanceReview_delete(
@@ -6399,6 +6595,34 @@ extend type Mutation {
     """
     all: Boolean = false
   ): Int! @fdc_generated(from: "AccreditationNumber", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `AllowanceOverride` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  allowanceOverride_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: AllowanceOverride_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "AllowanceOverride", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `AllowanceRatePeriod` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  allowanceRatePeriod_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: AllowanceRatePeriod_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "AllowanceRatePeriod", purpose: DELETE_MULTIPLE)
   """
   ✨ Delete `AllowanceReview` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
   """

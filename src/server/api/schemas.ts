@@ -737,6 +737,13 @@ const commissionRatePeriodFields = {
 export const CommissionRatePeriodBody = z.strictObject(commissionRatePeriodFields);
 export const CommissionRatePeriodEditBody = z.strictObject({ ...commissionRatePeriodFields, version: z.number().int().min(1) });
 export const CommissionRatePeriodRemoveBody = z.strictObject({ version: z.number().int().min(1), reason: z.string().max(500).optional() });
+const ratePairOf = <T extends z.ZodType>(item: T) => z.array(item).length(2);
+const ratePairKey = { id: idField, version: z.number().int().min(1) };
+export const CommissionRatePairEditBody = z.strictObject({
+  periods: ratePairOf(z.strictObject({ ...ratePairKey, rateBp: commissionRateBp })),
+  effectiveFrom: dateOnly, effectiveUntil: dateOnly.nullable(), reason: z.string().max(500).optional(),
+});
+export const CommissionRatePairRemoveBody = z.strictObject({ periods: ratePairOf(z.strictObject(ratePairKey)), reason: z.string().max(500).optional() });
 export const ClawbackAddendumBody = z.strictObject({ memberId: idField, signedDate: dateOnly.nullable() });
 export const ContractStartBody = z.strictObject({ memberId: idField, startDate: dateOnly.nullable() });
 export const PreparePayoutListBody = z.strictObject({ month: MONTH });

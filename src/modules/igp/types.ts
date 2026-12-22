@@ -1,3 +1,4 @@
+import type { FrozenCommissionRate } from "@/modules/commissions/types";
 import type { GenealogyEntry } from "@/modules/contracts/types";
 import type { PaymentAdjustment, PaymentEvent, PaymentMethod, PaymentPurpose } from "@/modules/finance/types";
 import type { SaleAdjustment } from "@/modules/sales/types";
@@ -129,7 +130,7 @@ export type IgpSale = IgpIntake & IgpMilestones & {
   sellerJadNumber: string;
   expiryReminders: Array<{ party: "Closing seller" | "Referrer"; validUntil: string }>;
   genealogy: GenealogyEntry[];
-  commissionRates: Array<{ memberId: string; role: "DSC" | "DRI"; rateBp: number }>;
+  commissionRates: FrozenCommissionRate[];
   commissionReviewReason: string | null;
   documents: IgpDocument[];
   /** Card level of the Formal VIP Grant, frozen when that document is signed. Null: price below the lowest rule. */

@@ -84,7 +84,7 @@ describe("admin navigation", () => {
     expect(tabAccess("dev-finance", "sales")).toEqual(["igp"]);
     expect(tabAccess("dev-finance", "finance")).toEqual(["verification", "collections", "cancellations", "month-end-close", "reconciliation"]);
     // Payouts joined the Commissions tab as its month-end payout bar.
-    expect(tabAccess("dev-finance", "commissions")).toEqual(["commissions", "recovery", "allowances"]);
+    expect(tabAccess("dev-finance", "commissions")).toEqual(["commissions", "allowances", "recovery"]);
     expect(tabAccess("dev-finance", "reports")).toContain("collections");
   });
 

@@ -5,7 +5,7 @@ import { manilaToday } from "@/shared/lib/dates";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { ListPageQuery } from "@/data/contracts/list-page";
-import type { CommissionRatePeriodCreateInput, CommissionRatePeriodEditInput, CommissionRateSetting } from "@/modules/commissions/types";
+import type { CommissionRatePairEditInput, CommissionRatePairRemoveInput, CommissionRatePeriodCreateInput, CommissionRatePeriodEditInput, CommissionRateSetting } from "@/modules/commissions/types";
 import type { AllowanceReviewInput } from "@/modules/commissions/allowances";
 import type { PrepareContractInput, UpdateContractInput } from "@/data/contracts/contract-repository";
 import type { PaymentSchemeInput, ProductCreateInput, ProductUpdateInput } from "@/data/contracts/product-repository";
@@ -455,6 +455,14 @@ export function useCreateRatePeriod() {
 
 export function useEditRatePeriod() {
   return useBusinessMutation((r, input: { id: string; period: CommissionRatePeriodEditInput }) => r.commissions.editRatePeriod(input.id, input.period));
+}
+
+export function useEditRatePair() {
+  return useBusinessMutation((r, input: CommissionRatePairEditInput) => r.commissions.editRatePair(input));
+}
+
+export function useRemoveRatePair() {
+  return useBusinessMutation((r, input: CommissionRatePairRemoveInput) => r.commissions.removeRatePair(input));
 }
 
 export function useRemoveRatePeriod() {

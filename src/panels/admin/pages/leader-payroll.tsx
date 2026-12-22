@@ -8,14 +8,16 @@ import type { DetailSection } from "@/shared/components/modern/record-sheet";
 import { FormDialog, ReasonDialog } from "@/shared/components/modern/form-dialog";
 import { MoneyField, SelectField, StandardDateField, TextField } from "@/shared/forms/modern";
 import { formatDate } from "@/shared/lib/format-date";
-import { formatPeso, parsePesoToCentavos } from "@/shared/lib/money";
+import { formatBasisPoints, formatPeso, parsePesoToCentavos } from "@/shared/lib/money";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/shared/lib/file-data";
-import { PayrollSettingsDialog, PositionTermsButton } from "../components/payroll-settings";
+import { PayrollSettingsDialog } from "../components/payroll-settings";
+import { PeriodBadge, RateDialog, periodLabel, useAllowanceRates, type RateTarget } from "../components/rate-dialog";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm";
 import { apiFetch } from "@/data/http/client";
 import { useOperation } from "@/data/business-queries";
 import { Money } from "@/shared/components/modern/money";
+import { StatusBadge } from "@/shared/components/modern/status-badge";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
 import { manilaToday } from "@/shared/lib/dates";
@@ -29,7 +31,7 @@ import { FilePicker } from "@/shared/forms/modern/file-picker";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
 import { AdminStatCard, AdminStatGrid } from "@/shared/components/admin";
 import { initialsOf } from "@/shared/forms/formatting/text";
-import { Ban, CalendarDays, CalendarPlus, ChevronDown, ChevronRight, Download, FileDown, FileSpreadsheet, FileText, HandCoins, Pencil, Printer, Scale, Settings2, TriangleAlert, Users, Wallet } from "lucide-react";
+import { Ban, CalendarDays, CalendarPlus, ChevronDown, Download, FileDown, FileSpreadsheet, FileText, HandCoins, Pencil, Percent, Printer, Scale, Settings2, TriangleAlert, Users, Wallet } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
 import { DetailActions } from "@/shared/components/modern/detail-actions";
 import { RowActionsMenu, type RowActionItem } from "@/shared/components/modern/row-menu";
@@ -38,25 +40,21 @@ const path = "/commissions/payroll";
 const formats = [["csv", "CSV"], ["xlsx", "XLSX"], ["pdf", "PDF"], ["print", "Print"]] as const;
 
 /** Month-state pill: draft waits, closed is ready for approval, released is approved for payment. */
-const LIFECYCLE_CLASS = {
-  draft: "tw:border-warning/40 tw:bg-warning/10 tw:text-[var(--color-warning-strong)]",
-  closed: "tw:border-info/40 tw:bg-info/10 tw:text-info",
-  released: "tw:border-success/40 tw:bg-success/10 tw:text-[var(--color-success-strong)]",
-} as const;
-
+const PAYMENT_BADGE: Record<PayrollRowView["status"], string> = { Calculated: "submitted", Released: "approved", "Partially Paid": "pending", Paid: "paid" };
 const EXPORT_ICONS = { csv: FileText, xlsx: FileSpreadsheet, pdf: FileDown, print: Printer } as const;
 
-export function PayrollExports({ month, memberId, paymentId, triggerClassName }: { month: string; memberId?: string; paymentId?: string; /** Height override so the toolbar row stays level. */ triggerClassName?: string }) {
-  return <div role="group" aria-label={paymentId ? "Payment receipt exports" : memberId ? "Leader exports" : "Register exports"} className="tw:flex tw:flex-wrap tw:gap-2">
+export function PayrollExports({ month, memberId, paymentId, scope, triggerClassName, triggerLabel = "Export" }: { month: string; memberId?: string; paymentId?: string; scope?: "allowances"; triggerClassName?: string; triggerLabel?: string }) {
+  return <div role="group" aria-label={scope ? "Allowance report exports" : paymentId ? "Payment receipt exports" : memberId ? "Leader exports" : "Register exports"} className="tw:flex tw:flex-wrap tw:gap-2">
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button type="button" variant="outline" size="sm" className={triggerClassName} />}>
-        <Download aria-hidden="true" /> Export <ChevronDown aria-hidden="true" />
+        <Download aria-hidden="true" /> {triggerLabel} <ChevronDown aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="tw:min-w-44">
-        {(paymentId ? formats.slice(2) : formats).map(([format, label]) => {
+        {(scope ? formats.slice(0, 2) : paymentId ? formats.slice(2) : formats).map(([format, label]) => {
           const params = new URLSearchParams({ month, format });
           if (memberId) params.set("memberId", memberId);
           if (paymentId) params.set("paymentId", paymentId);
+          if (scope) params.set("scope", scope);
           const Icon = EXPORT_ICONS[format];
           return <DropdownMenuItem key={format} className="tw:min-h-11 tw:sm:min-h-8"
             render={<a href={`/api/v1${path}/export?${params}`} target={format === "print" ? "_blank" : undefined} rel={format === "print" ? "noopener noreferrer" : undefined} />}>
@@ -73,7 +71,6 @@ type RowForm = { action: "withhold" | "request-early" | "record-payment" | "corr
 /** One row's action list, rendered by the row menu and the details footer. */
 type LeaderAction = RowActionItem & { next?: boolean };
 const methods = (["cash", "bank-transfer", "check", "other"] as const).map((value) => ({ value, label: humanize(value) }));
-const positions = ["SM", "SSM", "SVD"] as const;
 const correctionDirections = [
   { value: "deduct", label: "Deduct from the next open month" },
   { value: "add", label: "Add to the next open month" },
@@ -218,6 +215,8 @@ export function LeaderPayrollPanel() {
   const [settingsFor, setSettingsFor] = useState<PayrollRowView | null>(null);
   const { identity, status, validMonth, signedIn, query } = useLeaderPayrollRegister(month);
   const canManageSettings = useOperation("commission.rates.manage");
+  const rates = useAllowanceRates(canManageSettings).data;
+  const [overrideForm, setOverrideForm] = useState<Extract<RateTarget, { kind: "override" }> | null>(null);
   const client = useQueryClient();
   const { confirmRun, dialog } = useConfirmRun();
   const command = useMutation({
@@ -264,6 +263,12 @@ export function LeaderPayrollPanel() {
     ];
     return items;
   };
+  const ownRates = (values: NonNullable<PayrollRowView["override"]>) => [
+    ["BA", values.ba === null ? "position rate" : formatPeso(values.ba)],
+    ["PA", values.pa === null ? "position rate" : formatPeso(values.pa)],
+    ["PB", values.pbRateBp === null ? "position rate" : formatBasisPoints(values.pbRateBp)],
+  ].map(([label, value]) => `${label} ${value}`).join(" · ");
+  const leaderOverrides = detail && rates ? rates.overrides.filter((item) => item.memberId === detail.memberId) : [];
   const sections: DetailSection[] = detail && register ? [
     { title: "Payroll breakdown", rows: [
       { label: "Position", value: detail.position },
@@ -280,6 +285,19 @@ export function LeaderPayrollPanel() {
       ...(detail.excessEarlyBaCentavos ? [{ label: "Excess early BA", value: <Money value={detail.excessEarlyBaCentavos} /> }] : []),
       ...(detail.withholdingReason ? [{ label: "BA withholding reason", value: detail.withholdingReason }] : []),
     ] },
+    ...(detail.override ? [{ title: "Applied override", rows: [
+      { label: "Basic allowance (BA)", value: detail.override.ba === null ? "Position rate" : <Money value={detail.override.ba} /> },
+      { label: "Performance allowance (PA)", value: detail.override.pa === null ? "Position rate" : <Money value={detail.override.pa} /> },
+      { label: "Performance bonus rate (PB)", value: detail.override.pbRateBp === null ? "Position rate" : formatBasisPoints(detail.override.pbRateBp) },
+    ] }] : []),
+    ...(leaderOverrides.length ? [{ title: "Overrides", layout: "list" as const, rows: leaderOverrides.map((item) => ({
+      label: periodLabel(item, leaderOverrides),
+      value: <span className="tw:flex tw:flex-col tw:items-start tw:gap-1"><span>{ownRates(item)}</span><PeriodBadge status={item.status} /></span>,
+      action: item.canEdit ? <span className="tw:flex tw:gap-2">
+        <Button type="button" size="sm" variant="outline" onClick={() => setOverrideForm({ kind: "override", action: "edit", row: item })}>Edit</Button>
+        {item.canDelete ? <Button type="button" size="sm" variant="outline" onClick={() => setOverrideForm({ kind: "override", action: "delete", row: item })}>Delete</Button> : null}
+      </span> : undefined,
+    })) }] : []),
     ...([['Qualifying period', detail.qualifying], ['Extended period', detail.extended]] as const).map(([title, part]) => ({ title, rows: [
       { label: "Eligible days", value: part.days },
       { label: "Team contract price", value: <Money value={part.teamTcpCentavos} /> },
@@ -312,7 +330,7 @@ export function LeaderPayrollPanel() {
       }}>Approve early BA</Button> }] : []),
       ...(advance.approved && register.canRecordPayment && register.liveEnabled && register.lifecycle === "draft" ? [{ label: "Action", value: <Button type="button" size="sm" disabled={busy} onClick={() => setForm({ action: "record-payment", advanceId: advance.id, limit: advance.amountCentavos })}>Record early BA payment</Button> }] : []),
     ] })),
-    ...(detail.sources.length ? [{ title: "Source records", rows: detail.sources.map((source) => ({ label: `${humanize(source.kind)} · ${formatDate(source.date)}`, value: <><Money value={source.amountCentavos} /><span className="tw:block tw:break-all tw:text-xs tw:text-muted-foreground">{source.id}</span></> })) }] : []),
+    ...(detail.sources.length ? [{ title: "Source records", rows: detail.sources.map((source) => ({ label: `${humanize(source.kind)} · ${formatDate(source.date)}`, value: <Money value={source.amountCentavos} /> })) }] : []),
   ] : [];
 
   return <section aria-label="Leader payroll" className="tw:grid tw:min-w-0 tw:gap-4">
@@ -329,25 +347,17 @@ export function LeaderPayrollPanel() {
             }} />
           </div>
         </div>
-        {register ? <PayrollExports month={register.month} triggerClassName="tw:h-9" /> : null}
-      </div>
-      <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-x-4 tw:gap-y-3 tw:border-t tw:border-border tw:pt-3">
-        <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:text-sm">
-          <span className="tw:text-xs tw:font-semibold tw:text-muted-foreground">Month status</span>
-          <Badge variant="outline" className={register && LIFECYCLE_CLASS[register.lifecycle]}>{register ? humanize(register.lifecycle) || EMPTY : EMPTY}</Badge>
-          {register && !register.liveEnabled ? <span className="tw:text-muted-foreground">Payment actions are unavailable.</span> : null}
-          {register?.canPrepare && register.lifecycle === "draft" ? <Button type="button" size="sm" className="tw:h-8" disabled={busy || !register.liveEnabled || Boolean(hasIssues) || !register.rows.length}
-            onClick={() => confirm({ action: "prepare", month }, "Prepare payroll", `Prepare the ${month} register for approval. This does not record a payment.`, "Payroll prepared.")}>Prepare payroll</Button> : null}
-          {register?.liveEnabled && register.canApprove && register.lifecycle === "closed" ? <Button type="button" size="sm" variant="success" className="tw:h-8" disabled={command.isPending || query.isFetching}
-            onClick={() => confirm({ action: "approve", month }, "Approve payroll", `Approve the ${month} register for payment. This does not record a payment.`, "Payroll approved.")}>Approve payroll</Button> : null}
+        <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+          {canManageSettings ? <Button type="button" className="tw:h-9" disabled={!rates} onClick={() => setOverrideForm({ kind: "override", action: "add" })}><Percent aria-hidden="true" /> Override</Button> : null}
+          {register ? <PayrollExports month={register.month} triggerClassName="tw:h-9" /> : null}
         </div>
-        {canManageSettings ? <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-1.5">
-          <span className="tw:mr-1 tw:flex tw:items-center tw:gap-1.5 tw:text-xs tw:font-semibold tw:text-muted-foreground"><Settings2 aria-hidden="true" className="tw:size-3.5" />Position terms</span>
-          {positions.map((position) => <div key={position} role="group" aria-label={`${position} position terms`}>
-            <PositionTermsButton position={position} label={position} className="tw:h-8 tw:px-2.5" />
-          </div>)}
-        </div> : null}
       </div>
+      {(register?.canPrepare && register.lifecycle === "draft") || (register?.liveEnabled && register.canApprove && register.lifecycle === "closed") ? <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:border-t tw:border-border tw:pt-3">
+        {register.canPrepare && register.lifecycle === "draft" ? <Button type="button" size="sm" className="tw:h-8" disabled={busy || !register.liveEnabled || Boolean(hasIssues) || !register.rows.length}
+          onClick={() => confirm({ action: "prepare", month }, "Prepare payroll", `Prepare the ${month} register for approval. This does not record a payment.`, "Payroll prepared.")}>Prepare payroll</Button> : null}
+        {register.liveEnabled && register.canApprove && register.lifecycle === "closed" ? <Button type="button" size="sm" variant="success" className="tw:h-8" disabled={command.isPending || query.isFetching}
+          onClick={() => confirm({ action: "approve", month }, "Approve payroll", `Approve the ${month} register for payment. This does not record a payment.`, "Payroll approved.")}>Approve payroll</Button> : null}
+      </div> : null}
     </div>
     {validMonth ? <QueryState isLoading={status === "loading" || query.isLoading} error={query.error} onRetry={() => void query.refetch()}>
       {register ? <>
@@ -362,43 +372,41 @@ export function LeaderPayrollPanel() {
           <ul className="tw:my-0 tw:list-disc tw:pl-5">{register.issues.map((issue, index) => <li key={index}>{issue}</li>)}</ul>
         </div> : null}
         <div className="tw:min-w-0 tw:overflow-hidden tw:rounded-2xl tw:border tw:border-border tw:bg-card tw:shadow-(--shadow-soft)">
-          <Table aria-label="Monthly leader payroll register">
-            <TableHeader><TableRow className="tw:bg-muted/40 tw:hover:bg-muted/40">
-              <TableHead scope="col" className="tw:text-xs tw:font-semibold tw:text-muted-foreground">Leader</TableHead>
-              <TableHead scope="col" className="tw:text-xs tw:font-semibold tw:text-muted-foreground">Status</TableHead>
-              <TableHead scope="col" className="tw:text-right tw:text-xs tw:font-semibold tw:text-muted-foreground">Net payroll</TableHead>
-              <TableHead scope="col" className="tw:text-right tw:text-xs tw:font-semibold tw:text-muted-foreground">Balance</TableHead>
-              <TableHead scope="col" className="tw:w-10"><span className="tw:sr-only">Open details</span></TableHead>
-              <TableHead scope="col" className="tw:w-10"><span className="tw:sr-only">Actions</span></TableHead>
+          <Table aria-label="Monthly leader payroll register" className="tw:min-w-[36rem] tw:table-fixed">
+            <TableHeader><TableRow className="tw:border-b-2 tw:bg-muted/60 tw:hover:bg-muted/60">
+              <TableHead scope="col" className="tw:h-12 tw:w-[34%] tw:pl-5 tw:text-sm tw:font-semibold tw:text-foreground">Leader</TableHead>
+              <TableHead scope="col" className="tw:h-12 tw:text-center tw:text-sm tw:font-semibold tw:text-foreground">Status</TableHead>
+              <TableHead scope="col" className="tw:h-12 tw:text-center tw:text-sm tw:font-semibold tw:text-foreground">Net payroll</TableHead>
+              <TableHead scope="col" className="tw:h-12 tw:text-center tw:text-sm tw:font-semibold tw:text-foreground">Balance</TableHead>
+              <TableHead scope="col" className="tw:w-16"><span className="tw:sr-only">Actions</span></TableHead>
             </TableRow></TableHeader>
             <TableBody>{register.rows.length ? register.rows.map((row) => <TableRow key={row.memberId} tabIndex={0}
               aria-haspopup="dialog"
-              className="tw:cursor-pointer tw:hover:bg-muted/40 tw:focus-visible:outline-2 tw:focus-visible:outline-offset-[-2px] tw:focus-visible:outline-[var(--color-brand-primary)]"
+              className="tw:cursor-pointer tw:even:bg-muted/25 tw:hover:bg-[var(--color-brand-soft)] tw:focus-visible:outline-2 tw:focus-visible:outline-offset-[-2px] tw:focus-visible:outline-[var(--color-brand-primary)]"
               onClick={() => setMemberId(row.memberId)}
               onKeyDown={(event) => {
                 if (event.key !== "Enter" && event.key !== " ") return;
                 event.preventDefault();
                 setMemberId(row.memberId);
               }}>
-              <TableCell>
+              <TableCell className="tw:py-4 tw:pl-5">
                 <span className="tw:flex tw:items-center tw:gap-3">
-                  <span aria-hidden="true" className="tw:flex tw:size-9 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-full tw:bg-[var(--color-brand-soft)] tw:text-xs tw:font-bold tw:text-primary">{initialsOf(row.memberName)}</span>
+                  <span aria-hidden="true" className="tw:flex tw:size-11 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-full tw:bg-[var(--color-brand-soft)] tw:text-sm tw:font-bold tw:text-primary">{initialsOf(row.memberName)}</span>
                   <span className="tw:min-w-0">
-                    <span className="tw:block tw:truncate tw:font-semibold">{row.memberName}</span>
-                    {row.position ? <span className="tw:block tw:text-xs tw:text-muted-foreground">{humanize(row.position)}</span> : null}
+                    <span className="tw:block tw:truncate tw:text-base tw:font-semibold">{row.memberName}</span>
+                    <span className="tw:flex tw:items-center tw:gap-2 tw:text-sm tw:text-muted-foreground">{humanize(row.position)}{row.override ? <Badge variant="outline">Override</Badge> : null}</span>
                   </span>
                 </span>
               </TableCell>
-              <TableCell>
-                <Badge variant="outline">{row.status}</Badge>
-                {row.issues.length ? <span className="tw:mt-1 tw:flex tw:items-center tw:gap-1 tw:text-xs tw:font-medium tw:text-[var(--color-warning-strong)]"><TriangleAlert aria-hidden="true" className="tw:size-3.5" />Needs review</span> : null}
+              <TableCell className="tw:text-center">
+                <StatusBadge status={PAYMENT_BADGE[row.status]} label={row.status} />
+                {row.issues.length ? <span className="tw:mt-1 tw:flex tw:items-center tw:justify-center tw:gap-1 tw:text-xs tw:font-medium tw:text-[var(--color-warning-strong)]"><TriangleAlert aria-hidden="true" className="tw:size-3.5" />Needs review</span> : null}
               </TableCell>
-              <TableCell className="tw:text-right tw:font-medium tw:tabular-nums">{row.issues.length ? EMPTY : <Money value={row.netCentavos} />}</TableCell>
-              <TableCell className="tw:text-right tw:tabular-nums">{row.issues.length ? EMPTY : <Money value={row.balanceCentavos} />}</TableCell>
-              <TableCell className="tw:w-10"><ChevronRight aria-hidden="true" className="tw:ml-auto tw:size-4 tw:text-muted-foreground" /></TableCell>
-              <TableCell className="tw:w-10 tw:py-2" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}><RowActionsMenu itemName={row.memberName} extraItems={rowActions(row)} /></TableCell>
+              <TableCell className="tw:text-center tw:text-base tw:font-semibold tw:tabular-nums">{row.issues.length ? EMPTY : <Money value={row.netCentavos} />}</TableCell>
+              <TableCell className="tw:text-center tw:text-base tw:font-semibold tw:tabular-nums">{row.issues.length ? EMPTY : <Money value={row.balanceCentavos} />}</TableCell>
+              <TableCell className="tw:py-2 tw:text-center" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}><RowActionsMenu itemName={row.memberName} extraItems={rowActions(row)} /></TableCell>
             </TableRow>) : <TableRow>
-              <TableCell colSpan={6} className="tw:whitespace-normal tw:py-10 tw:text-center tw:text-muted-foreground">
+              <TableCell colSpan={5} className="tw:whitespace-normal tw:py-10 tw:text-center tw:text-muted-foreground">
                 <Users aria-hidden="true" className="tw:mx-auto tw:mb-2 tw:size-6 tw:text-muted-foreground/60" />
                 No payroll rows for this month.
               </TableCell>
@@ -408,9 +416,10 @@ export function LeaderPayrollPanel() {
       </> : null}
     </QueryState> : <p className="tw:text-sm tw:text-muted-foreground">Choose a payroll month.</p>}
     {detail && register ? <>
-      <RecordDetailsSheet open={!form} onClose={() => setMemberId(null)} title={detail.memberName} subtitle={`Leader payroll for ${register.month}`} sections={sections}
+      <RecordDetailsSheet open={!form && !overrideForm} onClose={() => setMemberId(null)} title={detail.memberName} subtitle={`Leader payroll for ${register.month}`} sections={sections}
         footer={<DetailActions inline actions={rowActions(detail)} />} />
     </> : null}
+    {overrideForm && rates ? <RateDialog target={overrideForm} view={rates} initialMonth={month} onClose={() => setOverrideForm(null)} /> : null}
     {settingsFor ? <PayrollSettingsDialog leader={{ memberId: settingsFor.memberId, name: settingsFor.memberName, position: settingsFor.position }} onClose={() => setSettingsFor(null)} /> : null}
     {target ? <>
       {form?.action === "withhold" ? <ReasonDialog open title="Withhold BA" description={`Enter the reason for withholding ${target.memberName}'s basic allowance.`}

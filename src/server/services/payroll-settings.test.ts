@@ -18,10 +18,7 @@ const profile = {
   kind: "profile", memberId, version: 0, reason: "Approved service terms",
   appointmentDate: "2026-09-01", engagementEndDate: "2026-11-30",
   suspensionPeriods: [{ startDate: "2026-10-16", endDate: "2026-10-20" }],
-  overrides: { ba: 0, pa: null, pbRateBp: 125 },
 };
-const terms = { baTarget: 23_000_000, paTarget: 104_000_000, pbTarget: 202_000_000, ba: 1_600_000, pa: 1_800_000, pbRateBp: 110 };
-const position = { kind: "position", position: "SM", version: 0, reason: "Approved position terms", terms };
 
 beforeEach(() => { vi.resetAllMocks(); });
 
@@ -39,9 +36,7 @@ describe("payroll settings", () => {
     { reason: "  " },
     { version: -1 },
     { totals: { ba: 5 } },
-    { overrides: { ba: 1.1, pa: null, pbRateBp: null } },
-    { overrides: { ba: null, pa: null, pbRateBp: 10_001 } },
-    { overrides: { ba: null, pa: null, pbRateBp: null, baTarget: 0 } },
+    { overrides: { ba: 0, pa: null, pbRateBp: null } },
     { suspensionPeriods: [{ startDate: "2026-10-20", endDate: "2026-10-19" }] },
     { suspensionPeriods: [{ startDate: "2026-10-16", endDate: "2026-10-20" }, { startDate: "2026-10-20", endDate: null }] },
     { suspensionPeriods: [{ startDate: "2026-10-16", endDate: null }, { startDate: "2026-11-10", endDate: null }] },
@@ -51,62 +46,51 @@ describe("payroll settings", () => {
     expect(dbWrite).not.toHaveBeenCalled();
   });
 
-  it("rejects custom payroll totals and OST position terms", async () => {
-    await expect(savePayrollSettings(admin, { ...position, terms: { ...terms, total: 1000 } })).rejects.toMatchObject({ status: 422 });
-    await expect(savePayrollSettings(admin, { ...position, position: "OST" })).rejects.toMatchObject({ status: 422 });
-  });
-
   it("rejects non-leader profiles", async () => {
     vi.mocked(dbRead).mockResolvedValueOnce({ member: { designation: "OST" }, payrollProfiles: [] });
     await expect(savePayrollSettings(admin, profile)).rejects.toMatchObject({ status: 409 });
     expect(dbWrite).not.toHaveBeenCalled();
   });
 
-  it("returns shipped defaults and combines stored terms and explicit zero overrides without losing precision", async () => {
-    vi.mocked(listAll).mockResolvedValueOnce([
-      { ...profile, member: { id: memberId }, position: "SSM", version: 3, baOverride: "0", paOverride: "12345678901234", pbRateBpOverride: null },
-    ]);
-    vi.mocked(dbRead).mockResolvedValueOnce({
-      payrollPositionTerms: [{ ...terms, position: "SM", version: 4, baTarget: "23000000", paTarget: "104000000", pbTarget: "202000000", ba: "1600000", pa: "1800000" }],
-    });
-    const result = await loadPayrollSettings();
-    expect(result.profiles).toEqual([{ memberId, position: "SSM", version: 3, appointmentDate: profile.appointmentDate, engagementEndDate: profile.engagementEndDate, suspensionPeriods: profile.suspensionPeriods, overrides: { ba: 0, pa: 12_345_678_901_234, pbRateBp: null } }]);
-    expect(result.positionTerms.SM).toEqual({ version: 4, terms });
-    expect(result.positionTerms.SVD).toEqual({ version: 0, terms: { baTarget: 180_000_000, paTarget: 500_000_000, pbTarget: 1_000_000_000, ba: 5_000_000, pa: 5_000_000, pbRateBp: 200 } });
+  it("resolves one month's rates from the dated periods, with shipped figures as the baseline", async () => {
+    vi.mocked(listAll).mockImplementation(async (name: string) => (name === "payrollProfiles"
+      ? [{ ...profile, member: { id: memberId }, position: "SM", version: 3 }]
+      : name === "allowanceRatePeriods"
+        ? [{ position: "SM", startMonth: "2027-04", version: 1, baTarget: "23000000", paTarget: "104000000", pbTarget: "202000000", ba: "1600000", pa: "1800000", pbRateBp: 110 }]
+        : [{ member: { id: memberId, displayName: "Leader", designation: "SM" }, startMonth: "2027-02", version: 1, ba: "0", pa: "12345678901234", pbRateBp: null }]));
+    const march = await loadPayrollSettings("2027-03");
+    expect(march.positionTerms.SM.terms).toMatchObject({ baTarget: 20_000_000, ba: 1_500_000 });
+    expect(march.profiles[0].overrides).toEqual({ ba: 0, pa: 12_345_678_901_234, pbRateBp: null });
+    expect(march.effectiveDate(memberId, "SM")).toBe("2027-02-01");
+    const april = await loadPayrollSettings("2027-04");
+    expect(april.positionTerms.SM.terms).toMatchObject({ baTarget: 23_000_000, ba: 1_600_000 });
+    expect(april.effectiveDate(memberId, "SM")).toBe("2027-04-01");
+    const before = await loadPayrollSettings("2026-12");
+    expect(before.profiles[0].overrides).toEqual({ ba: null, pa: null, pbRateBp: null });
+    expect(before.effectiveDate(memberId, "SM")).toBeNull();
   });
 
   it("inserts a profile and its audit in one transaction", async () => {
     vi.mocked(dbRead).mockResolvedValueOnce({ member: { designation: "SM" }, payrollProfiles: [] });
     const saved = await savePayrollSettings(admin, profile);
-    expect(saved).toMatchObject({ kind: "profile", profile: { version: 1, position: "SM", overrides: profile.overrides } });
+    expect(saved).toMatchObject({ kind: "profile", profile: { version: 1, position: "SM" } });
     const [[query, vars]] = vi.mocked(dbWrite).mock.calls;
     expect(query).toContain("@transaction");
     expect(query).toContain("payrollProfile_insert");
     expect(query).toContain("auditEvent_insert");
-    expect(vars?.data).toMatchObject({ memberId, version: 1, appointmentDate: profile.appointmentDate, baOverride: "0", paOverride: null });
+    expect(vars?.data).toMatchObject({ memberId, version: 1, appointmentDate: profile.appointmentDate });
     expect(vars?.audit0).toMatchObject({ actorId: admin.userId, action: "PAYROLL_PROFILE_SAVED", entityId: memberId, details: { module: "commissions", previousValue: null, reason: profile.reason } });
   });
 
   it("does not write for a stale client version", async () => {
-    vi.mocked(dbRead).mockResolvedValueOnce({ payrollPositionTerms: [{ ...terms, position: "SM", version: 3 }] });
-    await expect(savePayrollSettings(admin, position)).rejects.toMatchObject({ status: 409, code: "stale_payroll_settings" });
+    vi.mocked(dbRead).mockResolvedValueOnce({ member: { designation: "SM" }, payrollProfiles: [{ ...profile, member: { id: memberId }, position: "SM", version: 3 }] });
+    await expect(savePayrollSettings(admin, profile)).rejects.toMatchObject({ status: 409, code: "stale_payroll_settings" });
     expect(dbWrite).not.toHaveBeenCalled();
   });
 
-  it("uses a checked version update so a racing save cannot write the audit either", async () => {
-    vi.mocked(dbRead).mockResolvedValueOnce({ payrollPositionTerms: [{ ...terms, position: "SM", version: 3 }] });
-    vi.mocked(dbWrite).mockRejectedValueOnce(new Error("STALE_PAYROLL_SETTINGS (aborted)"));
-    await expect(savePayrollSettings(admin, { ...position, version: 3, terms: { ...terms, ba: 1_750_000 } })).rejects.toMatchObject({ status: 409, code: "stale_payroll_settings" });
-    const [[query, vars]] = vi.mocked(dbWrite).mock.calls;
-    expect(query).toMatch(/payrollPositionTerm_updateMany.*version: \{ eq: \$version \}.*@check\(expr: "this == 1"/);
-    expect(vars?.version).toBe(3);
-    expect(vars?.data).toMatchObject({ version: 4, ba: "1750000" });
-    expect(vars?.audit0).toMatchObject({ action: "PAYROLL_POSITION_TERMS_SAVED", details: { previousValue: expect.stringContaining('"ba":1600000'), newValue: expect.stringContaining('"ba":1750000') } });
-  });
-
   it("reports a racing first write as a conflict", async () => {
-    vi.mocked(dbRead).mockResolvedValueOnce({ payrollPositionTerms: [] });
-    vi.mocked(dbWrite).mockRejectedValueOnce(new Error("violates SQL unique constraint: payrollPositionTerms_pkey"));
-    await expect(savePayrollSettings(admin, position)).rejects.toMatchObject({ status: 409, code: "stale_payroll_settings" });
+    vi.mocked(dbRead).mockResolvedValueOnce({ member: { designation: "SM" }, payrollProfiles: [] });
+    vi.mocked(dbWrite).mockRejectedValueOnce(new Error("violates SQL unique constraint: payrollProfiles_pkey"));
+    await expect(savePayrollSettings(admin, profile)).rejects.toMatchObject({ status: 409, code: "stale_payroll_settings" });
   });
 });

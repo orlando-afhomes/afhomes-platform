@@ -6,6 +6,7 @@ import { AreaPage } from "@/shared/components/admin";
 import { ADMIN_AREA_TABS, type AdminAreaTabValue } from "../navigation";
 import { useAdminAreaTabAccess } from "../use-navigation";
 import { LeaderPayrollPanel } from "./leader-payroll";
+import { AllowanceRatesPanel } from "./allowance-rates";
 import { CommissionRatesPanel, type RateSaleContext } from "./commission-assignment";
 import { CommissionRecoveryPanel, useCommissionRecoveryVisible } from "./commissions-page";
 import { SellerCommissionsPanel } from "./seller-commissions";
@@ -53,6 +54,7 @@ export function CommissionsAreaPage() {
     recovery: () => <CommissionRecoveryPanel />,
     rates: () => <CommissionRatesPanel editing={false} onEditingChange={onEditingChange} />,
     allowances: () => <LeaderPayrollPanel />,
+    "allowance-rates": () => <AllowanceRatesPanel />,
   };
   const tabs = ADMIN_AREA_TABS.commissions.map(({ label, value }) => ({
     label,

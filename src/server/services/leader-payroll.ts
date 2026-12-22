@@ -1,5 +1,5 @@
 import "server-only";
-import type { LeaderPayrollView, PayrollRowView } from "@/data/contracts/leader-payroll";
+import type { LeaderPayrollView, PayrollRowView, PositionRate } from "@/data/contracts/leader-payroll";
 import { appendPayroll, carriedEarlyBaExcess, payrollAdjustment, payrollCorrections, payrollPosition, payrollPostingMonth, previousPayrollMonth, type PayrollCommand as LedgerCommand, type PayrollLedger } from "@/modules/commissions/payroll-ledger";
 import { planClawbackOffsets } from "@/modules/commissions/rules";
 import { clawbackRecoveryFx, commissionEffects } from "./commissions";
@@ -13,11 +13,12 @@ import { conflict, invalid, notFound, today } from "./common";
 import type { PayrollCommand } from "./payroll-input";
 import { buildPayrollSources } from "./payroll-sources";
 import { assertPayrollEvidence } from "./payroll-evidence";
-import { readClosedPayrollMonths, readPayroll, readPayrollMonthLock, writePayroll } from "./payroll-store";
+import { guardRateRevision, readClosedPayrollMonths, readPayroll, readPayrollMonthLock, writePayroll, readRateRevision } from "./payroll-store";
 
 const zero = { baCentavos: 0, paCentavos: 0, pbCentavos: 0 };
 const total = (result: typeof zero) => result.baCentavos + result.paCentavos + result.pbCentavos;
-type State = { withholds: Record<string, string>; ledger: PayrollLedger; snapshot?: PayrollRowView[]; preparer?: string; released?: boolean; methods: Record<string, string> };
+type SnapshotRow = Omit<PayrollRowView, "appliedTargets" | "rateEffectiveDate" | "override"> & Partial<Pick<PayrollRowView, "appliedTargets" | "rateEffectiveDate" | "override">>;
+type State = { withholds: Record<string, string>; ledger: PayrollLedger; snapshot?: SnapshotRow[]; positionRates?: PositionRate[]; preparer?: string; released?: boolean; methods: Record<string, string> };
 const blank = (): State => ({ withholds: {}, ledger: [], methods: {} });
 const forbidden = () => new ApiError(403, "forbidden", "You do not have permission to do this.");
 
@@ -54,7 +55,7 @@ function permissions(actor: Actor) {
 }
 
 async function compute(month: string, state: State) {
-  const [{ names, calculation, signedDates }, clawbacks, previous] = await Promise.all([
+  const [{ names, calculation, signedDates, effectiveDate, override, positionRates }, clawbacks, previous] = await Promise.all([
     buildPayrollSources(month, state.withholds), loadCommissionClawbacks(), readPayroll<State>(previousPayrollMonth(month)),
   ]);
   const offsets = new Map<string, ReturnType<typeof planClawbackOffsets>>();
@@ -75,6 +76,9 @@ async function compute(month: string, state: State) {
     return {
       memberId: leader.memberId, memberName: names.get(leader.memberId) ?? "Unknown leader", position: leader.position,
       result, qualifying: leader.qualifying, extended: leader.extended, ...(leader.withholdingReason ? { withholdingReason: leader.withholdingReason } : {}),
+      appliedTargets: { baTarget: leader.terms.baTarget, paTarget: leader.terms.paTarget, pbTarget: leader.terms.pbTarget },
+      rateEffectiveDate: effectiveDate(leader.memberId, leader.position),
+      override: override(leader.memberId),
       issues: leader.blockers.map(issueText),
       sources: leader.entries.map((entry) => ({ id: entry.sourceId, kind: entry.kind, date: entry.date, amountCentavos: entry.amountCentavos })),
       deductionsCentavos: deductions, adjustmentsCentavos: adjustments, carriedEarlyBaCentavos: carriedBa, corrections: correctionViews(state.ledger, month, leader.memberId),
@@ -82,7 +86,7 @@ async function compute(month: string, state: State) {
       status: "Calculated", payments: [], advances: [],
     };
   });
-  return { rows, issues, offsets, clawbacks };
+  return { rows, issues, offsets, clawbacks, positionRates };
 }
 
 function afterDeductions(result: AllowanceTotals, deductions: number): AllowanceTotals {
@@ -108,7 +112,7 @@ function confirmedPayments(state: State, month: string, memberId: string) {
     ? sum + event.baCentavos + event.paCentavos + event.pbCentavos : sum, 0);
 }
 
-function withLedger(state: State, month: string, row: PayrollRowView): PayrollRowView {
+function withLedger(state: State, month: string, row: SnapshotRow): PayrollRowView {
   const period = { memberId: row.memberId, month };
   const position = payrollPosition(state.ledger, period);
   const payments = state.ledger.flatMap((event) => event.type === "record" && event.month === month && event.memberId === row.memberId ? [{
@@ -118,6 +122,7 @@ function withLedger(state: State, month: string, row: PayrollRowView): PayrollRo
   const confirmedCentavos = payments.filter((payment) => payment.confirmed).reduce((sum, payment) => sum + payment.amountCentavos, 0);
   const status = !state.released ? "Calculated" : position?.status === "PAID" || row.netCentavos === 0 ? "Paid" : confirmedCentavos > 0 ? "Partially Paid" : "Released";
   return { ...row, status: row.netCentavos === 0 && confirmedCentavos === 0 && state.released ? "Released" : status, payments, confirmedCentavos,
+    appliedTargets: row.appliedTargets ?? null, rateEffectiveDate: row.rateEffectiveDate ?? null, override: row.override ?? null,
     adjustmentsCentavos: row.adjustmentsCentavos ?? 0, corrections: row.corrections ?? [],
     balanceCentavos: position ? total(position.outstanding) : Math.max(0, row.netCentavos - confirmedCentavos), excessEarlyBaCentavos: position?.overpaidBaCentavos ?? 0,
     advances: state.ledger.flatMap((event) => event.type === "prepare" && event.installment && event.month === month && event.memberId === row.memberId ? [{ id: event.id, amountCentavos: event.baCentavos, approved: Boolean(payrollPosition(state.ledger, event)?.released) }] : []),
@@ -136,9 +141,9 @@ export async function payrollView(actor: Actor, month: string, memberId?: string
   const [stored, lock] = await Promise.all([readPayroll<State>(month), readPayrollMonthLock(month)]);
   const state = stored?.state ?? blank();
   if (!caps.staff && !state.snapshot) throw notFound("Closed leader payroll");
-  const data = state.snapshot ? { rows: state.snapshot, issues: [] } : await compute(month, state);
+  const data = state.snapshot ? { rows: state.snapshot, issues: [], positionRates: state.positionRates } : await compute(month, state);
   const rows = data.rows.filter((row) => !memberId || row.memberId === memberId).map((row) => withLedger(state, month, row));
-  return { month, rows: caps.staff ? rows : rows.map((row) => ({ ...row, sources: [], issues: [] })),
+  return { month, positionRates: caps.staff ? data.positionRates ?? null : null, rows: caps.staff ? rows : rows.map((row) => ({ ...row, sources: [], issues: [] })),
     issues: caps.staff ? data.issues : [], lifecycle: state.released ? "released" : state.snapshot ? "closed" : "draft", liveEnabled: live(month),
     canPrepare: caps.prepare && live(month) && Boolean(lock?.closedAt) && !state.snapshot, canApprove: caps.approve && live(month) && Boolean(state.snapshot && !state.released && state.preparer !== actor.userId),
     canWithhold: caps.withhold && !state.snapshot, canRecordPayment: caps.record && live(month) && (Boolean(state.released) || earlyLive()),
@@ -171,9 +176,12 @@ export async function runPayrollCommand(actor: Actor, input: PayrollCommand) {
     if (month < PAYROLL_START_MONTH) throw conflict("before_payroll_start", `Leader Payroll starts with ${PAYROLL_START_MONTH}. Earlier months stay with the present process.`);
     if (!live(month)) throw conflict("payroll_preview", "Live payroll preparation has not been enabled.");
     if (!lock?.closedAt || state.snapshot || month >= date.slice(0, 7)) throw conflict("not_open_for_preparation", "Close a completed accounting month before preparing its payroll.");
+    const ratesRevision = await readRateRevision();
     const preview = await compute(month, state);
+    guardRateRevision(effects, ratesRevision);
     if (!preview.rows.length || preview.issues.length || preview.rows.some((row) => row.issues.length)) throw conflict("unresolved_payroll", "Resolve the payroll issues before preparing this month.");
     state.snapshot = preview.rows;
+    state.positionRates = preview.positionRates;
     state.preparer = actor.userId;
     for (const row of state.snapshot) {
       append({ ...audit(), type: "prepare", month, memberId: row.memberId, ...afterDeductions(row.result, row.deductionsCentavos) });
@@ -226,7 +234,9 @@ export async function runPayrollCommand(actor: Actor, input: PayrollCommand) {
     const current = payrollPosition(state.ledger, key);
     if (action === "request-early" || action === "approve-early" || (action === "record-payment" && installment)) {
       if (!earlyLive()) throw conflict("early_ba_disabled", "Early BA has not been enabled.");
+      const ratesRevision = await readRateRevision();
       const { names, calculation } = await buildPayrollSources(month, state.withholds);
+      guardRateRevision(effects, ratesRevision);
       const leader = calculation.leaders.find((row) => row.memberId === memberId);
       if (!names.has(memberId) || !leader?.result || leader.blockers.length || calculation.blockers.length || leader.withholdingReason) throw conflict("early_ba_unavailable", "Verify this leader's BA eligibility first.");
       const slot = Number(date.slice(8)) <= 15 ? 1 : 2;

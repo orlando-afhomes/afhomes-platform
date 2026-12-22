@@ -400,6 +400,17 @@ Monthly team TCP plus credit; amounts in pesos a month.
 
 These are the shipped figures only. The live figures are configurable by an Administrator or the Super Administrator, and a person's own BA or PA amount or PB rate on their record overrides them (OPS §6.2). Every change is logged and never alters a closed month. Owner ratification (2026-11-19): these are the approved baseline figures; they match OPS §6.2 Table A and the signed IST SM, SSM and SVD service contracts v2.4 (2026-08-21).
 
+**Allowance rate periods (owner decision 2026-12-22; replaces the earlier "starts next month" rule of the same day once the Allowance Rates screens are released):**
+
+- Position figures (three targets, BA, PA, PB rate) and a leader's own BA, PA or PB rate are dated periods with a start month (Asia/Manila). A period ends when the next one starts, so there are no gaps or overlaps.
+- A new period starts in the current month or later. Current and future periods can be edited or deleted; ended periods are read-only.
+- Editing or deleting the current period changes every month in it that is not yet prepared, including this one. Prepared and closed months never change.
+- The baseline position period can be edited while current but not deleted. It shows January 1, 2027; months before it show no effective date.
+- A leader period with all three fields blank returns the leader to the position rate. Before a leader's first period, the position rate applies.
+- Leader overrides are set from the Leader Allowances tab (one Override button; history in the leader's details). Finance sees an applied override but cannot change it. Adding one for a leader and month that already has one edits it. A prepared month keeps the override it was built with.
+- The report's effective date is the later of the position period and the leader's own period.
+- Every change needs a reason and is audited.
+
 ### 15.5 Limits
 
 - Nothing is paid after a person's engagement end date, or from the day a suspension takes effect (OCT I9).

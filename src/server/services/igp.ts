@@ -12,7 +12,7 @@ import { canSeeContractRecord } from "@/modules/identity/record-scope";
 import type { OrgMember } from "@/modules/organization/types";
 import { DEFAULT_IGP_GRANT_TIER_RULES, type IgpBuyerMembership, type IgpGrantTierRule, type IgpProject, type IgpReceipt, type IgpSale, type IgpScheme, type IgpUnit, type JadAccreditation } from "@/modules/igp/types";
 import { formatIgpSeriesNumber, grantTierRulesProblem, igpChecklist, igpCountedPayments, igpGrantTier, igpMilestones, igpPriceBand, igpReceiptPayment, isIgpDefaultReviewDue, jadAccreditationOn, jadNumberProblem } from "@/modules/igp/rules";
-import { commissionRateSummary, resolveCommissionRate, resolveIssuanceCommissionRates } from "@/modules/commissions/rate-schedule";
+import { commissionRateSummary, resolveCommissionRate, resolveIssuanceCommissionRates, frozenRate } from "@/modules/commissions/rate-schedule";
 import type { FrozenCommissionRate } from "@/modules/commissions/types";
 import { addYearsToDate, parseManilaDateOnly } from "@/shared/lib/dates";
 import type { Actor } from "@/server/auth/actor";
@@ -694,7 +694,7 @@ async function correctSale(actor: Actor, sale: IgpSaleRecord, input: CorrectIgpS
         product: "IGP", designation: sellerDesignation, role: "DSC", issueDate: sale.date, overrideRateBp, periods,
       });
       if ("blocker" in resolved) throw conflict("rate_missing", resolved.blocker);
-      dsc = { memberId: sale.sellerMemberId, role: "DSC", rateBp: resolved.rateBp };
+      dsc = frozenRate(sale.sellerMemberId, "DSC", sale.date, resolved);
     }
     let dri: FrozenCommissionRate | undefined;
     if (nextReferrer) {
@@ -707,7 +707,7 @@ async function correctSale(actor: Actor, sale: IgpSaleRecord, input: CorrectIgpS
           product: "IGP", designation: nextReferrer.designation, role: "DRI", issueDate: sale.date, overrideRateBp, periods,
         });
         if ("blocker" in resolved) throw conflict("rate_missing", resolved.blocker);
-        dri = { memberId: nextReferrer.id, role: "DRI", rateBp: resolved.rateBp };
+        dri = frozenRate(nextReferrer.id, "DRI", sale.date, resolved);
       }
     }
     sale.commissionRates = dri ? [dsc, dri] : [dsc];

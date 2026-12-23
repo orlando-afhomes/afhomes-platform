@@ -315,6 +315,31 @@ type PayrollPositionTerms @table(key: ["position"], singular: "payrollPositionTe
   updatedAt: Timestamp!
 }
 
+# Dated position figures (doc 08 section 15.4). startMonth is "YYYY-MM"; "0000-00" is the undated baseline.
+type AllowanceRatePeriod @table @unique(fields: ["position", "startMonth"]) {
+  position: String!
+  startMonth: String!
+  baTarget: Int64!
+  paTarget: Int64!
+  pbTarget: Int64!
+  ba: Int64!
+  pa: Int64!
+  pbRateBp: Int!
+  version: Int!
+  updatedAt: Timestamp!
+}
+
+# A leader's own BA, PA or PB rate from a start month. All three empty returns the leader to the position rate.
+type AllowanceOverride @table @unique(fields: ["member", "startMonth"]) {
+  member: Member!
+  startMonth: String!
+  ba: Int64
+  pa: Int64
+  pbRateBp: Int
+  version: Int!
+  updatedAt: Timestamp!
+}
+
 # Leader Payroll is independent from DSC/DRI payout lists. The version protects all commands for a month.
 type LeaderPayroll @table(key: ["month"]) {
   month: String!
@@ -377,8 +402,20 @@ type CommissionRateSetting @table(key: ["member", "product", "role"]) {
   # DSC | DRI
   role: String!
   rateBp: Int!
+  # Retired by the dated schedule; kept so this release deletes no data.
+  standardRateBp: Int
   # Optimistic version, bumped on every save. A save commits only against the version it read, so concurrent saves record a continuous old-to-new audit chain.
   version: Int! @default(value: 1)
+  details: Any
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+# Retired by CommissionRatePeriod; kept so this release deletes no data. Drop only on the owner's direct command.
+type VipPositionRate @table(key: ["designation", "role"]) {
+  designation: String!
+  role: String!
+  rateBp: Int!
+  approvalReference: String!
   details: Any
   updatedAt: Timestamp! @default(expr: "request.time")
 }

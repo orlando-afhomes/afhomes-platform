@@ -34,7 +34,7 @@ function SalesPerformance() {
   const loading = valid && report.isLoading;
   const error = valid ? report.error : null;
   const spec: GraphSpec = {
-    id: "performance", title: "Team Sales Performance", description: `Per team, ${name}`, loading, error,
+    id: "performance", title: "Team Sales Performance", help: "Closed Deal sales and collections of each team. Previous Month/s is money collected for sales closed earlier.", description: `Per team, ${name}`, loading, error,
     emptyText: valid ? `No sales or collections in ${name}.` : "Choose a month.",
     data: performanceData(groups), line: performanceLine(data?.rows ?? [], months), pie: shareByTeam(groups, figure),
     notes: { line: `All teams, ${periodName(months)}`, pie: `Share of ${figureLabel(figure)} per team, ${name}` },

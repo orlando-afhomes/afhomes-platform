@@ -69,7 +69,7 @@ Findings:
 | Tab | Line | Bar | Pie |
 |---|---|---|---|
 | Teams | Monthly movement per team | Closed Deal TCP beside Collections, per team | Reservations per team |
-| Commissions (VIP only) | Monthly Approved and Paid | Approved beside Paid, by team, position or top 10 people | Approved commission by team, or by DSC and DRI |
+| Commissions (VIP only) | Monthly Commissions | Approved vs Paid, by team, position or top 10 people | Commission Shares (Approved only), by team, or by DSC and DRI |
 | Leader Allowances | Monthly total and BA, PA, PB | Each leader, split into BA, PA and PB | Share of BA, PA and PB |
 
 Customizing (replaced 2026-12-23): every graph offers Bar, Line, Pie and Table, and only the chosen view is remembered on that browser. Every graph has a table view, keyboard access, reduced-motion support and a phone layout.

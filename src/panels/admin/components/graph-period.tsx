@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { CalendarDays, CalendarRange } from "lucide-react";
 import { DateRangeFields } from "@/shared/components/modern/date-fields";
 import { manilaToday } from "@/shared/lib/dates";
 import { Button } from "@/shared/ui/button";
@@ -15,8 +16,8 @@ export function useGraphPeriod() {
     <>
       <DateRangeFields from={range.from} to={range.to} onChange={setRange} />
       <div className="tw:flex tw:gap-2">
-        <Button type="button" variant="outline" className="tw:h-11" onClick={() => since((today) => `${today.slice(0, 7)}-01`)}>This month</Button>
-        <Button type="button" variant="outline" className="tw:h-11" onClick={() => since((today) => `${today.slice(0, 4)}-01-01`)}>This year</Button>
+        <Button type="button" variant="info" className="tw:h-11" onClick={() => since((today) => `${today.slice(0, 7)}-01`)}><CalendarDays aria-hidden="true" data-icon="inline-start" />This month</Button>
+        <Button type="button" variant="violet" className="tw:h-11" onClick={() => since((today) => `${today.slice(0, 4)}-01-01`)}><CalendarRange aria-hidden="true" data-icon="inline-start" />This year</Button>
       </div>
     </>
   );

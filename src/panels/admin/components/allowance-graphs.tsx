@@ -66,15 +66,15 @@ export function useAllowanceGraphs({ month, rows, position, search, load }: { mo
   const empty = "No leader allowances match.";
   const specs: GraphSpec[] = [
     {
-      id: "monthly", title: "Monthly allowances", wide: true, first: "line", description: since, ...past, emptyText: "No allowances in these months.",
+      id: "monthly", title: "Monthly allowances", help: "Total BA, PA and PB of the leaders for each month.", wide: true, first: "line", description: since, ...past, emptyText: "No allowances in these months.",
       data: monthly, pie: kindShares(CODES.map((_, index) => total(totals.map((values) => values[index])))), notes: { pie: `BA, PA and PB, ${since}` },
     },
     {
-      id: "leaders", title: "Allowances by leader", description: at, stacked: true, ...state, lineState: past, emptyText: empty,
+      id: "leaders", title: "Allowances by leader", help: "How much allowance each leader gets, split into BA, PA and PB.", description: at, stacked: true, ...state, lineState: past, emptyText: empty,
       data: leaders, line: leaderLines, pie: leaderShares, notes: { line: `Total per leader, ${since}` },
     },
     {
-      id: "share", title: "Share of BA, PA and PB", first: "pie", description: at, ...state, lineState: past, emptyText: empty,
+      id: "share", title: "Share of BA, PA and PB", help: "Shows which allowance takes the biggest part.", first: "pie", description: at, ...state, lineState: past, emptyText: empty,
       data: share, line: { format: "money", categoryLabel: "Month", categories: monthCategories, series: kindSeries }, pie: share, notes: { line: since },
     },
   ];

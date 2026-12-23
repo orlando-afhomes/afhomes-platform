@@ -94,18 +94,18 @@ export function useCommissionGraphs(enabled: boolean) {
   const top = compareBy === "person" ? "Top 10 by Approved, " : "";
   const specs: GraphSpec[] = [
     {
-      id: "monthly", title: "Approved and Paid by month", wide: true, first: "line", description: span, ...state, emptyText: empty,
+      id: "monthly", title: "Monthly Commissions", help: "Commissions approved and paid each month.", wide: true, first: "line", description: span, ...state, emptyText: empty,
       data: monthly,
       pie: pieData("money", "Month", "Approved", monthly.categories.map((month, index) => ({ key: month.key, label: month.label, value: monthly.series[0].values[index] }))),
       notes: { pie: approvedOnly },
     },
     {
-      id: "compare", title: "Approved beside Paid", description: `${top}${span}`, ...state, emptyText: empty,
+      id: "compare", title: "Approved vs Paid", help: "Compares what was approved with what was already paid, by team, position or top 10 people.", description: `${top}${span}`, ...state, emptyText: empty,
       data: compare, line: approvedByMonth(rows, months, compared, compareKey), pie: approvedShares(compareLabel, compared),
       notes: { line: `${top}${approvedOnly}`, pie: `${top}${approvedOnly}` },
     },
     {
-      id: "shares", title: "Approved commission shares", first: "pie", description: span, ...state, emptyText: empty,
+      id: "shares", title: "Commission Shares", help: "Shows which team or role has the biggest part of the approved commissions.", first: "pie", description: span, ...state, emptyText: empty,
       data: { format: "money", categoryLabel: sharedLabel, categories: shared, series: [{ key: "approved", label: "Approved", color: graphColor(0), values: shared.map((item) => item.approved) }] },
       line: approvedByMonth(rows, months, shared, sharedKey),
       pie: approvedShares(sharedLabel, shared),

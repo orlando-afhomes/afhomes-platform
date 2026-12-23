@@ -62,6 +62,7 @@ const VIEWS = ["bar", "line", "pie", "table"] as const;
 export function ReportGraph({
   title,
   description,
+  help,
   icon,
   data,
   line,
@@ -78,6 +79,7 @@ export function ReportGraph({
   emptyText,
 }: GraphViews & {
   title: string;
+  help?: string;
   icon?: LucideIcon;
   /** View shown until the viewer chooses one. */
   first?: Exclude<GraphType, "table">;
@@ -133,6 +135,7 @@ export function ReportGraph({
     <DashboardCard
       title={title}
       description={shown.description}
+      help={help}
       icon={icon}
       actions={switchable ? (
         <div data-actions-managed className="report-print__hide tw:flex tw:flex-wrap tw:items-center tw:gap-2">

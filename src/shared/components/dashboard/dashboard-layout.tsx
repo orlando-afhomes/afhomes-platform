@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
+import { HintTip } from "@/shared/forms/modern/hint-tip";
 import { PageActions } from "./page-actions";
 
 /** Icon chip tones shared by every dashboard card; colors come from the brand tokens. */
@@ -54,6 +55,7 @@ export function DashboardHeader({ title, description, actions, back, backInline 
 export function DashboardCard({
   title,
   description,
+  help,
   icon: Icon,
   actions,
   children,
@@ -61,6 +63,8 @@ export function DashboardCard({
 }: {
   title: string;
   description?: string;
+  /** Explanation shown from an info button beside the title. */
+  help?: string;
   icon?: LucideIcon;
   actions?: ReactNode;
   children: ReactNode;
@@ -83,9 +87,12 @@ export function DashboardCard({
         {Icon ? <Icon aria-hidden="true" className="tw:mt-0.5 tw:size-6 tw:shrink-0 tw:text-primary" strokeWidth={1.75} /> : null}
         {/* A 14rem basis lets the actions wrap below the title on narrow cards instead of squeezing it. */}
         <div className="tw:min-w-0 tw:flex-[1_1_14rem]">
-          <h2 id={titleId} className="tw:text-lg tw:leading-snug tw:font-semibold tw:text-foreground">
-            {title}
-          </h2>
+          <div className="tw:flex tw:items-center tw:gap-1.5">
+            <h2 id={titleId} className="tw:text-lg tw:leading-snug tw:font-semibold tw:text-foreground">
+              {title}
+            </h2>
+            {help ? <HintTip labelId={titleId} text={help} label="About this graph" /> : null}
+          </div>
           {description ? (
             <p id={descriptionId} className="tw:mt-0.5 tw:text-sm tw:text-muted-foreground">
               {description}

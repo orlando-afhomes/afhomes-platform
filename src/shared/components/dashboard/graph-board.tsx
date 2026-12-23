@@ -9,6 +9,8 @@ import { ReportGraph } from "./report-graph";
 export type GraphSpec = GraphViews & {
   id: string;
   title: string;
+  /** Explanation shown from an info button beside the title. */
+  help?: string;
   /** Spans the whole row. */
   wide?: boolean;
   first?: Exclude<GraphType, "table">;

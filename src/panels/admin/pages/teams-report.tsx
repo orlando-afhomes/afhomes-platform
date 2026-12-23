@@ -44,16 +44,16 @@ export function TeamsReportPanel() {
   const reservationShares = shareByTeam(groups, "reservations");
   const specs: GraphSpec[] = [
     {
-      id: "performance", title: "Sales Performance", wide: true, description: `Per team, ${span}`, ...state, emptyText: empty,
+      id: "performance", title: "Sales Performance", help: "Closed Deal sales and collections of each team. Previous Month/s is money collected for sales closed earlier.", wide: true, description: `Per team, ${span}`, ...state, emptyText: empty,
       data: performanceData(groups), line: performanceLine(rows, months), pie: shareByTeam(groups, figure),
       notes: { line: `All teams shown, ${span}`, pie: `Share of ${label} per team, ${span}` },
     },
     {
-      id: "movement", title: "Monthly movement", wide: true, first: "line", description: `${label} per team, ${span}`, ...state, emptyText: empty,
+      id: "movement", title: "Monthly movement", help: "How the chosen figure changes each month, per team.", wide: true, first: "line", description: `${label} per team, ${span}`, ...state, emptyText: empty,
       data: movement, pie: shareByTeam(groups, figure), notes: { pie: `Share of ${label} per team, ${span}` },
     },
     {
-      id: "reservations", title: "Reservations", first: "pie", description: `Per team, ${span}`, ...state, emptyText: empty,
+      id: "reservations", title: "Reservations", help: "Number of reservations of each team.", first: "pie", description: `Per team, ${span}`, ...state, emptyText: empty,
       data: { ...reservationShares, categories: reservationShares.categories.map(({ key, label: name }) => ({ key, label: name })) },
       line: monthlyByTeam(groups, months, "reservations"), pie: reservationShares,
     },

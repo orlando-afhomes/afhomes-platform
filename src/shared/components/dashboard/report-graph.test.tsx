@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { formatPeso, pesos } from "@/shared/lib/money";
 import { graphColor, type GraphData } from "./graph-model";
 import { ReportGraph } from "./report-graph";
@@ -131,5 +132,20 @@ describe("ReportGraph", () => {
     const colors = Array.from({ length: 8 }, (_, index) => graphColor(index));
     expect(new Set(colors).size).toBe(8);
     expect(graphColor(8)).toBe("var(--color-text-muted)");
+  });
+});
+
+describe("ReportGraph help", () => {
+  it("explains the graph from an info button beside the title, without renaming the card", async () => {
+    const user = userEvent.setup();
+    show({ help: "What this graph shows." });
+    expect(screen.getByRole("region", { name: "Team movement" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "About this graph" }));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("What this graph shows.");
+  });
+
+  it("has no info button without an explanation", () => {
+    show();
+    expect(screen.queryByRole("button", { name: "About this graph" })).toBeNull();
   });
 });

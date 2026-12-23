@@ -26,6 +26,7 @@ import {
   tierDistributionFromCounts,
 } from "../dashboard-metrics";
 import { CURRENT_SCOPE, SERIES_COLORS, periodScope, periodTrend, tierRows, toActivityEntries } from "./dashboard-presentation";
+import { TeamPerformance } from "./team-performance";
 
 /** Super Administrator and Administrator overview. Each widget checks its own grant. */
 export function AdminDashboard() {
@@ -166,6 +167,8 @@ export function AdminDashboard() {
             No operational dashboard metrics are available for this role. Authorized modules remain available in the navigation.
           </InfoNote>
         )}
+
+        <TeamPerformance />
 
         <DashboardSplit
           primary={

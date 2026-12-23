@@ -124,7 +124,7 @@ function canSeeSale(actor: Actor, sale: Pick<IgpSale, "sellerMemberId" | "referr
     (hasOperationPermission(identity, "sales.viewTeam") && (own || canSeeContractRecord(identity, { genealogy: sale.genealogy })));
 }
 
-async function loadIgpSales(): Promise<IgpSaleRecord[]> {
+export async function loadIgpSales(): Promise<IgpSaleRecord[]> {
   const rows = await listAll<IgpRow>("igpSales", IGP_SALE_FIELDS);
   return rows.map((row) => toIgpSale(row));
 }

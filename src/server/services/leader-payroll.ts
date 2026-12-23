@@ -1,5 +1,5 @@
 import "server-only";
-import type { LeaderPayrollView, PayrollRowView, PositionRate } from "@/data/contracts/leader-payroll";
+import type { LeaderPayrollHistory, LeaderPayrollView, PayrollRowView, PositionRate } from "@/data/contracts/leader-payroll";
 import { appendPayroll, carriedEarlyBaExcess, payrollAdjustment, payrollCorrections, payrollPosition, payrollPostingMonth, previousPayrollMonth, type PayrollCommand as LedgerCommand, type PayrollLedger } from "@/modules/commissions/payroll-ledger";
 import { planClawbackOffsets } from "@/modules/commissions/rules";
 import { clawbackRecoveryFx, commissionEffects } from "./commissions";
@@ -11,7 +11,7 @@ import { loadCommissionClawbacks, normalizeId } from "@/server/repositories/reco
 import { randomUUID } from "node:crypto";
 import { conflict, invalid, notFound, today } from "./common";
 import type { PayrollCommand } from "./payroll-input";
-import { buildPayrollSources } from "./payroll-sources";
+import { buildPayrollSources, loadPayrollRecords } from "./payroll-sources";
 import { assertPayrollEvidence } from "./payroll-evidence";
 import { guardRateRevision, readClosedPayrollMonths, readPayroll, readPayrollMonthLock, writePayroll, readRateRevision } from "./payroll-store";
 
@@ -152,6 +152,29 @@ export async function payrollView(actor: Actor, month: string, memberId?: string
     canCorrect: caps.approve && live(month) && Boolean(state.snapshot) && month < today().slice(0, 7),
     canViewProof: caps.staff,
   };
+}
+
+/**
+ * BA, PA and PB per leader from January up to `month`, for the report graphs. Closed months use their snapshot. Open months
+ * share one read of the records and run one after another, so a year does not reread everything twelve times.
+ */
+export async function payrollHistory(actor: Actor, month: string): Promise<LeaderPayrollHistory> {
+  if (!permissions(actor).staff) throw forbidden();
+  let records: ReturnType<typeof loadPayrollRecords> | undefined;
+  const months: LeaderPayrollHistory["months"] = [];
+  for (let number = 1; number <= Number(month.slice(5)); number += 1) {
+    const key = `${month.slice(0, 5)}${String(number).padStart(2, "0")}`;
+    const state = (await readPayroll<State>(key))?.state ?? blank();
+    const rows = state.snapshot ?? await (async () => {
+      const { names, calculation } = await buildPayrollSources(key, state.withholds, await (records ??= loadPayrollRecords()));
+      return calculation.leaders.map((leader) => ({ memberId: leader.memberId, memberName: names.get(leader.memberId) ?? "Unknown leader", position: leader.position, result: leader.result ?? zero }));
+    })();
+    months.push({
+      month: key, lifecycle: state.released ? "released" : state.snapshot ? "closed" : "draft",
+      rows: rows.map(({ memberId, memberName, position, result }) => ({ memberId, memberName, position, result })),
+    });
+  }
+  return { months };
 }
 
 export async function runPayrollCommand(actor: Actor, input: PayrollCommand) {

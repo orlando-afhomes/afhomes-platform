@@ -253,3 +253,21 @@ These rulings take precedence over earlier text in this document where they diff
 
 1. **Already-paid allowances.** If a removed Closed Deal contributed to a Business Allowance (BA) or Performance Allowance (PA) already paid, offset the amount attributable to that deal against the leader's future allowances. Do not collect cash. A Personal Bonus (PB) already paid stays manual under OCT W8. See doc 08, card level change commissions amendment.
 2. **Same-level price reduction.** An approved amendment that lowers the buyer's agreed purchase amount counts as a lower purchasing amount even if the card level stays the same. Report the price difference under section 6 and apply the existing commission clawback under doc 08 §14.1. A discount that does not lower the agreed purchase amount does not trigger this rule.
+
+## Owner decision amendment: Report graphs (2026-12-23, team figures and reservations)
+
+Status: **APPROVED and built locally (2026-12-23); not released.** No company document defines a reservation count or a team graph. The company rulebook still governs Closed Deal, collections and allowances.
+
+1. **Reservation count.** A VIP sale counts as one reservation on the date approved receipts first cover its full reservation fee. It stays in that month after it becomes a Closed Deal. A reversed fee payment removes the reservation; a later cancellation does not. A card level change is not a new reservation.
+2. **IGP reservation.** It counts on the reservation fee date carried in the Series Number (doc 14 section 5). A sale whose number was issued at the Contract to Sell had no reservation and is not counted.
+3. **Team graphs are a sale-level report.** Closed Deal TCP, Collections and Reservations are attributed to the closing seller's team as recorded at the time of the sale (section 4.3; doc 02 section 6.3 item 1). Each sale counts once, so the teams add up to the company total. A later transfer does not move it. Records without an SVD show as "No team".
+4. **Not the team KPI.** These graphs are labelled "by seller's team" and are not "Team Closed Deal TCP". Team KPIs and leader allowances keep following the current upline chain and crediting the leaders of both seller and referrer (doc 02 section 6.3 item 2; doc 08 section 15).
+
+## Owner decision amendment: Current and previous month collections (2026-12-23)
+
+Status: **APPROVED and built locally; not released.** Pending the President's confirmation.
+
+1. For money dated in month M, the sale's month is the month it first became a Closed Deal, if that is M or earlier; otherwise the month of its first approved receipt.
+2. A sale month before M is **Previous Month/s**. Anything else is **Current Month**. A buyer who reserved in November and closed in December pays into December's Current Month.
+3. Refunds and reversals follow the same rule on their own date. A card level change or a reissued IGP number keeps the month of the sale it replaced.
+4. The two amounts always add up to the month's Collections.

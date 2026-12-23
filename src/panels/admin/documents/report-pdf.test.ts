@@ -40,4 +40,26 @@ describe("report PDF", () => {
     expect(pdf.getPageCount()).toBe(1);
     expect(pdf.getPage(0).getWidth()).toBeLessThan(pdf.getPage(0).getHeight());
   });
+
+  it("adds graph pages after the records: bars with negatives, stacks, lines and pies", async () => {
+    const data = {
+      format: "money" as const, categoryLabel: "Team",
+      categories: [{ key: "a", label: "Ana Sample Villareal With A Very Long Name" }, { key: "b", label: "No team" }],
+      series: [
+        { key: "x", label: "Closed Deal TCP", color: "var(--graph-series-1)", values: [39_000_000, -5_000_000] },
+        { key: "y", label: "Collections", color: "var(--graph-series-2)", values: [10_000_000, 0] },
+      ],
+    };
+    const graphs = [
+      { id: "bar", title: "Bars", type: "bar" as const, data },
+      { id: "stack", title: "Stacked", type: "bar" as const, data, stacked: true },
+      { id: "line", title: "Lines", type: "line" as const, data },
+      { id: "pie", title: "One slice", type: "pie" as const, data },
+      { id: "table", title: "Numbers only", type: "table" as const, data },
+    ];
+    const plain = await PDFDocument.load(await buildReportPdf({ ...report, columns: ["Customer"], rows: [["Ana"]] }, assets));
+    const pdf = await PDFDocument.load(await buildReportPdf({ ...report, columns: ["Customer"], rows: [["Ana"]], graphs }, assets));
+    expect(plain.getPageCount()).toBe(1);
+    expect(pdf.getPageCount()).toBeGreaterThanOrEqual(3);
+  });
 });

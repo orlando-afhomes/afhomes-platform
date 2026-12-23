@@ -92,6 +92,12 @@ export function useDeleteRejectedCustomer() {
 export function useExportCustomers() {
   return useBusinessMutation((r, v: { format: "xlsx" | "csv" | "pdf"; count: number; ids?: string[] }) => r.customers.exportCustomers(v));
 }
+export function useTeamsReport(range: { from: string; to: string }, enabled: boolean) {
+  return useBusinessQuery(`teams-report:${range.from}:${range.to}`, (r, signal) => r.reports.teams(range, { signal }), enabled);
+}
+export function useCommissionMovement(range: { from: string; to: string }, enabled: boolean) {
+  return useBusinessQuery(`commission-movement:${range.from}:${range.to}`, (r, signal) => r.reports.commissions(range, { signal }), enabled);
+}
 export function useRecordReportExport() {
   return useBusinessMutation((r, v: ReportExportInput) => r.reports.recordExport(v));
 }

@@ -168,3 +168,35 @@ describe("plainReportRange", () => {
     expect(plainReportRange(null)).toBeNull();
   });
 });
+
+describe("ReportExport graphs", () => {
+  const data = { format: "count" as const, categoryLabel: "Team", categories: [{ key: "a", label: "Ana" }], series: [{ key: "r", label: "Reservations", color: "var(--graph-series-1)", values: [1] }] };
+  const graphs = [
+    { id: "one", title: "Monthly movement", type: "line" as const, data },
+    { id: "two", title: "Reservations", type: "pie" as const, data },
+  ];
+  const open = async () => {
+    renderWithApi(<ReportExport report="Teams" fileName="teams" columns={[{ header: "Team", value: (row: string) => row }]} rows={["Ana"]} range={null} graphs={graphs} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /Export/ }));
+    await user.click(await screen.findByRole("menuitem", { name: "Download PDF" }));
+    return user;
+  };
+  const sent = () => vi.mocked(createReportPdf).mock.calls[0][0].graphs?.map((graph) => graph.title);
+
+  it("asks which graphs to include, all ticked and switched on at first", async () => {
+    const user = await open();
+    await user.click(await screen.findByRole("checkbox", { name: "Monthly movement" }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(createReportPdf).toHaveBeenCalledTimes(1));
+    expect(sent()).toEqual(["Reservations"]);
+  });
+
+  it("leaves every graph out when Include graphs is off", async () => {
+    const user = await open();
+    await user.click(await screen.findByRole("switch", { name: "Include graphs" }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(createReportPdf).toHaveBeenCalledTimes(1));
+    expect(sent()).toBeUndefined();
+  });
+});

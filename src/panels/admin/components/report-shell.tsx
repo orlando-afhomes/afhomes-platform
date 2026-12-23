@@ -21,6 +21,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import type { BreadcrumbItem } from "@/shared/components/modern/breadcrumbs";
 import { AdminPage } from "@/shared/components/admin";
 import { createReportPdf, downloadReportPdf, ReportPdfPreview } from "../documents/report-output";
+import { GraphChoice } from "./graph-choice";
+import type { PrintGraph } from "@/shared/components/dashboard/graph-model";
 
 function addDays(dateOnly: string, days: number): string {
   const [year, month, day] = dateOnly.split("-").map(Number);
@@ -118,7 +120,7 @@ export function plainReportRange(range: { from: string; to: string } | null): { 
 
 /** Audits one explicit output action using the same filtered rows as the report. */
 export function ReportExport<T>({
-  report, fileName, columns, rows, range, metadata, totals, printable = true, pdfOnly = false, disabled = false, className, extraItems,
+  report, fileName, columns, rows, range, metadata, totals, printable = true, pdfOnly = false, disabled = false, className, extraItems, graphs, label = "Export",
 }: {
   report: string;
   fileName: string;
@@ -135,12 +137,18 @@ export function ReportExport<T>({
   className?: string;
   /** Extra menu items, shown under a separator after the standard outputs. */
   extraItems?: ReactNode;
+  /** Graphs offered for the PDF and Print; Excel and CSV stay data only. */
+  graphs?: readonly PrintGraph[];
+  label?: string;
 }) {
   const record = useRecordReportExport();
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const [preview, setPreview] = useState<Blob>();
-  const run = async (action: "xlsx" | "csv" | "pdf" | "print") => {
+  const [choosing, setChoosing] = useState<"pdf" | "print">();
+  /** PDF and Print ask about the graphs first when there are any. */
+  const start = (action: "pdf" | "print") => (graphs?.length ? setChoosing(action) : void run(action));
+  const run = async (action: "xlsx" | "csv" | "pdf" | "print", chosen: readonly PrintGraph[] = []) => {
     if (running.current || disabled) return;
     running.current = true;
     setBusy(true);
@@ -162,6 +170,7 @@ export function ReportExport<T>({
           columns: headers,
           rows: data,
           ...(totals?.length ? { totals } : {}),
+          ...(chosen.length ? { graphs: chosen } : {}),
         });
         if (action === "print") {
           setPreview(file);
@@ -185,18 +194,19 @@ export function ReportExport<T>({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger render={<Button variant="teal" disabled={disabled} loading={busy} className={cn("report-print__hide tw:h-11 tw:w-full tw:md:w-auto tw:md:flex-none", className)} />}>
-          <Download aria-hidden /> Export <ChevronDown aria-hidden />
+          <Download aria-hidden /> {label} <ChevronDown aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="tw:min-w-40">
           {!pdfOnly ? <>
             <DropdownMenuItem className={cn("tw:min-h-11 tw:sm:min-h-8", actionMenuClass("teal"))} onClick={() => void run("xlsx")}><FileSpreadsheet aria-hidden /> Excel</DropdownMenuItem>
             <DropdownMenuItem className={cn("tw:min-h-11 tw:sm:min-h-8", actionMenuClass("cyan"))} onClick={() => void run("csv")}><FileText aria-hidden /> CSV</DropdownMenuItem>
           </> : null}
-          <DropdownMenuItem className={cn("tw:min-h-11 tw:sm:min-h-8", actionMenuClass("violet"))} onClick={() => void run("pdf")}><FileDown aria-hidden /> Download PDF</DropdownMenuItem>
-          {printable ? <DropdownMenuItem className={cn("tw:min-h-11 tw:sm:min-h-8", actionMenuClass("info"))} onClick={() => void run("print")}><Printer aria-hidden /> Print</DropdownMenuItem> : null}
+          <DropdownMenuItem className={cn("tw:min-h-11 tw:sm:min-h-8", actionMenuClass("violet"))} onClick={() => start("pdf")}><FileDown aria-hidden /> Download PDF</DropdownMenuItem>
+          {printable ? <DropdownMenuItem className={cn("tw:min-h-11 tw:sm:min-h-8", actionMenuClass("info"))} onClick={() => start("print")}><Printer aria-hidden /> Print</DropdownMenuItem> : null}
           {extraItems ? <><DropdownMenuSeparator />{extraItems}</> : null}
         </DropdownMenuContent>
       </DropdownMenu>
+      {choosing ? <GraphChoice graphs={graphs ?? []} onCancel={() => setChoosing(undefined)} onContinue={(chosen) => { setChoosing(undefined); void run(choosing, chosen); }} /> : null}
       {preview ? <ReportPdfPreview file={preview} title={report} onClose={() => setPreview(undefined)} /> : null}
     </>
   );
@@ -223,7 +233,7 @@ function usePrinting(): boolean {
  * The table shows the `screen` columns; opening a row shows every column, and the Excel and CSV files always hold
  * every column. `filters` receives the Export button, so a report places it inside its own filter bar.
  */
-export function ReportTable<T>({ report, fileName, range, metadata, columns, rows, totals, getRowId, getRowTitle, filters, loading, error, emptyText, exportExtraItems, unreadRecordType, getUnreadRecordId = getRowId }: { report: string; fileName: string; range: { from: string; to: string } | null; metadata?: readonly string[]; columns: ReportColumn<T>[]; rows: T[]; totals?: readonly ReportTotal[]; getRowId: (row: T) => string; /** Names a row in its details panel; defaults to the first column's value. */ getRowTitle?: (row: T) => string; filters?: (exportButton: ReactNode) => ReactNode; loading?: boolean; error?: unknown; emptyText: string; /** Extra Export menu items, e.g. a full-data download. */ exportExtraItems?: ReactNode; unreadRecordType?: "customer" | "sale" | "payment" | "commission" | "membership"; /** Override when the table key differs from the audit record ID. */ getUnreadRecordId?: (row: T) => string }) {
+export function ReportTable<T>({ report, fileName, range, metadata, columns, rows, totals, getRowId, getRowTitle, filters, loading, error, emptyText, exportExtraItems, unreadRecordType, getUnreadRecordId = getRowId, graphs }: { report: string; fileName: string; range: { from: string; to: string } | null; metadata?: readonly string[]; columns: ReportColumn<T>[]; rows: T[]; totals?: readonly ReportTotal[]; getRowId: (row: T) => string; /** Names a row in its details panel; defaults to the first column's value. */ getRowTitle?: (row: T) => string; filters?: (exportButton: ReactNode) => ReactNode; loading?: boolean; error?: unknown; emptyText: string; /** Extra Export menu items, e.g. a full-data download. */ exportExtraItems?: ReactNode; unreadRecordType?: "customer" | "sale" | "payment" | "commission" | "membership"; /** Override when the table key differs from the audit record ID. */ getUnreadRecordId?: (row: T) => string; /** Graphs offered for the PDF and Print. */ graphs?: readonly PrintGraph[] }) {
   const printing = usePrinting();
   const isRowUnread = useUnreadRows<T>(unreadRecordType ?? "", getUnreadRecordId);
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -241,7 +251,7 @@ export function ReportTable<T>({ report, fileName, range, metadata, columns, row
     [columns],
   );
   const titleOf = (row: T) => getRowTitle?.(row) ?? columns[0]?.value(row) ?? report;
-  const exportButton = <ReportExport report={report} fileName={fileName} columns={columns} rows={rows} range={range} metadata={metadata} totals={totals} disabled={Boolean(loading || error)} extraItems={exportExtraItems} />;
+  const exportButton = <ReportExport report={report} fileName={fileName} columns={columns} rows={rows} range={range} metadata={metadata} totals={totals} disabled={Boolean(loading || error)} extraItems={exportExtraItems} graphs={graphs} />;
   return (
     <>
       {filters ? <div className="report-print__hide">{filters(exportButton)}</div> : exportButton}

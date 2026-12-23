@@ -603,6 +603,8 @@ const accounts = (): Partial<AccountRepository> => ({
 });
 
 const reports = (): Partial<ReportRepository> => ({
+  teams: (range, options) => apiFetch(`/reports/teams?${new URLSearchParams(range)}`, { signal: signalOf(options) }),
+  commissions: (range, options) => apiFetch(`/reports/commissions?${new URLSearchParams(range)}`, { signal: signalOf(options) }),
   recordExport: async (input) => {
     await apiFetch("/reports/export", { method: "POST", body: input });
   },

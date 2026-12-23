@@ -76,6 +76,17 @@
   --color-tier-silver: #8a939c;
   --color-tier-bronze: #9a5b2b;
 
+  /* Report graph series, in fixed order (validated for colour-blind separation on white; the
+     gold slot is under 3:1, so graphs always offer a data table). */
+  --graph-series-1: #1f7a55;
+  --graph-series-2: #c98a12;
+  --graph-series-3: #2f6fb8;
+  --graph-series-4: #b5476b;
+  --graph-series-5: #6d4fc2;
+  --graph-series-6: #c25a1e;
+  --graph-series-7: #1c8ca8;
+  --graph-series-8: #7a7f2a;
+
   --color-state-focus: var(--color-accent-strong);
   --color-state-disabled-bg: #ece9e0;
   --color-state-disabled-text: #5d625d;

@@ -556,3 +556,23 @@ The owner chose to retire customer, historical receipt and IGP history imports (
 
 - **Owner decision:** overrides are managed from the Leader Allowances table with one Override button, not a separate table. Rows show an Override badge; the leader's details list every override. Finance sees but cannot change them.
 - **Recorded in:** doc 08 section 15.4 and `docs/tasks/allowance-rates.md`.
+
+### Report graphs (2026-12-23)
+
+- **Owner decision:** the company rulebook is the primary rule; owner decisions fill only what it does not cover.
+- **Graphs:** new Teams report (Closed Deal TCP, Collections, Reservations) plus commission and allowance graphs, with optional printing. Each sale counts once under the closing seller's team at the time of the sale.
+- **Seller and referrer:** they may be in different SVD teams, as the company memo of 24 September 2026 (D2) allows; upper management on the sale is the closing seller's, and allowance credit follows ruling I1. This replaces the same-team instruction of 2026-11-20. The four forms no longer limit the referrer by team (built 2026-12-23, not released). Seller accounts see only their own sellers, so the office records a referrer from another team; a seller's draft keeps it.
+- **Library:** D3, only the packages needed.
+- **Recorded in:** docs 11 and 13 amendments (2026-12-23), the permission matrix and `docs/tasks/implementation-plan.md`.
+
+### Sales Performance chart (2026-12-23)
+
+- **Owner decision:** follow the President's sample: TCP (Closed Deals only) beside current and previous month collections per team, also on the management Dashboard, with a Show by choice and a picture download instead of a PowerPoint file.
+- **Pending:** the President to confirm the meaning of "Collected Previous Month/s" and whether reserved-only sales belong in the TCP bar.
+- **Recorded in:** docs 11 and 13 amendments (2026-12-23), the permission matrix and `docs/tasks/implementation-plan.md`.
+
+### Graph views (2026-12-23)
+
+- **Owner decision:** "customizable" means choosing Bar, Line or Pie on every report graph; the Customize graphs panel is removed.
+- **Pending:** the President to confirm this meaning.
+- **Recorded in:** doc 11 amendment (2026-12-23) and `docs/tasks/implementation-plan.md`.

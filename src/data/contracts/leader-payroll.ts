@@ -57,6 +57,11 @@ export type PositionRate = Pick<AllowanceTerms, "ba" | "pa" | "pbRateBp" | "baTa
   effectiveDate: string | null;
 };
 
+/** The year's months up to one month, for the report graphs. */
+export type LeaderPayrollHistory = {
+  months: { month: string; lifecycle: LeaderPayrollView["lifecycle"]; rows: Pick<PayrollRowView, "memberId" | "memberName" | "position" | "result">[] }[];
+};
+
 export type LeaderPayrollView = {
   month: string;
   /** Null when the closed month did not record them, or the viewer is not payroll staff. */

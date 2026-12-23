@@ -26,6 +26,7 @@ import {
 } from "../dashboard-metrics";
 import { CURRENT_SCOPE, SERIES_COLORS, periodScope, periodTrend, toActivityEntries } from "./dashboard-presentation";
 
+import { TeamPerformance } from "./team-performance";
 const RECEIVABLE_ROWS = [
   { state: "settled", label: "Settled", color: "var(--color-brand-primary)" },
   { state: "outstanding", label: "Outstanding, not overdue", color: "var(--color-accent-light)" },
@@ -163,6 +164,8 @@ export function FinanceDashboard() {
             No Finance dashboard metrics are available for this account. Authorized modules remain available in the navigation.
           </InfoNote>
         )}
+
+        <TeamPerformance />
 
         <DashboardSplit
           primary={

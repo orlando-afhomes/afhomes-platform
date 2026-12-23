@@ -36,6 +36,8 @@ const PASSPORT_RE = /^[A-Z][A-Z0-9]{7,8}$/;
 const DRIVERS_LICENSE_RE = /^[A-Z]\d{6,11}$/;
 /** SSS/GSIS/UMID/PRC: 7-12 digits. */
 const NUMERIC_ID_RE = /^\d{7,12}$/;
+/** PhilHealth and Pag-IBIG MID numbers: 12 digits. */
+const TWELVE_DIGIT_RE = /^\d{12}$/;
 
 /** Display names for the digit-only ID types, matched against the lowercase type. */
 const DIGIT_ID_TYPES: ReadonlyArray<{ key: string; label: string }> = [
@@ -79,6 +81,12 @@ export function validateGovIdNumber(value: string, idType?: string): string | nu
   if (kind.includes("tin")) {
     if (/^\d{9}$/.test(compact)) return null;
     return "TIN must be 9 digits.";
+  }
+  if (kind.includes("philhealth")) {
+    return TWELVE_DIGIT_RE.test(compact) ? null : "Enter a valid PhilHealth number (12 digits).";
+  }
+  if (/pag.?ibig/.test(kind)) {
+    return TWELVE_DIGIT_RE.test(compact) ? null : "Enter a valid Pag-IBIG MID number (12 digits).";
   }
   const digitType = DIGIT_ID_TYPES.find((entry) => kind.includes(entry.key));
   if (digitType) {

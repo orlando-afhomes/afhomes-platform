@@ -1,0 +1,314 @@
+[
+ {
+  "file": "lto02-clean.jpg",
+  "size": [
+   1012,
+   638
+  ],
+  "metrics": {
+   "sharpness": 1048.6,
+   "saturated": 0.0053,
+   "mean": 225.5,
+   "contrast": 37.6,
+   "short_side": 638
+  },
+  "flags": [],
+  "autocontrast_mean": 232.997
+ },
+ {
+  "file": "lto05-clean.jpg",
+  "size": [
+   1012,
+   638
+  ],
+  "metrics": {
+   "sharpness": 1010.2,
+   "saturated": 0.005,
+   "mean": 225.8,
+   "contrast": 36.9,
+   "short_side": 638
+  },
+  "flags": [],
+  "autocontrast_mean": 232.826
+ },
+ {
+  "file": "lto07-flat.jpg",
+  "size": [
+   1400,
+   1000
+  ],
+  "metrics": {
+   "sharpness": 532.4,
+   "saturated": 0.0037,
+   "mean": 106.4,
+   "contrast": 86.5,
+   "short_side": 1000
+  },
+  "flags": [],
+  "autocontrast_mean": 77.286
+ },
+ {
+  "file": "lto11-glare.jpg",
+  "size": [
+   1012,
+   638
+  ],
+  "metrics": {
+   "sharpness": 822.2,
+   "saturated": 0.109,
+   "mean": 230.0,
+   "contrast": 33.2,
+   "short_side": 638
+  },
+  "flags": [
+   "glare"
+  ],
+  "autocontrast_mean": 225.038
+ },
+ {
+  "file": "neg-backside.jpg",
+  "size": [
+   1012,
+   638
+  ],
+  "metrics": {
+   "sharpness": 635.5,
+   "saturated": 0.0021,
+   "mean": 233.8,
+   "contrast": 25.5,
+   "short_side": 638
+  },
+  "flags": [
+   "low_contrast"
+  ],
+  "autocontrast_mean": 240.768
+ },
+ {
+  "file": "neg-license.jpg",
+  "size": [
+   1012,
+   638
+  ],
+  "metrics": {
+   "sharpness": 633.0,
+   "saturated": 0.0016,
+   "mean": 228.7,
+   "contrast": 30.6,
+   "short_side": 638
+  },
+  "flags": [],
+  "autocontrast_mean": 234.591
+ },
+ {
+  "file": "neg-passport.jpg",
+  "size": [
+   1012,
+   638
+  ],
+  "metrics": {
+   "sharpness": 1290.4,
+   "saturated": 0.0146,
+   "mean": 225.4,
+   "contrast": 40.5,
+   "short_side": 638
+  },
+  "flags": [],
+  "autocontrast_mean": 228.84
+ },
+ {
+  "file": "nid01-clean.jpg",
+  "size": [
+   1012,
+   638
+  ],
+  "metrics": {
+   "sharpness": 1048.9,
+   "saturated": 0.0051,
+   "mean": 224.9,
+   "contrast": 38.8,
+   "short_side": 638
+  },
+  "flags": [],
+  "autocontrast_mean": 232.954
+ },
+ {
+  "file": "nid02-clean.jpg",
+  "size": [
+   1012,
+   638
+  ],
+  "metrics": {
+   "sharpness": 1091.7,
+   "saturated": 0.0054,
+   "mean": 224.4,
+   "contrast": 40.0,
+   "short_side": 638
+  },
+  "flags": [],
+  "autocontrast_mean": 232.534
+ },
+ {
+  "file": "nid04-glare.jpg",
+  "size": [
+   1012,
+   638
+  ],
+  "metrics": {
+   "sharpness": 741.2,
+   "saturated": 0.1012,
+   "mean": 231.3,
+   "contrast": 30.2,
+   "short_side": 638
+  },
+  "flags": [
+   "glare"
+  ],
+  "autocontrast_mean": 224.424
+ },
+ {
+  "file": "nid07-flat.jpg",
+  "size": [
+   1400,
+   1000
+  ],
+  "metrics": {
+   "sharpness": 551.9,
+   "saturated": 0.0037,
+   "mean": 106.2,
+   "contrast": 86.3,
+   "short_side": 1000
+  },
+  "flags": [],
+  "autocontrast_mean": 76.963
+ },
+ {
+  "file": "nid10-rotate180.jpg",
+  "size": [
+   1012,
+   638
+  ],
+  "metrics": {
+   "sharpness": 949.4,
+   "saturated": 0.0043,
+   "mean": 226.0,
+   "contrast": 36.3,
+   "short_side": 638
+  },
+  "flags": [],
+  "autocontrast_mean": 232.688
+ },
+ {
+  "file": "passport02-clean.jpg",
+  "size": [
+   1012,
+   638
+  ],
+  "metrics": {
+   "sharpness": 1308.6,
+   "saturated": 0.015,
+   "mean": 225.3,
+   "contrast": 40.9,
+   "short_side": 638
+  },
+  "flags": [],
+  "autocontrast_mean": 228.786
+ },
+ {
+  "file": "passport06-flat.jpg",
+  "size": [
+   1400,
+   1000
+  ],
+  "metrics": {
+   "sharpness": 610.5,
+   "saturated": 0.0081,
+   "mean": 106.4,
+   "contrast": 86.8,
+   "short_side": 1000
+  },
+  "flags": [],
+  "autocontrast_mean": 75.678
+ },
+ {
+  "file": "passport09-glare.jpg",
+  "size": [
+   1012,
+   638
+  ],
+  "metrics": {
+   "sharpness": 969.9,
+   "saturated": 0.1247,
+   "mean": 231.6,
+   "contrast": 33.7,
+   "short_side": 638
+  },
+  "flags": [
+   "glare"
+  ],
+  "autocontrast_mean": 228.905
+ },
+ {
+  "file": "philhealth04-clean.jpg",
+  "size": [
+   1012,
+   638
+  ],
+  "metrics": {
+   "sharpness": 762.5,
+   "saturated": 0.0032,
+   "mean": 227.4,
+   "contrast": 34.0,
+   "short_side": 638
+  },
+  "flags": [],
+  "autocontrast_mean": 235.467
+ },
+ {
+  "file": "philhealth08-rotate90.jpg",
+  "size": [
+   638,
+   1012
+  ],
+  "metrics": {
+   "sharpness": 903.4,
+   "saturated": 0.0003,
+   "mean": 227.1,
+   "contrast": 35.3,
+   "short_side": 638
+  },
+  "flags": [],
+  "autocontrast_mean": 236.177
+ },
+ {
+  "file": "philhealth11-flat.jpg",
+  "size": [
+   1400,
+   1000
+  ],
+  "metrics": {
+   "sharpness": 416.3,
+   "saturated": 0.0041,
+   "mean": 107.0,
+   "contrast": 86.9,
+   "short_side": 1000
+  },
+  "flags": [],
+  "autocontrast_mean": 78.46
+ },
+ {
+  "file": "sss05-clean.jpg",
+  "size": [
+   1012,
+   638
+  ],
+  "metrics": {
+   "sharpness": 661.5,
+   "saturated": 0.0019,
+   "mean": 228.2,
+   "contrast": 32.3,
+   "short_side": 638
+  },
+  "flags": [],
+  "autocontrast_mean": 236.077
+ }
+]

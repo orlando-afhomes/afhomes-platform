@@ -14,6 +14,7 @@ import { currentManilaYear } from "@/modules/customers/customer-number";
 import { customerAttributionErrors, sellerUpline } from "@/modules/customers/attribution";
 import { referralNumberOf } from "@/modules/customers/referral-number";
 import { CustomerIdImagePreview, type CustomerIdImagePreviewState } from "./customer-preview";
+import { IdReader } from "./id-reader";
 import { CheckboxField, EmailField, GovernmentIdFields, MiddleNameField, PersonNameField, PhilippineAddressFields, PhilippineLandlineField, PhilippineMobileField, RadioCardField, SelectField, StandardDateField, SuffixField, TextField, TIN_DISPLAY_LENGTH, TinField } from "@/shared/forms/modern";
 import { OfficeAddressFields } from "@/shared/forms/modern/structured-fields";
 import { Button } from "@/shared/ui/button";
@@ -92,12 +93,13 @@ export const CIVIL_CARDS = CIVIL_STATUS_OPTIONS.map((option) => {
   return { ...option, icon: <Icon className="tw:size-3.5" /> };
 });
 
-export function IdentitySection({ draft, set, errors }: SectionProps) {
+export function IdentitySection({ draft, set, errors, idPreview }: SectionProps & { idPreview?: CustomerIdImagePreviewState }) {
   const age = computeAge(draft.dateOfBirth);
   const { markTouched, localError } = useTouchedFields();
   return (
     <SectionBlock title="Personal Details" description="Name, gender, civil status, and birth date as shown on the customer's government ID." icon={<UserRound className="tw:size-4" />}>
       <FormGrid>
+        {idPreview ? <IdReader holder="primary" preview={idPreview} draft={draft} set={set} /> : null}
         <SelectField label="Prefix" value={draft.prefix || undefined} options={PREFIX_OPTIONS} onChange={(value) => set("prefix", value)} allowClear clearLabel="No prefix" placeholder="Search prefix" hint="Optional." />
         <PersonNameField
           label="First name"
@@ -356,6 +358,7 @@ export function SecondaryHolderSection({ draft, set, errors, newApplication, idP
     <>
       <SectionBlock title="Personal Details (Extra Cardholder)" description="Name, gender, civil status, and birth date of the secondary card holder as shown on their government ID." icon={<UserRound className="tw:size-4" />}>
         <FormGrid>
+          {idPreview ? <IdReader holder="supplementary" preview={idPreview} draft={draft} set={set} /> : null}
           <SelectField label="Prefix (Extra cardholder)" value={draft.secPrefix || undefined} options={PREFIX_OPTIONS} onChange={(value) => set("secPrefix", value)} allowClear clearLabel="No prefix" placeholder="Search prefix" hint="Optional." />
           <PersonNameField
             label="First name (Extra cardholder)"

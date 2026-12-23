@@ -35,6 +35,7 @@ import type { AccreditationRecord, RegistrationApplication } from "@/modules/acc
 import type { Account, AccountPolicies, AccountStatus } from "@/modules/accounts/types";
 import type { AccountRoleChangeResult, RoleApprovalBoard, RoleApprovalView } from "@/modules/accounts/role-approval";
 import type { Customer, CustomerDraftInput } from "@/modules/customers/types";
+import type { ScanResult } from "@/modules/ocr/types";
 import type { Experience } from "@/modules/experiences/types";
 import type { IgpCatalogRepository, IgpCatalog, IgpProjectView, IgpUnitView } from "@/data/contracts/igp-catalog";
 import type { IgpRegister, IgpRepository } from "@/data/contracts/igp-repository";
@@ -119,6 +120,12 @@ async function uploadCustomerIdImages(customerId: string, uploads: IdUpload[]): 
 const customerView = async (id: string) => (await apiFetch<{ customer: Customer }>(`/customers/${id}`)).customer;
 
 const customers = (): Partial<CustomerRepository> => ({
+  scanIdPhoto: (image, options) => {
+    const form = new FormData();
+    form.append("file", image, "government-id");
+    if (options?.probe) form.append("mode", "probe");
+    return apiFetch<ScanResult>("/ocr/scan", { method: "POST", form, signal: signalOf(options) });
+  },
   list: (options) => fetchAllPages<Customer>("/customers", 100, signalOf(options)),
   listPage: (query, options) => apiFetch<CustomerPage>(`/customers?${pageQueryString(query)}`, { signal: signalOf(options) }),
   listPeriod: (range, options) => fetchAllPages<Customer>("/customers", 100, signalOf(options), { from: range.from, to: range.to }),

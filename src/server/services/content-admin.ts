@@ -4,7 +4,7 @@ import { requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import type { Experience } from "@/modules/experiences/types";
 import { EXPERIENCE_STATUS_TONES } from "@/modules/experiences/types";
-import { OUTLET_TYPES, REFERENCE_LISTS, slugify, type ListEntryStatus, type Outlet, type OutletType, type ReferenceEntry, type ReferenceListId } from "@/modules/settings/lists";
+import { OUTLET_TYPES, REFERENCE_LISTS, newEntryValue, slugify, type ListEntryStatus, type Outlet, type OutletType, type ReferenceEntry, type ReferenceListId } from "@/modules/settings/lists";
 import type { ExperienceInput } from "@/data/contracts/experience-repository";
 import type { OutletView } from "@/data/contracts/outlet-repository";
 import type { ReferenceEntryView } from "@/data/contracts/reference-list";
@@ -71,12 +71,13 @@ export async function createReferenceEntry(actor: Actor, input: { list: string; 
   if (label.length > 80) throw invalid("The entry name must be 80 characters or fewer.", { label: "The entry name must be 80 characters or fewer." });
   const entries = await loadReferenceEntries();
   const listEntries = entries.filter((item) => item.list === input.list);
-  if (listEntries.some((item) => item.label.toLowerCase() === label.toLowerCase() || item.value === slugify(label))) {
+  // Compared as keys: a renamed entry keeps its value, and values saved earlier may be keys or names.
+  if (listEntries.some((item) => item.label.toLowerCase() === label.toLowerCase() || slugify(item.value) === slugify(label))) {
     throw conflict("reference_exists", "An entry with this name already exists.");
   }
   const sortOrder = Math.max(0, ...listEntries.map((item) => item.sortOrder)) + 1;
   const key = `ref-${input.list}-${slugify(label) || newId().slice(0, 8)}`;
-  const row: ReferenceEntry = { id: key, list: input.list, value: slugify(label), label, status: "active", sortOrder };
+  const row: ReferenceEntry = { id: key, list: input.list, value: newEntryValue(input.list, label), label, status: "active", sortOrder };
   await transact(actor, {
     variableDefinitions: "$d: ReferenceEntry_Data!",
     fields: "entry: referenceEntry_insert(data: $d)",

@@ -67,6 +67,14 @@ export function slugify(label: string): string {
   return label.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
 }
 
+/**
+ * The value a new entry is stored with. Records show a government ID type as stored, so it keeps the name
+ * itself, like the seeded types; the other lists use a short key.
+ */
+export function newEntryValue(list: ReferenceListId, label: string): string {
+  return list === "gov-id-type" ? label : slugify(label);
+}
+
 type Option = { value: string; label: string };
 
 /**

@@ -650,6 +650,17 @@ export function useCreateCustomerDraft() {
   });
 }
 
+/**
+ * Reads an ID photo for the application form. Changes no data, so nothing is invalidated.
+ * `probe` asks for the camera's quick read of a live frame; a saved or uploaded photo gets the full read.
+ */
+export function useScanIdPhoto() {
+  const repositories = useRepositories();
+  return useMutation({
+    mutationFn: ({ image, probe = false }: { image: Blob; probe?: boolean }) => repositories.customers.scanIdPhoto(image, probe ? { probe: true } : undefined),
+  });
+}
+
 export function useDeleteDepartment() {
   const repositories = useRepositories();
   const queryClient = useQueryClient();

@@ -1,0 +1,134 @@
+{
+  "id": "ph.lto.drivers_license.front",
+  "revision": "r1-synthetic",
+  "flag": "ph.drivers_license.front",
+  "status": "experimental: built from the public layout of the LTO plastic driver's licence and synthetic fixtures only; not validated on authorized samples",
+  "detect": {
+    "headings": [
+      "land transportation office",
+      "driver s license",
+      "drivers license",
+      "driver s licence"
+    ],
+    "min_headings": 1,
+    "markers": [
+      "license no",
+      "expiration date",
+      "agency code",
+      "dl codes",
+      "blood type",
+      "eyes color",
+      "last name first name middle name"
+    ],
+    "min_markers": 3,
+    "min_labels": 2,
+    "exclude": [
+      "pambansang pagkakakilanlan",
+      "philippine identification",
+      "student permit",
+      "conductor",
+      "passport",
+      "umid",
+      "unified multi purpose",
+      "postal",
+      "philhealth",
+      "professional regulation",
+      "social security"
+    ],
+    "generic_headings": [
+      "republic of the philippines",
+      "department of transportation"
+    ]
+  },
+  "layout": {
+    "value_position": "below",
+    "x_tolerance": 0.06,
+    "max_gap_lines": 3.0,
+    "stop_labels": [
+      "nationality",
+      "date of birth",
+      "weight",
+      "height",
+      "license no",
+      "expiration date",
+      "agency code",
+      "blood type",
+      "eyes color",
+      "dl codes",
+      "conditions",
+      "restrictions"
+    ]
+  },
+  "fields": {
+    "full_name": {
+      "labels": [
+        "last name first name middle name"
+      ],
+      "type": "name",
+      "split": "surname_given_middle",
+      "max_lines": 1,
+      "upper": true
+    },
+    "birth_date": {
+      "labels": [
+        "date of birth"
+      ],
+      "type": "date",
+      "in_row": "\\b\\d{4}[/-]\\d{1,2}[/-]\\d{1,2}\\b",
+      "max_lines": 1,
+      "formats": [
+        "%Y/%m/%d",
+        "%Y-%m-%d"
+      ]
+    },
+    "address": {
+      "labels": [
+        "address"
+      ],
+      "type": "address",
+      "max_lines": 2
+    },
+    "sex": {
+      "labels": [
+        "sex"
+      ],
+      "type": "code",
+      "in_row": "\\b[MF]\\b",
+      "map": {
+        "M": "M",
+        "F": "F",
+        "MALE": "M",
+        "FEMALE": "F",
+        "LALAKI": "M",
+        "BABAE": "F"
+      },
+      "max_lines": 1
+    },
+    "nationality": {
+      "labels": [
+        "nationality"
+      ],
+      "type": "code",
+      "in_row": "\\bPHL\\b",
+      "map": {
+        "PHL": "FILIPINO"
+      },
+      "max_lines": 1
+    },
+    "id_number": {
+      "labels": [
+        "license no"
+      ],
+      "type": "id_number",
+      "in_row": "\\b[A-Z]\\d{2}-\\d{2}-\\d{6}\\b",
+      "pattern": "[A-Z]\\d{2}-\\d{2}-\\d{6}",
+      "max_lines": 1
+    }
+  },
+  "thresholds": {
+    "tesseract": 80,
+    "rapidocr": 85,
+    "default": 90
+  },
+  "document_name": "LTO Driver's License"
+}

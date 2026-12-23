@@ -27,9 +27,17 @@ const nextConfig: NextConfig = {
   agentRules: false,
   cacheComponents: true,
   partialPrefetching: true,
+  // OCR (POST /api/v1/ocr/scan): tesseract.js starts a worker thread and loads WASM files at runtime, so it
+  // stays outside the bundle; the language data and WASM builds are traced into the server output.
+  serverExternalPackages: ["tesseract.js", "tesseract.js-core", "sharp"],
   outputFileTracingIncludes: {
     "/api/v1/commissions/payroll/export": ["./node_modules/@fontsource/noto-sans/files/noto-sans-latin*-400-normal.woff"],
     "/api/v1/vip-documents/**/*": ["./src/server/print-templates/*.{pdf,jpg}", "./node_modules/@fontsource/noto-sans/files/noto-sans-latin*-{400,700}-normal.woff"],
+    "/api/v1/ocr/scan": [
+      "./src/server/ocr/tessdata/*.traineddata",
+      "./node_modules/tesseract.js/src/**/*",
+      "./node_modules/tesseract.js-core/*.{js,wasm}",
+    ],
   },
   experimental: {
     // src/proxy.ts runs on /api routes; the default 10 MB proxy body limit would cut off a 10 MB file plus multipart overhead.

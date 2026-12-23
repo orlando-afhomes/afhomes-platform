@@ -760,7 +760,7 @@ export function CustomerApplicationWizard({ existing, purchase }: { existing?: C
 
       {step === STEP_CUSTOMER ? (
         <div className="tw:flex tw:flex-col tw:gap-4">
-          <IdentitySection draft={draft} set={set} errors={errors} />
+          <IdentitySection draft={draft} set={set} errors={errors} idPreview={existing ? undefined : primaryIdPreview} />
           <AddressSection draft={draft} set={set} errors={errors} />
           <ContactSection draft={draft} set={set} errors={errors} newApplication={!existing} />
           <GovernmentIdSection draft={draft} set={set} errors={errors} idPreview={existing ? undefined : primaryIdPreview} />

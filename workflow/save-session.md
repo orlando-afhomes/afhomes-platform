@@ -112,45 +112,72 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 # Latest Session Snapshot
 
 ## 1. Session Metadata
-- Saved at: 2026-12-22 (Asia/Manila).
+- Saved at: 2026-12-23 17:28 (Asia/Manila).
 - Repository: AFHomes Platform (`C:/Users/SSD-ORLANDO/Documents/Project/afhomes-platform`).
-- Branch: `orlando/develop`. HEAD: `bce0d09`.
-- Tool: Claude Code (desktop).
-- Objective: Leader Allowances report, Allowance Rates tab, and fixes from two implementation reviews.
-- Phase: built and checked locally; not committed.
+- Branch: `orlando/develop`. HEAD: `70942d5`.
+- Tool and model: Claude Code desktop, Sonnet 5.6 (earlier turns also used other Claude models).
+- Session objective: President's sales and collections graphs, commission and allowance graphs, then a year of local sample data.
+- Development phase: built and checked locally; not committed, not deployed.
+- Note: the conversation was compacted; earlier detail comes from its summary.
 
 ## 2. Current Project State
-- Leader Allowances report (Reports) has two tables with CSV and Excel export.
-- Allowance Rates tab (Commissions) holds dated position rates and leader overrides with add, edit and delete.
-- Local emulator has the new `AllowanceRatePeriod` and `AllowanceOverride` tables; no saved rows. Three sample leaders have payroll profiles. Sample commissions have rate dates.
-- Production has not been changed.
+- Reports have a new Teams tab and graphs on Commissions, Leader Allowances and the Admin and Finance dashboards. Every report graph offers Bar, Line, Pie and Table. The Customize panel was removed.
+- Chosen graph view is remembered per account (localStorage `afhomes-graphs:<id>:<board>`).
+- Production is unchanged by this session. Last recorded there: release `a3df2a5`, app commit `afe32ae` (carried over, not re-checked).
+- Local: dev server (3000) and dev emulators (9099, 9199, 9399) were left running; the built-in browser is signed in as the sample Administrator.
+- Local emulator now holds Jan to Dec 2026 sample history on 3 teams: 80 customers, 56 contracts and sales, 168 payments, 46 memberships, 28 resort bills, VIP commissions (approved and paid), 5 IGP property sales. No commission payout lists. Sample leaders' appointment date moved to 2026-01-01.
 
 ## 3. Important Decisions
-- Allowance periods have a start month only; current and future ones can be edited or deleted; leader overrides are dated (doc 08 section 15.4).
-- The baseline figures show January 1, 2027. The Others column stays a dash.
+- The company rulebook (`C:/Users/SSD-ORLANDO/Documents/AFHomes Document/Business Rules`) is the primary business rule source.
+- Sales Performance per team: Closed Deal TCP, Collected Current Month, Collected Previous Month/s (paid now for older sales); TCP counts Closed Deals only; sale closed late counts as Current Month.
+- Graphs appear on Dashboard and Reports; PowerPoint request is covered by PDF, print and Download image.
+- Commission pies use Approved only; Approved and Paid are never added together.
+- Dashboard Line runs from January to the chosen month; Bar and Pie show the chosen month.
+- A seller may keep an office-recorded referrer from another team (separate change from the graphs).
+- No Git write or deployment without a direct owner command.
 
 ## 4. Completed Work
-- `docs/tasks/allowance-rates.md` phases 1 to 4, and `docs/tasks/implementation-plan.md` phases 1 to 4.
-- All findings of the two reviews of 2026-12-22 (see `docs/review/implementation-review.md`).
+- Server and data: `src/modules/reports/team-movement.ts`, `commission-movement.ts`, `src/server/services/reports.ts`, routes `reports/teams`, `reports/commissions`, `commissions/payroll/history`.
+- Screens: `src/panels/admin/pages/teams-report.tsx`, `dashboard/team-performance.tsx`, `components/sales-performance.ts`, `commission-graphs.tsx`, `allowance-graphs.tsx`, `graph-*.tsx`, `src/shared/components/dashboard/`, PDF pages in `documents/graph-pdf.ts`.
+- Cross-team referrer: `src/server/services/customers.ts` and sale forms.
+- Docs: business rules 11 and 13 amendments, decision register, permission matrix, `docs/tasks/implementation-plan.md`, `docs/review/implementation-review.md` (all 9 findings of this session's review closed).
+- Sample history: `scripts/sample-history.ts`, npm script `db:sample:history` (dry run by default, `-- --apply` to write).
 
 ## 5. Git Working Tree
-- Nothing staged. Many modified and untracked files; use `git status --short -uall`.
+- Staged: none. Deleted or renamed: none.
+- Unstaged (tracked, this session): the modified files under `docs/`, `src/`, `package.json` (d3 packages and `db:sample:history`), `package-lock.json`.
+- Unstaged (pre-existing): `workflow/save-session.md` was already modified before this session with the previous snapshot; keep it out of any feature commit.
+- Untracked (this session): `scripts/sample-history.ts`, the three API route folders, `src/modules/reports/`, the new graph components, screens and tests.
 
 ## 6. Pending Tasks
-- Owner command needed to commit, push or deploy.
-- Production rollout of the new tables (`docs/tasks/todo.md`).
-- Compare amounts with a filled company allowance workbook.
-- Reopened finding `IR-FA5AED27FA149ACE` (seller override version reuse).
+- Owner to ask the President: (1) what "Collected Previous Month/s" means, (2) Closed Deals only or also reserved sales in TCP, (3) whether "customizable" means choosing Bar, Line or Pie.
+- `scripts/sample-history.ts` had two mistakes fixed (counted date, Anna Flores in the team chain); the records were repaired in place and the fixed script has not been rerun on a clean database.
+- `db:sample:clear` on local is blocked by 1 non-sample customer (created 2026-12-18) owned by a sample seller; so the new history cannot be removed with it yet.
+- VIP loyalty points tracking the President mentioned: separate, not built.
+- Carried over from the previous snapshot, not re-checked: 5 copied seller overrides live still beat the new rate periods; add live IGP rate periods before IGP Series Numbers are issued; 3 live leaders show Needs review; Leader Payroll go-live separate; reopened finding `IR-FA5AED27FA149ACE`.
 
 ## 7. Verification State
-- Typecheck, lint and architecture check passed. Targeted Vitest passed.
-- Two tests fail on HEAD too (`data-cleanup`, `print-link`); `organization-actions` can fail only under full parallel load.
-- Database emulator tests were skipped. `check-names` flags old `.playwright-mcp` files.
+- Screen and unit tests (4 shards): 6 failures that also fail on the original code (organization-actions 4, data cleanup 1, application reprint 1); 3 others failed once under load and passed alone.
+- Server tests: 475 passed, 16 failed (commissions-f6, igp, rate-recheck, rate-issuance), the same 16 as the original code. Run before the Bar/Line/Pie work, which did not change the server.
+- Lint and typecheck: passed. Architecture check: passed. `check-names`: 5 old `.playwright-mcp` violations.
+- Build: passed before the last small phone line-scroll change; after it, 46 shared dashboard tests, typecheck and lint passed.
+- Sample history: typecheck and lint of the script passed before the two fixes and again after.
+- Browser QA (local, sample Administrator): Dashboard, Teams, Commissions, Leader Allowances, Sales and Property Sales show data.
+- Not performed: membership and resort bill screens, Finance role check after the last changes, production checks.
 
 ## 8. Next Session Instructions
-- Run `/load`, check `git status`, and keep all uncommitted work.
+- Recommended first action: run `/load`, check `git status`, ask the owner for the President's answers.
+- Files to inspect: `docs/tasks/implementation-plan.md`, `docs/review/implementation-review.md`, `scripts/sample-history.ts`.
+- Required approvals: a direct owner command for any Git write, deployment or production data change.
+- Warnings: if committing, keep the referrer change separate from the graphs and leave `workflow/save-session.md` out; do not run `db:seed` on this emulator, it wipes all local records.
 
 ## 9. Execution Recommendation
-- Review or commit on the owner's direction.
+- Phase: owner review.
+- Recommended next mode: normal.
+- Recommended model: Sonnet for small fixes; Opus for payroll or commission money rules.
+- Effort: medium.
+- Ultracode: off.
+- Token optimization: read only the files the task touches.
+- Reason: remaining work is confirmations and small fixes.
 
 <!-- SESSION_SNAPSHOT_END -->

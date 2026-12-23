@@ -349,6 +349,19 @@ describe.skipIf(!up)("customer applications and record access (emulators)", () =
     createdCustomerIds.push(draft.id);
   });
 
+  it("lets a seller save a draft whose outside referrer the office recorded, but not name another one", async () => {
+    const members = await network.listMembers(admin);
+    const [first, second] = members.filter((member) => member.id !== ost.identity.memberId && member.status === "active");
+    const seller = ost.identity.memberId!;
+    const draft = await customers.createCustomerDraft(ost, draftInput(97, seller) as never);
+    createdCustomerIds.push(draft.id);
+    const named = (id: string) => draftInput(97, seller, { recommenderMemberId: id, referrerMemberId: id }) as never;
+    await expect(customers.updateCustomerDraft(ost, draft.id, named(first.id))).rejects.toMatchObject({ status: 422 });
+    await customers.updateCustomerDraft(clerk, draft.id, named(first.id));
+    expect((await customers.updateCustomerDraft(ost, draft.id, named(first.id))).referrerMemberId).toBe(first.id);
+    await expect(customers.updateCustomerDraft(ost, draft.id, named(second.id))).rejects.toMatchObject({ status: 422 });
+  }, 60_000);
+
   it("issues a yearly RF referral number on submit when the seller is also the referrer", async () => {
     const members = await network.listMembers(admin);
     const seller = members.find((member) => member.designation === "SM")!;

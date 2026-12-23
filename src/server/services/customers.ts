@@ -177,13 +177,14 @@ function supplementaryAllowed(plan: CustomerDraftInput["vipPlan"], products: rea
   return (products.find((item) => item.code === plan)?.supplementaryHolders ?? 0) > 0;
 }
 
-async function assertAttribution(actor: Actor, members: OrgMember[], input: CustomerDraftInput): Promise<void> {
+/** `recorded` is the saved application: a seller may keep a referrer the office recorded from another team, but not name one. */
+async function assertAttribution(actor: Actor, members: OrgMember[], input: CustomerDraftInput, recorded?: Pick<Customer, "recommenderMemberId" | "referrerMemberId">): Promise<void> {
   if (!input.recommenderMemberId && !input.referrerMemberId) return;
   const visibleIds = getVisibleMemberIds(actor.identity, { members });
   const unavailable: Record<string, string> = {};
   for (const field of ["recommenderMemberId", "referrerMemberId"] as const) {
     const id = input[field];
-    if (id && (!visibleIds.has(id) || !members.some((member) => member.id === id))) unavailable[field] = "Choose a seller available to your account.";
+    if (id && ((!visibleIds.has(id) && id !== recorded?.[field]) || !members.some((member) => member.id === id))) unavailable[field] = "Choose a seller available to your account.";
   }
   if (Object.keys(unavailable).length > 0) failValidation(unavailable);
   const named = [...new Set([input.recommenderMemberId, input.referrerMemberId].filter((id): id is string => Boolean(id)))];
@@ -275,7 +276,7 @@ export async function updateCustomerDraft(actor: Actor, id: string, input: Custo
   if (!editable) throw conflict("not_editable", "Only draft customers can be updated.");
   const members = await membersForDraft(actor, input, customer.ownerMemberId);
   const [products, schemes] = await Promise.all([loadProducts(), loadPaymentSchemes()]);
-  await assertAttribution(actor, members, input);
+  await assertAttribution(actor, members, input, customer);
   assertReferences(members, input, products, schemes);
   assignClosingSeller(members, customer, input);
   applyCustomerInput(customer, input);

@@ -33,7 +33,7 @@ import { AdminStatCard, AdminStatGrid } from "@/shared/components/admin";
 import { saleExpiryReminderText } from "@/modules/sales/accreditation-standing";
 import { PurgeBulkButton, PurgeDialog, usePurgeSelection } from "../components/purge-button";
 
-function VipCommissionCorrectionDialog({ sale, canApprove, onClose }: { sale: SaleView; canApprove: boolean; onClose: () => void }) {
+export function VipCommissionCorrectionDialog({ sale, canApprove, onClose }: { sale: SaleView; canApprove: boolean; onClose: () => void }) {
   const members = useMembers();
   const save = useCorrectVipCommission();
   const [referrer, setReferrer] = useState(sale.referrerMemberId ?? "none");
@@ -42,12 +42,9 @@ function VipCommissionCorrectionDialog({ sale, canApprove, onClose }: { sale: Sa
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string>();
 
-  const teamBranch = members.data?.find((member) => member.id === sale.sellerMemberId)?.branchId;
   const referrerOptions = [
     { value: "none", label: "No referrer" },
-    ...(members.data ?? [])
-      .filter((member) => !teamBranch || member.branchId === teamBranch)
-      .map((member) => ({ value: member.id, label: member.displayName })),
+    ...(members.data ?? []).map((member) => ({ value: member.id, label: member.displayName })),
   ];
 
   return (

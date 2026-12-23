@@ -108,50 +108,49 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 ## Part B â€” Latest Session Snapshot
 
 <!-- SESSION_SNAPSHOT_START -->
+
 # Latest Session Snapshot
 
 ## 1. Session Metadata
-- Saved 2026-12-17 (Asia/Manila, approximate morning). Repository `afhomes-platform`, branch `orlando/develop`, HEAD `b237547`. Tool: OpenCode; model DeepSeek V4.1 Flash 1214 Fast (`opencode-go`). Objective: improve local development speed, apply owner print/UI refinements, and keep local work verified. Earlier context came from the prior saved snapshot and this conversation; no missing context was invented.
+- Saved at: 2026-12-22 (Asia/Manila).
+- Repository: AFHomes Platform (`C:/Users/SSD-ORLANDO/Documents/Project/afhomes-platform`).
+- Branch: `orlando/develop`. HEAD: `bce0d09`.
+- Tool: Claude Code (desktop).
+- Objective: Leader Allowances report, Allowance Rates tab, and fixes from two implementation reviews.
+- Phase: built and checked locally; not committed.
 
 ## 2. Current Project State
-- Integration commit `b237547` is pushed to `orlando/develop`, `develop`, and `claud/develop`; working changes made afterward remain uncommitted. Windows `npm run dev` now uses Turbopack with Node source maps disabled automatically in `scripts/dev-api.mjs`; `next.config.ts` keeps Webpack dev routes warm for 10 minutes. Local port 3000 was restarted with `npm run dev -- --hostname 127.0.0.1` after the Grant rule change and `/login` returned 200. Port 3100 was the prebuilt preview (`npm run preview:local`); current health was not rechecked during save.
-- Owner rule in `docs/business-rules/06-issuance.md` now makes numbered Reservation Agreement and VIP Grant ready to print once the sale is approved, full scheduled reservation fee is net verified, and VIP Number is issued. Printing is dynamic from latest saved customer details and approved contract terms, keeps the same VIP Number, and does not sign, acknowledge full payment, or activate membership. Grant reprints pause below the applicable net threshold.
+- Leader Allowances report (Reports) has two tables with CSV and Excel export.
+- Allowance Rates tab (Commissions) holds dated position rates and leader overrides with add, edit and delete.
+- Local emulator has the new `AllowanceRatePeriod` and `AllowanceOverride` tables; no saved rows. Three sample leaders have payroll profiles. Sample commissions have rate dates.
+- Production has not been changed.
 
 ## 3. Important Decisions
-- Owner explicitly directed the 2026-12-16 rule change above, replacing Grant requirements for signed agreement, finalized contract, and first installment. Plans without a reservation fee use the saved initial-payment threshold used for VIP issuance.
-- System role table actions (Edit Access / View Access) belong inside each row's three-dot menu; locked roles only view. Contract button label is “Record Agreement”. Customer action menu uses distinct text colors only, with no solid backgrounds.
-- Staged file selection must be reversible (Change / Remove) across upload fields. Removal only clears the unsaved selection/reference in the dialog; it does not delete saved signed documents or verified evidence. Print preview dialog shows all actions in the footer (no overflow dropdown), scrolls its body while keeping footer reachable, and uses short “Generated · date/time” metadata.
-- Git and deployment actions require explicit owner commands. The last all-files authorization covered commit `b237547`; current edits have not been committed or pushed.
+- Allowance periods have a start month only; current and future ones can be edited or deleted; leader overrides are dated (doc 08 section 15.4).
+- The baseline figures show January 1, 2027. The Others column stays a dash.
 
 ## 4. Completed Work
-- Committed `31224c0` (Windows Turbopack dev startup), `81c2461` (saved notes), and `b237547` (`Enable VIP Grant printing after reservation verification`): print rule, Grant eligibility tests and print dialog behavior, system role row menu, “Record Agreement” label. `b237547` included 11 files; 61 focused tests and TypeScript passed before commit; atomic non-force push verified all three targets at `b237547`.
-- Uncommitted this session:
-  - Customer actions: `src/panels/admin/actions/customer-actions.ts`, `.test.ts`, `src/panels/admin/pages/customer-detail.tsx`, `src/shared/ui/button.tsx`, `src/shared/components/modern/row-menu.test.tsx`. Distinct menu text colors: Open Contract info/blue, Approve success/green, Send Back warning/amber, New Purchase violet, Correct Data orange (teal for draft/sent-back fix), Reject gray, Permanent Delete burgundy; burgundy menu style is text-only.
-  - Shared reversible picker: new `src/shared/forms/modern/file-picker.tsx` and `.test.tsx`; integrated in `src/panels/admin/documents/print-controls.tsx`, `src/panels/admin/components/payment-actions.tsx`, `src/panels/admin/components/commission-shared.tsx`, and `src/panels/admin/pages/leader-payroll.tsx`. Existing photo/document uploaders and customer-wizard already had change/remove controls and were not redesigned.
-  - Print dialog polish: `src/shared/ui/dialog.tsx` adds opt-in `showAllActions` footer; `print-controls.tsx` uses a flex column with scrollable content and fixed wrapping footer. Signed PDF section has short inline note “Optional PDF · 5 MB max · Not saved”; generated timestamp shown as “Generated · date/time”; Download Signed appears in footer when attached. Tests updated in `print-controls.test.tsx`.
+- `docs/tasks/allowance-rates.md` phases 1 to 4, and `docs/tasks/implementation-plan.md` phases 1 to 4.
+- All findings of the two reviews of 2026-12-22 (see `docs/review/implementation-review.md`).
 
 ## 5. Git Working Tree
-- Branch `orlando/develop`, HEAD `b237547`. Staged: none.
-- Unstaged modified (all this-session): `src/panels/admin/actions/customer-actions.test.ts`, `src/panels/admin/actions/customer-actions.ts`, `src/panels/admin/components/commission-shared.tsx`, `src/panels/admin/components/payment-actions.tsx`, `src/panels/admin/documents/print-controls.test.tsx`, `src/panels/admin/documents/print-controls.tsx`, `src/panels/admin/pages/customer-detail.tsx`, `src/panels/admin/pages/leader-payroll.tsx`, `src/shared/components/modern/row-menu.test.tsx`, `src/shared/ui/button.tsx`, `src/shared/ui/dialog.tsx`.
-- Untracked (new, this-session): `src/shared/forms/modern/file-picker.tsx`, `src/shared/forms/modern/file-picker.test.tsx`.
-- No deletions or renames. During this save only `workflow/save-session.md` is modified (this-session, unstaged); no Git writes occurred.
+- Nothing staged. Many modified and untracked files; use `git status --short -uall`.
 
 ## 6. Pending Tasks
-- Owner review and explicit commit/push/merge instruction for the current uncommitted UI/upload changes. Do not include unrelated work or infer push authorization.
-- Verify final uncommitted changes after the last layout/Generated timestamp edits; a signed-in browser check of the print dialog, menus, and upload change/remove behavior is still outstanding.
-- Earlier release gates remain separate: rerun the 50-record bulk-cleanup emulator timeout test before full emulator confirmation; obtain exact VIP Grant legal wording sign-off; reconcile `docs/review/implementation-review.md` status contradiction; review and separately authorize production schema/migration/deployment. Do not push or deploy without explicit owner instruction.
+- Owner command needed to commit, push or deploy.
+- Production rollout of the new tables (`docs/tasks/todo.md`).
+- Compare amounts with a filled company allowance workbook.
+- Reopened finding `IR-FA5AED27FA149ACE` (seller override version reuse).
 
 ## 7. Verification State
-- Latest `src/panels/admin/documents/print-controls.test.tsx`: 14/14 passed after the “Generated” metadata change; `git diff --check` passed for the working tree.
-- Earlier this session: FilePicker + print-controls 15/15 passed; file-picker, profile-uploader, print-controls, leader-payroll, commission-shared total 30/30 passed; customer-actions + row-menu 23/23 passed after gray/orange changes. TypeScript passed before the last Print dialog layout/Generated timestamp refinements; `check-names` passed earlier during the FilePicker integration. Full lint, full production build, and full emulator suite were not rerun after the latest uncommitted edits. No live browser QA was performed for the latest UI changes.
-- Prior full emulator run recorded 432 passed, 1 timed out (`bulk deletes exactly the previewed records at the 50-record cap` at 120000 ms); prior browser checks were limited to local HTTP/Turbopack pages.
+- Typecheck, lint and architecture check passed. Targeted Vitest passed.
+- Two tests fail on HEAD too (`data-cleanup`, `print-link`); `organization-actions` can fail only under full parallel load.
+- Database emulator tests were skipped. `check-names` flags old `.playwright-mcp` files.
 
 ## 8. Next Session Instructions
-- Run `/load`, verify branch/HEAD and the unstaged/untracked changes above. Inspect `print-controls.tsx`, `file-picker.tsx`, `dialog.tsx`, `customer-actions.ts`, and their tests before editing further.
-- If owner authorizes verification, run focused Vitest files for changed areas, `npx tsc --noEmit`, and a signed-in browser check of print dialog layout, footer actions, timestamp, menu colors, and uploads. Wait for explicit owner command before Git staging/commit/push or deployment. Preserve existing uncommitted work and local emulator data.
+- Run `/load`, check `git status`, and keep all uncommitted work.
 
 ## 9. Execution Recommendation
-- Phase: local UI refinement and verification handoff.
-- Recommended next mode: focused implementation/verification after owner authorization; medium effort; current model `DeepSeek V4.1 Flash 1214 Fast` (`opencode-go`). Ultracode not needed. Token optimization: targeted reads and focused tests only; reason to resume is finishing/reviewing current local changes before any explicit integration instruction.
+- Review or commit on the owner's direction.
 
 <!-- SESSION_SNAPSHOT_END -->

@@ -4,7 +4,7 @@ export type AuditModule =
 
 export type AuditEntityType =
   | "member" | "accreditation" | "registration" | "account" | "staff" | "department-role" | "custom-role" | "system-role" | "department"
-  | "customer" | "customer-import" | "customer-export" | "report-export" | "product" | "payment-scheme" | "contract" | "sale" | "payment" | "membership" | "commission" | "commission-position-rate" | "resort-spend" | "reconciliation" | "redemption-booking" | "redemption-config" | "reference-entry" | "tier-level" | "outlet" | "promo" | "igp-project" | "igp-unit" | "experience" | "restaurant-reservation";
+  | "customer" | "customer-import" | "customer-export" | "report-export" | "product" | "payment-scheme" | "contract" | "sale" | "payment" | "membership" | "commission" | "commission-position-rate" | "commission-rate-period" | "resort-spend" | "reconciliation" | "redemption-booking" | "redemption-config" | "reference-entry" | "tier-level" | "outlet" | "promo" | "igp-project" | "igp-unit" | "experience" | "restaurant-reservation";
 
 /** Minimal append-only mock audit event for Sales Network / Accreditation / Organization actions. */
 export type AuditEvent = {
@@ -62,7 +62,7 @@ export const AUDIT_MODULES = [
 ] as const satisfies ReadonlyArray<AuditEvent["module"]>;
 export const AUDIT_ENTITY_TYPES = [
   "member", "accreditation", "registration", "account", "staff", "department-role", "custom-role", "system-role", "department",
-  "customer", "report-export", "product", "payment-scheme", "contract", "sale", "payment", "membership", "commission", "commission-position-rate", "resort-spend", "reconciliation", "redemption-booking", "redemption-config", "reference-entry", "tier-level", "outlet", "promo", "igp-project", "igp-unit", "experience",
+  "customer", "report-export", "product", "payment-scheme", "contract", "sale", "payment", "membership", "commission", "commission-position-rate", "commission-rate-period", "resort-spend", "reconciliation", "redemption-booking", "redemption-config", "reference-entry", "tier-level", "outlet", "promo", "igp-project", "igp-unit", "experience",
 ] as const satisfies ReadonlyArray<AuditEvent["entityType"]>;
 
 /** Plain labels for record types whose automatic title-casing reads wrong (acronyms, sentence case). */
@@ -72,6 +72,7 @@ export const AUDIT_ENTITY_LABELS: Partial<Record<AuditEvent["entityType"], strin
   "tier-level": "Tier level",
   "custom-role": "Custom role",
   "system-role": "System role",
+  "commission-rate-period": "Commission rate period",
 };
 
 export const AUDIT_DEFAULT_PAGE_SIZE = 25;
@@ -108,6 +109,7 @@ export const AUDIT_MODULE_BY_ENTITY: Readonly<Record<string, AuditModule>> = {
   membership: "membership",
   commission: "commissions",
   "commission-position-rate": "commissions",
+  "commission-rate-period": "commissions",
   "resort-spend": "stay-points",
 };
 
@@ -316,6 +318,10 @@ export const BUSINESS_AUDIT_ACTIONS = {
   COMMISSION_PAYOUT_LIST_PREPARED: "COMMISSION_PAYOUT_LIST_PREPARED",
   COMMISSION_PAYOUT_LIST_APPROVED: "COMMISSION_PAYOUT_LIST_APPROVED",
   COMMISSION_RATE_SET: "COMMISSION_RATE_SET",
+  COMMISSION_RATE_REMOVED: "COMMISSION_RATE_REMOVED",
+  COMMISSION_RATE_PERIOD_CREATED: "COMMISSION_RATE_PERIOD_CREATED",
+  COMMISSION_RATE_PERIOD_UPDATED: "COMMISSION_RATE_PERIOD_UPDATED",
+  COMMISSION_RATE_PERIOD_REMOVED: "COMMISSION_RATE_PERIOD_REMOVED",
   COMMISSION_POSITION_RATE_SET: "COMMISSION_POSITION_RATE_SET",
   COMMISSION_POSITION_RATE_APPLIED: "COMMISSION_POSITION_RATE_APPLIED",
   COMMISSION_ADDENDUM_RECORDED: "COMMISSION_ADDENDUM_RECORDED",

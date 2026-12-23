@@ -12,11 +12,14 @@ import { canSeeContractRecord } from "@/modules/identity/record-scope";
 import type { OrgMember } from "@/modules/organization/types";
 import { DEFAULT_IGP_GRANT_TIER_RULES, type IgpBuyerMembership, type IgpGrantTierRule, type IgpProject, type IgpReceipt, type IgpSale, type IgpScheme, type IgpUnit, type JadAccreditation } from "@/modules/igp/types";
 import { formatIgpSeriesNumber, grantTierRulesProblem, igpChecklist, igpCountedPayments, igpGrantTier, igpMilestones, igpPriceBand, igpReceiptPayment, isIgpDefaultReviewDue, jadAccreditationOn, jadNumberProblem } from "@/modules/igp/rules";
+import { commissionRateSummary, resolveCommissionRate, resolveIssuanceCommissionRates, frozenRate } from "@/modules/commissions/rate-schedule";
+import type { FrozenCommissionRate } from "@/modules/commissions/types";
 import { addYearsToDate, parseManilaDateOnly } from "@/shared/lib/dates";
 import type { Actor } from "@/server/auth/actor";
 import { loadScopeMembers, requireAnyModule, requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import { dbRead, listAll, uniqueViolation } from "@/server/db";
 import { centavosToInt64, int64ToCentavos } from "@/server/money";
+import { loadCommissionRatePeriods, loadCommissionRateSettings, loadMemberDesignations } from "@/server/repositories/records";
 import { conflict, invalid, newId, notFound, nowIso, today, transact, type AuditSpec } from "@/server/services/common";
 import { nextFreeCashDocumentNo, paperNumberTaken } from "@/server/services/payments";
 import { PAPER_CLAIM_DEFINITION, PAPER_CLAIM_FIELD, paperNumberClaim, paperNumberConflict, paperNumberSequenceConflict, type PaperNumberClaim } from "@/server/services/paper-numbers";
@@ -327,9 +330,10 @@ async function prepareSale(actor: Actor, input: PrepareInput, replaced?: IgpSale
   assertPartyStanding(seller, issueDate, "Closing seller", standingRecords);
   const jad = jadAccreditationOn(accreditations, seller.id, issueDate);
   if (!jad) throw invalid("Closing seller needs a JA&D accreditation number effective on the sale date.");
+  let referrer: OrgMember | undefined;
   let referrerJad: JadAccreditation | null = null;
   if (input.referrerMemberId) {
-    const referrer = scope.find((member) => member.id === input.referrerMemberId);
+    referrer = scope.find((member) => member.id === input.referrerMemberId);
     if (!referrer) throw invalid("Choose a valid referrer.");
     assertPartyStanding(referrer, issueDate, "Referrer", standingRecords);
     referrerJad = jadAccreditationOn(accreditations, referrer.id, issueDate) ?? null;
@@ -339,6 +343,14 @@ async function prepareSale(actor: Actor, input: PrepareInput, replaced?: IgpSale
     requireManage(actor);
     if (replaced && !text(input.referralReference ?? "")) throw invalid("Enter the verified referral reference for the closing seller.");
   }
+  const [overrides, periods] = await Promise.all([loadCommissionRateSettings(), loadCommissionRatePeriods()]);
+  const resolvedRates = resolveIssuanceCommissionRates({
+    product: "IGP", issueDate,
+    seller: { memberId: seller.id, designation: seller.designation },
+    referrer: referrer ? { memberId: referrer.id, designation: referrer.designation } : null,
+    overrides, periods,
+  });
+  if ("blocker" in resolvedRates) throw conflict("rate_missing", resolvedRates.blocker);
   const settings = await loadSettings();
   const id = newId();
   return {
@@ -349,7 +361,7 @@ async function prepareSale(actor: Actor, input: PrepareInput, replaced?: IgpSale
     thresholdBp: settings.thresholdBp, adjustments: [], sellerJadNumber: jad.number,
     expiryReminders: [...(jad.validUntil < issueDate ? [{ party: "Closing seller" as const, validUntil: jad.validUntil }] : []), ...(referrerJad && referrerJad.validUntil < issueDate ? [{ party: "Referrer" as const, validUntil: referrerJad.validUntil }] : [])],
     genealogy: genealogyOf(scope, seller.id),
-    commissionRates: [], commissionReviewReason: null, documents: igpChecklist(input.scheme, input.entry),
+    commissionRates: resolvedRates.rates, commissionReviewReason: null, documents: igpChecklist(input.scheme, input.entry),
     replacesId: replaced?.id ?? null, replacedById: null, refund: null, closedDealDate: null, stage1Date: null, fullPaymentDate: null,
     receipts: [],
   } as IgpSaleRecord;
@@ -580,7 +592,10 @@ async function recordSale(actor: Actor, input: RecordIgpSale): Promise<IgpSaleRe
     sale.receipts = [receipt];
     try {
       await insertSale(actor, sale, [
-        auditOf(sale, BUSINESS_AUDIT_ACTIONS.IGP_SERIES_ISSUED, { newValue: sale.seriesNumber, relatedRecordIds: [receipt.id], ...(issue ? { reason: `referral:${issue.number}` } : {}) }),
+        auditOf(sale, BUSINESS_AUDIT_ACTIONS.IGP_SERIES_ISSUED, {
+          newValue: `${sale.seriesNumber} (rates: ${commissionRateSummary(sale.commissionRates)})`, relatedRecordIds: [receipt.id],
+          ratesFrozen: sale.commissionRates, ...(issue ? { reason: `referral:${issue.number}` } : {}),
+        }),
         { action: BUSINESS_AUDIT_ACTIONS.PAYMENT_SUBMITTED, entityType: "igp-receipt", entityId: receipt.id, details: { module: "finance", newValue: "submitted", relatedRecordIds: [sale.id] } },
       ], paperNumberClaim(documentNo, input.payment.paidDate, attempt), issue);
       return sale;
@@ -623,7 +638,10 @@ async function reissueSale(actor: Actor, sale: IgpSaleRecord, input: ReissueIgpS
     variables: { new: saleData(next), reservation: igpReservation(next.seriesNumber, next.date, next.sequence), oldId: sale.id, oldExpected: readStatus.get(sale)!, ...details.variables, oldStatus: sale.status, oldDetails: saleDetails(sale) },
     markers: IGP_MARKERS,
     audit: [
-      auditOf(next, BUSINESS_AUDIT_ACTIONS.IGP_SERIES_ISSUED, { previousValue: sale.seriesNumber, newValue: next.seriesNumber, reason, relatedRecordIds: [sale.id] }),
+      auditOf(next, BUSINESS_AUDIT_ACTIONS.IGP_SERIES_ISSUED, {
+        previousValue: sale.seriesNumber, newValue: `${next.seriesNumber} (rates: ${commissionRateSummary(next.commissionRates)})`,
+        reason, relatedRecordIds: [sale.id], ratesFrozen: next.commissionRates,
+      }),
       auditOf(sale, BUSINESS_AUDIT_ACTIONS.IGP_SERIES_REPLACED, { previousValue: sale.seriesNumber, newValue: next.seriesNumber, reason, relatedRecordIds: [next.id] }),
     ],
   });
@@ -640,13 +658,14 @@ async function correctSale(actor: Actor, sale: IgpSaleRecord, input: CorrectIgpS
   if (input.priceCentavos < totalVerifiedCentavos(payments)) throw invalid("The corrected price is below approved collections.");
   const nextReferrerId = input.referrerMemberId;
   if (nextReferrerId === sale.sellerMemberId) requireManage(actor);
+  let nextReferrer: OrgMember | null = null;
   if (nextReferrerId) {
-    const referrer = (await loadScopeMembers()).find((member) => member.id === nextReferrerId);
-    if (!referrer) throw invalid("Choose a valid referrer.");
-    assertPartyStanding(referrer, sale.date, "Referrer", await loadAfhomesAccreditations());
-    const jad = jadAccreditationOn(await loadAccreditations(), referrer.id, sale.date);
+    nextReferrer = (await loadScopeMembers()).find((member) => member.id === nextReferrerId) ?? null;
+    if (!nextReferrer) throw invalid("Choose a valid referrer.");
+    assertPartyStanding(nextReferrer, sale.date, "Referrer", await loadAfhomesAccreditations());
+    const jad = jadAccreditationOn(await loadAccreditations(), nextReferrer.id, sale.date);
     if (!jad) throw invalid("Referrer needs a JA&D accreditation number effective on the sale date.");
-    if (referrer.id !== sale.referrerMemberId) {
+    if (nextReferrer.id !== sale.referrerMemberId) {
       sale.expiryReminders = sale.expiryReminders.filter(({ party }) => party !== "Referrer");
       if (jad.validUntil < sale.date) sale.expiryReminders.push({ party: "Referrer", validUntil: jad.validUntil });
     }
@@ -656,13 +675,53 @@ async function correctSale(actor: Actor, sale: IgpSaleRecord, input: CorrectIgpS
   const current = nextReferrerId === sale.referrerMemberId ? sale.referralReference : null;
   const { reference, issue } = await settleReferralReference({ same, current, date: input.referralDate, field: "referralDate" });
   if (same && !reference) throw invalid("Enter the date on the referral form.", { referralDate: "Enter the date on the referral form." });
-  const previous = `${sale.priceCentavos} / ${sale.referrerMemberId ?? "None"} / ${sale.referralReference ?? "no referral"}`;
+  // A changed referrer brings their own DRI rate, resolved for the original issuance date (doc 08 §9.3).
+  const previousRates = sale.commissionRates;
+  const previous = `${sale.priceCentavos} / ${sale.referrerMemberId ?? "None"} / ${sale.referralReference ?? "no referral"} / rates: ${commissionRateSummary(previousRates)}`;
+  // A changed referrer brings their own DRI rate, resolved for the original issuance date (doc 08 §9.3).
+  // Legacy sales with no frozen rates resolve both roles on their first correction.
+  if (nextReferrerId !== sale.referrerMemberId || previousRates.length === 0) {
+    const [designations, overrides, periods] = await Promise.all([loadMemberDesignations(), loadCommissionRateSettings(), loadCommissionRatePeriods()]);
+    const existingDsc = previousRates.find((rate) => rate.role === "DSC");
+    let dsc: FrozenCommissionRate;
+    if (existingDsc) {
+      dsc = { ...existingDsc };
+    } else {
+      const sellerDesignation = designations.get(sale.sellerMemberId);
+      if (!sellerDesignation) throw conflict("rate_missing", "The closing seller's position is missing. Record the position before correcting the sale.");
+      const overrideRateBp = overrides.find((item) => item.memberId === sale.sellerMemberId && item.product === "IGP" && item.role === "DSC")?.rateBp ?? null;
+      const resolved = resolveCommissionRate({
+        product: "IGP", designation: sellerDesignation, role: "DSC", issueDate: sale.date, overrideRateBp, periods,
+      });
+      if ("blocker" in resolved) throw conflict("rate_missing", resolved.blocker);
+      dsc = frozenRate(sale.sellerMemberId, "DSC", sale.date, resolved);
+    }
+    let dri: FrozenCommissionRate | undefined;
+    if (nextReferrer) {
+      const existingDri = previousRates.find((rate) => rate.role === "DRI" && rate.memberId === nextReferrer!.id);
+      if (nextReferrerId === sale.referrerMemberId && existingDri) {
+        dri = { ...existingDri };
+      } else {
+        const overrideRateBp = overrides.find((item) => item.memberId === nextReferrer!.id && item.product === "IGP" && item.role === "DRI")?.rateBp ?? null;
+        const resolved = resolveCommissionRate({
+          product: "IGP", designation: nextReferrer.designation, role: "DRI", issueDate: sale.date, overrideRateBp, periods,
+        });
+        if ("blocker" in resolved) throw conflict("rate_missing", resolved.blocker);
+        dri = frozenRate(nextReferrer.id, "DRI", sale.date, resolved);
+      }
+    }
+    sale.commissionRates = dri ? [dsc, dri] : [dsc];
+  }
   sale.priceCentavos = input.priceCentavos;
   sale.referrerMemberId = nextReferrerId;
   if (reference) sale.referralReference = reference;
   else delete sale.referralReference;
   if (!nextReferrerId) sale.expiryReminders = sale.expiryReminders.filter(({ party }) => party !== "Referrer");
-  await saveDetails(actor, sale, sale.status, [auditOf(sale, BUSINESS_AUDIT_ACTIONS.IGP_SALE_CORRECTED, { previousValue: previous, newValue: `${sale.priceCentavos} / ${sale.referrerMemberId ?? "None"} / ${sale.referralReference ?? "no referral"}`, reason })],
+  await saveDetails(actor, sale, sale.status, [auditOf(sale, BUSINESS_AUDIT_ACTIONS.IGP_SALE_CORRECTED, {
+    previousValue: previous,
+    newValue: `${sale.priceCentavos} / ${sale.referrerMemberId ?? "None"} / ${sale.referralReference ?? "no referral"} / rates: ${commissionRateSummary(sale.commissionRates)}`,
+    reason, ratesFrozen: sale.commissionRates,
+  })],
     issue ? { definitions: REFERRAL_CLAIM.definitions, fields: REFERRAL_CLAIM.fields, variables: { referral: issue.claim } } : undefined);
   return sale;
 }

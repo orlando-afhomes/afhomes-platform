@@ -39,6 +39,6 @@ export function isCreationEvent(module: AuditModule, action: string): boolean {
 export function isNotificationBadgeEvent(event: Pick<AuditEventView, "module" | "action" | "previousValue">): boolean {
   return isCreationEvent(event.module, event.action) || (
     event.module === "commissions" && event.previousValue === null &&
-    (event.action === "COMMISSION_RATE_SET" || event.action === "COMMISSION_POSITION_RATE_SET")
+    (event.action === "COMMISSION_RATE_SET" || event.action === "COMMISSION_POSITION_RATE_SET" || event.action === "COMMISSION_RATE_PERIOD_CREATED")
   );
 }

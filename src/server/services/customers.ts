@@ -25,6 +25,7 @@ import {
   loadContractsOfCustomers,
   loadCustomer,
   loadCustomerListPage,
+  loadCustomerProfile,
   loadCustomers,
   loadCustomersByNumbers,
   loadCustomersWhere,
@@ -483,13 +484,16 @@ async function assertCanSeeCustomer(actor: Actor, id: string): Promise<Customer>
 }
 
 export async function uploadCustomerIdImage(actor: Actor, id: string, bytes: Buffer, originalName: string | null, holder: IdentityHolder = "primary") {
-  const customer = await assertCanSeeCustomer(actor, id);
+  await assertCanSeeCustomer(actor, id);
   requireModuleAction(actor, "customers", "edit");
   if (!hasOperationPermission(actor.identity, "customers.draft") && !canManage(actor)) throw new ApiError(403, "forbidden", "This account cannot change the customer image.");
-  return attachCustomerIdentityImage(actor, id, customer as unknown as Record<string, unknown>, bytes, originalName, holder);
+  // Read raw profile JSON, not the flattened Customer: writing the flattened object back would persist derived columns into profile.
+  const profile = await loadCustomerProfile(id);
+  return attachCustomerIdentityImage(actor, id, profile, bytes, originalName, holder);
 }
 
 export async function downloadCustomerIdImage(actor: Actor, id: string, fileId: string, holder: IdentityHolder = "primary") {
-  const customer = await assertCanSeeCustomer(actor, id);
-  return downloadCustomerIdentityImage(id, customer as unknown as Record<string, unknown>, fileId, holder);
+  await assertCanSeeCustomer(actor, id);
+  const profile = await loadCustomerProfile(id);
+  return downloadCustomerIdentityImage(id, profile, fileId, holder);
 }

@@ -323,7 +323,7 @@ export const SPECIAL_PERMISSION_GROUPS: ReadonlyArray<SpecialPermissionGroup> = 
       { operation: "finance.reports.view", label: "Collections report", description: "View the Finance-only Payments Received report." },
       { operation: "reconciliation.manage", label: "Monthly Check", description: "Compare source totals, sign off or explain differences and switch the month." },
       { operation: "history.approve", label: "History approval", description: "Approve a staff history-entry batch before its records are saved. Administrator and Super Administrator only; never the person who entered it." },
-      { operation: "commission.approve", label: "Commission approval", description: "Approve, cancel, adjust or hold commissions, and save allowance reviews." },
+      { operation: "commission.approve", label: "Commission approval", description: "Approve, cancel, edit a recorded rate or hold commissions, and save allowance reviews." },
       { operation: "commission.payout", label: "Commission payouts", description: "Record, confirm, bulk and void commission payouts." },
       { operation: "commission.payout.early", label: "Payout Early", description: "Pay an already-released commission outside the month-end list." },
       { operation: "commission.clawback.collect", label: "Collect clawbacks", description: "Record recovery against a clawback." },

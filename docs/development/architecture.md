@@ -250,7 +250,7 @@ Membership activation requires finalized contract + full settlement through appr
 
 ## 22. Sales Network and Commission Integration
 
-Sales Network hierarchy SVD→SSM→SM→OST; OST may attach directly. Historical genealogy preserved; transfers do not retroactively reassign sales. Commission (doc 08): per-person DSC (closing seller) and DRI (referrer) rates per product, defaulting to the position standard and frozen on the sale at VIP Number issuance; amounts computed on the contract TCP; no per-sale pay to uplines (IST leaders earn BA, PA and PB allowances); VIP commission released when approved collection reaches 40%, paid at month-end; approval and payout by Finance, Admin or Super Admin; Paid only after confirmed disbursement; unpaid releases held and paid releases clawed back on sale events (OCT R32), with offsets only after the IST addendum is signed and OST clawbacks collected directly.
+Sales Network hierarchy SVD→SSM→SM→OST; OST may attach directly. Historical genealogy preserved; transfers do not retroactively reassign sales. Commission (doc 08): dated position DSC (closing seller) and DRI (referrer) rate periods per product, with approved seller-specific overrides taking precedence, resolved for the issuance date and frozen on the sale at VIP Number or IGP Series Number issuance; amounts computed on the contract TCP; no per-sale pay to uplines (IST leaders earn BA, PA and PB allowances); VIP commission released when approved collection reaches 40%, paid at month-end; approval and payout by Finance, Admin or Super Admin; Paid only after confirmed disbursement; unpaid releases held and paid releases clawed back on sale events (OCT R32), with offsets only after the IST addendum is signed and OST clawbacks collected directly.
 
 ---
 

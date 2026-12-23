@@ -1,19 +1,22 @@
 import type { MockAsyncOptions } from "@/data/contracts/async-options";
-import type { ApplyVipPositionRateInput, Commission, CommissionClawback, CommissionPayoutList, CommissionRateSetting, VipPositionRate } from "@/modules/commissions/types";
+import type { Commission, CommissionClawback, CommissionPayoutList, CommissionRatePairEditInput, CommissionRatePairRemoveInput, CommissionRatePeriod, CommissionRatePeriodCreateInput, CommissionRatePeriodEditInput, CommissionRateSetting } from "@/modules/commissions/types";
 import type { AllowanceReview, AllowanceReviewInput } from "@/modules/commissions/allowances";
 import type { AllowanceAssembly } from "@/modules/commissions/allowance-assembly";
 import type { Designation } from "@/modules/organization/types";
 
 export type CommissionRateView = CommissionRateSetting & { memberName: string };
 export type CommissionRateDirectory = {
-  members: { id: string; name: string; designation: Designation; clawbackAddendumSignedDate: string | null; contractStartDate: string | null }[];
+  members: { id: string; name: string; designation: Designation; status: string; eligibleProducts: Array<"VIP" | "IGP">; clawbackAddendumSignedDate: string | null; contractStartDate: string | null }[];
   rates: CommissionRateView[];
-  positionRates: VipPositionRate[];
+  periods: CommissionRatePeriod[];
 };
 
 export type CommissionView = Commission & {
   customerName: string;
   saleReference?: string;
+  rateEffectivePeriod?: { from: string; until?: string | null };
+  /** The recorded rate was corrected after issue, so no schedule period describes it. */
+  rateAdjusted?: boolean;
   /** First date a payout may be recorded after the release month. */
   payoutReleaseDate: string | null;
 };
@@ -21,8 +24,12 @@ export type CommissionView = Commission & {
 export interface CommissionRepository {
   rateDirectory(options?: MockAsyncOptions): Promise<CommissionRateDirectory>;
   setRate(input: CommissionRateSetting & { reason?: string }, options?: MockAsyncOptions): Promise<void>;
-  setPositionRate(input: VipPositionRate, options?: MockAsyncOptions): Promise<void>;
-  applyPositionRate(input: ApplyVipPositionRateInput, options?: MockAsyncOptions): Promise<void>;
+  removeRate(input: Pick<CommissionRateSetting, "memberId" | "product" | "role"> & { reason?: string }, options?: MockAsyncOptions): Promise<void>;
+  createRatePeriod(input: CommissionRatePeriodCreateInput, options?: MockAsyncOptions): Promise<CommissionRatePeriod>;
+  editRatePeriod(id: string, input: CommissionRatePeriodEditInput, options?: MockAsyncOptions): Promise<CommissionRatePeriod>;
+  editRatePair(input: CommissionRatePairEditInput, options?: MockAsyncOptions): Promise<void>;
+  removeRatePair(input: CommissionRatePairRemoveInput, options?: MockAsyncOptions): Promise<void>;
+  removeRatePeriod(id: string, input: { version: number; reason?: string }, options?: MockAsyncOptions): Promise<void>;
   payoutLists(options?: MockAsyncOptions): Promise<CommissionPayoutList[]>;
   preparePayoutList(month: string, options?: MockAsyncOptions): Promise<CommissionPayoutList>;
   approvePayoutList(id: string, options?: MockAsyncOptions): Promise<CommissionPayoutList>;

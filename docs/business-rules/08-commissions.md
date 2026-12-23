@@ -16,7 +16,7 @@ This document defines the authoritative Commission Management business rules for
 
 Commission Management computes, releases, approves, pays, and when a sale goes wrong takes back the commission earned on AFHomes sales. It covers:
 
-- per-person commission rates (DSC and DRI) kept on each seller record;
+- dated position commission rate schedules (DSC and DRI) per product, with approved seller-specific overrides as exceptions;
 - the commission attached to each sale at the rates frozen when its VIP Number is issued;
 - staged release by approved collection, and the month-end payout;
 - holds on unpaid commission and clawback of paid commission when a sale event requires it;
@@ -56,8 +56,8 @@ This document does not define tax withholding, commission dispute procedures or 
 
 - **DSC (Direct Sales Commission)** — per-sale commission paid to the closing seller.
 - **DRI (Direct Referral Income)** — per-sale commission paid to the referrer recorded on the sale.
-- **Commission rate** — a person's DSC rate and DRI rate, per product (VIP, IGP), kept on the seller record.
-- **Standard rate** — the rate for the person's position under their service contract and record. A person's rate defaults to it (AUG R17, OCT R30).
+- **Commission rate** — a person's DSC rate and DRI rate, per product (VIP, IGP), resolved at number issuance from the dated position rate schedule or an approved seller-specific override and frozen on the sale.
+- **Standard rate** — the rate for the person's position and product in the dated schedule period covering the sale's number issuance date. A person's rate defaults to it; an approved seller-specific override takes precedence (AUG R17, OCT R30; owner decision 2026-12-17).
 - **Contract TCP** — the total contract price of the sale's contract (doc 05), including a Non-Standard TCP.
 - **Approved collection** — the net total of approved receipts on the sale after reversals (doc 07).
 - **Closed Deal** — a sale whose approved collection reaches its frozen threshold: VIP 25%, IGP 10% (AUG R13, OCT R31; doc 13). It drives sales counting and the leader allowances, not the DSC and DRI release.
@@ -77,11 +77,11 @@ The following decisions are authoritative. Decisions 1 to 7 were restated on 202
 
 ### Decision 1 — Rates Are Set per Person; Amounts Are Computed; Payout Is Explicit
 
-Each person carries set DSC and DRI rates on their seller record. When a sale's VIP Number is issued, the closing seller's DSC rate and the referrer's DRI rate for that product are frozen on the sale, and the system computes the amounts automatically. No one types a percentage per sale. Approving the payout and confirming the disbursement remain explicit, audited actions.
+Each product and position has a dated DSC and DRI rate schedule. When a sale's VIP Number is issued (or IGP Series Number for an IGP sale), the closing seller's DSC rate and the referrer's DRI rate for that product are resolved from the schedule period covering the issuance date, or from an approved seller-specific override, and frozen on the sale. The system computes the amounts automatically. No one types a percentage per sale except through the audited recorded-rate correction in section 9.3 (owner decision 2026-12-18). Approving the payout and confirming the disbursement remain explicit, audited actions.
 
 ### Decision 2 — Per-Person Rates Default to the Position Standard
 
-A person's rates default to the standard for their position (AUG R17, OCT R30), as set by their service contract and record. An Administrator or the Super Administrator may change a person's rate for future sales only. The change is logged. A sale's frozen rate may change only before any of its commission is released (OCT R30).
+A person's rates resolve automatically from the dated position schedule for the product and the issuance date (AUG R17, OCT R30; owner decision 2026-12-17). No approval reference is used; the effective dates govern. An Administrator or the Super Administrator may still set an approved seller-specific rate that overrides the schedule for future sales only, including an approved zero; the change is logged. A sale's recorded rate may be corrected by an Administrator or the Super Administrator with a required reason until the commission is included in an approved payout list or paid (section 9.3; owner decision 2026-12-18).
 
 ### Decision 3 — Commission Basis Is the Contract TCP
 
@@ -107,7 +107,7 @@ Finance, an Administrator or the Super Administrator approves the month-end payo
 
 ## 5. Module Responsibilities
 
-Commission Management keeps the per-person rates, freezes them on each sale, computes DSC and DRI, releases them by stage, prepares the month-end payout list, records approvals, payouts and confirmations, holds unpaid commission and raises clawbacks on sale events, tracks recovery and write-off, computes the monthly IST allowances, supports the parallel run, and keeps reporting and audit history.
+Commission Management keeps the dated position rate schedules and seller-specific overrides, resolves and freezes rates on each sale, computes DSC and DRI, releases them by stage, prepares the month-end payout list, records approvals, payouts and confirmations, holds unpaid commission and raises clawbacks on sale events, tracks recovery and write-off, computes the monthly IST allowances, supports the parallel run, and keeps reporting and audit history.
 
 It consumes but does not own: genealogy (doc 02), accreditation status (doc 03), contract TCP (doc 05), VIP Number issuance (doc 06), approved receipts (doc 07), and the Closed Deal, month close and Defaulted status (doc 13).
 
@@ -141,7 +141,7 @@ Sale-level reports keep the original seller and team at the time of the sale (do
 
 ### 8.1 Attachment
 
-Commission attaches to a sale when its VIP Number is issued (doc 06); for an IGP sale, when its Series Number is issued, at the person's IGP rates (doc 14 §8). At that moment the closing seller's DSC rate and the referrer's DRI rate for the product are frozen on the sale, together with the Closed Deal threshold (OCT R30, R31; OPS §4.2). Nothing is payable at attachment.
+Commission attaches to a sale when its VIP Number is issued (doc 06); for an IGP sale, when its Series Number is issued (doc 14 §8). At that moment the closing seller's DSC rate and the referrer's DRI rate for the product are resolved from a seller-specific override or the dated position schedule period covering the issuance date and frozen on the sale, together with the Closed Deal threshold (OCT R30, R31; OPS §4.2; owner decision 2026-12-17). Nothing is payable at attachment.
 
 A sale must not be treated as earning commission merely because a customer signed an application, a reservation exists, a payment claim was submitted, or a receipt was uploaded but not approved. Only approved receipts count (doc 07).
 
@@ -165,30 +165,38 @@ Contract finalization (doc 05) is not a precondition for attachment, release or 
 
 ---
 
-## 9. Per-Person Commission Rates
+## 9. Commission Rates: Dated Position Schedule and Seller-Specific Overrides
 
-### 9.1 Rates on the Seller Record
+### 9.1 Dated Position Rate Schedule
 
-Each seller record holds a DSC rate and a DRI rate for each product (VIP, IGP). Both default to the standard for the person's position (AUG R17, OCT R30). The standard comes from each person's service contract and record. This document fixes no rate figure; do not hardcode one.
+Each product (VIP, IGP) has its own DSC and DRI rate schedule per position (SVD, SSM, SM, OST). The company sets rate periods with an effective-from date and an optional effective-until date, both inclusive. Periods for the same product, position and commission type may not overlap. A gap in the list is allowed but shown as a warning; if the issuance date falls in a gap and the seller has no approved seller-specific override, number issuance is paused with a clear message until a period covers the date.
 
-**Owner follow-up (2026-11-12).** If the closing seller's approved DSC rate or a recorded referrer's approved DRI rate is missing, keep the application and pause VIP Number issuance until an Administrator or Super Administrator records the approved rate. An explicitly approved zero is valid. Where one seller fills both roles, a separate dated referral reference verified during customer approval is required for DRI. Keep historical paid amounts intact.
+A sale uses the period that covers the date its number is issued (VIP Number or IGP Series Number, Asia/Manila date). The rate applies automatically to every seller in that position; there is no manual "apply standard" step and no approval reference. An Administrator or Super Administrator (`commission.rates.manage`) maintains the schedule. Every change is logged with the old value, new value, actor and date. Expired periods are read-only; current and future periods may be edited or removed, and every change is logged. Rates already frozen on issued sales never change except through the audited recorded-rate correction in section 9.3 (owner decision 2026-12-18).
 
-**Owner follow-up (2026-11-15, VIP position rates).** An Administrator or Super Administrator may record an approved VIP position rate with its approval reference. The platform copies that rate to a seller's record after an authorized Admin confirms the seller's service terms use it. An approved seller-specific rate takes precedence, including an approved zero. Changing the position rate affects later applications of that standard to seller records. VIP Number issuance uses the approved rates on the seller records and freezes them on the sale.
+**Source and no fixed figures.** The company workbook's shipped defaults in the Accreditation Director Console are configurable starting figures, not fixed rules: DSC VIP 10%, DSC IGP 8%, DRI VIP 5%, DRI IGP 4% (OPS v2.3; AUG R16–R17). Workbook 2 freezes the salesperson's DSC rate and the referrer's own DRI rate at issue for both VIP and IGP. The platform stores no hardcoded rate; the company enters its current rate periods. This dated schedule intentionally replaces the workbook behavior where a changed standard binds only people added later: under this ruling the period covering the issuance date applies automatically to all sellers in that position, unless a seller-specific override is approved.
 
-### 9.2 Changing a Person's Rate
+**Owner decision (2026-12-17).** This replaces the 2026-11-15 VIP position-rate rule and its approval reference, and the per-seller copied standards. Seller-specific approved overrides remain as exceptions (§9.2). JA&D's separate IGP standard rates and SVD Override are a different company and do not apply to AFHomes; AFHomes has no Override for leaders (2026-11-12 follow-up item 1).
 
-- An Administrator or the Super Administrator may set a rate that differs from the standard for a named person. The change applies to sales whose VIP Number is issued after it, never to existing sales.
+**Missing rate (owner follow-up 2026-11-12, kept).** If the closing seller's approved DSC rate or a recorded referrer's approved DRI rate cannot be resolved (no covering period and no seller-specific override), keep the application and pause VIP Number issuance (and IGP Series Number issuance) until a period or approved rate is recorded. An explicitly approved zero is valid. Where one seller fills both roles, a separate dated referral reference verified during customer approval is required for DRI. Keep historical paid amounts intact.
+
+### 9.2 Seller-Specific Overrides
+
+- An Administrator or the Super Administrator may set an approved rate that differs from the schedule for a named person and product/commission type. It takes precedence over the schedule, including an approved zero, and applies only to sales whose number is issued after it, never to existing sales.
 - Every change is logged with the old value, new value, actor and date. A reason is optional in Set rate and is logged when provided.
-- The system lists every person whose rate differs from the standard, so the month-end review sees the exceptions together (AUG R17).
-- Sellers, clerks and other users cannot change rates.
+- The system lists every person with a seller-specific override, so the month-end review sees the exceptions together (AUG R17).
+- Sellers, clerks and other users cannot change rates or schedule periods.
 
 ### 9.3 Correcting a Sale's Rate or Referrer
 
-The referrer, and with it the DRI rate, may be corrected through the normal sale correction until the first receipt on the sale is approved. After that only an Administrator or the Super Administrator may correct them, and never once any commission on the sale has been released (OCT R30; OPS §4.2). Every correction is logged.
+The referrer, and with it the DRI rate, may be corrected through the normal sale correction until the first receipt on the sale is approved. After that only an Administrator or the Super Administrator may correct them (OCT R30; OPS §4.2). Every correction is logged.
+
+**Recorded-rate correction (owner decision 2026-12-18).** Separately from the referral correction above, an Administrator or the Super Administrator (`commission.approve`) may edit the recorded DSC or DRI rate on one seller commission row from the row Actions menu or the commission details sheet, with a required reason. This is available while the commission is `Released` or on an unapproved `On hold`, including after release into a ready-to-pay month, but only until the commission is included in an approved payout list. Once the commission is on an approved payout list, has a recorded payout, or is `Paid`, its rate is locked; a cancelled commission is not editable. The earlier bar on any change after release (OCT R30) is replaced for this row-level correction only; it does not change a sale's referrer or a sale's issuance-date rate selection.
+
+The correction changes only that one commission row. The amount is recalculated from the same contract TCP basis using the product's stage share (100% for VIP; 40% at Stage 1 and 60% at full payment for IGP). A prepared but not yet approved payout list containing that commission is updated in the same transaction so its entry and total match; if the list is approved at the same time, the correction is refused and retried by the user. If the release month is already closed, the closed-month snapshot's released commission total changes by the same old-to-new amount in the same transaction, and the audit records the closed-month change; all other closed-month figures stay frozen. Concurrent rate edits are serialized and retried against the fresh row so every saved revision and its old-to-new audit entry remains in the history. The original rate and amount, the revised rate and amount, the actor, the date, the reason and the affected payout list (if any) are logged in the audit history and commission history. Seller-specific overrides and dated rate periods are separate settings and are not changed by this correction.
 
 ### 9.4 Validation
 
-Rates must be valid numbers. **Owner decision, 2026-12-02:** a single rate may not exceed 100% (10,000 basis points); zero is valid. The same ceiling applies to a personal rate, a position rate, and a saved position rate being applied to a seller. The previous statement that no maximum had been set is superseded for this per-rate ceiling. The combined-rate policy remains open (section 24).
+Rates must be valid numbers. **Owner decision, 2026-12-02:** a single rate may not exceed 100% (10,000 basis points); zero is valid. The same ceiling applies to a seller-specific override and to every rate period (including a future or active period being saved or edited). The previous statement that no maximum had been set is superseded for this per-rate ceiling. The combined-rate policy remains open (section 24).
 
 ---
 
@@ -208,7 +216,7 @@ Use the contract TCP of the sale's own contract, including a Non-Standard TCP (d
 
 ### 10.3 Monetary Precision
 
-Use the approved exact-money and rounding rules (AGENTS.md section 6). Do not silently alter a frozen rate, a computed amount or a released amount when product settings or a person's standard rate change later.
+Use the approved exact-money and rounding rules (AGENTS.md section 6). Do not silently alter a frozen rate, a computed amount or a released amount when product settings, rate periods or a person's override change later. The explicit audited recorded-rate correction in section 9.3 is the only exception for a commission row before payout list approval.
 
 ---
 
@@ -351,7 +359,7 @@ When a Closed Deal is removed after its month was closed for allowances, a PB al
 
 ### 14.9 Adjustments
 
-Where an authorized correction changes a commission (for example a contract TCP correction made before any release), preserve the original and the revised amounts with the reason. Do not overwrite financial history.
+Where an authorized correction changes a commission (for example a contract TCP correction made before any release), preserve the original and the revised amounts with the reason. Do not overwrite financial history. A recorded-rate correction follows section 9.3 and is locked once the commission is on an approved payout list, has a recorded payout, or is Paid.
 
 ---
 
@@ -392,6 +400,17 @@ Monthly team TCP plus credit; amounts in pesos a month.
 
 These are the shipped figures only. The live figures are configurable by an Administrator or the Super Administrator, and a person's own BA or PA amount or PB rate on their record overrides them (OPS §6.2). Every change is logged and never alters a closed month. Owner ratification (2026-11-19): these are the approved baseline figures; they match OPS §6.2 Table A and the signed IST SM, SSM and SVD service contracts v2.4 (2026-08-21).
 
+**Allowance rate periods (owner decision 2026-12-22; replaces the earlier "starts next month" rule of the same day once the Allowance Rates screens are released):**
+
+- Position figures (three targets, BA, PA, PB rate) and a leader's own BA, PA or PB rate are dated periods with a start month (Asia/Manila). A period ends when the next one starts, so there are no gaps or overlaps.
+- A new period starts in the current month or later. Current and future periods can be edited or deleted; ended periods are read-only.
+- Editing or deleting the current period changes every month in it that is not yet prepared, including this one. Prepared and closed months never change.
+- The baseline position period can be edited while current but not deleted. It shows January 1, 2027; months before it show no effective date.
+- A leader period with all three fields blank returns the leader to the position rate. Before a leader's first period, the position rate applies.
+- Leader overrides are set from the Leader Allowances tab (one Override button; history in the leader's details). Finance sees an applied override but cannot change it. Adding one for a leader and month that already has one edits it. A prepared month keeps the override it was built with.
+- The report's effective date is the later of the position period and the leader's own period.
+- Every change needs a reason and is audited.
+
 ### 15.5 Limits
 
 - Nothing is paid after a person's engagement end date, or from the day a suspension takes effect (OCT I9).
@@ -428,7 +447,7 @@ Align with `docs/business-rules/01-roles.md`.
 
 ### 17.1 Finance, Administrator and Super Administrator
 
-Finance, an Administrator or the Super Administrator may approve payouts, record and confirm disbursements, void or confirm a stuck initiated payout, and view commission and allowance records. An Administrator or the Super Administrator may also change a person's rates, correct a sale's referrer or rate within section 9.3, close a month, mark or restore a Defaulted sale, withhold BA, change the allowance figures, and write off a clawback. Each of these is a separate action permission (doc 01); opening a page grants viewing only.
+Finance, an Administrator or the Super Administrator may approve payouts, record and confirm disbursements, void or confirm a stuck initiated payout, and view commission and allowance records. An Administrator or the Super Administrator may also change rate periods and seller-specific overrides, correct a sale's referrer or rate within section 9.3, close a month, mark or restore a Defaulted sale, withhold BA, change the allowance figures, and write off a clawback. Each of these is a separate action permission (doc 01); opening a page grants viewing only.
 
 ### 17.2 Clerk
 
@@ -487,7 +506,7 @@ Commission Management must not modify customer identities, change contract terms
 
 ## 20. Historical Record Preservation
 
-Frozen rates, released amounts, approvals, payouts, clawbacks and allowance months remain traceable. Do not overwrite or recreate them when a seller transfers, changes designation, converts between IST and OST, renews with a new AA number, or departs; when a standard rate or allowance figure changes; or when a sale is cancelled, defaulted or reinstated.
+Frozen rates, released amounts, approvals, payouts, clawbacks and allowance months remain traceable. Do not overwrite or recreate them when a seller transfers, changes designation, converts between IST and OST, renews with a new AA number, or departs; when a rate period, seller override or allowance figure changes; or when a sale is cancelled, defaulted or reinstated.
 
 Imported history (section 16) keeps the verified facts as recorded. Do not fabricate old rates, approvals or payout confirmations.
 
@@ -495,7 +514,7 @@ Imported history (section 16) keeps the verified facts as recorded. Do not fabri
 
 ## 21. Audit and Security
 
-Audit events include: rate set or changed, sale referrer or rate corrected, rates frozen at VIP Number issuance, release, hold and restoration, payout list approval (including self-approval by Finance, an Administrator or the Super Administrator, flagged), payout initiation, void, recording and confirmation, clawback raised, recovered, offset and written off, Defaulted marking and reinstatement, month close, BA withholding, allowance figure change, and every financial correction.
+Audit events include: rate period set, changed or removed, seller-specific rate set or changed, recorded commission rate edited, sale referrer or rate corrected, rates frozen at VIP Number or IGP Series Number issuance, release, hold and restoration, payout list approval (including self-approval by Finance, an Administrator or the Super Administrator, flagged), payout initiation, void, recording and confirmation, clawback raised, recovered, offset and written off, Defaulted marking and reinstatement, month close, BA withholding, allowance figure change, and every financial correction.
 
 Audit details keep the actor, timestamp, sale, contract, recipient, previous and new values, reason, and supporting reference as applicable. For Set rate, the reason is optional (§9.2). Where Finance, an Administrator or the Super Administrator approves their own entry (receipt or payout list), the audit flags the self-approval and shows the roles held by the same person.
 
@@ -510,7 +529,7 @@ These are business acceptance scenarios, not claims of executed tests.
 - **A. Rates frozen at issue.** An OST closes a VIP sale referred by an IST. When the VIP Number is issued, the OST's DSC rate and the IST's DRI rate are frozen. Nothing is payable yet.
 - **B. VIP release.** Approved collection reaches 40% of the TCP in March. 100% of DSC and DRI is released in March and paid in the March month-end payout, with no waiting period.
 - **C. IGP release.** An IGP sale reaches 40% collected in May and full payment in a later month. 40% is released in May; the rest in the month of full payment.
-- **D. Rate change.** An Administrator raises a person's DSC rate. Sales issued before the change keep their frozen rate.
+- **D. Rate period or override change.** An Administrator adds a later rate period or sets a seller-specific override. Sales issued before the change keep their frozen rate; later issuances use the period covering the issuance date or the override. Separately, an Administrator edits the recorded rate on one Released commission row before payout list approval; only that row's amount changes, the old and new values are logged, and a prepared unapproved payout list matches the revised amount.
 - **E. No upline cut.** A sale by an OST under an SM pays only DSC and DRI. The SM's credit appears only in the monthly allowance figures.
 - **F. Person resigns.** A seller resigns after the sale is issued. The release is still paid when the stage is reached (OCT R27).
 - **G. Cancellation before payout.** A sale is cancelled after release but before the month-end payout. The released amount is held and not paid.
@@ -526,8 +545,8 @@ These are business acceptance scenarios, not claims of executed tests.
 ## 23. Non-Negotiable Invariants
 
 1. Per-sale commission goes only to the closing seller (DSC) and the referrer (DRI), IST or OST.
-2. Rates come from each person's record, default to the position standard, and are frozen on the sale at VIP Number issuance.
-3. A rate change applies only to future sales; a sale's rate never changes after release.
+2. Rates come from the dated position schedule for the product and issuance date, or a seller-specific approved override, and are frozen on the sale at VIP Number or IGP Series Number issuance.
+3. A rate period or override change applies only to future issuances. A recorded rate on one commission row may change only through the audited section 9.3 correction while the commission is Released or on an unapproved On hold, before it is included in an approved payout list, has a recorded payout, or is Paid; it never changes after that.
 4. The basis is the contract TCP, including a Non-Standard TCP.
 5. VIP releases 100% at 40% approved collection; IGP 40% at 40% and the rest at full payment; each is paid at the month-end, with no waiting period.
 6. The person's status never stops commission already attached to a sale.
@@ -565,11 +584,12 @@ Record only issues that materially affect correct implementation.
 ## 25. Implementation Acceptance Criteria
 
 ### Rates
-- [ ] DSC and DRI rates per product on each seller record, defaulting to the position standard.
-- [ ] Rate changes by Administrator or Super Administrator only, future sales only, logged.
-- [ ] List of people with non-standard rates.
-- [ ] Rates and Closed Deal threshold frozen at VIP Number issuance.
-- [ ] Referrer and rate corrections follow section 9.3.
+- [ ] Dated DSC and DRI rate periods per product and position, covering an issuance date; no overlapping periods; gaps shown.
+- [ ] Rate resolution by issuance date: seller-specific override first, then the covering period.
+- [ ] Rate periods and overrides editable by Administrator or Super Administrator only; expired periods locked; every change logged.
+- [ ] List of people with seller-specific overrides.
+- [ ] Rates and Closed Deal threshold frozen at VIP Number issuance (and IGP Series Number issuance per doc 14).
+- [ ] Referrer and rate corrections follow section 9.3, including the audited row-level Edit Rate action on Released or unapproved On hold rows until payout list approval or payment, with amount recalculation and prepared-list synchronization.
 
 ### Calculation and Release
 - [ ] Amount uses the contract TCP, including Non-Standard.
@@ -715,3 +735,26 @@ Items 1–3 cover the flow approved on 2026-12-08 and built under doc 06 §9.3. 
 3. **Second number, same people by default.** The replacement sale's closing seller and referrer default to the old sale's and are recorded when the change is requested. A change of seller or referrer is part of that request and is audited.
 4. **Allowances and Personal Bonus (owner decision, 2026-12-09).** If a removed Closed Deal contributed to a Business Allowance (BA) or Performance Allowance (PA) already paid, offset the amount attributable to that deal against the leader's future allowances. Do not collect cash. A Personal Bonus (PB) already paid stays manual under OCT W8 (section 14.7). This allowance offset is separate from the DSC and DRI clawback recovery order in section 14.4.
 5. **Same-level price reduction (owner decision, 2026-12-09).** An approved contract amendment that lowers the buyer's agreed purchase amount without changing card level counts as a buyer revision to a lower purchasing amount under section 14.1. Apply the existing commission clawback rules. A discount that does not lower the agreed purchase amount does not trigger this rule. See doc 13 §6 and its 2026-12-09 amendment.
+
+## Owner decision amendment (2026-12-17, date-effective commission rate schedule)
+
+This ruling takes precedence over earlier text in this document where they differ (including Decisions 1 and 2, sections 3, 4, 5, 8.1, 9, 17.1, 20, 21, 22, 23 and 25, and the owner follow-up of 2026-11-15).
+
+1. **Dated position schedule.** Each product (VIP and IGP) has separate DSC and DRI rate periods per position (SVD, SSM, SM, OST). A period has a rate from 0% to 100%, an effective-from date and an optional effective-until date, both inclusive. Periods for the same product, position and commission type may not overlap. Gaps are shown; if the number issuance date falls in a gap and the seller has no approved seller-specific override, issuance is paused with a clear message.
+2. **Automatic selection at issuance.** The rate period covering the VIP Number or IGP Series Number issuance date (Asia/Manila) applies automatically to every seller in that position. The seller's approved seller-specific override takes precedence, including an approved zero. No rate is typed per sale, and no approval reference or manual "apply standard" step is used. The rate is frozen on the sale at issuance and stays unchanged except through the audited recorded-rate correction in section 9.3 (owner decision 2026-12-18).
+3. **Editing and audit.** Expired periods are read-only. Current and future periods can be edited or removed by an Administrator or Super Administrator (`commission.rates.manage`), with every change logged old-to-new with actor and date. Rate periods and overrides never change rates already frozen on issued sales; only the separate recorded-rate correction in section 9.3 may change one commission row before payout list approval or payment.
+4. **Effective date replaces the approval reference.** The owner follow-up of 2026-11-15 (approved VIP position rate with approval reference, copied to seller records after service-terms confirmation) is superseded. Seller-specific approved rates remain as exceptions under section 9.2.
+5. **No fixed rate figure.** The platform does not hardcode a percentage. The company workbook's shipped configurable defaults are recorded as source basis only: AFhomes Commission System User Manual v2.3 and Accreditation workbook Director Console — DSC VIP 10%, DSC IGP 8%, DRI VIP 5%, DRI IGP 4% (Director-only, configurable, changes logged; per-person deviations logged and re-approved, AUG R16–R17). Workbook 2 freezes the salesperson's DSC rate and the referrer's own DRI rate at issue for both VIP and IGP. The dated schedule replaces the workbook's "existing rows keep their rates" behavior for future issuances; existing issued sales keep their frozen rates.
+6. **Source and scope.** JA&D's IGP rates (shipped DSC 8%, DRI 4%) and SVD Override (1%) belong to JA&D only and do not apply to AFHomes; AFHomes leaders have no Override and earn BA, PA and PB only (2026-11-12 follow-up item 1).
+7. **Recorded in:** this amendment, the doc 14 section 8 amendment (2026-12-17), and `docs/implementation/decision-register.md` (Date-effective commission rate schedule, 2026-12-17). Implementation phases are in `docs/tasks/todo.md` Phases 1–6.
+
+## Owner decision amendment (2026-12-18, editing a recorded commission rate)
+
+This ruling takes precedence over earlier text in this document where they differ, including Decision 1, Decision 2, sections 9.3, 9.4, 10.3, 14.9, 21, 22, 23 and 25, and item 2 of the 2026-12-17 amendment. It does not change the dated position schedule or seller-specific overrides.
+
+1. **What can be edited.** An Administrator or the Super Administrator (`commission.approve`) may edit the recorded DSC or DRI rate on one seller commission row from the Seller Commissions Actions menu or commission details sheet, with a required reason. This is a correction of that sale's recorded commission rate, not a change to the seller's future override or the dated position schedule. The rate may be 0% to 100%, including an approved zero, subject to section 9.4 validation.
+2. **Cutoff.** The edit is available while the commission is `Released` or on an unapproved `On hold`, including after the release month becomes ready to pay. It is locked once the commission is included in an approved payout list, has a recorded payout, or is `Paid`; a cancelled commission is not editable. The earlier rule barring any rate change after release (OCT R30) is replaced for this row-level correction only.
+3. **Amount and payout list.** The amount is recalculated from the same contract TCP basis using the product's stage share (100% for VIP; 40% for IGP Stage 1 and 60% for IGP full payment). If the commission sits on a prepared but unapproved payout list, that list entry and its total are updated in the same transaction; if the list is approved concurrently, the correction is refused and the user reloads. If the release month is already closed, the closed-month snapshot's released commission total is adjusted by the same old-to-new amount in the same transaction and the audit records the closed-month change; all other closed-month figures remain frozen. Concurrent rate edits, list preparation, month close and list approval are serialized through the month lock so none overwrites another.
+4. **Audit and history.** The old rate and amount, the new rate and amount, the actor, the timestamp, the required reason and any affected payout list are logged in the commission history and audit history. No financial history is overwritten. Seller-specific overrides, dated rate periods and rates frozen on other sales are unaffected.
+5. **Access.** Only an Administrator or Super Administrator holding `commission.approve` may make the edit. Clerks, sellers and other users cannot edit a recorded commission rate. The existing Edit Rate action uses the same `commission.approve` operation permission as the former Adjust action; no new operation permission is added.
+6. **Recorded in:** this amendment, the doc 14 IGP commission amendment of the same date, the decision register (`docs/implementation/decision-register.md`) and the seller commission screen.

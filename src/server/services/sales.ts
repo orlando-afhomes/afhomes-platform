@@ -3,6 +3,9 @@ import type { VipCommissionCorrection } from "@/data/contracts/sale-repository";
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import { selfApprovalNote } from "@/modules/audit/self-approval";
 import { commissionStageAmounts } from "@/modules/commissions/rules";
+import { adjustedRate, frozenRate, resolveCommissionRate } from "@/modules/commissions/rate-schedule";
+import type { FrozenCommissionRate } from "@/modules/commissions/types";
+import { vipNumberIssueDate } from "@/modules/membership/rules";
 import { firstOpenDate } from "@/modules/finance/month-close";
 import { daysPastDue, isFullySettled } from "@/modules/finance/rules";
 import { hasOperationPermission } from "@/modules/identity/permissions";
@@ -13,7 +16,7 @@ import type { Actor } from "@/server/auth/actor";
 import { loadScopeMembers, loadScopeMembersByIds, requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import { dbRead, listAll } from "@/server/db";
 import { centavosToInt64 } from "@/server/money";
-import { loadCommissionsOfSale, loadContract, loadCustomer, loadPaymentsOfContract, loadSale } from "@/server/repositories/records";
+import { loadCommissionRatePeriods, loadCommissionRateSettings, loadCommissionsOfSale, loadContract, loadCustomer, loadMemberDesignations, loadPaymentsOfContract, loadSale } from "@/server/repositories/records";
 import { loadAccreditations } from "@/server/repositories/sales-network";
 import { conflict, invalid, notFound, nowIso, today, transact, type AuditSpec } from "@/server/services/common";
 import { applyCommissionTriggerFx, commissionEffects, loadSaleCommissionState } from "@/server/services/commissions";
@@ -116,13 +119,28 @@ export async function correctSaleCommission(actor: Actor, id: string, input: Sal
     const closing = previousRates.find((rate) => rate.role === "DSC");
     if (!closing) throw conflict("rate_missing", "The frozen closing seller rate is missing.");
     const previousReferral = previousRates.find((rate) => rate.role === "DRI");
-    // shortcut: F6 re-freezes the DRI from the rate settings; until then a changed referrer carries the previous rate.
-    const referral = referrer
-      ? previousRates.find((rate) => rate.role === "DRI" && rate.memberId === referrer)
-        ?? (previousReferral ? { ...previousReferral, memberId: referrer } : undefined)
-      : undefined;
+    let referral: FrozenCommissionRate | undefined;
+    if (referrer) {
+      if (previousReferral?.memberId === referrer) {
+        referral = adjustedRate(previousReferral, input.driRateBp);
+      } else if (input.driRateBp !== undefined) {
+        referral = { memberId: referrer, role: "DRI", rateBp: input.driRateBp, source: "adjusted", issuedOn: closing.issuedOn };
+      } else {
+        // A changed referrer brings their own DRI rate for the number issuance date (doc 08 §9.3).
+        const [designations, overrides, periods] = await Promise.all([
+          loadMemberDesignations(), loadCommissionRateSettings(), loadCommissionRatePeriods(),
+        ]);
+        const designation = designations.get(referrer);
+        if (!designation) throw conflict("rate_missing", "The referrer's position is missing. Record the position before correcting the referrer.");
+        const overrideRateBp = overrides.find((item) => item.memberId === referrer && item.product === "VIP" && item.role === "DRI")?.rateBp ?? null;
+        const issueDate = contract.contract.vipNumberIssuedDate ?? vipNumberIssueDate(contract.contract.vipNumber) ?? contract.contract.signedAgreementRecordedDate ?? sale.recordedDate;
+        const resolved = resolveCommissionRate({ product: "VIP", designation, role: "DRI", issueDate, overrideRateBp, periods });
+        if ("blocker" in resolved) throw conflict("rate_missing", resolved.blocker);
+        referral = frozenRate(referrer, "DRI", issueDate, resolved);
+      }
+    }
     if (input.driRateBp !== undefined && !referral) throw conflict("referrer_required", "Choose a referrer before correcting a DRI rate.");
-    rates = [{ ...closing, rateBp: input.dscRateBp ?? closing.rateBp }, ...(referral ? [{ ...referral, rateBp: input.driRateBp ?? referral.rateBp }] : [])];
+    rates = [adjustedRate(closing, input.dscRateBp), ...(referral ? [referral] : [])];
     for (const rate of rates) commissionStageAmounts(sale.valueCentavos, rate.rateBp, "VIP");
   } else if (input.dscRateBp !== undefined || input.driRateBp !== undefined) {
     throw conflict("rates_not_frozen", "The VIP Number must be issued before correcting a frozen rate.");

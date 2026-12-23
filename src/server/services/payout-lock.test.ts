@@ -68,7 +68,7 @@ describe.skipIf(!up)("payout confirmation against month close (emulators)", () =
     const rows = await db.dbRead<{ members: Array<{ id: string }> }>(`query($n: String!) { members(where: { displayName: { eq: $n } }) { id } }`, { n: `Payout Lock Seller ${suffix}` });
     sellerMemberId = rows.members[0].id;
     memberIds.push(sellerMemberId);
-    await db.dbWrite(`mutation($d: CommissionRateSetting_Data!) { commissionRateSetting_insert(data: $d) }`, { d: { memberId: sellerMemberId, product: "VIP", role: "DSC", rateBp: 500, standardRateBp: 500 } });
+    await db.dbWrite(`mutation($d: CommissionRateSetting_Data!) { commissionRateSetting_insert(data: $d) }`, { d: { memberId: sellerMemberId, product: "VIP", role: "DSC", rateBp: 500 } });
     months = await claimEmptyMonths(4);
   }, 60_000);
 

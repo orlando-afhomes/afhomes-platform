@@ -11,15 +11,15 @@ import type { Sale } from "@/modules/sales/types";
 import { parseManilaDateOnly } from "@/shared/lib/dates";
 import type { Actor } from "@/server/auth/actor";
 import { requireModuleAction, requireOperation } from "@/server/auth/authorize";
-import { dbRead, listAll, uniqueViolation } from "@/server/db";
+import { dbRead, dbWrite, listAll, uniqueViolation } from "@/server/db";
 import { centavosToInt64, int64ToCentavos } from "@/server/money";
 import {
-  contractColumns, loadAllowanceReviews, loadCommissionPayoutLists, loadCommissions, loadCommissionRateSettings, loadContract, loadMembershipForContract,
+  contractColumns, loadAllowanceReviews, loadCommissionPayoutLists, loadCommissions, loadContract, loadMembershipForContract,
   loadNumbersWithPrefix, loadPayment, loadPaymentsOfContract, loadSaleForContract, loadVerifiedPayments,
 } from "@/server/repositories/records";
 import { conflict, invalid, newId, notFound, nowIso, today, transact, type AuditSpec } from "@/server/services/common";
 import { guardedPurge } from "@/server/services/purge-gate";
-import { applyCommissionTriggerFx, commissionEffects, holdUnpaidCommissionsFx, issueVipNumberFx, loadSaleCommissionState, payoutListOf, releaseCommissionsFx, restoreDefaultedCommissionsFx, isVipNumberTaken, loadMonthVipNumbers, loadVipReferralVerified, vipIssuance } from "@/server/services/commissions";
+import { applyCommissionTriggerFx, commissionEffects, holdUnpaidCommissionsFx, issueVipNumberFx, loadSaleCommissionState, loadVipIssuanceRateContext, payoutListOf, releaseCommissionsFx, recheckVipContractSafely, restoreDefaultedCommissionsFx, isVipNumberTaken, loadMonthVipNumbers, loadVipReferralVerified, vipIssuance } from "@/server/services/commissions";
 import { ensureMembershipFx } from "@/server/services/membership";
 import { loadVerifiedIgpPayments } from "@/server/services/igp-receipts";
 import { loadReservedPaperNumbers, PAPER_CLAIM_DEFINITION, PAPER_CLAIM_FIELD, paperNumberClaim, paperNumberConflict, paperNumberSequenceConflict } from "@/server/services/paper-numbers";
@@ -132,7 +132,7 @@ type VerifyOutcome = { payment: Payment; saleStatus: Sale["status"] | null };
  */
 export async function verifyPayment(actor: Actor, id: string, options: { exceptionReason?: string } = {}): Promise<VerifyOutcome> {
   requireOperation(actor, "finance.verify");
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
     // Re-read the closed months on every attempt so a month closed meanwhile is honoured.
     const closed = await closedMonths();
     const read = await loadPayment(id);
@@ -182,6 +182,7 @@ export async function verifyPayment(actor: Actor, id: string, options: { excepti
 
     // F6: VIP Number issuance and commission release/holds join the same transaction (docs 06, 08, 13).
     const fx = commissionEffects();
+    let vipIssuedHere = false;
     if (sale && sale.approval) {
       const state = await loadSaleCommissionState(sale.id);
       const collection = collectionState(contract, [...others, verified], sale);
@@ -189,15 +190,16 @@ export async function verifyPayment(actor: Actor, id: string, options: { excepti
       // The receipt that completes the scheduled reservation can also freeze the rates.
       let frozen = sale.commissionRates;
       if (!contract.vipNumber) {
-        const [settings, issued, referralVerified] = await Promise.all([
-          loadCommissionRateSettings(),
+        const [rateContext, issued, referralVerified] = await Promise.all([
+          loadVipIssuanceRateContext(),
           loadMonthVipNumbers(),
           loadVipReferralVerified(sale),
         ]);
-        const issuance = vipIssuance(contract, sale, [...others, verified], settings, issued, referralVerified);
+        const issuance = vipIssuance(contract, sale, [...others, verified], rateContext, issued, referralVerified);
         if (issuance && "vipNumber" in issuance) {
           issueVipNumberFx(fx, actor, contract, sale, issuance);
           frozen = issuance.rates;
+          vipIssuedHere = true;
         }
       }
       if (confirmedNow || sale.status === "confirmed") {
@@ -258,10 +260,13 @@ ${reinstated ? `  r: sale(id: $sale) @check(expr: "response.reinstate == 1", mes
 
     try {
       await transact(actor, {
-        variableDefinitions: [definitions, ...fx.definitions].filter(Boolean).join(", "),
-        fields: [fields, ...fx.fields].join("\n"),
+        variableDefinitions: [definitions, ...fx.definitions, ...(!contract.vipNumber && !vipIssuedHere ? ["$contractText: String!, $recheckReason: String!"] : [])].filter(Boolean).join(", "),
+        fields: [fields, ...fx.fields, ...(!contract.vipNumber && !vipIssuedHere ? [
+          'recheck: vipIssuanceRecheck_upsert(data: { contractId: $contractText, reason: $recheckReason, updatedAt: $verifiedAt })',
+        ] : [])].join("\n"),
         variables: {
           payment: payment.id, contract: contract.id, version, verifier: actor.userId, verifiedAt, verifiedDate: verified.verifiedDate, countedDate: verified.countedDate, countedMonth: verified.countedDate!.slice(0, 7), details,
+          ...(!contract.vipNumber && !vipIssuedHere ? { contractText: contract.id, recheckReason: `receipt-approval:${newId()}` } : {}),
           ...((confirmSale || reinstated) ? { sale: sale.id, confirmedDate: adjustment?.confirmedDate ?? milestone?.date ?? today() } : {}),
           ...(adjustment ? { adjDate: adjustment.date, adjAmount: centavosToInt64(adjustment.amountCentavos), adjKind: adjustment.kind, adjReason: adjustment.reason } : {}),
           ...fx.variables,
@@ -274,12 +279,17 @@ ${reinstated ? `  r: sale(id: $sale) @check(expr: "response.reinstate == 1", mes
           MONTH_CLOSED: conflict("retry", "The month closed while this receipt was being approved."),
         },
       });
+      // A concurrent rate save can finish its own recheck before this receipt commits; recheck after the
+      // commit too, so the two crossed reads cannot leave an eligible contract unnumbered.
+      if (!contract.vipNumber && !vipIssuedHere) {
+        await recheckVipContractSafely(actor, contract.id, "receipt-approval");
+      }
       return { payment: verified, saleStatus: adjustment ? "confirmed" : reinstated ? "pending" : sale.status };
     } catch (error) {
       // Another contract took this month's next VIP sequence first: the retry re-scans and allocates the following one.
-      if (isVipNumberTaken(error) && attempt < 2) continue;
+      if (isVipNumberTaken(error) && attempt < 4) continue;
       // A receipt on the same contract was decided at the same moment: read the totals again and decide again.
-      if (error instanceof Error && "code" in error && (error as { code: string }).code === "retry" && attempt < 2) continue;
+      if (error instanceof Error && "code" in error && (error as { code: string }).code === "retry" && attempt < 4) continue;
       throw error;
     }
   }
@@ -532,6 +542,7 @@ export async function closeMonth(actor: Actor, month: string): Promise<ClosedMon
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || month >= today().slice(0, 7)) throw invalid("Select a month that has ended.", { month: "Select a month that has ended." });
   // A receipt approval and this close change the month's lock row first, so they commit one after the other.
   for (let attempt = 0; attempt < 4; attempt += 1) {
+    await dbWrite(`mutation($m: String!) { monthLock_upsert(data: { month: $m }) }`, { m: month });
     const existing = await dbRead<{ closedMonths: Array<{ snapshot: ClosedMonth | null }> }>(`query($m: String!) { closedMonths(where: { month: { eq: $m } }, limit: 1) { snapshot } }`, { m: month });
     if (existing.closedMonths[0]?.snapshot) return existing.closedMonths[0].snapshot;
     const lock = await dbRead<{ monthLock: { version: number } | null }>(`query($m: String!) { monthLock(key: { month: $m }) { version } }`, { m: month });
@@ -553,7 +564,6 @@ export async function closeMonth(actor: Actor, month: string): Promise<ClosedMon
         variableDefinitions: `${payoutList ? "$d: ClosedMonth_Data!, $pl: CommissionPayoutList_Data!" : "$d: ClosedMonth_Data!"}, $m: String!, $lockVersion: Int!, $closedAt: Timestamp!`,
         // The month's lock row changes first, only if no receipt was approved in it since the totals were read.
         fields: [
-          "monthLock: monthLock_upsert(data: { month: $m })",
           "monthClose: monthLock_updateMany(where: { month: { eq: $m }, version: { eq: $lockVersion }, closedAt: { isNull: true } }, data: { closedAt: $closedAt, version_update: { inc: 1 } })",
           "month: closedMonth_insert(data: $d)",
           ...(payoutList ? ["payoutList: commissionPayoutList_insert(data: $pl)"] : []),

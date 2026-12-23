@@ -3,10 +3,10 @@ import type { Contract } from "@/modules/contracts/types";
 import type { Sale } from "@/modules/sales/types";
 import { missingCommissionRatesFor, missingRateMessage, type MissingCommissionRate } from "@/modules/commissions/readiness";
 import { canSeeContractRecord } from "@/modules/identity/record-scope";
-import { loadCommissionRateSettings, loadContract, loadMembersFull, loadSale, loadSales } from "@/server/repositories/records";
+import { loadCommissionRatePeriods, loadCommissionRateSettings, loadContract, loadMemberDesignations, loadMembersFull, loadSale, loadSales } from "@/server/repositories/records";
 import type { Actor } from "@/server/auth/actor";
 import { requireOperation } from "@/server/auth/authorize";
-import { conflict, notFound } from "@/server/services/common";
+import { conflict, notFound, today } from "@/server/services/common";
 
 export { missingCommissionRatesFor, missingRateMessage, type MissingCommissionRate } from "@/modules/commissions/readiness";
 
@@ -22,14 +22,19 @@ export type DealReadiness = {
 export async function dealReadiness(contractId: string): Promise<DealReadiness> {
   const loaded = await loadContract(contractId);
   if (!loaded) throw notFound("Contract");
-  const [sales, rates, members] = await Promise.all([loadSales(), loadCommissionRateSettings(), loadMembersFull()]);
+  const [sales, overrides, periods, designations, members] = await Promise.all([
+    loadSales(), loadCommissionRateSettings(), loadCommissionRatePeriods(), loadMemberDesignations(), loadMembersFull(),
+  ]);
   const sale = sales.find((item) => item.contractId === contractId) ?? null;
   const names = new Map(members.map((member) => [member.id, member.displayName]));
   return {
     contract: loaded.contract,
     version: loaded.version,
     sale,
-    missing: missingCommissionRatesFor(loaded.contract, sale, loaded.contract.sellerMemberId, rates, names),
+    missing: missingCommissionRatesFor({
+      contract: loaded.contract, sale, sellerId: loaded.contract.sellerMemberId,
+      overrides, periods, designations, asOfDate: today(), memberNames: names,
+    }),
     cancellationOpen: loaded.contract.cancellation?.status === "requested",
   };
 }

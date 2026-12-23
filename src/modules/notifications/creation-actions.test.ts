@@ -40,6 +40,8 @@ describe("isNotificationBadgeEvent", () => {
   it("counts a new rate but leaves a rate edit in bell history only", () => {
     expect(isNotificationBadgeEvent({ module: "commissions", action: "COMMISSION_RATE_SET", previousValue: null })).toBe(true);
     expect(isNotificationBadgeEvent({ module: "commissions", action: "COMMISSION_RATE_SET", previousValue: "50bp" })).toBe(false);
+    expect(isNotificationBadgeEvent({ module: "commissions", action: "COMMISSION_RATE_PERIOD_CREATED", previousValue: null })).toBe(true);
+    expect(isNotificationBadgeEvent({ module: "commissions", action: "COMMISSION_RATE_PERIOD_UPDATED", previousValue: "old" })).toBe(false);
   });
 });
 

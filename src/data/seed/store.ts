@@ -9,7 +9,7 @@ import type { Payment, UnmatchedReceipt } from "@/modules/finance/types";
 import type { IgpState } from "@/modules/igp/types";
 import type { ClosedMonth } from "@/modules/finance/month-close";
 import type { Membership } from "@/modules/membership/types";
-import type { Commission, CommissionRateSetting, CommissionClawback, CommissionPayoutList, VipPositionRate } from "@/modules/commissions/types";
+import type { Commission, CommissionRatePeriod, CommissionRateSetting, CommissionClawback, CommissionPayoutList } from "@/modules/commissions/types";
 import type { AllowanceReview } from "@/modules/commissions/allowances";
 import type { ResortSpend, StayPointsState } from "@/modules/stay-points/types";
 import type { RedemptionState } from "@/modules/redemption/types";
@@ -48,7 +48,7 @@ export type SeedStore = {
   memberships: Membership[];
   commissions: Commission[];
   commissionRateSettings: CommissionRateSetting[];
-  vipPositionRates: VipPositionRate[];
+  commissionRatePeriods: CommissionRatePeriod[];
   commissionClawbacks: CommissionClawback[];
   commissionPayoutLists: CommissionPayoutList[];
   allowanceReviews: AllowanceReview[];
@@ -111,7 +111,7 @@ export function createSeedStore(seed: SeedStore = buildStore()): SeedStore {
     memberships: clone(seed.memberships),
     commissions: clone(seed.commissions),
     commissionRateSettings: clone(seed.commissionRateSettings),
-    vipPositionRates: clone(seed.vipPositionRates ?? []),
+    commissionRatePeriods: clone(seed.commissionRatePeriods ?? []),
     commissionClawbacks: clone(seed.commissionClawbacks),
     commissionPayoutLists: clone(seed.commissionPayoutLists),
     allowanceReviews: clone(seed.allowanceReviews),
@@ -163,7 +163,7 @@ function buildStore(today?: string): SeedStore {
     memberships: seed.memberships,
     commissions: seed.commissions,
     commissionRateSettings: seed.commissionRateSettings,
-    vipPositionRates: seed.vipPositionRates,
+    commissionRatePeriods: seed.commissionRatePeriods,
     commissionClawbacks: seed.commissionClawbacks,
     commissionPayoutLists: seed.commissionPayoutLists,
     allowanceReviews: seed.allowanceReviews,

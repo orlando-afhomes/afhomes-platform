@@ -81,6 +81,8 @@ function GridRows({ rows }: { rows: ReadonlyArray<DetailRowItem> }) {
             className={cn(
               "tw:flex tw:min-w-0 tw:flex-col tw:gap-0.5 tw:border-b tw:border-border/70 tw:py-2.5 tw:first:pt-0",
               row.wide && "tw:sm:col-span-2",
+              // The second cell shares the first row, so it drops the top padding too and both columns start level.
+              rowIndex === 1 && !row.wide && !rows[0].wide && "tw:sm:pt-0",
             )}
           >
             <dt className="tw:text-xs tw:font-medium tw:text-muted-foreground">{row.label}</dt>

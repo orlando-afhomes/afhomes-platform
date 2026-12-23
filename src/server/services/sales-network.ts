@@ -30,7 +30,6 @@ import { getDirectChildren, isValidParentEdge, validateSalesParent } from "@/mod
 import { designationLabel } from "@/modules/sales-network/display";
 import { salesRoleForDesignation } from "@/modules/sales-network/sales-role";
 import { hasOfficeAccess } from "@/modules/sales-network/mixed-account";
-import { defaultVipRateSettings } from "@/modules/commissions/rules";
 import { AUDIT_ACTIONS, BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import { allowedValues } from "@/modules/settings/lists";
 import { normalizeTin } from "@/shared/utils/input-sanitizers";
@@ -60,7 +59,6 @@ import {
 } from "@/server/storage";
 import { loadAccount } from "@/server/repositories/organization";
 import { loadAssignment, workflowRoleChangeFields, remainingSuperAdmin, SUPER_ADMIN_MARKERS, superAdminLock } from "@/server/services/role-approval";
-import { loadVipPositionRates } from "@/server/repositories/records";
 import { assertCanChangeSalesAccountRole, planLinkedAccountRemoval } from "@/server/services/organization";
 import { loadReferenceEntries } from "@/server/repositories/content";
 import { dbRead, listAll, uniqueViolation } from "@/server/db";
@@ -972,11 +970,10 @@ async function saveAccreditedSeller(
   const needsScope = Boolean(parentId) && !isAdmin(actor);
   const normalizedEmail = email.toLowerCase();
   const existingAccountId = input.sellerIdentity === "existing" ? input.existingAccountId : undefined;
-  const [members, sponsor, accreditations, positionRates, account, linkedMemberId, accounts, sellerByEmailId, returningMember, returningAccreditations, emailMatches] = await Promise.all([
+  const [members, sponsor, accreditations, account, linkedMemberId, accounts, sellerByEmailId, returningMember, returningAccreditations, emailMatches] = await Promise.all([
     needsScope ? loadMembers() : [],
     parentId && !needsScope ? loadMember(parentId) : null,
     parentId ? loadAccreditationsByMember(parentId, { includeNumberHistory: false }) : [],
-    loadVipPositionRates(),
     existingAccountId ? loadAccount(existingAccountId) : null,
     existingAccountId ? memberIdLinkedToAccount(existingAccountId) : null,
     input.sellerIdentity === "existing" ? null
@@ -1129,15 +1126,7 @@ async function saveAccreditedSeller(
       roleAudits.push({ action: change.pending ? AUDIT_ACTIONS.ACCOUNT_ROLE_CHANGE_REQUESTED : action === "assign" ? AUDIT_ACTIONS.ACCOUNT_ROLE_ASSIGNED : AUDIT_ACTIONS.ACCOUNT_ROLE_REVOKED, entityType: "account", entityId: accountId, details: { module: "organization", role, action, approvalId: change.approvalId } });
     }
     fieldParts.push("accreditation: accreditation_insert(data: $accreditation)", "number: accreditationNumber_insert(data: $number)", "reservation: issuedNumberReservation_insert(data: $reservation)");
-    // A new seller starts on the approved VIP position standard (doc 08 section 6). No figure is
-    // invented: a position without an approved standard keeps its rate warning.
-    const defaultRates = defaultVipRateSettings(memberId, input.designation, positionRates);
-    defaultRates.forEach((rate, index) => {
-      const alias = `rate${index}`;
-      definitionParts.push(`$${alias}: CommissionRateSetting_Data!`);
-      fieldParts.push(`rate${index}: commissionRateSetting_insert(data: $${alias})`);
-      variables[alias] = { ...rate, updatedAt: nowIso() };
-    });
+    // A new seller follows the dated position rate schedule automatically; no seller-specific copy is created (doc 08 §9).
     const audits: AuditSpec[] = [
       { action: "MEMBER_CREATED", entityType: "member", entityId: memberId, details: { module: MODULE, newValue: input.designation } },
       { action: "ACCREDITATION_ISSUED", entityType: "accreditation", entityId: accreditationId, details: { module: "accreditation", newValue: "pending", aaNumber } },

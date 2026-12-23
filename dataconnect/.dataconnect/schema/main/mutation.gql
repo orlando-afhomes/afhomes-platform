@@ -27,6 +27,24 @@ extend type Mutation {
     data: AccreditationNumber_Data!
   ): AccreditationNumber_KeyOutput! @fdc_generated(from: "AccreditationNumber", purpose: INSERT_SINGLE)
   """
+  ✨ Insert a single `AllowanceOverride` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  allowanceOverride_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: AllowanceOverride_Data!
+  ): AllowanceOverride_KeyOutput! @fdc_generated(from: "AllowanceOverride", purpose: INSERT_SINGLE)
+  """
+  ✨ Insert a single `AllowanceRatePeriod` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  allowanceRatePeriod_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: AllowanceRatePeriod_Data!
+  ): AllowanceRatePeriod_KeyOutput! @fdc_generated(from: "AllowanceRatePeriod", purpose: INSERT_SINGLE)
+  """
   ✨ Insert a single `AllowanceReview` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
   allowanceReview_insert(
@@ -80,6 +98,24 @@ extend type Mutation {
     """
     data: CommissionPayoutList_Data!
   ): CommissionPayoutList_KeyOutput! @fdc_generated(from: "CommissionPayoutList", purpose: INSERT_SINGLE)
+  """
+  ✨ Insert a single `CommissionRateLock` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  commissionRateLock_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: CommissionRateLock_Data!
+  ): CommissionRateLock_KeyOutput! @fdc_generated(from: "CommissionRateLock", purpose: INSERT_SINGLE)
+  """
+  ✨ Insert a single `CommissionRatePeriod` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  commissionRatePeriod_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: CommissionRatePeriod_Data!
+  ): CommissionRatePeriod_KeyOutput! @fdc_generated(from: "CommissionRatePeriod", purpose: INSERT_SINGLE)
   """
   ✨ Insert a single `CommissionRateSetting` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
@@ -567,14 +603,14 @@ extend type Mutation {
     data: VerifySearchQuota_Data!
   ): VerifySearchQuota_KeyOutput! @fdc_generated(from: "VerifySearchQuota", purpose: INSERT_SINGLE)
   """
-  ✨ Insert a single `VipPositionRate` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  ✨ Insert a single `VipIssuanceRecheck` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
-  vipPositionRate_insert(
+  vipIssuanceRecheck_insert(
     """
     Data object to insert into the table.
     """
-    data: VipPositionRate_Data!
-  ): VipPositionRate_KeyOutput! @fdc_generated(from: "VipPositionRate", purpose: INSERT_SINGLE)
+    data: VipIssuanceRecheck_Data!
+  ): VipIssuanceRecheck_KeyOutput! @fdc_generated(from: "VipIssuanceRecheck", purpose: INSERT_SINGLE)
   """
   ✨ Insert `AccountStatusEvent` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
@@ -602,6 +638,24 @@ extend type Mutation {
     """
     data: [AccreditationNumber_Data!]!
   ): [AccreditationNumber_KeyOutput!]! @fdc_generated(from: "AccreditationNumber", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `AllowanceOverride` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  allowanceOverride_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [AllowanceOverride_Data!]!
+  ): [AllowanceOverride_KeyOutput!]! @fdc_generated(from: "AllowanceOverride", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `AllowanceRatePeriod` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  allowanceRatePeriod_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [AllowanceRatePeriod_Data!]!
+  ): [AllowanceRatePeriod_KeyOutput!]! @fdc_generated(from: "AllowanceRatePeriod", purpose: INSERT_MULTIPLE)
   """
   ✨ Insert `AllowanceReview` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
@@ -656,6 +710,24 @@ extend type Mutation {
     """
     data: [CommissionPayoutList_Data!]!
   ): [CommissionPayoutList_KeyOutput!]! @fdc_generated(from: "CommissionPayoutList", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `CommissionRateLock` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  commissionRateLock_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [CommissionRateLock_Data!]!
+  ): [CommissionRateLock_KeyOutput!]! @fdc_generated(from: "CommissionRateLock", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `CommissionRatePeriod` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  commissionRatePeriod_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [CommissionRatePeriod_Data!]!
+  ): [CommissionRatePeriod_KeyOutput!]! @fdc_generated(from: "CommissionRatePeriod", purpose: INSERT_MULTIPLE)
   """
   ✨ Insert `CommissionRateSetting` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
@@ -1143,14 +1215,14 @@ extend type Mutation {
     data: [VerifySearchQuota_Data!]!
   ): [VerifySearchQuota_KeyOutput!]! @fdc_generated(from: "VerifySearchQuota", purpose: INSERT_MULTIPLE)
   """
-  ✨ Insert `VipPositionRate` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  ✨ Insert `VipIssuanceRecheck` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
-  vipPositionRate_insertMany(
+  vipIssuanceRecheck_insertMany(
     """
     List of data objects to insert into the table.
     """
-    data: [VipPositionRate_Data!]!
-  ): [VipPositionRate_KeyOutput!]! @fdc_generated(from: "VipPositionRate", purpose: INSERT_MULTIPLE)
+    data: [VipIssuanceRecheck_Data!]!
+  ): [VipIssuanceRecheck_KeyOutput!]! @fdc_generated(from: "VipIssuanceRecheck", purpose: INSERT_MULTIPLE)
   """
   ✨ Insert or update a single `AccountStatusEvent` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `AccountStatusEvent`.
   """
@@ -1178,6 +1250,24 @@ extend type Mutation {
     """
     data: AccreditationNumber_Data!
   ): AccreditationNumber_KeyOutput! @fdc_generated(from: "AccreditationNumber", purpose: UPSERT_SINGLE)
+  """
+  ✨ Insert or update a single `AllowanceOverride` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `AllowanceOverride`.
+  """
+  allowanceOverride_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: AllowanceOverride_Data!
+  ): AllowanceOverride_KeyOutput! @fdc_generated(from: "AllowanceOverride", purpose: UPSERT_SINGLE)
+  """
+  ✨ Insert or update a single `AllowanceRatePeriod` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `AllowanceRatePeriod`.
+  """
+  allowanceRatePeriod_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: AllowanceRatePeriod_Data!
+  ): AllowanceRatePeriod_KeyOutput! @fdc_generated(from: "AllowanceRatePeriod", purpose: UPSERT_SINGLE)
   """
   ✨ Insert or update a single `AllowanceReview` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `AllowanceReview`.
   """
@@ -1232,6 +1322,24 @@ extend type Mutation {
     """
     data: CommissionPayoutList_Data!
   ): CommissionPayoutList_KeyOutput! @fdc_generated(from: "CommissionPayoutList", purpose: UPSERT_SINGLE)
+  """
+  ✨ Insert or update a single `CommissionRateLock` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `CommissionRateLock`.
+  """
+  commissionRateLock_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: CommissionRateLock_Data!
+  ): CommissionRateLock_KeyOutput! @fdc_generated(from: "CommissionRateLock", purpose: UPSERT_SINGLE)
+  """
+  ✨ Insert or update a single `CommissionRatePeriod` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `CommissionRatePeriod`.
+  """
+  commissionRatePeriod_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: CommissionRatePeriod_Data!
+  ): CommissionRatePeriod_KeyOutput! @fdc_generated(from: "CommissionRatePeriod", purpose: UPSERT_SINGLE)
   """
   ✨ Insert or update a single `CommissionRateSetting` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `CommissionRateSetting`.
   """
@@ -1719,14 +1827,14 @@ extend type Mutation {
     data: VerifySearchQuota_Data!
   ): VerifySearchQuota_KeyOutput! @fdc_generated(from: "VerifySearchQuota", purpose: UPSERT_SINGLE)
   """
-  ✨ Insert or update a single `VipPositionRate` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `VipPositionRate`.
+  ✨ Insert or update a single `VipIssuanceRecheck` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `VipIssuanceRecheck`.
   """
-  vipPositionRate_upsert(
+  vipIssuanceRecheck_upsert(
     """
     Data object to insert or update if it already exists.
     """
-    data: VipPositionRate_Data!
-  ): VipPositionRate_KeyOutput! @fdc_generated(from: "VipPositionRate", purpose: UPSERT_SINGLE)
+    data: VipIssuanceRecheck_Data!
+  ): VipIssuanceRecheck_KeyOutput! @fdc_generated(from: "VipIssuanceRecheck", purpose: UPSERT_SINGLE)
   """
   ✨ Insert or update `AccountStatusEvent` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `AccountStatusEvent`.
   """
@@ -1754,6 +1862,24 @@ extend type Mutation {
     """
     data: [AccreditationNumber_Data!]!
   ): [AccreditationNumber_KeyOutput!]! @fdc_generated(from: "AccreditationNumber", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `AllowanceOverride` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `AllowanceOverride`.
+  """
+  allowanceOverride_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [AllowanceOverride_Data!]!
+  ): [AllowanceOverride_KeyOutput!]! @fdc_generated(from: "AllowanceOverride", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `AllowanceRatePeriod` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `AllowanceRatePeriod`.
+  """
+  allowanceRatePeriod_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [AllowanceRatePeriod_Data!]!
+  ): [AllowanceRatePeriod_KeyOutput!]! @fdc_generated(from: "AllowanceRatePeriod", purpose: UPSERT_MULTIPLE)
   """
   ✨ Insert or update `AllowanceReview` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `AllowanceReview`.
   """
@@ -1808,6 +1934,24 @@ extend type Mutation {
     """
     data: [CommissionPayoutList_Data!]!
   ): [CommissionPayoutList_KeyOutput!]! @fdc_generated(from: "CommissionPayoutList", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `CommissionRateLock` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `CommissionRateLock`.
+  """
+  commissionRateLock_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [CommissionRateLock_Data!]!
+  ): [CommissionRateLock_KeyOutput!]! @fdc_generated(from: "CommissionRateLock", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `CommissionRatePeriod` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `CommissionRatePeriod`.
+  """
+  commissionRatePeriod_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [CommissionRatePeriod_Data!]!
+  ): [CommissionRatePeriod_KeyOutput!]! @fdc_generated(from: "CommissionRatePeriod", purpose: UPSERT_MULTIPLE)
   """
   ✨ Insert or update `CommissionRateSetting` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `CommissionRateSetting`.
   """
@@ -2295,14 +2439,14 @@ extend type Mutation {
     data: [VerifySearchQuota_Data!]!
   ): [VerifySearchQuota_KeyOutput!]! @fdc_generated(from: "VerifySearchQuota", purpose: UPSERT_MULTIPLE)
   """
-  ✨ Insert or update `VipPositionRate` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `VipPositionRate`.
+  ✨ Insert or update `VipIssuanceRecheck` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `VipIssuanceRecheck`.
   """
-  vipPositionRate_upsertMany(
+  vipIssuanceRecheck_upsertMany(
     """
     List of data objects to insert or update if it already exists.
     """
-    data: [VipPositionRate_Data!]!
-  ): [VipPositionRate_KeyOutput!]! @fdc_generated(from: "VipPositionRate", purpose: UPSERT_MULTIPLE)
+    data: [VipIssuanceRecheck_Data!]!
+  ): [VipIssuanceRecheck_KeyOutput!]! @fdc_generated(from: "VipIssuanceRecheck", purpose: UPSERT_MULTIPLE)
   """
   ✨ Update a single `AccountStatusEvent` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `AccountStatusEvent` or `null` if not found.
   """
@@ -2375,6 +2519,54 @@ extend type Mutation {
     """
     data: AccreditationNumber_Data!
   ): AccreditationNumber_KeyOutput @fdc_generated(from: "AccreditationNumber", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `AllowanceOverride` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `AllowanceOverride` or `null` if not found.
+  """
+  allowanceOverride_update(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: AllowanceOverride_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: AllowanceOverride_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: AllowanceOverride_Data!
+  ): AllowanceOverride_KeyOutput @fdc_generated(from: "AllowanceOverride", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `AllowanceRatePeriod` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `AllowanceRatePeriod` or `null` if not found.
+  """
+  allowanceRatePeriod_update(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: AllowanceRatePeriod_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: AllowanceRatePeriod_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: AllowanceRatePeriod_Data!
+  ): AllowanceRatePeriod_KeyOutput @fdc_generated(from: "AllowanceRatePeriod", purpose: UPDATE_SINGLE)
   """
   ✨ Update a single `AllowanceReview` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `AllowanceReview` or `null` if not found.
   """
@@ -2519,6 +2711,49 @@ extend type Mutation {
     """
     data: CommissionPayoutList_Data!
   ): CommissionPayoutList_KeyOutput @fdc_generated(from: "CommissionPayoutList", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `CommissionRateLock` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `CommissionRateLock` or `null` if not found.
+  """
+  commissionRateLock_update(
+    """
+    The key used to identify the object.
+    """
+    key: CommissionRateLock_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: CommissionRateLock_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: CommissionRateLock_Data!
+  ): CommissionRateLock_KeyOutput @fdc_generated(from: "CommissionRateLock", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `CommissionRatePeriod` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `CommissionRatePeriod` or `null` if not found.
+  """
+  commissionRatePeriod_update(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: CommissionRatePeriod_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: CommissionRatePeriod_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: CommissionRatePeriod_Data!
+  ): CommissionRatePeriod_KeyOutput @fdc_generated(from: "CommissionRatePeriod", purpose: UPDATE_SINGLE)
   """
   ✨ Update a single `CommissionRateSetting` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `CommissionRateSetting` or `null` if not found.
   """
@@ -3771,24 +4006,24 @@ extend type Mutation {
     data: VerifySearchQuota_Data!
   ): VerifySearchQuota_KeyOutput @fdc_generated(from: "VerifySearchQuota", purpose: UPDATE_SINGLE)
   """
-  ✨ Update a single `VipPositionRate` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `VipPositionRate` or `null` if not found.
+  ✨ Update a single `VipIssuanceRecheck` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `VipIssuanceRecheck` or `null` if not found.
   """
-  vipPositionRate_update(
+  vipIssuanceRecheck_update(
     """
     The key used to identify the object.
     """
-    key: VipPositionRate_Key
+    key: VipIssuanceRecheck_Key
 
     """
     Fetch the first row based on the filters and ordering.
     """
-    first: VipPositionRate_FirstRow
+    first: VipIssuanceRecheck_FirstRow
 
     """
     Data object containing fields to be updated.
     """
-    data: VipPositionRate_Data!
-  ): VipPositionRate_KeyOutput @fdc_generated(from: "VipPositionRate", purpose: UPDATE_SINGLE)
+    data: VipIssuanceRecheck_Data!
+  ): VipIssuanceRecheck_KeyOutput @fdc_generated(from: "VipIssuanceRecheck", purpose: UPDATE_SINGLE)
   """
   ✨ Update `AccountStatusEvent` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
   """
@@ -3846,6 +4081,44 @@ extend type Mutation {
     """
     data: AccreditationNumber_Data!
   ): Int! @fdc_generated(from: "AccreditationNumber", purpose: UPDATE_MULTIPLE)
+  """
+  ✨ Update `AllowanceOverride` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  allowanceOverride_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: AllowanceOverride_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: AllowanceOverride_Data!
+  ): Int! @fdc_generated(from: "AllowanceOverride", purpose: UPDATE_MULTIPLE)
+  """
+  ✨ Update `AllowanceRatePeriod` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  allowanceRatePeriod_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: AllowanceRatePeriod_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: AllowanceRatePeriod_Data!
+  ): Int! @fdc_generated(from: "AllowanceRatePeriod", purpose: UPDATE_MULTIPLE)
   """
   ✨ Update `AllowanceReview` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
   """
@@ -3960,6 +4233,44 @@ extend type Mutation {
     """
     data: CommissionPayoutList_Data!
   ): Int! @fdc_generated(from: "CommissionPayoutList", purpose: UPDATE_MULTIPLE)
+  """
+  ✨ Update `CommissionRateLock` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  commissionRateLock_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: CommissionRateLock_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: CommissionRateLock_Data!
+  ): Int! @fdc_generated(from: "CommissionRateLock", purpose: UPDATE_MULTIPLE)
+  """
+  ✨ Update `CommissionRatePeriod` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  commissionRatePeriod_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: CommissionRatePeriod_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: CommissionRatePeriod_Data!
+  ): Int! @fdc_generated(from: "CommissionRatePeriod", purpose: UPDATE_MULTIPLE)
   """
   ✨ Update `CommissionRateSetting` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
   """
@@ -4987,13 +5298,13 @@ extend type Mutation {
     data: VerifySearchQuota_Data!
   ): Int! @fdc_generated(from: "VerifySearchQuota", purpose: UPDATE_MULTIPLE)
   """
-  ✨ Update `VipPositionRate` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  ✨ Update `VipIssuanceRecheck` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
   """
-  vipPositionRate_updateMany(
+  vipIssuanceRecheck_updateMany(
     """
     Filter condition to specify which rows to update.
     """
-    where: VipPositionRate_Filter
+    where: VipIssuanceRecheck_Filter
 
     """
     Set to true to update all rows.
@@ -5003,8 +5314,8 @@ extend type Mutation {
     """
     Data object containing fields to update.
     """
-    data: VipPositionRate_Data!
-  ): Int! @fdc_generated(from: "VipPositionRate", purpose: UPDATE_MULTIPLE)
+    data: VipIssuanceRecheck_Data!
+  ): Int! @fdc_generated(from: "VipIssuanceRecheck", purpose: UPDATE_MULTIPLE)
   """
   ✨ Delete a single `AccountStatusEvent` based on `id`, `key` or `first` and return its key (or `null` if not found).
   """
@@ -5062,6 +5373,44 @@ extend type Mutation {
     """
     first: AccreditationNumber_FirstRow
   ): AccreditationNumber_KeyOutput @fdc_generated(from: "AccreditationNumber", purpose: DELETE_SINGLE)
+  """
+  ✨ Delete a single `AllowanceOverride` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  allowanceOverride_delete(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: AllowanceOverride_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: AllowanceOverride_FirstRow
+  ): AllowanceOverride_KeyOutput @fdc_generated(from: "AllowanceOverride", purpose: DELETE_SINGLE)
+  """
+  ✨ Delete a single `AllowanceRatePeriod` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  allowanceRatePeriod_delete(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: AllowanceRatePeriod_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: AllowanceRatePeriod_FirstRow
+  ): AllowanceRatePeriod_KeyOutput @fdc_generated(from: "AllowanceRatePeriod", purpose: DELETE_SINGLE)
   """
   ✨ Delete a single `AllowanceReview` based on `id`, `key` or `first` and return its key (or `null` if not found).
   """
@@ -5176,6 +5525,39 @@ extend type Mutation {
     """
     first: CommissionPayoutList_FirstRow
   ): CommissionPayoutList_KeyOutput @fdc_generated(from: "CommissionPayoutList", purpose: DELETE_SINGLE)
+  """
+  ✨ Delete a single `CommissionRateLock` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  commissionRateLock_delete(
+    """
+    The key used to identify the object.
+    """
+    key: CommissionRateLock_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: CommissionRateLock_FirstRow
+  ): CommissionRateLock_KeyOutput @fdc_generated(from: "CommissionRateLock", purpose: DELETE_SINGLE)
+  """
+  ✨ Delete a single `CommissionRatePeriod` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  commissionRatePeriod_delete(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: CommissionRatePeriod_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: CommissionRatePeriod_FirstRow
+  ): CommissionRatePeriod_KeyOutput @fdc_generated(from: "CommissionRatePeriod", purpose: DELETE_SINGLE)
   """
   ✨ Delete a single `CommissionRateSetting` based on `id`, `key` or `first` and return its key (or `null` if not found).
   """
@@ -6158,19 +6540,19 @@ extend type Mutation {
     first: VerifySearchQuota_FirstRow
   ): VerifySearchQuota_KeyOutput @fdc_generated(from: "VerifySearchQuota", purpose: DELETE_SINGLE)
   """
-  ✨ Delete a single `VipPositionRate` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  ✨ Delete a single `VipIssuanceRecheck` based on `id`, `key` or `first` and return its key (or `null` if not found).
   """
-  vipPositionRate_delete(
+  vipIssuanceRecheck_delete(
     """
     The key used to identify the object.
     """
-    key: VipPositionRate_Key
+    key: VipIssuanceRecheck_Key
 
     """
     Fetch the first row based on the filters and ordering.
     """
-    first: VipPositionRate_FirstRow
-  ): VipPositionRate_KeyOutput @fdc_generated(from: "VipPositionRate", purpose: DELETE_SINGLE)
+    first: VipIssuanceRecheck_FirstRow
+  ): VipIssuanceRecheck_KeyOutput @fdc_generated(from: "VipIssuanceRecheck", purpose: DELETE_SINGLE)
   """
   ✨ Delete `AccountStatusEvent` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
   """
@@ -6213,6 +6595,34 @@ extend type Mutation {
     """
     all: Boolean = false
   ): Int! @fdc_generated(from: "AccreditationNumber", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `AllowanceOverride` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  allowanceOverride_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: AllowanceOverride_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "AllowanceOverride", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `AllowanceRatePeriod` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  allowanceRatePeriod_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: AllowanceRatePeriod_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "AllowanceRatePeriod", purpose: DELETE_MULTIPLE)
   """
   ✨ Delete `AllowanceReview` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
   """
@@ -6297,6 +6707,34 @@ extend type Mutation {
     """
     all: Boolean = false
   ): Int! @fdc_generated(from: "CommissionPayoutList", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `CommissionRateLock` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  commissionRateLock_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: CommissionRateLock_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "CommissionRateLock", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `CommissionRatePeriod` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  commissionRatePeriod_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: CommissionRatePeriod_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "CommissionRatePeriod", purpose: DELETE_MULTIPLE)
   """
   ✨ Delete `CommissionRateSetting` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
   """
@@ -7054,17 +7492,17 @@ extend type Mutation {
     all: Boolean = false
   ): Int! @fdc_generated(from: "VerifySearchQuota", purpose: DELETE_MULTIPLE)
   """
-  ✨ Delete `VipPositionRate` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  ✨ Delete `VipIssuanceRecheck` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
   """
-  vipPositionRate_deleteMany(
+  vipIssuanceRecheck_deleteMany(
     """
     Filter condition to specify which rows to delete.
     """
-    where: VipPositionRate_Filter
+    where: VipIssuanceRecheck_Filter
 
     """
     Set to true to delete all rows.
     """
     all: Boolean = false
-  ): Int! @fdc_generated(from: "VipPositionRate", purpose: DELETE_MULTIPLE)
+  ): Int! @fdc_generated(from: "VipIssuanceRecheck", purpose: DELETE_MULTIPLE)
 }

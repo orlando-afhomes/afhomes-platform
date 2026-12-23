@@ -1,5 +1,6 @@
 import type { Contract } from "@/modules/contracts/types";
-import { manilaDateOf, parseManilaDateOnly } from "@/shared/lib/dates";
+import { vipNumberIssueDate } from "@/modules/membership/rules";
+import { manilaDateOf } from "@/shared/lib/dates";
 import { approvedCollectionMilestone } from "./rules";
 import type { Payment } from "./types";
 
@@ -29,8 +30,7 @@ export function deriveMilestones(input: {
   const fullPayment = approvedCollectionMilestone(contract.priceCentavos, payments, 10_000);
   const paymentReference = input.includePaymentReference ? stageOne?.payment.referenceNo : null;
   const vip = input.vipNumber;
-  const encodedDate = vip && /^\d{11}[A-Z0-9]{2}[CT]\d{2}[SN]$/.test(vip) ? `20${vip.slice(0, 2)}-${vip.slice(2, 4)}-${vip.slice(4, 6)}` : null;
-  const issueDate = input.vipNumberIssuedDate ?? (encodedDate && parseManilaDateOnly(encodedDate) ? encodedDate : null) ?? (input.cardId ? input.activationDate : null);
+  const issueDate = input.vipNumberIssuedDate ?? vipNumberIssueDate(vip) ?? (input.cardId ? input.activationDate : null);
   return [
     { key: "recorded", label: "Payment Recorded", date: recorded },
     { key: "verified", label: "Payment Verified By Finance", date: verified },

@@ -15,7 +15,7 @@ export const TAB_ICONS: Record<string, LucideIcon> = {
   // Finance
   verification: ReceiptText, collections: Wallet, cancellations: CircleX, "month-end-close": CalendarDays, reconciliation: Scale,
   // Commissions
-  commissions: HandCoins, rates: Percent, allowances: Coins, recovery: RotateCcw, summary: LayoutDashboard,
+  commissions: HandCoins, rates: Percent, allowances: Coins, "allowance-rates": Percent, recovery: RotateCcw, summary: LayoutDashboard,
   // Membership, points and redemption
   membership: BadgeCheck, memberships: BadgeCheck, "stay-points": Gift, "welcome-gift": Gift, "resort-bills": ReceiptText,
   waivers: ShieldCheck, promos: Ticket, "promo-points": Sparkles, bookings: BedDouble, "cardholder-points": CreditCard,

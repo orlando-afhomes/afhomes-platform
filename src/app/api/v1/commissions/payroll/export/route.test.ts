@@ -18,9 +18,10 @@ type Row = LeaderPayrollView["rows"][number];
 const memberId = "a".repeat(32);
 const leader: Row = {
   memberId, memberName: "Rosa Cruz", position: "SM",
-  status: "Released", netCentavos: 12350, confirmedCentavos: 0, balanceCentavos: 12350,
+  status: "Released", override: null, netCentavos: 12350, confirmedCentavos: 0, balanceCentavos: 12350,
   deductionsCentavos: 100, adjustmentsCentavos: -50, carriedEarlyBaCentavos: 0, corrections: [], excessEarlyBaCentavos: 0, issues: [], advances: [], sources: [],
   result: { baCentavos: 10000, paCentavos: 2000, pbCentavos: 500 },
+  appliedTargets: null, rateEffectiveDate: null,
   qualifying: { days: 10, teamTcpCentavos: 0, collectionsCentavos: 0, assumedCreditCentavos: 0 },
   extended: { days: 0, teamTcpCentavos: 0, collectionsCentavos: 0, assumedCreditCentavos: 0 },
   payments: [],
@@ -32,7 +33,7 @@ const paid: Row = {
   result: { baCentavos: 5000, paCentavos: 0, pbCentavos: 0 },
 };
 const view: LeaderPayrollView = {
-  month: "2027-01", rows: [leader, paid], issues: [], lifecycle: "released", liveEnabled: true,
+  month: "2027-01", positionRates: null, rows: [leader, paid], issues: [], lifecycle: "released", liveEnabled: true,
   canPrepare: false, canApprove: false, canWithhold: false, canRecordPayment: false,
   canConfirmPayment: false, canRequestEarly: false, canApproveEarly: false, canCorrect: false, canViewProof: false,
 };
@@ -62,6 +63,36 @@ describe("GET /api/v1/commissions/payroll/export", () => {
     expect(lines.at(-1)).toBe("Total,,,150,20,5,1,-0.5,173.5,50,123.5");
     expect(lines).toHaveLength(6);
     expect(csv).toContain("Leader Payroll Register");
+  });
+
+  it("exports both Leader Allowances tables as the screen shows them", async () => {
+    state.view = { ...view, lifecycle: "draft", rows: [
+      { ...leader, appliedTargets: { baTarget: 100, paTarget: 200, pbTarget: 300 }, rateEffectiveDate: "2027-01-01" },
+      { ...leader, memberId: "c".repeat(32), memberName: "Mia Santos", rateEffectiveDate: "2027-02-01" },
+      paid,
+    ] };
+    state.view.positionRates = [{ position: "SM", ba: 1_500_000, pa: 1_500_000, pbRateBp: 100, baTarget: 100, paTarget: 200, pbTarget: 300, effectiveDate: null },
+      { position: "SSM", ba: 100, pa: 100, pbRateBp: 100, baTarget: 100, paTarget: 200, pbTarget: 300, effectiveDate: "2027-01-01" }];
+    const lines = (await body("month=2027-01&format=csv&scope=allowances")).split("\r\n");
+    expect(lines).toContain("DRAFT — NOT FOR PAYMENT");
+    expect(lines).toContain("By Position");
+    expect(lines).toContain("Position,Allowance,Rate,Target (PHP),Effective Date");
+    expect(lines).toContain("SM,Basic Allowance (BA),15000,1,Not recorded");
+    expect(lines).toContain("SM,Performance Bonus (PB),1%,3,Not recorded");
+    expect(lines.find((line) => line.startsWith("SSM,Basic Allowance (BA),"))).toContain("Jan 1, 2027");
+    expect(lines).toContain("By Individual Leader");
+    expect(lines.find((line) => line.startsWith("Rosa Cruz,SM,"))).toContain("BA ₱1.00; PA ₱2.00; PB ₱3.00");
+
+    expect(lines).not.toContain("Payroll Issues");
+    state.view = { ...state.view, issues: ["receipt without sale (r-1)"] };
+    const blocked = await body("month=2027-01&format=csv&scope=allowances");
+    expect(blocked).toContain("Payroll Issues\r\nIssue\r\nreceipt without sale (r-1)");
+    expect(blocked).toContain("Rosa Cruz (Needs review),SM,");
+
+    const excel = await GET(request("month=2027-01&format=xlsx&scope=allowances"));
+    expect(excel.status).toBe(200);
+    expect(excel.headers.get("Content-Disposition")).toContain("leader-allowances-2027-01.xlsx");
+    expect((await GET(request("month=2027-01&format=pdf&scope=allowances"))).status).toBe(422);
   });
 
   it("does not add a totals row to a leader statement", async () => {

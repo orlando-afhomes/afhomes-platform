@@ -36,6 +36,22 @@ extend type AccreditationNumber {
   """
   memberId: UUID! @fdc_generated(from: "AccreditationNumber.member", purpose: IMPLICIT_REF_FIELD)
 }
+extend type AllowanceOverride {
+  """
+  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
+  """
+  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "AllowanceOverride", purpose: IMPLICIT_KEY_FIELD)
+  """
+  ✨ Implicit foreign key field based on `AllowanceOverride`.`member`. It must match the value of `Member`.`id`. See `@ref` for how to customize it.
+  """
+  memberId: UUID! @fdc_generated(from: "AllowanceOverride.member", purpose: IMPLICIT_REF_FIELD)
+}
+extend type AllowanceRatePeriod {
+  """
+  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
+  """
+  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "AllowanceRatePeriod", purpose: IMPLICIT_KEY_FIELD)
+}
 extend type AllowanceReview {
   """
   ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
@@ -135,6 +151,12 @@ extend type CommissionPayoutList {
   ✨ Implicit foreign key field based on `CommissionPayoutList`.`preparedBy`. It must match the value of `UserAccount`.`id`. See `@ref` for how to customize it.
   """
   preparedById: UUID @fdc_generated(from: "CommissionPayoutList.preparedBy", purpose: IMPLICIT_REF_FIELD)
+}
+extend type CommissionRatePeriod {
+  """
+  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
+  """
+  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "CommissionRatePeriod", purpose: IMPLICIT_KEY_FIELD)
 }
 extend type CommissionRateSetting {
   """

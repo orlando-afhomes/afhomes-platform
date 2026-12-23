@@ -1,8 +1,9 @@
 // @vitest-environment node
 // F6: rates, VIP Number issuance, staged release, month-end payout list, payouts, holds and clawbacks.
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { configureEmulatorEnv, emulatorsUp, sessionCookieFor } from "@/server/testing/emulator";
-import { manilaToday } from "@/shared/lib/dates";
+import { addDaysToDate, manilaToday } from "@/shared/lib/dates";
 
 import { testCustomers } from "@/server/testing/sample-customers";
 
@@ -30,6 +31,7 @@ describe.skipIf(!up)("commissions end to end (emulators)", () => {
   const createdContractIds: string[] = [];
   const createdSaleIds: string[] = [];
   const createdMemberIds: string[] = [];
+  const createdPeriodIds: string[] = [];
   let createdProduct = false;
   let createdSchemeKey: string | null = null;
   let levelId: string | null = null;
@@ -79,6 +81,7 @@ describe.skipIf(!up)("commissions end to end (emulators)", () => {
     if (closedMonthKey) await db.dbWrite(`mutation($m: String!) { closedMonth_deleteMany(where: { month: { eq: $m } }) }`, { m: closedMonthKey }).catch(() => undefined);
     if (closedMonthKey) await db.dbWrite(`mutation($m: String!) { monthLock_deleteMany(where: { month: { eq: $m } }) }`, { m: closedMonthKey }).catch(() => undefined);
     if (allowanceReviewId) await db.dbWrite(`mutation($id: UUID!) { allowanceReview_delete(id: $id) }`, { id: allowanceReviewId }).catch(() => undefined);
+    for (const periodId of createdPeriodIds) await db.dbWrite(`mutation($id: UUID!) { commissionRatePeriod_delete(id: $id) }`, { id: periodId }).catch(() => undefined);
     for (const contractId of createdContractIds) await db.dbWrite(`mutation($id: UUID!) { contract_delete(id: $id) }`, { id: contractId }).catch(() => undefined);
     for (const memberId of createdMemberIds) {
       await db.dbWrite(`mutation($m: UUID!) { commissionRateSetting_deleteMany(where: { member: { id: { eq: $m } } }) }`, { m: memberId }).catch(() => undefined);
@@ -121,7 +124,7 @@ describe.skipIf(!up)("commissions end to end (emulators)", () => {
     createdMemberIds.push(sellerMemberId, referrerMemberId);
     for (const [memberId, role, rateBp] of [[sellerMemberId, "DSC", 500], [referrerMemberId, "DRI", 200]] as const) {
       await db.dbWrite(`mutation($d: CommissionRateSetting_Data!) { commissionRateSetting_insert(data: $d) }`, {
-        d: { memberId, product: "VIP", role, rateBp, standardRateBp: rateBp },
+        d: { memberId, product: "VIP", role, rateBp },
       });
     }
     return { schemeId: scheme.id, customerId: await freshCustomerId() };
@@ -152,37 +155,223 @@ describe.skipIf(!up)("commissions end to end (emulators)", () => {
     return submitted.id;
   }
 
-  it("applies the approved position standard to a seller without a personal rate", async () => {
-    const displayName = `F6 Apply ${suffix}`;
-    await db.dbWrite(`mutation($d: Member_Data!) { member_insert(data: $d) }`, {
-      d: { displayName, designation: "OST", branchId: "branch-a", status: "active" },
-    });
-    const inserted = await db.dbRead<{ members: Array<{ id: string }> }>(
-      `query($name: String!) { members(where: { displayName: { eq: $name } }) { id } }`,
-      { name: displayName },
+  it("saves, edits, locks and removes a dated rate period", async () => {
+    const sample = (await records.loadCommissionRatePeriods()).find(
+      (item) => item.product === "VIP" && item.designation === "OST" && item.role === "DSC" && item.effectiveUntil === null,
     );
-    const memberId = inserted.members[0]?.id ?? "";
-    expect(memberId).toBeTruthy();
-    createdMemberIds.push(memberId);
-
-    await commissions.applyPositionRate(admin, {
-      memberId,
-      standard: { designation: "OST", role: "DSC", rateBp: 500, approvalReference: "ADM-MEMO-2026-031" },
-      serviceTermsReference: "F6 test service terms",
+    if (!sample) throw new Error("Sample VIP OST DSC rate period is missing.");
+    const narrowed = await commissions.editRatePeriod(admin, sample.id, {
+      product: sample.product, designation: sample.designation, role: sample.role, rateBp: sample.rateBp,
+      effectiveFrom: sample.effectiveFrom, effectiveUntil: "2098-12-31", version: sample.version, reason: "F6 test gap setup",
     });
+    try {
+      await expect(commissions.editRatePeriod(admin, sample.id, {
+        product: sample.product, designation: sample.designation, role: sample.role, rateBp: sample.rateBp,
+        effectiveFrom: sample.effectiveFrom, effectiveUntil: addDaysToDate(manilaToday(), -1), version: narrowed.version,
+      })).rejects.toMatchObject({ status: 422 });
 
-    const rate = (await records.loadCommissionRateSettings()).find(
-      (item) => item.memberId === memberId && item.product === "VIP" && item.role === "DSC",
-    );
-    expect(rate).toMatchObject({ rateBp: 500, standardRateBp: 500 });
+      // A gap is allowed: the narrowed sample ends 2098-12-31 and this period starts 2099-02-01.
+      const created = await commissions.createRatePeriod(admin, {
+        product: "VIP", designation: "OST", role: "DSC", rateBp: 650,
+        effectiveFrom: "2099-02-01", effectiveUntil: "2099-12-31", reason: "F6 period create",
+      });
+      createdPeriodIds.push(created.id);
+      expect(created).toMatchObject({ rateBp: 650, version: 1 });
+
+      await expect(commissions.createRatePeriod(admin, {
+        product: "VIP", designation: "OST", role: "DSC", rateBp: 700,
+        effectiveFrom: "2099-06-01", effectiveUntil: null,
+      })).rejects.toMatchObject({ code: "rate_period_overlap" });
+
+      const edited = await commissions.editRatePeriod(admin, created.id, {
+        product: "VIP", designation: "OST", role: "DSC", rateBp: 675,
+        effectiveFrom: "2099-02-01", effectiveUntil: "2099-12-31", version: 1, reason: "F6 period edit",
+      });
+      expect(edited).toMatchObject({ rateBp: 675, version: 2 });
+      await expect(commissions.editRatePeriod(admin, created.id, {
+        product: "VIP", designation: "OST", role: "DSC", rateBp: 700,
+        effectiveFrom: "2099-02-01", effectiveUntil: "2099-12-31", version: 1,
+      })).rejects.toMatchObject({ code: "rate_period_changed" });
+
+      await commissions.removeRatePeriod(admin, created.id, { version: 2, reason: "F6 period remove" });
+      createdPeriodIds.splice(createdPeriodIds.indexOf(created.id), 1);
+      expect((await records.loadCommissionRatePeriods()).some((item) => item.id === created.id)).toBe(false);
+
+      const audit = await db.dbRead<{ auditEvents: Array<{ action: string; actor: { id: string } | null; details: Record<string, unknown> | null }> }>(
+        `query($id: String!) { auditEvents(where: { entityId: { eq: $id } }) { action actor { id } details } }`,
+        { id: created.id },
+      );
+      const actions = audit.auditEvents.map((event) => event.action).sort();
+      expect(actions).toEqual(["COMMISSION_RATE_PERIOD_CREATED", "COMMISSION_RATE_PERIOD_REMOVED", "COMMISSION_RATE_PERIOD_UPDATED"]);
+      const createdAudit = audit.auditEvents.find((event) => event.action === "COMMISSION_RATE_PERIOD_CREATED");
+      expect(createdAudit?.actor?.id).toBe(admin.userId);
+      expect(createdAudit?.details).toMatchObject({
+        module: "commissions",
+        newValue: "VIP OST DSC: 650bp, 2099-02-01 to 2099-12-31",
+        reason: "F6 period create",
+      });
+      expect(audit.auditEvents.find((event) => event.action === "COMMISSION_RATE_PERIOD_UPDATED")?.details).toMatchObject({
+        previousValue: "VIP OST DSC: 650bp, 2099-02-01 to 2099-12-31",
+        newValue: "VIP OST DSC: 675bp, 2099-02-01 to 2099-12-31",
+        reason: "F6 period edit",
+      });
+      expect(audit.auditEvents.find((event) => event.action === "COMMISSION_RATE_PERIOD_REMOVED")?.details).toMatchObject({
+        previousValue: "VIP OST DSC: 675bp, 2099-02-01 to 2099-12-31",
+        reason: "F6 period remove",
+      });
+
+      // Expired periods are read-only, even for a Super Administrator; removal is blocked too.
+      const expired = await commissions.createRatePeriod(admin, {
+        product: "IGP", designation: "OST", role: "DSC", rateBp: 250,
+        effectiveFrom: "2001-01-01", effectiveUntil: "2001-12-31", reason: "F6 expired period",
+      });
+      createdPeriodIds.push(expired.id);
+      await expect(commissions.editRatePeriod(admin, expired.id, {
+        product: "IGP", designation: "OST", role: "DSC", rateBp: 300,
+        effectiveFrom: "2001-01-01", effectiveUntil: "2001-12-31", version: 1, reason: "Should be refused",
+      })).rejects.toMatchObject({ code: "rate_period_expired" });
+      await expect(commissions.removeRatePeriod(admin, expired.id, { version: 1, reason: "Should be refused" }))
+        .rejects.toMatchObject({ code: "rate_period_expired" });
+      expect((await records.loadCommissionRatePeriods()).find((item) => item.id === expired.id)).toMatchObject({ rateBp: 250, version: 1 });
+    } finally {
+      await commissions.editRatePeriod(admin, sample.id, {
+        product: sample.product, designation: sample.designation, role: sample.role, rateBp: sample.rateBp,
+        effectiveFrom: sample.effectiveFrom, effectiveUntil: null, version: narrowed.version, reason: "F6 test restore",
+      }).catch(() => undefined);
+    }
   });
 
   it("rejects a commission rate above 100% before saving it", async () => {
     const members = await records.loadMembersFull();
     const target = members.find((member) => member.designation === "OST")!;
-    await expect(commissions.setRate(admin, { memberId: target.id, product: "VIP", role: "DSC", rateBp: 20_000, standardRateBp: null })).rejects.toMatchObject({ status: 422 });
+    await expect(commissions.setRate(admin, { memberId: target.id, product: "VIP", role: "DSC", rateBp: 20_000 })).rejects.toMatchObject({ status: 422 });
     const settings = await records.loadCommissionRateSettings();
     expect(settings.some((item) => item.memberId === target.id && item.role === "DSC" && item.rateBp === 20_000)).toBe(false);
+  });
+
+  it("removes a seller override with an audit so the seller follows the schedule", async () => {
+    const target = (await records.loadMembersFull()).find((member) => member.status === "active")!;
+    const input = { memberId: target.id, product: "IGP" as const, role: "DRI" as const };
+    await commissions.setRate(admin, { ...input, rateBp: 333, reason: "Override removal test" });
+    try {
+      await commissions.removeRate(admin, { ...input, reason: "Return to schedule" });
+      expect((await records.loadCommissionRateSettings()).some((item) => item.memberId === target.id && item.product === "IGP" && item.role === "DRI")).toBe(false);
+      const audit = await db.dbRead<{ auditEvents: Array<{ action: string; details: Record<string, unknown> | null }> }>(
+        `query($id: String!) { auditEvents(where: { entityId: { eq: $id } }) { action details } }`, { id: target.id },
+      );
+      const removed = audit.auditEvents.find((event) => event.action === "COMMISSION_RATE_REMOVED");
+      expect(removed?.details).toMatchObject({
+        module: "commissions", previousValue: "IGP DRI: 333bp", newValue: "removed; follows the position schedule", reason: "Return to schedule",
+      });
+    } finally {
+      await db.dbWrite(`mutation($m: UUID!) { commissionRateSetting_deleteMany(where: { member: { id: { eq: $m } }, product: { eq: "IGP" }, role: { eq: "DRI" } }) }`, { m: target.id }).catch(() => undefined);
+    }
+  });
+
+  it("saves both of two concurrent first-time seller overrides without a duplicate-key failure", async () => {
+    const targetId = randomUUID();
+    try {
+      await db.dbWrite(`mutation($d: Member_Data!) { member_insert(data: $d) }`, {
+        d: { id: targetId, displayName: `Race Override ${targetId}`, designation: "OST", branchId: "branch-a", status: "active" },
+      });
+      const outcomes = await Promise.allSettled([
+        commissions.setRate(admin, { memberId: targetId, product: "VIP", role: "DSC", rateBp: 250, reason: "Concurrent override A" }),
+        commissions.setRate(admin, { memberId: targetId, product: "VIP", role: "DSC", rateBp: 350, reason: "Concurrent override B" }),
+      ]);
+      expect(outcomes.every((item) => item.status === "fulfilled")).toBe(true);
+      const saved = (await records.loadCommissionRateSettings()).find(
+        (item) => item.memberId.replaceAll("-", "") === targetId.replaceAll("-", "") && item.product === "VIP" && item.role === "DSC",
+      );
+      expect([250, 350]).toContain(saved?.rateBp);
+      const audit = await db.dbRead<{ auditEvents: Array<{ details: { previousValue?: string | null; newValue?: string } | null }> }>(
+        `query($id: String!) { auditEvents(where: { entityId: { eq: $id }, action: { eq: "COMMISSION_RATE_SET" } }) { details } }`, { id: targetId },
+      );
+      expect(audit.auditEvents).toHaveLength(2);
+      const previous = audit.auditEvents.map((event) => event.details?.previousValue ?? null);
+      expect(previous.filter((value) => value === null)).toHaveLength(1);
+      const first = audit.auditEvents.find((event) => event.details?.previousValue === null)!;
+      const second = audit.auditEvents.find((event) => event !== first)!;
+      const firstRate = Number(/(\d+)bp$/.exec(first.details?.newValue ?? "")?.[1]);
+      const secondRate = Number(/(\d+)bp$/.exec(second.details?.newValue ?? "")?.[1]);
+      expect(second.details?.previousValue).toBe(`${firstRate}bp`);
+      expect(secondRate).toBe(saved?.rateBp);
+    } finally {
+      await db.dbWrite(`mutation($m: UUID!) { commissionRateSetting_deleteMany(where: { member: { id: { eq: $m } } }) }`, { m: targetId }).catch(() => undefined);
+      await db.dbWrite(`mutation($id: String!) { auditEvent_deleteMany(where: { entityId: { eq: $id } }) }`, { id: targetId }).catch(() => undefined);
+      await db.dbWrite(`mutation($id: UUID!) { member_delete(id: $id) }`, { id: targetId }).catch(() => undefined);
+    }
+  });
+
+  it("records a continuous old-to-new audit chain for concurrent updates to an existing override", async () => {
+    const targetId = randomUUID();
+    try {
+      await db.dbWrite(`mutation($d: Member_Data!) { member_insert(data: $d) }`, {
+        d: { id: targetId, displayName: `Race Existing Override ${targetId}`, designation: "OST", branchId: "branch-a", status: "active" },
+      });
+      await db.dbWrite(`mutation($d: CommissionRateSetting_Data!) { commissionRateSetting_insert(data: $d) }`, {
+        d: { memberId: targetId, product: "VIP", role: "DSC", rateBp: 300 },
+      });
+      const outcomes = await Promise.allSettled([
+        commissions.setRate(admin, { memberId: targetId, product: "VIP", role: "DSC", rateBp: 250, reason: "Concurrent existing override A" }),
+        commissions.setRate(admin, { memberId: targetId, product: "VIP", role: "DSC", rateBp: 350, reason: "Concurrent existing override B" }),
+      ]);
+      expect(outcomes.every((item) => item.status === "fulfilled")).toBe(true);
+      const saved = (await records.loadCommissionRateSettings()).find(
+        (item) => item.memberId.replaceAll("-", "") === targetId.replaceAll("-", "") && item.product === "VIP" && item.role === "DSC",
+      );
+      expect([250, 350]).toContain(saved?.rateBp);
+      expect(saved?.version).toBe(3);
+      const audit = await db.dbRead<{ auditEvents: Array<{ details: { previousValue?: string | null; newValue?: string } | null }> }>(
+        `query($id: String!) { auditEvents(where: { entityId: { eq: $id }, action: { eq: "COMMISSION_RATE_SET" } }) { details } }`, { id: targetId },
+      );
+      expect(audit.auditEvents).toHaveLength(2);
+      expect(audit.auditEvents.filter((event) => event.details?.previousValue === "300bp")).toHaveLength(1);
+      const first = audit.auditEvents.find((event) => event.details?.previousValue === "300bp")!;
+      const second = audit.auditEvents.find((event) => event !== first)!;
+      const firstRate = Number(/(\d+)bp$/.exec(first.details?.newValue ?? "")?.[1]);
+      const secondRate = Number(/(\d+)bp$/.exec(second.details?.newValue ?? "")?.[1]);
+      expect([250, 350]).toContain(firstRate);
+      expect(second.details?.previousValue).toBe(`${firstRate}bp`);
+      expect(secondRate).toBe(saved?.rateBp);
+    } finally {
+      await db.dbWrite(`mutation($m: UUID!) { commissionRateSetting_deleteMany(where: { member: { id: { eq: $m } } }) }`, { m: targetId }).catch(() => undefined);
+      await db.dbWrite(`mutation($id: String!) { auditEvent_deleteMany(where: { entityId: { eq: $id } }) }`, { id: targetId }).catch(() => undefined);
+      await db.dbWrite(`mutation($id: UUID!) { member_delete(id: $id) }`, { id: targetId }).catch(() => undefined);
+    }
+  });
+
+  it("rejects one of two simultaneous overlapping rate periods", async () => {
+    const sample = (await records.loadCommissionRatePeriods()).find(
+      (item) => item.product === "VIP" && item.designation === "OST" && item.role === "DSC" && item.effectiveUntil === null,
+    );
+    if (!sample) throw new Error("Sample VIP OST DSC rate period is missing.");
+    const narrowed = await commissions.editRatePeriod(admin, sample.id, {
+      product: sample.product, designation: sample.designation, role: sample.role, rateBp: sample.rateBp,
+      effectiveFrom: sample.effectiveFrom, effectiveUntil: "2098-12-31", version: sample.version, reason: "Concurrent overlap setup",
+    });
+    let createdId: string | null = null;
+    try {
+      const outcomes = await Promise.allSettled([
+        commissions.createRatePeriod(admin, { product: "VIP", designation: "OST", role: "DSC", rateBp: 650, effectiveFrom: "2099-02-01", effectiveUntil: "2099-12-31" }),
+        commissions.createRatePeriod(admin, { product: "VIP", designation: "OST", role: "DSC", rateBp: 700, effectiveFrom: "2099-06-01", effectiveUntil: null }),
+      ]);
+      const fulfilled = outcomes.filter((item): item is PromiseFulfilledResult<Awaited<ReturnType<typeof commissions.createRatePeriod>>> => item.status === "fulfilled");
+      const rejected = outcomes.find((item): item is PromiseRejectedResult => item.status === "rejected");
+      expect(fulfilled).toHaveLength(1);
+      expect(rejected?.reason).toMatchObject({ code: "rate_period_overlap" });
+      createdId = fulfilled[0]!.value.id;
+      createdPeriodIds.push(createdId);
+      const periods = await records.loadCommissionRatePeriods();
+      const concurrentPeriods = periods.filter((item) => item.product === "VIP" && item.designation === "OST" && item.role === "DSC"
+        && (item.effectiveFrom === "2099-02-01" || item.effectiveFrom === "2099-06-01"));
+      expect(concurrentPeriods).toHaveLength(1);
+    } finally {
+      if (createdId) await db.dbWrite(`mutation($id: UUID!) { commissionRatePeriod_delete(id: $id) }`, { id: createdId }).catch(() => undefined);
+      await commissions.editRatePeriod(admin, sample.id, {
+        product: sample.product, designation: sample.designation, role: sample.role, rateBp: sample.rateBp,
+        effectiveFrom: sample.effectiveFrom, effectiveUntil: null, version: narrowed.version, reason: "Concurrent overlap restore",
+      }).catch(() => undefined);
+    }
   });
 
   it("issues the number, freezes the rates, releases at 40%, pays out at month-end and claws back on cancellation", async () => {
@@ -225,6 +414,13 @@ describe.skipIf(!up)("commissions end to end (emulators)", () => {
       { memberId: sellerMemberId, role: "DSC", rateBp: 500 },
       { memberId: referrerMemberId, role: "DRI", rateBp: 200 },
     ]);
+    const issuedAudit = await db.dbRead<{ auditEvents: Array<{ details: { newValue?: string } | null }> }>(
+      `query($id: String!) { auditEvents(where: { entityId: { eq: $id }, action: { eq: "VIP_NUMBER_ISSUED" } }) { details } }`, { id: contract.id },
+    );
+    const frozenAuditText = issuedAudit.auditEvents.at(-1)?.details?.newValue ?? "";
+    expect(frozenAuditText).toContain("rates:");
+    expect(frozenAuditText).toContain(sellerMemberId);
+    expect(frozenAuditText).toContain("500bp");
 
     // The receipt that first reaches 40% of the TCP releases the stage-1 commissions in its month (doc 08 §8.2).
     const released = await records.loadCommissionsOfSale(sale.id);

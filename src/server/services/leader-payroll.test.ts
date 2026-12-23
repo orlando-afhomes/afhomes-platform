@@ -1,25 +1,123 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+import { GET } from "@/app/api/v1/commissions/payroll/route";
+import { SESSION_COOKIE } from "@/server/auth/session-constants";
 import { getDevIdentity } from "@/data/seed/dev-identities";
+import type { PayrollRowView } from "@/data/contracts/leader-payroll";
+import { calculatePayroll } from "@/modules/commissions/payroll-calc";
 import { payrollPosition, type PayrollLedger } from "@/modules/commissions/payroll-ledger";
 import { payrollRegisterTotals, runPayrollCommand, payrollView } from "./leader-payroll";
 
-const { states, memberId } = vi.hoisted(() => ({ states: new Map<string, { version: number; state: { ledger: PayrollLedger; released?: boolean } }>(), memberId: "aa".repeat(16) }));
+type TestPayrollState = { ledger: PayrollLedger; released?: boolean; snapshot?: PayrollRowView[] };
+const states = new Map<string, { version: number; state: TestPayrollState }>();
+const memberId = "aa".repeat(16);
+let baTarget = 100;
+let ownRate: { ba: number | null; pa: number | null; pbRateBp: number | null } | null = null;
+vi.mock("@/server/auth/actor", () => ({ requireActor: async (cookie: string) => cookie === "finance" ? actor : { ...actor, identity: getDevIdentity("dev-clerk") } }));
 vi.mock("./common", async (load) => ({ ...await load<typeof import("./common")>(), today: () => "2027-03-01" }));
 vi.mock("./payroll-store", () => ({
+  readRateRevision: async () => 0,
+  guardRateRevision: () => {},
   readPayroll: async (month: string) => structuredClone(states.get(month)),
   readPayrollMonthLock: async () => ({ closedAt: "2027-03-01" }),
   writePayroll: async (_actor: unknown, month: string, _version: number | undefined, state: { ledger: PayrollLedger }) => { states.set(month, { version: 1, state }); },
 }));
 vi.mock("@/server/repositories/records", async (load) => ({ ...await load<typeof import("@/server/repositories/records")>(), loadCommissionClawbacks: async () => [] }));
-vi.mock("./payroll-sources", () => ({ buildPayrollSources: async () => ({ names: new Map([[memberId, "Leader"]]), signedDates: new Map(), calculation: {
-  blockers: [], leaders: [{ memberId, position: "SM", blockers: [], entries: [], result: { baCentavos: 10, paCentavos: 30, pbCentavos: 20 } }],
-} }) }));
+vi.mock("./payroll-sources", () => ({ buildPayrollSources: async (month: string) => ({
+  names: new Map([[memberId, "Leader"]]), signedDates: new Map(), effectiveDate: () => (month >= "2027-01" ? "2027-01-01" : null), override: () => ownRate, calculation: calculatePayroll({
+    month, vacancies: [],
+    members: [{ id: memberId, position: "SM", parentId: null, contractStartDate: "2026-10-01", appointmentDate: "2026-10-01", engagementEndDate: null, suspensionPeriods: [] }],
+    terms: { SM: { baTarget, paTarget: 150, pbTarget: 200, ba: 10, pa: 30, pbRateBp: 1000 } },
+    sales: [
+      { id: "own", product: "VIP", saleDate: "2026-10-02", closedDealDate: `${month}-01`, tcpCentavos: 200, sellerMemberId: memberId, referrerMemberId: null },
+      { id: "inherited", product: "VIP", saleDate: "2026-09-01", closedDealDate: "2026-09-01", tcpCentavos: 200, sellerMemberId: null, referrerMemberId: null, inheritedMemberIds: [memberId] },
+    ],
+    collections: [
+      { id: "cash", saleId: "own", date: `${month}-01`, amountCentavos: 60 },
+      { id: "assumed", saleId: "inherited", date: `${month}-01`, amountCentavos: 50 },
+    ],
+  }),
+}) }));
 vi.mock("./payroll-evidence", () => ({ assertPayrollEvidence: async () => {} }));
 
 const actor = { userId: "finance", identity: getDevIdentity("dev-finance"), portal: "admin", accountStatus: "active" } as const;
 const admin = { ...actor, userId: "admin", identity: getDevIdentity("dev-admin") };
-afterEach(() => { states.clear(); vi.unstubAllEnvs(); });
+afterEach(() => { states.clear(); baTarget = 100; ownRate = null; vi.unstubAllEnvs(); });
+
+it("exposes the draft targets and the same production inputs and amounts used in Leader Payroll", async () => {
+  expect(await payrollView(actor, "2027-02")).toMatchObject({ lifecycle: "draft", rows: [{
+    memberId, position: "SM", result: { baCentavos: 10, paCentavos: 30, pbCentavos: 20 },
+    extended: { teamTcpCentavos: 200, collectionsCentavos: 60, assumedCreditCentavos: 20 },
+    appliedTargets: { baTarget: 100, paTarget: 150, pbTarget: 200 }, rateEffectiveDate: "2027-01-01",
+  }] });
+  expect(states.size).toBe(0);
+});
+
+it("keeps the prepared and released targets even when current settings change", async () => {
+  vi.stubEnv("AFHOMES_LEADER_PAYROLL_LIVE", "true");
+  const month = "2027-02";
+  await runPayrollCommand(actor, { action: "prepare", month });
+  baTarget = 1_000;
+  const frozen = { result: { baCentavos: 10, paCentavos: 30, pbCentavos: 20 },
+    extended: { teamTcpCentavos: 200, collectionsCentavos: 60, assumedCreditCentavos: 20 },
+    appliedTargets: { baTarget: 100, paTarget: 150, pbTarget: 200 }, rateEffectiveDate: "2027-01-01" };
+  expect(await payrollView(actor, month)).toMatchObject({ lifecycle: "closed", rows: [frozen] });
+  await runPayrollCommand(admin, { action: "approve", month });
+  expect(await payrollView(actor, month)).toMatchObject({ lifecycle: "released", rows: [frozen] });
+});
+
+it("shows the leader's override, freezes it on prepare and leaves old snapshots without one", async () => {
+  vi.stubEnv("AFHOMES_LEADER_PAYROLL_LIVE", "true");
+  const month = "2027-02";
+  ownRate = { ba: 5, pa: null, pbRateBp: null };
+  expect(await payrollView(actor, month)).toMatchObject({ rows: [{ override: { ba: 5, pa: null, pbRateBp: null } }] });
+  await runPayrollCommand(actor, { action: "prepare", month });
+  ownRate = null;
+  expect(await payrollView(actor, month)).toMatchObject({ lifecycle: "closed", rows: [{ override: { ba: 5 } }] });
+  const [row] = states.get(month)!.state.snapshot!;
+  Reflect.deleteProperty(row, "override");
+  ownRate = { ba: 9, pa: null, pbRateBp: null };
+  expect((await payrollView(actor, month)).rows[0].override).toBeNull();
+});
+
+it("does not substitute current targets or an effective date into a legacy snapshot", async () => {
+  const month = "2027-02";
+  const [row] = (await payrollView(actor, month)).rows;
+  const legacyRow = { ...row, result: { baCentavos: 99, paCentavos: 0, pbCentavos: 0 } };
+  Reflect.deleteProperty(legacyRow, "appliedTargets");
+  Reflect.deleteProperty(legacyRow, "rateEffectiveDate");
+  const stored = { version: 3, state: { ledger: [], snapshot: [legacyRow] } };
+  states.set(month, stored);
+  expect(await payrollView(actor, month)).toMatchObject({ lifecycle: "closed", rows: [{
+    result: { baCentavos: 99, paCentavos: 0, pbCentavos: 0 }, appliedTargets: null, rateEffectiveDate: null,
+  }] });
+  expect(states.get(month)).toEqual(stored);
+});
+
+it("serves draft, saved and empty months through the authorized payroll read", async () => {
+  const get = (month: string, role = "finance") => GET(new NextRequest(`http://localhost/api/v1/commissions/payroll?month=${month}`, {
+    headers: { Cookie: `${SESSION_COOKIE}=${role}` },
+  }), { params: Promise.resolve({}) });
+  const month = "2027-02";
+  expect((await get(month, "clerk")).status).toBe(403);
+  expect(await (await get(month)).json()).toMatchObject({ month, lifecycle: "draft", rows: [{ memberId, rateEffectiveDate: "2027-01-01" }] });
+
+  const [row] = (await payrollView(actor, month)).rows;
+  states.set(month, { version: 1, state: { ledger: [], snapshot: [
+    { ...row, rateEffectiveDate: "2027-01-01" },
+    { ...row, memberId: "bb".repeat(16), rateEffectiveDate: "2027-01-15" },
+  ] } });
+  const saved = await get(month);
+  expect(saved.status).toBe(200);
+  expect(saved.headers.get("Cache-Control")).toBe("no-store");
+  expect(await saved.json()).toMatchObject({ month, lifecycle: "closed", rows: [
+    { rateEffectiveDate: "2027-01-01" }, { rateEffectiveDate: "2027-01-15" },
+  ] });
+
+  states.set("2027-01", { version: 1, state: { ledger: [], snapshot: [] } });
+  expect(await (await get("2027-01")).json()).toMatchObject({ month: "2027-01", lifecycle: "closed", rows: [] });
+});
 
 it("applies prior excess only to next-month BA when a different administrator releases it", async () => {
   vi.stubEnv("AFHOMES_LEADER_PAYROLL_LIVE", "true");

@@ -1,6 +1,6 @@
 import "server-only";
 import type { Actor } from "@/server/auth/actor";
-import { dbRead, uniqueViolation } from "@/server/db";
+import { dbRead, dbWrite, uniqueViolation } from "@/server/db";
 import { conflict, transact } from "./common";
 import type { CommissionEffects } from "./commissions";
 
@@ -27,6 +27,30 @@ export async function writePayroll(actor: Actor, month: string, version: number 
     if (!update && uniqueViolation(error)) throw conflict("retry", "Another payroll change was saved. Reload and try again.");
     throw error;
   }
+}
+
+/** One counter for every allowance rate change, so payroll is never prepared from rates that just changed. */
+const RATE_REVISION_KEY = "allowance-rates";
+export const RATE_REVISION_BUMP = `rates: commissionRateLock_updateMany(where: { scheduleKey: { eq: "${RATE_REVISION_KEY}" } }, data: { version_update: { inc: 1 } })`;
+
+/** The row must exist before a transaction can update or check it. */
+export async function ensureRateRevision(): Promise<void> {
+  await dbWrite(`mutation { commissionRateLock_upsert(data: { scheduleKey: "${RATE_REVISION_KEY}" }) }`, {});
+}
+
+export async function readRateRevision(): Promise<number> {
+  await ensureRateRevision();
+  const { commissionRateLock } = await dbRead<{ commissionRateLock: { version: number } | null }>(
+    `query { commissionRateLock(key: { scheduleKey: "${RATE_REVISION_KEY}" }) { version } }`,
+  );
+  return commissionRateLock?.version ?? 0;
+}
+
+/** Aborts the transaction when a rate changed since `readRateRevision`. */
+export function guardRateRevision(effects: CommissionEffects, revision: number): void {
+  effects.definitions.push("$ratesVersion: Int!");
+  effects.variables.ratesVersion = revision;
+  effects.fields.push(`ratesCheck: commissionRateLock_updateMany(where: { scheduleKey: { eq: "${RATE_REVISION_KEY}" }, version: { eq: $ratesVersion } }, data: { version: $ratesVersion }) @check(expr: "this == 1", message: "STALE_ROW")`);
 }
 
 export async function readPayrollMonthLock(month: string) {

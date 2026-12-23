@@ -53,6 +53,22 @@ function workbookRound(numerator: bigint, denominator: bigint): bigint {
   return twice > denominator || (twice === denominator && quotient % BigInt(2) !== BigInt(0)) ? quotient + BigInt(1) : quotient;
 }
 
+/**
+ * How far one stretch is toward a position target (doc 08 section 15.3): sales are team Closed Deal TCP plus credit against the
+ * day-prorated target; collections are collections plus credit against 40% of it. A target is met only when both reach 100.
+ * Whole percents, rounded down with the same exact arithmetic as the calculation.
+ */
+export function targetProgress(part: AllowanceStretch, target: number, daysInMonth: number): { sales: number; collections: number } | null {
+  if (part.days <= 0 || target <= 0) return null;
+  const monthDays = BigInt(daysInMonth);
+  const prorated = BigInt(target) * BigInt(part.days);
+  const credit = BigInt(part.assumedCreditCentavos);
+  return {
+    sales: Number(((BigInt(part.teamTcpCentavos) + credit) * monthDays * BigInt(100)) / prorated),
+    collections: Number(((BigInt(part.collectionsCentavos) + credit) * monthDays * BigInt(250)) / prorated),
+  };
+}
+
 export function calculateAllowances(input: {
   daysInMonth: number;
   terms: AllowanceTerms;

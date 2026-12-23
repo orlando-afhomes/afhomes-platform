@@ -93,20 +93,30 @@ export function ContractCommissionRateNotice({ contract, membership }: ContractR
   if (membership?.cardId || contract.missingCommissionRates.length === 0) return null;
   return (
     <InfoNote title="Approved Commission Rates Needed">
-      <p>AFHomes needs these rates before it can issue the VIP Number.</p>
+      <p>AFHomes needs these rates before it can issue the VIP Number. Add a rate period for the position, or set an approved seller-specific override.</p>
       <ul className="tw:mt-2 tw:space-y-1">
         {contract.missingCommissionRates.map(({ role, memberName }) => {
           const recipient = role === "DSC" ? "closing seller" : "referrer";
           return (
             <li key={role} className="tw:flex tw:flex-wrap tw:items-baseline tw:gap-x-3">
               <span>{memberName ? `${memberName} needs an approved VIP ${recipient} rate.` : `The ${recipient} needs an approved VIP rate.`}</span>
-              {access.rates && contract.sale ? (
-                <Link
-                  href={`/admin/commissions?tab=rates&sale=${encodeURIComponent(contract.sale.id)}&role=${role}`}
-                  className="tw:font-semibold tw:text-primary tw:underline tw:underline-offset-4"
-                >
-                  Set {role === "DSC" ? "Closing Seller" : "Referrer"} Rate
-                </Link>
+              {access.rates ? (
+                <>
+                  <Link
+                    href="/admin/commissions?tab=rates"
+                    className="tw:font-semibold tw:text-primary tw:underline tw:underline-offset-4"
+                  >
+                    Open Rate Schedule
+                  </Link>
+                  {contract.sale ? (
+                    <Link
+                    href={`/admin/commissions?tab=commissions&sale=${encodeURIComponent(contract.sale.id)}&role=${role}`}
+                      className="tw:font-semibold tw:text-primary tw:underline tw:underline-offset-4"
+                    >
+                      Set {role === "DSC" ? "Closing Seller" : "Referrer"} Override
+                    </Link>
+                  ) : null}
+                </>
               ) : null}
             </li>
           );

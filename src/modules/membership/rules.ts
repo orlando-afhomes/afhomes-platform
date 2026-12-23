@@ -22,6 +22,13 @@ export function vipMonthPrefix(date: string): string {
   return `${date.slice(2, 4)}${date.slice(5, 7)}`;
 }
 
+/** The issuance date encoded as YYMMDD in a valid VIP Number, if any. */
+export function vipNumberIssueDate(vipNumber: string | null | undefined): string | null {
+  if (!vipNumber || !/^\d{11}[A-Z0-9]{2}[CT]\d{2}[SN]$/.test(vipNumber)) return null;
+  const date = `20${vipNumber.slice(0, 2)}-${vipNumber.slice(2, 4)}-${vipNumber.slice(4, 6)}`;
+  return parseManilaDateOnly(date) ? date : null;
+}
+
 /**
  * Next NNNNN for a number issued on `date` (doc 06 section 6.1): one running sequence per Manila calendar
  * month, continuing across days and restarting at 00001 only when a new month starts.

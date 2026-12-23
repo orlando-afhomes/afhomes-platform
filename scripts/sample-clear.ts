@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { getAuth } from "firebase-admin/auth";
 import { getStorage } from "firebase-admin/storage";
-import { isProtectedEmail, isSampleEmail } from "@/data/seed/sample-marker";
+import { SAMPLE_ALLOWANCE_START, isProtectedEmail, isSampleEmail } from "@/data/seed/sample-marker";
 import { assertSeedTarget } from "@/data/seed/target-guard";
 import { listAll } from "@/server/db";
 import { getAdminApp } from "@/server/firebase-admin";
@@ -94,6 +94,14 @@ await include("accreditation", [["member", "member"]]);
 await include("accreditationNumber", [["accreditation", "accreditation"], ["member", "member"]], "id", true);
 await include("igpAccreditation", [["member", "member"]]);
 await include("commissionRateSetting", [["member", "member"]], "product");
+await include("allowanceOverride", [["member", "member"]]);
+await include("payrollProfile", [["member", "member"]], "position");
+const sampleRatePeriods = await listAll<{ id: string }>("commissionRatePeriods", "id", { where: "{ sample: { eq: true } }" });
+deletes.set("commissionRatePeriod", { where: "{ sample: { eq: true } }", count: sampleRatePeriods.length });
+// Version 1 is the untouched seed row; a row edited in Allowance Rates has a later version and is kept.
+const datedAllowances = `{ startMonth: { eq: "${SAMPLE_ALLOWANCE_START}" }, version: { eq: 1 } }`;
+const sampleAllowancePeriods = await listAll<{ position: string }>("allowanceRatePeriods", "position", { where: datedAllowances });
+deletes.set("allowanceRatePeriod", { where: datedAllowances, count: sampleAllowancePeriods.length });
 await include("allowanceReview", [["member", "member"]]);
 await include("seatVacancy", [["seatMember", "member"]]);
 await include("roleAssignment", [["user", "userAccount"]], "role");

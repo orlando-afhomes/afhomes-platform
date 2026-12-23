@@ -62,7 +62,7 @@ General commission, allowance and clawback rules are in doc 08; receipt approval
 1. **Scope.** Only IGP sales made through the AFhomes channel (Partner Code `A`). JA&D's own-channel sales stay in JA&D's books.
 2. **Series Number.** 16 characters, `A YYMMDD NNNN T P MM S`. Issued once, when the reservation fee is paid. NNNN is monthly and restarts at 0001. T is the TCP band in whole millions, rounded up. The number is never edited; a change of property, TCP band or scheme cancels the number and issues a new one.
 3. **JA&D accreditation.** `JAI`/`JAO` + YYMM + NNNN is stored separately on the seller, with its own approval date and its own one-year validity, renews under its own rules, and is used only on IGP sales. VIP sales use only the AFhomes AA number.
-4. **Pay.** Closed Deal at 10% approved collection. DSC and DRI at each person's IGP rate, frozen at issue. 40% of the commission is released in the month the sale reaches 40% approved collection and the rest in the month of full payment, each paid in that month's month-end payout. Paid even if the person has left (OCT R27). Clawbacks follow doc 08 (R9). Assumed collection credit for IGP is 20% (AUG R23). IGP counts in team KPIs (VIP + IGP).
+4. **Pay.** Closed Deal at 10% approved collection. DSC and DRI resolved from the dated IGP position rate schedule or an approved seller-specific override covering the issue date, frozen at issue. 40% of the commission is released in the month the sale reaches 40% approved collection and the rest in the month of full payment, each paid in that month's month-end payout. Paid even if the person has left (OCT R27). Clawbacks follow doc 08 (R9). Assumed collection credit for IGP is 20% (AUG R23). IGP counts in team KPIs (VIP + IGP).
 5. **Documents.** A checklist under the same Series Number (Reservation & Acknowledgement, Contract to Sell, Goodwill of VIP grant, Deed of Absolute Sale, Formal VIP Grant, Long-Term Lease, SPA), with dates and signers. Documents are not generated.
 
 ---
@@ -138,7 +138,7 @@ Length check: 1 + 6 + 4 + 1 + 1 + 2 + 1 = 16.
 ## 8. Commission (DSC and DRI)
 
 1. Per-sale commission goes only to the closing seller (DSC) and the referrer (DRI), IST or OST (doc 08).
-2. The DSC rate is taken from the closing seller's IGP rate and the DRI rate from the referrer's IGP rate, both frozen on the sale when the Series Number is issued (OPS §4.2; OCT R30). Rates are maintained on the seller record by the Administrator or the Super Administrator; no values are set here.
+2. The DSC rate is taken from the closing seller's IGP rate and the DRI rate from the referrer's IGP rate. Both are resolved at the Series Number issuance date (Asia/Manila) from the dated IGP position rate schedule for the seller's position, or from an approved seller-specific override, and are frozen on the sale when the Series Number is issued, subject to the audited recorded-rate correction in doc 08 §9.3 (OPS §4.2; OCT R30; doc 08 §9; owner amendments 2026-12-17 and 2026-12-18). The schedule has separate DSC and DRI periods per position (SVD, SSM, SM, OST), with inclusive effective dates and no overlaps; expired periods are read-only; every change is audited. No rate figure is fixed in this document and no approval reference is used. If no period covers the issuance date and the seller has no approved override, pause Series Number issuance until the rate is recorded. The company workbook's shipped IGP defaults (DSC 8%, DRI 4%, Accreditation Director Console) are configurable starting figures, not fixed values.
 3. Basis: the contract TCP.
 4. Release: 40% of each commission in the month the sale reaches Stage 1, and the remaining 60% in the month of full payment; each paid in that month's month-end payout (OPS §5, §6.1; AUG R13).
 5. Commission attached to a sale is paid whatever happens to the person later: resignation, termination (including for fraud), or suspension. An IGP remainder falling due years later on full payment is still paid (OCT R27).
@@ -209,7 +209,7 @@ Audit: sale entry and approval; Series Number issuance; cancel and reissue with 
 - [ ] A seller without a JA&D accreditation number refused as closing seller or referrer.
 - [ ] Cancellation records the refund amount and date decided outside the system, and any clawback.
 - [ ] Closed Deal at the frozen 10% threshold; Stage 1 at 40%; full payment at 100%.
-- [ ] DSC and DRI rates frozen at issue; 40% / 60% staged release in month-end payouts.
+- [ ] IGP DSC and DRI rates resolved from the dated position schedule or approved override and frozen at issue; 40% / 60% staged release in month-end payouts.
 - [ ] Commission not stopped by the person's status; clawbacks on sale events only.
 - [ ] IGP counts in team KPI; 20% assumed collection credit.
 - [ ] Document checklist with dates and signers; no document generation.
@@ -286,3 +286,20 @@ These rulings take precedence over earlier text in this document where they diff
 ## Owner decision amendment (2026-12-17, cash receipt numbers)
 
 IGP cash receipts use the shared purpose-prefixed system numbers from doc 07 (2026-12-17 amendment): `RES-YYYYMMDD-NNNN` for a reservation payment, `DWN-YYYYMMDD-NNNN` for a down payment, `INS-YYYYMMDD-NNNN` for an installment and `FUL-YYYYMMDD-NNNN` for a full payment. Existing recorded numbers stay unchanged. The entry form shows "Assigned Automatically" for Cash with the helper text "Payment reference is generated automatically." Uniqueness checks and paper-number reservations cover all prefixes.
+
+## Owner decision amendment (2026-12-17, date-effective IGP rate schedule)
+
+This ruling takes precedence over earlier text in this document where they differ (section 1 item 4, section 8 item 2, section 11 and the acceptance criteria). It mirrors the doc 08 section 9 amendment of the same date.
+
+1. **IGP rate periods.** IGP DSC and DRI rates use the same dated position schedule as VIP but as a separate IGP schedule: periods are keyed by position (SVD, SSM, SM, OST) and commission type (DSC, DRI), with rate 0–100%, effective-from and optional effective-until dates (both inclusive), no overlapping periods, gap warnings, and expired periods read-only. Every schedule change is logged old-to-new with actor and date.
+2. **Selection and freeze at Series Number issuance.** The period covering the IGP Series Number issuance date (Asia/Manila) supplies the rate automatically for the closing seller's DSC and the referrer's DRI; an approved seller-specific override takes precedence, including an approved zero. Both rates are frozen on the sale at issuance and stay unchanged except through the audited recorded-rate correction in doc 08 §9.3. If no period covers the date and the seller has no approved override, pause Series Number issuance with a clear message. No approval reference is used.
+3. **No fixed figure.** The IGP DSC/DRI rates are configurable; the Accreditation workbook's shipped defaults (DSC IGP 8%, DRI IGP 4%) are recorded only as source basis (OPS v2.3; Workbook 2 IGP Sales Register freezes the salesperson's DSC and referrer's DRI at issue). JA&D's separate rates and SVD Override do not apply to AFHomes.
+4. **Release and other rules unchanged.** IGP commission basis, Closed Deal at 10%, 40% / 60% release, status independence, clawbacks and team credit are unchanged.
+
+## Owner decision amendment (2026-12-18, editing a recorded IGP commission rate)
+
+This ruling mirrors the doc 08 section 9.3 recorded-rate correction of the same date and takes precedence over earlier text in this document where they differ.
+
+1. An Administrator or the Super Administrator (`commission.approve`) may edit the recorded DSC or DRI rate on one IGP commission row from the Seller Commissions Actions menu or commission details sheet, with a required reason, while the row is `Released` or on an unapproved `On hold` and before it is included in an approved payout list, has a recorded payout, or is `Paid`.
+2. The amount is recalculated from the same contract TCP basis using the IGP stage share: 40% for a Stage 1 row and 60% for a full-payment row. The other stage row on the same sale is not changed by this edit.
+3. A prepared but unapproved payout list entry is updated in the same transaction. Old and new rate and amount, actor, date, reason and affected payout list are logged; seller-specific overrides, dated rate periods and other sales are unchanged.

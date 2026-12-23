@@ -1,29 +1,33 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { useSearchParams } from "next/navigation";
-import { useCommissionRates } from "@/data/business-queries";
+import { useEffect, useState, type ReactNode } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AreaPage } from "@/shared/components/admin";
-import { Button } from "@/shared/ui/button";
 import { ADMIN_AREA_TABS, type AdminAreaTabValue } from "../navigation";
 import { useAdminAreaTabAccess } from "../use-navigation";
 import { LeaderPayrollPanel } from "./leader-payroll";
+import { AllowanceRatesPanel } from "./allowance-rates";
 import { CommissionRatesPanel, type RateSaleContext } from "./commission-assignment";
-import { CommissionRecoveryPanel, CommissionsPanel, useCommissionRecoveryVisible } from "./commissions-page";
-
-function SetRateButton({ onClick }: { onClick: () => void }) {
-  const rates = useCommissionRates(true);
-  return <Button type="button" disabled={!rates.data} onClick={onClick}>Set Rate</Button>;
-}
+import { CommissionRecoveryPanel, useCommissionRecoveryVisible } from "./commissions-page";
+import { SellerCommissionsPanel } from "./seller-commissions";
 
 export function CommissionsAreaPage() {
   const access = useAdminAreaTabAccess("commissions");
   const recoveryVisible = useCommissionRecoveryVisible();
+  const router = useRouter();
   const params = useSearchParams();
-  const saleId = access.rates && params?.get("tab") === "rates" ? params.get("sale") : null;
+  const saleId = access.commissions && ["commissions", "rates"].includes(params?.get("tab") ?? "")
+    ? params.get("sale") : null;
   const saleRole = params?.get("role") === "DRI" ? "DRI" : "DSC";
   const saleContext: RateSaleContext | undefined = saleId ? { saleId, role: saleRole } : undefined;
   const saleLink = saleId ? `${saleId}:${saleRole}` : "";
+  useEffect(() => {
+    if (saleId && params?.get("tab") === "rates") {
+      const next = new URLSearchParams(params.toString());
+      next.set("tab", "commissions");
+      router.replace(`/admin/commissions?${next}`);
+    }
+  }, [params, router, saleId]);
   const [seenSaleLink, setSeenSaleLink] = useState(saleLink);
   const [editing, setEditing] = useState(Boolean(saleLink));
   if (seenSaleLink !== saleLink) {
@@ -42,10 +46,15 @@ export function CommissionsAreaPage() {
     setEditing(open);
   };
   const panels: Record<AdminAreaTabValue<"commissions">, () => ReactNode> = {
-    commissions: () => <CommissionsPanel />,
+    commissions: () => (
+      <SellerCommissionsPanel tableActions={
+        <CommissionRatesPanel editing={editing} onEditingChange={onEditingChange} saleContext={saleContext} showSchedule={false} />
+      } />
+    ),
     recovery: () => <CommissionRecoveryPanel />,
-    rates: () => <CommissionRatesPanel editing={editing} onEditingChange={onEditingChange} saleContext={saleContext} />,
+    rates: () => <CommissionRatesPanel editing={false} onEditingChange={onEditingChange} />,
     allowances: () => <LeaderPayrollPanel />,
+    "allowance-rates": () => <AllowanceRatesPanel />,
   };
   const tabs = ADMIN_AREA_TABS.commissions.map(({ label, value }) => ({
     label,
@@ -59,10 +68,6 @@ export function CommissionsAreaPage() {
       anyOf={["commissions", "sales"]}
       title="Commissions"
       tabs={tabs}
-      actions={(active) => {
-        if (active === "rates") return <SetRateButton onClick={() => setEditing(true)} />;
-        return null;
-      }}
     />
   );
 }

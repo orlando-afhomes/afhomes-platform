@@ -48,6 +48,7 @@ export function AdminPage({
   crumbs,
   actions,
   back,
+  backInline = false,
   allowed = true,
   embedded = false,
   children,
@@ -55,11 +56,12 @@ export function AdminPage({
   anyOf: readonly AdminModuleId[];
   title: string;
   /** One short sentence at most; prefer none (owner ruling 2026-11-15: less text). */
-  description?: string;
+  description?: ReactNode;
   crumbs: BreadcrumbItem[];
   actions?: ReactNode;
   /** A Back link shown above the title, outside the actions row (so it never folds into the "..." menu). */
   back?: ReactNode;
+  backInline?: boolean;
   allowed?: boolean;
   embedded?: boolean;
   children: ReactNode;
@@ -90,7 +92,7 @@ export function AdminPage({
   return (
     <PageContainer>
       <Breadcrumbs items={withSectionHrefs([{ label: "Dashboard", href: "/admin" }, ...crumbs])} />
-      <DashboardHeader title={title} description={description} actions={actions} back={back} />
+      <DashboardHeader title={title} description={description} actions={actions} back={back} backInline={backInline} />
       <div className="tw:mt-6 tw:flex tw:flex-col tw:gap-6">{children}</div>
     </PageContainer>
   );

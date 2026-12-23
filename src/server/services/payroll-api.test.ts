@@ -14,7 +14,7 @@ describe.skipIf(!up)("payroll settings API", () => {
   let route: typeof import("@/app/api/v1/commissions/payroll-settings/route");
   let admin: string;
   let finance: string;
-  const input = { kind: "profile", memberId, version: 0, reason: "Test service terms", appointmentDate: "2026-09-01", engagementEndDate: null, suspensionPeriods: [], overrides: { ba: 0, pa: null, pbRateBp: 200 } };
+  const input = { kind: "profile", memberId, version: 0, reason: "Test service terms", appointmentDate: "2026-09-01", engagementEndDate: null, suspensionPeriods: [] };
 
   beforeAll(async () => {
     db = await import("@/server/db");
@@ -40,7 +40,7 @@ describe.skipIf(!up)("payroll settings API", () => {
   it("persists versioned settings, replays duplicates, and audits only winning writes", async () => {
     const put = (body: typeof input, key?: string) => call(route.POST, { path, method: "POST", cookie: admin, body, key });
     const key = randomUUID();
-    expect(await put(input, key)).toMatchObject({ status: 200, body: { profile: { memberId, version: 1, overrides: { ba: 0 } } } });
+    expect(await put(input, key)).toMatchObject({ status: 200, body: { profile: { memberId, version: 1 } } });
     const duplicate = await put(input, key);
     expect(duplicate.status).toBe(200);
     expect(duplicate.headers.get("idempotent-replay")).toBe("true");

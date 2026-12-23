@@ -6,16 +6,17 @@ import { LeaderPayrollPanel } from "./leader-payroll";
 
 const path = "/api/v1/commissions/payroll";
 const settingsPath = "/api/v1/commissions/payroll-settings";
-const terms = { baTarget: 0, paTarget: 0, pbTarget: 0, ba: 0, pa: 0, pbRateBp: 0 };
-const settings = { profiles: [], positionTerms: { SM: { version: 0, terms }, SSM: { version: 0, terms }, SVD: { version: 0, terms } } };
+const settings = { profiles: [] };
 const withSettings = (handler?: ApiHandler): ApiHandler => (url, init) =>
-  url.pathname === settingsPath ? json(settings) : handler?.(url, init);
+  url.pathname === settingsPath ? json(settings)
+  : url.pathname === "/api/v1/commissions/allowance-rates" ? json({ currentMonth: "2027-01", positions: [], overrides: [], leaders: [] }) : handler?.(url, init);
 type Row = LeaderPayrollView["rows"][number];
 const leader: Row = {
   memberId: "leader-1", memberName: "Rosa Cruz", position: "SM",
-  status: "Released", netCentavos: 123450, confirmedCentavos: 0, balanceCentavos: 123450,
+  status: "Released", override: null, netCentavos: 123450, confirmedCentavos: 0, balanceCentavos: 123450,
   deductionsCentavos: 0, adjustmentsCentavos: 0, carriedEarlyBaCentavos: 0, corrections: [], excessEarlyBaCentavos: 0, issues: [], advances: [], sources: [],
   result: { baCentavos: 123450, paCentavos: 0, pbCentavos: 0 },
+  appliedTargets: null, rateEffectiveDate: null,
   qualifying: { days: 10, teamTcpCentavos: 0, collectionsCentavos: 0, assumedCreditCentavos: 0 },
   extended: { days: 0, teamTcpCentavos: 0, collectionsCentavos: 0, assumedCreditCentavos: 0 },
   payments: [{ id: "payment-1", amountCentavos: 123450, paidOn: "2026-12-01", method: "cash", reference: "REF-1", proofId: "proof-1", confirmed: false }],
@@ -23,7 +24,7 @@ const leader: Row = {
 
 function register(month: string, rows: Row[] = [leader], overrides: Partial<LeaderPayrollView> = {}): LeaderPayrollView {
   return {
-    month, rows, issues: [], lifecycle: "released", liveEnabled: false,
+    month, positionRates: null, rows, issues: [], lifecycle: "released", liveEnabled: false,
     canPrepare: true, canApprove: true, canWithhold: true, canRecordPayment: true,
     canConfirmPayment: true, canRequestEarly: true, canApproveEarly: true, canCorrect: true, canViewProof: true, ...overrides,
   };
@@ -120,7 +121,7 @@ describe("leader payroll register", () => {
     const confirmation = await screen.findByRole("alertdialog");
     expect(commands).toEqual([]);
     fireEvent.click(await within(confirmation).findByRole("button", { name: "Prepare payroll" }));
-    await screen.findByText("Closed");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Prepare payroll" })).not.toBeInTheDocument());
     expect(commands).toEqual([{ action: "prepare", month }]);
   });
 
@@ -130,16 +131,8 @@ describe("leader payroll register", () => {
       return json(register(url.searchParams.get("month")!, [leader], { lifecycle: "closed", liveEnabled: true }));
     }));
 
-    expect(await screen.findByText("Closed")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Approve payroll" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Approve payroll" })).toBeInTheDocument();
     expect(screen.queryByText("Paid")).not.toBeInTheDocument();
-
-    const smTerms = screen.getByRole("group", { name: "SM position terms" });
-    const termsButton = within(smTerms).getByRole("button", { name: "SM" });
-    await waitFor(() => expect(termsButton).toBeEnabled());
-    fireEvent.click(termsButton);
-    expect(await screen.findByRole("dialog", { name: "Position terms · SM" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     fireEvent.click(await screen.findByRole("row", { name: /rosa cruz/i }));
     const details = await screen.findByRole("dialog", { name: "Rosa Cruz" });
@@ -228,5 +221,44 @@ describe("leader payroll register", () => {
     failed = false;
     fireEvent.click(screen.getByRole("button", { name: /retry|try again/i }));
     expect(await screen.findByRole("row", { name: /rosa cruz/i })).toBeInTheDocument();
+  });
+});
+
+describe("leader overrides on the register", () => {
+  const rates = {
+    currentMonth: "2027-01", positions: [], leaders: [],
+    overrides: [
+      { memberId: leader.memberId, memberName: leader.memberName, position: "SM", startMonth: "2026-10", version: 1, ba: 100, pa: null, pbRateBp: null, status: "expired", canEdit: false, canDelete: false },
+      { memberId: leader.memberId, memberName: leader.memberName, position: "SM", startMonth: "2027-01", version: 2, ba: 200, pa: null, pbRateBp: null, status: "active", canEdit: true, canDelete: true },
+    ],
+  };
+  const serve: ApiHandler = (url) => {
+    if (url.pathname === "/api/v1/commissions/allowance-rates") return json(rates);
+    if (url.pathname === settingsPath) return json(settings);
+    if (url.pathname === path) return json(register(url.searchParams.get("month")!, [{ ...leader, override: { ba: 200, pa: null, pbRateBp: null } }]));
+  };
+
+  it("marks the row and lets a rate manager edit or delete current overrides only", async () => {
+    renderWithApi(<LeaderPayrollPanel />, "dev-admin", serve);
+    const row = await screen.findByRole("row", { name: /rosa cruz/i });
+    expect(within(row).getByText("Override")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Override" })).toBeEnabled());
+    fireEvent.click(row);
+    const details = await screen.findByRole("dialog", { name: "Rosa Cruz" });
+    expect(within(details).getByText("Applied override")).toBeInTheDocument();
+    expect(within(details).getAllByRole("button", { name: "Edit" })).toHaveLength(1);
+    expect(within(details).getAllByRole("button", { name: "Delete" })).toHaveLength(1);
+    expect(within(details).getByText("Expired")).toBeInTheDocument();
+  });
+
+  it("shows Finance the override without any way to change it", async () => {
+    renderWithApi(<LeaderPayrollPanel />, "dev-finance", serve);
+    const row = await screen.findByRole("row", { name: /rosa cruz/i });
+    expect(within(row).getByText("Override")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Override" })).not.toBeInTheDocument();
+    fireEvent.click(row);
+    const details = await screen.findByRole("dialog", { name: "Rosa Cruz" });
+    expect(within(details).getByText("Applied override")).toBeInTheDocument();
+    expect(within(details).queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
   });
 });

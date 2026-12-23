@@ -22,6 +22,7 @@ describe.skipIf(!up)("deal approval rate gate (emulators)", () => {
   let memberId = "";
   let contractId = "";
   let saleId = "";
+  let removedPeriods: Array<{ id: string; product: string; designation: string; role: string; rateBp: number; effectiveFrom: string; effectiveUntil: string | null; version: number; sample: boolean }> = [];
 
   beforeAll(async () => {
     contracts = await import("@/server/services/contracts");
@@ -47,6 +48,14 @@ describe.skipIf(!up)("deal approval rate gate (emulators)", () => {
     memberId = inserted.members[0]?.id ?? "";
     if (!memberId) throw new Error("Could not read the test seller after insert.");
 
+    // Remove the sample OST VIP DSC period so this seller has no override or covering period.
+    const periods = await db.dbRead<{ commissionRatePeriods: typeof removedPeriods }>(
+      `query($p: String!, $d: String!, $r: String!) { commissionRatePeriods(where: { product: { eq: $p }, designation: { eq: $d }, role: { eq: $r } }) { id product designation role rateBp effectiveFrom effectiveUntil version sample } }`,
+      { p: "VIP", d: "OST", r: "DSC" },
+    );
+    removedPeriods = periods.commissionRatePeriods;
+    await db.dbWrite(`mutation { commissionRatePeriod_deleteMany(where: { product: { eq: "VIP" }, designation: { eq: "OST" }, role: { eq: "DSC" } }) }`);
+
     const { id: customerId } = await buyers.create();
 
     const contract = await contracts.prepareContract(admin, {
@@ -63,6 +72,11 @@ describe.skipIf(!up)("deal approval rate gate (emulators)", () => {
   }, 90_000);
 
   afterAll(async () => {
+    for (const period of removedPeriods) {
+      await db.dbWrite(`mutation($d: CommissionRatePeriod_Data!) { commissionRatePeriod_insert(data: $d) }`, {
+        d: { id: period.id, product: period.product, designation: period.designation, role: period.role, rateBp: period.rateBp, effectiveFrom: period.effectiveFrom, effectiveUntil: period.effectiveUntil, version: period.version, sample: period.sample },
+      }).catch(() => undefined);
+    }
     if (saleId) await db.dbWrite(`mutation($id: UUID!) { sale_delete(id: $id) }`, { id: saleId }).catch(() => undefined);
     if (contractId) await db.dbWrite(`mutation($id: UUID!) { contract_delete(id: $id) }`, { id: contractId }).catch(() => undefined);
     if (memberId) await db.dbWrite(`mutation($id: UUID!) { member_delete(id: $id) }`, { id: memberId }).catch(() => undefined);

@@ -26,6 +26,16 @@ type RegistrationOutcome = { customerId: string } & (
   | { status: "reservation-failed"; contractId: string; error: unknown }
 );
 
+/** Draft save already uploaded the ID images; submitting the stripped input avoids uploading them a second time. */
+function withoutImages(customer: CustomerDraftInput): CustomerDraftInput {
+  const { governmentIdImage: _primary, supplementaryHolder, ...rest } = customer;
+  void _primary;
+  if (!supplementaryHolder) return rest as CustomerDraftInput;
+  const { governmentIdImage: _supplementary, ...holder } = supplementaryHolder;
+  void _supplementary;
+  return { ...rest, supplementaryHolder: holder } as CustomerDraftInput;
+}
+
 export async function registerCustomer(
   repositories: RegistrationRepositories,
   { customer, draftId, contract }: CustomerRegistrationInput,
@@ -36,7 +46,7 @@ export async function registerCustomer(
   const customerId = draft.id;
 
   try {
-    await repositories.customers.submit(customerId, customer);
+    await repositories.customers.submit(customerId, withoutImages(customer));
   } catch (error) {
     if (error instanceof CustomerValidationError) return { status: "draft-kept", customerId, errors: error.errors };
     throw error;

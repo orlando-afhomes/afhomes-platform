@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { useCommissionAction, useCommissionClawbackAction, useCommissionClawbacks, useCommissions, useOperation } from "@/data/business-queries";
 import { useAccessSnapshot } from "@/data/access-snapshot";
 import type { CommissionView } from "@/data/contracts/commission-repository";
+import { commissionRoleLabel, commissionStatusLabel } from "@/modules/commissions/types";
 import type { TableOrder } from "@/shared/lib/table-order";
 import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm";
@@ -15,11 +16,10 @@ import { QueryState } from "@/shared/components/modern/query-state";
 import { AdminStatGrid, AdminStatCard } from "@/shared/components/admin";
 import { Ban, BadgeCheck, Check, CircleCheck, CircleSlash, Clock, HandCoins, ReceiptText, RotateCcw, SlidersHorizontal, X } from "lucide-react";
 import { AdjustDialog, awaitingConfirmation, canAdjustCommission, canCancelCommission, COMMISSION_COLUMNS, CommissionDetailsSheet, HoldDialog, menuItemButtons, PayEarlyDialog, PayoutDialog, readyToPay, type CommissionMenuItem } from "../components/commission-shared";
-import { CommissionPayoutBar } from "./commission-payouts";
 import { clawbackBalance } from "@/modules/commissions/rules";
-import type { CommissionClawback } from "@/modules/commissions/types";
+import type { CommissionClawback, CommissionProduct } from "@/modules/commissions/types";
 import { MoneyField, TextField } from "@/shared/forms/modern";
-import { formatPeso, parsePesoToCentavos } from "@/shared/lib/money";
+import { formatBasisPoints, formatPeso, parsePesoToCentavos } from "@/shared/lib/money";
 import { formatDate } from "@/shared/lib/format-date";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
 import { ReadOpenedRecord, useMarkRecordRead, useUnreadRows } from "../notifications/record-read";
@@ -38,16 +38,60 @@ const COMMISSION_ORDER: TableOrder<CommissionView> = {
 type DialogState = { kind: "adjust" | "cancel" | "hold" | "payout" | "payEarly" | "void"; commission: CommissionView } | null;
 
 /** Payout filter options added to the status filter for payout staff. */
-const PAYOUT_FILTERS: Record<string, { label: string; matches: (item: CommissionView) => boolean }> = {
+export const PAYOUT_FILTERS: Record<string, { label: string; matches: (item: CommissionView) => boolean }> = {
   ready: { label: "Ready to pay", matches: readyToPay },
   awaiting: { label: "Waiting for confirmation", matches: awaitingConfirmation },
 };
 
+export function CommissionTotals({ records, compact = false }: { records: readonly CommissionView[]; compact?: boolean }) {
+  const sum = (status: CommissionView["status"]) => records.reduce((total, item) =>
+    item.status === status ? total + item.amountCentavos : total, 0);
+  if (compact) {
+    return (
+      <dl className="tw:grid tw:grid-cols-2 tw:divide-x tw:divide-y tw:divide-border tw:overflow-hidden tw:rounded-xl tw:border tw:border-border tw:bg-card tw:sm:grid-cols-4 tw:sm:divide-y-0">
+        <div className="tw:flex tw:items-center tw:gap-3 tw:px-4 tw:py-3">
+          <span className="tw:grid tw:size-9 tw:shrink-0 tw:place-items-center tw:rounded-lg tw:bg-primary/10 tw:text-primary"><BadgeCheck aria-hidden="true" className="tw:size-4" /></span>
+          <div><dt className="tw:text-xs tw:text-muted-foreground">Approved, unpaid</dt><dd className="tw:mt-0.5 tw:font-semibold tw:tabular-nums"><Money value={sum("approved")} /></dd></div>
+        </div>
+        <div className="tw:flex tw:items-center tw:gap-3 tw:px-4 tw:py-3">
+          <span className="tw:grid tw:size-9 tw:shrink-0 tw:place-items-center tw:rounded-lg tw:bg-warning/10 tw:text-[var(--color-warning-strong)]"><Clock aria-hidden="true" className="tw:size-4" /></span>
+          <div><dt className="tw:text-xs tw:text-muted-foreground">On hold</dt><dd className="tw:mt-0.5 tw:font-semibold tw:tabular-nums"><Money value={sum("on_hold")} /></dd></div>
+        </div>
+        <div className="tw:flex tw:items-center tw:gap-3 tw:px-4 tw:py-3">
+          <span className="tw:grid tw:size-9 tw:shrink-0 tw:place-items-center tw:rounded-lg tw:bg-success/10 tw:text-[var(--color-success-strong)]"><CircleCheck aria-hidden="true" className="tw:size-4" /></span>
+          <div><dt className="tw:text-xs tw:text-muted-foreground">Paid</dt><dd className="tw:mt-0.5 tw:font-semibold tw:tabular-nums"><Money value={sum("paid")} /></dd></div>
+        </div>
+        <div className="tw:flex tw:items-center tw:gap-3 tw:px-4 tw:py-3">
+          <span className="tw:grid tw:size-9 tw:shrink-0 tw:place-items-center tw:rounded-lg tw:bg-muted tw:text-muted-foreground"><ReceiptText aria-hidden="true" className="tw:size-4" /></span>
+          <div><dt className="tw:text-xs tw:text-muted-foreground">Records</dt><dd className="tw:mt-0.5 tw:font-semibold tw:tabular-nums">{records.length}</dd></div>
+        </div>
+      </dl>
+    );
+  }
+  return (
+    <AdminStatGrid>
+      <AdminStatCard label="Approved, Unpaid" value={<Money value={sum("approved")} />} icon={BadgeCheck} tone="brand" />
+      <AdminStatCard label="On Hold" value={<Money value={sum("on_hold")} />} icon={Clock} tone="warning" />
+      <AdminStatCard label="Paid" value={<Money value={sum("paid")} />} icon={CircleCheck} tone="success" />
+      <AdminStatCard label="Records" value={records.length} icon={ReceiptText} tone="neutral" />
+    </AdminStatGrid>
+  );
+}
+
+const sellerRecordColumns: ColumnDef<CommissionView, unknown>[] = [
+  ...COMMISSION_COLUMNS.filter((column) => column.id !== "recipient"),
+  { id: "rate", header: "Type / rate", cell: ({ row }) => (
+    <span className="tw:flex tw:flex-col tw:gap-0.5">
+      <span className="tw:font-medium">{row.original.role ? `${commissionRoleLabel(row.original.role)} (${row.original.role})` : "Commission"}</span>
+      <span className="tw:text-xs tw:text-muted-foreground">{formatBasisPoints(row.original.percentBp)} recorded</span>
+    </span>
+  ) },
+];
+
 /**
- * Commissions tab of the Commissions area: everyone with the commissions grant sees the records their scope allows;
- * workflow actions need commission.approve, and payout staff also get the month-end payout bar and per-row payout fixes.
+ * Commission records for a single recipient and product, with record-level actions.
  */
-export function CommissionsPanel() {
+export function CommissionsPanel({ recipientMemberId, product, compactTotals = false }: { recipientMemberId: string; product: CommissionProduct; compactTotals?: boolean }) {
   const canApprove = useOperation("commission.approve");
   const canPayout = useOperation("commission.payout");
   const canPayEarly = useOperation("commission.payout.early");
@@ -59,11 +103,10 @@ export function CommissionsPanel() {
   const [state, setState] = useState<DialogState>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
 
-  const all = useMemo(() => commissions.data ?? [], [commissions.data]);
-  const totals = useMemo(() => {
-    const sum = (status: CommissionView["status"]) => all.filter((item) => item.status === status).reduce((total, item) => total + item.amountCentavos, 0);
-    return { approved: sum("approved"), held: sum("on_hold"), paid: sum("paid") };
-  }, [all]);
+  const all = useMemo(
+    () => (commissions.data ?? []).filter((item) => item.recipientMemberId === recipientMemberId && item.product === product),
+    [commissions.data, recipientMemberId, product],
+  );
 
   /** Workflow actions for a commission, in the row menu and the details sheet footer. */
   const itemsFor = (item: CommissionView): CommissionMenuItem[] => {
@@ -75,7 +118,7 @@ export function CommissionsPanel() {
       if (item.status === "on_hold") items.push({ key: "void", label: "Void Payout", tone: "danger", icon: Ban, onClick: () => setState({ kind: "void", commission: item }) });
     }
     if (!canApprove) return items;
-    if (canAdjustCommission(item)) items.push({ key: "adjust", label: "Adjust", tone: "warning", icon: SlidersHorizontal, onClick: () => setState({ kind: "adjust", commission: item }) });
+    if (canAdjustCommission(item)) items.push({ key: "adjust", label: "Edit Rate", tone: "warning", icon: SlidersHorizontal, onClick: () => setState({ kind: "adjust", commission: item }) });
     if (item.status === "on_hold") items.push({ key: "hold", label: "Resolve Hold", tone: "warning", icon: Clock, onClick: () => setState({ kind: "hold", commission: item }) });
     if (canCancelCommission(item)) items.push({ key: "cancel", label: "Cancel Commission", tone: "danger", icon: X, onClick: () => setState({ kind: "cancel", commission: item }) });
     return items;
@@ -83,55 +126,42 @@ export function CommissionsPanel() {
   const detail = detailId && !commissions.isLoading && !commissions.error ? all.find((item) => item.id === detailId) ?? null : null;
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [productFilter, setProductFilter] = useState("all");
   const statusOptions = useMemo(() => [
-    ...optionsFrom("All statuses", all.map((item) => item.status), humanize),
+    ...optionsFrom("All statuses", all.map((item) => item.status), commissionStatusLabel),
     ...(canPayout ? Object.entries(PAYOUT_FILTERS).map(([value, { label }]) => ({ value, label })) : []),
   ], [all, canPayout]);
-  const productOptions = useMemo(() => optionsFrom("All products", all.map((item) => item.product), humanize), [all]);
   const visible = useMemo(
     () =>
       all.filter(
         (item) =>
           (statusFilter === "all" || (PAYOUT_FILTERS[statusFilter]?.matches(item) ?? item.status === statusFilter)) &&
-          (productFilter === "all" || item.product === productFilter) &&
           matchesSearch(search, item.recipientName, item.customerName, item.saleReference),
       ),
-    [all, search, statusFilter, productFilter],
+    [all, search, statusFilter],
   );
   return (
     <>
       {dialog}
-      <CommissionPayoutBar commissions={all} />
-      <AdminStatGrid>
-        <AdminStatCard label="Approved, Unpaid" value={<Money value={totals.approved} />} icon={BadgeCheck} tone="brand" />
-        <AdminStatCard label="On Hold" value={<Money value={totals.held} />} icon={Clock} tone="warning" />
-        <AdminStatCard label="Paid" value={<Money value={totals.paid} />} icon={CircleCheck} tone="success" />
-        <AdminStatCard label="Records" value={all.length} icon={ReceiptText} tone="neutral" />
-      </AdminStatGrid>
-      <FilterBar
-        search={search}
-        onSearch={setSearch}
-        searchLabel="Search commissions"
-        filters={[
-          { label: "Status filter", value: statusFilter, onChange: setStatusFilter, options: statusOptions },
-          { label: "Product filter", value: productFilter, onChange: setProductFilter, options: productOptions },
-        ]}
-      />
       <QueryState isLoading={commissions.isLoading} error={commissions.error}>
-        <DataTable
-          data={visible}
-          columns={COMMISSION_COLUMNS}
-          getRowId={(row) => row.id}
-          isRowUnread={isRowUnread}
-          emptyText={all.length === 0 ? "No commissions yet." : "No commissions match the filters."}
-          caption="Commissions"
-          orderBy={COMMISSION_ORDER}
-          onRowOpen={(row) => { markRead(row.id); setDetailId(row.id); }}
-          getRowLabel={(row) => `Open commission for ${row.recipientName}`}
-          rowActions={(row) => <RowActionsMenu itemName={`commission for ${row.recipientName}`} onOpen={() => markRead(row.id)} extraItems={itemsFor(row)} />}
-          rowHasActions={(row) => itemsFor(row).length > 0}
-        />
+        {all.length === 0 ? <p>No commission records for this person and product yet.</p> : <>
+          <CommissionTotals records={all} compact={compactTotals} />
+          <FilterBar search={search} onSearch={setSearch} searchLabel="Search commissions" filters={[
+            { label: "Status filter", value: statusFilter, onChange: setStatusFilter, options: statusOptions },
+          ]} />
+          <DataTable
+            data={visible}
+            columns={sellerRecordColumns}
+            getRowId={(row) => row.id}
+            isRowUnread={isRowUnread}
+            emptyText="No commissions match the filters."
+            caption="Commission Records"
+            orderBy={COMMISSION_ORDER}
+            onRowOpen={(row) => { markRead(row.id); setDetailId(row.id); }}
+            getRowLabel={(row) => `Open commission for ${row.customerName}`}
+            rowActions={(row) => <RowActionsMenu itemName={`commission for ${row.customerName}`} onOpen={() => markRead(row.id)} extraItems={itemsFor(row)} />}
+            rowHasActions={(row) => itemsFor(row).length > 0}
+          />
+        </>}
       </QueryState>
       {detail ? <ReadOpenedRecord type="commission" id={detail.id} /> : null}
       <CommissionDetailsSheet detail={detail} onClose={() => setDetailId(null)} items={detail ? itemsFor(detail) : []} />

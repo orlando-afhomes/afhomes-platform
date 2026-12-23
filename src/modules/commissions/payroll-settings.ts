@@ -27,9 +27,12 @@ const ProfileValues = z.strictObject({
   appointmentDate: date.nullable(),
   engagementEndDate: date.nullable(),
   suspensionPeriods: PayrollSuspensionPeriods,
-  overrides: z.strictObject({ ba: cents.nullable(), pa: cents.nullable(), pbRateBp: basisPoints.nullable() }),
 });
-export type PayrollProfile = z.infer<typeof ProfileValues> & { memberId: string; position: PayrollPosition; version: number };
+export type PayrollProfile = z.infer<typeof ProfileValues> & {
+  memberId: string; position: PayrollPosition; version: number;
+  /** The leader's own rate for the month being calculated; it comes from the dated override periods. */
+  overrides?: { ba: number | null; pa: number | null; pbRateBp: number | null };
+};
 
 const terms = z.strictObject({ baTarget: cents, paTarget: cents, pbTarget: cents, ba: cents, pa: cents, pbRateBp: basisPoints });
 const version = z.number().int().min(0).max(2_147_483_646);
@@ -37,11 +40,25 @@ const reason = z.string().trim().min(1).max(500);
 const memberId = z.string().regex(/^(?:[\da-f]{32}|[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12})$/i, "Enter a valid seller ID.")
   .transform((value) => value.replaceAll("-", "").toLowerCase());
 
-export const PayrollSettingsBody = z.discriminatedUnion("kind", [
-  ProfileValues.extend({ kind: z.literal("profile"), memberId, version, reason }),
-  z.strictObject({ kind: z.literal("position"), position: PayrollPosition, terms, version, reason }),
-]).superRefine((value, ctx) => {
-  if (value.kind === "profile" && value.appointmentDate && value.engagementEndDate && value.engagementEndDate < value.appointmentDate) {
+export const PayrollSettingsBody = ProfileValues.extend({ kind: z.literal("profile"), memberId, version, reason }).superRefine((value, ctx) => {
+  if (value.appointmentDate && value.engagementEndDate && value.engagementEndDate < value.appointmentDate) {
     ctx.addIssue({ code: "custom", path: ["engagementEndDate"], message: "The engagement cannot end before the appointment date." });
   }
 });
+
+const startMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Enter a valid start month.");
+const position = { kind: z.literal("position"), position: PayrollPosition };
+const override = { kind: z.literal("override"), memberId };
+const values = { ba: cents.nullable(), pa: cents.nullable(), pbRateBp: basisPoints.nullable() };
+/** A stored period is found by its start month; null is the position baseline. */
+const stored = { startMonth: startMonth.nullable(), version, reason };
+
+export const AllowanceRateBody = z.union([
+  z.strictObject({ action: z.literal("add"), ...position, startMonth, terms, reason }),
+  z.strictObject({ action: z.literal("edit"), ...position, ...stored, newStartMonth: startMonth.optional(), terms }),
+  z.strictObject({ action: z.literal("delete"), ...position, ...stored }),
+  z.strictObject({ action: z.literal("add"), ...override, startMonth, ...values, reason }),
+  z.strictObject({ action: z.literal("edit"), ...override, ...stored, newStartMonth: startMonth.optional(), ...values }),
+  z.strictObject({ action: z.literal("delete"), ...override, ...stored }),
+]);
+export type AllowanceRateBody = z.infer<typeof AllowanceRateBody>;

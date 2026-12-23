@@ -3,6 +3,18 @@ import type { Designation } from "@/modules/organization/types";
 /** Logical commission states (08 section 12). Approved is not Paid; Paid needs confirmed disbursement. */
 export type CommissionStatus = "released" | "approved" | "on_hold" | "paid" | "cancelled";
 
+export const COMMISSION_STATUS_LABELS: Readonly<Record<CommissionStatus, string>> = {
+  released: "Qualified",
+  approved: "Approved",
+  on_hold: "Held",
+  paid: "Paid",
+  cancelled: "Cancelled",
+};
+
+export function commissionStatusLabel(status: string): string {
+  return COMMISSION_STATUS_LABELS[status as CommissionStatus] ?? status;
+}
+
 export type CommissionProduct = "VIP" | "IGP";
 export type CommissionRole = "DSC" | "DRI";
 
@@ -21,26 +33,49 @@ export function commissionRoleLabel(role: string): string {
   return COMMISSION_ROLE_LABELS[role as CommissionRole] ?? role;
 }
 export type CommissionStage = "stage1" | "full";
-export type FrozenCommissionRate = { memberId: string; role: CommissionRole; rateBp: number };
+export type FrozenCommissionRate = { memberId: string; role: CommissionRole; rateBp: number; effectiveFrom?: string | null; effectiveUntil?: string | null; source?: "override" | "schedule" | "adjusted"; issuedOn?: string };
 
+/** A seller-specific approved override (doc 08 §9.2). It takes precedence over the dated schedule. */
 export type CommissionRateSetting = FrozenCommissionRate & {
   product: CommissionProduct;
-  standardRateBp: number | null;
+  /** Stored optimistic version, read for guarded override saves and removals. */
+  version?: number;
 };
 
-/** An Admin-approved VIP standard offered when confirming a seller's service terms. */
-export type VipPositionRate = {
+/** One dated rate period for a product, position and commission role (doc 08 §9; doc 14 §8). Dates are inclusive Asia/Manila date-only values. */
+export type CommissionRatePeriod = {
+  id: string;
+  product: CommissionProduct;
   designation: Designation;
   role: CommissionRole;
   rateBp: number;
-  approvalReference: string;
+  effectiveFrom: string;
+  effectiveUntil: string | null;
+  version: number;
 };
 
-export type ApplyVipPositionRateInput = {
-  memberId: string;
-  standard: VipPositionRate;
-  serviceTermsReference: string;
+export type CommissionRateKey = Pick<CommissionRatePeriod, "product" | "designation" | "role">;
+export type CommissionRatePeriodDraft = Omit<CommissionRatePeriod, "id" | "version">;
+export type CommissionRatePeriodInput = CommissionRatePeriodDraft & { id?: string };
+export type CommissionRatePeriodCreateInput = CommissionRatePeriodDraft & { reason?: string };
+export type CommissionRatePeriodEditInput = CommissionRatePeriodDraft & { version: number; reason?: string };
+/** The DSC and DRI periods of one product and position, saved or removed together. */
+export type CommissionRatePairEditInput = {
+  periods: Array<{ id: string; version: number; rateBp: number }>;
+  effectiveFrom: string;
+  effectiveUntil: string | null;
+  reason?: string;
 };
+export type CommissionRatePairRemoveInput = { periods: Array<{ id: string; version: number }>; reason?: string };
+export type CommissionRatePeriodStatus = "active" | "scheduled" | "expired";
+export type CommissionRateGap = { from: string; to: string | null };
+
+export type ResolvedCommissionRate = {
+  rateBp: number;
+  source: "override" | "schedule";
+  period: CommissionRatePeriod | null;
+};
+export type CommissionRateResolution = ResolvedCommissionRate | { blocker: string };
 
 export type CommissionClawbackTrigger = "cancellation" | "rescission" | "downgrade" | "upgrade" | "default" | "returned_cheque";
 
@@ -87,7 +122,14 @@ export type CommissionPayout = {
   evidenceFileDataUrl?: string | null;
 };
 
-export type CommissionEvent = { at: string; actorId: string; event: string; note: string | null };
+export type CommissionEvent = {
+  at: string;
+  actorId: string;
+  event: string;
+  note: string | null;
+  /** Scheduled end date at issuance. Null means explicitly open-ended. */
+  rateEffectiveUntil?: string | null;
+};
 
 /** One record per released stage and DSC or DRI role. */
 export type Commission = {
@@ -101,6 +143,10 @@ export type Commission = {
   basisCentavos: number;
   /** The approved seller rate frozen at number issuance (1% = 100 basis points). */
   percentBp: number;
+  /** Effective start of the scheduled rate frozen at issuance. Null for overrides or legacy rows without provenance. */
+  rateEffectiveFrom?: string | null;
+  rateSource?: "override" | "schedule" | "adjusted";
+  rateIssuedOn?: string;
   amountCentavos: number;
   product?: CommissionProduct;
   role?: CommissionRole;

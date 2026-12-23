@@ -524,3 +524,35 @@ The owner chose to retire customer, historical receipt and IGP history imports (
 - **Cash receipt numbers:** replace `OR-YYYYMMDD-NNNN` with `RES-` Reservation, `DWN-` Down payment, `INS-` Installment, `FUL-` Full payment and `SPB-` Stay Points bill receipt, format `PREFIX-YYYYMMDD-NNNN`, each prefix with its own daily sequence. Applied to all auto-assigned cash receipts: VIP payments, customer reservation payments, IGP receipts and Stay Points bills. `PAY-YYYYMMDD-NNNN` is unchanged. Existing recorded numbers are never renumbered; uniqueness checks and paper-number reservations work across all prefixes and earlier OR numbers.
 - **Cash copy and upload:** disabled Cash receipt field shows "Assigned Automatically"; helper text reads "Payment reference is generated automatically." Other methods keep their placeholders. Receipt upload uses a dashed card with circular camera icon, "No image selected" or selected file name, "Image or PDF up to 10 MB.", green Select File, outline Take Picture and Remove with preview for images and PDFs.
 - **Recorded in:** docs 07, 09 and 14 owner amendments (2026-12-17), this register.
+
+### Date-effective commission rate schedule (2026-12-17)
+
+- **Owner decision:** DSC and DRI rates are set by dated rate periods instead of fixed per-seller standards with an approval reference.
+- **Schedule design:** separate periods per product (VIP / IGP), position (SVD / SSM / SM / OST) and commission type (DSC / DRI). Each period has a rate 0–100%, effective from and optional effective until (both inclusive). Overlapping periods for the same key are rejected; gaps are shown as a warning.
+- **Automatic application:** the rate period covering the VIP Number or IGP Series Number issuance date (Asia/Manila) applies automatically to all sellers in that position and is frozen on the sale. If the date is uncovered and the seller has no approved override, number issuance is paused until a rate is recorded. No approval reference is used, and no manual "apply standard" step remains.
+- **Seller-specific overrides:** an approved seller-specific rate remains as an exception, takes precedence including an approved zero, applies to future issuances only, and is logged and listed for month-end review.
+- **Editing:** expired periods are read-only; current and future periods may be edited or removed by an Administrator or Super Administrator (`commission.rates.manage`), with every change audited. Rates already frozen on issued sales never change, except through the audited one-row recorded-rate correction decided on 2026-12-18.
+- **Source-pack basis:** AFhomes Commission System User Manual v2.3 and Accreditation workbook Director Console show the configurable shipped defaults — DSC VIP 10%, DSC IGP 8%, DRI VIP 5%, DRI IGP 4% (Director-only, changes logged; per-person deviations logged and re-approved, AUG R16–R17). Workbook 2 freezes the salesperson's DSC and referrer's DRI at issue for both VIP and IGP. The platform hardcodes no rate. The dated schedule replaces the workbook behavior where a changed standard binds only people added later. JA&D's IGP rates and SVD Override are a separate company and do not apply to AFHomes.
+- **Recorded in:** doc 08 section 9 amendment (2026-12-17), doc 14 section 8 amendment (2026-12-17), this register, and `docs/tasks/todo.md` Phases 1–6.
+
+### Recorded commission rate edit (2026-12-18)
+
+- **Owner decision:** an Administrator or Super Administrator must be able to edit the recorded DSC or DRI rate on a seller commission row from the Seller Commissions Actions menu.
+- **Scope:** edits only that one commission row's recorded rate and recalculates its amount from the same contract TCP basis and product stage share (VIP 100%; IGP 40% Stage 1 / 60% full payment). It does not change the dated schedule, seller-specific overrides or other sales.
+- **Cutoff:** allowed while the row is `Released` or on an unapproved `On hold`, including after release into a ready-to-pay month, and locked once the commission is included in an approved payout list, has a recorded payout, or is `Paid`; cancelled rows are not editable. A prepared but unapproved payout list entry is updated in the same transaction.
+- **Concurrency and closed-month report:** edits, payout-list preparation, month close, list approval and concurrent rate edits are serialized through the month lock; stale operations retry or refuse. If the release month is already closed, only its released commission total snapshot is adjusted by the same old-to-new amount in the same audited transaction so the frozen report matches the prepared payout list; all other closed-month figures stay frozen.
+- **Validation and audit:** required reason; rate 0–100% including an approved zero; old and new rate and amount, actor, date, reason and affected payout list are logged in commission history and audit history.
+- **Permission:** `commission.approve` (Administrator and Super Administrator). Clerks, sellers and other users cannot edit a recorded commission rate.
+- **Recorded in:** doc 08 sections 9.3 and 2026-12-18 amendment, doc 14 IGP commission amendment (2026-12-18), this register, and the seller commission screen.
+
+### Allowance rate periods (2026-12-22)
+
+- **Owner decision:** allowances get the same structure as commissions: a Leader Allowances tab and an Allowance Rates tab with add, edit and delete.
+- **Periods:** start month only; current and future periods are editable and deletable; leader overrides move to the new tab and are dated.
+- **Supersedes:** the same day's "a change starts next month" rule, once the new screens are released.
+- **Recorded in:** doc 08 section 15.4, `docs/tasks/allowance-rates.md` and `docs/tasks/todo.md`.
+
+### Leader overrides on Leader Allowances (2026-12-22)
+
+- **Owner decision:** overrides are managed from the Leader Allowances table with one Override button, not a separate table. Rows show an Override badge; the leader's details list every override. Finance sees but cannot change them.
+- **Recorded in:** doc 08 section 15.4 and `docs/tasks/allowance-rates.md`.

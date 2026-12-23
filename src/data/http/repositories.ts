@@ -626,11 +626,19 @@ const commissions = (): Partial<CommissionRepository> => ({
   setRate: async (input) => {
     await apiFetch("/commissions/rates", { method: "POST", body: input });
   },
-  setPositionRate: async (input) => {
-    await apiFetch("/commissions/position-rates", { method: "POST", body: input });
+  removeRate: async (input) => {
+    await apiFetch("/commissions/rates/remove", { method: "POST", body: input });
   },
-  applyPositionRate: async (input) => {
-    await apiFetch("/commissions/position-rates/apply", { method: "POST", body: input });
+  createRatePeriod: async (input) => (await apiFetch<{ period: Awaited<ReturnType<CommissionRepository["createRatePeriod"]>> }>("/commissions/rate-periods", { method: "POST", body: input })).period,
+  editRatePeriod: async (id, input) => (await apiFetch<{ period: Awaited<ReturnType<CommissionRepository["editRatePeriod"]>> }>(`/commissions/rate-periods/${id}/edit`, { method: "POST", body: input })).period,
+  editRatePair: async (input) => {
+    await apiFetch("/commissions/rate-periods/pair/edit", { method: "POST", body: input });
+  },
+  removeRatePair: async (input) => {
+    await apiFetch("/commissions/rate-periods/pair/remove", { method: "POST", body: input });
+  },
+  removeRatePeriod: async (id, input) => {
+    await apiFetch(`/commissions/rate-periods/${id}/remove`, { method: "POST", body: input });
   },
   payoutLists: (options) => (async () => {
     const page = await apiFetch<{ items: CommissionPayoutList[] }>("/commissions/payout-lists", { signal: signalOf(options) });

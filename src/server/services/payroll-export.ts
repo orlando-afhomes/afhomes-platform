@@ -9,6 +9,9 @@ export type PayrollExportDocument = {
   columns: readonly string[];
   rows: readonly (readonly (string | number)[])[];
   draft?: boolean;
+  /** Extra titled tables for CSV and Excel: a new block in CSV, a new sheet in Excel. PDF and print ignore them. */
+  sheet?: string;
+  more?: readonly { sheet: string; columns: readonly string[]; rows: readonly (readonly (string | number)[])[] }[];
 };
 type ExportResult = { body: Uint8Array<ArrayBuffer> | string; contentType: string; extension: string };
 
@@ -170,17 +173,20 @@ export async function renderPayrollExport(format: PayrollExportFormat, document:
 
   const { title, subtitle, columns, rows, draft } = document;
   const metadata = [[title], [subtitle], ...(draft ? [[draftLabel]] : [])];
-  const table = [...metadata, columns, ...rows];
+  const tables = [{ sheet: document.sheet ?? "Payroll", columns, rows }, ...(document.more ?? [])];
+  const table = [...metadata, ...tables.flatMap((part, index) => [
+    ...(tables.length > 1 ? [...(index ? [[""]] : []), [part.sheet]] : []), part.columns, ...part.rows,
+  ])];
   if (format === "csv") {
     return { body: `\uFEFF${table.map((row) => row.map(csvField).join(",")).join("\r\n")}\r\n`, contentType: "text/csv; charset=utf-8", extension: "csv" };
   }
   const { default: writeXlsxFile } = await import("write-excel-file/node");
-  const data = table.map((row, index) => row.map((value) => ({
+  const sheets = tables.map((part) => ({ sheet: part.sheet, data: [...metadata, part.columns, ...part.rows].map((row, index) => row.map((value) => ({
     value,
     // A formula-like string is stored as a literal string, not as an Excel formula.
     type: typeof value === "number" ? Number : String,
     fontWeight: index === metadata.length ? "bold" as const : undefined,
-  })));
-  const body = await writeXlsxFile(data, { sheet: "Payroll" }, { fontFamily: "Arial" }).toBuffer();
+  }))) }));
+  const body = await writeXlsxFile(sheets, { fontFamily: "Arial" }).toBuffer();
   return { body: Uint8Array.from(body), contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", extension: "xlsx" };
 }

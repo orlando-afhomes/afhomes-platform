@@ -1,4 +1,4 @@
-import type { Commission, CommissionPayoutList, CommissionRateSetting, FrozenCommissionRate, VipPositionRate } from "@/modules/commissions/types";
+import type { Commission, CommissionPayoutList, CommissionRatePeriod, CommissionRateSetting, FrozenCommissionRate } from "@/modules/commissions/types";
 import { commissionStageAmounts } from "@/modules/commissions/rules";
 import { buildNonStandardSchedule, buildSchedule, snapshotBenefits } from "@/modules/contracts/rules";
 import type { Contract, ContractEvent, GenealogyEntry, ScheduleItem } from "@/modules/contracts/types";
@@ -247,9 +247,23 @@ const DEALS: readonly DealSpec[] = [
   { contractId: "ctr-28", saleId: "sale-28", customerId: "cust-a19", tier: "S1", schemeId: "scheme-installment-4m", seller: "mem-ost-a3", reservationDaysAgo: 1, stage: "draft", plan: { paid: 0 } },
 ];
 
-/** Sample commission rates (synthetic; each seller's real rate comes from their signed service terms, doc 08). */
+/** Sample commission rates (synthetic; the dated schedule below carries them, doc 08 §9). */
 export const SAMPLE_VIP_RATES = { DSC: 500, DRI: 200 } as const;
 export const SAMPLE_IGP_RATES = { DSC: 300, DRI: 100 } as const;
+
+/** One open-ended sample rate period for every product, position and commission type. */
+export function buildSampleRatePeriods(effectiveFrom: string): CommissionRatePeriod[] {
+  return (["VIP", "IGP"] as const).flatMap((product) =>
+    (["SVD", "SSM", "SM", "OST"] as const).flatMap((designation) =>
+      (["DSC", "DRI"] as const).map((role): CommissionRatePeriod => ({
+        id: `rate-period-${product.toLowerCase()}-${designation.toLowerCase()}-${role.toLowerCase()}`,
+        product, designation, role,
+        rateBp: product === "VIP" ? SAMPLE_VIP_RATES[role] : SAMPLE_IGP_RATES[role],
+        effectiveFrom, effectiveUntil: null, version: 1,
+      })),
+    ),
+  );
+}
 
 export type BusinessSeed = {
   customers: Customer[];
@@ -259,7 +273,7 @@ export type BusinessSeed = {
   memberships: Membership[];
   commissions: Commission[];
   commissionRateSettings: CommissionRateSetting[];
-  vipPositionRates: VipPositionRate[];
+  commissionRatePeriods: CommissionRatePeriod[];
   resortSpends: ResortSpend[];
   counters: Record<string, number>;
 };
@@ -720,20 +734,11 @@ export function buildBusiness(clock: SeedClock, members: readonly OrgMember[], p
   const payments = ctx.payments;
   const memberships = [...legacy.memberships, ...deals.flatMap((item) => (item.membership ? [item.membership] : []))];
 
-  // Sellers named on contracts carry approved DSC and DRI rates (the issued VIP Numbers froze them).
-  const rateMembers = members.filter((member) => member.status === "active");
-  const commissionRateSettings: CommissionRateSetting[] = rateMembers.flatMap((member) => [
-    { memberId: member.id, product: "VIP" as const, role: "DSC" as const, rateBp: SAMPLE_VIP_RATES.DSC, standardRateBp: SAMPLE_VIP_RATES.DSC },
-    { memberId: member.id, product: "VIP" as const, role: "DRI" as const, rateBp: SAMPLE_VIP_RATES.DRI, standardRateBp: SAMPLE_VIP_RATES.DRI },
-    ...(member.designation !== "OST" ? [
-      { memberId: member.id, product: "IGP" as const, role: "DSC" as const, rateBp: SAMPLE_IGP_RATES.DSC, standardRateBp: null },
-      { memberId: member.id, product: "IGP" as const, role: "DRI" as const, rateBp: SAMPLE_IGP_RATES.DRI, standardRateBp: null },
-    ] : []),
-  ]);
-  const vipPositionRates: VipPositionRate[] = (["SVD", "SSM", "SM", "OST"] as const).flatMap((designation) => [
-    { designation, role: "DSC" as const, rateBp: SAMPLE_VIP_RATES.DSC, approvalReference: "ADM-MEMO-2026-031" },
-    { designation, role: "DRI" as const, rateBp: SAMPLE_VIP_RATES.DRI, approvalReference: "ADM-MEMO-2026-031" },
-  ]);
+  // Every seller follows the dated position schedule; one sample seller carries an approved override.
+  const commissionRatePeriods = buildSampleRatePeriods(clock.ago(400));
+  const commissionRateSettings: CommissionRateSetting[] = [
+    { memberId: "mem-svd-a", product: "VIP", role: "DSC", rateBp: 700 },
+  ];
 
   const kept = legacyCommissions(clock);
   const { commissions: saleCommissions, next } = buildSaleCommissions(clock, members, sales, payments, kept.length + 1);
@@ -748,5 +753,5 @@ export function buildBusiness(clock: SeedClock, members: readonly OrgMember[], p
   };
   for (const [month, sequence] of ctx.vipSequence) counters[`vip-number:${month}`] = sequence;
 
-  return { customers, contracts, sales, payments, memberships, commissions, commissionRateSettings, vipPositionRates, resortSpends, counters };
+  return { customers, contracts, sales, payments, memberships, commissions, commissionRateSettings, commissionRatePeriods, resortSpends, counters };
 }

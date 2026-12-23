@@ -1,4 +1,4 @@
-import type { AllowanceStretch, AllowanceTotals } from "@/modules/commissions/allowances";
+import type { AllowanceStretch, AllowanceTerms, AllowanceTotals } from "@/modules/commissions/allowances";
 
 export type PayrollPaymentView = {
   id: string;
@@ -26,6 +26,12 @@ export type PayrollRowView = {
   memberName: string;
   position: "SM" | "SSM" | "SVD";
   result: AllowanceTotals;
+  /** Full-month position thresholds in centavos; null when not recorded in the snapshot. */
+  appliedTargets: Pick<AllowanceTerms, "baTarget" | "paTarget" | "pbTarget"> | null;
+  /** Verified business effective date, not the settings update or appointment date. */
+  rateEffectiveDate: string | null;
+  /** The leader's own rate applied to this month; null when the position rate applies or the snapshot did not record it. */
+  override: { ba: number | null; pa: number | null; pbRateBp: number | null } | null;
   qualifying: AllowanceStretch;
   extended: AllowanceStretch;
   sources: { kind: string; id: string; date: string; amountCentavos: number }[];
@@ -45,8 +51,16 @@ export type PayrollRowView = {
   advances: { id: string; amountCentavos: number; approved: boolean }[];
 };
 
+/** One position's configured allowance rates and targets for the month, whether or not a leader holds it. */
+export type PositionRate = Pick<AllowanceTerms, "ba" | "pa" | "pbRateBp" | "baTarget" | "paTarget" | "pbTarget"> & {
+  position: PayrollRowView["position"];
+  effectiveDate: string | null;
+};
+
 export type LeaderPayrollView = {
   month: string;
+  /** Null when the closed month did not record them, or the viewer is not payroll staff. */
+  positionRates: PositionRate[] | null;
   rows: PayrollRowView[];
   issues: string[];
   lifecycle: "draft" | "closed" | "released";

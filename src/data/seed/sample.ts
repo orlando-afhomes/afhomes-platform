@@ -5,7 +5,7 @@ import { buildAaNumber } from "@/modules/accreditation/issuance";
 import { formatCustomerId } from "@/modules/customers/customer-number";
 import { vipMonthPrefix } from "@/modules/membership/rules";
 import { createSeedClock } from "./anchor";
-import { buildSampleGoldDeal, fullCustomer } from "./business";
+import { buildSampleGoldDeal, buildSampleRatePeriods, fullCustomer } from "./business";
 import { buildPaymentSchemes, buildProducts } from "./catalog";
 import type { SeedAccount, SeedPortal } from "./dev-credentials";
 import { addressAt, governmentIdAt, mobileAt } from "./people";
@@ -89,5 +89,8 @@ export function buildSampleSeed(today?: string) {
   const payments = deal.payments.map((row, index) => ({ ...row, id: `pay-sample-${index + 1}`, submittedBy: "sample-clerk", verifiedBy: "sample-finance", history: history(row.history) }));
   if (!deal.membership) throw new Error("Sample Gold deal did not create a membership.");
   const membership = { ...deal.membership, id: "memb-sample-1", history: history(deal.membership.history) };
-  return { identities, accounts, members, accreditations, customers: [customer], contracts: [contract], sales: [sale], payments, memberships: [membership], staff: sampleStaff };
+  // Dated schedule for both products plus one seller override (VIP DSC) to exercise the exception.
+  const ratePeriods = buildSampleRatePeriods(clock.ago(400));
+  const commissionRateSettings = [{ memberId: "mem-sample-svd", product: "VIP" as const, role: "DSC" as const, rateBp: 700 }];
+  return { identities, accounts, members, accreditations, customers: [customer], contracts: [contract], sales: [sale], payments, memberships: [membership], staff: sampleStaff, ratePeriods, commissionRateSettings };
 }

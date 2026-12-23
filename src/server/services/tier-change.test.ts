@@ -65,7 +65,7 @@ describe.skipIf(!up)("card level change (emulators)", () => {
     memberIds.push(sellerMemberId, referrerMemberId);
     for (const [memberId, role, rateBp] of [[sellerMemberId, "DSC", 500], [referrerMemberId, "DRI", 200]] as const) {
       await db.dbWrite(`mutation($d: CommissionRateSetting_Data!) { commissionRateSetting_insert(data: $d) }`, {
-        d: { memberId, product: "VIP", role, rateBp, standardRateBp: rateBp },
+        d: { memberId, product: "VIP", role, rateBp },
       });
     }
     // A past month with no receipts and no closed-month row: the settlement and bill dates in the points test.

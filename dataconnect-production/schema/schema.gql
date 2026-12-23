@@ -315,6 +315,31 @@ type PayrollPositionTerms @table(key: ["position"], singular: "payrollPositionTe
   updatedAt: Timestamp!
 }
 
+# Dated position figures (doc 08 section 15.4). startMonth is "YYYY-MM"; "0000-00" is the undated baseline.
+type AllowanceRatePeriod @table @unique(fields: ["position", "startMonth"]) {
+  position: String!
+  startMonth: String!
+  baTarget: Int64!
+  paTarget: Int64!
+  pbTarget: Int64!
+  ba: Int64!
+  pa: Int64!
+  pbRateBp: Int!
+  version: Int!
+  updatedAt: Timestamp!
+}
+
+# A leader's own BA, PA or PB rate from a start month. All three empty returns the leader to the position rate.
+type AllowanceOverride @table @unique(fields: ["member", "startMonth"]) {
+  member: Member!
+  startMonth: String!
+  ba: Int64
+  pa: Int64
+  pbRateBp: Int
+  version: Int!
+  updatedAt: Timestamp!
+}
+
 # Leader Payroll is independent from DSC/DRI payout lists. The version protects all commands for a month.
 type LeaderPayroll @table(key: ["month"]) {
   month: String!
@@ -369,7 +394,7 @@ type SaleAdjustment @table {
   createdAt: Timestamp! @default(expr: "request.time")
 }
 
-# Approved per-person commission rate (doc 08 section 9); one row per seller, product and role.
+# Seller-specific approved commission override (doc 08 section 9.2); one row per seller, product and role.
 type CommissionRateSetting @table(key: ["member", "product", "role"]) {
   member: Member!
   # VIP | IGP
@@ -377,20 +402,55 @@ type CommissionRateSetting @table(key: ["member", "product", "role"]) {
   # DSC | DRI
   role: String!
   rateBp: Int!
+  # Retired by the dated schedule; kept so this release deletes no data.
   standardRateBp: Int
+  # Optimistic version, bumped on every save. A save commits only against the version it read, so concurrent saves record a continuous old-to-new audit chain.
+  version: Int! @default(value: 1)
   details: Any
   updatedAt: Timestamp! @default(expr: "request.time")
 }
 
-# An Admin-approved VIP position standard (doc 08 section 9.1 follow-up of 2026-11-15).
+# Retired by CommissionRatePeriod; kept so this release deletes no data. Drop only on the owner's direct command.
 type VipPositionRate @table(key: ["designation", "role"]) {
+  designation: String!
+  role: String!
+  rateBp: Int!
+  approvalReference: String!
+  details: Any
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+# One dated commission rate period per product, position and commission type (doc 08 section 9.1; doc 14 section 8).
+# Effective dates are inclusive Asia/Manila date-only values. Overlap is checked in the save transaction.
+type CommissionRatePeriod @table @unique(fields: ["product", "designation", "role", "effectiveFrom"]) {
+  # VIP | IGP
+  product: String!
   # SVD | SSM | SM | OST
   designation: String!
   # DSC | DRI
   role: String!
   rateBp: Int!
-  approvalReference: String!
-  details: Any
+  effectiveFrom: Date!
+  effectiveUntil: Date
+  # Optimistic version, bumped on every save.
+  version: Int! @default(value: 1)
+  # Seed-created sample period removed by sample cleanup.
+  sample: Boolean! @default(value: false)
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+# One lock row per product, position and commission type; serializes rate-period saves so overlap checks cannot race.
+type CommissionRateLock @table(key: ["scheduleKey"]) {
+  scheduleKey: String!
+  version: Int! @default(value: 0)
+}
+
+# Durable retry queue for a VIP Number recheck whose post-commit lookup or issuance attempt failed (doc 06 section 5; doc 08 section 9).
+# contractId is a Contract id, or "*" when discovering the pending contracts itself failed. No foreign key, so a later purge cannot block.
+type VipIssuanceRecheck @table(key: ["contractId"]) {
+  contractId: String!
+  reason: String!
+  lastError: String
   updatedAt: Timestamp! @default(expr: "request.time")
 }
 
@@ -412,6 +472,9 @@ type Commission @table {
   stage: String!
   basisCentavos: Int64!
   percentBp: Int!
+  rateEffectiveFrom: Date
+  rateSource: String
+  rateIssuedOn: Date
   amountCentavos: Int64!
   releaseDate: Date
   # released | approved | on_hold | paid | cancelled

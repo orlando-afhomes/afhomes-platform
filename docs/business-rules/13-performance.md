@@ -103,7 +103,7 @@ The date approved receipts first reach 40% of the contract price (Stage 1) and t
 
 ### 4.5 Month Close
 
-The Administrator or the Super Administrator closes a month (owner ruling R7 item 2; OPS §5 step 3). After a month is closed, its figures never change. A receipt dated in a closed month is admitted into the first open month and counts there (doc 07 §9.1). Any later event that affects a closed month (reversal, returned cheque, cancellation, default, price amendment) is recorded as a dated adjustment in the open month in which it happens (sections 5 and 6).
+The Administrator or the Super Administrator closes a month (owner ruling R7 item 2; OPS §5 step 3). After a month is closed, its figures never change. A receipt dated in a closed month is admitted into the first open month and counts there (doc 07 §9.1). Any later event that affects a closed month (reversal, returned cheque, cancellation, default, price amendment) is recorded as a dated adjustment in the open month in which it happens (sections 5 and 6). One narrow exception: a recorded-rate correction on a released or held commission before its payout list is approved updates only that closed month's released commission total in the same audited transaction so the frozen report matches the prepared payout list (doc 08 §9.3 and the 2026-12-18 amendment); every other closed-month figure stays frozen.
 
 ### 4.6 Defaulted Sales
 

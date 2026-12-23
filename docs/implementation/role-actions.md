@@ -258,8 +258,8 @@ This module is the Settings area: Products, Card Levels and Payment Plans. The o
 |---|---|---|---|---|
 | View commissions, paybacks, rates and allowances | View | Commission ledger and recovery ledger. | `requireModule("commissions")`; then `commission.viewOwn` / `viewTeam` / `commission.approve` decide the rows. | Record scope |
 | Prepare a payout list | Create | Builds the month-end list. | `commission.payout.prepare`. | — |
-| Set rates / position rates / clawback addendum / contract start date | Edit | Configuration that affects future commissions. | `commission.rates.manage`. | — |
-| Approve / adjust / hold a commission; save an allowance review | Special | Approval and correction actions. | `commission.approve`. | `commission.approve` — rule-required |
+| Set seller rate overrides and dated rate periods / clawback addendum / contract start date | Edit | Configuration that affects future commissions. | `commission.rates.manage`. | — |
+| Approve / edit a recorded rate / hold a commission; save an allowance review | Special | Approval and correction actions. | `commission.approve`. | `commission.approve` – rule-required |
 | Cancel a commission | Delete | **Safe action: cancel**, with a reason; the record stays (doc 08 Decision 7; approved is not paid). | `commission.approve`. | `commission.approve` — rule-required |
 | Record / confirm a payout | Special | Records disbursement and confirms it. | `commission.payout`. | `commission.payout` — rule-required |
 | Pay early | Special | Pays a released commission outside month-end. | `commission.payout.early`; delegable to a department role. | `commission.payout.early` (not rule-required) |
@@ -329,7 +329,7 @@ Some special permissions are configuration or access gates rather than approvals
 | `vip-products.manage` | VIP Products | Create / Edit / Delete | Product, card level and payment plan services | Delete box is retire/deactivate. |
 | `experiences.manage` | Experiences | Create / Edit / Delete | `createExperience`, `updateExperience`, `setExperiencePublished` | No delete action exists; unpublish is the only removal. |
 | `commission.payout.prepare` | Commissions | Create | `payoutLists`, `preparePayoutList` | Clerk holds it without the Commissions module (section 4.8). |
-| `commission.rates.manage` | Commissions | Edit | `setRate`, `setPositionRate`, `applyPositionRate`, `setClawbackAddendum`, `setContractStartDate` | — |
+| `commission.rates.manage` | Commissions | Edit | `setRate`, `removeRate`, `createRatePeriod`, `editRatePeriod`, `removeRatePeriod`, `setClawbackAddendum`, `setContractStartDate` | — |
 | `commission.viewOwn` | Commissions | View scope | `list` filters by recipient member | Record-scope flag, not a separate box. |
 | `commission.viewTeam` | Commissions | View scope | `list` uses `getVisibleMemberIds` | Record-scope flag. |
 | `customers.manage` | Customers | Create / Edit | `submitCustomer`, `correctCustomer` | Approve stays special. |

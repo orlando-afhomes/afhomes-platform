@@ -1,3 +1,4 @@
+import type { FrozenCommissionRate } from "@/modules/commissions/types";
 import type { AccreditationReminder } from "@/modules/accreditation/dates";
 import type { GenealogyEntry } from "@/modules/contracts/types";
 import type { VipTierCode } from "@/modules/vip/types";
@@ -37,7 +38,7 @@ export type Sale = {
   valueCentavos: number;
   recordedDate: string;
   approval: { approvedAt: string; approvedBy: string } | null;
-  commissionRates?: { memberId: string; role: "DSC" | "DRI"; rateBp: number }[];
+  commissionRates?: FrozenCommissionRate[];
   closedDealThresholdBp?: number;
   defaultedAt?: string;
   sellerMemberId: string | null;

@@ -44,6 +44,20 @@ describe("one visibility policy for activity and audit history", () => {
     expect(canSeeAuditEvent(superAdmin, event({ action: "LOGIN_FAILED", actorClass: "operator" }), "security")).toBe(true);
   });
 
+  it("shows a member's own app events to Administrators, and keeps sign-ins in the security view", () => {
+    const member = { actorClass: "customer", actorId: null, module: "membership" };
+    const viewer: AuditViewer = { ...admin, modules: new Set(["membership"] as const) };
+    const photo = event({ ...member, action: "MEMBER_APP_PHOTO_CHANGED" });
+    expect(canSeeAuditEvent(viewer, photo, "audit")).toBe(true);
+    expect(canSeeAuditEvent(viewer, photo, "activity")).toBe(false);
+    expect(canSeeAuditEvent({ ...viewer, roles: ["finance"] }, photo, "audit")).toBe(false);
+    for (const action of ["MEMBER_APP_OPENED", "MEMBER_APP_SIGN_IN", "MEMBER_APP_LOCKED"]) {
+      expect(canSeeAuditEvent(viewer, event({ ...member, action }), "activity")).toBe(false);
+      expect(canSeeAuditEvent({ ...viewer, oversight: true }, event({ ...member, action }), "security")).toBe(true);
+    }
+    expect(canSeeAuditEvent(viewer, event({ module: "membership", action: "MEMBER_APP_CODE_GIVEN", actorClass: "operator" }), "activity")).toBe(true);
+  });
+
   it("shows verified public and system events to Administrators only", () => {
     expect(canSeeAuditEvent(admin, event({ actorClass: "public", actorId: null }), "activity")).toBe(true);
     expect(canSeeAuditEvent(admin, event({ actorClass: "system", actorId: null }), "activity")).toBe(true);

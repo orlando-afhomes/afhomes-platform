@@ -1,12 +1,28 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
+import { usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import type { DevIdentity } from "@/modules/identity/types";
 import { clearProtectedQueries } from "@/data/protected-cache";
 import { SESSION_EXPIRED_EVENT } from "@/data/http/client";
-import { ForcePasswordChangeDialog } from "@/shared/components/modern/force-dialog";
 import { IdentityContext, type IdentityContextValue } from "@/shared/providers/identity-provider";
+
+/** Few people ever see this dialog, so its Firebase and form code loads only then. */
+const ForcePasswordChangeDialog = dynamic(() => import("@/shared/components/modern/force-dialog").then((mod) => mod.ForcePasswordChangeDialog), { ssr: false });
+
+/** Member pages have their own session, so they never ask for the staff one. */
+const isMemberPath = (path: string) => /^\/customer(\/|$)/.test(path);
+
+/** Mounted only when the first page was a member page: tells the provider when a link leaves them. */
+function LeaveWatch({ onLeave }: { onLeave: () => void }) {
+  const path = usePathname();
+  useEffect(() => {
+    if (!isMemberPath(path)) onLeave();
+  }, [path, onLeave]);
+  return null;
+}
 
 /** Holds no roles and no access. Shown while loading and after sign-out. */
 const NO_IDENTITY: DevIdentity = { id: "signed-out", displayName: "", roles: [], memberId: null, branchId: null, status: "inactive" };
@@ -19,6 +35,7 @@ export function SessionIdentityProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [identity, setIdentity] = useState<DevIdentity>(NO_IDENTITY);
   const [status, setStatus] = useState<IdentityContextValue["status"]>("loading");
+  const [onMemberPage, setOnMemberPage] = useState(false);
   // Set while the person still has the starting password an administrator typed.
   const [changePassword, setChangePassword] = useState<{ email: string; portal: string } | null>(null);
 
@@ -40,8 +57,14 @@ export function SessionIdentityProvider({ children }: { children: ReactNode }) {
   }, [queryClient]);
 
   useEffect(() => {
-    // Read the session once on load.
+    // Read the session once: on load, or on the first page outside the member pages.
     // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (isMemberPath(window.location.pathname)) setOnMemberPage(true);
+    else void reload();
+  }, [reload]);
+
+  const leaveMemberPages = useCallback(() => {
+    setOnMemberPage(false);
     void reload();
   }, [reload]);
 
@@ -68,6 +91,7 @@ export function SessionIdentityProvider({ children }: { children: ReactNode }) {
   return (
     <IdentityContext.Provider value={value}>
       {children}
+      {onMemberPage ? <LeaveWatch onLeave={leaveMemberPages} /> : null}
       {changePassword ? <ForcePasswordChangeDialog email={changePassword.email} portal={changePassword.portal} /> : null}
     </IdentityContext.Provider>
   );

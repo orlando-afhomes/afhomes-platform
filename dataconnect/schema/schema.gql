@@ -610,6 +610,45 @@ type StayPointsWaiver @table {
   createdAt: Timestamp! @default(expr: "request.time")
 }
 
+# Member portal access of one VIP membership (docs/implementation/member-portal). One row holds the one-time code, the PIN and
+# the picture. The code and PIN are stored only as keyed hashes.
+type PortalAccess @table {
+  membership: Membership! @unique
+  # The holder this access was given to. A transfer changes the membership's customer, which ends this access.
+  customer: Customer!
+  codeHash: String
+  codeExpiresAt: Timestamp
+  codeUsedAt: Timestamp
+  # Wrong tries on the current code; five cancel it.
+  codeAttempts: Int! @default(value: 0)
+  codeIssuedAt: Timestamp
+  # Plain user account id, so removing an account never blocks on this row.
+  codeIssuedById: String
+  pinHash: String
+  pinSalt: String
+  # Version of the server secret used for the hashes.
+  keyVersion: Int! @default(value: 1)
+  # Wrong PINs in a row; five lock sign-in until staff give a new code.
+  failedAttempts: Int! @default(value: 0)
+  # When the member last opened the app with a code.
+  openedAt: Timestamp
+  photoFileId: String
+  photoPath: String
+  # Bumped by every new code and every activation. Sessions keep the version they were opened with.
+  version: Int! @default(value: 0)
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+# One signed-in member device. Only the SHA-256 of the cookie token is stored.
+type PortalSession @table {
+  access: PortalAccess!
+  tokenHash: String! @unique
+  accessVersion: Int!
+  expiresAt: Timestamp!
+  revokedAt: Timestamp
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
 type Payment @table {
   contract: Contract!
   customer: Customer!

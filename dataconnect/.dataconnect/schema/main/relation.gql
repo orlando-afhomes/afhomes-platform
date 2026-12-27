@@ -3230,6 +3230,40 @@ extend type Customer {
     having: Payment_Having
   ): [Payment!]! @fdc_generated(from: "Payment.customer", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
   """
+  ✨ List `PortalAccess` objects in a one-to-many relationship (where `PortalAccess`.`customer` is this object).
+  """
+  portalAccesses_on_customer(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: PortalAccess_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [PortalAccess_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: PortalAccess_Having
+  ): [PortalAccess!]! @fdc_generated(from: "PortalAccess.customer", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
+  """
   ✨ List `Sale` objects in a one-to-many relationship (where `Sale`.`customer` is this object).
   """
   sales_on_customer(
@@ -6427,6 +6461,10 @@ extend type Membership {
     having: StayPointsWaiver_Having
   ): [StayPointsWaiver!]! @fdc_generated(from: "StayPointsWaiver.membership", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
   """
+  ✨ List `PortalAccess` objects in a one-to-one relationship (where `PortalAccess`.`membership` is this object).
+  """
+  portalAccess_on_membership: PortalAccess @fdc_generated(from: "PortalAccess.membership", purpose: QUERY_SINGLE_ONE_TO_ONE)
+  """
   Implicit metadata field that cannot be written. It provides extra information about query results.
   """
   _metadata: _Metadata @fdc_generated(from: "Membership", purpose: METADATA_FIELD)
@@ -8415,6 +8453,487 @@ extend type PayrollProfile {
   A generated field that is used for caching results in SDKs.
   """
   _id: ID! @fdc_generated(from: "PayrollProfile.memberId", purpose: ENTITY_ID)
+}
+extend type PortalAccess {
+  """
+  ✨ List `PortalSession` objects in a one-to-many relationship (where `PortalSession`.`access` is this object).
+  """
+  portalSessions_on_access(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: PortalSession_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [PortalSession_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: PortalSession_Having
+  ): [PortalSession!]! @fdc_generated(from: "PortalSession.access", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "PortalAccess", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `PortalAccess` table.
+  """
+  _count: Int! @fdc_generated(from: "PortalAccess.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalAccess` table where the `codeAttempts` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  codeAttempts_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalAccess.codeAttempts", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalAccess` table where the `codeExpiresAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  codeExpiresAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalAccess.codeExpiresAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalAccess` table where the `codeHash` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  codeHash_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalAccess.codeHash", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalAccess` table where the `codeIssuedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  codeIssuedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalAccess.codeIssuedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalAccess` table where the `codeIssuedById` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  codeIssuedById_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalAccess.codeIssuedById", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalAccess` table where the `codeUsedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  codeUsedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalAccess.codeUsedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalAccess` table where the `createdAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  createdAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalAccess.createdAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalAccess` table where the `customerId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  customerId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalAccess.customerId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalAccess` table where the `failedAttempts` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  failedAttempts_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalAccess.failedAttempts", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalAccess` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  id_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalAccess.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalAccess` table where the `keyVersion` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  keyVersion_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalAccess.keyVersion", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalAccess` table where the `membershipId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  membershipId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalAccess.membershipId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalAccess` table where the `openedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  openedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalAccess.openedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalAccess` table where the `photoFileId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  photoFileId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalAccess.photoFileId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalAccess` table where the `photoPath` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  photoPath_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalAccess.photoPath", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalAccess` table where the `pinHash` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  pinHash_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalAccess.pinHash", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalAccess` table where the `pinSalt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  pinSalt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalAccess.pinSalt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalAccess` table where the `version` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  version_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalAccess.version", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `codeAttempts` field in the `PortalAccess` table.
+  """
+  codeAttempts_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "PortalAccess.codeAttempts", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `failedAttempts` field in the `PortalAccess` table.
+  """
+  failedAttempts_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "PortalAccess.failedAttempts", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `keyVersion` field in the `PortalAccess` table.
+  """
+  keyVersion_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "PortalAccess.keyVersion", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `version` field in the `PortalAccess` table.
+  """
+  version_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "PortalAccess.version", purpose: QUERY_SUM)
+  """
+  ✨ Average the `codeAttempts` field in the `PortalAccess` table.
+  """
+  codeAttempts_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "PortalAccess.codeAttempts", purpose: QUERY_AVG)
+  """
+  ✨ Average the `failedAttempts` field in the `PortalAccess` table.
+  """
+  failedAttempts_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "PortalAccess.failedAttempts", purpose: QUERY_AVG)
+  """
+  ✨ Average the `keyVersion` field in the `PortalAccess` table.
+  """
+  keyVersion_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "PortalAccess.keyVersion", purpose: QUERY_AVG)
+  """
+  ✨ Average the `version` field in the `PortalAccess` table.
+  """
+  version_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "PortalAccess.version", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `codeAttempts` field in the `PortalAccess` table.
+  """
+  codeAttempts_min: Int @fdc_generated(from: "PortalAccess.codeAttempts", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `codeExpiresAt` field in the `PortalAccess` table.
+  """
+  codeExpiresAt_min: Timestamp @fdc_generated(from: "PortalAccess.codeExpiresAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `codeIssuedAt` field in the `PortalAccess` table.
+  """
+  codeIssuedAt_min: Timestamp @fdc_generated(from: "PortalAccess.codeIssuedAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `codeUsedAt` field in the `PortalAccess` table.
+  """
+  codeUsedAt_min: Timestamp @fdc_generated(from: "PortalAccess.codeUsedAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `createdAt` field in the `PortalAccess` table.
+  """
+  createdAt_min: Timestamp @fdc_generated(from: "PortalAccess.createdAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `failedAttempts` field in the `PortalAccess` table.
+  """
+  failedAttempts_min: Int @fdc_generated(from: "PortalAccess.failedAttempts", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `keyVersion` field in the `PortalAccess` table.
+  """
+  keyVersion_min: Int @fdc_generated(from: "PortalAccess.keyVersion", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `openedAt` field in the `PortalAccess` table.
+  """
+  openedAt_min: Timestamp @fdc_generated(from: "PortalAccess.openedAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `version` field in the `PortalAccess` table.
+  """
+  version_min: Int @fdc_generated(from: "PortalAccess.version", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `codeAttempts` field in the `PortalAccess` table.
+  """
+  codeAttempts_max: Int @fdc_generated(from: "PortalAccess.codeAttempts", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `codeExpiresAt` field in the `PortalAccess` table.
+  """
+  codeExpiresAt_max: Timestamp @fdc_generated(from: "PortalAccess.codeExpiresAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `codeIssuedAt` field in the `PortalAccess` table.
+  """
+  codeIssuedAt_max: Timestamp @fdc_generated(from: "PortalAccess.codeIssuedAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `codeUsedAt` field in the `PortalAccess` table.
+  """
+  codeUsedAt_max: Timestamp @fdc_generated(from: "PortalAccess.codeUsedAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `createdAt` field in the `PortalAccess` table.
+  """
+  createdAt_max: Timestamp @fdc_generated(from: "PortalAccess.createdAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `failedAttempts` field in the `PortalAccess` table.
+  """
+  failedAttempts_max: Int @fdc_generated(from: "PortalAccess.failedAttempts", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `keyVersion` field in the `PortalAccess` table.
+  """
+  keyVersion_max: Int @fdc_generated(from: "PortalAccess.keyVersion", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `openedAt` field in the `PortalAccess` table.
+  """
+  openedAt_max: Timestamp @fdc_generated(from: "PortalAccess.openedAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `version` field in the `PortalAccess` table.
+  """
+  version_max: Int @fdc_generated(from: "PortalAccess.version", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "PortalAccess.id", purpose: ENTITY_ID)
+}
+extend type PortalSession {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "PortalSession", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `PortalSession` table.
+  """
+  _count: Int! @fdc_generated(from: "PortalSession.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalSession` table where the `accessId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  accessId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalSession.accessId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalSession` table where the `accessVersion` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  accessVersion_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalSession.accessVersion", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalSession` table where the `createdAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  createdAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalSession.createdAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalSession` table where the `expiresAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  expiresAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalSession.expiresAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalSession` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  id_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalSession.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalSession` table where the `revokedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  revokedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalSession.revokedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalSession` table where the `tokenHash` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  tokenHash_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalSession.tokenHash", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `accessVersion` field in the `PortalSession` table.
+  """
+  accessVersion_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "PortalSession.accessVersion", purpose: QUERY_SUM)
+  """
+  ✨ Average the `accessVersion` field in the `PortalSession` table.
+  """
+  accessVersion_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "PortalSession.accessVersion", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `accessVersion` field in the `PortalSession` table.
+  """
+  accessVersion_min: Int @fdc_generated(from: "PortalSession.accessVersion", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `createdAt` field in the `PortalSession` table.
+  """
+  createdAt_min: Timestamp @fdc_generated(from: "PortalSession.createdAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `expiresAt` field in the `PortalSession` table.
+  """
+  expiresAt_min: Timestamp @fdc_generated(from: "PortalSession.expiresAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `revokedAt` field in the `PortalSession` table.
+  """
+  revokedAt_min: Timestamp @fdc_generated(from: "PortalSession.revokedAt", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `accessVersion` field in the `PortalSession` table.
+  """
+  accessVersion_max: Int @fdc_generated(from: "PortalSession.accessVersion", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `createdAt` field in the `PortalSession` table.
+  """
+  createdAt_max: Timestamp @fdc_generated(from: "PortalSession.createdAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `expiresAt` field in the `PortalSession` table.
+  """
+  expiresAt_max: Timestamp @fdc_generated(from: "PortalSession.expiresAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `revokedAt` field in the `PortalSession` table.
+  """
+  revokedAt_max: Timestamp @fdc_generated(from: "PortalSession.revokedAt", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "PortalSession.id", purpose: ENTITY_ID)
 }
 extend type PrintTemplate {
   """

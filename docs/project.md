@@ -81,7 +81,7 @@ AFHomes has a single Next.js application with logical presentation panels.
 
 - **Admin and Operations Panel:** supports authorized operational roles (Super Admin, Admin, HR, Finance, Staff, SVD, SSM, SM, OST, etc.) with shared panel architecture exposing different navigation, dashboards, and data access according to role. Do not create an independent application deployment per role.
 - **Public Panel:** supports approved public-facing capabilities: company branding and navigation, public website, public accreditation verification, login entry, approved public content/CMS capabilities. Part of the same Next.js application. Do not permanently restrict the target architecture to a minimal three-page MVP; do not automatically implement the full CMS during Phase 1 without authorization.
-- **Future Customer Panel:** planned future web panel (customer profile, membership info, VIP Card details, benefits, transactions, Stay Points, authorized self-service). Not automatically included in initial implementation.
+- **Future Customer Panel:** planned future web panel (customer profile, membership info, VIP Card details, benefits, transactions, Stay Points, authorized self-service). Not automatically included in initial implementation. Stage 1 amended 2026-12-27, see the amendment at the end.
 - **Future Mobile Application:** React Native + Expo may consume versioned backend APIs. Do not create the mobile app during this task.
 
 #### Public website brief
@@ -140,7 +140,7 @@ Primary logical layers: App Router, panels, shared UI, domain modules, typed rep
 | Online demo | Vercel preview with sample data and appropriate plan approval |
 | Production hosting | Firebase App Hosting if verified, Cloud Run fallback |
 | Transport | Managed HTTPS on the approved host |
-| Future Customer Portal | Planned, separately authorized |
+| Future Customer Portal | Stage 1 (own record, reading only) built locally 2026-12-27; later stages separately authorized |
 | Future mobile application | React Native + Expo direction |
 
 Verify Firebase Auth sessions, SDK compatibility, SQL Connect operations, and the Next.js runtime in the relevant environment. The target stack does not establish that any cloud service is already configured.
@@ -267,7 +267,7 @@ Use the [technical phase mapping](development/implementation.md) and the [Full-s
 | Core modules | Included in phased roadmap |
 | Redemption | Staff QR/Stay Points prototype authorized 2026-11-17; live use separately unauthorized |
 | Services | Preserved but disabled |
-| Customer Portal | Future authorized phase |
+| Customer Portal | Stage 1 built locally 2026-12-27; later stages are a future authorized phase |
 | Mobile | Future authorized phase |
 | Production data preparation | Reviewed schema and approved imports only |
 | Legacy Supabase migration | Not automatically authorized |
@@ -501,7 +501,7 @@ Keep detailed schemas, deployment commands, API contracts, test catalogs, and op
 40. Audit history remains traceable.
 41. Live Redemption remains disabled; the staff prototype was retired on 2026-11-26 (doc 10 amendment).
 42. Services remains disabled.
-43. Future Customer Portal remains separately authorized.
+43. Customer Portal stages after stage 1 (2026-12-27) remain separately authorized.
 44. Future mobile application remains separately authorized.
 45. Reviewed schemas and approved import procedures are rehearsed in staging.
 46. Synthetic development data is not automatically production data.
@@ -534,3 +534,11 @@ Historical note: this was the Phase 0 stop point. The frontend prototype now exi
 Aligned with the business-rule documents as rewritten on 2026-11-12. No architecture decision changed.
 
 1. Sections 5 and 22: Public Customer Lookup removed from scope (owner ruling R11; doc 11 §21).
+
+## Amendment (2026-12-27, member portal stage 1)
+
+Status: **built locally; not released.** The collaborator reported the owner's approval on 2026-12-27; the project owner confirms it through the Pull Request. This amendment takes precedence over earlier text in this document only where they differ. Design: `docs/implementation/member-portal/README.md`.
+
+1. **Member portal, stage 1.** VIP members open `/customer` with a one-time code from staff, then sign in with their VIP Number and own PIN. They read their own card, points, gifts, bills and history, and keep a picture.
+2. **Later stages** (buying with the card, claiming points, booking, messages) still need separate authorization. Production database changes, secrets, release and deployment are not authorized by this amendment.
+3. There is still no public customer or card lookup.

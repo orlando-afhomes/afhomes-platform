@@ -52,6 +52,15 @@ The public seller check and every sign-in use Cloudflare Turnstile and a per-dev
 - `TURNSTILE_SECRET_KEY` is the server-only secret. Keep it off any `NEXT_PUBLIC_` name. Without it, sign-in, the seller check and OST applications answer 503 (they fail closed).
 - `VERIFY_QUOTA_SECRET` is a long random server-only value used to hash device and internet-address keys. Required in production; changing it resets every device's count.
 
+The VIP member app needs one more server-only secret. Create it in Secret Manager first, then add this entry to `apphosting.yaml` in the same release (owner action; an entry for a secret that does not exist breaks the rollout):
+
+```yaml
+  - variable: MEMBER_PORTAL_SECRET
+    secret: member-portal-secret
+```
+
+`MEMBER_PORTAL_SECRET` is a long random value that protects every member PIN and one-time code. Without it, member sign-in, activation and **Give App Code** answer 503 (they fail closed). Changing it makes every PIN and code useless, so each member then needs a new code.
+
 For local work use Cloudflare's published test keys (site key `1x00000000000000000000AA`, secret `1x0000000000000000000000000000000AA`). The limit's tries and reset time are set in Settings, Public Verify, not in the environment. The two new tables (`PublicSecuritySettings`, `VerifySearchQuota`) need the hosted database schema deployed before this release. Done for `afhomes-staging` on 2026-12-02 with `firebase dataconnect:sql:migrate` then `firebase deploy --only dataconnect`, both with `--config firebase.staging.json --project afhomes-staging`; `dataconnect:sql:diff` then reported an exact match.
 
 When you set these values on Vercel from PowerShell, do not pipe them (`$value | vercel env add`): PowerShell prepends an invisible byte-order mark, which breaks the site key and the secret. Write the value to a file with UTF-8 without a BOM and redirect it (`vercel env add NAME production < file`), then confirm the stored length. Sensitive values cannot be read back, so test the secret with Cloudflare's `siteverify` endpoint and a fake response: `invalid-input-response` means the secret is valid, `invalid-input-secret` means it is not.

@@ -245,6 +245,18 @@ It has the same format as `PayrollProfile_Key`, but is only used as mutation ret
 """
 scalar PayrollProfile_KeyOutput
 """
+✨ `PortalAccess_KeyOutput` returns the primary key fields of table type `PortalAccess`.
+
+It has the same format as `PortalAccess_Key`, but is only used as mutation return value.
+"""
+scalar PortalAccess_KeyOutput
+"""
+✨ `PortalSession_KeyOutput` returns the primary key fields of table type `PortalSession`.
+
+It has the same format as `PortalSession_Key`, but is only used as mutation return value.
+"""
+scalar PortalSession_KeyOutput
+"""
 ✨ `PrintTemplate_KeyOutput` returns the primary key fields of table type `PrintTemplate`.
 
 It has the same format as `PrintTemplate_Key`, but is only used as mutation return value.
@@ -8663,6 +8675,10 @@ input Customer_Data {
   """
   payments_on_customer: [Payment_Data!]
   """
+  ✨ Generated from Field `Customer`.`portalAccesses_on_customer` of type `[PortalAccess!]!`
+  """
+  portalAccesses_on_customer: [PortalAccess_Data!]
+  """
   ✨ Generated from Field `Customer`.`sales_on_customer` of type `[Sale!]!`
   """
   sales_on_customer: [Sale_Data!]
@@ -8759,6 +8775,10 @@ input Customer_Filter {
   ✨ Generated from Field `Customer`.`payments_on_customer` of type `[Payment!]!`
   """
   payments_on_customer: Payment_ListFilter
+  """
+  ✨ Generated from Field `Customer`.`portalAccesses_on_customer` of type `[PortalAccess!]!`
+  """
+  portalAccesses_on_customer: PortalAccess_ListFilter
   """
   ✨ Generated from Field `Customer`.`sales_on_customer` of type `[Sale!]!`
   """
@@ -15198,6 +15218,10 @@ input Membership_Data {
   ✨ Generated from Field `Membership`.`stayPointsWaivers_on_membership` of type `[StayPointsWaiver!]!`
   """
   stayPointsWaivers_on_membership: [StayPointsWaiver_Data!]
+  """
+  ✨ Generated from Field `Membership`.`portalAccess_on_membership` of type `PortalAccess`
+  """
+  portalAccess_on_membership: PortalAccess_Data
 }
 """
 ✨ Generated filter input type for table 'Membership'. This input allows filtering objects using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
@@ -15319,6 +15343,10 @@ input Membership_Filter {
   ✨ Generated from Field `Membership`.`stayPointsWaivers_on_membership` of type `[StayPointsWaiver!]!`
   """
   stayPointsWaivers_on_membership: StayPointsWaiver_ListFilter
+  """
+  ✨ Generated from Field `Membership`.`portalAccess_on_membership` of type `PortalAccess`
+  """
+  portalAccess_on_membership: PortalAccess_Filter
 }
 """
 ✨ Generated first-row input type for table 'Membership'. This input selects the first row matching the filter criteria, ordered according to the specified conditions.
@@ -19928,6 +19956,1212 @@ input PayrollProfile_Order {
   ✨ Generated from Field `PayrollProfile`.`version_max` of type `Int`
   """
   version_max: OrderDirection
+}
+"""
+✨ Generated data input type for table 'PortalAccess'. It includes all necessary fields for creating or upserting rows into table.
+"""
+input PortalAccess_Data {
+  """
+  ✨ Generated from Field `PortalAccess`.`id` of type `UUID!`
+  """
+  id: UUID
+  """
+  ✨ `_expr` server value variant of `id` (✨ Generated from Field `PortalAccess`.`id` of type `UUID!`)
+  """
+  id_expr: UUID_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PortalAccess`.`customerId` of type `UUID!`
+  """
+  customerId: UUID
+  """
+  ✨ `_expr` server value variant of `customerId` (✨ Generated from Field `PortalAccess`.`customerId` of type `UUID!`)
+  """
+  customerId_expr: UUID_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PortalAccess`.`membershipId` of type `UUID!`
+  """
+  membershipId: UUID
+  """
+  ✨ `_expr` server value variant of `membershipId` (✨ Generated from Field `PortalAccess`.`membershipId` of type `UUID!`)
+  """
+  membershipId_expr: UUID_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PortalAccess`.`customer` of type `Customer!`
+  """
+  customer: Customer_Key @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PortalAccess`.`membership` of type `Membership!`
+  """
+  membership: Membership_Key @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PortalAccess`.`codeAttempts` of type `Int!`
+  """
+  codeAttempts: Int
+  """
+  ✨ `_expr` server value variant of `codeAttempts` (✨ Generated from Field `PortalAccess`.`codeAttempts` of type `Int!`)
+  """
+  codeAttempts_expr: Int_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `codeAttempts` (✨ Generated from Field `PortalAccess`.`codeAttempts` of type `Int!`)
+  """
+  codeAttempts_update: [Int_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PortalAccess`.`codeExpiresAt` of type `Timestamp`
+  """
+  codeExpiresAt: Timestamp
+  """
+  ✨ `_expr` server value variant of `codeExpiresAt` (✨ Generated from Field `PortalAccess`.`codeExpiresAt` of type `Timestamp`)
+  """
+  codeExpiresAt_expr: Timestamp_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_time` server value variant of `codeExpiresAt` (✨ Generated from Field `PortalAccess`.`codeExpiresAt` of type `Timestamp`)
+  """
+  codeExpiresAt_time: Timestamp_Relative @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `codeExpiresAt` (✨ Generated from Field `PortalAccess`.`codeExpiresAt` of type `Timestamp`)
+  """
+  codeExpiresAt_update: [Timestamp_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PortalAccess`.`codeHash` of type `String`
+  """
+  codeHash: String
+  """
+  ✨ `_expr` server value variant of `codeHash` (✨ Generated from Field `PortalAccess`.`codeHash` of type `String`)
+  """
+  codeHash_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PortalAccess`.`codeIssuedAt` of type `Timestamp`
+  """
+  codeIssuedAt: Timestamp
+  """
+  ✨ `_expr` server value variant of `codeIssuedAt` (✨ Generated from Field `PortalAccess`.`codeIssuedAt` of type `Timestamp`)
+  """
+  codeIssuedAt_expr: Timestamp_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_time` server value variant of `codeIssuedAt` (✨ Generated from Field `PortalAccess`.`codeIssuedAt` of type `Timestamp`)
+  """
+  codeIssuedAt_time: Timestamp_Relative @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `codeIssuedAt` (✨ Generated from Field `PortalAccess`.`codeIssuedAt` of type `Timestamp`)
+  """
+  codeIssuedAt_update: [Timestamp_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PortalAccess`.`codeIssuedById` of type `String`
+  """
+  codeIssuedById: String
+  """
+  ✨ `_expr` server value variant of `codeIssuedById` (✨ Generated from Field `PortalAccess`.`codeIssuedById` of type `String`)
+  """
+  codeIssuedById_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PortalAccess`.`codeUsedAt` of type `Timestamp`
+  """
+  codeUsedAt: Timestamp
+  """
+  ✨ `_expr` server value variant of `codeUsedAt` (✨ Generated from Field `PortalAccess`.`codeUsedAt` of type `Timestamp`)
+  """
+  codeUsedAt_expr: Timestamp_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_time` server value variant of `codeUsedAt` (✨ Generated from Field `PortalAccess`.`codeUsedAt` of type `Timestamp`)
+  """
+  codeUsedAt_time: Timestamp_Relative @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `codeUsedAt` (✨ Generated from Field `PortalAccess`.`codeUsedAt` of type `Timestamp`)
+  """
+  codeUsedAt_update: [Timestamp_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PortalAccess`.`createdAt` of type `Timestamp!`
+  """
+  createdAt: Timestamp
+  """
+  ✨ `_expr` server value variant of `createdAt` (✨ Generated from Field `PortalAccess`.`createdAt` of type `Timestamp!`)
+  """
+  createdAt_expr: Timestamp_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_time` server value variant of `createdAt` (✨ Generated from Field `PortalAccess`.`createdAt` of type `Timestamp!`)
+  """
+  createdAt_time: Timestamp_Relative @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `createdAt` (✨ Generated from Field `PortalAccess`.`createdAt` of type `Timestamp!`)
+  """
+  createdAt_update: [Timestamp_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PortalAccess`.`failedAttempts` of type `Int!`
+  """
+  failedAttempts: Int
+  """
+  ✨ `_expr` server value variant of `failedAttempts` (✨ Generated from Field `PortalAccess`.`failedAttempts` of type `Int!`)
+  """
+  failedAttempts_expr: Int_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `failedAttempts` (✨ Generated from Field `PortalAccess`.`failedAttempts` of type `Int!`)
+  """
+  failedAttempts_update: [Int_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PortalAccess`.`keyVersion` of type `Int!`
+  """
+  keyVersion: Int
+  """
+  ✨ `_expr` server value variant of `keyVersion` (✨ Generated from Field `PortalAccess`.`keyVersion` of type `Int!`)
+  """
+  keyVersion_expr: Int_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `keyVersion` (✨ Generated from Field `PortalAccess`.`keyVersion` of type `Int!`)
+  """
+  keyVersion_update: [Int_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PortalAccess`.`openedAt` of type `Timestamp`
+  """
+  openedAt: Timestamp
+  """
+  ✨ `_expr` server value variant of `openedAt` (✨ Generated from Field `PortalAccess`.`openedAt` of type `Timestamp`)
+  """
+  openedAt_expr: Timestamp_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_time` server value variant of `openedAt` (✨ Generated from Field `PortalAccess`.`openedAt` of type `Timestamp`)
+  """
+  openedAt_time: Timestamp_Relative @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `openedAt` (✨ Generated from Field `PortalAccess`.`openedAt` of type `Timestamp`)
+  """
+  openedAt_update: [Timestamp_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PortalAccess`.`photoFileId` of type `String`
+  """
+  photoFileId: String
+  """
+  ✨ `_expr` server value variant of `photoFileId` (✨ Generated from Field `PortalAccess`.`photoFileId` of type `String`)
+  """
+  photoFileId_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PortalAccess`.`photoPath` of type `String`
+  """
+  photoPath: String
+  """
+  ✨ `_expr` server value variant of `photoPath` (✨ Generated from Field `PortalAccess`.`photoPath` of type `String`)
+  """
+  photoPath_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PortalAccess`.`pinHash` of type `String`
+  """
+  pinHash: String
+  """
+  ✨ `_expr` server value variant of `pinHash` (✨ Generated from Field `PortalAccess`.`pinHash` of type `String`)
+  """
+  pinHash_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PortalAccess`.`pinSalt` of type `String`
+  """
+  pinSalt: String
+  """
+  ✨ `_expr` server value variant of `pinSalt` (✨ Generated from Field `PortalAccess`.`pinSalt` of type `String`)
+  """
+  pinSalt_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PortalAccess`.`version` of type `Int!`
+  """
+  version: Int
+  """
+  ✨ `_expr` server value variant of `version` (✨ Generated from Field `PortalAccess`.`version` of type `Int!`)
+  """
+  version_expr: Int_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `version` (✨ Generated from Field `PortalAccess`.`version` of type `Int!`)
+  """
+  version_update: [Int_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PortalAccess`.`portalSessions_on_access` of type `[PortalSession!]!`
+  """
+  portalSessions_on_access: [PortalSession_Data!]
+}
+"""
+✨ Generated filter input type for table 'PortalAccess'. This input allows filtering objects using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
+"""
+input PortalAccess_Filter {
+  """
+  Apply multiple filter conditions using `AND` logic.
+  """
+  _and: [PortalAccess_Filter!]
+  """
+  Negate the result of the provided filter condition.
+  """
+  _not: PortalAccess_Filter
+  """
+  Apply multiple filter conditions using `OR` logic.
+  """
+  _or: [PortalAccess_Filter!]
+  """
+  ✨ Generated from Field `PortalAccess`.`id` of type `UUID!`
+  """
+  id: UUID_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`customerId` of type `UUID!`
+  """
+  customerId: UUID_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`membershipId` of type `UUID!`
+  """
+  membershipId: UUID_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`customer` of type `Customer!`
+  """
+  customer: Customer_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`membership` of type `Membership!`
+  """
+  membership: Membership_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`codeAttempts` of type `Int!`
+  """
+  codeAttempts: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`codeExpiresAt` of type `Timestamp`
+  """
+  codeExpiresAt: Timestamp_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`codeHash` of type `String`
+  """
+  codeHash: String_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`codeIssuedAt` of type `Timestamp`
+  """
+  codeIssuedAt: Timestamp_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`codeIssuedById` of type `String`
+  """
+  codeIssuedById: String_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`codeUsedAt` of type `Timestamp`
+  """
+  codeUsedAt: Timestamp_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`createdAt` of type `Timestamp!`
+  """
+  createdAt: Timestamp_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`failedAttempts` of type `Int!`
+  """
+  failedAttempts: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`keyVersion` of type `Int!`
+  """
+  keyVersion: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`openedAt` of type `Timestamp`
+  """
+  openedAt: Timestamp_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`photoFileId` of type `String`
+  """
+  photoFileId: String_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`photoPath` of type `String`
+  """
+  photoPath: String_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`pinHash` of type `String`
+  """
+  pinHash: String_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`pinSalt` of type `String`
+  """
+  pinSalt: String_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`version` of type `Int!`
+  """
+  version: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`portalSessions_on_access` of type `[PortalSession!]!`
+  """
+  portalSessions_on_access: PortalSession_ListFilter
+}
+"""
+✨ Generated first-row input type for table 'PortalAccess'. This input selects the first row matching the filter criteria, ordered according to the specified conditions.
+"""
+input PortalAccess_FirstRow {
+  """
+  Order the result by the specified fields.
+  """
+  orderBy: [PortalAccess_Order!]
+  """
+  Filters rows based on the specified conditions.
+  """
+  where: PortalAccess_Filter
+}
+"""
+✨ Generated having input type for table 'PortalAccess'. This input allows you to filter groups during aggregate queries using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
+"""
+input PortalAccess_Having {
+  """
+  Apply multiple Having conditions using `AND` logic.
+  """
+  _and: [PortalAccess_Having!]
+  """
+  Whether to apply DISTINCT to the aggregate function.
+  """
+  _distinct: Boolean
+  """
+  Negate the result of the provided Having condition.
+  """
+  _not: PortalAccess_Having
+  """
+  Apply multiple Having conditions using `OR` logic.
+  """
+  _or: [PortalAccess_Having!]
+  """
+  ✨ Generated from Field `PortalAccess`.`_count` of type `Int!`
+  """
+  _count: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`codeAttempts_count` of type `Int!`
+  """
+  codeAttempts_count: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`codeExpiresAt_count` of type `Int!`
+  """
+  codeExpiresAt_count: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`codeHash_count` of type `Int!`
+  """
+  codeHash_count: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`codeIssuedAt_count` of type `Int!`
+  """
+  codeIssuedAt_count: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`codeIssuedById_count` of type `Int!`
+  """
+  codeIssuedById_count: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`codeUsedAt_count` of type `Int!`
+  """
+  codeUsedAt_count: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`createdAt_count` of type `Int!`
+  """
+  createdAt_count: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`customerId_count` of type `Int!`
+  """
+  customerId_count: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`failedAttempts_count` of type `Int!`
+  """
+  failedAttempts_count: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`id_count` of type `Int!`
+  """
+  id_count: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`keyVersion_count` of type `Int!`
+  """
+  keyVersion_count: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`membershipId_count` of type `Int!`
+  """
+  membershipId_count: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`openedAt_count` of type `Int!`
+  """
+  openedAt_count: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`photoFileId_count` of type `Int!`
+  """
+  photoFileId_count: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`photoPath_count` of type `Int!`
+  """
+  photoPath_count: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`pinHash_count` of type `Int!`
+  """
+  pinHash_count: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`pinSalt_count` of type `Int!`
+  """
+  pinSalt_count: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`version_count` of type `Int!`
+  """
+  version_count: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`codeAttempts_sum` of type `Int`
+  """
+  codeAttempts_sum: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`failedAttempts_sum` of type `Int`
+  """
+  failedAttempts_sum: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`keyVersion_sum` of type `Int`
+  """
+  keyVersion_sum: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`version_sum` of type `Int`
+  """
+  version_sum: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`codeAttempts_avg` of type `Float`
+  """
+  codeAttempts_avg: Float_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`failedAttempts_avg` of type `Float`
+  """
+  failedAttempts_avg: Float_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`keyVersion_avg` of type `Float`
+  """
+  keyVersion_avg: Float_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`version_avg` of type `Float`
+  """
+  version_avg: Float_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`codeAttempts_min` of type `Int`
+  """
+  codeAttempts_min: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`codeExpiresAt_min` of type `Timestamp`
+  """
+  codeExpiresAt_min: Timestamp_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`codeIssuedAt_min` of type `Timestamp`
+  """
+  codeIssuedAt_min: Timestamp_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`codeUsedAt_min` of type `Timestamp`
+  """
+  codeUsedAt_min: Timestamp_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`createdAt_min` of type `Timestamp`
+  """
+  createdAt_min: Timestamp_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`failedAttempts_min` of type `Int`
+  """
+  failedAttempts_min: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`keyVersion_min` of type `Int`
+  """
+  keyVersion_min: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`openedAt_min` of type `Timestamp`
+  """
+  openedAt_min: Timestamp_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`version_min` of type `Int`
+  """
+  version_min: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`codeAttempts_max` of type `Int`
+  """
+  codeAttempts_max: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`codeExpiresAt_max` of type `Timestamp`
+  """
+  codeExpiresAt_max: Timestamp_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`codeIssuedAt_max` of type `Timestamp`
+  """
+  codeIssuedAt_max: Timestamp_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`codeUsedAt_max` of type `Timestamp`
+  """
+  codeUsedAt_max: Timestamp_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`createdAt_max` of type `Timestamp`
+  """
+  createdAt_max: Timestamp_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`failedAttempts_max` of type `Int`
+  """
+  failedAttempts_max: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`keyVersion_max` of type `Int`
+  """
+  keyVersion_max: Int_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`openedAt_max` of type `Timestamp`
+  """
+  openedAt_max: Timestamp_Filter
+  """
+  ✨ Generated from Field `PortalAccess`.`version_max` of type `Int`
+  """
+  version_max: Int_Filter
+}
+"""
+✨ Generated key input type for table 'PortalAccess'. It represents the primary key fields used to uniquely identify a row in the table.
+"""
+input PortalAccess_Key {
+  """
+  ✨ Generated from Field `PortalAccess`.`id` of type `UUID!`
+  """
+  id: UUID
+  """
+  ✨ `_expr` server value variant of `id` (✨ Generated from Field `PortalAccess`.`id` of type `UUID!`)
+  """
+  id_expr: UUID_Expr @fdc_forbiddenInVariables
+}
+"""
+✨ Generated list filter input type for table 'PortalAccess'. This input applies filtering logic based on the count or existence of related objects that matches certain criteria.
+"""
+input PortalAccess_ListFilter {
+  """
+  The desired number of objects that match the condition (defaults to at least one).
+  """
+  count: Int_Filter = {gt:0}
+  """
+  Condition of the related objects to filter for.
+  """
+  exist: PortalAccess_Filter
+}
+"""
+✨ Generated order input type for table 'PortalAccess'. This input defines the sorting order of rows in query results based on one or more fields.
+"""
+input PortalAccess_Order {
+  """
+  ✨ Generated from Field `PortalAccess`.`id` of type `UUID!`
+  """
+  id: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`customerId` of type `UUID!`
+  """
+  customerId: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`membershipId` of type `UUID!`
+  """
+  membershipId: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`customer` of type `Customer!`
+  """
+  customer: Customer_Order
+  """
+  ✨ Generated from Field `PortalAccess`.`membership` of type `Membership!`
+  """
+  membership: Membership_Order
+  """
+  ✨ Generated from Field `PortalAccess`.`codeAttempts` of type `Int!`
+  """
+  codeAttempts: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`codeExpiresAt` of type `Timestamp`
+  """
+  codeExpiresAt: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`codeHash` of type `String`
+  """
+  codeHash: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`codeIssuedAt` of type `Timestamp`
+  """
+  codeIssuedAt: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`codeIssuedById` of type `String`
+  """
+  codeIssuedById: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`codeUsedAt` of type `Timestamp`
+  """
+  codeUsedAt: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`createdAt` of type `Timestamp!`
+  """
+  createdAt: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`failedAttempts` of type `Int!`
+  """
+  failedAttempts: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`keyVersion` of type `Int!`
+  """
+  keyVersion: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`openedAt` of type `Timestamp`
+  """
+  openedAt: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`photoFileId` of type `String`
+  """
+  photoFileId: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`photoPath` of type `String`
+  """
+  photoPath: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`pinHash` of type `String`
+  """
+  pinHash: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`pinSalt` of type `String`
+  """
+  pinSalt: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`version` of type `Int!`
+  """
+  version: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`_count` of type `Int!`
+  """
+  _count: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`codeAttempts_count` of type `Int!`
+  """
+  codeAttempts_count: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`codeExpiresAt_count` of type `Int!`
+  """
+  codeExpiresAt_count: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`codeHash_count` of type `Int!`
+  """
+  codeHash_count: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`codeIssuedAt_count` of type `Int!`
+  """
+  codeIssuedAt_count: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`codeIssuedById_count` of type `Int!`
+  """
+  codeIssuedById_count: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`codeUsedAt_count` of type `Int!`
+  """
+  codeUsedAt_count: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`createdAt_count` of type `Int!`
+  """
+  createdAt_count: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`customerId_count` of type `Int!`
+  """
+  customerId_count: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`failedAttempts_count` of type `Int!`
+  """
+  failedAttempts_count: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`id_count` of type `Int!`
+  """
+  id_count: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`keyVersion_count` of type `Int!`
+  """
+  keyVersion_count: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`membershipId_count` of type `Int!`
+  """
+  membershipId_count: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`openedAt_count` of type `Int!`
+  """
+  openedAt_count: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`photoFileId_count` of type `Int!`
+  """
+  photoFileId_count: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`photoPath_count` of type `Int!`
+  """
+  photoPath_count: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`pinHash_count` of type `Int!`
+  """
+  pinHash_count: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`pinSalt_count` of type `Int!`
+  """
+  pinSalt_count: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`version_count` of type `Int!`
+  """
+  version_count: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`codeAttempts_sum` of type `Int`
+  """
+  codeAttempts_sum: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`failedAttempts_sum` of type `Int`
+  """
+  failedAttempts_sum: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`keyVersion_sum` of type `Int`
+  """
+  keyVersion_sum: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`version_sum` of type `Int`
+  """
+  version_sum: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`codeAttempts_avg` of type `Float`
+  """
+  codeAttempts_avg: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`failedAttempts_avg` of type `Float`
+  """
+  failedAttempts_avg: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`keyVersion_avg` of type `Float`
+  """
+  keyVersion_avg: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`version_avg` of type `Float`
+  """
+  version_avg: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`codeAttempts_min` of type `Int`
+  """
+  codeAttempts_min: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`codeExpiresAt_min` of type `Timestamp`
+  """
+  codeExpiresAt_min: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`codeIssuedAt_min` of type `Timestamp`
+  """
+  codeIssuedAt_min: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`codeUsedAt_min` of type `Timestamp`
+  """
+  codeUsedAt_min: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`createdAt_min` of type `Timestamp`
+  """
+  createdAt_min: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`failedAttempts_min` of type `Int`
+  """
+  failedAttempts_min: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`keyVersion_min` of type `Int`
+  """
+  keyVersion_min: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`openedAt_min` of type `Timestamp`
+  """
+  openedAt_min: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`version_min` of type `Int`
+  """
+  version_min: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`codeAttempts_max` of type `Int`
+  """
+  codeAttempts_max: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`codeExpiresAt_max` of type `Timestamp`
+  """
+  codeExpiresAt_max: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`codeIssuedAt_max` of type `Timestamp`
+  """
+  codeIssuedAt_max: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`codeUsedAt_max` of type `Timestamp`
+  """
+  codeUsedAt_max: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`createdAt_max` of type `Timestamp`
+  """
+  createdAt_max: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`failedAttempts_max` of type `Int`
+  """
+  failedAttempts_max: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`keyVersion_max` of type `Int`
+  """
+  keyVersion_max: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`openedAt_max` of type `Timestamp`
+  """
+  openedAt_max: OrderDirection
+  """
+  ✨ Generated from Field `PortalAccess`.`version_max` of type `Int`
+  """
+  version_max: OrderDirection
+}
+"""
+✨ Generated data input type for table 'PortalSession'. It includes all necessary fields for creating or upserting rows into table.
+"""
+input PortalSession_Data {
+  """
+  ✨ Generated from Field `PortalSession`.`id` of type `UUID!`
+  """
+  id: UUID
+  """
+  ✨ `_expr` server value variant of `id` (✨ Generated from Field `PortalSession`.`id` of type `UUID!`)
+  """
+  id_expr: UUID_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PortalSession`.`accessId` of type `UUID!`
+  """
+  accessId: UUID
+  """
+  ✨ `_expr` server value variant of `accessId` (✨ Generated from Field `PortalSession`.`accessId` of type `UUID!`)
+  """
+  accessId_expr: UUID_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PortalSession`.`access` of type `PortalAccess!`
+  """
+  access: PortalAccess_Key @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PortalSession`.`accessVersion` of type `Int!`
+  """
+  accessVersion: Int
+  """
+  ✨ `_expr` server value variant of `accessVersion` (✨ Generated from Field `PortalSession`.`accessVersion` of type `Int!`)
+  """
+  accessVersion_expr: Int_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `accessVersion` (✨ Generated from Field `PortalSession`.`accessVersion` of type `Int!`)
+  """
+  accessVersion_update: [Int_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PortalSession`.`createdAt` of type `Timestamp!`
+  """
+  createdAt: Timestamp
+  """
+  ✨ `_expr` server value variant of `createdAt` (✨ Generated from Field `PortalSession`.`createdAt` of type `Timestamp!`)
+  """
+  createdAt_expr: Timestamp_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_time` server value variant of `createdAt` (✨ Generated from Field `PortalSession`.`createdAt` of type `Timestamp!`)
+  """
+  createdAt_time: Timestamp_Relative @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `createdAt` (✨ Generated from Field `PortalSession`.`createdAt` of type `Timestamp!`)
+  """
+  createdAt_update: [Timestamp_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PortalSession`.`expiresAt` of type `Timestamp!`
+  """
+  expiresAt: Timestamp
+  """
+  ✨ `_expr` server value variant of `expiresAt` (✨ Generated from Field `PortalSession`.`expiresAt` of type `Timestamp!`)
+  """
+  expiresAt_expr: Timestamp_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_time` server value variant of `expiresAt` (✨ Generated from Field `PortalSession`.`expiresAt` of type `Timestamp!`)
+  """
+  expiresAt_time: Timestamp_Relative @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `expiresAt` (✨ Generated from Field `PortalSession`.`expiresAt` of type `Timestamp!`)
+  """
+  expiresAt_update: [Timestamp_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PortalSession`.`revokedAt` of type `Timestamp`
+  """
+  revokedAt: Timestamp
+  """
+  ✨ `_expr` server value variant of `revokedAt` (✨ Generated from Field `PortalSession`.`revokedAt` of type `Timestamp`)
+  """
+  revokedAt_expr: Timestamp_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_time` server value variant of `revokedAt` (✨ Generated from Field `PortalSession`.`revokedAt` of type `Timestamp`)
+  """
+  revokedAt_time: Timestamp_Relative @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `revokedAt` (✨ Generated from Field `PortalSession`.`revokedAt` of type `Timestamp`)
+  """
+  revokedAt_update: [Timestamp_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `PortalSession`.`tokenHash` of type `String!`
+  """
+  tokenHash: String
+  """
+  ✨ `_expr` server value variant of `tokenHash` (✨ Generated from Field `PortalSession`.`tokenHash` of type `String!`)
+  """
+  tokenHash_expr: String_Expr @fdc_forbiddenInVariables
+}
+"""
+✨ Generated filter input type for table 'PortalSession'. This input allows filtering objects using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
+"""
+input PortalSession_Filter {
+  """
+  Apply multiple filter conditions using `AND` logic.
+  """
+  _and: [PortalSession_Filter!]
+  """
+  Negate the result of the provided filter condition.
+  """
+  _not: PortalSession_Filter
+  """
+  Apply multiple filter conditions using `OR` logic.
+  """
+  _or: [PortalSession_Filter!]
+  """
+  ✨ Generated from Field `PortalSession`.`id` of type `UUID!`
+  """
+  id: UUID_Filter
+  """
+  ✨ Generated from Field `PortalSession`.`accessId` of type `UUID!`
+  """
+  accessId: UUID_Filter
+  """
+  ✨ Generated from Field `PortalSession`.`access` of type `PortalAccess!`
+  """
+  access: PortalAccess_Filter
+  """
+  ✨ Generated from Field `PortalSession`.`accessVersion` of type `Int!`
+  """
+  accessVersion: Int_Filter
+  """
+  ✨ Generated from Field `PortalSession`.`createdAt` of type `Timestamp!`
+  """
+  createdAt: Timestamp_Filter
+  """
+  ✨ Generated from Field `PortalSession`.`expiresAt` of type `Timestamp!`
+  """
+  expiresAt: Timestamp_Filter
+  """
+  ✨ Generated from Field `PortalSession`.`revokedAt` of type `Timestamp`
+  """
+  revokedAt: Timestamp_Filter
+  """
+  ✨ Generated from Field `PortalSession`.`tokenHash` of type `String!`
+  """
+  tokenHash: String_Filter
+}
+"""
+✨ Generated first-row input type for table 'PortalSession'. This input selects the first row matching the filter criteria, ordered according to the specified conditions.
+"""
+input PortalSession_FirstRow {
+  """
+  Order the result by the specified fields.
+  """
+  orderBy: [PortalSession_Order!]
+  """
+  Filters rows based on the specified conditions.
+  """
+  where: PortalSession_Filter
+}
+"""
+✨ Generated having input type for table 'PortalSession'. This input allows you to filter groups during aggregate queries using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
+"""
+input PortalSession_Having {
+  """
+  Apply multiple Having conditions using `AND` logic.
+  """
+  _and: [PortalSession_Having!]
+  """
+  Whether to apply DISTINCT to the aggregate function.
+  """
+  _distinct: Boolean
+  """
+  Negate the result of the provided Having condition.
+  """
+  _not: PortalSession_Having
+  """
+  Apply multiple Having conditions using `OR` logic.
+  """
+  _or: [PortalSession_Having!]
+  """
+  ✨ Generated from Field `PortalSession`.`_count` of type `Int!`
+  """
+  _count: Int_Filter
+  """
+  ✨ Generated from Field `PortalSession`.`accessId_count` of type `Int!`
+  """
+  accessId_count: Int_Filter
+  """
+  ✨ Generated from Field `PortalSession`.`accessVersion_count` of type `Int!`
+  """
+  accessVersion_count: Int_Filter
+  """
+  ✨ Generated from Field `PortalSession`.`createdAt_count` of type `Int!`
+  """
+  createdAt_count: Int_Filter
+  """
+  ✨ Generated from Field `PortalSession`.`expiresAt_count` of type `Int!`
+  """
+  expiresAt_count: Int_Filter
+  """
+  ✨ Generated from Field `PortalSession`.`id_count` of type `Int!`
+  """
+  id_count: Int_Filter
+  """
+  ✨ Generated from Field `PortalSession`.`revokedAt_count` of type `Int!`
+  """
+  revokedAt_count: Int_Filter
+  """
+  ✨ Generated from Field `PortalSession`.`tokenHash_count` of type `Int!`
+  """
+  tokenHash_count: Int_Filter
+  """
+  ✨ Generated from Field `PortalSession`.`accessVersion_sum` of type `Int`
+  """
+  accessVersion_sum: Int_Filter
+  """
+  ✨ Generated from Field `PortalSession`.`accessVersion_avg` of type `Float`
+  """
+  accessVersion_avg: Float_Filter
+  """
+  ✨ Generated from Field `PortalSession`.`accessVersion_min` of type `Int`
+  """
+  accessVersion_min: Int_Filter
+  """
+  ✨ Generated from Field `PortalSession`.`createdAt_min` of type `Timestamp`
+  """
+  createdAt_min: Timestamp_Filter
+  """
+  ✨ Generated from Field `PortalSession`.`expiresAt_min` of type `Timestamp`
+  """
+  expiresAt_min: Timestamp_Filter
+  """
+  ✨ Generated from Field `PortalSession`.`revokedAt_min` of type `Timestamp`
+  """
+  revokedAt_min: Timestamp_Filter
+  """
+  ✨ Generated from Field `PortalSession`.`accessVersion_max` of type `Int`
+  """
+  accessVersion_max: Int_Filter
+  """
+  ✨ Generated from Field `PortalSession`.`createdAt_max` of type `Timestamp`
+  """
+  createdAt_max: Timestamp_Filter
+  """
+  ✨ Generated from Field `PortalSession`.`expiresAt_max` of type `Timestamp`
+  """
+  expiresAt_max: Timestamp_Filter
+  """
+  ✨ Generated from Field `PortalSession`.`revokedAt_max` of type `Timestamp`
+  """
+  revokedAt_max: Timestamp_Filter
+}
+"""
+✨ Generated key input type for table 'PortalSession'. It represents the primary key fields used to uniquely identify a row in the table.
+"""
+input PortalSession_Key {
+  """
+  ✨ Generated from Field `PortalSession`.`id` of type `UUID!`
+  """
+  id: UUID
+  """
+  ✨ `_expr` server value variant of `id` (✨ Generated from Field `PortalSession`.`id` of type `UUID!`)
+  """
+  id_expr: UUID_Expr @fdc_forbiddenInVariables
+}
+"""
+✨ Generated list filter input type for table 'PortalSession'. This input applies filtering logic based on the count or existence of related objects that matches certain criteria.
+"""
+input PortalSession_ListFilter {
+  """
+  The desired number of objects that match the condition (defaults to at least one).
+  """
+  count: Int_Filter = {gt:0}
+  """
+  Condition of the related objects to filter for.
+  """
+  exist: PortalSession_Filter
+}
+"""
+✨ Generated order input type for table 'PortalSession'. This input defines the sorting order of rows in query results based on one or more fields.
+"""
+input PortalSession_Order {
+  """
+  ✨ Generated from Field `PortalSession`.`id` of type `UUID!`
+  """
+  id: OrderDirection
+  """
+  ✨ Generated from Field `PortalSession`.`accessId` of type `UUID!`
+  """
+  accessId: OrderDirection
+  """
+  ✨ Generated from Field `PortalSession`.`access` of type `PortalAccess!`
+  """
+  access: PortalAccess_Order
+  """
+  ✨ Generated from Field `PortalSession`.`accessVersion` of type `Int!`
+  """
+  accessVersion: OrderDirection
+  """
+  ✨ Generated from Field `PortalSession`.`createdAt` of type `Timestamp!`
+  """
+  createdAt: OrderDirection
+  """
+  ✨ Generated from Field `PortalSession`.`expiresAt` of type `Timestamp!`
+  """
+  expiresAt: OrderDirection
+  """
+  ✨ Generated from Field `PortalSession`.`revokedAt` of type `Timestamp`
+  """
+  revokedAt: OrderDirection
+  """
+  ✨ Generated from Field `PortalSession`.`tokenHash` of type `String!`
+  """
+  tokenHash: OrderDirection
+  """
+  ✨ Generated from Field `PortalSession`.`_count` of type `Int!`
+  """
+  _count: OrderDirection
+  """
+  ✨ Generated from Field `PortalSession`.`accessId_count` of type `Int!`
+  """
+  accessId_count: OrderDirection
+  """
+  ✨ Generated from Field `PortalSession`.`accessVersion_count` of type `Int!`
+  """
+  accessVersion_count: OrderDirection
+  """
+  ✨ Generated from Field `PortalSession`.`createdAt_count` of type `Int!`
+  """
+  createdAt_count: OrderDirection
+  """
+  ✨ Generated from Field `PortalSession`.`expiresAt_count` of type `Int!`
+  """
+  expiresAt_count: OrderDirection
+  """
+  ✨ Generated from Field `PortalSession`.`id_count` of type `Int!`
+  """
+  id_count: OrderDirection
+  """
+  ✨ Generated from Field `PortalSession`.`revokedAt_count` of type `Int!`
+  """
+  revokedAt_count: OrderDirection
+  """
+  ✨ Generated from Field `PortalSession`.`tokenHash_count` of type `Int!`
+  """
+  tokenHash_count: OrderDirection
+  """
+  ✨ Generated from Field `PortalSession`.`accessVersion_sum` of type `Int`
+  """
+  accessVersion_sum: OrderDirection
+  """
+  ✨ Generated from Field `PortalSession`.`accessVersion_avg` of type `Float`
+  """
+  accessVersion_avg: OrderDirection
+  """
+  ✨ Generated from Field `PortalSession`.`accessVersion_min` of type `Int`
+  """
+  accessVersion_min: OrderDirection
+  """
+  ✨ Generated from Field `PortalSession`.`createdAt_min` of type `Timestamp`
+  """
+  createdAt_min: OrderDirection
+  """
+  ✨ Generated from Field `PortalSession`.`expiresAt_min` of type `Timestamp`
+  """
+  expiresAt_min: OrderDirection
+  """
+  ✨ Generated from Field `PortalSession`.`revokedAt_min` of type `Timestamp`
+  """
+  revokedAt_min: OrderDirection
+  """
+  ✨ Generated from Field `PortalSession`.`accessVersion_max` of type `Int`
+  """
+  accessVersion_max: OrderDirection
+  """
+  ✨ Generated from Field `PortalSession`.`createdAt_max` of type `Timestamp`
+  """
+  createdAt_max: OrderDirection
+  """
+  ✨ Generated from Field `PortalSession`.`expiresAt_max` of type `Timestamp`
+  """
+  expiresAt_max: OrderDirection
+  """
+  ✨ Generated from Field `PortalSession`.`revokedAt_max` of type `Timestamp`
+  """
+  revokedAt_max: OrderDirection
 }
 """
 ✨ Generated data input type for table 'PrintTemplate'. It includes all necessary fields for creating or upserting rows into table.

@@ -26,7 +26,7 @@ function schemaTables(): Table[] {
 const CUSTOMER_OWNED = new Set([
   "Customer", "Contract", "Sale", "Payment", "Membership", "Commission", "CommissionClawback",
   "PaymentAdjustment", "SaleAdjustment", "StayPointsLedgerEntry", "ResortSpend", "StayPointsWaiver",
-  "UnmatchedReceipt", "IgpSale", "IgpBuyerMembership",
+  "UnmatchedReceipt", "IgpSale", "IgpBuyerMembership", "PortalAccess",
 ]);
 
 describe("Data Cleanup delete map (2026-12-09)", () => {
@@ -38,6 +38,20 @@ describe("Data Cleanup delete map (2026-12-09)", () => {
       .filter((table) => !map.has(table.name))
       .map((table) => table.name);
     expect(missing).toEqual([]);
+  });
+
+  it("covers every table that points at a membership when a sale is deleted", () => {
+    const missing = schemaTables()
+      .filter((table) => table.fields.some((field) => field.type === "Membership" || field.type === "PortalAccess"))
+      .map((table) => table.name)
+      .filter((name) => !PURGE_TABLE_ORDER.sale.includes(name));
+    expect(missing).toEqual([]);
+  });
+
+  it("deletes member sessions, then member access, before the membership", () => {
+    for (const type of ["customer", "sale"] as const) {
+      expect(PURGE_TABLE_ORDER[type].filter((table) => ["PortalSession", "PortalAccess", "Membership"].includes(table))).toEqual(["PortalSession", "PortalAccess", "Membership"]);
+    }
   });
 
   it("has no duplicate table in one delete order", () => {

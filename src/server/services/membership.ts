@@ -2,6 +2,7 @@ import "server-only";
 import type { CustomerLookupResult, MembershipView } from "@/data/contracts/membership-repository";
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import type { Contract } from "@/modules/contracts/types";
+import { appCodeProblem } from "@/modules/customer-portal/access";
 import { approvedCollectionMilestone } from "@/modules/finance/rules";
 import { canSeeContractRecord } from "@/modules/identity/record-scope";
 import { checkActivationEligibility, computeValidityEnd } from "@/modules/membership/rules";
@@ -10,6 +11,7 @@ import { addYearsToDate } from "@/shared/lib/dates";
 import type { Actor } from "@/server/auth/actor";
 import { requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import type { CommissionEffects } from "@/server/services/commissions";
+import { appAccessOf, canGiveAppCode, endPortalFields, loadAppAccess, removeFormerPhotos } from "@/server/services/portal-access";
 import { ledgerOf, transferClosure } from "@/server/services/stay-ledger";
 import { loadContract, loadCustomers, loadMembership, loadMembershipForContract, loadMemberships, loadPaymentsOfContract } from "@/server/repositories/records";
 import { loadProducts } from "@/server/repositories/catalog";
@@ -29,7 +31,9 @@ const visibleContract = async (actor: Actor, contractId: string): Promise<Contra
 /** Membership rows the person may see, with the activation readiness the screens show (doc 09 §5.1). */
 export async function list(actor: Actor): Promise<MembershipView[]> {
   requireModuleAction(actor, "membership", "view");
-  const [memberships, customers, products] = await Promise.all([loadMemberships(), loadCustomers(), loadProducts()]);
+  // The app access of every card is one extra read, and only for people who may give codes.
+  const [memberships, customers, products, appAccess] = await Promise.all([loadMemberships(), loadCustomers(), loadProducts(), canGiveAppCode(actor) ? loadAppAccess() : null]);
+  const asOf = today();
   const views: MembershipView[] = [];
   for (const membership of memberships) {
     const contract = await loadContract(membership.contractId);
@@ -47,6 +51,8 @@ export async function list(actor: Actor): Promise<MembershipView[]> {
       schemeLabel: (contract.contract.schemeLabel as string | undefined) ?? "",
       eligible: check.eligible,
       blockers: check.reasons,
+      appAccess: appAccess ? appAccessOf(membership, appAccess.get(membership.id)) : null,
+      appCodeProblem: appAccess ? appCodeProblem({ ...membership, replaced: Boolean(contract.contract.replacedByContractId) }, asOf) : null,
     });
   }
   return views;
@@ -233,10 +239,11 @@ export async function serviceCard(actor: Actor, id: string, input: CardServiceIn
   const action = input.kind === "replacement" ? BUSINESS_AUDIT_ACTIONS.CARD_REPLACED : BUSINESS_AUDIT_ACTIONS.CARD_TRANSFERRED;
   const history = historyEvent(membership, actor.userId, action, approvalReference);
   if (input.kind === "replacement") {
+    // The former card may be in someone else's hands, so its sessions, code and PIN end with it.
     await transact(actor, {
-      variableDefinitions: "$id: UUID!, $v: Int!, $services: Any!, $h: Any!",
-      fields: versionedUpdate("membership", "row", "id", "v", "cardServices: $services, history: $h"),
-      variables: { id, v: membership.version ?? 0, services: cardServices, h: history },
+      variableDefinitions: "$id: UUID!, $v: Int!, $services: Any!, $h: Any!, $portalNow: Timestamp!",
+      fields: `${versionedUpdate("membership", "row", "id", "v", "cardServices: $services, history: $h")}\n${endPortalFields(false)}`,
+      variables: { id, v: membership.version ?? 0, services: cardServices, h: history, portalNow: nowIso() },
       audit: [{ action, entityType: "membership", entityId: id, details: { module: "membership", previousValue: previousCustomerId, newValue: previousCustomerId, reason: approvalReference, relatedRecordIds: [contract.id] } }],
     });
     return viewOf((await loadMembership(id))!, await customerName(previousCustomerId));
@@ -245,9 +252,9 @@ export async function serviceCard(actor: Actor, id: string, input: CardServiceIn
   const nextCustomerId = input.nextCustomerId;
   const ledger = await ledgerOf(actor, membership, contract);
   const closures = ledger ? transferClosure(ledger, membership, date, approvalReference, actor.userId) : [];
-  const definitions = ["$id: UUID!", "$v: Int!", "$services: Any!", "$h: Any!", "$next: UUID!", "$transferDate: Date!"];
-  const variables: Record<string, unknown> = { id, v: membership.version ?? 0, services: cardServices, h: history, next: nextCustomerId, transferDate: date };
-  const fields = [versionedUpdate("membership", "row", "id", "v", "customerId: $next, cardServices: $services, history: $h, transferDate: $transferDate")];
+  const definitions = ["$id: UUID!", "$v: Int!", "$services: Any!", "$h: Any!", "$next: UUID!", "$transferDate: Date!", "$portalNow: Timestamp!"];
+  const variables: Record<string, unknown> = { id, v: membership.version ?? 0, services: cardServices, h: history, next: nextCustomerId, transferDate: date, portalNow: nowIso() };
+  const fields = [versionedUpdate("membership", "row", "id", "v", "customerId: $next, cardServices: $services, history: $h, transferDate: $transferDate"), endPortalFields(true)];
   const audits: AuditSpec[] = [{ action, entityType: "membership", entityId: id, details: { module: "membership", previousValue: previousCustomerId, newValue: nextCustomerId, reason: approvalReference, relatedRecordIds: [contract.id] } }];
   closures.forEach((entry, index) => {
     const alias = `tc${index}`;
@@ -257,6 +264,7 @@ export async function serviceCard(actor: Actor, id: string, input: CardServiceIn
     audits.push({ action: BUSINESS_AUDIT_ACTIONS.STAY_POINTS_TRANSFERRED, entityType: "membership", entityId: membership.id, details: { module: "stay-points", displayReference: membership.cardId, newValue: JSON.stringify({ tranche: entry.tranche, bucket: entry.bucket, points: entry.points }), reason: approvalReference } });
   });
   await transact(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: audits });
+  await removeFormerPhotos(id);
   return viewOf((await loadMembership(id))!, await customerName(nextCustomerId));
 }
 

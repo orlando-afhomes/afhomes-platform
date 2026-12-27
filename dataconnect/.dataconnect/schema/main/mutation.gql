@@ -369,6 +369,24 @@ extend type Mutation {
     data: PayrollProfile_Data!
   ): PayrollProfile_KeyOutput! @fdc_generated(from: "PayrollProfile", purpose: INSERT_SINGLE)
   """
+  ✨ Insert a single `PortalAccess` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  portalAccess_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: PortalAccess_Data!
+  ): PortalAccess_KeyOutput! @fdc_generated(from: "PortalAccess", purpose: INSERT_SINGLE)
+  """
+  ✨ Insert a single `PortalSession` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  portalSession_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: PortalSession_Data!
+  ): PortalSession_KeyOutput! @fdc_generated(from: "PortalSession", purpose: INSERT_SINGLE)
+  """
   ✨ Insert a single `PrintTemplate` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
   printTemplate_insert(
@@ -980,6 +998,24 @@ extend type Mutation {
     """
     data: [PayrollProfile_Data!]!
   ): [PayrollProfile_KeyOutput!]! @fdc_generated(from: "PayrollProfile", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `PortalAccess` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  portalAccess_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [PortalAccess_Data!]!
+  ): [PortalAccess_KeyOutput!]! @fdc_generated(from: "PortalAccess", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `PortalSession` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  portalSession_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [PortalSession_Data!]!
+  ): [PortalSession_KeyOutput!]! @fdc_generated(from: "PortalSession", purpose: INSERT_MULTIPLE)
   """
   ✨ Insert `PrintTemplate` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
@@ -1593,6 +1629,24 @@ extend type Mutation {
     data: PayrollProfile_Data!
   ): PayrollProfile_KeyOutput! @fdc_generated(from: "PayrollProfile", purpose: UPSERT_SINGLE)
   """
+  ✨ Insert or update a single `PortalAccess` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PortalAccess`.
+  """
+  portalAccess_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: PortalAccess_Data!
+  ): PortalAccess_KeyOutput! @fdc_generated(from: "PortalAccess", purpose: UPSERT_SINGLE)
+  """
+  ✨ Insert or update a single `PortalSession` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PortalSession`.
+  """
+  portalSession_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: PortalSession_Data!
+  ): PortalSession_KeyOutput! @fdc_generated(from: "PortalSession", purpose: UPSERT_SINGLE)
+  """
   ✨ Insert or update a single `PrintTemplate` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PrintTemplate`.
   """
   printTemplate_upsert(
@@ -2204,6 +2258,24 @@ extend type Mutation {
     """
     data: [PayrollProfile_Data!]!
   ): [PayrollProfile_KeyOutput!]! @fdc_generated(from: "PayrollProfile", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `PortalAccess` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PortalAccess`.
+  """
+  portalAccess_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [PortalAccess_Data!]!
+  ): [PortalAccess_KeyOutput!]! @fdc_generated(from: "PortalAccess", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `PortalSession` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PortalSession`.
+  """
+  portalSession_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [PortalSession_Data!]!
+  ): [PortalSession_KeyOutput!]! @fdc_generated(from: "PortalSession", purpose: UPSERT_MULTIPLE)
   """
   ✨ Insert or update `PrintTemplate` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PrintTemplate`.
   """
@@ -3396,6 +3468,54 @@ extend type Mutation {
     """
     data: PayrollProfile_Data!
   ): PayrollProfile_KeyOutput @fdc_generated(from: "PayrollProfile", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `PortalAccess` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `PortalAccess` or `null` if not found.
+  """
+  portalAccess_update(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: PortalAccess_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PortalAccess_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: PortalAccess_Data!
+  ): PortalAccess_KeyOutput @fdc_generated(from: "PortalAccess", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `PortalSession` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `PortalSession` or `null` if not found.
+  """
+  portalSession_update(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: PortalSession_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PortalSession_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: PortalSession_Data!
+  ): PortalSession_KeyOutput @fdc_generated(from: "PortalSession", purpose: UPDATE_SINGLE)
   """
   ✨ Update a single `PrintTemplate` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `PrintTemplate` or `null` if not found.
   """
@@ -4804,6 +4924,44 @@ extend type Mutation {
     data: PayrollProfile_Data!
   ): Int! @fdc_generated(from: "PayrollProfile", purpose: UPDATE_MULTIPLE)
   """
+  ✨ Update `PortalAccess` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  portalAccess_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: PortalAccess_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: PortalAccess_Data!
+  ): Int! @fdc_generated(from: "PortalAccess", purpose: UPDATE_MULTIPLE)
+  """
+  ✨ Update `PortalSession` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  portalSession_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: PortalSession_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: PortalSession_Data!
+  ): Int! @fdc_generated(from: "PortalSession", purpose: UPDATE_MULTIPLE)
+  """
   ✨ Update `PrintTemplate` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
   """
   printTemplate_updateMany(
@@ -6061,6 +6219,44 @@ extend type Mutation {
     first: PayrollProfile_FirstRow
   ): PayrollProfile_KeyOutput @fdc_generated(from: "PayrollProfile", purpose: DELETE_SINGLE)
   """
+  ✨ Delete a single `PortalAccess` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  portalAccess_delete(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: PortalAccess_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PortalAccess_FirstRow
+  ): PortalAccess_KeyOutput @fdc_generated(from: "PortalAccess", purpose: DELETE_SINGLE)
+  """
+  ✨ Delete a single `PortalSession` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  portalSession_delete(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: PortalSession_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PortalSession_FirstRow
+  ): PortalSession_KeyOutput @fdc_generated(from: "PortalSession", purpose: DELETE_SINGLE)
+  """
   ✨ Delete a single `PrintTemplate` based on `id`, `key` or `first` and return its key (or `null` if not found).
   """
   printTemplate_delete(
@@ -7127,6 +7323,34 @@ extend type Mutation {
     """
     all: Boolean = false
   ): Int! @fdc_generated(from: "PayrollProfile", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `PortalAccess` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  portalAccess_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: PortalAccess_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "PortalAccess", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `PortalSession` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  portalSession_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: PortalSession_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "PortalSession", purpose: DELETE_MULTIPLE)
   """
   ✨ Delete `PrintTemplate` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
   """

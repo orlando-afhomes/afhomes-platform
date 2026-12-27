@@ -98,6 +98,18 @@
   /* Selected choice cards: brand-tinted lift. */
   --shadow-selected: 0 8px 20px -8px rgba(23, 79, 59, 0.38), 0 1px 3px rgba(23, 79, 59, 0.12);
 
+  /* VIP member app: deep green panels, card foil and the soft red behind a notice. */
+  --gradient-member-night: linear-gradient(165deg, #1a5a43 0%, #0e2b20 78%);
+  --gradient-member-foil: linear-gradient(120deg, #f9efc6 0%, #ecd68c 38%, #dcb955 70%, #efdc9b 100%);
+  --color-member-foil: #f0dfa2;
+  --color-member-photo-shade: rgba(14, 43, 32, 0.68);
+  --color-member-photo-shade-light: rgba(14, 43, 32, 0.22);
+  --color-member-photo-shade-strong: rgba(14, 43, 32, 0.88);
+  --color-member-ring-silver: #cfd6dc;
+  --color-member-ring-bronze: #d59a6c;
+  --color-member-stripe: #8fb7a4;
+  --color-danger-soft: #fbebe8;
+
   --color-overlay: rgba(20, 27, 34, 0.45);
   --color-skeleton: var(--color-border-default);
 }

@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
+import { appCodeProblem } from "@/modules/customer-portal/access";
 import { buildVipNumber } from "@/modules/membership/rules";
+import { manilaToday } from "@/shared/lib/dates";
 import { buildSampleSeed } from "./sample";
 import { isProtectedEmail, isSampleEmail, SAMPLE_PASSWORD } from "./sample-marker";
 
@@ -21,6 +23,8 @@ test("builds one complete sample team and fully paid Gold membership", () => {
   expect(seed.payments.every(({ status, contractId }) => status === "verified" && contractId === contract.id)).toBe(true);
   expect(seed.payments.reduce((total, payment) => total + payment.amountCentavos, 0)).toBe(contract.priceCentavos);
   expect(seed.memberships).toMatchObject([{ status: "active", contractId: contract.id, cardId: contract.vipNumber }]);
+  // Staff can try the member app with the sample member.
+  expect(appCodeProblem({ ...seed.memberships[0], replaced: false }, manilaToday())).toBeNull();
   expect(seed.ratePeriods).toHaveLength(16);
   expect(seed.ratePeriods.every((period) => period.effectiveUntil === null)).toBe(true);
   expect(seed.commissionRateSettings).toEqual([{ memberId: "mem-sample-svd", product: "VIP", role: "DSC", rateBp: 700 }]);

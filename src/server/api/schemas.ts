@@ -779,6 +779,11 @@ export const CardServiceBody = z.strictObject({
   inheritanceReference: z.string().max(200).optional(),
   acknowledgementReference: z.string().max(200).optional(),
 });
+/** Staff must state that they checked a valid ID in person; anything else is refused. */
+export const AppCodeBody = z.strictObject({ idChecked: z.literal(true, "Check the member's valid ID first.") });
+// Wrong shapes of a number, code or PIN are not named here: the member gets the one generic answer instead.
+export const PortalActivateBody = z.strictObject({ vipNumber: z.string().max(60), code: z.string().max(40), pin: z.string().max(40), turnstileToken: z.string().max(4096) });
+export const PortalSignInBody = z.strictObject({ vipNumber: z.string().max(60), pin: z.string().max(40), turnstileToken: z.string().max(4096) });
 export const StayPointsActionBody = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("enter"), membershipId: idField, venueId: idField, date: dateOnly,

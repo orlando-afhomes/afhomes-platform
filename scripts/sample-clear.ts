@@ -53,7 +53,7 @@ const idIn = (ids: readonly string[]) => `{ id: { in: ${list(ids)} } }`;
 const related = (field: string, ids: readonly string[]) => `{ ${field}: ${idIn(ids)} }`;
 const either = (where: string[]) => where.length === 1 ? where[0] : `{ _or: [${where.join(", ")}] }`;
 const tableName = (type: string) => type[0].toLowerCase() + type.slice(1);
-const plural = (table: string) => table.endsWith("y") ? `${table.slice(0, -1)}ies` : table.endsWith("Batch") ? `${table}es` : `${table}s`;
+const plural = (table: string) => table.endsWith("y") ? `${table.slice(0, -1)}ies` : /(Batch|Access)$/.test(table) ? `${table}es` : `${table}s`;
 
 // A child is owned by the relationship named here. Other links are checked separately.
 const owned = new Map<string, string[]>([
@@ -90,6 +90,8 @@ await include("unmatchedReceipt", [["matchedPayment", "payment"]]);
 await include("stayPointsLedgerEntry", [["membership", "membership"]], "tranche");
 await include("stayPointsWaiver", [["membership", "membership"]]);
 await include("resortSpend", [["membership", "membership"]]);
+await include("portalAccess", [["membership", "membership"]]);
+await include("portalSession", [["access", "portalAccess"]]);
 await include("accreditation", [["member", "member"]]);
 await include("accreditationNumber", [["accreditation", "accreditation"], ["member", "member"]], "id", true);
 await include("igpAccreditation", [["member", "member"]]);
@@ -167,13 +169,14 @@ do {
 } while (pageToken);
 
 const bucket = getStorage(app).bucket();
-const files = (await Promise.all(owned.get("payment")!.map(async (id) => (await bucket.getFiles({ prefix: `payments/${id}/` }))[0]))).flat();
+const prefixes = [...owned.get("payment")!.map((id) => `payments/${id}/`), ...owned.get("portalAccess")!.map((id) => `portal/${id}/`)];
+const files = (await Promise.all(prefixes.map(async (prefix) => (await bucket.getFiles({ prefix }))[0]))).flat();
 const counts = Object.fromEntries([...deletes].map(([table, { count }]) => [plural(table), count]));
 const kept = [...new Set([...protectedAccounts.map(({ email }) => email), ...staffMembers.filter(({ email }) => isProtectedEmail(email)).map(({ email }) => email)])];
 console.log("Protected accounts kept:", kept);
 console.log("Protected staff kept:", staffMembers.filter(({ email }) => isProtectedEmail(email)).map(({ email }) => email));
 if (!apply) {
-  console.log("Would delete:", { ...counts, authUsers: authIds.length, receiptFiles: files.length });
+  console.log("Would delete:", { ...counts, authUsers: authIds.length, privateFiles: files.length });
   console.log("Dry run only. Re-run with --apply to delete.");
 } else {
   const operations = [...deletes].reverse().filter(([, { count }]) => count > 0);
@@ -210,9 +213,9 @@ if (!apply) {
   }
   const receiptResults = await Promise.allSettled(files.map((file) => file.delete({ ignoreNotFound: true })));
   const failedFiles = files.filter((_, index) => receiptResults[index].status === "rejected").map(({ name }) => name);
-  console.log("Deleted:", { ...counts, authUsers: authDeleted, receiptFiles: files.length - failedFiles.length });
+  console.log("Deleted:", { ...counts, authUsers: authDeleted, privateFiles: files.length - failedFiles.length });
   const errors = [];
   if (authFailure) errors.push(`Some Auth deletions failed. Re-run cleanup to retry: ${String(authFailure)}`);
-  if (failedFiles.length) errors.push(`These local receipt files could not be removed: ${failedFiles.join(", ")}`);
+  if (failedFiles.length) errors.push(`These local files could not be removed: ${failedFiles.join(", ")}`);
   if (errors.length) throw new Error(errors.join("\n"));
 }

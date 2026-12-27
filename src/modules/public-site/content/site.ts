@@ -103,7 +103,7 @@ export const LEGAL_LINKS: NavLink[] = [{ href: "/privacy", label: "Privacy Polic
 
 /** Footer link columns. Every target is an existing route (checked by public-links.test.tsx). */
 export const FOOTER_COLUMNS: { heading: string; links: NavLink[] }[] = [
-  { heading: "Explore", links: [...MAIN_NAV.filter((link) => link.href !== "/"), { href: "/help", label: "Help Center" }] },
+  { heading: "Explore", links: [...MAIN_NAV.filter((link) => link.href !== "/"), { href: "/help", label: "Help Center" }, { href: "/customer/sign-in", label: "VIP Member App" }] },
   { heading: "Experiences", links: EXPERIENCE_LINKS },
   {
     heading: "Access",

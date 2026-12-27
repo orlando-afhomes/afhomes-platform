@@ -393,7 +393,7 @@ Use the [numbered Firebase phase indexes](../implementation/02-full-stack/README
 
 ## 35. Scope Control and Non-Goals
 
-Keep the approved runtime and module boundaries. Mobile, Customer Portal, Live Redemption, Services, and unapproved legacy data migration require separate approval.
+Keep the approved runtime and module boundaries. Mobile, Customer Portal stages after stage 1 (2026-12-27; `docs/implementation/member-portal/README.md`), Live Redemption, Services, and unapproved legacy data migration require separate approval.
 
 ---
 

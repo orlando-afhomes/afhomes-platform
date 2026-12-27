@@ -404,3 +404,12 @@ This amendment supersedes earlier statements that fixed particular permissions t
 4. **Super Admin approval for assignments.** A Super Administrator's manual assignment or removal applies immediately. Any other account's request stays pending and does not change access until an active Super Administrator approves it. The request is refused if it became stale or the requester lost authority.
 5. **Initial and workflow assignments also wait.** Non-Super role assignments made during staff/account setup, Sales Network changes or seller accreditation are recorded as workflow-originated pending approvals. The workflow record (staff, account, seller, accreditation) may still be created, but no system or custom role access takes effect until Super Administrator approval. Super Administrator changes apply directly.
 6. **Custom roles stay bounded.** A delegated editor can propose Custom roles only within their own permissions and record scope, cannot grant management authority or Super-only operations, and cannot edit roles assigned to themselves. Custom role changes follow the same Super Administrator approval flow as System roles.
+
+## Owner decision amendment (2026-12-27, member portal stage 1)
+
+Status: **built locally; not released.** The collaborator reported the owner's approval on 2026-12-27; the project owner confirms it through the Pull Request. This amendment takes precedence over earlier text in this document only where they differ. Design: `docs/implementation/member-portal/README.md`.
+
+1. **New operation.** `membership.app-code` lets a person give a member the one-time code that opens the member app. Finance, Administrator and Super Administrator hold it by default.
+2. **The role is checked too.** The server also requires an active Finance, Administrator or Super Administrator role, so giving the operation to another role does not let that role give codes.
+3. **ID check.** The person giving the code confirms that they checked the member's valid ID in person.
+4. **The member PIN is separate.** Members choose their own PIN. Staff never see it and cannot set it; a new code turns the old PIN off. The staff password reset rules do not apply to it.

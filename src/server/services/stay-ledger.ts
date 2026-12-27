@@ -2,8 +2,8 @@ import "server-only";
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import type { Contract } from "@/modules/contracts/types";
 import type { Membership } from "@/modules/membership/types";
-import { computePointsLedger, isPointsCredit, trancheAvailable } from "@/modules/stay-points/engine";
-import type { GiftLedgerEntry, PointsLedger, PointsMovement, PointsTerms, StayPointsState } from "@/modules/stay-points/types";
+import { computePointsLedger, isGiftRelease, isPointsCredit, trancheAvailable } from "@/modules/stay-points/engine";
+import type { GiftLedgerEntry, PointsLedger, PointsMovement, PointsTerms, ResortSpend, SpendRefund, StayPointsState, WaiverRequest } from "@/modules/stay-points/types";
 import { addYearsToDate } from "@/shared/lib/dates";
 import type { Actor } from "@/server/auth/actor";
 import { uniqueViolation } from "@/server/db";
@@ -31,31 +31,41 @@ export function termsOf(membership: Membership, contract: Contract): PointsTerms
   };
 }
 
+export type LedgerFacts = { persisted: readonly GiftLedgerEntry[]; spends: readonly ResortSpend[]; refunds: SpendRefund[]; waivers: WaiverRequest[] };
+
+/** The ledger from records already loaded. It writes nothing; staff and member numbers both come from here. */
+export function computeLedger(membership: Membership, contract: Contract, facts: LedgerFacts, asOf: string): PointsLedger | null {
+  const terms = termsOf(membership, contract);
+  if (!terms) return null;
+  // The engine adds to these lists while it computes, so it gets its own copies.
+  const state: StayPointsState = {
+    ledger: [...facts.persisted], refunds: facts.refunds, waivers: facts.waivers,
+    deemedPads: membership.deemedPadDate ? { [membership.id]: membership.deemedPadDate } : {},
+    transferDates: membership.transferDate ? { [membership.id]: membership.transferDate } : {},
+  };
+  return computePointsLedger(terms, facts.spends, state, asOf, undefined, NO_MOVEMENT);
+}
+
 /**
  * The Annual Welcome Gift ledger: the insert-only entries already written plus the entries the
  * computation surfaces now. New releases, waiver releases, transfer closures and expiry forfeits
  * are persisted once (the composite key makes a parallel write idempotent), and the deemed Points
  * Activation Date is recorded the first time it occurs (doc 09 §8.5, §15.2).
+ * `releasedBefore` records only gifts of an earlier date; the others are left for the next read.
  */
-export async function ledgerOf(actor: Actor, membership: Membership, contract: Contract, asOf = today()): Promise<PointsLedger | null> {
-  const terms = termsOf(membership, contract);
-  if (!terms) return null;
+export async function ledgerOf(actor: Actor, membership: Membership, contract: Contract, asOf = today(), releasedBefore?: string): Promise<PointsLedger | null> {
+  if (!termsOf(membership, contract)) return null;
   const [persisted, { spends, refunds }, waivers] = await Promise.all([
     loadLedgerEntries(membership.id), loadMembershipSpends(membership.id), loadWaiversOfMembership(membership.id),
   ]);
-  const state: StayPointsState = {
-    ledger: [...persisted], refunds, waivers,
-    deemedPads: membership.deemedPadDate ? { [membership.id]: membership.deemedPadDate } : {},
-    transferDates: membership.transferDate ? { [membership.id]: membership.transferDate } : {},
-  };
-  const ledger = computePointsLedger(terms, spends, state, asOf, undefined, NO_MOVEMENT);
-  await persistEntries(actor, membership, ledger, persisted);
+  const ledger = computeLedger(membership, contract, { persisted, spends, refunds, waivers }, asOf);
+  if (ledger) await persistEntries(actor, membership, ledger, persisted, releasedBefore);
   return ledger;
 }
 
-async function persistEntries(actor: Actor, membership: Membership, ledger: PointsLedger, persisted: GiftLedgerEntry[]): Promise<void> {
+async function persistEntries(actor: Actor, membership: Membership, ledger: PointsLedger, persisted: GiftLedgerEntry[], releasedBefore?: string): Promise<void> {
   const known = new Set(persisted.map((entry) => `${entry.tranche}:${entry.bucket}:${entry.type}`));
-  const fresh = ledger.entries.filter((entry) => !known.has(`${entry.tranche}:${entry.bucket}:${entry.type}`));
+  const fresh = ledger.entries.filter((entry) => !known.has(`${entry.tranche}:${entry.bucket}:${entry.type}`) && !(releasedBefore && isGiftRelease(entry) && entry.date >= releasedBefore));
   const deemed = membership.cardClaimDate ? addYearsToDate(membership.cardClaimDate, 2) : null;
   const recordPad = Boolean(ledger.padDate && !membership.deemedPadDate && deemed && ledger.padDate === deemed);
   if (!fresh.length && !recordPad) return;

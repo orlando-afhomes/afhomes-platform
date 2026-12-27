@@ -60,7 +60,7 @@ Signed customer contracts keep their governing terms. Historical bookings and po
 3. The points-per-night redemption basis is an Admin-maintained, versioned table with effective dates. Each card uses the version in effect on its Card Claim Date (Grant §I). Later changes apply only to cards whose Card Claim Date is on or after their effective date.
 4. Admin or Super Admin keeps a yearly holiday calendar.
 5. Cancellation before the venue's cut-off returns the points to the same bucket. A no-show or a cancellation after the cut-off forfeits them (section 10 item 4). Cut-off times are part of each venue's configuration.
-6. Office or front-desk staff make bookings for now. A customer self-service portal is deferred.
+6. Office or front-desk staff make bookings for now. A customer self-service portal is deferred (stage 1 amended 2026-12-27, see the amendment at the end).
 7. A card transfer needs a written request and written management approval. Unused points do not pass to the new holder (Grant §V).
 8. The first redemption sets the Points Activation Date if it comes before the second anniversary of the Card Claim Date (doc 09).
 9. Live Redemption and customer submissions stay disabled until the owner authorizes them; the staff QR/Stay Points prototype was retired on 2026-11-26.
@@ -194,7 +194,7 @@ Align with `01-roles.md` and the overriding authority rule (owner, 2026-11-12):
 - **Finance:** verifies any money part and its refunds.
 - **Clerk:** enters only.
 - **Sellers:** view only within their record scope; never book or approve.
-- **Customers:** self-service portal deferred.
+- **Customers:** self-service portal deferred (stage 1 amended 2026-12-27, see the amendment at the end).
 
 A visible page is never authorization; enforcement must be server-side once built.
 
@@ -392,3 +392,10 @@ This ruling takes precedence over earlier text in this document where they diffe
 ## Owner decision amendment (2026-11-26, F9 retirement)
 
 This ruling takes precedence over earlier text in this document where they differ. The staff Redemption prototype authorized on 2026-11-17 is retired. Its repositories, screens and navigation entries were retired with the mock layer as honest not-connected stubs; no navigation entry reaches them, and the redemption and promo-points data, bookings and scan flows are no longer reachable. Live Redemption and Services remain disabled and require separate owner authorization before any build. The points-per-night Terms of Use table and holiday calendar records remain as confirmed reference data.
+
+## Owner decision amendment (2026-12-27, member portal stage 1)
+
+Status: **built locally; not released.** The collaborator reported the owner's approval on 2026-12-27; the project owner confirms it through the Pull Request. This amendment takes precedence over earlier text in this document only where they differ. Design: `docs/implementation/member-portal/README.md`.
+
+1. Members may read their own points in the member app (doc 09 amendment of the same date).
+2. Live Redemption, customer bookings and customer submissions stay disabled and still need separate authorization. Stage 1 has no claim, booking or QR function, and office staff still make bookings.

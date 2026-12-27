@@ -1,0 +1,148 @@
+import type { Membership } from "@/modules/membership/types";
+import { isGiftRelease, isPointsCredit } from "@/modules/stay-points/engine";
+import type { GiftLedgerEntry, PointsLedger, PointsTranche, ResortSpend, SpendRefund, WaiverRequest } from "@/modules/stay-points/types";
+import { addDaysToDate, manilaDateOf } from "@/shared/lib/dates";
+import { portalNotice } from "./access";
+import type { PortalEvent, PortalGift, PortalGiftStatus, PortalNotice, PortalOverview, PortalPurchase, PortalTier } from "./types";
+
+export type OverviewInput = {
+  membership: Membership;
+  customer: { displayName: string; firstName: string | null };
+  photoUrl: string | null;
+  openedAt: string | null;
+  tier: { name: string; colorKey: string } | null;
+  /** Computed on every bill and entry of the card; null when the contract has no gift terms. */
+  ledger: PointsLedger | null;
+  /** Points of one yearly gift under the contract. */
+  giftPoints: { weekday: number; weekend: number } | null;
+  spends: readonly ResortSpend[];
+  refunds: readonly SpendRefund[];
+  waivers: readonly WaiverRequest[];
+  places: Readonly<Record<string, string>>;
+  today: string;
+};
+
+const TIERS: readonly PortalTier[] = ["bronze", "silver", "gold"];
+
+/** The card design. A level with its own color falls back to the level's name. */
+function tierOf(level: OverviewInput["tier"]): PortalTier {
+  return TIERS.find((tier) => tier === level?.colorKey) ?? TIERS.find((tier) => level?.name.toLowerCase().includes(tier)) ?? "bronze";
+}
+
+const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
+const within = (date: string, gift: { from: string; to: string }) => date >= gift.from && date <= gift.to;
+const points = (entries: readonly GiftLedgerEntry[], bucket: GiftLedgerEntry["bucket"]) => sum(entries.filter((entry) => entry.bucket === bucket).map((entry) => entry.points));
+
+/**
+ * What a member may see, and nothing else. The ledger arrives already computed on ALL records; hiding the former holder's
+ * bills and gift years happens only here, because taking them out earlier would change the numbers staff see.
+ */
+export function buildOverview(input: OverviewInput): PortalOverview {
+  const { membership, ledger, today } = input;
+  const notice = portalNotice(membership, today);
+  const transferDate = membership.transferDate ?? null;
+  const visible = (date: string) => !transferDate || date > transferDate;
+  const spends = input.spends.filter((bill) => visible(bill.date));
+  const entries = (ledger?.entries ?? []).filter((entry) => visible(entry.date));
+  // A gift that falls on or after the last date of the card can never arrive, so it is not promised.
+  const tranches = (ledger?.tranches ?? []).filter((tranche) => visible(tranche.dueDate) && !(membership.validityEndDate && tranche.dueDate >= membership.validityEndDate));
+  const gifts = tranches.map((tranche) => giftOf(tranche, entries, spends, input, notice));
+
+  const arrived = entries.some(isGiftRelease);
+  // A gift year that closed below its goal can still have a later date, but spending now cannot earn it.
+  const nextGift = arrived ? undefined : gifts.find((gift) => gift.arrivesOn > today && gift.status !== "ended" && gift.status !== "not_received");
+  const weekday = ledger?.balances.spendableWeekday ?? 0;
+  const weekend = ledger?.balances.spendableWeekend ?? 0;
+  return {
+    member: {
+      firstName: input.customer.firstName ?? input.customer.displayName.trim().split(/\s+/)[0] ?? "",
+      displayName: input.customer.displayName,
+      vipNumber: membership.cardId ?? "",
+      tier: tierOf(input.tier),
+      tierName: input.tier?.name ?? membership.productCode,
+      // After a transfer the older dates belong to the former holder.
+      activatedOn: transferDate ?? membership.activationDate,
+      claimedOn: membership.cardClaimDate && visible(membership.cardClaimDate) ? membership.cardClaimDate : null,
+      validUntil: membership.validityEndDate,
+      photoUrl: input.photoUrl,
+      appOpenedOn: input.openedAt ? manilaDateOf(input.openedAt) : null,
+    },
+    notice,
+    points: {
+      state: !ledger ? "unavailable" : entries.some(isPointsCredit) ? "ready" : "waiting",
+      weekday, weekend, total: weekday + weekend,
+      firstPointsOn: nextGift?.arrivesOn ?? null,
+      goalNeeded: nextGift?.goalNeeded ?? false,
+      estimated: Boolean(nextGift && ledger?.projected),
+    },
+    gifts,
+    currentYear: notice === "expired" ? null : gifts.find((gift) => within(today, gift))?.year ?? null,
+    events: eventsOf(entries),
+    purchases: purchasesOf(spends, input, gifts),
+  };
+}
+
+/** The date of a granted exception for one gift year, or null. */
+const waiverDateOf = (input: OverviewInput, year: number) => input.waivers.find((item) => item.tranche === year && item.decision?.granted)?.decision?.releaseDate ?? null;
+
+function giftOf(tranche: PointsTranche, entries: readonly GiftLedgerEntry[], spends: readonly ResortSpend[], input: OverviewInput, notice: PortalNotice): PortalGift {
+  const { today } = input;
+  // Each later year starts the day after the previous one ends (doc 09 §8.4), exactly as the engine counts bills.
+  const from = tranche.number === 1 ? tranche.startDate : addDaysToDate(tranche.startDate, 1)!;
+  const period = { from, to: tranche.endDate };
+  const released = entries.filter((entry) => entry.tranche === tranche.number && isGiftRelease(entry));
+  const pendingCentavos = sum(spends.filter((bill) => bill.status === "submitted" && within(bill.date, period)).map((bill) => bill.amountCentavos));
+  const waiverDate = waiverDateOf(input, tranche.number);
+  return {
+    year: tranche.number, ...period,
+    arrivesOn: tranche.releaseDate ?? (waiverDate && waiverDate > tranche.dueDate ? waiverDate : tranche.dueDate),
+    estimated: Boolean(input.ledger?.projected),
+    status: statusOf(tranche, { period, pendingCentavos, waiverDate, notice, today }),
+    goalNeeded: !tranche.releaseDate && !waiverDate && tranche.qualifyingCentavos < tranche.minimumCentavos,
+    minimumCentavos: tranche.minimumCentavos, approvedCentavos: tranche.qualifyingCentavos, pendingCentavos,
+    weekdayPoints: released.length ? points(released, "weekday") : input.giftPoints?.weekday ?? 0,
+    weekendPoints: released.length ? points(released, "weekend") : input.giftPoints?.weekend ?? 0,
+  };
+}
+
+function statusOf(tranche: PointsTranche, facts: { period: { from: string; to: string }; pendingCentavos: number; waiverDate: string | null; notice: PortalNotice; today: string }): PortalGiftStatus {
+  const { period, today, waiverDate, notice } = facts;
+  if (tranche.releaseDate) return "received";
+  if (notice === "expired") return "ended";
+  const qualified = tranche.qualifyingCentavos >= tranche.minimumCentavos;
+  const due = tranche.dueDate <= today;
+  // The gift is earned and only waits for the card, so it must not look lost.
+  if (due && notice && (qualified || (waiverDate && waiverDate <= today))) return "on_hold";
+  if (waiverDate && waiverDate > today) return "later";
+  if (within(today, period)) return "current";
+  if (today < period.from) return "later";
+  if (qualified) return due ? "checking" : "later";
+  return tranche.qualifyingCentavos + facts.pendingCentavos >= tranche.minimumCentavos ? "checking" : "not_received";
+}
+
+const EVENT_KIND: Record<GiftLedgerEntry["type"], PortalEvent["kind"]> = { release: "received", waiver_release: "received", carry_in: "carried", transfer: "transferred", expiry: "expired" };
+
+/** The weekday and weekend halves of one gift, or of one closing day, are one line for the member. */
+function eventsOf(entries: readonly GiftLedgerEntry[]): PortalEvent[] {
+  const events = new Map<string, PortalEvent>();
+  for (const entry of entries) {
+    const kind = EVENT_KIND[entry.type];
+    // Only a received gift belongs to a year of this card; carried years are the old card's.
+    const year = kind === "received" ? entry.tranche : null;
+    const id = [kind, entry.date, year].filter((part) => part !== null).join("-");
+    const event = events.get(id) ?? { id, date: entry.date, kind, weekday: 0, weekend: 0, year };
+    event[entry.bucket] += entry.points;
+    events.set(id, event);
+  }
+  return [...events.values()].sort((a, b) => b.date.localeCompare(a.date) || (b.year ?? 0) - (a.year ?? 0));
+}
+
+function purchasesOf(spends: readonly ResortSpend[], input: OverviewInput, gifts: readonly PortalGift[]): PortalPurchase[] {
+  return spends.map((bill): PortalPurchase => ({
+    id: bill.id, date: bill.date, place: input.places[bill.id] ?? null, amountCentavos: bill.amountCentavos,
+    refundedCentavos: sum(input.refunds.filter((refund) => refund.spendId === bill.id).map((refund) => refund.amountCentavos)),
+    status: bill.status === "submitted" ? "checking"
+      // An approved bill outside every gift year counts toward nothing. Without gift terms there are no years to compare with.
+      : bill.status === "verified" && (!input.ledger || gifts.some((gift) => within(bill.date, gift))) ? "counted" : "not_counted",
+  })).sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+}

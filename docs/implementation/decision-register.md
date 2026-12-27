@@ -315,7 +315,7 @@ Open **technical** checks are hosted SQL Connect concurrency and rollback, authe
 | U05 | Acting SM delegation | Removed from scope (no Acting SM, final; R3, A5) | J04 | G04 | F3.6 |
 | U06 | Returned payment submitter correction | Decided: Fix and resend (R6); implemented in the local full-stack build | J07 | G06 | F6.4 |
 | U07 | Live Finance process and paid commission recovery | Decided (R9); automatic recovery after the addendum is signed | J09 | G09 | F8.5 |
-| U08 | Public Customer Lookup and Customer Portal | Out of scope by owner (R11); portal deferred | J02 | G11 | F11.6 |
+| U08 | Public Customer Lookup and Customer Portal | Lookup out of scope by owner (R11); portal stage 1 reported as approved 2026-12-27, later stages deferred | J02 | G11 | F11.6 |
 | U09 | CMS | Deferred by owner (R11) | J01 | G11 | F2.6 |
 | U10 | IGP web flow | In scope (R13, doc 14); implemented in the local full-stack build within doc 14 restrictions | J06 | G12 | F5.7 |
 | U11 | Redemption and Services | Rules decided (R12, doc 10); staff prototype retired 2026-11-26; live Redemption separately unauthorized | J11 | G12 | F10.5 |
@@ -576,3 +576,11 @@ The owner chose to retire customer, historical receipt and IGP history imports (
 - **Owner decision:** "customizable" means choosing Bar, Line or Pie on every report graph; the Customize graphs panel is removed.
 - **Pending:** the President to confirm this meaning.
 - **Recorded in:** doc 11 amendment (2026-12-23) and `docs/tasks/implementation-plan.md`.
+
+### Member portal, stage 1 (2026-12-27)
+
+- **Decision, reported by the collaborator:** build the member portal; stage 1 lets a VIP member read their own card, points, gifts, bills and history and keep a picture. The project owner confirms this through the Pull Request.
+- **Access:** one-time code given in person by Finance, Administrator or Super Administrator (`membership.app-code`), then VIP Number and own PIN. This separate sign-in is the exception to `docs/development/security.md` section 6.2.
+- **Not included:** redemption, booking, buying, QR, Gold Supplementary Cardholder access, production migration, secrets, release and deployment.
+- **Pending owner decision:** how long the member picture and the access and session records are kept.
+- **Recorded in:** docs 01, 04, 06, 09, 10, 11 and 12 amendments (2026-12-27), the permission matrix and `docs/implementation/member-portal/README.md`.

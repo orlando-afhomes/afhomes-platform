@@ -34,6 +34,7 @@ import { getCurrentAccreditationRecord } from "@/modules/accreditation/eligibili
 import type { AccreditationRecord, RegistrationApplication } from "@/modules/accreditation/types";
 import type { Account, AccountPolicies, AccountStatus } from "@/modules/accounts/types";
 import type { AccountRoleChangeResult, RoleApprovalBoard, RoleApprovalView } from "@/modules/accounts/role-approval";
+import type { AppCodeResult } from "@/modules/customer-portal/types";
 import type { Customer, CustomerDraftInput } from "@/modules/customers/types";
 import type { ScanResult } from "@/modules/ocr/types";
 import type { Experience } from "@/modules/experiences/types";
@@ -691,6 +692,7 @@ const memberships = (): Partial<MembershipRepository> => ({
   activate: async (id) => (await apiFetch<{ membership: MembershipView }>(`/memberships/${id}/activate`, { method: "POST" })).membership,
   recordCardClaim: async (id) => (await apiFetch<{ membership: MembershipView }>(`/memberships/${id}/claim`, { method: "POST" })).membership,
   serviceCard: async (id, input) => (await apiFetch<{ membership: MembershipView }>(`/memberships/${id}/service`, { method: "POST", body: input })).membership,
+  issueAppCode: (id, input) => apiFetch<AppCodeResult>(`/memberships/${id}/app-code`, { method: "POST", body: input }),
 });
 
 const stayPoints = (): Partial<StayPointsRepository> => ({

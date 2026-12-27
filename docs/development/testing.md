@@ -329,7 +329,7 @@ Do not create duplicate canonical customer identities for repeated purchases.
 
 ### 24.3 No public customer lookup
 
-Public Customer Lookup is removed from scope (owner ruling R11; doc 11 §21). Verify that no public route or API returns customer or card records; only authorized staff check cards inside the staff application.
+Public Customer Lookup is removed from scope (owner ruling R11; doc 11 §21). Verify that no public route or API returns customer or card records, except a signed-in member's own record (amendment of 2026-12-27); only authorized staff check cards inside the staff application.
 
 ---
 
@@ -889,3 +889,10 @@ Aligned with the business-rule documents as rewritten on 2026-11-12. No architec
 
 1. Section 24.3: Public Customer Lookup tests replaced by a check that no public lookup exists (doc 11 §21).
 2. Section 26: VIP Number tests use the Reservation Agreement recording date and the monthly sequence, not the activation date and an RA-derived sequence (doc 06).
+
+## Amendment (2026-12-27, member portal stage 1)
+
+Status: **built locally; not released.** The collaborator reported the owner's approval on 2026-12-27; the project owner confirms it through the Pull Request. This amendment takes precedence over earlier text in this document only where they differ. Design: `docs/implementation/member-portal/README.md`.
+
+1. `src/server/services/portal-flow.test.ts` covers codes, PINs, locks, sessions, card changes, points and the picture against the test emulators; `data-cleanup.test.ts` covers permanent delete.
+2. Section 24.3 stays. In addition, verify that a member session returns only that member's own record, that staff and member sessions are refused on each other's routes, and that every failed member sign-in looks the same.

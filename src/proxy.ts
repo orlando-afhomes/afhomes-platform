@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE } from "@/server/auth/session-constants";
+import { PORTAL_COOKIE, SESSION_COOKIE } from "@/server/auth/session-constants";
 
 /**
- * Convenience redirect only: an /admin visitor with no session cookie goes to sign-in.
+ * Convenience redirect only: an /admin visitor with no session cookie goes to sign-in, and a member page without the
+ * member cookie goes to the member sign-in.
  * The cookie's presence proves nothing. Every API handler still verifies the session
  * and checks permissions on the server.
  *
@@ -42,6 +43,9 @@ const RESTRICTED_OPEN_PATHS = ["/login", "/api/v1/session"];
 function isRestricted(): boolean {
   return process.env.RESTRICTED_ACCESS === "1";
 }
+
+/** Member pages that work without a session. */
+const MEMBER_OPEN_PATHS = ["/customer/sign-in", "/customer/activate"];
 
 /**
  * The address this app answers on. Behind App Hosting the request URL is the private Cloud Run address, which
@@ -86,6 +90,9 @@ export async function proxy(request: NextRequest) {
     const blocked = await restrictedGate(request);
     if (blocked) return blocked;
   }
+  if ((pathname === "/customer" || pathname.startsWith("/customer/")) && !MEMBER_OPEN_PATHS.includes(pathname) && !request.cookies.has(PORTAL_COOKIE)) {
+    return NextResponse.redirect(new URL("/customer/sign-in", request.url));
+  }
   if (pathname !== "/admin" && !pathname.startsWith("/admin/") && !pathname.startsWith("/experiences/")) {
     return NextResponse.next();
   }
@@ -115,5 +122,5 @@ export async function proxy(request: NextRequest) {
 }
 
 // Every page and API path except Next's own static files and public-folder files (anything with a file extension),
-// so restricted mode can cover the whole site. Outside restricted mode, only /admin and /experiences act.
+// so restricted mode can cover the whole site. Outside restricted mode, only /admin, /customer and /experiences act.
 export const config = { matcher: ["/((?!_next/static|_next/image|.*\\..*).*)"] };

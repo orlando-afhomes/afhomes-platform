@@ -52,7 +52,7 @@ This directory (`docs/development/`) contains the authoritative development arch
 | Demo hosting | Vercel after owner approval and plan eligibility review |
 | Production hosting | Verified Firebase App Hosting or Cloud Run fallback |
 | Production files and transport | Private Cloud Storage for Firebase and managed HTTPS |
-| Future Customer Portal | Planned, separately authorized |
+| Customer Portal | Stage 1 (own record, reading only) built locally 2026-12-27, not released; later stages separately authorized. See `docs/implementation/member-portal/README.md` |
 | Future mobile application | React Native + Expo direction |
 | Redemption | Staff prototype retired 2026-11-26; live use disabled |
 | Services | Preserved but disabled |

@@ -116,3 +116,20 @@ describe("restricted mode behind a hosting proxy", () => {
     expect(seen).toEqual(["https://app.example.com/api/v1/session"]);
   });
 });
+
+describe("member pages without a member session", () => {
+  const visit = (path: string, cookie?: string) => proxy(new NextRequest(new URL(path, "http://localhost"), cookie ? { headers: { cookie } } : undefined));
+
+  it("sends a visitor without the member cookie to the member sign-in", async () => {
+    for (const path of ["/customer", "/customer/points", "/customer/sign-in-other"]) {
+      expect((await visit(path)).headers.get("location")).toBe("http://localhost/customer/sign-in");
+    }
+    // A staff cookie does not open member pages.
+    expect((await visit("/customer", "afhomes_session=x")).headers.get("location")).toBe("http://localhost/customer/sign-in");
+  });
+
+  it("opens the sign-in and activation pages, and every member page with the cookie", async () => {
+    for (const path of ["/customer/sign-in", "/customer/activate", "/customers"]) expect((await visit(path)).headers.get("location")).toBeNull();
+    expect((await visit("/customer/points", "afhomes_member=x")).headers.get("location")).toBeNull();
+  });
+});

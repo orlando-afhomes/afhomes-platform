@@ -39,7 +39,7 @@ This document is the authoritative technical architecture for the AFHomes Platfo
 | Transport | Managed HTTPS |
 | Database hosting | Isolated staging and production Cloud SQL for PostgreSQL |
 | Testing | Manual-first frontend development; automated before production |
-| Customer Portal | Future capability; requires separate authorization |
+| Customer Portal | Stage 1 built locally 2026-12-27; later stages require separate authorization |
 | Mobile application | Future React Native + Expo client |
 | Redemption | Staff prototype retired 2026-11-26; live use remains disabled |
 | Services | Preserved, hidden and disabled |
@@ -334,7 +334,7 @@ Preserve approved development approach: manual-first frontend validation, automa
 
 ## 36. Future Customer Portal and Mobile Architecture
 
-Customer Portal: future panel within Next.js app, route `/customer/*`, shared backend domain services, customer-specific identity and record visibility. Do not scaffold during initial phase unless authorized.
+Customer Portal: future panel within Next.js app, route `/customer/*`, shared backend domain services, customer-specific identity and record visibility. Do not scaffold during initial phase unless authorized. Stage 1 was reported as approved on 2026-12-27; see the amendment at the end.
 
 Mobile: future React Native + Expo + TypeScript, shared REST API, same Git repo. Future repo evolution may introduce `mobile/` and `packages/` but not now. Do not introduce Turborepo/workspace without approval. Code sharing: domain types, validation schemas, API contracts, platform-neutral rules, API client utilities potentially shared; platform-specific: Next.js pages, RN screens, navigation, styling, browser/native functionality, session storage. Do not assume Ant Design web components work unchanged in React Native.
 
@@ -455,3 +455,11 @@ Aligned with the business-rule documents as rewritten on 2026-11-12. No architec
 
 1. Section 21: Spend-to-Earn replaced by the Annual Welcome Gift (doc 09); the activation-tied Card ID with an RA-derived sequence replaced by the VIP Number issued at Reservation Agreement recording (doc 06); Finance-only verification replaced by Finance, Admin or Super Admin approval (doc 07).
 2. Section 22: Finance-assigned percentages and upline pay replaced by per-person frozen DSC/DRI rates, allowances and staged release (doc 08).
+
+## Amendment (2026-12-27, member portal stage 1)
+
+Status: **built locally; not released.** The collaborator reported the owner's approval on 2026-12-27; the project owner confirms it through the Pull Request. This amendment takes precedence over earlier text in this document only where they differ. Design: `docs/implementation/member-portal/README.md`.
+
+1. Pages are at `/customer/*` (`src/app/customer`, `src/panels/customer`). APIs are at `/api/v1/portal/*`, kept apart from the staff `/api/v1/customers/*`.
+2. Member rules are in `src/modules/customer-portal`; member services take only the resolved member session, never an id from the browser.
+3. Points use the same engine as staff. Two tables were added: `PortalAccess` and `PortalSession`.

@@ -496,3 +496,13 @@ The Super Administrator may permanently delete a customer (doc 12 amendment, 202
 This ruling refines section 5 and takes precedence over earlier text in this document where it differs.
 
 24. **Approve deal.** When a customer registration is attached to a submitted contract, the Administrator approves it through one "Approve deal" action on the contract. That action records the separate customer approval event (`CUSTOMER_APPROVED`) before any other step. A registration with no contract is still approved on the customer page. Send back and Reject are unchanged.
+
+## Owner decision amendment (2026-12-27, member portal stage 1)
+
+Status: **built locally; not released.** The collaborator reported the owner's approval on 2026-12-27; the project owner confirms it through the Pull Request. This amendment takes precedence over earlier text in this document only where they differ. Design: `docs/implementation/member-portal/README.md`.
+
+1. **A member may read their own record.** A signed-in member sees only their own card, Stay Points, yearly gifts, resort bills and history in the member app, and may add, change or remove their own picture. They change nothing else.
+2. **Never shown.** Tax and government ID numbers, ID images, contact details, staff names, approvals and internal notes.
+3. **Still no public lookup.** Section 13 stays: only authorized staff search customers and cards. A failed member sign-in gives one same answer, so the sign-in page cannot be used to test VIP Numbers.
+4. **Primary Cardholder only.** Access for a Gold Supplementary Cardholder is not part of stage 1.
+5. **Permanent delete** also removes the member app access, its sessions and the member's picture.

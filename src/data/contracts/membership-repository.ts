@@ -1,4 +1,5 @@
 import type { MockAsyncOptions } from "@/data/contracts/async-options";
+import type { AppAccessState, AppCodeResult } from "@/modules/customer-portal/types";
 import type { CardServiceInput, Membership } from "@/modules/membership/types";
 
 export type MembershipView = Membership & {
@@ -8,6 +9,10 @@ export type MembershipView = Membership & {
   replacementPlanName?: string;
   eligible: boolean;
   blockers: string[];
+  /** Member app access; the server fills it only for staff who may give codes, null for everyone else. */
+  appAccess?: AppAccessState | null;
+  /** Why no app code may be given now, in words for staff; null when one may be given. */
+  appCodeProblem?: string | null;
 };
 
 /** Staff Customer Search card (copied from v2, UI21). Never public (owner ruling R11). */
@@ -39,4 +44,6 @@ export interface MembershipRepository {
   activate(id: string, options?: MockAsyncOptions): Promise<MembershipView>;
   recordCardClaim(id: string, options?: MockAsyncOptions): Promise<MembershipView>;
   serviceCard(id: string, input: CardServiceInput, options?: MockAsyncOptions): Promise<MembershipView>;
+  /** Gives a new one-time member app code. It cancels the previous code, the PIN and every open member session. The code is shown once. */
+  issueAppCode(id: string, input: { idChecked: true }): Promise<AppCodeResult>;
 }

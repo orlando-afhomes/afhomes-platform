@@ -479,3 +479,13 @@ Rule-required approvals (proposed; owner decision still pending on the five mark
 The server enforces these; hiding a tab is not authorization (doc 11 amendment, 2026-12-23).
 
 The Dashboard Sales Performance chart (2026-12-23) follows the Teams report row above: Super Admin, Admin and Finance only.
+
+## Member app code (2026-12-27, member portal stage 1)
+
+Status: **built locally; not released.** The collaborator reported the owner's approval on 2026-12-27; the project owner confirms it through the Pull Request. This amendment takes precedence over earlier text in this document only where they differ. Design: `docs/implementation/member-portal/README.md`.
+
+| Action | Super Admin | Admin | Finance | Clerk, HR, GSD, sellers, custom roles |
+|---|---|---|---|---|
+| Give a member app code (`membership.app-code`) | Yes | Yes | Yes | No, even when the operation is ticked |
+
+The server checks the operation, the role, the Membership Edit box and the record scope. A role with a saved grid does not get the new operation by itself; it must be ticked there. Members themselves hold no role and no operation.

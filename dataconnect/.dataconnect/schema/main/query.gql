@@ -744,6 +744,44 @@ extend type Query {
     first: PayrollProfile_FirstRow
   ): PayrollProfile @fdc_generated(from: "PayrollProfile", purpose: QUERY_SINGLE)
   """
+  ✨ Look up a single `PortalAccess` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  portalAccess(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: PortalAccess_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PortalAccess_FirstRow
+  ): PortalAccess @fdc_generated(from: "PortalAccess", purpose: QUERY_SINGLE)
+  """
+  ✨ Look up a single `PortalSession` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  portalSession(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: PortalSession_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PortalSession_FirstRow
+  ): PortalSession @fdc_generated(from: "PortalSession", purpose: QUERY_SINGLE)
+  """
   ✨ Look up a single `PrintTemplate` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
   """
   printTemplate(
@@ -2630,6 +2668,74 @@ extend type Query {
     """
     having: PayrollProfile_Having
   ): [PayrollProfile!]! @fdc_generated(from: "PayrollProfile", purpose: QUERY_MULTIPLE)
+  """
+  ✨ List `PortalAccess` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  portalAccesses(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: PortalAccess_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [PortalAccess_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: PortalAccess_Having
+  ): [PortalAccess!]! @fdc_generated(from: "PortalAccess", purpose: QUERY_MULTIPLE)
+  """
+  ✨ List `PortalSession` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  portalSessions(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: PortalSession_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [PortalSession_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: PortalSession_Having
+  ): [PortalSession!]! @fdc_generated(from: "PortalSession", purpose: QUERY_MULTIPLE)
   """
   ✨ List `PrintTemplate` objects in the table and return selected fields, optionally filtered by `where` conditions
   """

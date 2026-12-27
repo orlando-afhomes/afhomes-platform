@@ -274,6 +274,7 @@ This module is the Settings area: Products, Card Levels and Payment Plans. The o
 | View memberships and activation queue | View | Membership records and activation list. | No module check on `list`; contract record scope decides rows. | — |
 | Activate a membership | Special | Official activation and Card ID. | `membership.activate`. | `membership.activate` — rule-required |
 | Record the Card Claim Date | Special | Starts validity (actual or deemed). | `membership.activate`. | `membership.activate` |
+| Give a member app code | Special | One-time code that opens the member app, after an ID check (2026-12-27). | `membership.app-code` and an active Finance, Administrator or Super Administrator role. | `membership.app-code` |
 | Replace / transfer / inherit a card | Special | Card service with written request and approval. | `contracts.approve`. | `contracts.approve` — rule-required |
 | Create / Delete | — | Membership is created by the system at full settlement. No safe cancel/void membership action is built. | — | — |
 
@@ -372,6 +373,7 @@ Some special permissions are configuration or access gates rather than approvals
 | `customers.lookup` | Customer Search | Staff active-card lookup. | `membership.ts`, navigation | — |
 | `igp.manage` | Sales → Property Sales | Approve/cancel IGP; thresholds; JAD accreditation; projects. | `igp.ts`, `igp-catalog.ts` | — |
 | `membership.activate` | Membership | Activate membership; Card Claim. | `membership.ts` | **Yes** |
+| `membership.app-code` | Membership | Give a member the one-time app code (2026-12-27). Finance, Administrator and Super Administrator only; the role itself is also checked. | `portal-access.ts` | — |
 | `stay-points.approve` | Stay Points | Approve a resort bill. | `stay-points.ts` | **Owner decision** |
 | `stay-points.refund` | Stay Points | Refund a bill. | `stay-points.ts` | **Owner decision** |
 | `stay-points.waiver` | Stay Points | Compassionate waiver. | `stay-points.ts` | **Owner decision** |
@@ -447,7 +449,7 @@ Operations held: `organization.departments.manage`, `organization.staff.manage` 
 | Reports | ✓ | — | — | — | Module only; Payments Received also `finance.reports.view` |
 | All other modules | — | — | — | — | No grant |
 
-Operations held: `finance.verify`, `finance.refund`, `finance.reconcile`, `finance.reports.view`, `reconciliation.manage`, `commission.approve`, `commission.payout`, `commission.payout.prepare`, `commission.payout.early`, `commission.clawback.collect`, `membership.activate`, `stay-points.enter`, `stay-points.approve`, `stay-points.refund`, `customers.lookup`.
+Operations held: `finance.verify`, `finance.refund`, `finance.reconcile`, `finance.reports.view`, `reconciliation.manage`, `commission.approve`, `commission.payout`, `commission.payout.prepare`, `commission.payout.early`, `commission.clawback.collect`, `membership.activate`, `membership.app-code`, `stay-points.enter`, `stay-points.approve`, `stay-points.refund`, `customers.lookup`.
 
 ### 4.4 Clerk
 

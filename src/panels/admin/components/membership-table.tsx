@@ -2,13 +2,16 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CreditCard, FileText, PackageCheck, Power } from "lucide-react";
+import { CreditCard, FileText, KeyRound, PackageCheck, Power } from "lucide-react";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
 import { useActivateMembership, useMemberships, useOperation, useRecordCardClaim } from "@/data/business-queries";
 import type { MembershipView } from "@/data/contracts/membership-repository";
+import { activeRoles } from "@/modules/identity/active-roles";
+import { useDevIdentity } from "@/shared/providers/identity-provider";
 import type { TableOrder } from "@/shared/lib/table-order";
 import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table";
+import { NoticeDialog } from "@/shared/components/modern/confirm-dialog";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm";
 import { EMPTY } from "@/shared/lib/empty-value";
 import { DetailActions } from "@/shared/components/modern/detail-actions";
@@ -20,6 +23,7 @@ import { formatDate } from "@/shared/lib/format-date";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
 import { matchesSearch, optionsFrom } from "@/shared/lib/search";
 import { useContractHref } from "./use-href";
+import { AppCodeDialog, appAccessText } from "./app-code";
 import { CardServiceDialog } from "./card-dialog";
 
 /** Newest activation first; payment holds and pending activations rise ahead on the same date. */
@@ -54,11 +58,16 @@ export function MembershipTable({ data, caption, emptyText, initialStatus = "all
   const claim = useRecordCardClaim();
   const canActivate = useOperation("membership.activate");
   const canService = useOperation("contracts.approve");
+  const { identity } = useDevIdentity();
+  // The operation alone is not enough: it can be ticked on other roles, and the server refuses them.
+  const canGiveCode = useOperation("membership.app-code") && activeRoles(identity).some((role) => role === "finance" || role === "admin" || role === "super_admin");
   const { confirmRun, dialog } = useConfirmRun();
   const contractHref = useContractHref();
   const router = useRouter();
   const [detailId, setDetailId] = useState<string | null>(null);
   const [servicing, setServicing] = useState<MembershipView | null>(null);
+  const [coding, setCoding] = useState<MembershipView | null>(null);
+  const [codeProblem, setCodeProblem] = useState<string | null>(null);
   const all = useMemo(() => memberships.data ?? [], [memberships.data]);
   const [search, setSearch] = useState("");
   const [planFilter, setPlanFilter] = useState("all");
@@ -102,6 +111,7 @@ export function MembershipTable({ data, caption, emptyText, initialStatus = "all
     if (item.status === "active") {
       if (canService && item.cardId) items.push({ key: "service", label: "Manage Card", variant: "default", icon: CreditCard, onClick: () => setServicing(item) });
       if (canActivate && item.fullSettlementDate && !item.cardClaimDate) items.push({ key: "claim", label: "Card Picked Up", variant: "success", icon: PackageCheck, onClick: () => confirmRun({ title: "Did the member pick up their VIP card today?", description: "This saves today as the pickup date. Validity already started at activation.", confirmText: "Record Pickup", tone: "success", action: () => claim.mutateAsync(item.id), successTitle: "Card pickup recorded.", errorTitle: "Could not record card pickup" }) });
+      if (canGiveCode && item.cardClaimDate) items.push({ key: "app-code", label: "Give App Code", variant: "violet", icon: KeyRound, onClick: () => (item.appCodeProblem ? setCodeProblem(item.appCodeProblem) : setCoding(item)) });
     }
     items.push({ key: "contract", label: "Open Contract", variant: "indigo", icon: FileText, onClick: () => router.push(contractHref(item.contractId)) });
     return items;
@@ -118,6 +128,8 @@ export function MembershipTable({ data, caption, emptyText, initialStatus = "all
     <>
       {dialog}
       {servicing ? <CardServiceDialog membership={servicing} onClose={() => setServicing(null)} /> : null}
+      {coding ? <AppCodeDialog membership={coding} onClose={() => setCoding(null)} /> : null}
+      <NoticeDialog open={codeProblem !== null} title="App code cannot be given" description={codeProblem ?? ""} onClose={() => setCodeProblem(null)} />
       <FilterBar search={search} onSearch={setSearch} searchLabel="Search memberships" filters={[
         { label: "Plan filter", value: planFilter, onChange: setPlanFilter, options: planOptions },
         { label: "Status filter", value: statusFilter, onChange: setStatusFilter, options: STATUS_FILTER_OPTIONS },
@@ -141,6 +153,7 @@ export function MembershipTable({ data, caption, emptyText, initialStatus = "all
                     { label: "Activated", value: detail.activationDate ? formatDate(detail.activationDate) : null },
                     { label: "Card Pickup Date", value: detail.cardClaimDate ? `${formatDate(detail.cardClaimDate)}${detail.cardClaimKind === "deemed" ? " (deemed)" : ""}` : null },
                     { label: "Valid until", value: detail.validityEndDate ? formatDate(detail.validityEndDate) : null },
+                    ...(canGiveCode && detail.appAccess ? [{ label: "App access", value: appAccessText(detail.appAccess) }] : []),
                   ],
                 },
                 ...(detail.status === "pending"

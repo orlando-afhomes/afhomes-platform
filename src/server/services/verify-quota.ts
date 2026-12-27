@@ -1,10 +1,10 @@
 import "server-only";
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
-import { planQuota, resetLabel, VERIFY_LIMIT_DEFAULT, verifyLimitProblem, type QuotaRow, type VerifyLimit } from "@/modules/verify-limit/rules";
+import { planQuota, resetLabel, VERIFY_IP_FACTOR, VERIFY_LIMIT_DEFAULT, verifyLimitProblem, type QuotaRow, type VerifyLimit } from "@/modules/verify-limit/rules";
 import type { Actor } from "@/server/auth/actor";
 import { requireOperation } from "@/server/auth/authorize";
 import { ApiError } from "@/server/api/errors";
-import { dbRead, dbWrite, uniqueViolation } from "@/server/db";
+import { dbRead, dbWrite, failedCheck, uniqueViolation } from "@/server/db";
 import { invalid, newId, transact } from "@/server/services/common";
 
 const SETTINGS_KEY = "public-security";
@@ -71,25 +71,92 @@ export async function consumeVerifySearch(deviceKey: string, ipKey: string | nul
 export const REGISTRATION_LIMIT: VerifyLimit = { maxSearches: 5, resetHours: 24 };
 export const REFERRAL_LIMIT: VerifyLimit = { maxSearches: 30, resetHours: 24 };
 
-export function consumePublicQuota(kind: "registration" | "referral", deviceKey: string, ipKey: string | null, nowMs = Date.now()): Promise<{ remaining: number; resetAt: string; limit: VerifyLimit }> {
-  return consumeQuota(kind === "registration" ? REGISTRATION_LIMIT : REFERRAL_LIMIT, deviceKey, ipKey, nowMs, {
-    code: "request_limit_reached",
-    message: kind === "registration" ? "Too many applications were sent from this device. Try again later or contact the office." : "Too many referral code checks. Try again later.",
-  });
+/** Member app sign-in and activation. Every try counts; the lock after 5 wrong PINs is separate and belongs to the card. */
+export const MEMBER_LIMIT: VerifyLimit = { maxSearches: 10, resetHours: 1 };
+
+const PUBLIC_QUOTAS = {
+  registration: { limit: REGISTRATION_LIMIT, message: "Too many applications were sent from this device. Try again later or contact the office." },
+  referral: { limit: REFERRAL_LIMIT, message: "Too many referral code checks. Try again later." },
+} as const;
+
+/** Pictures one member may send in an hour. */
+export const PHOTO_LIMIT: VerifyLimit = { maxSearches: 20, resetHours: 1 };
+
+const MEMBER_QUOTAS = {
+  "member-signin": { limit: MEMBER_LIMIT, message: "Too many tries from this device. Wait one hour, then try again." },
+  "member-activate": { limit: MEMBER_LIMIT, message: "Too many tries from this device. Wait one hour, then try again." },
+  "member-photo": { limit: PHOTO_LIMIT, message: "You changed your picture many times. Wait one hour, then try again." },
+} as const;
+
+export function consumePublicQuota(kind: keyof typeof PUBLIC_QUOTAS, deviceKey: string, ipKey: string | null, nowMs = Date.now()): Promise<{ remaining: number; resetAt: string; limit: VerifyLimit }> {
+  const { limit, message } = PUBLIC_QUOTAS[kind];
+  return consumeQuota(limit, deviceKey, ipKey, nowMs, { code: "request_limit_reached", message });
+}
+
+async function readQuotas(keys: readonly string[]): Promise<StoredRow[]> {
+  const found = await dbRead<{ verifySearchQuotas: StoredRow[] }>(
+    `query($keys: [String!]) { verifySearchQuotas(where: { key: { in: $keys } }) { id key windowStartedAt searches } }`,
+    { keys },
+  );
+  return found.verifySearchQuotas;
+}
+
+const limitReached = (denied: { code: string; message: string }, limit: VerifyLimit, resetAt: string) =>
+  new ApiError(429, denied.code, denied.message, { resetAt, maxSearches: String(limit.maxSearches) });
+
+/** Housekeeping now and then: drop counters whose window is long over. */
+async function dropOldCounters(nowMs: number): Promise<void> {
+  if (Math.random() >= 0.05) return;
+  await dbWrite(`mutation($cutoff: Timestamp!) { verifySearchQuota_deleteMany(where: { windowStartedAt: { lt: $cutoff } }) }`, { cutoff: new Date(nowMs - CLEANUP_AFTER_MS).toISOString() }).catch(() => undefined);
+}
+
+/**
+ * The member app limits. The database itself counts, and only while a try is left, so any number of requests at the same moment
+ * can never pass more than the limit. The device (or member) and its internet address count together or not at all.
+ */
+export async function consumeMemberQuota(kind: keyof typeof MEMBER_QUOTAS, ownKey: string, ipKey: string | null, nowMs = Date.now()): Promise<void> {
+  const { limit, message } = MEMBER_QUOTAS[kind];
+  const keys = ipKey ? [ownKey, ipKey] : [ownKey];
+  const variables = Object.fromEntries(keys.map((key, index) => [`k${index}`, key]));
+  const definitions = keys.map((_, index) => `$k${index}: String!`).join(", ");
+  const now = new Date(nowMs).toISOString();
+  const cutoff = new Date(nowMs - limit.resetHours * 3_600_000).toISOString();
+  const count = keys.map((_, index) => `c${index}: verifySearchQuota_updateMany(where: { key: { eq: $k${index} }, windowStartedAt: { gt: $cutoff }, searches: { lt: ${limit.maxSearches * (index ? VERIFY_IP_FACTOR : 1)} } }, data: { searches_update: { inc: 1 } }) @check(expr: "this == 1", message: "NO_TRY_LEFT")`);
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      await dbWrite(`mutation(${definitions}, $cutoff: Timestamp!) @transaction {\n${count.join("\n")}\n}`, { ...variables, cutoff });
+      await dropOldCounters(nowMs);
+      return;
+    } catch (error) {
+      if (!failedCheck(error, "NO_TRY_LEFT")) throw error;
+    }
+    const rows = await readQuotas(keys);
+    const rowOf = (key: string | null) => rows.find((row) => row.key === key) ?? null;
+    const plan = planQuota(rowOf(ownKey), rowOf(ipKey), limit, nowMs);
+    if (!plan.allowed) throw limitReached({ code: "request_limit_reached", message }, limit, plan.resetAt);
+    // A counter is missing or its hour is over. Each is started at zero once, whoever comes first, and then counted above.
+    for (const key of keys) {
+      if (rowOf(key)) {
+        await dbWrite(`mutation($key: String!, $cutoff: Timestamp!, $now: Timestamp!) { verifySearchQuota_updateMany(where: { key: { eq: $key }, windowStartedAt: { le: $cutoff } }, data: { searches: 0, windowStartedAt: $now }) }`, { key, cutoff, now });
+      } else {
+        await dbWrite(`mutation($d: VerifySearchQuota_Data!) { verifySearchQuota_insert(data: $d) }`, { d: { id: newId(), key, searches: 0, windowStartedAt: now } })
+          .catch((error: unknown) => { if (!uniqueViolation(error)) throw error; });
+      }
+    }
+  }
+  // Others used every try between our read and our count, each time. Refusing is the safe answer.
+  throw limitReached({ code: "request_limit_reached", message }, limit, new Date(nowMs + limit.resetHours * 3_600_000).toISOString());
 }
 
 async function consumeQuota(limit: VerifyLimit, deviceKey: string, ipKey: string | null, nowMs: number, denied: { code: string; message: string }): Promise<{ remaining: number; resetAt: string; limit: VerifyLimit }> {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const keys = ipKey ? [deviceKey, ipKey] : [deviceKey];
-    const found = await dbRead<{ verifySearchQuotas: StoredRow[] }>(
-      `query($keys: [String!]) { verifySearchQuotas(where: { key: { in: $keys } }) { id key windowStartedAt searches } }`,
-      { keys },
-    );
-    const byKey = (key: string | null) => found.verifySearchQuotas.find((row) => row.key === key) ?? null;
+    const rows = await readQuotas(keys);
+    const byKey = (key: string | null) => rows.find((row) => row.key === key) ?? null;
     const deviceRow = byKey(deviceKey);
     const ipRow = byKey(ipKey);
     const plan = planQuota(deviceRow, ipRow, limit, nowMs);
-    if (!plan.allowed) throw new ApiError(429, denied.code, denied.message, { resetAt: plan.resetAt, maxSearches: String(limit.maxSearches) });
+    if (!plan.allowed) throw limitReached(denied, limit, plan.resetAt);
 
     const writes: Array<{ existing: StoredRow | null; key: string; data: { searches: number; windowStartedAt: string } }> = [{ existing: deviceRow, key: deviceKey, data: plan.device }];
     if (ipKey) writes.push({ existing: ipRow, key: ipKey, data: plan.ip });
@@ -114,10 +181,7 @@ async function consumeQuota(limit: VerifyLimit, deviceKey: string, ipKey: string
       if (attempt === 0 && uniqueViolation(error)) continue;
       throw error;
     }
-    // Housekeeping now and then: drop counters whose window is long over.
-    if (Math.random() < 0.05) {
-      await dbWrite(`mutation($cutoff: Timestamp!) { verifySearchQuota_deleteMany(where: { windowStartedAt: { lt: $cutoff } }) }`, { cutoff: new Date(nowMs - CLEANUP_AFTER_MS).toISOString() }).catch(() => undefined);
-    }
+    await dropOldCounters(nowMs);
     return { remaining: plan.remaining, resetAt: plan.resetAt, limit };
   }
   throw new ApiError(503, "verify_unavailable", "Verification is not available right now. Try again later.");

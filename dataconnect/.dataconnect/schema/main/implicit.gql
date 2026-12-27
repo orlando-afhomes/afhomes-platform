@@ -420,6 +420,30 @@ extend type PayrollProfile {
   """
   memberId: UUID! @fdc_generated(from: "PayrollProfile.member", purpose: IMPLICIT_REF_FIELD)
 }
+extend type PortalAccess {
+  """
+  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
+  """
+  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "PortalAccess", purpose: IMPLICIT_KEY_FIELD)
+  """
+  ✨ Implicit foreign key field based on `PortalAccess`.`customer`. It must match the value of `Customer`.`id`. See `@ref` for how to customize it.
+  """
+  customerId: UUID! @fdc_generated(from: "PortalAccess.customer", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `PortalAccess`.`membership`. It must match the value of `Membership`.`id`. See `@ref` for how to customize it.
+  """
+  membershipId: UUID! @fdc_generated(from: "PortalAccess.membership", purpose: IMPLICIT_REF_FIELD)
+}
+extend type PortalSession {
+  """
+  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
+  """
+  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "PortalSession", purpose: IMPLICIT_KEY_FIELD)
+  """
+  ✨ Implicit foreign key field based on `PortalSession`.`access`. It must match the value of `PortalAccess`.`id`. See `@ref` for how to customize it.
+  """
+  accessId: UUID! @fdc_generated(from: "PortalSession.access", purpose: IMPLICIT_REF_FIELD)
+}
 extend type PrintTemplate {
   """
   ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.

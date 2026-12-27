@@ -24,6 +24,7 @@ import { loadAccreditations } from "@/server/repositories/sales-network";
 import { conflict, invalid, newId, notFound, nowIso, today, transact, type AuditSpec } from "@/server/services/common";
 import { applyCommissionTriggerFx, commissionEffects, isVipNumberTaken, issueVipNumberFx, loadMonthVipNumbers, loadSaleCommissionState, loadVipIssuanceRateContext, releaseCommissionsFx, vipIssuance, vipReferralVerified } from "@/server/services/commissions";
 import { ensureMembershipFx } from "@/server/services/membership";
+import { ledgerOf } from "@/server/services/stay-ledger";
 import { SIGNED_REFERENCE_CLAIM, issueSignedReference, signedReferenceConflict } from "@/server/services/signed-references";
 
 const isBroad = (actor: Actor) => hasOperationPermission(actor.identity, "sales.viewAll");
@@ -422,6 +423,8 @@ export async function confirmTierChange(actor: Actor, id: string): Promise<Contr
     if (creditPayment && isFullySettled(newContract, [creditPayment])) ensureMembershipFx(fx, actor, newContract);
 
     const oldMembership = await loadMembershipForContract(contract.id);
+    // Record a gift that is already due while the old card is still active: a cancelled card can no longer release it, and the new card would miss those points (doc 09 §18).
+    if (oldMembership?.status === "active") await ledgerOf(actor, oldMembership, contract);
     const part = await closeOldSale(actor, contract, oldSale, direction, date, replacementLabel);
 
     // Move the credited money out of the old receipts, oldest money first, leaving any excess for Finance refund review.

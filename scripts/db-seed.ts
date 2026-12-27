@@ -112,19 +112,19 @@ if (DRY) {
   process.exit(0);
 }
 
-const TABLES_TO_WIPE = ["reconciliationEntry", "monthSwitchSignOff", "commissionClawback", "commissionPayoutList", "commission", "allowanceReview", "commissionRateSetting", "allowanceOverride", "allowanceRatePeriod", "commissionRatePeriod", "commissionRateLock", "paymentAdjustment", "closedMonth", "monthLock", "unmatchedReceipt", "igpBuyerMembership", "igpSale", "igpAccreditation", "igpUnit", "igpProject", "igpSettings", "accreditationNumber", "accreditation", "registrationApplication", "seatVacancy", "product", "paymentScheme", "tierLevel", "experience", "outlet", "referenceEntry", "printTemplate", "payment", "saleAdjustment", "sale", "stayPointsLedgerEntry", "resortSpend", "stayPointsWaiver", "membership", "contract", "customer", "auditEvent", "idempotencyRecord", "roleAssignment", "accountStatusEvent", "userAccount", "staffMember", "departmentRole", "department"];
+const TABLES_TO_WIPE = ["reconciliationEntry", "monthSwitchSignOff", "commissionClawback", "commissionPayoutList", "commission", "allowanceReview", "commissionRateSetting", "allowanceOverride", "allowanceRatePeriod", "commissionRatePeriod", "commissionRateLock", "paymentAdjustment", "closedMonth", "monthLock", "unmatchedReceipt", "igpBuyerMembership", "igpSale", "igpAccreditation", "igpUnit", "igpProject", "igpSettings", "accreditationNumber", "accreditation", "registrationApplication", "seatVacancy", "product", "paymentScheme", "tierLevel", "experience", "outlet", "referenceEntry", "printTemplate", "payment", "saleAdjustment", "sale", "stayPointsLedgerEntry", "resortSpend", "stayPointsWaiver", "portalSession", "portalAccess", "membership", "contract", "customer", "auditEvent", "idempotencyRecord", "roleAssignment", "accountStatusEvent", "userAccount", "staffMember", "departmentRole", "department"];
 for (const table of TABLES_TO_WIPE) await gql(`mutation { ${table}_deleteMany(all: true) }`);
 // Members reference themselves, so break the parent links before deleting them.
 await gql(`mutation { member_updateMany(all: true, data: { parentId: null }) }`);
 await gql(`mutation { member_deleteMany(all: true) }`);
 
-// Receipt files live in private storage, not in the SQL tables. Clear them so a reseed is a true reset.
+// Receipt files and member app pictures live in private storage, not in the SQL tables. Clear them so a reseed is a true reset.
 try {
   const bucket = getStorage(getAdminApp()).bucket(process.env.FIREBASE_STORAGE_BUCKET ?? `${PROJECT}.appspot.com`);
-  const [files] = await bucket.getFiles({ prefix: "payments/" });
+  const files = (await Promise.all(["payments/", "portal/"].map(async (prefix) => (await bucket.getFiles({ prefix }))[0]))).flat();
   await Promise.all(files.map((file) => file.delete().catch(() => undefined)));
 } catch (error) {
-  console.warn(`Receipt files were not cleared: ${error instanceof Error ? error.message : String(error)}`);
+  console.warn(`Receipt files and member pictures were not cleared: ${error instanceof Error ? error.message : String(error)}`);
 }
 
 // Confirmed reference data (docs 05 and 06). It is configuration, not sample records: both seeds load it.

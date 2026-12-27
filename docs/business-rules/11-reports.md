@@ -705,3 +705,10 @@ Status: **APPROVED and built locally; not released.** It follows the President's
 2. A line shows movement by month. A pie shows shares of one figure. Approved and Paid are never added together, so commission pies use Approved only.
 3. On the Dashboard, Bar and Pie show the chosen month; Line shows January to that month.
 4. The chosen view is remembered per account on the browser, and PDF and Print use it.
+
+## Owner decision amendment (2026-12-27, member portal stage 1)
+
+Status: **built locally; not released.** The collaborator reported the owner's approval on 2026-12-27; the project owner confirms it through the Pull Request. This amendment takes precedence over earlier text in this document only where they differ. Design: `docs/implementation/member-portal/README.md`.
+
+1. A member reading their own card in the member app, after signing in, is not a public card or customer lookup. Section 21 and R11 stay: there is no public lookup, and only authorized staff check other people's cards.
+2. No report is open to members.

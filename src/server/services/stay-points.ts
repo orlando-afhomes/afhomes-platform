@@ -136,6 +136,9 @@ export async function act(actor: Actor, input: StayPointsAction): Promise<Member
       }
       const reason = input.reason.trim();
       if (!reason) throw invalid("Enter a reason for the refund.", { reason: "Enter a reason for the refund." });
+      // Record a gift earned before the refund's own date: a refund never takes back an earned gift (doc 09 §13.3). A gift of that
+      // date or later is decided after the refund is saved, because the refund counts against it (§13.2).
+      await ledgerOf(actor, membership, (await loadContract(membership.contractId))!.contract, today(), input.date);
       const refunds = [...spend.refunds, { id: newId(), spendId: spend.id, date: input.date, amountCentavos: input.amountCentavos, reason, actorId: actor.userId }];
       await transact(actor, {
         variableDefinitions: "$id: UUID!, $v: Int!, $refunds: Any!",

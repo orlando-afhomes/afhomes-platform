@@ -3,7 +3,7 @@ import { ApiError } from "@/server/api/errors";
 
 const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
-export const TURNSTILE_ACTIONS = ["login", "verify", "registration"] as const;
+export const TURNSTILE_ACTIONS = ["login", "verify", "registration", "member"] as const;
 export type TurnstileAction = (typeof TURNSTILE_ACTIONS)[number];
 
 /**

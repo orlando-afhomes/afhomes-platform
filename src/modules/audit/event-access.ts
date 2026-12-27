@@ -4,9 +4,10 @@ import type { AdminModuleId } from "@/modules/identity/permissions";
  * Actor classification stored on an audit row. `unattributed` covers legacy
  * rows and any writer that could not prove who acted; it is never guessed.
  * `public` and `system` mark verified non-human origins (a public application,
- * an automated job).
+ * an automated job). `customer` is a VIP member using the member app; the record
+ * is the membership, never a staff account.
  */
-export type AuditActorClass = "super_admin" | "admin" | "operator" | "public" | "system" | "unattributed";
+export type AuditActorClass = "super_admin" | "admin" | "operator" | "customer" | "public" | "system" | "unattributed";
 
 export function auditActorClass(roles: readonly string[] | null): AuditActorClass {
   if (roles?.includes("super_admin")) return "super_admin";
@@ -19,13 +20,15 @@ export const SECURITY_ACTIONS = [
   "ACCOUNT_PASSWORD_RESET", "LOGIN_FAILED", "LOGIN_SUCCESS", "LOGOUT", "PASSWORD_CHANGED",
   "PASSWORD_RESET_REQUESTED", "ACCESS_DENIED", "SESSION_PASSWORD_CHANGED", "SESSION_SIGN_IN",
   "SESSION_SIGN_IN_DENIED", "SESSION_SIGN_OUT", "PERMANENT_DELETE_SETTING_CHANGED",
+  "MEMBER_APP_OPENED", "MEMBER_APP_SIGN_IN", "MEMBER_APP_LOCKED",
 ] as const;
 
 /**
  * Actions that are not business activity for anyone. Permanent deletes stay in
  * the Delete notes instead (doc 12). A closed-month event remains eligible.
+ * A member changing their own picture is history, not work for staff.
  */
-export const NON_ACTIVITY_ACTIONS = [...SECURITY_ACTIONS, "DATA_CLEANUP_PURGED"] as const;
+export const NON_ACTIVITY_ACTIONS = [...SECURITY_ACTIONS, "DATA_CLEANUP_PURGED", "MEMBER_APP_PHOTO_CHANGED"] as const;
 
 const SECURITY = new Set<string>(SECURITY_ACTIONS);
 const NON_ACTIVITY = new Set<string>(NON_ACTIVITY_ACTIONS);
@@ -147,6 +150,7 @@ export function canSeeAuditEvent(viewer: AuditViewer, event: AuditSubject, surfa
       return superAdmin;
     case "admin":
       return superAdmin || isSelf;
+    case "customer":
     case "public":
     case "system":
       return superAdmin || isAdminViewer(viewer);

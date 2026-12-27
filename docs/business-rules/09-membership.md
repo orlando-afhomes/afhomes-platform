@@ -291,7 +291,7 @@ Align with `01-roles.md` and the overriding authority rule (owner, 2026-11-12):
 - **Finance:** enters and approves resort bills and refunds; verifies membership payments.
 - **Clerk:** enters resort bills; cannot approve.
 - **Sellers (SVD, SSM, SM, OST):** view only, within their record scope (SVD, SSM and SM: own and team customers; OST: own customers). They never enter bills, release tranches or adjust points.
-- **Customers:** a customer portal is deferred.
+- **Customers:** a customer portal is deferred (stage 1 amended 2026-12-27, see the amendment at the end).
 
 Each sensitive action (approve a bill, record a refund, grant a waiver, correct a balance, import) needs its own action permission (R4 item 6).
 
@@ -505,3 +505,13 @@ Approved by the owner on 2026-12-08 and built under doc 06 §9.3.
 ## Owner decision amendment (2026-12-17, Stay Points bill receipt number)
 
 System-issued Stay Points bill receipt numbers use the `SPB-YYYYMMDD-NNNN` prefix under doc 07 2026-12-17 cash receipt numbering rule. Existing recorded bill numbers stay unchanged. Uniqueness checks and paper-number reservations cover SPB alongside the payment prefixes.
+
+## Owner decision amendment (2026-12-27, member portal stage 1)
+
+Status: **built locally; not released.** The collaborator reported the owner's approval on 2026-12-27; the project owner confirms it through the Pull Request. This amendment takes precedence over earlier text in this document only where they differ. Design: `docs/implementation/member-portal/README.md`.
+
+1. **Members may read their own membership.** Card, validity, points in each bucket, yearly gifts, resort bills and history come from the same calculation staff see. Reading never writes a ledger entry.
+2. **Card states.** A card on Financial Hold, suspended or expired may still sign in and look, with a clear notice. A cancelled or replaced card may not. A card counts as expired on its validity end date, as in the points calculation.
+3. **After a transfer or inheritance** the new holder does not see bills, gifts or history from before the transfer date.
+4. **A due gift is recorded before it could be missed.** Before a card level change cancels the old card, and before a Financial Hold starts, the system first records any tranche that is already due and qualified. Before a refund it records only tranches released before the refund's own date; a refund dated on or before the gift date still counts against that gift. This carries out sections 13, 17 and 18; it changes no rule.
+5. **No use of points.** Claiming, booking and paying in the app are not part of stage 1. Dates are shown as estimates until the PAD is set, and the app never says a gift is lost for good.

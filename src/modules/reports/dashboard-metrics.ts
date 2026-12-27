@@ -315,6 +315,7 @@ const ACTIVITY_LABELS: Record<string, string> = {
   PAYMENT_REVERSED: "Payment reversed",
   PAYMENT_REFUNDED: "Payment refunded",
   MEMBERSHIP_ACTIVATED: "Membership activated",
+  MEMBER_APP_CODE_GIVEN: "Member app code given",
   COMMISSION_PAYOUT_RECORDED: "Payout recorded, not confirmed",
   COMMISSION_PAID: "Commission payout confirmed",
 };

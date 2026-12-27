@@ -464,11 +464,15 @@ export const WAIVER_FIELDS = "id tranche date ground supportingReference request
 
 export async function loadWaiversOfMembership(membershipId: string): Promise<WaiverRequest[]> {
   const rows = await listAll<WaiverRow>("stayPointsWaivers", WAIVER_FIELDS, { where: "{ membership: { id: { eq: $m } } }", variableDefinitions: "$m: UUID!", variables: { m: membershipId } });
-  return rows.map((row) => ({
+  return rows.map(toWaiver);
+}
+
+function toWaiver(row: WaiverRow): WaiverRequest {
+  return {
     id: row.id, membershipId: row.membership?.id ?? "", tranche: row.tranche, date: row.date,
     ground: row.ground as WaiverRequest["ground"], supportingReference: row.supportingReference,
     requestedBy: row.requestedBy?.id ?? "", decision: (row.decision as WaiverRequest["decision"]) ?? undefined,
-  }));
+  };
 }
 
 type LedgerEntryRow = { tranche: number; bucket: string; type: string; points: number; date: string; reference: string | null; actor: Ref; membership: Ref };
@@ -478,11 +482,60 @@ export const LEDGER_ENTRY_FIELDS = "tranche bucket type points date reference ac
 export async function loadLedgerEntries(membershipId: string): Promise<GiftLedgerEntry[]> {
   // The composite-key table has no id column, so the read orders by business date.
   const rows = await listAll<LedgerEntryRow>("stayPointsLedgerEntries", LEDGER_ENTRY_FIELDS, { where: "{ membership: { id: { eq: $m } } }", orderBy: "[{ date: ASC }]", variableDefinitions: "$m: UUID!", variables: { m: membershipId } });
-  return rows.map((row) => ({
+  return rows.map(toLedgerEntry);
+}
+
+function toLedgerEntry(row: LedgerEntryRow): GiftLedgerEntry {
+  return {
     membershipId: row.membership?.id ?? "", vipNumber: "", tranche: row.tranche,
     bucket: row.bucket as PointsBucket, type: row.type as GiftLedgerEntry["type"], points: row.points, date: row.date,
     reference: row.reference, actorId: row.actor?.id ?? "system",
-  }));
+  };
+}
+
+/** SQL Connect returns at most 100 rows of a nested list and drops the rest silently, so a full list is read again in pages. */
+const NESTED_LIMIT = 100;
+
+/**
+ * One membership with its contract, bills, waivers, ledger entries and card level in a single read, for the member portal.
+ * `places` is the venue name of each bill.
+ */
+export async function loadMembershipRecord(membershipId: string, productCode: string) {
+  type SpendWithPlace = ResortSpendRow & { venue: { id: string; name: string } | null };
+  // SQL Connect refuses the same relation twice in one selection, so the venue is widened in place.
+  const spendFields = RESORT_SPEND_FIELDS.replace("venue { id }", "venue { id name }");
+  const result = await dbRead<{
+    membership: { contract: ContractRow | null; bills: SpendWithPlace[]; waivers: WaiverRow[]; entries: LedgerEntryRow[] } | null;
+    products: Array<{ tierLevel: { name: string; colorKey: string } | null }>;
+  }>(
+    `query($m: UUID!, $code: String!) {
+      membership(id: $m) {
+        contract { ${CONTRACT_FIELDS} }
+        bills: resortSpends_on_membership(orderBy: [{ id: ASC }], limit: ${NESTED_LIMIT}) { ${spendFields} }
+        waivers: stayPointsWaivers_on_membership(orderBy: [{ id: ASC }], limit: ${NESTED_LIMIT}) { ${WAIVER_FIELDS} }
+        entries: stayPointsLedgerEntries_on_membership(orderBy: [{ date: ASC }], limit: ${NESTED_LIMIT}) { ${LEDGER_ENTRY_FIELDS} }
+      }
+      products(where: { code: { eq: $code } }, limit: 1) { tierLevel { name colorKey } }
+    }`,
+    { m: membershipId, code: productCode },
+  );
+  const row = result.membership;
+  const all = <T>(field: string, selection: string, first: T[], orderBy?: string): Promise<T[]> | T[] => (first.length < NESTED_LIMIT ? first
+    : listAll<T>(field, selection, { where: "{ membership: { id: { eq: $m } } }", orderBy, variableDefinitions: "$m: UUID!", variables: { m: membershipId } }));
+  const [bills, waivers, entries] = await Promise.all([
+    all("resortSpends", spendFields, row?.bills ?? []),
+    all("stayPointsWaivers", WAIVER_FIELDS, row?.waivers ?? []),
+    all("stayPointsLedgerEntries", LEDGER_ENTRY_FIELDS, row?.entries ?? [], "[{ tranche: ASC }, { bucket: ASC }, { type: ASC }]"),
+  ]);
+  return {
+    contract: row?.contract ? toContract(row.contract) : null,
+    tier: result.products[0]?.tierLevel ?? null,
+    spends: bills.map(toResortSpend),
+    refunds: bills.flatMap((bill) => (bill.refunds as unknown as SpendRefund[] | null) ?? []),
+    places: Object.fromEntries(bills.flatMap((bill) => (bill.venue ? [[bill.id, bill.venue.name]] : []))) as Record<string, string>,
+    waivers: waivers.map(toWaiver),
+    persisted: entries.map(toLedgerEntry),
+  };
 }
 
 // ---------------------------------------------------------------- commissions (F6)

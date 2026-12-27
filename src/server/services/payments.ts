@@ -21,6 +21,7 @@ import { conflict, invalid, newId, notFound, nowIso, today, transact, type Audit
 import { guardedPurge } from "@/server/services/purge-gate";
 import { applyCommissionTriggerFx, commissionEffects, holdUnpaidCommissionsFx, issueVipNumberFx, loadSaleCommissionState, loadVipIssuanceRateContext, payoutListOf, releaseCommissionsFx, recheckVipContractSafely, restoreDefaultedCommissionsFx, isVipNumberTaken, loadMonthVipNumbers, loadVipReferralVerified, vipIssuance } from "@/server/services/commissions";
 import { ensureMembershipFx } from "@/server/services/membership";
+import { ledgerOf } from "@/server/services/stay-ledger";
 import { loadVerifiedIgpPayments } from "@/server/services/igp-receipts";
 import { loadReservedPaperNumbers, PAPER_CLAIM_DEFINITION, PAPER_CLAIM_FIELD, paperNumberClaim, paperNumberConflict, paperNumberSequenceConflict } from "@/server/services/paper-numbers";
 import { isFullySettled } from "@/modules/finance/rules";
@@ -446,6 +447,8 @@ export async function adjustPayment(actor: Actor, id: string, input: { kind: "re
     // verified money that settles the contract again releases it.
     const membership = sale && !contract.replacedByContractId ? await loadMembershipForContract(contract.id) : null;
     if (membership && membership.status !== "cancelled" && state && !state.settled && !membership.financialHold) {
+      // Record a gift that is already due while the card may still release it: a hold delays only gifts that fall due during it.
+      if (membership.status === "active") await ledgerOf(actor, membership, contract);
       fx.definitions.push("$memId: UUID!");
       fx.variables["memId"] = membership.id;
       fx.fields.push("membership: membership_updateMany(where: { id: { eq: $memId } }, data: { financialHold: true })");

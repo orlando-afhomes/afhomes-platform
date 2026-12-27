@@ -591,3 +591,53 @@ export async function downloadPayrollEvidence(month: string, memberId: string, p
 export async function deletePayrollEvidence(month: string, memberId: string, proofId: string): Promise<void> {
   await bucket().file(payrollEvidencePath(month, memberId, proofId)).delete().catch(() => undefined);
 }
+
+// ---------------------------------------------------------------- member portal pictures
+/** Stores one member picture, already re-encoded to WebP, in the private bucket. */
+export async function writePortalPhoto(accessId: string, webp: Buffer): Promise<{ fileId: string; storagePath: string }> {
+  const fileId = randomUUID();
+  const storagePath = `portal/${accessId}/photo/${fileId}.webp`;
+  await bucket().file(storagePath).save(webp, { contentType: "image/webp", resumable: false });
+  return { fileId, storagePath };
+}
+
+export async function readPortalPhoto(storagePath: string): Promise<Buffer> {
+  try {
+    const [bytes] = await bucket().file(storagePath).download();
+    return bytes;
+  } catch (error) {
+    if ((error as { code?: number }).code === 404) throw notFound("Picture");
+    throw error;
+  }
+}
+
+/** Removes one member picture, retries once, and reports whether it is gone. One left behind is logged: no record points to it any more. */
+export async function deletePortalPhoto(storagePath: string | null): Promise<boolean> {
+  if (!storagePath) return true;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      await bucket().file(storagePath).delete();
+      return true;
+    } catch (error) {
+      if ((error as { code?: number }).code === 404) return true;
+    }
+  }
+  console.error("[portal] a member picture could not be deleted:", storagePath);
+  return false;
+}
+
+/**
+ * Removes everything stored for one app access, also a picture its row no longer names. Never throws: the caller has already
+ * committed, and a failure is logged and reported.
+ */
+export async function deletePortalFolder(accessId: string): Promise<{ removed: number; failed: number }> {
+  const prefix = `portal/${accessId}/`;
+  try {
+    const [files] = await bucket().getFiles({ prefix });
+    const results = await Promise.all(files.map((file) => deletePortalPhoto(file.name)));
+    return { removed: results.filter(Boolean).length, failed: results.filter((done) => !done).length };
+  } catch (error) {
+    console.error("[portal] member pictures could not be deleted:", prefix, error instanceof Error ? error.message : "unknown error");
+    return { removed: 0, failed: 1 };
+  }
+}

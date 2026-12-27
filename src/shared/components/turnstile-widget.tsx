@@ -36,9 +36,15 @@ function loadTurnstile(): Promise<TurnstileApi> {
 /**
  * Cloudflare Turnstile robot check. `onToken` receives a one-use token, or null when it expires, fails or is reset.
  * Raise `resetKey` after every submit: a token works once. Without a site key the check cannot run, so the form
- * stays blocked and says so.
+ * stays blocked and says so. The member forms also pass their language and their own words.
  */
-export function TurnstileWidget({ action, onToken, resetKey = 0 }: { action: "login" | "verify" | "registration"; onToken: (token: string | null) => void; resetKey?: number }) {
+export function TurnstileWidget({ action, onToken, resetKey = 0, language, text }: {
+  action: "login" | "verify" | "registration" | "member";
+  onToken: (token: string | null) => void;
+  resetKey?: number;
+  language?: "en" | "fil";
+  text?: { label: string; unavailable: string };
+}) {
   const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
   const container = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | null>(null);
@@ -60,6 +66,8 @@ export function TurnstileWidget({ action, onToken, resetKey = 0 }: { action: "lo
           action,
           // Fill the width of the form instead of a fixed 300px box.
           size: "flexible",
+          // Cloudflare falls back to English for a language it does not have.
+          ...(language ? { language: language === "fil" ? "tl" : "en" } : {}),
           callback: (token: string) => callback.current(token),
           "expired-callback": () => callback.current(null),
           "error-callback": () => callback.current(null),
@@ -71,7 +79,7 @@ export function TurnstileWidget({ action, onToken, resetKey = 0 }: { action: "lo
       if (widgetId.current && window.turnstile) window.turnstile.remove(widgetId.current);
       widgetId.current = null;
     };
-  }, [siteKey, action]);
+  }, [siteKey, action, language]);
 
   useEffect(() => {
     if (resetKey > 0 && widgetId.current && window.turnstile) {
@@ -81,10 +89,10 @@ export function TurnstileWidget({ action, onToken, resetKey = 0 }: { action: "lo
   }, [resetKey]);
 
   if (!siteKey || failed) {
-    return <p role="alert" className="tw:text-sm tw:text-destructive">The robot check is not available right now. Try again later.</p>;
+    return <p role="alert" className="tw:text-sm tw:text-destructive">{text?.unavailable ?? "The robot check is not available right now. Try again later."}</p>;
   }
   // Cloudflare's published test keys (1x…, 2x…, 3x…) add a red "For testing only" line under the box; clip it. Real keys never show it.
   const testKey = /^[123]x0{10,}/.test(siteKey);
   // The clip is inline so it applies on every page that shows the widget (login, OST registration, public check), not only the login form.
-  return <div ref={container} className="turnstile-widget" style={testKey ? { height: 50, overflow: "hidden" } : undefined} role="group" aria-label="Robot check" />;
+  return <div ref={container} className="turnstile-widget" style={testKey ? { height: 50, overflow: "hidden" } : undefined} role="group" aria-label={text?.label ?? "Robot check"} />;
 }

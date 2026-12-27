@@ -373,6 +373,8 @@ describe.skipIf(!up)("card level change (emulators)", () => {
     const approvedBill = await stayPoints.act(admin, { action: "approve", spendId: spend.id });
     expect(approvedBill.ledger!.balances.spendableWeekday).toBeGreaterThanOrEqual(7_000);
     expect(approvedBill.ledger!.balances.spendableWeekend).toBeGreaterThanOrEqual(3_000);
+    // As if no staff screen had opened this card since the gift fell due: nothing is recorded yet.
+    await db.dbWrite(`mutation($m: UUID!) { stayPointsLedgerEntry_deleteMany(where: { membership: { id: { eq: $m } } }) }`, { m: oldMembership!.id });
 
     await tierChange.requestTierChange(clerk, contractId, {
       productCode: "S1", schemeId: "scheme-spot-cash", signedReference: "TC-RA-S1-002", reason: "Customer moved from Bronze to Silver.",

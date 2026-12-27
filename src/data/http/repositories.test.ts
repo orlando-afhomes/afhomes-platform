@@ -39,3 +39,13 @@ describe("customers.scanIdPhoto", () => {
     expect(sent().form.has("mode")).toBe(false);
   });
 });
+
+it("memberships.issueAppCode posts the ID check and returns the code", async () => {
+  const result = { code: "12345678", expiresAt: "2026-12-30T07:00:00.000Z" };
+  fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(result), { status: 200 }));
+  await expect(createHttpRepositories().memberships.issueAppCode("member-1", { idChecked: true })).resolves.toEqual(result);
+  const [url, init] = fetchMock.mock.calls[0]!;
+  expect(url).toBe("/api/v1/memberships/member-1/app-code");
+  expect(init?.method).toBe("POST");
+  expect(JSON.parse(String(init?.body))).toEqual({ idChecked: true });
+});

@@ -394,3 +394,11 @@ This ruling supersedes the signing-only trigger and date in the November 12 and 
 1. **Superseded for VIP Number issuance on 2026-12-15 (see §3 and §8).** The former trigger required the signed Reservation Agreement and net approved coverage of the reservation plus first scheduled payment. The 2026-12-16 decision in §8 also replaces this threshold for Grant printing. The company numbering guide NUM v6.2 §2 says first valid payment or formal Grant execution, but §6 says only upon Reservation Agreement signing or Grant execution; the latter conflicts with the new platform trigger. Document Control should align the company text; this task does not change the company source file.
 2. Use the Asia/Manila issue date and that month's sequence. Signing, receipt approval, issuance and finalization are separately recorded. Existing issuance checks still apply, including approved commission rates and a valid payment code. A later reversal never renumbers the purchase.
 3. Create a Membership record as Pending Activation only after contract finalization and verified full payment. A balance reopened before activation sends the purchase back to Finance and hides it from the Membership list until verified full payment is restored. The existing record and history are retained. An active membership follows Financial Hold.
+
+## Owner decision amendment (2026-12-27, member portal stage 1)
+
+Status: **built locally; not released.** The collaborator reported the owner's approval on 2026-12-27; the project owner confirms it through the Pull Request. This amendment takes precedence over earlier text in this document only where they differ. Design: `docs/implementation/member-portal/README.md`.
+
+1. **When a code may be given.** The membership is active, the VIP Number is issued, the Card Claim Date is recorded (actual or deemed), the card is before its validity end date, it is not on Financial Hold and it was not replaced.
+2. **One new code at a time.** It is valid for 72 hours and works once. A new code cancels the earlier code and PIN and ends every open session.
+3. **Card changes.** A replacement card, a transfer or an inheritance ends the member's access; the holder needs a new code. After a card level change the old VIP Number no longer opens the app, and the new card needs its own activation, claim and code.

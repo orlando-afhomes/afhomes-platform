@@ -120,7 +120,7 @@ Stable user identity; unique account references; controlled account creation; ve
 
 ### 6.2 No duplicate independent identity systems
 
-Do not create separate unrelated authentication engines for Admin, Finance, IST, OST, Customer. Different portals may have different access scopes, but authentication should follow a centralized architecture unless a separately approved security requirement establishes an exception.
+Do not create separate unrelated authentication engines for Admin, Finance, IST, OST, Customer. Different portals may have different access scopes, but authentication should follow a centralized architecture unless a separately approved security requirement establishes an exception. Exception for the member sign-in: see the amendment at the end (2026-12-27).
 
 ---
 
@@ -1028,3 +1028,14 @@ Historical note: this stop point applied before the frontend prototype. Security
 
 1. **Commission security (section 20).** Aligned with the rewritten `docs/business-rules/08-commissions.md` (owner rulings R8 and R9). The former model, in which Finance manually assigned a percentage per recipient and could pay uplines, is replaced by per-person DSC and DRI rates frozen on the sale, server-side computation, rate changes by the Administrator or the Super Administrator only, payout approval and disbursement confirmation by Finance, the Administrator or the Super Administrator, and view-only sellers.
 2. **Payment and lookup security (sections 19.2, 19.3, 22, 27 and the checklist).** Receipt approval, refunds and reversals belong to Finance, an Administrator or the Super Administrator (doc 07 §5.2, §5.3), replacing Finance-only verification. Public Customer Lookup is removed from scope (owner ruling R11; doc 11 §21).
+
+## Amendment (2026-12-27, member portal stage 1)
+
+Status: **built locally; not released.** The collaborator reported the owner's approval on 2026-12-27; the project owner confirms it through the Pull Request. This amendment takes precedence over earlier text in this document only where they differ. Design: `docs/implementation/member-portal/README.md`.
+
+1. **Exception to section 6.2.** Members sign in with a VIP Number and a 6-digit PIN, not a Firebase account. Many members have no email they use, and access is given in person after an ID check. Staff and sellers keep the one central sign-in.
+2. **Kept apart.** The member cookie `afhomes_member` and the staff cookie never work for each other. Only the SHA-256 of the random session token is stored; a session lasts 30 days and is checked on every request against the card's present holder.
+3. **Codes and PINs** are stored only as keyed hashes (`MEMBER_PORTAL_SECRET`; the PIN also uses scrypt). Five wrong tries cancel a code; five wrong PINs in a row lock sign-in until staff give a new code. Each try is counted before it is checked.
+4. **Same answer** for an unknown number, a wrong PIN, a locked card and a card with no access. Cloudflare Turnstile and a device and address limit protect both forms.
+5. **Accepted risk.** Someone who knows a VIP Number can lock that card's sign-in. Sessions already open continue, and staff unlock it with a new code.
+6. **Before production:** create the secret, and test the real client address on App Hosting before relying on the address limit.

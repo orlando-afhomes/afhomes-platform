@@ -262,4 +262,29 @@ describe.skipIf(!up)("membership and Stay Points end to end (emulators)", () => 
     await payments.verifyPayment(finance, replacement.id);
     expect((await records.loadMemberships()).find((item) => item.id === pending.id)!.financialHold).toBe(false);
   }, 120_000);
+
+  it("keeps a gift that was due before the hold, even if nobody had recorded it", async () => {
+    if (!createdProduct) await setupFixtures();
+    const { contract } = await settleContract({ schemeId: createdSchemeKey!, customerId: await ownCustomer("due") });
+    const card = (await records.loadMemberships()).find((item) => item.contractId === contract.id)!;
+    createdMembershipIds.push(card.id);
+    await membership.activate(admin, card.id);
+    await membership.recordCardClaim(admin, card.id);
+    const entered = await stayPoints.act(clerk, {
+      action: "enter", membershipId: card.id, venueId: (await stayPoints.venues(clerk))[0].id, date: addYearsToDate(manilaToday(), -2)!,
+      grossCentavos: 1_200_000, excludedCentavos: 0, holder: "primary", description: "F7 hold bill",
+    });
+    await stayPoints.act(finance, { action: "approve", spendId: entered.spends[0].id });
+    // The gift fell due a year ago and no staff screen has opened this card since.
+    const start = addYearsToDate(manilaToday(), -3)!;
+    await db.dbWrite(`mutation($id: UUID!, $s: Date!, $v: Date!) { membership_update(id: $id, data: { cardClaimDate: $s, fullSettlementDate: $s, validityEndDate: $v }) }`, { id: card.id, s: start, v: addYearsToDate(start, 7) });
+    expect(await records.loadLedgerEntries(card.id)).toEqual([]);
+
+    const paid = (await records.loadPaymentsOfContract(contract.id, null)).filter((item) => item.status === "verified").at(-1)!;
+    await payments.adjustPayment(finance, paid.id, { kind: "refund", amountCentavos: 100_000, reason: "F7 refund that starts a hold" });
+    expect((await records.loadMemberships()).find((item) => item.id === card.id)!.financialHold).toBe(true);
+    const row = (await stayPoints.list(finance)).find((item) => item.membershipId === card.id)!;
+    expect(row.ledger!.tranches[0].status).toBe("released");
+    expect(row.ledger!.balances).toMatchObject({ spendableWeekday: 7_000, spendableWeekend: 3_000 });
+  }, 120_000);
 });

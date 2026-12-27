@@ -416,6 +416,19 @@ export function useRecordCardClaim() {
 export function useServiceCard() {
   return useBusinessMutation((r, input: { id: string; service: CardServiceInput }) => r.memberships.serviceCard(input.id, input.service));
 }
+/**
+ * A new member app code. The result holds the code, so it is never kept after use (`gcTime: 0`, then `issue.reset()`).
+ * The caller runs `refresh` once the code is off the screen.
+ */
+export function useIssueAppCode() {
+  const repositories = useRepositories();
+  const queryClient = useQueryClient();
+  const issue = useMutation({
+    mutationFn: (id: string) => repositories.memberships.issueAppCode(id, { idChecked: true }),
+    gcTime: 0,
+  });
+  return { issue, refresh: () => invalidateBusiness(queryClient) };
+}
 
 // Commissions
 export function useCommissions(enabled = true) {

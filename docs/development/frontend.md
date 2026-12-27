@@ -140,7 +140,7 @@ Support keyboard navigation, visible focus, labelled controls, enough contrast o
 
 ## 11. Future Customer Panel
 
-Location: `src/panels/customer/`. Architecturally planned, not authorized for implementation in initial phase. Future: customer profile, membership info, VIP Card info, benefits, personal transactions, Stay Points, authorized self-service. Enforce customer-specific access. Do not scaffold during Phase 1 unless authorized.
+Location: `src/panels/customer/`. Architecturally planned, not authorized for implementation in initial phase. Future: customer profile, membership info, VIP Card info, benefits, personal transactions, Stay Points, authorized self-service. Enforce customer-specific access. Do not scaffold during Phase 1 unless authorized. Stage 1 was built locally on 2026-12-27; see the amendment at the end.
 
 ---
 
@@ -566,7 +566,7 @@ Align with `implementation.md`. Phase 0 documentation; Phase 1 frontend foundati
 33. Public CMS architecture remains supported.
 34. Live Redemption remains disabled; the staff prototype was retired on 2026-11-26.
 35. Services remains disabled.
-36. Customer Portal is a future implementation phase.
+36. Customer Portal stages after stage 1 (2026-12-27) are a future implementation phase.
 37. Mobile is a future implementation phase.
 38. Frontend configuration must accommodate authorized business-policy changes.
 39. Existing signed contract rights are not overridden by current UI defaults.
@@ -696,3 +696,11 @@ Aligned with the business-rule documents as rewritten on 2026-11-12. No architec
 ## Plain screen words (2026-11-16)
 
 Screens use plain words, not the official terms of the business-rule documents (owner decision UI19). The mapping lives in `docs/implementation/decision-register.md` (UI19). New screens use the screen word; code identifiers, routes and stored values keep the official names.
+
+## Amendment (2026-12-27, member portal stage 1)
+
+Status: **built locally; not released.** The collaborator reported the owner's approval on 2026-12-27; the project owner confirms it through the Pull Request. This amendment takes precedence over earlier text in this document only where they differ. Design: `docs/implementation/member-portal/README.md`.
+
+1. The Customer Panel now has sign-in, activate, home, card, points, yearly gifts, history, purchases and profile pages, in English and Filipino.
+2. Pages are rendered on the server from one member read. Sign-out loads a new page, so no member data stays on a shared phone.
+3. Nothing from later stages is shown: no claim, booking, buying or QR.

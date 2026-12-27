@@ -758,6 +758,87 @@ describe.skipIf(!up)("permanent data cleanup (emulators)", () => {
     expect(notes.filter((row) => row.recordIds.includes(customerId))).toHaveLength(1);
   }, 60_000);
 
+  /** A card with an open member app: one access row, two sessions and a picture. */
+  async function openApp(name: string) {
+    const storage = await import("@/server/storage");
+    const ids = { customerId: newId(), contractId: newId(), saleId: newId(), membershipId: newId(), accessId: newId() };
+    const now = new Date().toISOString();
+    const photo = await storage.writePortalPhoto(ids.accessId, Buffer.from("test picture"));
+    await db.dbWrite(`mutation($c: Customer_Data!, $k: Contract_Data!, $s: Sale_Data!, $m: Membership_Data!, $a: PortalAccess_Data!, $p: PortalSession_Data!, $q: PortalSession_Data!) @transaction {
+      customer_insert(data: $c) contract_insert(data: $k) sale_insert(data: $s) membership_insert(data: $m) portalAccess_insert(data: $a)
+      first: portalSession_insert(data: $p) second: portalSession_insert(data: $q)
+    }`, {
+      c: { id: ids.customerId, displayName: name, status: "draft" },
+      k: { id: ids.contractId, customerId: ids.customerId, productCode: "B1", priceCentavos: "100000", classification: "S", status: "finalized", createdAt: now, details: { schedule: [] } },
+      s: { id: ids.saleId, contractId: ids.contractId, customerId: ids.customerId, productCode: "B1", branchId: "branch-test", valueCentavos: "100000", recordedDate: "2026-12-01", status: "confirmed", details: { team: [] } },
+      m: { id: ids.membershipId, customerId: ids.customerId, contractId: ids.contractId, productCode: "B1", status: "active" },
+      a: { id: ids.accessId, membershipId: ids.membershipId, customerId: ids.customerId, photoFileId: photo.fileId, photoPath: photo.storagePath },
+      p: { accessId: ids.accessId, accessVersion: 1, tokenHash: `purge-a-${ids.accessId}`, expiresAt: now },
+      q: { accessId: ids.accessId, accessVersion: 1, tokenHash: `purge-b-${ids.accessId}`, expiresAt: now },
+    });
+    const left = async () => {
+      const rows = await db.dbRead<{ portalAccess: unknown; portalSessions: unknown[]; membership: unknown }>(
+        `query($a: UUID!, $m: UUID!, $t: [String!]!) { portalAccess(id: $a) { id } portalSessions(where: { tokenHash: { in: $t } }) { id } membership(id: $m) { id } }`,
+        { a: ids.accessId, m: ids.membershipId, t: [`purge-a-${ids.accessId}`, `purge-b-${ids.accessId}`] });
+      const picture = await storage.readPortalPhoto(photo.storagePath).then(() => true, () => false);
+      return { access: rows.portalAccess !== null, sessions: rows.portalSessions.length, membership: rows.membership !== null, picture };
+    };
+    expect(await left()).toEqual({ access: true, sessions: 2, membership: true, picture: true });
+    return { ...ids, left };
+  }
+
+  it("deletes the member app access, its sessions and its picture with the customer", async () => {
+    const name = `App Customer Purge ${suffix}`;
+    const app = await openApp(name);
+    const preview = await cleanup.previewCustomer(superAdmin, app.customerId);
+    expect(preview).toMatchObject({ files: 1, counts: { portalAccesses: 1, portalSessions: 2 } });
+    const note = await cleanup.purgeCustomer(superAdmin, { customerId: app.customerId, confirmation: name, reason: "Member app purge test" });
+    expect(note).toMatchObject({ filesRemoved: 1, failures: [], rowsRemoved: { portalAccesses: 1, portalSessions: 2, memberships: 1 } });
+    expect(await app.left()).toEqual({ access: false, sessions: 0, membership: false, picture: false });
+  }, 60_000);
+
+  it("deletes the member app access, its sessions and its picture with the sale, and keeps the customer", async () => {
+    const app = await openApp(`App Sale Purge ${suffix}`);
+    const preview = await cleanup.previewSale(superAdmin, app.saleId);
+    expect(preview).toMatchObject({ files: 1, counts: { portalAccesses: 1, portalSessions: 2 } });
+    const note = await cleanup.purgeSale(superAdmin, { saleId: app.saleId, confirmation: preview.recordLabel, reason: "Member app purge test" });
+    expect(note).toMatchObject({ filesRemoved: 1, failures: [], rowsRemoved: { portalAccesses: 1, portalSessions: 2, memberships: 1 } });
+    expect(await app.left()).toEqual({ access: false, sessions: 0, membership: false, picture: false });
+    expect(await db.dbRead(`query($id: UUID!) { customer(id: $id) { id } }`, { id: app.customerId })).toEqual({ customer: { id: app.customerId } });
+    await db.dbWrite(`mutation($id: UUID!) { customer_delete(id: $id) }`, { id: app.customerId });
+  }, 60_000);
+
+  it("deletes a former holder whose transferred card still names them on its app access", async () => {
+    const name = `App Former Holder ${suffix}`;
+    const app = await openApp(`App Next Holder ${suffix}`);
+    const formerId = newId();
+    await db.dbWrite(`mutation($c: Customer_Data!) { customer_insert(data: $c) }`, { c: { id: formerId, displayName: name, status: "draft" } });
+    await db.dbWrite(`mutation($a: UUID!, $c: UUID!) { portalAccess_update(id: $a, data: { customerId: $c }) }`, { a: app.accessId, c: formerId });
+    const note = await cleanup.purgeCustomer(superAdmin, { customerId: formerId, confirmation: name, reason: "Member app purge test" });
+    expect(note.rowsRemoved).toMatchObject({ customers: 1, portalAccesses: 1, portalSessions: 2 });
+    // The card belongs to the next holder and stays.
+    expect(await app.left()).toEqual({ access: false, sessions: 0, membership: true, picture: false });
+    await cleanup.purgeCustomer(superAdmin, { customerId: app.customerId, confirmation: `App Next Holder ${suffix}`, reason: "Member app purge test" });
+  }, 60_000);
+
+  it("counts and deletes the next holder's card, app and pictures when they hang on the deleted customer's contract", async () => {
+    const storage = await import("@/server/storage");
+    const name = `App Contract Holder ${suffix}`;
+    const app = await openApp(name);
+    const nextId = newId();
+    // What a transfer and a new code leave: the contract stays with the first holder, the card and its app belong to the next.
+    await db.dbWrite(`mutation($c: Customer_Data!, $m: UUID!, $a: UUID!, $n: UUID!) @transaction {
+      customer_insert(data: $c) membership_update(id: $m, data: { customerId: $n }) portalAccess_update(id: $a, data: { customerId: $n })
+    }`, { c: { id: nextId, displayName: `App Card Holder ${suffix}`, status: "draft" }, m: app.membershipId, a: app.accessId, n: nextId });
+    const forgotten = (await storage.writePortalPhoto(app.accessId, Buffer.from("forgotten picture"))).storagePath;
+    expect(await cleanup.previewCustomer(superAdmin, app.customerId)).toMatchObject({ files: 1, counts: { memberships: 1, portalAccesses: 1, portalSessions: 2 } });
+    const note = await cleanup.purgeCustomer(superAdmin, { customerId: app.customerId, confirmation: name, reason: "Member app purge test" });
+    expect(note).toMatchObject({ filesRemoved: 2, failures: [], rowsRemoved: { memberships: 1, portalAccesses: 1, portalSessions: 2 } });
+    expect(await app.left()).toEqual({ access: false, sessions: 0, membership: false, picture: false });
+    await expect(storage.readPortalPhoto(forgotten)).rejects.toMatchObject({ status: 404 });
+    await db.dbWrite(`mutation($id: UUID!) { customer_delete(id: $id) }`, { id: nextId });
+  }, 60_000);
+
   it("resumes an interrupted file cleanup and keeps one note", async () => {
     const storage = await import("@/server/storage");
     const { getStorage } = await import("firebase-admin/storage");

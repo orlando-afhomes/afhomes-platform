@@ -92,7 +92,7 @@ Technical implementation boundary: treat these as conceptual requirements. Do no
 
 ## 8. Actor Attribution
 
-Audit events must distinguish who or what performed an action. Possible actor categories include Authorized Staff, Clerk, HR, Admin, Super Admin, Finance, IST, OST, Authorized Operations personnel, Authorized system process, and Customer (a future actor only: the Customer Portal is deferred, so no customer-performed events exist today).
+Audit events must distinguish who or what performed an action. Possible actor categories include Authorized Staff, Clerk, HR, Admin, Super Admin, Finance, IST, OST, Authorized Operations personnel, Authorized system process, and Customer (a future actor only: the Customer Portal is deferred, so no customer-performed events exist today; stage 1 amended 2026-12-27, see the amendment at the end).
 
 Automated events: some operations may be automatically triggered by the system, such as installment becoming Overdue, commission release by stage, commission entering automatic Hold, a clawback raised by a sale event, VIP Membership entering Financial Hold, a tranche released or Non-Activated on its due date, the Points Activation Date deemed on the second anniversary of the Card Claim Date, forfeiture at card expiry, applicable scheduled policy transitions. Automated events must identify the system as the executing actor where appropriate. Preserve the triggering business event and relevant rule. Do not falsely attribute an automatic action to an unrelated human user.
 
@@ -620,3 +620,19 @@ This amendment supersedes the append-only rule in section 6 and the database tri
 - An eligible unread Activity event, by anyone including the viewer, marks a row only when its record type and stable ID exactly match. All authorized lists showing the same record share its state. No matching by names, values, or related IDs. An event without a matching live row remains available in the bell and Activity when eligible.
 - A successful record open clears the matching events already known at that point. This applies to a row, a detail link, or a direct route. A failed or denied open clears nothing. Later events stay unread until another open or an explicit read action. Hovering, selecting, or opening a menu or list does not clear record events, including when a bell entry leads to a list. Opening the event details in Activity still reads that event; Mark all read remains available.
 - The bell, navigation dots, and rows share the same per-user state in this browser. The browser keeps up to 2,000 read marks, prioritizing events still loaded in the current authorized Activity feed. There is no cross-device sync.
+
+## Owner decision amendment (2026-12-27, member portal stage 1)
+
+Status: **built locally; not released.** The collaborator reported the owner's approval on 2026-12-27; the project owner confirms it through the Pull Request. This amendment takes precedence over earlier text in this document only where they differ. Design: `docs/implementation/member-portal/README.md`.
+
+1. **Customer is now an audit actor.** Events made by a member have the actor class `customer`, no staff account, and the membership as the record.
+2. **Events.** `MEMBER_APP_CODE_GIVEN` (staff), `MEMBER_APP_OPENED`, `MEMBER_APP_SIGN_IN`, `MEMBER_APP_LOCKED` and `MEMBER_APP_PHOTO_CHANGED` (member). Opened, sign-in and locked are security events and do not appear in Activity or the bell.
+3. **Never recorded:** the code, the PIN, a session token or a hash of any of them. Tries on an unknown VIP Number are counted only in the attempt limit.
+4. **Retention: pending owner decision.** Until these rows are decided nothing is deleted automatically, and they are not in `src/modules/audit/retention.ts` or on `/privacy`.
+
+| Record | Kept for | Counted from |
+|---|---|---|
+| Member app picture | Pending owner decision (a replaced or removed picture is deleted at once) | Pending owner decision |
+| Member app access and sign-in session records | Pending owner decision | Pending owner decision |
+
+5. **Permanent delete** of a customer or sale also removes the member app access, its sessions and the picture, and counts them in the delete note.

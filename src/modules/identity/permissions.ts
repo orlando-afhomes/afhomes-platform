@@ -92,6 +92,8 @@ export type AdminOperation =
   | "igp.enter"
   | "igp.manage"
   | "membership.activate"
+  /** Give a member the one-time app code after checking their ID (Finance, Administrator, Super Administrator; member portal, 2026-12-27). The server also checks the role itself. */
+  | "membership.app-code"
   | "stay-points.enter"
   | "stay-points.approve"
   | "stay-points.refund"
@@ -334,6 +336,7 @@ export const SPECIAL_PERMISSION_GROUPS: ReadonlyArray<SpecialPermissionGroup> = 
     label: "Membership and stay points",
     operations: [
       { operation: "membership.activate", label: "Membership activation", description: "Activate memberships and record the Card Claim Date." },
+      { operation: "membership.app-code", label: "Member app code", description: "Give a VIP member the one-time code that opens their app. Works only for Finance, Administrator and Super Administrator." },
       { operation: "stay-points.approve", label: "Resort bill approval", description: "Approve a resort bill and release a due tranche." },
       { operation: "stay-points.refund", label: "Resort bill refund", description: "Refund or void a resort bill; the original entry stays." },
       { operation: "stay-points.waiver", label: "Compassionate waiver", description: "Waive a rule for a special case." },
@@ -556,6 +559,7 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
     "igp.enter",
     "igp.manage",
     "membership.activate",
+    "membership.app-code",
     "stay-points.enter",
     "stay-points.approve",
     "stay-points.refund",
@@ -612,6 +616,7 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
     "igp.enter",
     "igp.manage",
     "membership.activate",
+    "membership.app-code",
     "stay-points.enter",
     "stay-points.approve",
     "stay-points.refund",
@@ -641,6 +646,7 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
     "commission.clawback.collect",
     // Owner ruling 2026-11-09: Finance activates memberships alongside Admin and Super Administrator.
     "membership.activate",
+    "membership.app-code",
     "stay-points.enter",
     "stay-points.approve",
     "stay-points.refund",

@@ -18,6 +18,7 @@ export function useLogout(): { logout: () => void; dialog: ReactElement } {
     open,
     title: "Log out?",
     description: "You will be signed out of the admin console.",
+    tone: "destructive",
     confirmText: "Log out",
     onConfirm: () => {
       setOpen(false);

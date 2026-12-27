@@ -35,6 +35,7 @@
     "db:sample:history": "node --env-file=scripts/local-api.env node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/sample-history.ts",
     "db:sample:clear":"node --env-file=scripts/local-api.env node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/sample-clear.ts",
     "db:sample:clear:test": "node --env-file=scripts/test-api.env node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/sample-clear.ts",
+    "live:sample": "node node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/live-sample.ts --",
     "db:seed:test": "node --env-file=scripts/test-api.env node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/db-seed.ts --sample --test",
     "db:reconcile:member-email": "node --env-file=scripts/local-api.env node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/member-reconcile.ts",
     "db:reconcile:member-email:test": "node --env-file=scripts/test-api.env node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/member-reconcile.ts",

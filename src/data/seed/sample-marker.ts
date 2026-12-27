@@ -8,3 +8,6 @@ export const isProtectedEmail = (email: string | null | undefined) => PROTECTED_
 
 /** Start month of the sample allowance rate periods. The app cannot add a past month, so only the seed creates it. */
 export const SAMPLE_ALLOWANCE_START = "2026-01";
+
+/** Role rows that protect an account from sample cleanup. */
+export const SUPER_ROLE_WHERE = 'role: { eq: "super_admin" }, status: { eq: "active" }';

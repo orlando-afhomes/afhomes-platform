@@ -348,6 +348,8 @@
   gap: 12px;
 }
 
+.customer-lookup__loyalty-details--single { grid-template-columns: minmax(0, 1fr); }
+
 .customer-lookup__loyalty-detail {
   min-width: 0;
   padding: 14px 15px;
@@ -418,6 +420,10 @@
   .customer-lookup__search::before,
   .customer-lookup__search::after { display: none; }
   .customer-lookup__shortcuts { grid-template-columns: minmax(0, 1fr); gap: 9px; padding: 0; }
+  /* A long name takes its own line, so the status and card level are never squeezed. */
+  .customer-lookup__summary-heading,
+  .customer-lookup__summary-name { flex-wrap: wrap; }
+  .customer-lookup__tier { max-width: 100%; overflow-wrap: normal; }
   .customer-lookup__facts { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .customer-lookup__facts > div,
   .customer-lookup__facts > div + div { padding-inline: 0; border: 0; }

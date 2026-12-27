@@ -55,6 +55,7 @@ export async function selectSample({ listAll, query, schema, roots, staffIds, sa
     await include("portalAccess", [["membership", "membership"]]);
     await include("portalSession", [["access", "portalAccess"]]);
   }
+  if (schema.includes("type PortalReceipt @table")) await include("portalReceipt", [["membership", "membership"]]);
   await include("accreditation", [["member", "member"]]);
   await include("accreditationNumber", [["accreditation", "accreditation"], ["member", "member"]], "id", true);
   await include("igpAccreditation", [["member", "member"]]);

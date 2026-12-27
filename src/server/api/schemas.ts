@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { PrepareContractInput } from "@/data/contracts/contract-repository";
 import type { SubmitPaymentInput } from "@/data/contracts/payment-repository";
 import { AUDIT_ENTITY_TYPES, AUDIT_MODULES } from "@/modules/audit/types";
+import { RECEIPT_DECLINE_REASONS } from "@/modules/customer-portal/receipts";
 import type { CustomerDraftInput } from "@/modules/customers/types";
 import { PAYMENT_METHODS, PAYMENT_PURPOSES } from "@/modules/finance/types";
 import { RECONCILIATION_MEASURES } from "@/modules/reconciliation/rules";
@@ -784,13 +785,19 @@ export const AppCodeBody = z.strictObject({ idChecked: z.literal(true, "Check th
 // Wrong shapes of a number, code or PIN are not named here: the member gets the one generic answer instead.
 export const PortalActivateBody = z.strictObject({ vipNumber: z.string().max(60), code: z.string().max(40), pin: z.string().max(40), turnstileToken: z.string().max(4096) });
 export const PortalSignInBody = z.strictObject({ vipNumber: z.string().max(60), pin: z.string().max(40), turnstileToken: z.string().max(4096) });
+/** `auto` turns automatic claiming on or off; without it this only claims. */
+export const PortalClaimBody = z.strictObject({ auto: z.boolean().optional() });
+export const PortalReceiptBody = z.strictObject({ venueId: idField, date: dateOnly, grossCentavos: z.number().int().min(1), receiptNumber: z.string().min(1).max(60) });
+export const CardScanBody = z.strictObject({ code: z.string().min(1).max(200) });
 export const StayPointsActionBody = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("enter"), membershipId: idField, venueId: idField, date: dateOnly,
     reference: z.string().max(100).optional(), grossCentavos: z.number().int().min(1), excludedCentavos: z.number().int().min(0).default(0),
-    holder: z.enum(["primary", "supplementary"]), scannedCode: z.string().max(100).optional(), description: z.string().min(1).max(300),
+    holder: z.enum(["primary", "supplementary"]), scannedCode: z.string().max(100).optional(), receiptId: idField.optional(), description: z.string().min(1).max(300),
   }),
   z.strictObject({ action: z.literal("approve"), spendId: idField }),
+  z.strictObject({ action: z.literal("decline"), spendId: idField, reason: z.string().trim().min(1).max(500) }),
+  z.strictObject({ action: z.literal("decline-receipt"), receiptId: idField, reason: z.enum(RECEIPT_DECLINE_REASONS) }),
   z.strictObject({ action: z.literal("refund"), spendId: idField, date: dateOnly, amountCentavos: z.number().int().min(1), reason: z.string().min(1).max(500) }),
   z.strictObject({ action: z.literal("request-waiver"), membershipId: idField, tranche: z.number().int().min(1), date: dateOnly, ground: z.string().min(1).max(120), supportingReference: z.string().min(1).max(200) }),
   z.strictObject({ action: z.literal("decide-waiver"), waiverId: idField, granted: z.boolean(), releaseDate: dateOnly.nullable(), reason: z.string().min(1).max(500) }),

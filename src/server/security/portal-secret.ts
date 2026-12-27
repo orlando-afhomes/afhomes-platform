@@ -37,6 +37,13 @@ export async function pinHash(pin: string, salt: string): Promise<string> {
   })).toString("hex");
 }
 
+/**
+ * The check inside a card QR code. It is made again from the present record each time and never stored, so a code stops working by
+ * itself when staff give a new app code, when the card goes to another holder and when the card number changes.
+ */
+export const cardCheck = (access: { id: string; version: number; customerId: string; cardId: string }): string =>
+  keyed(`card:${access.id}:${access.version}:${access.customerId}:${access.cardId}`).toString("hex").slice(0, 32);
+
 /** Does the same work as checking a real PIN, then refuses. */
 export async function dummyPinCheck(pin: string): Promise<false> {
   await pinHash(pin, DUMMY_SALT);

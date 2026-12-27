@@ -378,6 +378,15 @@ extend type Mutation {
     data: PortalAccess_Data!
   ): PortalAccess_KeyOutput! @fdc_generated(from: "PortalAccess", purpose: INSERT_SINGLE)
   """
+  ✨ Insert a single `PortalReceipt` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  portalReceipt_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: PortalReceipt_Data!
+  ): PortalReceipt_KeyOutput! @fdc_generated(from: "PortalReceipt", purpose: INSERT_SINGLE)
+  """
   ✨ Insert a single `PortalSession` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
   portalSession_insert(
@@ -1007,6 +1016,15 @@ extend type Mutation {
     """
     data: [PortalAccess_Data!]!
   ): [PortalAccess_KeyOutput!]! @fdc_generated(from: "PortalAccess", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `PortalReceipt` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  portalReceipt_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [PortalReceipt_Data!]!
+  ): [PortalReceipt_KeyOutput!]! @fdc_generated(from: "PortalReceipt", purpose: INSERT_MULTIPLE)
   """
   ✨ Insert `PortalSession` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
@@ -1638,6 +1656,15 @@ extend type Mutation {
     data: PortalAccess_Data!
   ): PortalAccess_KeyOutput! @fdc_generated(from: "PortalAccess", purpose: UPSERT_SINGLE)
   """
+  ✨ Insert or update a single `PortalReceipt` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PortalReceipt`.
+  """
+  portalReceipt_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: PortalReceipt_Data!
+  ): PortalReceipt_KeyOutput! @fdc_generated(from: "PortalReceipt", purpose: UPSERT_SINGLE)
+  """
   ✨ Insert or update a single `PortalSession` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PortalSession`.
   """
   portalSession_upsert(
@@ -2267,6 +2294,15 @@ extend type Mutation {
     """
     data: [PortalAccess_Data!]!
   ): [PortalAccess_KeyOutput!]! @fdc_generated(from: "PortalAccess", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `PortalReceipt` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PortalReceipt`.
+  """
+  portalReceipt_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [PortalReceipt_Data!]!
+  ): [PortalReceipt_KeyOutput!]! @fdc_generated(from: "PortalReceipt", purpose: UPSERT_MULTIPLE)
   """
   ✨ Insert or update `PortalSession` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PortalSession`.
   """
@@ -3492,6 +3528,30 @@ extend type Mutation {
     """
     data: PortalAccess_Data!
   ): PortalAccess_KeyOutput @fdc_generated(from: "PortalAccess", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `PortalReceipt` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `PortalReceipt` or `null` if not found.
+  """
+  portalReceipt_update(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: PortalReceipt_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PortalReceipt_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: PortalReceipt_Data!
+  ): PortalReceipt_KeyOutput @fdc_generated(from: "PortalReceipt", purpose: UPDATE_SINGLE)
   """
   ✨ Update a single `PortalSession` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `PortalSession` or `null` if not found.
   """
@@ -4943,6 +5003,25 @@ extend type Mutation {
     data: PortalAccess_Data!
   ): Int! @fdc_generated(from: "PortalAccess", purpose: UPDATE_MULTIPLE)
   """
+  ✨ Update `PortalReceipt` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  portalReceipt_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: PortalReceipt_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: PortalReceipt_Data!
+  ): Int! @fdc_generated(from: "PortalReceipt", purpose: UPDATE_MULTIPLE)
+  """
   ✨ Update `PortalSession` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
   """
   portalSession_updateMany(
@@ -6238,6 +6317,25 @@ extend type Mutation {
     first: PortalAccess_FirstRow
   ): PortalAccess_KeyOutput @fdc_generated(from: "PortalAccess", purpose: DELETE_SINGLE)
   """
+  ✨ Delete a single `PortalReceipt` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  portalReceipt_delete(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: PortalReceipt_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PortalReceipt_FirstRow
+  ): PortalReceipt_KeyOutput @fdc_generated(from: "PortalReceipt", purpose: DELETE_SINGLE)
+  """
   ✨ Delete a single `PortalSession` based on `id`, `key` or `first` and return its key (or `null` if not found).
   """
   portalSession_delete(
@@ -7337,6 +7435,20 @@ extend type Mutation {
     """
     all: Boolean = false
   ): Int! @fdc_generated(from: "PortalAccess", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `PortalReceipt` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  portalReceipt_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: PortalReceipt_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "PortalReceipt", purpose: DELETE_MULTIPLE)
   """
   ✨ Delete `PortalSession` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
   """

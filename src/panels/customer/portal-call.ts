@@ -1,5 +1,5 @@
 export type PortalFailure = "offline" | "refused" | "weak" | "busy" | "robot" | "failed";
-export type PortalReply<T> = { ok: true; data: T } | { ok: false; reason: PortalFailure };
+export type PortalReply<T> = { ok: true; data: T } | { ok: false; reason: PortalFailure; code?: string };
 
 const REASONS: Record<number, PortalFailure> = { 401: "refused", 422: "weak", 429: "busy" };
 
@@ -20,7 +20,7 @@ export async function portalCall<T = { ok: true }>(path: string, init: { method?
     if (body?.error?.code?.startsWith("robot_check")) return { ok: false, reason: "robot" };
     // Two other pictures are being saved. Trying again works, so this is not "too many tries".
     if (body?.error?.code === "photo_busy") return { ok: false, reason: "failed" };
-    return { ok: false, reason: REASONS[response.status] ?? "failed" };
+    return { ok: false, reason: REASONS[response.status] ?? "failed", code: body?.error?.code };
   } catch {
     return { ok: false, reason: "offline" };
   }

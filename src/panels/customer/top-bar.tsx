@@ -13,8 +13,15 @@ const TABS = [
   { href: "/customer/card", key: "card", icon: CreditCard },
   { href: "/customer/profile", key: "profile", icon: UserRound },
 ] as const;
-/** Pages that belong to the Points tab. Their Back button goes there when the page was opened directly. */
-const UNDER_POINTS = ["/customer/years", "/customer/history", "/customer/purchases"];
+/** Pages inside a tab. Their Back button goes to `up` when the page was opened directly. */
+const INSIDE: Record<string, { tab: (typeof TABS)[number]["key"]; up: string }> = {
+  "/customer/years": { tab: "points", up: "/customer/points" },
+  "/customer/history": { tab: "points", up: "/customer/points" },
+  "/customer/purchases": { tab: "points", up: "/customer/points" },
+  "/customer/claim": { tab: "points", up: "/customer/points" },
+  "/customer/receipt": { tab: "points", up: "/customer/purchases" },
+  "/customer/buy": { tab: "card", up: "/customer/card" },
+};
 
 type Text = Record<(typeof TABS)[number]["key"] | "back" | "menu" | "call" | "callShort" | "appName", string>;
 
@@ -23,8 +30,8 @@ export function TopBar({ text, phoneHref }: { text: Text; phoneHref: string }) {
   const path = usePathname();
   const router = useRouter();
   const trail = useRef<string[]>([]);
-  const underPoints = UNDER_POINTS.includes(path);
-  const parent = underPoints ? "/customer/points" : HOME;
+  const inside = INSIDE[path];
+  const parent = inside?.up ?? HOME;
 
   useEffect(() => {
     const visited = trail.current;
@@ -70,7 +77,7 @@ export function TopBar({ text, phoneHref }: { text: Text; phoneHref: string }) {
       </div>
       <nav aria-label={text.menu} className="member-tabs">
         {TABS.map(({ href, key, icon: Icon }) => {
-          const current = path === href ? "page" : key === "points" && underPoints ? "true" : undefined;
+          const current = path === href ? "page" : key === inside?.tab ? "true" : undefined;
           return (
             <Link key={href} href={href} aria-current={current} className="member-tabs__link">
               <Icon aria-hidden="true" />

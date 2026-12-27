@@ -389,6 +389,7 @@ Only eligible actions already visible in Activity count (business rules 12), inc
 | Commission register and payout lists | `commission` / entry or payout list ID | Commission lifecycle or payout-list preparation and approval; matching sheet. |
 | Commission rate periods | `commission-rate-period` / period ID | Added or edited periods; matching populated rate-period sheet. Removed periods remain in Activity only. |
 | Memberships and To Activate; Stay Points Pending Bills | `membership`, `resort-spend` / ID | Membership lifecycle and membership-keyed points activity; bill enter, approve and refund; matching populated detail. |
+| Stay Points Member Receipts | `member-receipt` / ID | Receipt sent by a member, saved as a bill or declined; populated receipt details. Bell and red dot. |
 | Product Catalog, Payment Plans and Card Levels | `product` / code; `payment-scheme` / ID; `tier-level` / level key | Setup create, edit, approval and status changes; matching populated sheet. |
 | Reference Lists, Outlets and Experiences | `reference-entry`, `outlet`, `experience` / ID | Setup edits and lifecycle; matching populated details or edit dialog. |
 | Closed Months and Spreadsheet Comparison Decisions | `closed-month` / YYYY-MM; `reconciliation` / decision ID | Close, sign-off and variance decisions; populated sheet. |

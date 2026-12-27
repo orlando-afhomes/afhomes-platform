@@ -16,6 +16,7 @@ import type { ReferenceEntryView, ReferenceListRepository } from "@/data/contrac
 import type { ProductRepository } from "@/data/contracts/product-repository";
 import type { TierLevelRepository, TierLevelView } from "@/data/contracts/tier-level";
 import type { MembershipRepository, MembershipView, CustomerLookupResult } from "@/data/contracts/membership-repository";
+import type { CardScanResult, MemberReceipt } from "@/modules/customer-portal/types";
 import type { MembershipPoints, StayPointsOverview, StayPointsRepository } from "@/data/contracts/stay-points";
 import type { RegistrationRepository, RegistrationCorrectionView } from "@/data/contracts/registration-repository";
 import type { ReportRepository } from "@/data/contracts/report-repository";
@@ -689,6 +690,7 @@ const commissions = (): Partial<CommissionRepository> => ({
 const memberships = (): Partial<MembershipRepository> => ({
   list: async (options) => (await apiFetch<{ items: MembershipView[] }>("/memberships", { signal: signalOf(options) })).items,
   lookupActiveVip: async (term, options) => (await apiFetch<{ items: CustomerLookupResult[] }>(`/memberships/lookup?term=${encodeURIComponent(term)}`, { signal: signalOf(options) })).items,
+  scanCard: (code, options) => apiFetch<CardScanResult>("/memberships/scan", { method: "POST", body: { code }, signal: signalOf(options) }),
   activate: async (id) => (await apiFetch<{ membership: MembershipView }>(`/memberships/${id}/activate`, { method: "POST" })).membership,
   recordCardClaim: async (id) => (await apiFetch<{ membership: MembershipView }>(`/memberships/${id}/claim`, { method: "POST" })).membership,
   serviceCard: async (id, input) => (await apiFetch<{ membership: MembershipView }>(`/memberships/${id}/service`, { method: "POST", body: input })).membership,
@@ -698,6 +700,7 @@ const memberships = (): Partial<MembershipRepository> => ({
 const stayPoints = (): Partial<StayPointsRepository> => ({
   list: async (options) => (await apiFetch<{ items: MembershipPoints[] }>("/stay-points", { signal: signalOf(options) })).items,
   venues: async (options) => (await apiFetch<{ items: StayPointsOverview["venues"] }>("/stay-points/venues", { signal: signalOf(options) })).items,
+  memberReceipts: async (options) => (await apiFetch<{ items: MemberReceipt[] }>("/stay-points/receipts", { signal: signalOf(options) })).items,
   act: (action, options) => apiFetch<MembershipPoints>("/stay-points/act", { method: "POST", body: action, signal: signalOf(options) }),
 });
 

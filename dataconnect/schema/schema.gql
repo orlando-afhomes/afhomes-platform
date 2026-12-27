@@ -634,6 +634,10 @@ type PortalAccess @table {
   openedAt: Timestamp
   photoFileId: String
   photoPath: String
+  # Yearly gifts the member tapped "Claim" on. Only an acknowledgement for the screen: points are usable from their release (doc 09).
+  claimedGifts: [Int!]
+  # The member asked the app to claim new points by itself.
+  autoClaim: Boolean! @default(value: false)
   # Bumped by every new code and every activation. Sessions keep the version they were opened with.
   version: Int! @default(value: 0)
   createdAt: Timestamp! @default(expr: "request.time")
@@ -646,6 +650,32 @@ type PortalSession @table {
   accessVersion: Int!
   expiresAt: Timestamp!
   revokedAt: Timestamp
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+# A paper receipt a member sent from the app because no bill was recorded (docs/implementation/member-portal). It counts for
+# nothing until staff save it as a resort bill, which is then approved like every other bill.
+type PortalReceipt @table {
+  membership: Membership!
+  # The holder who sent it. After a transfer the next holder never sees it.
+  customer: Customer!
+  venue: Outlet
+  date: Date!
+  # The bill before any discount, as the member typed it.
+  grossCentavos: Int64!
+  # The number printed on the receipt, in capitals.
+  receiptNumber: String!
+  # membership:number while the receipt is open or saved, so the same one is never sent twice. Empty after a decline.
+  openKey: String @unique
+  # sent | saved | declined
+  status: String!
+  # not_found | duplicate | not_eligible
+  declineReason: String
+  # Plain user account id, so removing an account never blocks on this row.
+  decidedById: String
+  decidedAt: Timestamp
+  # The resort bill made from it.
+  billId: String
   createdAt: Timestamp! @default(expr: "request.time")
 }
 

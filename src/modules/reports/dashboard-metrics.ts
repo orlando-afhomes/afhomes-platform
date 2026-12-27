@@ -316,6 +316,12 @@ const ACTIVITY_LABELS: Record<string, string> = {
   PAYMENT_REFUNDED: "Payment refunded",
   MEMBERSHIP_ACTIVATED: "Membership activated",
   MEMBER_APP_CODE_GIVEN: "Member app code given",
+  MEMBER_POINTS_CLAIMED: "Member claimed points",
+  MEMBER_AUTO_CLAIM_CHANGED: "Member changed automatic claiming",
+  MEMBER_RECEIPT_SENT: "Member sent a receipt",
+  MEMBER_RECEIPT_SAVED: "Member receipt saved as bill",
+  MEMBER_RECEIPT_DECLINED: "Member receipt declined",
+  RESORT_BILL_DECLINED: "Resort bill declined",
   COMMISSION_PAYOUT_RECORDED: "Payout recorded, not confirmed",
   COMMISSION_PAID: "Commission payout confirmed",
 };

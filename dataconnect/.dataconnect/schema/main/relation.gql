@@ -3264,6 +3264,40 @@ extend type Customer {
     having: PortalAccess_Having
   ): [PortalAccess!]! @fdc_generated(from: "PortalAccess.customer", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
   """
+  ✨ List `PortalReceipt` objects in a one-to-many relationship (where `PortalReceipt`.`customer` is this object).
+  """
+  portalReceipts_on_customer(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: PortalReceipt_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [PortalReceipt_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: PortalReceipt_Having
+  ): [PortalReceipt!]! @fdc_generated(from: "PortalReceipt.customer", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
+  """
   ✨ List `Sale` objects in a one-to-many relationship (where `Sale`.`customer` is this object).
   """
   sales_on_customer(
@@ -6359,6 +6393,40 @@ extend type Member {
 }
 extend type Membership {
   """
+  ✨ List `PortalReceipt` objects in a one-to-many relationship (where `PortalReceipt`.`membership` is this object).
+  """
+  portalReceipts_on_membership(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: PortalReceipt_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [PortalReceipt_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: PortalReceipt_Having
+  ): [PortalReceipt!]! @fdc_generated(from: "PortalReceipt.membership", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
+  """
   ✨ List `ResortSpend` objects in a one-to-many relationship (where `ResortSpend`.`membership` is this object).
   """
   resortSpends_on_membership(
@@ -6984,6 +7052,40 @@ extend type MonthSwitchSignOff {
   _id: ID! @fdc_generated(from: "MonthSwitchSignOff.id", purpose: ENTITY_ID)
 }
 extend type Outlet {
+  """
+  ✨ List `PortalReceipt` objects in a one-to-many relationship (where `PortalReceipt`.`venue` is this object).
+  """
+  portalReceipts_on_venue(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: PortalReceipt_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [PortalReceipt_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: PortalReceipt_Having
+  ): [PortalReceipt!]! @fdc_generated(from: "PortalReceipt.venue", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
   """
   ✨ List `ResortSpend` objects in a one-to-many relationship (where `ResortSpend`.`venue` is this object).
   """
@@ -8498,6 +8600,15 @@ extend type PortalAccess {
   """
   _count: Int! @fdc_generated(from: "PortalAccess.", purpose: QUERY_COUNT)
   """
+  ✨ Count the number of rows in the `PortalAccess` table where the `autoClaim` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  autoClaim_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalAccess.autoClaim", purpose: QUERY_COUNT)
+  """
   ✨ Count the number of rows in the `PortalAccess` table where the `codeAttempts` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
   """
   codeAttempts_count(
@@ -8807,6 +8918,196 @@ extend type PortalAccess {
   A generated field that is used for caching results in SDKs.
   """
   _id: ID! @fdc_generated(from: "PortalAccess.id", purpose: ENTITY_ID)
+}
+extend type PortalReceipt {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "PortalReceipt", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `PortalReceipt` table.
+  """
+  _count: Int! @fdc_generated(from: "PortalReceipt.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalReceipt` table where the `billId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  billId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalReceipt.billId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalReceipt` table where the `createdAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  createdAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalReceipt.createdAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalReceipt` table where the `customerId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  customerId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalReceipt.customerId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalReceipt` table where the `date` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  date_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalReceipt.date", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalReceipt` table where the `decidedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  decidedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalReceipt.decidedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalReceipt` table where the `decidedById` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  decidedById_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalReceipt.decidedById", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalReceipt` table where the `declineReason` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  declineReason_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalReceipt.declineReason", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalReceipt` table where the `grossCentavos` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  grossCentavos_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalReceipt.grossCentavos", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalReceipt` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  id_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalReceipt.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalReceipt` table where the `membershipId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  membershipId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalReceipt.membershipId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalReceipt` table where the `openKey` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  openKey_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalReceipt.openKey", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalReceipt` table where the `receiptNumber` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  receiptNumber_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalReceipt.receiptNumber", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalReceipt` table where the `status` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  status_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalReceipt.status", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalReceipt` table where the `venueId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  venueId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalReceipt.venueId", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `grossCentavos` field in the `PortalReceipt` table.
+  """
+  grossCentavos_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int64 @fdc_generated(from: "PortalReceipt.grossCentavos", purpose: QUERY_SUM)
+  """
+  ✨ Average the `grossCentavos` field in the `PortalReceipt` table.
+  """
+  grossCentavos_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "PortalReceipt.grossCentavos", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `createdAt` field in the `PortalReceipt` table.
+  """
+  createdAt_min: Timestamp @fdc_generated(from: "PortalReceipt.createdAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `date` field in the `PortalReceipt` table.
+  """
+  date_min: Date @fdc_generated(from: "PortalReceipt.date", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `decidedAt` field in the `PortalReceipt` table.
+  """
+  decidedAt_min: Timestamp @fdc_generated(from: "PortalReceipt.decidedAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `grossCentavos` field in the `PortalReceipt` table.
+  """
+  grossCentavos_min: Int64 @fdc_generated(from: "PortalReceipt.grossCentavos", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `createdAt` field in the `PortalReceipt` table.
+  """
+  createdAt_max: Timestamp @fdc_generated(from: "PortalReceipt.createdAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `date` field in the `PortalReceipt` table.
+  """
+  date_max: Date @fdc_generated(from: "PortalReceipt.date", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `decidedAt` field in the `PortalReceipt` table.
+  """
+  decidedAt_max: Timestamp @fdc_generated(from: "PortalReceipt.decidedAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `grossCentavos` field in the `PortalReceipt` table.
+  """
+  grossCentavos_max: Int64 @fdc_generated(from: "PortalReceipt.grossCentavos", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "PortalReceipt.id", purpose: ENTITY_ID)
 }
 extend type PortalSession {
   """

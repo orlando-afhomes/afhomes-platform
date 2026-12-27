@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { portalDate } from "@/modules/customer-portal/text";
 import { CallLink } from "../call-link";
+import { ClaimBand } from "../claim-band";
 import { Face } from "../face";
 import { GiftProgress } from "../gift-progress";
 import { HeroPhoto } from "../hero-photo";
@@ -35,7 +36,10 @@ export function HomeView({ overview, t, language, now }: ViewProps) {
               <p>{member.activatedOn ? t("memberSince", member.tierName, portalDate(language, member.activatedOn, "month")) : t("member", member.tierName)}</p>
             </div>
           </div>
-          <PointsFigure overview={overview} {...seen} />
+          <div className="member-figure-side">
+            <PointsFigure overview={overview} {...seen} />
+            <ClaimBand claim={overview.claim} t={t} />
+          </div>
           <Link href="/customer/card" className="member-hero__card" aria-label={t("showCard")}>
             <span className="member-hero__thumb" aria-hidden="true"><VipCard member={member} notice={notice} sizes="(min-width: 40rem) 20rem, 7.5rem" {...seen} /></span>
             <span className="member-hero__show">{t("showCard")}<ChevronRight aria-hidden="true" /></span>
@@ -60,6 +64,12 @@ export function HomeView({ overview, t, language, now }: ViewProps) {
           <h2 id="home-purchases">{t("latestPurchases")}</h2>
           <div className="member-panel"><PurchaseRows purchases={purchases.slice(0, 3)} stopped={notice !== null} {...seen} /></div>
           <PageLink href="/customer/purchases">{t("seePurchases")}</PageLink>
+          {notice ? null : (
+            <>
+              <PageLink href="/customer/buy">{t("buyTitle")}</PageLink>
+              <PageLink href="/customer/receipt">{t("sendReceipt")}</PageLink>
+            </>
+          )}
         </section>
       </div>
       {/* The notice at the top already has the call button. */}

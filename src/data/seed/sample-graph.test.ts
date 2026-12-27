@@ -21,13 +21,21 @@ async function select(schema: string) {
 }
 
 describe("selectSample and the member app", () => {
-  it("selects a sample member's app access and sign-ins, children after parents", async () => {
+  it("selects a sample member's app access, sign-ins and receipts, children after parents", async () => {
     const { owned, deletes, read } = await select(localSchema);
-    expect(read).toEqual(expect.arrayContaining(["portalAccesses", "portalSessions"]));
+    expect(read).toEqual(expect.arrayContaining(["portalAccesses", "portalSessions", "portalReceipts"]));
     expect(owned.get("portalAccess")).toEqual(["portalAccesses-1"]);
     const order = [...deletes.keys()];
     expect(order.indexOf("portalAccess")).toBeGreaterThan(order.indexOf("membership"));
     expect(order.indexOf("portalSession")).toBeGreaterThan(order.indexOf("portalAccess"));
+    expect(owned.get("portalReceipt")).toEqual(["portalReceipts-1"]);
+    expect(order.indexOf("portalReceipt")).toBeGreaterThan(order.indexOf("membership"));
+  });
+
+  it("works on a database that has the app access but not the receipts yet", async () => {
+    const { deletes, read, queries } = await select(localSchema.replace(/^type PortalReceipt [\s\S]*?^\}\r?\n/m, ""));
+    expect(read).toContain("portalAccesses");
+    expect([...read, ...deletes.keys(), queries].join(" ")).not.toMatch(/portalReceipt/i);
   });
 
   it("never asks for those tables on a database that does not have them yet", async () => {

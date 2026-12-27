@@ -1,13 +1,15 @@
 import "server-only";
 import type { MembershipPoints, StayPointsAction } from "@/data/contracts/stay-points";
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
+import { portalNotice } from "@/modules/customer-portal/access";
+import { receiptKey } from "@/modules/customer-portal/receipts";
 import { canSeeContractRecord } from "@/modules/identity/record-scope";
 import type { Membership } from "@/modules/membership/types";
 import { WAIVER_GROUNDS } from "@/modules/stay-points/types";
 import { addDaysToDate, parseManilaDateOnly } from "@/shared/lib/dates";
 import type { Actor } from "@/server/auth/actor";
 import { requireModuleAction, requireOperation } from "@/server/auth/authorize";
-import { dbRead, listAll } from "@/server/db";
+import { dbRead, listAll, uniqueViolation } from "@/server/db";
 import { centavosToInt64, int64ToCentavos } from "@/server/money";
 import {
   loadContract, loadCustomers, loadMembership, loadMembershipSpends, loadMemberships, loadWaiversOfMembership,
@@ -15,6 +17,8 @@ import {
 import { conflict, invalid, newId, notFound, today, transact, versionedUpdate } from "@/server/services/common";
 import { nextFreeCashDocumentNo, paperNumberTaken } from "@/server/services/payments";
 import { PAPER_CLAIM_DEFINITION, PAPER_CLAIM_FIELD, paperNumberClaim, paperNumberConflict, paperNumberSequenceConflict } from "@/server/services/paper-numbers";
+import { resolveCardCode } from "@/server/services/card-scan";
+import { declineReceipt, loadWaitingReceipt, saveReceiptFields } from "@/server/services/portal-receipts";
 import { ledgerOf } from "@/server/services/stay-ledger";
 
 /** The membership's points view for one visible membership; null when the viewer may not see its contract. */
@@ -55,8 +59,11 @@ export async function act(actor: Actor, input: StayPointsAction): Promise<Member
     case "enter": {
       requireOperation(actor, "stay-points.enter");
       requireModuleAction(actor, "stay-points", "create");
-      const membership = await loadVisibleMembershipFor(actor, input.membershipId);
+      // A scanned code opens this one card for this one bill, so counter staff need no access to other records (doc 10, staff QR rules).
+      const membership = input.scannedCode ? await scannedMembership(input.scannedCode, input.membershipId) : await loadVisibleMembershipFor(actor, input.membershipId);
       const contract = (await loadContract(membership.contractId))!.contract;
+      const receipt = input.receiptId ? await loadWaitingReceipt(input.receiptId) : null;
+      if (receipt && receipt.membershipId !== membership.id) throw notFound("Receipt");
       if (!membership.cardId) throw conflict("no_card", "The membership has no VIP Number.");
       if (!parseManilaDateOnly(input.date) || input.date > today()) throw invalid("Enter a valid bill date on or before today.", { date: "Enter a valid bill date on or before today." });
       const outlet = (await listAll<{ id: string; status: string }>("outlets", "id status")).find((row) => row.id === input.venueId && row.status === "active");
@@ -69,16 +76,18 @@ export async function act(actor: Actor, input: StayPointsAction): Promise<Member
         || input.excludedCentavos < 0 || input.excludedCentavos >= input.grossCentavos) {
         throw invalid("Enter a positive gross amount and exclusions below the gross amount.");
       }
-      const supplied = input.reference?.trim() ?? "";
-      if (supplied && await paperNumberTaken(supplied)) throw conflict("duplicate_number", "This official receipt number is already used.");
+      // A receipt from a member keeps its own printed number, so the same paper is never counted twice.
+      const supplied = receipt?.receiptNumber ?? input.reference?.trim() ?? "";
+      if (supplied && (await paperNumberTaken(supplied) || await onCardAlready(membership.id, supplied))) throw conflict("duplicate_number", "This official receipt number is already used.");
       const id = newId();
+      const saved = receipt ? saveReceiptFields(receipt.id, id, actor) : null;
       for (let attempt = 0; attempt < 5; attempt += 1) {
         const reference = supplied || await nextFreeCashDocumentNo(input.date, "stay_points_bill");
         const claim = paperNumberClaim(reference, input.date, attempt);
         try {
           await transact(actor, {
-            variableDefinitions: `$d: ResortSpend_Data!, ${PAPER_CLAIM_DEFINITION}`,
-            fields: `bill: resortSpend_insert(data: $d)\n${PAPER_CLAIM_FIELD}`,
+            variableDefinitions: `$d: ResortSpend_Data!, ${PAPER_CLAIM_DEFINITION}${saved ? `, ${saved.definitions}` : ""}`,
+            fields: `bill: resortSpend_insert(data: $d)\n${PAPER_CLAIM_FIELD}\n${saved?.fields ?? ""}`,
             variables: {
               d: {
                 id, membershipId: membership.id, venueId: input.venueId, date: input.date,
@@ -87,13 +96,16 @@ export async function act(actor: Actor, input: StayPointsAction): Promise<Member
                 status: "submitted", verificationRef: reference, holder: input.holder, description: input.description.trim(),
                 enteredById: actor.userId, refunds: [],
               },
-              claim: claim.data,
+              claim: claim.data, ...saved?.variables,
             },
-            audit: [{ action: BUSINESS_AUDIT_ACTIONS.RESORT_BILL_ENTERED, entityType: "resort-spend", entityId: id, details: { module: "stay-points", displayReference: reference, newValue: "submitted", relatedRecordIds: [membership.id] } }],
+            markers: saved?.markers,
+            audit: [{ action: BUSINESS_AUDIT_ACTIONS.RESORT_BILL_ENTERED, entityType: "resort-spend", entityId: id, details: { module: "stay-points", displayReference: reference, newValue: "submitted", relatedRecordIds: [membership.id], ...(input.scannedCode ? { reason: "Card QR code scanned" } : {}) } },
+              ...(receipt ? [{ action: BUSINESS_AUDIT_ACTIONS.MEMBER_RECEIPT_SAVED, entityType: "member-receipt", entityId: receipt.id, details: { module: "stay-points" as const, displayReference: reference, previousValue: "sent", newValue: "saved", relatedRecordIds: [membership.id, id] } }] : [])],
           });
-          return (await build(actor, (await loadMembership(membership.id))!))!;
+          return (await build(actor, (await loadMembership(membership.id))!)) ?? hiddenRecord(membership);
         } catch (error) {
-          if (paperNumberConflict(error)) {
+          // The bill is written before the claim, so two people saving one number at the same moment can meet either guard.
+          if (paperNumberConflict(error) || uniqueViolation(error) === BILL_NUMBER_INDEX) {
             if (supplied) throw conflict("duplicate_number", "This official receipt number is already used.");
             continue;
           }
@@ -121,6 +133,29 @@ export async function act(actor: Actor, input: StayPointsAction): Promise<Member
       // A bill approved late still releases a due tranche on its approval date (owner ruling 2026-11-19);
       // ledgerOf persists the release and its audit.
       await ledgerOf(actor, membership, (await loadContract(membership.contractId))!.contract);
+      return (await build(actor, membership))!;
+    }
+    case "decline": {
+      requireOperation(actor, "stay-points.approve");
+      const spend = await loadSpendRow(input.spendId);
+      const membership = await loadVisibleMembershipFor(actor, spend.membershipId);
+      if (spend.status !== "submitted") throw conflict("not_declinable", "Only a bill that is not approved yet can be declined. Record a refund for an approved bill.");
+      const reason = input.reason.trim();
+      if (!reason) throw invalid("Enter a reason.", { reason: "Enter a reason." });
+      await transact(actor, {
+        variableDefinitions: "$id: UUID!",
+        fields: 'row: resortSpend_updateMany(where: { id: { eq: $id }, status: { eq: "submitted" } }, data: { status: "voided" }) @check(expr: "this == 1", message: "ALREADY_DECIDED")',
+        variables: { id: spend.id },
+        audit: [{ action: BUSINESS_AUDIT_ACTIONS.RESORT_BILL_DECLINED, entityType: "resort-spend", entityId: spend.id, details: { module: "stay-points", displayReference: spend.verificationRef, previousValue: "submitted", newValue: "voided", reason, relatedRecordIds: [membership.id] } }],
+        markers: { ALREADY_DECIDED: conflict("already_decided", "This bill was decided by someone else.") },
+      });
+      return (await build(actor, membership))!;
+    }
+    case "decline-receipt": {
+      requireOperation(actor, "stay-points.approve");
+      const receipt = await loadWaitingReceipt(input.receiptId);
+      const membership = await loadVisibleMembershipFor(actor, receipt.membershipId);
+      await declineReceipt(actor, receipt, input.reason);
       return (await build(actor, membership))!;
     }
     case "refund": {
@@ -201,6 +236,28 @@ export async function act(actor: Actor, input: StayPointsAction): Promise<Member
     default:
       throw invalid("Choose a valid Stay Points action.");
   }
+}
+
+const BILL_NUMBER_INDEX = "resort_spend_verificationRef_uidx";
+
+/** True when this card has a bill with the same number written another way: "OR 20177" and "20177" are one paper. */
+async function onCardAlready(membershipId: string, number: string): Promise<boolean> {
+  const bills = await listAll<{ verificationRef: string | null }>("resortSpends", "verificationRef", { where: '{ membership: { id: { eq: $m } }, status: { ne: "voided" } }', variableDefinitions: "$m: UUID!", variables: { m: membershipId } });
+  return bills.some((bill) => bill.verificationRef && receiptKey(bill.verificationRef) === receiptKey(number));
+}
+
+/** What counter staff without access to the record get back: only that the bill was saved. */
+const hiddenRecord = (membership: Membership): MembershipPoints => ({
+  membershipId: membership.id, customerName: "", productCode: membership.productCode, cardId: membership.cardId, status: membership.status, financialHold: membership.financialHold,
+  spends: [], refunds: [], waivers: [], ledger: null,
+});
+
+/** The scanned card, only when it is the one the bill is for and the card can be used today. */
+async function scannedMembership(code: string, membershipId: string): Promise<Membership> {
+  const { membership } = await resolveCardCode(code);
+  if (membership.id !== membershipId) throw conflict("card_code_other", "The scanned QR code is for another card. Scan it again.");
+  if (portalNotice(membership, today())) throw conflict("card_stopped", "This card cannot be used right now.");
+  return membership;
 }
 
 type SpendRow = { id: string; membershipId: string; date: string; amountCentavos: number; status: string; verificationRef: string | null; enteredBy: string | null; refunds: Array<Record<string, unknown>>; version: number };

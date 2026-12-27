@@ -399,3 +399,11 @@ Status: **built locally; not released.** The collaborator reported the owner's a
 
 1. Members may read their own points in the member app (doc 09 amendment of the same date).
 2. Live Redemption, customer bookings and customer submissions stay disabled and still need separate authorization. Stage 1 has no claim, booking or QR function, and office staff still make bookings.
+
+## Owner decision amendment (2026-12-27, member portal stage 2)
+
+Status: **built locally; not released.** The collaborator reported the owner's approval on 2026-12-27; the project owner confirms it through the Pull Request. This amendment takes precedence over earlier text in this document only where they differ. Design: `docs/implementation/member-portal/README.md`, section "Stage 2".
+
+1. **Member QR code.** The member app shows a QR code for the primary cardholder of a card that can be used. The rules in "Staff QR prototype (2026-11-17)" apply again to **purchases only**: scanning finds the record, staff confirm the holder's ID, and purchases go through bill entry and approval. Codes that were replaced, and codes of a former holder, a replaced card or a cancelled card, open nothing.
+2. **Replacing a code.** Staff replace a code by giving the member a new app code (doc 01 amendment). No separate button exists.
+3. **Still disabled:** Live Redemption, bookings, Promo Points and Services. Item 2 of the stage 1 amendment is changed only for the QR code, claiming (doc 09) and sending a receipt.

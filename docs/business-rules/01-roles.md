@@ -413,3 +413,10 @@ Status: **built locally; not released.** The collaborator reported the owner's a
 2. **The role is checked too.** The server also requires an active Finance, Administrator or Super Administrator role, so giving the operation to another role does not let that role give codes.
 3. **ID check.** The person giving the code confirms that they checked the member's valid ID in person.
 4. **The member PIN is separate.** Members choose their own PIN. Staff never see it and cannot set it; a new code turns the old PIN off. The staff password reset rules do not apply to it.
+
+## Owner decision amendment (2026-12-27, member portal stage 2)
+
+Status: **built locally; not released.** The collaborator reported the owner's approval on 2026-12-27; the project owner confirms it through the Pull Request. This amendment takes precedence over earlier text in this document only where they differ. Design: `docs/implementation/member-portal/README.md`, section "Stage 2".
+
+1. **No new operation.** Scanning a card needs `customers.lookup`. Entering a bill, and saving a member's receipt as a bill, need `stay-points.enter`. Declining a bill or a receipt needs `stay-points.approve`.
+2. **GSD.** A scanned card code opens only that card and only for entering one bill, so GSD can record a purchase without access to other records. GSD stays a development-only identity; live use still needs separate authorization.

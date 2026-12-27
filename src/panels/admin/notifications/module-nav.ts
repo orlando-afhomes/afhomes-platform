@@ -64,6 +64,7 @@ const RECORD_TABS: Readonly<Record<string, NotificationDestination>> = {
   "commission-rate-period": { area: "commissions", tab: "rates" },
   membership: { area: "membership", tab: "memberships" },
   "resort-spend": { area: "stay-points", tab: "resort-bills" },
+  "member-receipt": { area: "stay-points", tab: "member-receipts" },
   product: { area: "vip-products", tab: "products" },
   "payment-scheme": { area: "vip-products", tab: "schemes" },
   "tier-level": { area: "vip-products", tab: "tier-codes" },
@@ -116,7 +117,8 @@ const ACTION_TABS: Partial<Record<AuditModule, Readonly<Record<string, string>>>
     COMMISSION_ALLOWANCE_REVIEWED: "allowances",
   },
   "stay-points": {
-    RESORT_BILL_ENTERED: "resort-bills", RESORT_BILL_APPROVED: "resort-bills", RESORT_BILL_REFUNDED: "resort-bills",
+    RESORT_BILL_ENTERED: "resort-bills", RESORT_BILL_APPROVED: "resort-bills", RESORT_BILL_REFUNDED: "resort-bills", RESORT_BILL_DECLINED: "resort-bills",
+    MEMBER_RECEIPT_SENT: "member-receipts", MEMBER_RECEIPT_SAVED: "member-receipts", MEMBER_RECEIPT_DECLINED: "member-receipts",
     COMPASSIONATE_WAIVER_REQUESTED: "waivers", COMPASSIONATE_WAIVER_GRANTED: "waivers", COMPASSIONATE_WAIVER_REFUSED: "waivers",
   },
 };

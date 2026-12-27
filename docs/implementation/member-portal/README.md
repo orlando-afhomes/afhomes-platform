@@ -1,4 +1,4 @@
-# Member portal: stage 1 design
+# Member portal: design of stages 1 and 2
 
 Approved for local building on 2026-12-27 by Claud (collaborator), who reported that the project owner approved the member portal. The project owner confirms this by merging the Pull Request. Production migration, secrets, release and deployment are **not** authorized here.
 
@@ -49,7 +49,35 @@ Nothing from stages 2 to 4 appears in stage 1: no claim button, QR, booking, buy
 ## Speed targets
 Main content of home within 2.5 seconds on a mid-range phone and normal mobile data, layout shift under 0.1. Member pages are rendered on the server with one membership read, no whole-table loads, and small script islands only.
 
+## Stage 2: buying with the card, receipts and claiming points (2026-12-27)
+
+### What the member gets
+- **Card page:** a QR code beside the card, with the steps at the counter (show the code and an ID, staff take the discount, pay in cash or by bank card, keep the receipt). A stopped card shows no code.
+- **What will I pay (`/customer/buy`):** type the bill; see the discount, the amount to pay and the amount that counts. Two more boxes, closed at first: taxes, service charge and tips; items already on sale. It is an estimate; the cashier's bill is final. Nothing is saved.
+- **My purchases:** each bill opens to show its receipt number, the whole bill, the part that does not count, the part that counts, refunds, and where the check is.
+- **Send a receipt (`/customer/receipt`):** place, date, amount before discount and the number on the receipt. Shown as "we are checking" until staff decide.
+- **Claim my points (`/customer/claim`):** one tap, then a short celebration. A switch lets the app claim by itself. Home shows a gold band while points wait.
+
+### Rules
+1. **Card QR code.** `AFH1.<app access id>.<check>`. The check is a keyed hash of the access row, its version, the holder and the card number; it is made each time and never stored. It holds no name, number or points. It stops working by itself when staff give a new app code (this is how staff replace a code), when the card goes to another holder, when the card is replaced and when the card is cancelled. Primary cardholder only.
+2. **Scanning finds the record and nothing more** (doc 10, staff QR rules). Staff still check the ID, and purchases still go through bill entry and approval. A stopped card shows its state and no "Earn Points". Every role with `customers.lookup` may scan. A bill entered with a scanned code opens only that card, so counter staff (GSD) need no access to other records; the server checks the code again when the bill is saved. GSD itself stays a development-only role.
+3. **No online payment.** The member pays at the counter as today.
+4. **Discount shown** comes from the member's own signed contract. Taxes, service charge, tips and sale items get no discount; sale items still count (doc 09 section 10).
+5. **Receipts from members** are a message to staff, not a bill. They count for nothing until staff save them as a resort bill, which Finance or an Administrator then approves like any other. The printed number becomes the bill's number, so one number never makes two bills on a card, however it is typed ("OR 20177" and "20177" are the same). Staff also see a warning, not a block, when the card has another bill from the same place and day, or when another card has a bill with the same number and day. A bill entered at the counter carries only a system number, so this warning is what helps staff notice the same purchase. One open receipt per number, at most 10 waiting and 20 a day per member. Dates run from the card's activation, or the day after a transfer, to today. People who enter bills see and save them; declining needs `stay-points.approve` and one of three fixed reasons, because the member reads it in English or Filipino: not found, already recorded, does not count.
+6. **Declining a bill.** A bill that is not approved yet can now be declined with a reason by those who approve. It stays in history as voided and counts for nothing. An approved bill is still corrected only by a refund (doc 09 section 13). The declined bill keeps its receipt number, because a number is unique system-wide and the original bill is never edited (doc 09 section 11). To enter the corrected bill, staff enter a new bill, the system gives it a new receipt number, and staff write the paper number in Notes.
+7. **Claiming never changes points.** Doc 09 says released points are usable from their release, so claiming is only the member's own step: the big number leaves out points that wait to be claimed, and the page says that nothing is lost by claiming later. Staff always see and use the whole balance. Nothing is written to the points ledger. Points carried from a replaced card are not claimed again. A transfer clears the former holder's claims.
+8. Member claims are audit history, not staff activity. A receipt that is sent, saved or declined shows in the bell and lights the red dot on Stay Points and its Member Receipts tab, like every other record staff act on (doc 12). The list in `creation-actions.ts` is locked to the owner and was not changed.
+
+### Checked on 2026-12-27
+- Local browser, English and Filipino, 390 x 844 and 1536 x 684, three text sizes: claim, price, send a receipt, scan with a simulated camera, enter, save as bill, approve, decline, card on hold.
+- Production build with a slowed phone (processor 4 times slower, 1.6 Mbps, 150 ms delay, empty cache, three rounds): main content in 0.9 to 1.4 s, layout shift 0.025 or less. The QR scanner is loaded only on the staff search page.
+- **Not checked:** a real phone camera, a real hand scanner, App Hosting, and the Filipino text by a native speaker.
+
+### Not in stage 2
+Family (supplementary) QR codes and app access, messages when a bill is approved (stage 4), Promo Points (stage 4), the list of places and services (stage 3, with booking), a picture of the receipt, and a live update of an open screen after staff save a bill.
+
 ## Before production
+- Owner confirms the stage 2 rules above, mainly: members may send receipts, the card QR code comes back after its retirement on 2026-11-26, a bill can be declined before approval, whether a declined bill should give its receipt number back, and whether to keep the red dot for member receipts.
 - Owner authorizes the additive schema change in `dataconnect-production` and its migration.
 - Create the secret `MEMBER_PORTAL_SECRET`, and in the same release add its entry to `apphosting.yaml`: `- variable: MEMBER_PORTAL_SECRET` with `secret: member-portal-secret`. Without the entry the running app never receives the secret, and sign-in, activation and Give App Code answer 503. An entry for a secret that does not exist breaks the rollout, so create the secret first. Losing or changing it makes every PIN and code useless.
 - Finance and Administrator need the new permission ticked where a saved role grid exists.

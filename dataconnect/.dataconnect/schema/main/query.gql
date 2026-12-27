@@ -763,6 +763,25 @@ extend type Query {
     first: PortalAccess_FirstRow
   ): PortalAccess @fdc_generated(from: "PortalAccess", purpose: QUERY_SINGLE)
   """
+  ✨ Look up a single `PortalReceipt` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  portalReceipt(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: PortalReceipt_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PortalReceipt_FirstRow
+  ): PortalReceipt @fdc_generated(from: "PortalReceipt", purpose: QUERY_SINGLE)
+  """
   ✨ Look up a single `PortalSession` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
   """
   portalSession(
@@ -2702,6 +2721,40 @@ extend type Query {
     """
     having: PortalAccess_Having
   ): [PortalAccess!]! @fdc_generated(from: "PortalAccess", purpose: QUERY_MULTIPLE)
+  """
+  ✨ List `PortalReceipt` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  portalReceipts(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: PortalReceipt_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [PortalReceipt_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: PortalReceipt_Having
+  ): [PortalReceipt!]! @fdc_generated(from: "PortalReceipt", purpose: QUERY_MULTIPLE)
   """
   ✨ List `PortalSession` objects in the table and return selected fields, optionally filtered by `where` conditions
   """

@@ -489,3 +489,14 @@ Status: **built locally; not released.** The collaborator reported the owner's a
 | Give a member app code (`membership.app-code`) | Yes | Yes | Yes | No, even when the operation is ticked |
 
 The server checks the operation, the role, the Membership Edit box and the record scope. A role with a saved grid does not get the new operation by itself; it must be ticked there. Members themselves hold no role and no operation.
+
+## Card scan and member receipts (2026-12-27, member portal stage 2)
+
+Status: **built locally; not released.** The collaborator reported the owner's approval on 2026-12-27; the project owner confirms it through the Pull Request. Design: `docs/implementation/member-portal/README.md`, section "Stage 2".
+
+| Action | Needs |
+|---|---|
+| Scan a card QR code | `customers.lookup` |
+| Enter a bill from a scanned card | `stay-points.enter` and the Stay Points Create box; the code replaces the record scope for that one bill |
+| See member receipts, save one as a bill | `stay-points.enter` and the Stay Points View box (Create to save), within the record scope |
+| Decline a bill or a receipt | `stay-points.approve`, within the record scope |

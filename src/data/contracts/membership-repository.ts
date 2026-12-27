@@ -1,3 +1,4 @@
+import type { CardScanResult } from "@/modules/customer-portal/types";
 import type { MockAsyncOptions } from "@/data/contracts/async-options";
 import type { AppAccessState, AppCodeResult } from "@/modules/customer-portal/types";
 import type { CardServiceInput, Membership } from "@/modules/membership/types";
@@ -40,6 +41,8 @@ export interface MembershipRepository {
    * names that start with the term first. Needs `customers.lookup`.
    */
   lookupActiveVip(term: string, options?: MockAsyncOptions): Promise<CustomerLookupResult[]>;
+  /** The card behind a scanned member QR code. It only finds the record. */
+  scanCard(code: string, options?: MockAsyncOptions): Promise<CardScanResult>;
   /** Official activation: needs a finalized contract, Finance-verified full settlement and a valid RA. Never regenerates a Card ID. */
   activate(id: string, options?: MockAsyncOptions): Promise<MembershipView>;
   recordCardClaim(id: string, options?: MockAsyncOptions): Promise<MembershipView>;

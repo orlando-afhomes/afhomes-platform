@@ -636,3 +636,12 @@ Status: **built locally; not released.** The collaborator reported the owner's a
 | Member app access and sign-in session records | Pending owner decision | Pending owner decision |
 
 5. **Permanent delete** of a customer or sale also removes the member app access, its sessions and the picture, and counts them in the delete note.
+
+## Owner decision amendment (2026-12-27, member portal stage 2)
+
+Status: **built locally; not released.** The collaborator reported the owner's approval on 2026-12-27; the project owner confirms it through the Pull Request. This amendment takes precedence over earlier text in this document only where they differ. Design: `docs/implementation/member-portal/README.md`, section "Stage 2".
+
+1. **Member events.** `MEMBER_POINTS_CLAIMED` and `MEMBER_AUTO_CLAIM_CHANGED` are history only and do not appear in Activity or the bell. `MEMBER_RECEIPT_SENT` appears there, because staff have to act on it.
+2. **Staff events.** `MEMBER_RECEIPT_SAVED`, `MEMBER_RECEIPT_DECLINED` and `RESORT_BILL_DECLINED` (with the reason). A bill entered from a scanned card notes "Card QR code scanned". The code itself is never recorded.
+3. **Permanent delete** of a customer or sale also removes the receipts the member sent, and counts them in the delete note.
+4. **Retention of member receipts: pending owner decision,** like the other member app records.

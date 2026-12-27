@@ -29,11 +29,14 @@ export function HomeSkeleton() {
 /** The dark top and the blocks below it, page by page. Their heights are in customer.css. */
 const PAGES = {
   points: { top: "member-head", head: ["title", "total"], body: "member-columns", blocks: ["kinds", "year", "links"] },
-  card: { top: "member-wallet", head: ["title", "vip", "steps"], body: "member-band--narrow", blocks: ["facts"] },
+  card: { top: "member-wallet", head: ["title", "vip", "qr", "steps"], body: "member-band--narrow", blocks: ["facts"] },
   profile: { top: "member-head member-head--profile", head: ["title", "face"], body: "member-columns", blocks: ["details", "choices"] },
   years: { top: "member-head", head: ["title", "lead"], body: "member-years", blocks: ["gift", "gift", "gift"] },
   history: { top: "member-head", head: ["title", "line"], body: "member-band--narrow", blocks: ["events"] },
   purchases: { top: "member-head", head: ["title", "lead"], body: "member-band--narrow", blocks: ["list"] },
+  buy: { top: "member-head", head: ["title", "line"], body: "member-columns", blocks: ["bill", "year"] },
+  claim: { top: "member-head", head: ["title", "claim"], body: "member-columns", blocks: ["auto", "year"] },
+  receipt: { top: "member-head", head: ["title", "lead"], body: "member-band--narrow", blocks: ["form"] },
 } as const;
 
 export function PageSkeleton({ of }: { of: keyof typeof PAGES }) {

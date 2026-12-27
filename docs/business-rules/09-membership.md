@@ -515,3 +515,12 @@ Status: **built locally; not released.** The collaborator reported the owner's a
 3. **After a transfer or inheritance** the new holder does not see bills, gifts or history from before the transfer date.
 4. **A due gift is recorded before it could be missed.** Before a card level change cancels the old card, and before a Financial Hold starts, the system first records any tranche that is already due and qualified. Before a refund it records only tranches released before the refund's own date; a refund dated on or before the gift date still counts against that gift. This carries out sections 13, 17 and 18; it changes no rule.
 5. **No use of points.** Claiming, booking and paying in the app are not part of stage 1. Dates are shown as estimates until the PAD is set, and the app never says a gift is lost for good.
+
+## Owner decision amendment (2026-12-27, member portal stage 2)
+
+Status: **built locally; not released.** The collaborator reported the owner's approval on 2026-12-27; the project owner confirms it through the Pull Request. This amendment takes precedence over earlier text in this document only where they differ. Design: `docs/implementation/member-portal/README.md`, section "Stage 2".
+
+1. **Claiming is only the member's own step on the screen.** Points are usable from their release, as before. A member taps "Claim" to acknowledge them, or lets the app do it. Claiming adds, removes, holds or moves no points, writes nothing to the points ledger, and changes no number staff see. Nothing is lost by claiming later.
+2. **Receipts from members (adds to section 11).** A member may tell staff about a paper receipt that has no bill. It counts for nothing until staff who enter bills save it as a resort bill, which is then approved like every other bill. The printed receipt number becomes the bill's number, so section 11 item 2 (one number, one bill) also covers it.
+3. **Declining a bill (adds to section 11).** Finance, the Administrator or the Super Administrator may decline a bill that is not approved yet, with a written reason. It stays in history as voided and never counts. An approved bill is still corrected only by a refund (section 13).
+4. **VIP discount shown to the member** is the percentage in the member's own signed contract (section 6). The app shows an estimate; the bill from the cashier is final.

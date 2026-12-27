@@ -3,7 +3,10 @@ import { isGiftRelease, isPointsCredit } from "@/modules/stay-points/engine";
 import type { GiftLedgerEntry, PointsLedger, PointsTranche, ResortSpend, SpendRefund, WaiverRequest } from "@/modules/stay-points/types";
 import { addDaysToDate, manilaDateOf } from "@/shared/lib/dates";
 import { portalNotice } from "./access";
-import type { PortalEvent, PortalGift, PortalGiftStatus, PortalNotice, PortalOverview, PortalPurchase, PortalTier } from "./types";
+import { RECEIPT_DECLINED_DAYS, type ReceiptDeclineReason } from "./receipts";
+import type { PortalClaim, PortalEvent, PortalGift, PortalGiftStatus, PortalNotice, PortalOverview, PortalPurchase, PortalReceipt, PortalTier } from "./types";
+
+export type ReceiptRecord = { id: string; customerId: string; date: string; place: string | null; number: string; grossCentavos: number; status: string; reason: ReceiptDeclineReason | null; decidedAt: string | null };
 
 export type OverviewInput = {
   membership: Membership;
@@ -19,6 +22,12 @@ export type OverviewInput = {
   refunds: readonly SpendRefund[];
   waivers: readonly WaiverRequest[];
   places: Readonly<Record<string, string>>;
+  receipts: readonly ReceiptRecord[];
+  /** The gift years the member already claimed. */
+  claimedGifts: readonly number[];
+  autoClaim: boolean;
+  cardCode: string;
+  discountPercent: number | null;
   today: string;
 };
 
@@ -51,8 +60,9 @@ export function buildOverview(input: OverviewInput): PortalOverview {
   const arrived = entries.some(isGiftRelease);
   // A gift year that closed below its goal can still have a later date, but spending now cannot earn it.
   const nextGift = arrived ? undefined : gifts.find((gift) => gift.arrivesOn > today && gift.status !== "ended" && gift.status !== "not_received");
-  const weekday = ledger?.balances.spendableWeekday ?? 0;
-  const weekend = ledger?.balances.spendableWeekend ?? 0;
+  const claim = claimOf(input, entries, notice);
+  const weekday = (ledger?.balances.spendableWeekday ?? 0) - claim.weekday;
+  const weekend = (ledger?.balances.spendableWeekend ?? 0) - claim.weekend;
   return {
     member: {
       firstName: input.customer.firstName ?? input.customer.displayName.trim().split(/\s+/)[0] ?? "",
@@ -66,8 +76,11 @@ export function buildOverview(input: OverviewInput): PortalOverview {
       validUntil: membership.validityEndDate,
       photoUrl: input.photoUrl,
       appOpenedOn: input.openedAt ? manilaDateOf(input.openedAt) : null,
+      discountPercent: input.discountPercent,
     },
     notice,
+    cardCode: notice ? null : input.cardCode,
+    claim,
     points: {
       state: !ledger ? "unavailable" : entries.some(isPointsCredit) ? "ready" : "waiting",
       weekday, weekend, total: weekday + weekend,
@@ -79,7 +92,29 @@ export function buildOverview(input: OverviewInput): PortalOverview {
     currentYear: notice === "expired" ? null : gifts.find((gift) => within(today, gift))?.year ?? null,
     events: eventsOf(entries),
     purchases: purchasesOf(spends, input, gifts),
+    receipts: receiptsOf(input),
   };
+}
+
+/** The yearly gifts that arrived on this card. Points carried from an old card were already the member's, so they are not claimed again. */
+export const receivedGiftYears = (entries: readonly GiftLedgerEntry[]): number[] => [...new Set(entries.filter(isGiftRelease).map((entry) => entry.tranche))].sort((a, b) => a - b);
+
+function claimOf(input: OverviewInput, entries: readonly GiftLedgerEntry[], notice: PortalNotice): PortalClaim {
+  const none = { weekday: 0, weekend: 0, total: 0, years: [], auto: input.autoClaim };
+  if (notice || input.autoClaim || !input.ledger) return none;
+  const waiting = entries.filter((entry) => isGiftRelease(entry) && !input.claimedGifts.includes(entry.tranche));
+  // Staff may already have used some of them, so never more than what is left.
+  const weekday = Math.min(points(waiting, "weekday"), input.ledger.balances.spendableWeekday);
+  const weekend = Math.min(points(waiting, "weekend"), input.ledger.balances.spendableWeekend);
+  return weekday + weekend > 0 ? { weekday, weekend, total: weekday + weekend, years: receivedGiftYears(waiting), auto: false } : none;
+}
+
+function receiptsOf(input: OverviewInput): PortalReceipt[] {
+  const oldest = addDaysToDate(input.today, -RECEIPT_DECLINED_DAYS)!;
+  return input.receipts
+    .filter((row) => row.customerId === input.membership.customerId && (row.status === "sent" || (row.status === "declined" && Boolean(row.decidedAt) && manilaDateOf(row.decidedAt!) >= oldest)))
+    .map(({ id, date, place, number, grossCentavos, status, reason }) => ({ id, date, place, number, grossCentavos, status: status as PortalReceipt["status"], reason }))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
 }
 
 /** The date of a granted exception for one gift year, or null. */
@@ -140,6 +175,7 @@ function eventsOf(entries: readonly GiftLedgerEntry[]): PortalEvent[] {
 function purchasesOf(spends: readonly ResortSpend[], input: OverviewInput, gifts: readonly PortalGift[]): PortalPurchase[] {
   return spends.map((bill): PortalPurchase => ({
     id: bill.id, date: bill.date, place: input.places[bill.id] ?? null, amountCentavos: bill.amountCentavos,
+    reference: bill.verificationRef ?? null, grossCentavos: bill.grossCentavos ?? bill.amountCentavos, excludedCentavos: bill.excludedCentavos ?? 0,
     refundedCentavos: sum(input.refunds.filter((refund) => refund.spendId === bill.id).map((refund) => refund.amountCentavos)),
     status: bill.status === "submitted" ? "checking"
       // An approved bill outside every gift year counts toward nothing. Without gift terms there are no years to compare with.

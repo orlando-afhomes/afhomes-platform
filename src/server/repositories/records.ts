@@ -3,6 +3,7 @@ import type { Contract } from "@/modules/contracts/types";
 import type { Commission, CommissionClawback, CommissionPayoutList, CommissionRatePeriod, CommissionRateSetting } from "@/modules/commissions/types";
 import type { Designation } from "@/modules/organization/types";
 import type { AllowanceReview, AllowanceReviewInput } from "@/modules/commissions/allowances";
+import type { ReceiptDeclineReason } from "@/modules/customer-portal/receipts";
 import type { Membership } from "@/modules/membership/types";
 import type { GiftLedgerEntry, ResortSpend, SpendRefund, WaiverRequest } from "@/modules/stay-points/types";
 import type { PointsBucket } from "@/modules/redemption/types";
@@ -502,10 +503,11 @@ const NESTED_LIMIT = 100;
  */
 export async function loadMembershipRecord(membershipId: string, productCode: string) {
   type SpendWithPlace = ResortSpendRow & { venue: { id: string; name: string } | null };
+  type ReceiptRow = { id: string; customer: { id: string }; venue: { name: string } | null; date: string; grossCentavos: string; receiptNumber: string; status: string; declineReason: string | null; decidedAt: string | null };
   // SQL Connect refuses the same relation twice in one selection, so the venue is widened in place.
   const spendFields = RESORT_SPEND_FIELDS.replace("venue { id }", "venue { id name }");
   const result = await dbRead<{
-    membership: { contract: ContractRow | null; bills: SpendWithPlace[]; waivers: WaiverRow[]; entries: LedgerEntryRow[] } | null;
+    membership: { contract: ContractRow | null; bills: SpendWithPlace[]; waivers: WaiverRow[]; entries: LedgerEntryRow[]; receipts: ReceiptRow[] } | null;
     products: Array<{ tierLevel: { name: string; colorKey: string } | null }>;
   }>(
     `query($m: UUID!, $code: String!) {
@@ -514,6 +516,7 @@ export async function loadMembershipRecord(membershipId: string, productCode: st
         bills: resortSpends_on_membership(orderBy: [{ id: ASC }], limit: ${NESTED_LIMIT}) { ${spendFields} }
         waivers: stayPointsWaivers_on_membership(orderBy: [{ id: ASC }], limit: ${NESTED_LIMIT}) { ${WAIVER_FIELDS} }
         entries: stayPointsLedgerEntries_on_membership(orderBy: [{ date: ASC }], limit: ${NESTED_LIMIT}) { ${LEDGER_ENTRY_FIELDS} }
+        receipts: portalReceipts_on_membership(where: { status: { in: ["sent", "declined"] } }, orderBy: [{ createdAt: DESC }], limit: 50) { id customer { id } venue { name } date grossCentavos receiptNumber status declineReason decidedAt }
       }
       products(where: { code: { eq: $code } }, limit: 1) { tierLevel { name colorKey } }
     }`,
@@ -535,6 +538,10 @@ export async function loadMembershipRecord(membershipId: string, productCode: st
     places: Object.fromEntries(bills.flatMap((bill) => (bill.venue ? [[bill.id, bill.venue.name]] : []))) as Record<string, string>,
     waivers: waivers.map(toWaiver),
     persisted: entries.map(toLedgerEntry),
+    receipts: (row?.receipts ?? []).map((receipt) => ({
+      id: receipt.id, customerId: receipt.customer.id, place: receipt.venue?.name ?? null, date: receipt.date, number: receipt.receiptNumber,
+      grossCentavos: int64ToCentavos(receipt.grossCentavos), status: receipt.status, reason: receipt.declineReason as ReceiptDeclineReason | null, decidedAt: receipt.decidedAt,
+    })),
   };
 }
 

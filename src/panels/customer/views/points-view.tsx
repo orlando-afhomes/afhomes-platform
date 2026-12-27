@@ -1,22 +1,29 @@
 import { Sun, TreePalm } from "lucide-react";
 import { portalNumber } from "@/modules/customer-portal/text";
 import { CallLink } from "../call-link";
+import { ClaimBand } from "../claim-band";
 import { GiftProgress } from "../gift-progress";
 import type { ViewProps } from "../member-screen";
 import { PageHead } from "../page-head";
 import { PageLink } from "../page-link";
-import { PointsFigure } from "../points-figure";
+import { PointsFigure, shownPoints } from "../points-figure";
 import { EventRows } from "../record-rows";
 
 export function PointsView({ overview, t, language }: ViewProps) {
   const { points, events, notice } = overview;
+  const shown = shownPoints(overview);
   const kinds = [
-    { name: t("weekday"), days: t("weekdayDays"), amount: points.weekday, icon: Sun, style: "weekday" },
-    { name: t("weekend"), days: t("weekendDays"), amount: points.weekend, icon: TreePalm, style: "weekend" },
+    { name: t("weekday"), days: t("weekdayDays"), amount: shown.weekday, icon: Sun, style: "weekday" },
+    { name: t("weekend"), days: t("weekendDays"), amount: shown.weekend, icon: TreePalm, style: "weekend" },
   ];
   return (
     <>
-      <PageHead title={t("myPoints")}><PointsFigure overview={overview} t={t} language={language} split={false} /></PageHead>
+      <PageHead title={t("myPoints")}>
+        <div className="member-figure-side">
+          <PointsFigure overview={overview} t={t} language={language} split={false} />
+          <ClaimBand claim={overview.claim} t={t} />
+        </div>
+      </PageHead>
       <div className="member-band member-columns">
         {points.state === "unavailable" ? null : (
           <>
@@ -45,6 +52,8 @@ export function PointsView({ overview, t, language }: ViewProps) {
           <div className="member-panel"><EventRows events={events.slice(0, 3)} stopped={notice !== null || points.state === "unavailable"} t={t} language={language} /></div>
           <PageLink href="/customer/history">{t("seeHistory")}</PageLink>
           <PageLink href="/customer/purchases">{t("seePurchases")}</PageLink>
+          {/* Also with nothing to claim now: the page has the switch that claims by itself. */}
+          {notice || points.state === "unavailable" ? null : <PageLink href="/customer/claim">{t("claimTitle")}</PageLink>}
           {points.state === "unavailable" && !notice ? <CallLink t={t} /> : null}
         </section>
       </div>

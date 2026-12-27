@@ -1,4 +1,7 @@
+import { fillText } from "./fill-text";
 import type { PortalLanguage } from "./types";
+
+export { fillText, portalNumber } from "./fill-text";
 
 /**
  * Every word a member reads, in English and Filipino. `{0}` marks a value put in later.
@@ -192,13 +195,13 @@ export const PORTAL_TEXT = {
   eventTransferred: { en: "Points moved in a transfer", fil: "Points na nailipat sa transfer" },
   eventExpired: { en: "Card expired", fil: "Expired na ang card" },
   purchases: { en: "My purchases", fil: "Mga nabili ko" },
-  purchasesLead: { en: "Bills recorded with your card. The amount shown is the part that can count toward your yearly goal.", fil: "Mga bill na naitala sa card ninyo. Ang halagang ito ang bahaging puwedeng mabilang para sa taon ninyo." },
+  purchasesLead: { en: "Bills recorded with your card. The amount shown is the part that can count toward your yearly goal. Tap a bill to see more.", fil: "Mga bill na naitala sa card ninyo. Ang halagang ito ang bahaging puwedeng mabilang para sa taon ninyo. Pindutin ang isang bill para makita ang iba pa." },
   noPurchases: { en: "No purchases yet. Show your card each time you pay.", fil: "Wala pang nabili. Ipakita ang card ninyo tuwing magbabayad." },
   noPurchasesPlain: { en: "No purchases yet.", fil: "Wala pang nabili." },
   counted: { en: "Counted", fil: "Nabilang" },
   notCounted: { en: "Not counted", fil: "Hindi nabilang" },
   refunded: { en: "Refunded: {0}", fil: "Naibalik na bayad: {0}" },
-  missingBill: { en: "Is a bill missing? Please keep the receipt and call us.", fil: "May kulang po bang bill? Itago ang resibo at tawagan kami." },
+  missingBill: { en: "Is a bill missing? Send us the receipt. We check it, then it can count.", fil: "May kulang po bang bill? Ipadala ang resibo. Susuriin namin, saka ito puwedeng bilangin." },
 
   // Card
   myCard: { en: "My card", fil: "Card ko" },
@@ -214,11 +217,96 @@ export const PORTAL_TEXT = {
   pickedUp: { en: "Card picked up", fil: "Nakuha ang card noong" },
   notRecorded: { en: "Not recorded yet", fil: "Hindi pa naitatala" },
   atCounter: { en: "At the counter", fil: "Sa counter" },
-  counter1: { en: "Bring your real VIP card and a valid ID.", fil: "Dalhin ang mismong VIP card ninyo at isang valid ID." },
-  counter2: { en: "Show both to our staff before you pay.", fil: "Ipakita ang dalawa sa aming staff bago magbayad." },
-  counter3: { en: "Keep your receipt.", fil: "Itago ang resibo ninyo." },
-  counterNote: { en: "This screen is only for you to look at. It does not replace your card.", fil: "Para makita lang ninyo ang screen na ito. Hindi ito kapalit ng card ninyo." },
+  counter1: { en: "Show this QR code and a valid ID to our staff before you pay.", fil: "Ipakita po ang QR code na ito at isang valid ID sa aming staff bago magbayad." },
+  counter2: { en: "Our staff take {0}% off your bill. Taxes, tips and sale items have no discount.", fil: "Babawasan po ng aming staff ng {0}% ang bill ninyo. Walang discount ang tax, tip at mga naka-sale." },
+  counter3: { en: "Pay in cash or by bank card, and keep your receipt.", fil: "Magbayad ng cash o gamit ang bank card, at itago ang resibo." },
+  counterNote: { en: "This QR code is only for you. Please do not send a picture of it to anyone.", fil: "Para sa inyo lang ang QR code na ito. Huwag po itong kunan ng larawan at ipadala kahit kanino." },
+  qrLabel: { en: "Your QR code", fil: "Ang QR code ninyo" },
+  checkingBill: { en: "We are checking {0} from {1}", fil: "Sinusuri namin ang {0} na bill noong {1}" },
   counterStopped: { en: "Please call us before you use your card.", fil: "Tawagan po muna kami bago gamitin ang card ninyo." },
+
+  // What will I pay?
+  buyTitle: { en: "What will I pay?", fil: "Magkano ang babayaran ko?" },
+  buyLead: { en: "You save {0}% with your card.", fil: "May {0}% discount kayo gamit ang card." },
+  buyNoDiscount: { en: "Please call us about your discount", fil: "Tawagan po kami tungkol sa discount ninyo" },
+  buyNoDiscountText: { en: "We cannot show it here yet. Our staff can check it for you.", fil: "Hindi pa namin ito maipakita rito. Matitingnan po ito ng aming staff para sa inyo." },
+  billTotal: { en: "Total bill, before discount", fil: "Kabuuang bill, bago ang discount" },
+  billMore: { en: "Taxes, tips or sale items on the bill?", fil: "May tax, tip o naka-sale ba sa bill?" },
+  billExcluded: { en: "Taxes, service charge and tips", fil: "Tax, service charge at tip" },
+  billExcludedHint: { en: "They have no discount, and they do not count.", fil: "Walang discount ang mga ito at hindi bilang sa points." },
+  billSale: { en: "Items already on sale", fil: "Mga naka-sale na" },
+  billSaleHint: { en: "They have no extra discount, but they count.", fil: "Walang dagdag na discount, pero bilang sa points." },
+  amountWrong: { en: "Please type an amount, like 1,500 or 1,500.50.", fil: "Maglagay po ng halaga, tulad ng 1,500 o 1,500.50." },
+  amountOver: { en: "This is more than the rest of the bill. Please check it.", fil: "Mas malaki ito sa natitira sa bill. Pakitingnan po." },
+  yourDiscount: { en: "Your {0}% discount", fil: "Ang {0}% discount ninyo" },
+  youPay: { en: "You pay", fil: "Babayaran ninyo" },
+  countsToward: { en: "Counts toward your points", fil: "Bilang para sa points ninyo" },
+  buySpoken: { en: "Your discount is {0}. You pay {1}.", fil: "{0} ang discount ninyo. {1} ang babayaran ninyo." },
+  buyGoalNow: { en: "You need {0} more this year to get {1} points.", fil: "Kailangan pa ninyo ng {0} ngayong taon para makuha ang {1} points." },
+  buyGoalAfter: { en: "After this bill, you need {0} more this year to get {1} points.", fil: "Pagkatapos ng bill na ito, {0} na lang ngayong taon para makuha ang {1} points." },
+  buyGoalEnough: { en: "Once we approve it, this bill is enough for this year's {0} points.", fil: "Kapag naaprubahan namin, sapat na ang bill na ito para sa {0} points ngayong taon." },
+  buyWithChecking: { en: "This includes the bills we are still checking.", fil: "Kasama na rito ang mga bill na sinusuri pa namin." },
+  buyGoalDone: { en: "You need no more spending for this year's points. Your discount still works.", fil: "Hindi na kailangang gumastos pa para sa points ngayong taon. May discount pa rin kayo." },
+  buyNoYear: { en: "No gift year is running today, so this bill does not count toward points. Your discount still works.", fil: "Walang tumatakbong taon ng points ngayon, kaya hindi bilang sa points ang bill na ito. May discount pa rin kayo." },
+  buyEstimate: { en: "This is only an estimate. The cashier's bill is final. Nothing is saved here.", fil: "Tantiya lang ito. Ang bill ng cashier ang masusunod. Walang nase-save rito." },
+
+  // Claiming points
+  claimTitle: { en: "Claim my points", fil: "Kunin ang points ko" },
+  claimReady: { en: "{0} points are ready to claim", fil: "Puwede nang kunin ang {0} points" },
+  claimArrived: { en: "Your points have arrived", fil: "Dumating na ang points ninyo" },
+  claimYear: { en: "This is your gift for year {0}.", fil: "Ito ang regalo ninyo para sa ika-{0} taon." },
+  claimYears: { en: "These are your gifts for years {0}.", fil: "Ito ang mga regalo ninyo para sa mga taon: {0}." },
+  claimSafe: { en: "You will not lose them if you claim later. Our staff can already use them for you.", fil: "Hindi mawawala ang mga ito kahit sa ibang araw ninyo kunin. Puwede na itong gamitin ng aming staff para sa inyo." },
+  claimNow: { en: "Claim now", fil: "Kunin na" },
+  claimDone: { en: "They are yours, {0}!", fil: "Sa inyo na ito, {0}!" },
+  claimNothingYet: { en: "Nothing to claim yet", fil: "Wala pang makukuha" },
+  claimNothingYetText: { en: "When your first points arrive, you can claim them here.", fil: "Kapag dumating ang una ninyong points, dito ninyo makukuha." },
+  claimAll: { en: "You have claimed everything. Well done!", fil: "Nakuha na ninyo ang lahat. Magaling!" },
+  claimAllText: { en: "When new points arrive, you can claim them here.", fil: "Kapag may dumating na bagong points, dito ninyo makukuha." },
+  claimAutoOn: { en: "The app claims your points for you", fil: "Ang app ang kumukuha ng points para sa inyo" },
+  claimAutoOnText: { en: "New points show in My points as soon as they arrive.", fil: "Makikita agad sa Points ko ang mga bagong points kapag dumating." },
+  claimForYou: { en: "We can claim them for you", fil: "Puwede naming kunin para sa inyo" },
+  claimAuto: { en: "Claim my points as soon as they arrive", fil: "Kunin agad ang points ko kapag dumating na" },
+  saved: { en: "Saved.", fil: "Na-save na." },
+
+  // One bill, and receipts the member sends
+  receiptNumber: { en: "Receipt number", fil: "Numero ng resibo" },
+  wholeBill: { en: "Whole bill", fil: "Buong bill" },
+  partNotCounting: { en: "Part that does not count", fil: "Bahaging hindi bilang" },
+  partCounting: { en: "Part that counts", fil: "Bahaging bilang" },
+  refund: { en: "Refund", fil: "Naibalik na bayad" },
+  billNotCounted: { en: "This bill does not count toward your points. Please call us if you have a question.", fil: "Hindi bilang sa points ninyo ang bill na ito. Tawagan po kami kung may tanong kayo." },
+  railLabel: { en: "Where the check is", fil: "Kung nasaan na ang pagsusuri" },
+  railPaid: { en: "You paid", fil: "Nagbayad kayo" },
+  railCheck: { en: "We check it", fil: "Sinusuri namin" },
+  railCounts: { en: "It counts", fil: "Bilang na" },
+  sentReceipts: { en: "Receipts you sent", fil: "Mga resibong ipinadala ninyo" },
+  cardBills: { en: "Bills on your card", fil: "Mga bill sa card ninyo" },
+  receiptChecking: { en: "We are checking it", fil: "Sinusuri namin ito" },
+  receiptDeclined: { en: "We could not add it", fil: "Hindi namin ito naidagdag" },
+  declinedNotFound: { en: "We could not find this receipt in our records. Please check the number, or bring the paper receipt to the AFhomes office.", fil: "Hindi namin makita ang resibong ito sa aming record. Pakitingnan po ang numero, o dalhin ang papel na resibo sa opisina ng AFhomes." },
+  declinedDuplicate: { en: "This receipt is already recorded.", fil: "Naitala na po ang resibong ito." },
+  declinedNotEligible: { en: "This kind of purchase does not count toward your points.", fil: "Hindi bilang sa points ang ganitong uri ng binili." },
+  sendReceipt: { en: "Send a receipt", fil: "Magpadala ng resibo" },
+  receiptLead: { en: "Tell us what is on the receipt. We check it, then it can count.", fil: "Isulat po ang nasa resibo. Susuriin namin, saka ito puwedeng bilangin." },
+  keepPaper: { en: "Please keep the paper receipt.", fil: "Itago po ang papel na resibo." },
+  receiptPlace: { en: "Where did you pay?", fil: "Saan kayo nagbayad?" },
+  choosePlace: { en: "Choose a place", fil: "Pumili ng lugar" },
+  receiptDate: { en: "Date on the receipt", fil: "Petsa sa resibo" },
+  receiptAmount: { en: "Amount before discount", fil: "Halaga bago ang discount" },
+  receiptNumberHint: { en: "The number printed on the receipt.", fil: "Ang numerong nakalimbag sa resibo." },
+  needPlace: { en: "Please choose the place.", fil: "Pumili po ng lugar." },
+  needDate: { en: "Please choose a date from {0} to {1}.", fil: "Pumili po ng petsa mula {0} hanggang {1}." },
+  needDateTo: { en: "Please choose a date up to {0}.", fil: "Pumili po ng petsa hanggang {0}." },
+  needNumber: { en: "Please type the number on your receipt.", fil: "Ilagay po ang numero sa resibo ninyo." },
+  receiptCheck: { en: "We could not accept these details. Please check all four and try again.", fil: "Hindi namin matanggap ang mga detalyeng ito. Pakitingnan po ang apat at subukan ulit." },
+  receiptExists: { en: "We already have this receipt. Please look in My purchases.", fil: "Nasa amin na ang resibong ito. Pakitingnan po sa Mga nabili ko." },
+  receiptsWaiting: { en: "We are still checking the receipts you sent. Please send this one later.", fil: "Sinusuri pa namin ang mga resibong ipinadala ninyo. Ipadala na lang po ito mamaya." },
+  receiptUnsure: { en: "We are not sure that your receipt arrived. Please look in My purchases, or send it again.", fil: "Hindi kami sigurado kung dumating ang resibo ninyo. Pakitingnan po sa Mga nabili ko, o ipadala ulit." },
+  noPlaces: { en: "We cannot take receipts here right now. Please call us.", fil: "Hindi kami makatanggap ng resibo rito ngayon. Tawagan po kami." },
+  receiptThanks: { en: "Thank you. We are checking your receipt.", fil: "Salamat po. Sinusuri na namin ang resibo ninyo." },
+  receiptThanksText: { en: "Please keep the paper receipt. You can see it in My purchases.", fil: "Itago po ang papel na resibo. Makikita ninyo ito sa Mga nabili ko." },
+  anotherReceipt: { en: "Send another receipt", fil: "Magpadala ng isa pang resibo" },
 
   // Profile
   myProfile: { en: "My profile", fil: "Profile ko" },
@@ -268,11 +356,6 @@ export const PORTAL_TEXT = {
 export type PortalTextKey = keyof typeof PORTAL_TEXT;
 export type PortalTranslate = (key: PortalTextKey, ...values: (string | number)[]) => string;
 
-/** Puts the values into the `{0}` places of one text. */
-export function fillText(text: string, values: readonly (string | number)[]): string {
-  return text.replace(/\{(\d)\}/g, (_, place: string) => String(values[Number(place)] ?? ""));
-}
-
 export function portalTranslate(language: PortalLanguage): PortalTranslate {
   return (key, ...values) => fillText(PORTAL_TEXT[key][language], values);
 }
@@ -291,6 +374,3 @@ export function portalDate(language: PortalLanguage, date: string, part: "day" |
   const name = new Intl.DateTimeFormat(LOCALE[language], { month: "long", timeZone: "UTC" }).format(Date.UTC(year, month - 1, 1));
   return part === "month" ? `${name} ${year}` : `${name} ${day}, ${year}`;
 }
-
-const NUMBER = new Intl.NumberFormat("en-PH");
-export const portalNumber = (value: number) => NUMBER.format(value);

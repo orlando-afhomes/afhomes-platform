@@ -758,15 +758,15 @@ describe.skipIf(!up)("permanent data cleanup (emulators)", () => {
     expect(notes.filter((row) => row.recordIds.includes(customerId))).toHaveLength(1);
   }, 60_000);
 
-  /** A card with an open member app: one access row, two sessions and a picture. */
+  /** A card with an open member app: one access row, two sessions, a picture and three receipts (one waits, one is saved, one refused). */
   async function openApp(name: string) {
     const storage = await import("@/server/storage");
     const ids = { customerId: newId(), contractId: newId(), saleId: newId(), membershipId: newId(), accessId: newId() };
     const now = new Date().toISOString();
     const photo = await storage.writePortalPhoto(ids.accessId, Buffer.from("test picture"));
-    await db.dbWrite(`mutation($c: Customer_Data!, $k: Contract_Data!, $s: Sale_Data!, $m: Membership_Data!, $a: PortalAccess_Data!, $p: PortalSession_Data!, $q: PortalSession_Data!) @transaction {
+    await db.dbWrite(`mutation($c: Customer_Data!, $k: Contract_Data!, $s: Sale_Data!, $m: Membership_Data!, $a: PortalAccess_Data!, $p: PortalSession_Data!, $q: PortalSession_Data!, $r: [PortalReceipt_Data!]!) @transaction {
       customer_insert(data: $c) contract_insert(data: $k) sale_insert(data: $s) membership_insert(data: $m) portalAccess_insert(data: $a)
-      first: portalSession_insert(data: $p) second: portalSession_insert(data: $q)
+      first: portalSession_insert(data: $p) second: portalSession_insert(data: $q) portalReceipt_insertMany(data: $r)
     }`, {
       c: { id: ids.customerId, displayName: name, status: "draft" },
       k: { id: ids.contractId, customerId: ids.customerId, productCode: "B1", priceCentavos: "100000", classification: "S", status: "finalized", createdAt: now, details: { schedule: [] } },
@@ -775,35 +775,36 @@ describe.skipIf(!up)("permanent data cleanup (emulators)", () => {
       a: { id: ids.accessId, membershipId: ids.membershipId, customerId: ids.customerId, photoFileId: photo.fileId, photoPath: photo.storagePath },
       p: { accessId: ids.accessId, accessVersion: 1, tokenHash: `purge-a-${ids.accessId}`, expiresAt: now },
       q: { accessId: ids.accessId, accessVersion: 1, tokenHash: `purge-b-${ids.accessId}`, expiresAt: now },
+      r: ["sent", "saved", "declined"].map((status, index) => ({ membershipId: ids.membershipId, customerId: ids.customerId, date: "2026-12-01", grossCentavos: "100000", receiptNumber: `OR ${index + 1}`, status, openKey: status === "declined" ? null : `${ids.membershipId}:${index + 1}` })),
     });
     const left = async () => {
-      const rows = await db.dbRead<{ portalAccess: unknown; portalSessions: unknown[]; membership: unknown }>(
-        `query($a: UUID!, $m: UUID!, $t: [String!]!) { portalAccess(id: $a) { id } portalSessions(where: { tokenHash: { in: $t } }) { id } membership(id: $m) { id } }`,
+      const rows = await db.dbRead<{ portalAccess: unknown; portalSessions: unknown[]; portalReceipts: unknown[]; membership: unknown }>(
+        `query($a: UUID!, $m: UUID!, $t: [String!]!) { portalAccess(id: $a) { id } portalSessions(where: { tokenHash: { in: $t } }) { id } portalReceipts(where: { membership: { id: { eq: $m } } }) { id } membership(id: $m) { id } }`,
         { a: ids.accessId, m: ids.membershipId, t: [`purge-a-${ids.accessId}`, `purge-b-${ids.accessId}`] });
       const picture = await storage.readPortalPhoto(photo.storagePath).then(() => true, () => false);
-      return { access: rows.portalAccess !== null, sessions: rows.portalSessions.length, membership: rows.membership !== null, picture };
+      return { access: rows.portalAccess !== null, sessions: rows.portalSessions.length, receipts: rows.portalReceipts.length, membership: rows.membership !== null, picture };
     };
-    expect(await left()).toEqual({ access: true, sessions: 2, membership: true, picture: true });
+    expect(await left()).toEqual({ access: true, sessions: 2, receipts: 3, membership: true, picture: true });
     return { ...ids, left };
   }
 
-  it("deletes the member app access, its sessions and its picture with the customer", async () => {
+  it("deletes the member app access, its sessions, its receipts and its picture with the customer", async () => {
     const name = `App Customer Purge ${suffix}`;
     const app = await openApp(name);
     const preview = await cleanup.previewCustomer(superAdmin, app.customerId);
-    expect(preview).toMatchObject({ files: 1, counts: { portalAccesses: 1, portalSessions: 2 } });
+    expect(preview).toMatchObject({ files: 1, counts: { portalAccesses: 1, portalSessions: 2, portalReceipts: 3 } });
     const note = await cleanup.purgeCustomer(superAdmin, { customerId: app.customerId, confirmation: name, reason: "Member app purge test" });
-    expect(note).toMatchObject({ filesRemoved: 1, failures: [], rowsRemoved: { portalAccesses: 1, portalSessions: 2, memberships: 1 } });
-    expect(await app.left()).toEqual({ access: false, sessions: 0, membership: false, picture: false });
+    expect(note).toMatchObject({ filesRemoved: 1, failures: [], rowsRemoved: { portalAccesses: 1, portalSessions: 2, portalReceipts: 3, memberships: 1 } });
+    expect(await app.left()).toEqual({ access: false, sessions: 0, receipts: 0, membership: false, picture: false });
   }, 60_000);
 
-  it("deletes the member app access, its sessions and its picture with the sale, and keeps the customer", async () => {
+  it("deletes the member app access, its sessions, its receipts and its picture with the sale, and keeps the customer", async () => {
     const app = await openApp(`App Sale Purge ${suffix}`);
     const preview = await cleanup.previewSale(superAdmin, app.saleId);
-    expect(preview).toMatchObject({ files: 1, counts: { portalAccesses: 1, portalSessions: 2 } });
+    expect(preview).toMatchObject({ files: 1, counts: { portalAccesses: 1, portalSessions: 2, portalReceipts: 3 } });
     const note = await cleanup.purgeSale(superAdmin, { saleId: app.saleId, confirmation: preview.recordLabel, reason: "Member app purge test" });
-    expect(note).toMatchObject({ filesRemoved: 1, failures: [], rowsRemoved: { portalAccesses: 1, portalSessions: 2, memberships: 1 } });
-    expect(await app.left()).toEqual({ access: false, sessions: 0, membership: false, picture: false });
+    expect(note).toMatchObject({ filesRemoved: 1, failures: [], rowsRemoved: { portalAccesses: 1, portalSessions: 2, portalReceipts: 3, memberships: 1 } });
+    expect(await app.left()).toEqual({ access: false, sessions: 0, receipts: 0, membership: false, picture: false });
     expect(await db.dbRead(`query($id: UUID!) { customer(id: $id) { id } }`, { id: app.customerId })).toEqual({ customer: { id: app.customerId } });
     await db.dbWrite(`mutation($id: UUID!) { customer_delete(id: $id) }`, { id: app.customerId });
   }, 60_000);
@@ -814,10 +815,11 @@ describe.skipIf(!up)("permanent data cleanup (emulators)", () => {
     const formerId = newId();
     await db.dbWrite(`mutation($c: Customer_Data!) { customer_insert(data: $c) }`, { c: { id: formerId, displayName: name, status: "draft" } });
     await db.dbWrite(`mutation($a: UUID!, $c: UUID!) { portalAccess_update(id: $a, data: { customerId: $c }) }`, { a: app.accessId, c: formerId });
+    await db.dbWrite(`mutation($r: PortalReceipt_Data!) { portalReceipt_insert(data: $r) }`, { r: { membershipId: app.membershipId, customerId: formerId, date: "2026-11-01", grossCentavos: "100000", receiptNumber: "OR 9", status: "sent", openKey: `${app.membershipId}:9` } });
     const note = await cleanup.purgeCustomer(superAdmin, { customerId: formerId, confirmation: name, reason: "Member app purge test" });
-    expect(note.rowsRemoved).toMatchObject({ customers: 1, portalAccesses: 1, portalSessions: 2 });
-    // The card belongs to the next holder and stays.
-    expect(await app.left()).toEqual({ access: false, sessions: 0, membership: true, picture: false });
+    expect(note.rowsRemoved).toMatchObject({ customers: 1, portalAccesses: 1, portalSessions: 2, portalReceipts: 1 });
+    // The card and its three receipts belong to the next holder and stay; only the former holder's own receipt goes.
+    expect(await app.left()).toEqual({ access: false, sessions: 0, receipts: 3, membership: true, picture: false });
     await cleanup.purgeCustomer(superAdmin, { customerId: app.customerId, confirmation: `App Next Holder ${suffix}`, reason: "Member app purge test" });
   }, 60_000);
 
@@ -831,10 +833,10 @@ describe.skipIf(!up)("permanent data cleanup (emulators)", () => {
       customer_insert(data: $c) membership_update(id: $m, data: { customerId: $n }) portalAccess_update(id: $a, data: { customerId: $n })
     }`, { c: { id: nextId, displayName: `App Card Holder ${suffix}`, status: "draft" }, m: app.membershipId, a: app.accessId, n: nextId });
     const forgotten = (await storage.writePortalPhoto(app.accessId, Buffer.from("forgotten picture"))).storagePath;
-    expect(await cleanup.previewCustomer(superAdmin, app.customerId)).toMatchObject({ files: 1, counts: { memberships: 1, portalAccesses: 1, portalSessions: 2 } });
+    expect(await cleanup.previewCustomer(superAdmin, app.customerId)).toMatchObject({ files: 1, counts: { memberships: 1, portalAccesses: 1, portalSessions: 2, portalReceipts: 3 } });
     const note = await cleanup.purgeCustomer(superAdmin, { customerId: app.customerId, confirmation: name, reason: "Member app purge test" });
-    expect(note).toMatchObject({ filesRemoved: 2, failures: [], rowsRemoved: { memberships: 1, portalAccesses: 1, portalSessions: 2 } });
-    expect(await app.left()).toEqual({ access: false, sessions: 0, membership: false, picture: false });
+    expect(note).toMatchObject({ filesRemoved: 2, failures: [], rowsRemoved: { memberships: 1, portalAccesses: 1, portalSessions: 2, portalReceipts: 3 } });
+    expect(await app.left()).toEqual({ access: false, sessions: 0, receipts: 0, membership: false, picture: false });
     await expect(storage.readPortalPhoto(forgotten)).rejects.toMatchObject({ status: 404 });
     await db.dbWrite(`mutation($id: UUID!) { customer_delete(id: $id) }`, { id: nextId });
   }, 60_000);

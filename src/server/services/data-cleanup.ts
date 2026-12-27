@@ -455,6 +455,7 @@ async function planCustomer(customerId: string): Promise<CustomerPlan> {
   const portalAccesses = portalRows.map((row) => row.id);
   const portalSessions = portalAccesses.length ? await listIds("portalSessions", "{ access: { id: { in: $ids } } }", "$ids: [UUID!]!", { ids: portalAccesses }) : [];
   const portalFiles = portalRows.filter((row) => row.photoPath).length;
+  const portalReceipts = await listIds("portalReceipts", "{ _or: [ { membership: { id: { in: $ids } } }, { customer: { id: { eq: $id } } } ] }", "$ids: [UUID!]!, $id: UUID!", { ids: memberships, id: customerId });
 
   const payoutLists = (await listAll<{ id: string; month: string; entries: Array<Record<string, unknown>> | null; approvedCommissionIds: string[] | null; offsets: Array<Record<string, unknown>> | null; approvedAt: string | null }>(
     "commissionPayoutLists", "id month entries approvedCommissionIds offsets approvedAt",
@@ -477,7 +478,7 @@ async function planCustomer(customerId: string): Promise<CustomerPlan> {
     };
   }).filter((row) => row.changed);
 
-  const allIds = [customerId, ...contractIds, ...sales, ...paymentIds, ...memberships, ...igpSales, ...igpBuyerMemberships, ...paymentAdjustments, ...saleAdjustments, ...commissions, ...clawbacks, ...resortSpends, ...waivers, ...unmatched, ...portalAccesses, ...portalSessions];
+  const allIds = [customerId, ...contractIds, ...sales, ...paymentIds, ...memberships, ...igpSales, ...igpBuyerMemberships, ...paymentAdjustments, ...saleAdjustments, ...commissions, ...clawbacks, ...resortSpends, ...waivers, ...unmatched, ...portalAccesses, ...portalSessions, ...portalReceipts];
   const auditIds = await auditIdsFor(allIds);
   const closedMonths = (await listAll<{ month: string }>("closedMonths", "month")).map((row) => row.month);
   const touchedMonths = new Set<string>();
@@ -505,6 +506,7 @@ async function planCustomer(customerId: string): Promise<CustomerPlan> {
     unmatchedReceipts: unmatched.length,
     portalAccesses: portalAccesses.length,
     portalSessions: portalSessions.length,
+    portalReceipts: portalReceipts.length,
     igpSales: igpSales.length,
     igpBuyerMemberships: igpBuyerMemberships.length,
     auditEvents: auditIds.length,
@@ -534,7 +536,7 @@ async function planCustomer(customerId: string): Promise<CustomerPlan> {
     tables: {
       customers: [customerId],
       contracts: contractIds, sales, payments: paymentIds, paymentAdjustments, saleAdjustments, commissions, commissionClawbacks: clawbacks,
-      memberships, resortSpends, stayPointsWaivers: waivers, unmatchedReceipts: unmatched, portalAccesses, portalSessions,
+      memberships, resortSpends, stayPointsWaivers: waivers, unmatchedReceipts: unmatched, portalAccesses, portalSessions, portalReceipts,
       igpSales, igpBuyerMemberships, auditEvents: auditIds,
     },
   };
@@ -581,6 +583,7 @@ export async function purgeCustomer(actor: Actor, input: { customerId: string; c
   deleteStep("waiverIds", "stayPointsWaiver", plan.tables.stayPointsWaivers);
   deleteStep("unmatchedIds", "unmatchedReceipt", plan.tables.unmatchedReceipts);
   deleteStep("paymentIds", "payment", plan.tables.payments);
+  deleteStep("portalReceiptIds", "portalReceipt", plan.tables.portalReceipts);
   deleteStep("portalSessionIds", "portalSession", plan.tables.portalSessions);
   deleteStep("portalAccessIds", "portalAccess", plan.tables.portalAccesses);
   deleteStep("membershipIds", "membership", plan.tables.memberships);
@@ -676,8 +679,9 @@ async function planSale(saleId: string): Promise<SalePlan> {
   const portalAccesses = portalRows.map((row) => row.id);
   const portalSessions = portalAccesses.length ? await listIds("portalSessions", "{ access: { id: { in: $ids } } }", "$ids: [UUID!]!", { ids: portalAccesses }) : [];
   const portalFiles = portalRows.filter((row) => row.photoPath).length;
+  const portalReceipts = memberships.length ? await listIds("portalReceipts", "{ membership: { id: { in: $ids } } }", "$ids: [UUID!]!", { ids: memberships }) : [];
   const lists = await payoutRewrites(commissions, clawbacks);
-  const allIds = [saleId, contractId, ...paymentIds, ...memberships, ...paymentAdjustments, ...saleAdjustments, ...unmatched, ...commissions, ...clawbacks, ...portalAccesses, ...portalSessions];
+  const allIds = [saleId, contractId, ...paymentIds, ...memberships, ...paymentAdjustments, ...saleAdjustments, ...unmatched, ...commissions, ...clawbacks, ...portalAccesses, ...portalSessions, ...portalReceipts];
   const auditIds = await auditIdsFor(allIds);
   const closed = await closedMonthNames();
   const months = [
@@ -689,7 +693,7 @@ async function planSale(saleId: string): Promise<SalePlan> {
   const label = saleLabel(sale.contract?.vipNumber ?? null, sale.customer?.displayName ?? "Customer", sale.productCode);
   const tables = {
     payments: paymentIds, paymentAdjustments, saleAdjustments, commissions, commissionClawbacks: clawbacks,
-    memberships, portalAccesses, portalSessions, unmatchedReceipts: unmatched, sales: [saleId], contracts: [contractId], auditEvents: auditIds,
+    memberships, portalAccesses, portalSessions, portalReceipts, unmatchedReceipts: unmatched, sales: [saleId], contracts: [contractId], auditEvents: auditIds,
   };
   return {
     type: "sale", recordIds: [saleId], recordLabel: label, saleId, contractId,
@@ -697,7 +701,7 @@ async function planSale(saleId: string): Promise<SalePlan> {
     counts: {
       sales: 1, contracts: 1, payments: paymentIds.length, paymentAdjustments: paymentAdjustments.length,
       saleAdjustments: saleAdjustments.length, commissions: commissions.length, commissionClawbacks: clawbacks.length,
-      memberships: memberships.length, portalAccesses: portalAccesses.length, portalSessions: portalSessions.length, unmatchedReceipts: unmatched.length, auditEvents: auditIds.length,
+      memberships: memberships.length, portalAccesses: portalAccesses.length, portalSessions: portalSessions.length, portalReceipts: portalReceipts.length, unmatchedReceipts: unmatched.length, auditEvents: auditIds.length,
     },
     files: payments.filter((row) => row.details?.evidence).length + contractDetails.reduce((sum, details) => sum + signedAgreementFilesOf(details as never).length, 0) + portalFiles,
     moneyCentavos,
@@ -743,6 +747,7 @@ export async function purgeSale(actor: Actor, input: { saleId: string; confirmat
   deleteStep("commissionIds", "commission", plan.tables.commissions);
   deleteStep("unmatchedIds", "unmatchedReceipt", plan.tables.unmatchedReceipts);
   deleteStep("paymentIds", "payment", plan.tables.payments);
+  deleteStep("portalReceiptIds", "portalReceipt", plan.tables.portalReceipts);
   deleteStep("portalSessionIds", "portalSession", plan.tables.portalSessions);
   deleteStep("portalAccessIds", "portalAccess", plan.tables.portalAccesses);
   deleteStep("membershipIds", "membership", plan.tables.memberships);

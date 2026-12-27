@@ -39,22 +39,25 @@ export function PurchaseRows({ purchases, stopped, t, language }: { purchases: P
   if (!purchases.length) return <p className="member-rows__none">{t(stopped ? "noPurchasesPlain" : "noPurchases")}</p>;
   return (
     <ul className="member-rows">
-      {purchases.map((bill) => {
-        const { word, icon: Icon } = PURCHASE_STATE[bill.status];
-        return (
-          <li key={bill.id} className="member-rows__item">
-            <div>
-              <p className="member-rows__title">{bill.place ?? "AFhomes"}</p>
-              <p className="member-rows__small">{portalDate(language, bill.date)}</p>
-              <p className={`member-state member-state--${bill.status.replace("_", "-")}`}><Icon aria-hidden="true" />{t(word)}</p>
-            </div>
-            <div className="member-rows__end">
-              <p className="member-rows__amount">{shortPeso(bill.amountCentavos)}</p>
-              {bill.refundedCentavos > 0 ? <p className="member-rows__small">{t("refunded", shortPeso(bill.refundedCentavos))}</p> : null}
-            </div>
-          </li>
-        );
-      })}
+      {purchases.map((bill) => <li key={bill.id} className="member-rows__item"><PurchaseLine bill={bill} t={t} language={language} /></li>)}
     </ul>
+  );
+}
+
+/** Where, when, the state in words, and the amount. */
+export function PurchaseLine({ bill, t, language }: { bill: PortalPurchase; t: PortalTranslate; language: PortalLanguage }) {
+  const { word, icon: Icon } = PURCHASE_STATE[bill.status];
+  return (
+    <>
+      <div>
+        <p className="member-rows__title">{bill.place ?? "AFhomes"}</p>
+        <p className="member-rows__small">{portalDate(language, bill.date)}</p>
+        <p className={`member-state member-state--${bill.status.replace("_", "-")}`}><Icon aria-hidden="true" />{t(word)}</p>
+      </div>
+      <div className="member-rows__end">
+        <p className="member-rows__amount">{shortPeso(bill.amountCentavos)}</p>
+        {bill.refundedCentavos > 0 ? <p className="member-rows__small">{t("refunded", shortPeso(bill.refundedCentavos))}</p> : null}
+      </div>
+    </>
   );
 }

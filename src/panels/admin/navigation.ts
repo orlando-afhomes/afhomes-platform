@@ -126,6 +126,8 @@ export const ADMIN_AREA_TABS = {
   "stay-points": [
     { value: "welcome-gift", label: "Annual Points", formerHref: "/admin/stay-points", rule: { grants: ["stay-points"] } },
     { value: "resort-bills", label: "Pending Bills", formerHref: "/admin/stay-points", rule: { grants: ["stay-points"] } },
+    // Receipts members sent from their app, for the people who enter bills.
+    { value: "member-receipts", label: "Member Receipts", formerHref: "/admin/stay-points", rule: { grants: ["stay-points"], operation: "stay-points.enter" } },
     { value: "waivers", label: "Special Cases", formerHref: "/admin/stay-points", rule: { grants: ["stay-points"] } },
   ],
   redemption: [

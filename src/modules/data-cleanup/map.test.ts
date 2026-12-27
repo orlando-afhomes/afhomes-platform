@@ -54,6 +54,15 @@ describe("Data Cleanup delete map (2026-12-09)", () => {
     }
   });
 
+  it("deletes the receipts a member sent before the membership", () => {
+    for (const type of ["customer", "sale"] as const) {
+      const order = PURGE_TABLE_ORDER[type];
+      expect(order).toContain("PortalReceipt");
+      expect(order.indexOf("PortalReceipt")).toBeLessThan(order.indexOf("Membership"));
+    }
+    expect(PURGE_TABLE_ORDER.customer.indexOf("PortalReceipt")).toBeLessThan(PURGE_TABLE_ORDER.customer.indexOf("Customer"));
+  });
+
   it("has no duplicate table in one delete order", () => {
     for (const [type, tables] of Object.entries(PURGE_TABLE_ORDER)) {
       expect(new Set(tables).size, type).toBe(tables.length);

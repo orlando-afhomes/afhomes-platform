@@ -506,3 +506,10 @@ Status: **built locally; not released.** The collaborator reported the owner's a
 3. **Still no public lookup.** Section 13 stays: only authorized staff search customers and cards. A failed member sign-in gives one same answer, so the sign-in page cannot be used to test VIP Numbers.
 4. **Primary Cardholder only.** Access for a Gold Supplementary Cardholder is not part of stage 1.
 5. **Permanent delete** also removes the member app access, its sessions and the member's picture.
+
+## Owner decision amendment (2026-12-27, member portal stage 2)
+
+Status: **built locally; not released.** The collaborator reported the owner's approval on 2026-12-27; the project owner confirms it through the Pull Request. Design: `docs/implementation/member-portal/README.md`, section "Stage 2".
+
+1. A member may also claim points on the screen and send a paper receipt (doc 09 amendment of the same date). They still cannot change any record of ours.
+2. A member now also sees the receipt number and the full amount of their own bills. The list of what is never shown stays the same.

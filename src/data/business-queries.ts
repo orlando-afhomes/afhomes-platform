@@ -407,6 +407,11 @@ export function useCustomerLookup(term: string) {
     enabled: trimmed.length >= CUSTOMER_LOOKUP_MIN_LENGTH,
   });
 }
+/** Finds a card from its QR code. Nothing is cached: the code and the card can change at any time. */
+export function useCardScan() {
+  const repositories = useRepositories();
+  return useMutation({ mutationFn: (code: string) => repositories.memberships.scanCard(code) });
+}
 export function useActivateMembership() {
   return useBusinessMutation((r, id: string) => r.memberships.activate(id));
 }
@@ -559,7 +564,10 @@ export function useStayPoints() {
   return useBusinessQuery("stay-points", (r, signal) => r.stayPoints.list({ signal }));
 }
 export function useStayPointsVenues(enabled: boolean) {
-  return useBusinessQuery("stay-points-venues", (r, signal) => enabled ? r.stayPoints.venues({ signal }) : Promise.resolve([]));
+  return useBusinessQuery("stay-points-venues", (r, signal) => r.stayPoints.venues({ signal }), enabled);
+}
+export function useMemberReceipts(enabled = true) {
+  return useBusinessQuery("member-receipts", (r, signal) => r.stayPoints.memberReceipts({ signal }), enabled);
 }
 export function useStayPointsAction() {
   return useBusinessMutation((r, input: StayPointsAction) => r.stayPoints.act(input));

@@ -36,7 +36,7 @@ describe("the photograph at the top of Home on a phone", () => {
 
 describe("skeletons", () => {
   it("give every block a height from the real page", () => {
-    const pages = [<HomeSkeleton key="home" />, ...(["points", "card", "profile", "years", "history", "purchases"] as const).map((of) => <PageSkeleton key={of} of={of} />)];
+    const pages = [<HomeSkeleton key="home" />, ...(["points", "card", "profile", "years", "history", "purchases", "buy", "claim", "receipt"] as const).map((of) => <PageSkeleton key={of} of={of} />)];
     for (const page of pages) {
       const { container } = render(page);
       const blocks = [...container.querySelectorAll(".member-skeleton")];
@@ -48,6 +48,13 @@ describe("skeletons", () => {
 
   it("hold the help band of Home too", () => {
     expect(render(<HomeSkeleton />).container.querySelector(".member-help .member-skeleton")).not.toBeNull();
+  });
+});
+
+describe("the claim celebration", () => {
+  it("has no falling sparks for a member who asked for less motion", () => {
+    const calm = css.split("@media (prefers-reduced-motion: reduce) {")[1]!;
+    expect(calm).toMatch(/^\s*\.member-party__sparks { display: none; }/);
   });
 });
 

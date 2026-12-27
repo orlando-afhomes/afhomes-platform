@@ -2,21 +2,18 @@
 
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { Ban, Check, Clock, Coins, Gift, ReceiptText, Search, TriangleAlert, Undo2, Wallet } from "lucide-react";
-import { toast } from "sonner";
 import { useMemberships, useOperation, useStayPoints, useStayPointsAction, useStayPointsVenues, useVipProducts } from "@/data/business-queries";
 import { useAccessSnapshot } from "@/data/access-snapshot";
 import { useTierDisplayName } from "../components/use-name";
-import type { MembershipPoints, StayPointsAction } from "@/data/contracts/stay-points";
+import type { MembershipPoints } from "@/data/contracts/stay-points";
 import { manilaToday } from "@/modules/accreditation/dates";
-import type { OutletType } from "@/modules/settings/lists";
-import { outletItems } from "../components/outlet-options";
-import { WAIVER_GROUNDS } from "@/modules/stay-points/types";
+import { BillDialog, StayPointsDialog, type LoyaltyHolder, type StayPointsDialogKind } from "../components/points-dialog";
 import type { GiftLedgerEntry, PointsTranche, ResortSpend, WaiverRequest } from "@/modules/stay-points/types";
 import { AdminStatCard, AdminStatGrid, AreaPage } from "@/shared/components/admin";
 import { BizBadge } from "@/shared/components/business/biz-badge";
 import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table";
 import { InfoNote } from "@/shared/components/modern/detail-list";
-import { FormDialog } from "@/shared/components/modern/form-dialog";
+import { ReasonDialog } from "@/shared/components/modern/form-dialog";
 import { InfoGrid, InfoItem } from "@/shared/components/modern/info-grid";
 import { Money } from "@/shared/components/modern/money";
 import { QueryState } from "@/shared/components/modern/query-state";
@@ -26,18 +23,18 @@ import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
 import { RowActionsMenu, type RowActionItem } from "@/shared/components/modern/row-menu";
 import { ToneBadge, StatusBadge } from "@/shared/components/modern/status-badge";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm";
-import { MoneyField, SelectField, StandardDateField, TextAreaField, TextField } from "@/shared/forms/modern";
+import { SelectField } from "@/shared/forms/modern";
 import { initialsOf } from "@/shared/forms/formatting/text";
 import { addYearsToDate } from "@/shared/lib/dates";
 import { EMPTY } from "@/shared/lib/empty-value";
 import { formatDate } from "@/shared/lib/format-date";
-import { parsePesoToCentavos } from "@/shared/lib/money";
 import { cn } from "@/shared/lib/utils";
 import { Alert, AlertDescription } from "@/shared/ui/alert";
 import { Avatar, AvatarFallback } from "@/shared/ui/avatar";
 import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
 import { useAdminAreaTabAccess } from "../use-navigation";
+import { MemberReceiptsPanel } from "./member-receipts";
 
 export const GIFT_ACTIONS: Record<GiftLedgerEntry["type"], string> = {
   release: "Given", waiver_release: "Given by exception", expiry: "Expired", transfer: "Lost on transfer", carry_in: "Carried from old card",
@@ -95,11 +92,14 @@ const giftColumns: ColumnDef<GiftLedgerEntry, unknown>[] = [
   { id: "points", header: "Points", cell: ({ row }) => <span className="tw:font-semibold">{count(row.original.points)}</span> },
 ];
 
+/** A bill that was refused before approval is stored as voided; staff see the word of the action. */
+const BillStatus = ({ bill }: { bill: ResortSpend }) => <BizBadge status={bill.status} label={bill.status === "voided" ? "Declined" : undefined} />;
+
 const billColumns: ColumnDef<ResortSpend, unknown>[] = [
   { id: "or", header: "Official Receipt", cell: ({ row }) => <span className="tw:font-semibold">{row.original.verificationRef ?? EMPTY}</span> },
   { id: "date", header: "Bill Date", cell: ({ row }) => formatDate(row.original.date) },
   { id: "spend", header: "Amount", cell: ({ row }) => <Money value={row.original.amountCentavos} /> },
-  { id: "status", header: "Status", cell: ({ row }) => <BizBadge status={row.original.status} /> },
+  { id: "status", header: "Status", cell: ({ row }) => <BillStatus bill={row.original} /> },
 ];
 
 const waiverColumns: ColumnDef<WaiverRequest, unknown>[] = [
@@ -109,9 +109,6 @@ const waiverColumns: ColumnDef<WaiverRequest, unknown>[] = [
   { id: "status", header: "Decision", cell: ({ row }) => <StatusBadge status={decisionStatus(row.original)} label={decisionLabel(row.original)} /> },
   { id: "release", header: "Given on", cell: ({ row }) => formatDate(row.original.decision?.releaseDate ?? null) },
 ];
-
-type Dialog = { kind: "bill" } | { kind: "refund"; id: string } | { kind: "request" }
-  | { kind: "grant" | "refuse"; id: string };
 
 type Picker = { picked: string | undefined; setPicked: (id: string) => void };
 const PickerContext = createContext<Picker | null>(null);
@@ -286,8 +283,9 @@ export function ResortBillsPanel() {
   const canRefund = useOperation("stay-points.refund") && access.can("stay-points", "delete");
   const venues = useStayPointsVenues(canEnter);
   const { confirmRun, dialog: confirmation } = useConfirmRun();
-  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [dialog, setDialog] = useState<StayPointsDialogKind | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [declineId, setDeclineId] = useState<string | null>(null);
   if (!current || points.isLoading || points.error) return null;
 
   const approve = (bill: ResortSpend) => confirmRun({
@@ -296,9 +294,11 @@ export function ResortBillsPanel() {
     action: () => action.mutateAsync({ action: "approve", spendId: bill.id }),
   });
   const mayApprove = (bill: ResortSpend) => canApprove && bill.status === "submitted";
+  // Approving and declining belong to the same people; an approved bill is corrected only by a refund.
   const mayRefund = (bill: ResortSpend) => canRefund && bill.status === "verified";
   const billActions = (target: ResortSpend): (RowActionItem & { variant?: DetailAction["variant"]; next?: boolean })[] => [
-    ...(mayApprove(target) ? [{ key: "approve", label: "Approve Bill", icon: Check, variant: "success" as const, next: true, onClick: () => approve(target) }] : []),
+    ...(mayApprove(target) ? [{ key: "approve", label: "Approve Bill", icon: Check, variant: "success" as const, next: true, onClick: () => approve(target) },
+      { key: "decline", label: "Decline Bill", icon: Ban, tone: "danger" as const, variant: "destructive" as const, onClick: () => { setDetailId(null); setDeclineId(target.id); } }] : []),
     ...(mayRefund(target) ? [{ key: "refund", label: "Record Refund", icon: Undo2, tone: "warning" as const, variant: "warning" as const, onClick: () => { setDetailId(null); setDialog({ kind: "refund", id: target.id }); } }] : []),
   ];
   const billName = (bill: ResortSpend) => `resort bill ${bill.verificationRef ?? formatDate(bill.date)}`;
@@ -320,7 +320,7 @@ export function ResortBillsPanel() {
         onClose={() => setDetailId(null)}
         title={bill?.verificationRef ?? "Resort bill"}
         subtitle={current.customerName}
-        badge={bill ? <BizBadge status={bill.status} /> : undefined}
+        badge={bill ? <BillStatus bill={bill} /> : undefined}
         sections={bill ? [
           {
             title: "Bill",
@@ -349,6 +349,9 @@ export function ResortBillsPanel() {
       />
       {dialog ? <StayPointsDialog dialog={dialog} membershipId={current.membershipId} gold={supplementary} venues={venues.data ?? []}
         tranches={[]} pending={action.isPending} submit={action.mutateAsync} onClose={() => setDialog(null)} /> : null}
+      {declineId ? <ReasonDialog open title="Decline This Bill?" description="Use this for a bill that is wrong or cannot be checked. It stays in the history as declined, keeps its receipt number and counts for nothing. To correct it, add a new bill. The system gives it a new number; write the paper number in Notes."
+        confirmText="Decline Bill" tone="destructive" successText="Resort bill declined." onClose={() => setDeclineId(null)}
+        onSubmit={(reason) => action.mutateAsync({ action: "decline", spendId: declineId, reason })} /> : null}
       {confirmation}
     </>
   );
@@ -359,7 +362,7 @@ export function WaiversPanel() {
   const { current, supplementary } = useSelectedMembership();
   const action = useStayPointsAction();
   const canWaive = useOperation("stay-points.waiver");
-  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [dialog, setDialog] = useState<StayPointsDialogKind | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   if (!current) return null;
 
@@ -417,23 +420,28 @@ export function WaiversPanel() {
 const waiverTranches = (current: MembershipPoints) => current.ledger?.tranches.filter((item) => item.status === "non_activated" &&
   !current.waivers.some((waiver) => waiver.tranche === item.number && waiver.decision?.granted !== false)) ?? [];
 
-/** Cardholder fields shared by the loyalty actions and the resort-bill dialog. */
-export type LoyaltyHolder = { membershipId: string; holderName: string; vipNumber: string };
+type BillEntryProps = { selected?: LoyaltyHolder; earnPoints?: boolean; discountPercent?: number | null };
 
-/** "Earn Points" (resort bill entry) for the chosen membership (stay-points.enter). Owns its form dialog. */
-export function EnterResortBillButton({ selected, earnPoints = false }: { selected?: LoyaltyHolder; earnPoints?: boolean } = {}) {
+/** "Earn Points" (resort bill entry) for the chosen membership, or for a cardholder found in Customer Search (stay-points.enter). */
+export function EnterResortBillButton(props: BillEntryProps = {}) {
+  // A cardholder found by search or scan needs nothing from the Stay Points list, which counter staff may not read.
+  return props.selected ? <BillEntryButton {...props} membershipId={props.selected.membershipId} /> : <PickedBillEntryButton {...props} />;
+}
+
+function PickedBillEntryButton(props: BillEntryProps) {
   const { current, supplementary } = useSelectedMembership();
-  const action = useStayPointsAction();
+  return current ? <BillEntryButton {...props} membershipId={current.membershipId} gold={supplementary} /> : null;
+}
+
+/** Owns its form dialog. */
+function BillEntryButton({ membershipId, selected, gold = false, earnPoints = false, discountPercent }: BillEntryProps & { membershipId: string; gold?: boolean }) {
   const canEnter = useOperation("stay-points.enter");
-  const venues = useStayPointsVenues(canEnter);
   const [open, setOpen] = useState(false);
-  const membershipId = selected?.membershipId ?? current?.membershipId;
-  if (!canEnter || !membershipId) return null;
+  if (!canEnter) return null;
   return (
     <>
       <Button type="button" variant={selected ? "success" : undefined} onClick={() => setOpen(true)}>{selected ? <ReceiptText aria-hidden="true" /> : null}Earn Points</Button>
-      {open ? <StayPointsDialog dialog={{ kind: "bill" }} membershipId={membershipId} selectedHolder={selected} gold={supplementary} venues={venues.data ?? []}
-        tranches={[]} pending={action.isPending} submit={action.mutateAsync} onClose={() => setOpen(false)} earnPoints={earnPoints} /> : null}
+      {open ? <BillDialog membershipId={membershipId} selectedHolder={selected} gold={gold} discountPercent={discountPercent} earnPoints={earnPoints} onClose={() => setOpen(false)} /> : null}
     </>
   );
 }
@@ -462,7 +470,7 @@ const STAY_TAB_ACTIONS: Record<string, () => ReactNode> = {
 
 /**
  * Stay Points area (ADMIN_AREA_TABS["stay-points"]). The membership picker is shared by the
- * Welcome Gift, Resort bills and Waivers tabs; Promos and Promo Points do not use it.
+ * Welcome Gift, Resort bills and Waivers tabs; Member Receipts covers all members, so it has none.
  */
 export function StayPointsAreaPage() {
   const access = useAdminAreaTabAccess("stay-points");
@@ -476,72 +484,10 @@ export function StayPointsAreaPage() {
         tabs={[
           { value: "welcome-gift", label: "Annual Points", allowed: access["welcome-gift"], render: () => withPicker(<WelcomeGiftPanel />) },
           { value: "resort-bills", label: "Pending Bills", allowed: access["resort-bills"], render: () => withPicker(<ResortBillsPanel />) },
+          { value: "member-receipts", label: "Member Receipts", icon: ReceiptText, allowed: access["member-receipts"], render: () => <MemberReceiptsPanel /> },
           { value: "waivers", label: "Special Cases", allowed: access.waivers, render: () => withPicker(<WaiversPanel />) },
         ]}
       />
     </StayPointsMembershipProvider>
   );
-}
-
-function StayPointsDialog({ dialog, membershipId, gold, venues, tranches, pending, submit, onClose, selectedHolder, earnPoints = false }: {
-  earnPoints?: boolean;
-  selectedHolder?: Pick<LoyaltyHolder, "holderName" | "vipNumber"> & { holder?: import("@/data/contracts/member-qr").CardHolder; scannedCode?: string };
-  dialog: Dialog; membershipId: string; gold: boolean; venues: { id: string; name: string; type: OutletType }[]; tranches: PointsTranche[];
-  pending: boolean; submit: (input: StayPointsAction) => Promise<unknown>; onClose: () => void;
-}) {
-  // The date a bill is entered is almost always today, so start there; staff can still change it.
-  const [date, setDate] = useState(() => (dialog.kind === "bill" ? manilaToday() : ""));
-  const [reference, setReference] = useState("");
-  const [amount, setAmount] = useState("");
-  const [excluded, setExcluded] = useState("");
-  const [venue, setVenue] = useState("");
-  const [holder, setHolder] = useState<"primary" | "supplementary">(selectedHolder?.holder ?? "primary");
-  const [reason, setReason] = useState("");
-  const [tranche, setTranche] = useState("");
-  const [ground, setGround] = useState<WaiverRequest["ground"]>();
-  const [error, setError] = useState<string>();
-
-  const titles = { bill: "Earn Points", refund: "Record resort bill refund", request: "Record exception request", grant: "Approve Gift Exception", refuse: "Decline Gift Exception" };
-  const save = async () => {
-    try {
-      if (dialog.kind === "bill" || dialog.kind === "refund") {
-        const amountCentavos = parsePesoToCentavos(amount);
-        if (amountCentavos === null) throw new Error("Enter the amount in pesos.");
-        if (dialog.kind === "refund") await submit({ action: "refund", spendId: dialog.id, date, amountCentavos, reason });
-        else {
-          const excludedCentavos = excluded ? parsePesoToCentavos(excluded) : 0;
-          if (excludedCentavos === null) throw new Error("Enter exclusions in pesos.");
-          await submit({ action: "enter", membershipId, venueId: venue, date, grossCentavos: amountCentavos, excludedCentavos, holder, scannedCode: selectedHolder?.scannedCode, description: reason });
-        }
-      } else if (dialog.kind === "request") {
-        if (!ground) throw new Error("Choose a ground for the exception.");
-        await submit({ action: "request-waiver", membershipId, tranche: Number(tranche), date, ground, supportingReference: reference });
-      } else {
-        await submit({ action: "decide-waiver", waiverId: dialog.id, granted: dialog.kind === "grant", releaseDate: date || null, reason });
-      }
-      toast.success(earnPoints ? "Purchase submitted. Any eligible points will be added after review." : dialog.kind === "bill" ? "Bill saved for approval." : "Saved.");
-      onClose();
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Could not save.");
-    }
-  };
-
-  return <FormDialog open title={titles[dialog.kind]} submitText={earnPoints ? "Submit for Review" : "Save"} submitVariant={dialog.kind === "grant" ? "success" : dialog.kind === "refuse" ? "destructive" : "default"} pending={pending} error={error} onClose={onClose} onSubmit={() => void save()}>
-    {dialog.kind !== "refuse" ? <StandardDateField required label={dialog.kind === "bill" ? (earnPoints ? "Purchase Date" : "Bill date") : dialog.kind === "refund" ? "Refund date" : dialog.kind === "grant" ? "Next administrative cycle date" : "Date written request received"} value={date} onChange={setDate} /> : null}
-    {dialog.kind === "bill" ? <>
-      <SelectField label={earnPoints ? "Location" : "AFhomes Direct Operation"} required value={venue} options={outletItems(venues)} onChange={setVenue} />
-      {selectedHolder ? <p>{selectedHolder.holderName} · {selectedHolder.vipNumber}</p> : gold ? <SelectField label="Cardholder" value={holder} options={[{ value: "primary", label: "Primary" }, { value: "supplementary", label: "Extra cardholder" }]} onChange={(value) => setHolder(value === "supplementary" ? value : "primary")} /> : null}
-      <TextField label={earnPoints ? "Receipt Number" : "Official receipt number"} value="Assigned automatically when saved" onChange={() => undefined} disabled hint="The system issues the receipt number. It cannot be edited." />
-      <MoneyField label="Total Bill Amount" required value={amount} onChange={setAmount} hint="The full bill before any discount." />
-      <MoneyField label="Amount Not Eligible for Points" value={excluded} onChange={setExcluded} hint="Exclude taxes, government fees, gratuities, points, and other amounts that do not qualify." />
-      <TextAreaField label="Notes" value={reason} onChange={setReason} />
-    </> : null}
-    {dialog.kind === "refund" ? <MoneyField label="Qualifying amount refunded" required value={amount} onChange={setAmount} /> : null}
-    {dialog.kind === "refund" || dialog.kind === "grant" || dialog.kind === "refuse" ? <TextAreaField label="Written reason" required value={reason} onChange={setReason} /> : null}
-    {dialog.kind === "request" ? <>
-      <SelectField label="Year" required value={tranche} options={tranches.map((item) => ({ value: String(item.number), label: `Year ${item.number}` }))} onChange={setTranche} />
-      <SelectField label="Ground" required value={ground} options={WAIVER_GROUNDS.map((item) => ({ value: item, label: item }))} onChange={(value) => setGround(WAIVER_GROUNDS.find((item) => item === value))} />
-      <TextField label="Supporting document reference" required value={reference} onChange={setReference} />
-    </> : null}
-  </FormDialog>;
 }

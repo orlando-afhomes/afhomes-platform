@@ -43,6 +43,13 @@ describe("top bar and tabs", () => {
     expect(nav.back).toHaveBeenCalledTimes(1);
   });
 
+  it.each([["/customer/claim", "/customer/points", "Points"], ["/customer/receipt", "/customer/purchases", "Points"], ["/customer/buy", "/customer/card", "Card"]])("knows the tab and the parent of %s", (path, up, tab) => {
+    nav.path = path;
+    render(<TopBar text={barText} phoneHref="tel:1" />);
+    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", up);
+    expect(screen.getByRole("link", { name: tab })).toHaveAttribute("aria-current", "true");
+  });
+
   it("always goes up to Home after a reload on a page under Points", () => {
     nav.path = "/customer/history";
     const { rerender } = render(<TopBar text={barText} phoneHref="tel:1" />);

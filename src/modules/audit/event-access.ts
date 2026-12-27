@@ -26,9 +26,9 @@ export const SECURITY_ACTIONS = [
 /**
  * Actions that are not business activity for anyone. Permanent deletes stay in
  * the Delete notes instead (doc 12). A closed-month event remains eligible.
- * A member changing their own picture is history, not work for staff.
+ * A member changing their own picture or claiming their points is history, not work for staff.
  */
-export const NON_ACTIVITY_ACTIONS = [...SECURITY_ACTIONS, "DATA_CLEANUP_PURGED", "MEMBER_APP_PHOTO_CHANGED"] as const;
+export const NON_ACTIVITY_ACTIONS = [...SECURITY_ACTIONS, "DATA_CLEANUP_PURGED", "MEMBER_APP_PHOTO_CHANGED", "MEMBER_POINTS_CLAIMED", "MEMBER_AUTO_CLAIM_CHANGED"] as const;
 
 const SECURITY = new Set<string>(SECURITY_ACTIONS);
 const NON_ACTIVITY = new Set<string>(NON_ACTIVITY_ACTIONS);

@@ -7,10 +7,16 @@ import { AdminPage } from "@/shared/components/admin/admin-page";
 import { CUSTOMER_LOOKUP_GRANTS } from "../navigation";
 import { useRoleAwareAdminNavigation } from "../use-navigation";
 import { Button } from "@/shared/ui/button";
-import { EnterResortBillButton, type LoyaltyHolder } from "./stay-points";
-import { BadgeCheck, BedDouble, CalendarDays, ChevronDown, Coins, CreditCard, Crown, IdCard, Search, UserRound, type LucideIcon } from "lucide-react";
-import { useCustomerLookup, useVipProducts } from "@/data/business-queries";
+import { EnterResortBillButton } from "./stay-points";
+import { CardScanDialog } from "../components/scan-dialog";
+import type { LoyaltyHolder } from "../components/points-dialog";
+import { BadgeCheck, BedDouble, CalendarDays, ChevronDown, Coins, CreditCard, Crown, IdCard, Percent, QrCode, Search, UserRound, type LucideIcon } from "lucide-react";
+import { useCardScan, useCustomerLookup, useVipProducts } from "@/data/business-queries";
 import { CUSTOMER_LOOKUP_MIN_LENGTH, type CustomerLookupResult } from "@/data/contracts/membership-repository";
+import { looksLikeCardCode, parseCardCode } from "@/modules/customer-portal/card-code";
+import type { CardScanResult, PortalNotice } from "@/modules/customer-portal/types";
+import { InfoNote } from "@/shared/components/modern/detail-list";
+import { StatusBadge } from "@/shared/components/modern/status-badge";
 import { SearchInput } from "@/shared/components/modern/search-input";
 import { TextLinesSkeleton } from "@/shared/components/modern/skeletons";
 import { formatDate } from "@/shared/lib/format-date";
@@ -22,6 +28,20 @@ import { useTierDisplayName } from "../components/use-name";
 const SUGGESTION_LIMIT = 6;
 const DEBOUNCE_MS = 300;
 const numberFormat = new Intl.NumberFormat("en-PH");
+
+/** What staff read when a scanned card cannot be used today. */
+const STOPPED_CARD: Record<NonNullable<PortalNotice>, { status: string; label: string; title: string }> = {
+  hold: { status: "on_hold", label: "Payment Hold", title: "This card has a payment hold" },
+  suspended: { status: "suspended", label: "Suspended", title: "This card is suspended" },
+  expired: { status: "expired", label: "Expired", title: "This card has expired" },
+};
+
+/** The card code inside the typed text: a hand scanner adds it after whatever is already in the box. */
+function cardCodeIn(text: string): string | null {
+  const start = text.toUpperCase().lastIndexOf("AFH1.");
+  const code = start < 0 ? "" : text.slice(start);
+  return looksLikeCardCode(code) ? code : null;
+}
 
 export function CustomerLookupPage() {
   const allowed = useRoleAwareAdminNavigation().some((item) => item.id === "customer-lookup");
@@ -54,9 +74,31 @@ function CustomerLookupSession({ counter }: { counter: boolean }) {
   const [active, setActive] = useState(-1);
   const lookup = useCustomerLookup(term);
   const tierName = useTierDisplayName();
+  const scan = useCardScan();
+  const [scanning, setScanning] = useState(false);
+  const cardCode = cardCodeIn(input);
+
+  // The camera and a hand scanner both end here: the code leaves the box and is checked once.
+  const scanCode = (code: string) => {
+    setInput("");
+    setTerm("");
+    setSelectedId(null);
+    setActive(-1);
+    scan.mutate(code);
+  };
+  const onSearchChange = (next: string) => {
+    setSelectedId(null);
+    setActive(-1);
+    const code = cardCodeIn(next);
+    if (code && parseCardCode(code)) return scanCode(code);
+    setInput(next);
+    // A new search replaces the scanned card, and an answer that is still on its way is ignored.
+    if (next && !scan.isIdle) scan.reset();
+  };
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setTerm(input), DEBOUNCE_MS);
+    // A card code is never searched as a name, not even while a scanner is still typing it.
+    const timer = window.setTimeout(() => setTerm(cardCodeIn(input) ? "" : input), DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
   }, [input]);
 
@@ -94,7 +136,7 @@ function CustomerLookupSession({ counter }: { counter: boolean }) {
           <span className="customer-lookup__accent-icon"><Search aria-hidden="true" /></span>
           <div>
             <h2>Find an active VIP customer</h2>
-            <p>Search by name, Customer ID, VIP Number or email.</p>
+            <p>Search by name, Customer ID, VIP Number or email, or scan the QR code of the card.</p>
           </div>
         </div>
         <div className="customer-lookup__search-row">
@@ -102,11 +144,7 @@ function CustomerLookupSession({ counter }: { counter: boolean }) {
             label="Find customer"
             placeholder="Name of an active VIP customer"
             value={input}
-            onChange={(next) => {
-              setInput(next);
-              setSelectedId(null);
-              setActive(-1);
-            }}
+            onChange={onSearchChange}
             className="customer-lookup__search-field"
             inputProps={{
               onKeyDown: onSearchKeyDown,
@@ -115,9 +153,21 @@ function CustomerLookupSession({ counter }: { counter: boolean }) {
               "aria-autocomplete": "list",
             }}
           />
+          <div className="customer-lookup__scan">
+            <Button type="button" loading={scan.isPending} onClick={() => setScanning(true)}><QrCode aria-hidden="true" />Scan Card QR</Button>
+          </div>
         </div>
         <div role="status" aria-live="polite" className="tw:text-sm">
-          {tooShort || picked ? null : lookup.isLoading ? (
+          {cardCode ? (
+            <p className="tw:text-muted-foreground">Reading the card code. If nothing opens, clear the box and scan again.</p>
+          ) : scan.isPending ? (
+            <TextLinesSkeleton lines={2} />
+          ) : scan.error ? (
+            <div role="alert" className="tw:rounded-lg tw:border tw:border-destructive/40 tw:p-3 tw:text-destructive">
+              <p className="tw:font-medium">The card could not be opened.</p>
+              <p>{scan.error instanceof Error ? scan.error.message : "Please scan again, or search by name."}</p>
+            </div>
+          ) : tooShort || picked ? null : lookup.isLoading ? (
             <TextLinesSkeleton lines={2} />
           ) : lookup.error ? (
             <div role="alert" className="tw:rounded-lg tw:border tw:border-destructive/40 tw:p-3 tw:text-destructive">
@@ -141,6 +191,12 @@ function CustomerLookupSession({ counter }: { counter: boolean }) {
           )}
         </div>
       </Card>
+      {scan.data ? (
+        <LookupDisclosure key={scan.submittedAt} open id={`${detailsId}-scan`}>
+          <ScannedCard result={scan.data} code={scan.variables} tierName={tierName(scan.data.productCode) ?? scan.data.productCode} counter={counter} />
+        </LookupDisclosure>
+      ) : null}
+      {scanning ? <CardScanDialog onClose={() => setScanning(false)} onScan={scanCode} /> : null}
       {suggestions.map((item) => (
         <LookupDisclosure key={item.membershipId} open={item.membershipId === selectedId} id={`${detailsId}-${item.membershipId}`}>
           <div className="customer-lookup__selected">
@@ -216,7 +272,39 @@ function LookupDisclosure({ open, id, children }: { open: boolean; id: string; c
   </Collapsible.Root>;
 }
 
-/** Loyalty actions for the searched membership. Member-QR holder identification is retired (2026-11-26). */
+/** The card a QR code opened. Scanning only finds it: staff still check the ID, and a stopped card gives no points (doc 10). */
+function ScannedCard({ result, code, tierName, counter }: { result: CardScanResult; code: string; tierName: string; counter: boolean }) {
+  const stopped = result.notice ? STOPPED_CARD[result.notice] : null;
+  return (
+    <div className="customer-lookup__selected">
+      {stopped ? (
+        <div role="alert">
+          <InfoNote tone="danger" title={stopped.title}>The card cannot be used today. Do not give the VIP discount or earn points with it.</InfoNote>
+        </div>
+      ) : null}
+      <LookupCard item={result} tierName={tierName} counter={counter} notice={result.notice} />
+      <Card className="customer-lookup__loyalty" aria-label="At the counter">
+        <InfoNote tone="warning" title="Check the member's valid ID">The name on the ID must match the name on this card.</InfoNote>
+        {stopped ? null : (
+          <>
+            <dl className="customer-lookup__loyalty-details customer-lookup__loyalty-details--single">
+              <div className="customer-lookup__loyalty-detail">
+                <dt><Percent aria-hidden="true" /> VIP Discount</dt>
+                <dd><strong>{result.discountPercent === null ? "Not stated in the contract" : `${result.discountPercent}%`}</strong></dd>
+              </div>
+            </dl>
+            <div className="customer-lookup__loyalty-buttons">
+              <EnterResortBillButton discountPercent={result.discountPercent}
+                selected={{ membershipId: result.membershipId, holderName: result.customerName, vipNumber: result.vipNumber ?? "", holder: "primary", scannedCode: code }} />
+            </div>
+          </>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+/** Loyalty actions for the searched membership. A scanned card has its own section (ScannedCard). */
 function ManualHolderActions({ item }: { item: CustomerLookupResult }) {
   const [open, setOpen] = useState(false);
   const loyaltyId = useId();
@@ -264,7 +352,7 @@ function LoyaltyActions({ membershipId, holderName, vipNumber }: LoyaltyHolder) 
   </Card>;
 }
 
-function LookupCard({ item, tierName, counter }: { item: CustomerLookupResult; tierName: string; counter: boolean }) {
+function LookupCard({ item, tierName, counter, notice = null }: { item: Omit<CustomerLookupResult, "productCode"> & { productCode: string }; tierName: string; counter: boolean; notice?: PortalNotice }) {
   const { data: products } = useVipProducts();
   const product = products?.find((entry) => entry.code === item.productCode);
   const tierHex = product?.tierColorKey && isHexColor(product.tierColorKey) ? product.tierColorKey : undefined;
@@ -275,7 +363,9 @@ function LookupCard({ item, tierName, counter }: { item: CustomerLookupResult; t
         <div className="customer-lookup__summary-heading">
           <div className="customer-lookup__summary-name">
             <h3>{item.customerName}</h3>
-            <span className="customer-lookup__status" title="Active membership"><BadgeCheck aria-hidden="true" /><span className={counter ? undefined : "tw:sr-only"}>Active membership</span></span>
+            {notice ? <StatusBadge status={STOPPED_CARD[notice].status} label={STOPPED_CARD[notice].label} /> : (
+              <span className="customer-lookup__status" title="Active membership"><BadgeCheck aria-hidden="true" /><span className={counter ? undefined : "tw:sr-only"}>Active membership</span></span>
+            )}
           </div>
           <span
             className="customer-lookup__tier"

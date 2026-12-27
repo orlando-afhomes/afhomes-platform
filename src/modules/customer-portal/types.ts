@@ -1,3 +1,5 @@
+import type { ReceiptDeclineReason } from "./receipts";
+
 /** What a signed-in member may see. Anything not listed here never leaves the server (docs/implementation/member-portal). */
 
 export type PortalTier = "bronze" | "silver" | "gold";
@@ -19,11 +21,14 @@ export type PortalMember = {
   photoUrl: string | null;
   /** Manila date this app was last opened with a code from staff. */
   appOpenedOn: string | null;
+  /** The VIP discount in the member's own contract; null when the contract does not state one. */
+  discountPercent: number | null;
 };
 
 export type PortalPoints = {
   /** unavailable: the contract has no gift terms, so the member should call. waiting: nothing has arrived yet. */
   state: "unavailable" | "waiting" | "ready";
+  /** Points ready to use, without the ones in `claim`. */
   weekday: number;
   weekend: number;
   total: number;
@@ -32,6 +37,20 @@ export type PortalPoints = {
   /** The first gift still needs counted spending. False when it reached its goal, needs none (a granted exception), or there is none to wait for. */
   goalNeeded: boolean;
   estimated: boolean;
+};
+
+/**
+ * Points that arrived and that the member has not tapped "Claim" on yet. Claiming is only the member's own step on the screen:
+ * the points already belong to the member, and staff see and use them whether or not they were claimed (doc 09).
+ */
+export type PortalClaim = {
+  weekday: number;
+  weekend: number;
+  total: number;
+  /** The gift years they came from. */
+  years: number[];
+  /** The member asked the app to claim new points by itself. */
+  auto: boolean;
 };
 
 export type PortalGiftStatus = "received" | "current" | "checking" | "on_hold" | "later" | "not_received" | "ended";
@@ -67,16 +86,37 @@ export type PortalPurchase = {
   id: string;
   date: string;
   place: string | null;
+  /** The receipt number in our records. */
+  reference: string | null;
+  /** The whole bill before any discount. */
+  grossCentavos: number;
+  /** Taxes, tips and other parts that do not count. */
+  excludedCentavos: number;
   /** The part of the bill that counts, before refunds. */
   amountCentavos: number;
   refundedCentavos: number;
   status: "counted" | "checking" | "not_counted";
 };
 
+/** A paper receipt the member sent. Once staff save it, it is a purchase and leaves this list. */
+export type PortalReceipt = {
+  id: string;
+  date: string;
+  place: string | null;
+  number: string;
+  /** The whole bill before any discount, as the member typed it. */
+  grossCentavos: number;
+  status: "sent" | "declined";
+  reason: ReceiptDeclineReason | null;
+};
+
 export type PortalOverview = {
   member: PortalMember;
   notice: PortalNotice;
+  /** The text of the card QR code; null while the card cannot be used. */
+  cardCode: string | null;
   points: PortalPoints;
+  claim: PortalClaim;
   gifts: PortalGift[];
   /** The gift year running today, or null. */
   currentYear: number | null;
@@ -84,6 +124,43 @@ export type PortalOverview = {
   events: PortalEvent[];
   /** Newest first. */
   purchases: PortalPurchase[];
+  /** Newest first. */
+  receipts: PortalReceipt[];
+};
+
+/** What staff see after scanning a card QR code. Scanning only finds the card; staff still check the ID (doc 10). */
+export type CardScanResult = {
+  membershipId: string;
+  customerName: string;
+  customerNumber: string | null;
+  productCode: string;
+  vipNumber: string | null;
+  validUntil: string | null;
+  weekdayPoints: number;
+  weekendPoints: number;
+  totalPoints: number;
+  notice: PortalNotice;
+  discountPercent: number | null;
+};
+
+/** A receipt from a member as staff see it. */
+export type MemberReceipt = {
+  id: string;
+  membershipId: string;
+  customerName: string;
+  vipNumber: string | null;
+  venueId: string | null;
+  venueName: string | null;
+  date: string;
+  grossCentavos: number;
+  receiptNumber: string;
+  sentAt: string;
+  status: "sent" | "saved" | "declined";
+  declineReason: ReceiptDeclineReason | null;
+  /** The number is already on a bill or payment, so it cannot be saved again. */
+  numberUsed: boolean;
+  /** A bill of the same place, day and amount. Two real bills can look alike, so this only warns. */
+  similarBill: { number: string | null; grossCentavos: number; otherCard: boolean } | null;
 };
 
 /** App access of one membership as staff see it. Never contains the code, the PIN or a hash. */

@@ -1,4 +1,6 @@
 import type { MockAsyncOptions } from "@/data/contracts/async-options";
+import type { ReceiptDeclineReason } from "@/modules/customer-portal/receipts";
+import type { MemberReceipt } from "@/modules/customer-portal/types";
 import type { PointsLedger, ResortSpend, SpendRefund, WaiverRequest } from "@/modules/stay-points/types";
 
 export type MembershipPoints = {
@@ -15,8 +17,11 @@ export type MembershipPoints = {
 };
 
 export type StayPointsAction =
-  | { action: "enter"; membershipId: string; venueId: string; date: string; reference?: string; grossCentavos: number; excludedCentavos: number; holder: "primary" | "supplementary"; scannedCode?: string; description: string }
+  | { action: "enter"; membershipId: string; venueId: string; date: string; reference?: string; grossCentavos: number; excludedCentavos: number; holder: "primary" | "supplementary"; scannedCode?: string; receiptId?: string; description: string }
   | { action: "approve"; spendId: string }
+  /** Refuses a bill that is not approved yet. The bill stays in history as voided and counts for nothing. */
+  | { action: "decline"; spendId: string; reason: string }
+  | { action: "decline-receipt"; receiptId: string; reason: ReceiptDeclineReason }
   | { action: "refund"; spendId: string; date: string; amountCentavos: number; reason: string }
   | { action: "request-waiver"; membershipId: string; tranche: number; date: string; ground: WaiverRequest["ground"]; supportingReference: string }
   | { action: "decide-waiver"; waiverId: string; granted: boolean; releaseDate: string | null; reason: string };
@@ -29,5 +34,7 @@ export type StayPointsOverview = {
 export interface StayPointsRepository {
   list(options?: MockAsyncOptions): Promise<MembershipPoints[]>;
   venues(options?: MockAsyncOptions): Promise<StayPointsOverview["venues"]>;
+  /** Receipts members sent from their app. */
+  memberReceipts(options?: MockAsyncOptions): Promise<MemberReceipt[]>;
   act(action: StayPointsAction, options?: MockAsyncOptions): Promise<MembershipPoints>;
 }

@@ -2,7 +2,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToReadableStream } from "react-dom/server.edge";
 import type { ReactNode } from "react";
+import ReceiptPage from "@/app/customer/(member)/receipt/page";
 import { currentPortalSession, type PortalSession } from "@/server/auth/portal-session";
+import { receiptPlaces } from "@/server/services/portal-receipts";
 import { loadPortalOverview } from "@/server/services/portal-view";
 import { Door } from "./door";
 import { MemberScreen } from "./member-screen";
@@ -24,6 +26,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/server/auth/portal-session", () => ({ currentPortalSession: vi.fn() }));
 vi.mock("@/server/services/portal-view", () => ({ loadPortalOverview: vi.fn() }));
+vi.mock("@/server/services/portal-receipts", () => ({ receiptPlaces: vi.fn() }));
 
 const session = { id: "session-1" } as PortalSession;
 
@@ -38,6 +41,7 @@ beforeEach(() => {
   request.cookies = {};
   request.language = null;
   vi.mocked(currentPortalSession).mockReset().mockResolvedValue(session);
+  vi.mocked(receiptPlaces).mockReset().mockResolvedValue([{ id: "v1", name: "Hotel Spa" }]);
   vi.mocked(loadPortalOverview).mockReset().mockResolvedValue(sampleOverview());
 });
 
@@ -67,5 +71,23 @@ describe("member pages on the server", () => {
     vi.mocked(currentPortalSession).mockResolvedValue(null);
     await expect(MemberScreen({ view: HomeView })).rejects.toThrow("redirect:/customer/sign-in");
     expect(loadPortalOverview).not.toHaveBeenCalled();
+  });
+});
+
+describe("the receipt page on the server", () => {
+  const card = { id: "session-1", membership: { activationDate: "2026-03-15", transferDate: "2026-05-01" } } as PortalSession;
+
+  it("offers the places, and dates only from the day after a transfer", async () => {
+    vi.mocked(currentPortalSession).mockResolvedValue(card);
+    const page = await html(<ReceiptPage />);
+    expect(page).toContain("Hotel Spa");
+    expect(page).toContain('min="2026-05-02"');
+  });
+
+  it("reads no places for a stopped card", async () => {
+    vi.mocked(currentPortalSession).mockResolvedValue(card);
+    vi.mocked(loadPortalOverview).mockResolvedValue(sampleOverview({ notice: "hold", cardCode: null }));
+    expect(await html(<ReceiptPage />)).not.toContain("<form");
+    expect(receiptPlaces).not.toHaveBeenCalled();
   });
 });

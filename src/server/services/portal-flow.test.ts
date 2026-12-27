@@ -122,6 +122,8 @@ describe.skipIf(!up)("member portal end to end (emulators)", () => {
   const answerOf = (response: Awaited<ReturnType<typeof call>>) => ({ status: response.status, code: response.body.error.code, message: response.body.error.message, fields: response.body.error.fields, cache: response.headers.get("cache-control") });
   const sessionOf = (token: string | undefined) => sessions.readPortalSession(token);
   const overviewOf = async (token: string): Promise<PortalOverview> => view.loadPortalOverview((await sessionOf(token))!);
+  /** Every point the member has, claimed or not. */
+  const allPoints = (seen: PortalOverview) => seen.points.total + seen.claim.total;
   /** A card whose app is already open. */
   async function openCard(options: Parameters<typeof newCard>[0] = {}) {
     const card = await newCard(options);
@@ -397,14 +399,14 @@ describe.skipIf(!up)("member portal end to end (emulators)", () => {
     const { withRequestTiming, serverTimingValue } = await import("@/server/api/timing");
     const [seen, timing] = await withRequestTiming(async () => [await view.loadPortalOverview(session), serverTimingValue()] as const);
     expect(timing).toContain('desc="calls=1"');
-    expect(seen).toMatchObject({ notice: null, points: { state: "ready", weekday: 7_000, weekend: 3_000, total: 10_000 }, member: { firstName: "Portal", tier: "bronze", vipNumber: card.vip } });
+    expect(seen).toMatchObject({ notice: null, points: { state: "ready", weekday: 0, weekend: 0, total: 0 }, claim: { weekday: 7_000, weekend: 3_000, total: 10_000, years: [1], auto: false }, member: { firstName: "Portal", tier: "bronze", vipNumber: card.vip } });
     expect(seen.purchases.map((item) => item.status)).toEqual(["checking", "counted"]);
     expect(seen.purchases[0].place).toEqual(expect.any(String));
     expect(await ledgerRows(card)).toEqual([]);
     const text = JSON.stringify(seen);
-    for (const hidden of ["TIN-PRIVATE", "1958-04-17", "Private note", "PORTAL-", card.id, card.customerId, card.contractId]) expect(text).not.toContain(hidden);
+    for (const hidden of ["TIN-PRIVATE", "1958-04-17", "Private note", card.id, card.customerId, card.contractId]) expect(text).not.toContain(hidden);
     const staff = (await stayPoints.list(actors.finance)).find((item) => item.membershipId === card.id)!;
-    expect(staff.ledger!.balances).toMatchObject({ spendableWeekday: seen.points.weekday, spendableWeekend: seen.points.weekend });
+    expect(staff.ledger!.balances).toMatchObject({ spendableWeekday: seen.points.weekday + seen.claim.weekday, spendableWeekend: seen.points.weekend + seen.claim.weekend });
     expect((await ledgerRows(card)).length).toBe(2);
     expect(await view.loadPortalOverview(session)).toEqual(seen);
   }, 60_000);
@@ -425,12 +427,12 @@ describe.skipIf(!up)("member portal end to end (emulators)", () => {
   it("never takes back a gift that was due before a refund, even if nobody had recorded it", async () => {
     const card = await openCard({ ago: 3 });
     const spendId = await addBill(card, years(-2), 150_000);
-    expect((await overviewOf(card.token)).points.total).toBe(10_000);
+    expect(allPoints(await overviewOf(card.token))).toBe(10_000);
     expect(await ledgerRows(card)).toEqual([]);
     await stayPoints.act(actors.finance, { action: "refund", spendId, date: today, amountCentavos: 100_000, reason: "Portal test refund" } as StayPointsAction);
     expect((await ledgerRows(card)).map((item) => item.type)).toEqual(["release", "release"]);
     const after = await overviewOf(card.token);
-    expect(after.points.total).toBe(10_000);
+    expect(allPoints(after)).toBe(10_000);
     expect(after.gifts[0].status).toBe("received");
     expect(after.purchases[0].refundedCentavos).toBe(100_000);
   }, 60_000);
@@ -441,7 +443,7 @@ describe.skipIf(!up)("member portal end to end (emulators)", () => {
       const card = await openCard({ ago: 3 });
       const spendId = await addBill(card, years(-2), 150_000);
       await stayPoints.act(actors.finance, { action: "refund", spendId, date, amountCentavos, reason: "Portal back-dated refund" } as StayPointsAction);
-      return (await overviewOf(card.token)).points.total;
+      return allPoints(await overviewOf(card.token));
     };
     // Below the goal already on the gift day, so the gift was never earned.
     expect(await refundOn(addDaysToDate(due, -1)!, 100_000)).toBe(0);

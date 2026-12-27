@@ -58,6 +58,22 @@ describe("one visibility policy for activity and audit history", () => {
     expect(canSeeAuditEvent(viewer, event({ module: "membership", action: "MEMBER_APP_CODE_GIVEN", actorClass: "operator" }), "activity")).toBe(true);
   });
 
+  it("keeps a member's claims out of activity, and shows a sent receipt as work for staff", () => {
+    const viewer: AuditViewer = { ...admin, modules: new Set(["membership", "stay-points"] as const) };
+    const member = { actorClass: "customer", actorId: null, actorMemberId: null };
+    for (const action of ["MEMBER_POINTS_CLAIMED", "MEMBER_AUTO_CLAIM_CHANGED"]) {
+      const claim = event({ ...member, module: "membership", action });
+      expect(canSeeAuditEvent(viewer, claim, "audit")).toBe(true);
+      expect(canSeeAuditEvent(viewer, claim, "activity")).toBe(false);
+      expect(isUnreadActivity(viewer, claim)).toBe(false);
+    }
+    const sent = event({ ...member, module: "stay-points", action: "MEMBER_RECEIPT_SENT" });
+    expect(canSeeAuditEvent(viewer, sent, "activity")).toBe(true);
+    expect(isUnreadActivity(viewer, sent)).toBe(true);
+    expect(canSeeAuditEvent(admin, sent, "activity")).toBe(false);
+    for (const action of ["MEMBER_RECEIPT_SAVED", "MEMBER_RECEIPT_DECLINED", "RESORT_BILL_DECLINED"]) expect(canSeeAuditEvent(viewer, event({ module: "stay-points", action }), "activity")).toBe(true);
+  });
+
   it("shows verified public and system events to Administrators only", () => {
     expect(canSeeAuditEvent(admin, event({ actorClass: "public", actorId: null }), "activity")).toBe(true);
     expect(canSeeAuditEvent(admin, event({ actorClass: "system", actorId: null }), "activity")).toBe(true);

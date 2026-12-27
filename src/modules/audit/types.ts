@@ -4,7 +4,7 @@ export type AuditModule =
 
 export type AuditEntityType =
   | "member" | "accreditation" | "registration" | "account" | "staff" | "department-role" | "custom-role" | "system-role" | "department"
-  | "customer" | "customer-import" | "customer-export" | "report-export" | "product" | "payment-scheme" | "contract" | "sale" | "payment" | "membership" | "commission" | "commission-position-rate" | "commission-rate-period" | "resort-spend" | "reconciliation" | "redemption-booking" | "redemption-config" | "reference-entry" | "tier-level" | "outlet" | "promo" | "igp-project" | "igp-unit" | "experience" | "restaurant-reservation";
+  | "customer" | "customer-import" | "customer-export" | "report-export" | "product" | "payment-scheme" | "contract" | "sale" | "payment" | "membership" | "commission" | "commission-position-rate" | "commission-rate-period" | "resort-spend" | "reconciliation" | "redemption-booking" | "redemption-config" | "reference-entry" | "tier-level" | "outlet" | "promo" | "igp-project" | "igp-unit" | "experience" | "restaurant-reservation" | "member-receipt";
 
 /** Minimal append-only mock audit event for Sales Network / Accreditation / Organization actions. */
 export type AuditEvent = {
@@ -62,7 +62,7 @@ export const AUDIT_MODULES = [
 ] as const satisfies ReadonlyArray<AuditEvent["module"]>;
 export const AUDIT_ENTITY_TYPES = [
   "member", "accreditation", "registration", "account", "staff", "department-role", "custom-role", "system-role", "department",
-  "customer", "report-export", "product", "payment-scheme", "contract", "sale", "payment", "membership", "commission", "commission-position-rate", "commission-rate-period", "resort-spend", "reconciliation", "redemption-booking", "redemption-config", "reference-entry", "tier-level", "outlet", "promo", "igp-project", "igp-unit", "experience",
+  "customer", "report-export", "product", "payment-scheme", "contract", "sale", "payment", "membership", "commission", "commission-position-rate", "commission-rate-period", "resort-spend", "reconciliation", "redemption-booking", "redemption-config", "reference-entry", "tier-level", "outlet", "promo", "igp-project", "igp-unit", "experience", "member-receipt",
 ] as const satisfies ReadonlyArray<AuditEvent["entityType"]>;
 
 /** Plain labels for record types whose automatic title-casing reads wrong (acronyms, sentence case). */
@@ -111,6 +111,7 @@ export const AUDIT_MODULE_BY_ENTITY: Readonly<Record<string, AuditModule>> = {
   "commission-position-rate": "commissions",
   "commission-rate-period": "commissions",
   "resort-spend": "stay-points",
+  "member-receipt": "stay-points",
 };
 
 /** Filters and paging for the read-only audit history. Every field is optional. */
@@ -342,9 +343,15 @@ export const BUSINESS_AUDIT_ACTIONS = {
   MEMBER_APP_SIGN_IN: "MEMBER_APP_SIGN_IN",
   MEMBER_APP_LOCKED: "MEMBER_APP_LOCKED",
   MEMBER_APP_PHOTO_CHANGED: "MEMBER_APP_PHOTO_CHANGED",
+  MEMBER_POINTS_CLAIMED: "MEMBER_POINTS_CLAIMED",
+  MEMBER_AUTO_CLAIM_CHANGED: "MEMBER_AUTO_CLAIM_CHANGED",
+  MEMBER_RECEIPT_SENT: "MEMBER_RECEIPT_SENT",
+  MEMBER_RECEIPT_SAVED: "MEMBER_RECEIPT_SAVED",
+  MEMBER_RECEIPT_DECLINED: "MEMBER_RECEIPT_DECLINED",
   RESORT_BILL_ENTERED: "RESORT_BILL_ENTERED",
   RESORT_BILL_APPROVED: "RESORT_BILL_APPROVED",
   RESORT_BILL_REFUNDED: "RESORT_BILL_REFUNDED",
+  RESORT_BILL_DECLINED: "RESORT_BILL_DECLINED",
   COMPASSIONATE_WAIVER_REQUESTED: "COMPASSIONATE_WAIVER_REQUESTED",
   COMPASSIONATE_WAIVER_GRANTED: "COMPASSIONATE_WAIVER_GRANTED",
   COMPASSIONATE_WAIVER_REFUSED: "COMPASSIONATE_WAIVER_REFUSED",

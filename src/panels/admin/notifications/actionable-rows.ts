@@ -30,6 +30,7 @@ export async function loadActionableIds(type: string, ids: readonly string[], r:
     case "commission-rate-period": return (await r.commissions.rateDirectory(options)).periods.map(({ id }) => id);
     case "membership": return keys(await r.memberships.list(options));
     case "resort-spend": return keys((await r.stayPoints.list(options)).flatMap(({ spends }) => spends));
+    case "member-receipt": return keys(await r.stayPoints.memberReceipts(options));
     case "product": return (await r.products.list(options)).map(({ code }) => code);
     case "payment-scheme": return keys(await r.products.listSchemes(options));
     case "tier-level": return (await r.tierLevels.list(options)).map(({ id }) => id);

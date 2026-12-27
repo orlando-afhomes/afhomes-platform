@@ -542,3 +542,10 @@ Status: **built locally; not released.** The collaborator reported the owner's a
 1. **Member portal, stage 1.** VIP members open `/customer` with a one-time code from staff, then sign in with their VIP Number and own PIN. They read their own card, points, gifts, bills and history, and keep a picture.
 2. **Later stages** (buying with the card, claiming points, booking, messages) still need separate authorization. Production database changes, secrets, release and deployment are not authorized by this amendment.
 3. There is still no public customer or card lookup.
+
+## Amendment (2026-12-27, member portal stage 2)
+
+Status: **built locally; not released.** The collaborator reported the owner's approval on 2026-12-27; the project owner confirms it through the Pull Request. Design: `docs/implementation/member-portal/README.md`, section "Stage 2".
+
+1. Members show a card QR code at the counter, see what they will pay with their discount, open their bills, send a missing receipt to staff, and claim points that arrived.
+2. There is no online payment. Booking, Promo Points and messages are later stages.

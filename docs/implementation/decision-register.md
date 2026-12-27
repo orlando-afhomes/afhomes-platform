@@ -584,3 +584,11 @@ The owner chose to retire customer, historical receipt and IGP history imports (
 - **Not included:** redemption, booking, buying, QR, Gold Supplementary Cardholder access, production migration, secrets, release and deployment.
 - **Pending owner decision:** how long the member picture and the access and session records are kept.
 - **Recorded in:** docs 01, 04, 06, 09, 10, 11 and 12 amendments (2026-12-27), the permission matrix and `docs/implementation/member-portal/README.md`.
+
+### Member portal, stage 2 (2026-12-27)
+
+- **Decision, reported by the collaborator:** build buying with the card, receipts and claiming points. The project owner confirms this through the Pull Request.
+- **QR code:** the member QR code retired on 2026-11-26 returns for purchases only; it finds the record and nothing more.
+- **Claiming** is an acknowledgement on the screen and changes no points.
+- **Pending owner decision:** whether to keep the red dot that a member receipt lights on Stay Points, and how long member receipts are kept.
+- **Recorded in:** docs 01, 04, 09, 10 and 12 amendments (2026-12-27), the permission matrix and `docs/implementation/member-portal/README.md`.

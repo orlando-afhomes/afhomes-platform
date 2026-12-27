@@ -434,6 +434,24 @@ extend type PortalAccess {
   """
   membershipId: UUID! @fdc_generated(from: "PortalAccess.membership", purpose: IMPLICIT_REF_FIELD)
 }
+extend type PortalReceipt {
+  """
+  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
+  """
+  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "PortalReceipt", purpose: IMPLICIT_KEY_FIELD)
+  """
+  ✨ Implicit foreign key field based on `PortalReceipt`.`customer`. It must match the value of `Customer`.`id`. See `@ref` for how to customize it.
+  """
+  customerId: UUID! @fdc_generated(from: "PortalReceipt.customer", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `PortalReceipt`.`membership`. It must match the value of `Membership`.`id`. See `@ref` for how to customize it.
+  """
+  membershipId: UUID! @fdc_generated(from: "PortalReceipt.membership", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `PortalReceipt`.`venue`. It must match the value of `Outlet`.`id`. See `@ref` for how to customize it.
+  """
+  venueId: UUID @fdc_generated(from: "PortalReceipt.venue", purpose: IMPLICIT_REF_FIELD)
+}
 extend type PortalSession {
   """
   ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.

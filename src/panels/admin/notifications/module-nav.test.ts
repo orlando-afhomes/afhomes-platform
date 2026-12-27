@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { AUDIT_MODULES } from "@/modules/audit/types";
 import { CREATION_ACTIONS } from "@/modules/notifications/creation-actions";
-import { MODULE_PRIMARY_NAV, MODULE_PRIMARY_TAB, isAreaNavKey, modulesForNavKey, notificationDestination } from "./module-nav";
+import { MODULE_PRIMARY_NAV, MODULE_PRIMARY_TAB, isAreaNavKey, modulesForNavKey, notificationDestination, notificationRowDestination } from "./module-nav";
+import { loadActionableIds } from "./actionable-rows";
+import type { Repositories } from "@/data/contracts/repositories";
 import { ADMIN_AREA_TABS, adminNavigation, type AdminNavItem, type AdminNavKey } from "@/panels/admin/navigation";
 
 function collectItems(items: AdminNavItem[], into = new Map<AdminNavKey, AdminNavItem>()): Map<AdminNavKey, AdminNavItem> {
@@ -85,6 +87,22 @@ describe("notificationDestination", () => {
     expect(notificationDestination({ module: "stay-points", action: "COMPASSIONATE_WAIVER_REQUESTED" })).toEqual({ area: "stay-points", tab: "waivers" });
     // Owner decision 2026-11-26: promo points are retired; a stored promo event falls back to the main Stay Points view.
     expect(notificationDestination({ module: "stay-points", action: "PROMO_POINTS_EARNED" })).toEqual({ area: "stay-points", tab: "welcome-gift" });
+  });
+});
+
+describe("member receipts and declined bills", () => {
+  it("open on their own tabs", () => {
+    for (const action of ["MEMBER_RECEIPT_SENT", "MEMBER_RECEIPT_SAVED", "MEMBER_RECEIPT_DECLINED"]) {
+      expect(notificationDestination({ module: "stay-points", action })).toEqual({ area: "stay-points", tab: "member-receipts" });
+      expect(notificationRowDestination({ module: "stay-points", action, entityType: "member-receipt", entityId: "receipt" })).toEqual({ area: "stay-points", tab: "member-receipts" });
+    }
+    expect(notificationDestination({ module: "stay-points", action: "RESORT_BILL_DECLINED" })).toEqual({ area: "stay-points", tab: "resort-bills" });
+    expect(ADMIN_AREA_TABS["stay-points"].map(({ value }) => value)).toEqual(["welcome-gift", "resort-bills", "member-receipts", "waivers"]);
+  });
+
+  it("counts only receipts the table can show", async () => {
+    const repositories = { stayPoints: { memberReceipts: async () => [{ id: "receipt" }] } } as unknown as Repositories;
+    expect(await loadActionableIds("member-receipt", ["receipt", "gone"], repositories, new AbortController().signal)).toEqual(["receipt"]);
   });
 });
 

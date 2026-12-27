@@ -103,6 +103,10 @@ Open [the local sign-in page](http://localhost:3000/login). All 11 sign-in accou
 
 Both Super Administrators, their staff records, and reference data stay. If other records depend on sample data, the command stops and reports the dependency. To restore the sample data, run `npm run db:seed:sample` when you are ready to reset the local database.
 
+### Sample data on the live website
+
+Owner only. `npm run live:sample` rehearses on the test emulators (`npm run emulators:test`, then a clean seed with `node --env-file=scripts/test-api.env node_modules/vite-node/vite-node.mjs -c vitest.config.ts scripts/db-seed.ts`). The live steps are in the [deployment runbook](../deployment/deployment-record.md).
+
 ## 7. Check your change
 
 Run these before you open a Pull Request:

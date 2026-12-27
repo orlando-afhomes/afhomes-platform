@@ -7,9 +7,9 @@ import type { ReportColumn } from "./report-shell";
 export type TeamLevel = "svd" | "ssm" | "sm";
 
 export const LEVEL_OPTIONS: { value: TeamLevel; label: string }[] = [
-  { value: "svd", label: "Show by SVD" },
-  { value: "ssm", label: "Show by SSM" },
-  { value: "sm", label: "Show by SM" },
+  { value: "svd", label: "By SVD" },
+  { value: "ssm", label: "By SSM" },
+  { value: "sm", label: "By SM" },
 ];
 
 const FIELD = { svd: "svdId", ssm: "ssmId", sm: "smId" } as const;

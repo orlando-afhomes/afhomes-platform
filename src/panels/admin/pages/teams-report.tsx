@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BadgeCheck, CalendarCheck, Wallet } from "lucide-react";
+import { BadgeCheck, CalendarCheck, Info, Wallet } from "lucide-react";
 import { useTeamsReport } from "@/data/business-queries";
 import { AdminStatCard, AdminStatGrid } from "@/shared/components/admin";
 import { GraphBoard, printableGraphs, useGraphViews, type GraphSpec } from "@/shared/components/dashboard/graph-board";
@@ -81,10 +81,14 @@ export function TeamsReportPanel() {
         <AdminStatCard {...state} label="Collections" value={<Money value={sumOf(rows, "collectionsCentavos")} />} icon={Wallet} tone="success" />
         <AdminStatCard {...state} label="Reservations" value={sumOf(rows, "reservations").toLocaleString("en-PH")} icon={CalendarCheck} tone="accent" />
       </AdminStatGrid>
-      <p className="tw:m-0 tw:text-sm tw:text-muted-foreground">
-        By seller&apos;s team: each sale counts once, under the closing seller&apos;s team at the time of the sale.
-        {data && data.igpCollectionsCentavos !== 0 ? ` Company Collections include ${formatPeso(data.igpCollectionsCentavos)} from IGP, which Payments Received does not list.` : ""}
-      </p>
+      <div className="teams-report__note tw:flex tw:items-start tw:gap-3 tw:rounded-2xl tw:border tw:border-primary/20 tw:bg-primary/5 tw:p-4">
+        <span aria-hidden="true" className="tw:flex tw:size-9 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-xl tw:bg-primary/10 tw:text-primary"><Info className="tw:size-5" /></span>
+        <div className="tw:grid tw:min-w-0 tw:gap-1 tw:text-sm">
+          <p className="tw:m-0 tw:font-semibold">How teams are counted</p>
+          <p className="tw:m-0 tw:text-muted-foreground">By seller&apos;s team: each sale counts once, under the closing seller&apos;s team at the time of the sale.</p>
+          {data && data.igpCollectionsCentavos !== 0 ? <p className="tw:m-0 tw:text-muted-foreground">Company Collections include <strong className="tw:font-semibold tw:text-foreground">{formatPeso(data.igpCollectionsCentavos)}</strong> from IGP, which Payments Received does not list.</p> : null}
+        </div>
+      </div>
       <GraphImageAudit><GraphBoard board={board} specs={specs} /></GraphImageAudit>
     </section>
   );

@@ -140,6 +140,8 @@ Backend (built locally; hosted environments when authorized): thin Route Handler
 
 Sample records use the email domain `@sample.afhomes.test` (see `src/data/seed/sample-marker.ts`). When the owner or collaborator says “delete sample data”, run `npm run db:sample:clear` as a dry run, show the result, then run it with `--apply` once they confirm. Never delete the two Super Administrator accounts or any non-sample data. Never run it against a non-local target.
 
+Live sample data (owner decision, 2026-12-27): `npm run live:sample` is the only way to put sample records on the production database or take them off, and each add or removal needs the owner's direct command. Run the dry run first and show the result. See the [deployment runbook](docs/deployment/deployment-record.md).
+
 ---
 
 ## 5. Critical Business Invariants

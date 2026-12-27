@@ -112,72 +112,66 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 # Latest Session Snapshot
 
 ## 1. Session Metadata
-- Saved at: 2026-12-23 17:28 (Asia/Manila).
+- Saved at: 2026-12-27 11:39 (Asia/Manila).
 - Repository: AFHomes Platform (`C:/Users/SSD-ORLANDO/Documents/Project/afhomes-platform`).
-- Branch: `orlando/develop`. HEAD: `70942d5`.
-- Tool and model: Claude Code desktop, Sonnet 5.6 (earlier turns also used other Claude models).
-- Session objective: President's sales and collections graphs, commission and allowance graphs, then a year of local sample data.
-- Development phase: built and checked locally; not committed, not deployed.
-- Note: the conversation was compacted; earlier detail comes from its summary.
+- Branch: `orlando/develop`. HEAD: `07cbecf`.
+- Tool and model: Claude Code desktop, Sonnet 5.6 at save (earlier turns also used Opus 5.6).
+- Session objective: report UI fixes, releases, live sample data, live ID scan fix.
+- Development phase: live in production, with one failed release still to retry.
+- Note: long session; this snapshot is from the conversation and read-only Git checks.
 
 ## 2. Current Project State
-- Reports have a new Teams tab and graphs on Commissions, Leader Allowances and the Admin and Finance dashboards. Every report graph offers Bar, Line, Pie and Table. The Customize panel was removed.
-- Chosen graph view is remembered per account (localStorage `afhomes-graphs:<id>:<board>`).
-- Production is unchanged by this session. Last recorded there: release `a3df2a5`, app commit `afe32ae` (carried over, not re-checked).
-- Local: dev server (3000) and dev emulators (9099, 9199, 9399) were left running; the built-in browser is signed in as the sample Administrator.
-- Local emulator now holds Jan to Dec 2026 sample history on 3 teams: 80 customers, 56 contracts and sales, 168 payments, 46 memberships, 28 resort bills, VIP commissions (approved and paid), 5 IGP property sales. No commission payout lists. Sample leaders' appointment date moved to 2026-01-01.
+- **Live site still runs the 10:00 build (commit `d163862` code). The ID scan is still broken there.**
+- Release `8269832` on `release/v1.0` (11:19 build `cb902db0`) FAILED the type check: `src/server/ocr/worker-files.test.ts(5,8): error TS1192: Module '"/workspace/next.config"' has no default export.` App Hosting rewrites `next.config.ts` during its build.
+- The fix is made locally (the test reads `next.config.ts` as text). Not committed, not pushed.
+- `orlando/develop`, `develop`, `claud/develop` are at `07cbecf`; `main` `f861c8b` untouched.
+- Live database holds 563 sample records added today (10 sample sellers, 83 customers, 56 sales, 168 payments, 5 IGP sales). Counts and totals verified: sales PHP 11,364,000, verified payments PHP 5,348,000, commissions PHP 732,900. Real rates, AA numbers and reservations unchanged.
+- Live ID scan cause: the build omitted packages the tesseract.js worker loads (`Cannot find module 'bmp-js'`); the worker never answered and the per-user lock stayed (`scan_in_progress`). Fix in `next.config.ts` plus a 90 s limit in `src/server/services/ocr.ts`.
+- `portal.afhomes.com.ph` still points to the old server (DNS pending).
 
 ## 3. Important Decisions
-- The company rulebook (`C:/Users/SSD-ORLANDO/Documents/AFHomes Document/Business Rules`) is the primary business rule source.
-- Sales Performance per team: Closed Deal TCP, Collected Current Month, Collected Previous Month/s (paid now for older sales); TCP counts Closed Deals only; sale closed late counts as Current Month.
-- Graphs appear on Dashboard and Reports; PowerPoint request is covered by PDF, print and Download image.
-- Commission pies use Approved only; Approved and Paid are never added together.
-- Dashboard Line runs from January to the chosen month; Bar and Pie show the chosen month.
-- A seller may keep an office-recorded referrer from another team (separate change from the graphs).
-- No Git write or deployment without a direct owner command.
+- Company rulebook (`C:/Users/SSD-ORLANDO/Documents/AFHomes Document/Business Rules`) is the primary business rule source.
+- Git writes and deployments need a direct owner command.
+- Live sample data: only through `npm run live:sample` on the owner's command (`AGENTS.md` section 4). Names carry "Sample"; kept until the owner says remove; must be removed before the first real month close, payout list or payroll (January 2027). Do not put real sellers on sample customers or under sample leaders (removal stops).
+- Reports: Closed Deals only in TCP; commission pies use Approved only.
 
 ## 4. Completed Work
-- Server and data: `src/modules/reports/team-movement.ts`, `commission-movement.ts`, `src/server/services/reports.ts`, routes `reports/teams`, `reports/commissions`, `commissions/payroll/history`.
-- Screens: `src/panels/admin/pages/teams-report.tsx`, `dashboard/team-performance.tsx`, `components/sales-performance.ts`, `commission-graphs.tsx`, `allowance-graphs.tsx`, `graph-*.tsx`, `src/shared/components/dashboard/`, PDF pages in `documents/graph-pdf.ts`.
-- Cross-team referrer: `src/server/services/customers.ts` and sale forms.
-- Docs: business rules 11 and 13 amendments, decision register, permission matrix, `docs/tasks/implementation-plan.md`, `docs/review/implementation-review.md` (all 9 findings of this session's review closed).
-- Sample history: `scripts/sample-history.ts`, npm script `db:sample:history` (dry run by default, `-- --apply` to write).
+- Report UI (live): shorter button labels, icons, boxed team note, two-line month labels, no "(estimate)" in labels, spinner replaces button icons while loading.
+- ID entry pop-up (live).
+- Sample tooling: `scripts/live-sample.ts`, `src/data/seed/{history,live-target,sample-graph}.ts`; `sample-history.ts` and `sample-clear.ts` use the shared modules. Rehearsed add, refusals and removal on test emulators.
+- ID scan fix committed (`21e0882`), not live.
+- Commits today: `af38e48`, `d163862`, `21e0882`, `07cbecf`.
 
 ## 5. Git Working Tree
-- Staged: none. Deleted or renamed: none.
-- Unstaged (tracked, this session): the modified files under `docs/`, `src/`, `package.json` (d3 packages and `db:sample:history`), `package-lock.json`.
-- Unstaged (pre-existing): `workflow/save-session.md` was already modified before this session with the previous snapshot; keep it out of any feature commit.
-- Untracked (this session): `scripts/sample-history.ts`, the three API route folders, `src/modules/reports/`, the new graph components, screens and tests.
+- Staged: none. Untracked: none. Deleted or renamed: none.
+- Unstaged (this session): `src/server/ocr/worker-files.test.ts` (build fix) and this snapshot file.
 
 ## 6. Pending Tasks
-- Owner to ask the President: (1) what "Collected Previous Month/s" means, (2) Closed Deals only or also reserved sales in TCP, (3) whether "customizable" means choosing Bar, Line or Pie.
-- `scripts/sample-history.ts` had two mistakes fixed (counted date, Anna Flores in the team chain); the records were repaired in place and the fixed script has not been rerun on a clean database.
-- `db:sample:clear` on local is blocked by 1 non-sample customer (created 2026-12-18) owned by a sample seller; so the new history cannot be removed with it yet.
-- VIP loyalty points tracking the President mentioned: separate, not built.
-- Carried over from the previous snapshot, not re-checked: 5 copied seller overrides live still beat the new rate periods; add live IGP rate periods before IGP Series Numbers are issued; 3 live leaders show Needs review; Leader Payroll go-live separate; reopened finding `IR-FA5AED27FA149ACE`.
+- On the owner's command: commit the test fix, push the three branches and `release/v1.0`, watch Cloud Build, then the owner scans a real ID on the live site.
+- Check the live screens signed in (sample data, reports) - not performed.
+- Remove the live samples before January 2027 closing or payroll.
+- President questions still open: meaning of "Collected Previous Month/s", reserved sales in TCP, meaning of "customizable".
+- Older items carried over, not re-checked: 5 copied seller overrides live still beat the new rate periods; add live IGP rate periods before IGP Series Numbers are issued; 3 live leaders show Needs review; leader payroll go-live; finding `IR-FA5AED27FA149ACE`.
+- Export Allowances has no loading state (offered, not requested).
 
 ## 7. Verification State
-- Screen and unit tests (4 shards): 6 failures that also fail on the original code (organization-actions 4, data cleanup 1, application reprint 1); 3 others failed once under load and passed alone.
-- Server tests: 475 passed, 16 failed (commissions-f6, igp, rate-recheck, rate-issuance), the same 16 as the original code. Run before the Bar/Line/Pie work, which did not change the server.
-- Lint and typecheck: passed. Architecture check: passed. `check-names`: 5 old `.playwright-mcp` violations.
-- Build: passed before the last small phone line-scroll change; after it, 46 shared dashboard tests, typecheck and lint passed.
-- Sample history: typecheck and lint of the script passed before the two fixes and again after.
-- Browser QA (local, sample Administrator): Dashboard, Teams, Commissions, Leader Allowances, Sales and Property Sales show data.
-- Not performed: membership and resort bill screens, Finance role check after the last changes, production checks.
+- After the test fix: the worker files test, `npx tsc --noEmit` and `npm run build` pass.
+- Earlier today: 349 OCR-related tests passed; screen suite 262 files passed, 2 older failures (data cleanup, application reprint); server emulator suite not rerun this session.
+- Lint on `src` and `scripts` and the architecture check passed before commit `07cbecf`; not rerun after the test fix. Full `npm run lint` also scans temporary files under `.firebase/`.
+- Scan worker verified locally from only the files the build traces. Not tested: live scan, real camera, live memory use (local peak about 280 MB, limit 1 GiB).
 
 ## 8. Next Session Instructions
-- Recommended first action: run `/load`, check `git status`, ask the owner for the President's answers.
-- Files to inspect: `docs/tasks/implementation-plan.md`, `docs/review/implementation-review.md`, `scripts/sample-history.ts`.
-- Required approvals: a direct owner command for any Git write, deployment or production data change.
-- Warnings: if committing, keep the referrer change separate from the graphs and leave `workflow/save-session.md` out; do not run `db:seed` on this emulator, it wipes all local records.
+- First action: ask the owner to approve releasing the test fix; then confirm the Cloud Build succeeds (console: Cloud Build, History) before saying anything is live.
+- Lesson: a local build passing does not prove the App Hosting build; check the build status after every release. Detect a new live build by the `"b"` id in the `/login` HTML, then confirm in Cloud Build if it does not change.
+- Do not run `db:seed` on the local emulator; it wipes local records.
 
 ## 9. Execution Recommendation
-- Phase: owner review.
+- Phase: release fix.
 - Recommended next mode: normal.
-- Recommended model: Sonnet for small fixes; Opus for payroll or commission money rules.
+- Recommended model: Sonnet for this release; Opus for money rules.
 - Effort: medium.
 - Ultracode: off.
 - Token optimization: read only the files the task touches.
-- Reason: remaining work is confirmations and small fixes.
+- Reason: a small verified fix remains to release.
 
 <!-- SESSION_SNAPSHOT_END -->

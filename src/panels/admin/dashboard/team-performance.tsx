@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import Link from "next/link";
+import { UsersRound } from "lucide-react";
 import { useTeamsReport } from "@/data/business-queries";
 import { GraphBoard, printableGraphs, useGraphViews, type GraphSpec } from "@/shared/components/dashboard/graph-board";
 import { monthKeys } from "@/shared/components/dashboard/graph-model";
@@ -55,8 +56,8 @@ function SalesPerformance() {
             <SearchSelect aria-label="Figure" items={FIGURE_OPTIONS} value={figure} onChange={(value) => setFigure((value ?? "closedDealCentavos") as TeamFigure)} />
           </div>
         ) : null}
-        <ReportExport report="Team Sales Performance" fileName={`team-sales-performance-${month}`} label="PDF and print" pdfOnly columns={PERFORMANCE_COLUMNS} rows={performanceRows(groups)} range={valid ? range : null} metadata={["By the closing seller's team at the time of the sale."]} graphs={printableGraphs([spec], board.types)} disabled={!valid || loading || Boolean(error)} />
-        <Link href="/admin/reports?tab=teams" className={buttonVariants({ variant: "outline", className: "tw:h-11" })}>Open Teams report</Link>
+        <ReportExport report="Team Sales Performance" fileName={`team-sales-performance-${month}`} label="PDF/Print" pdfOnly columns={PERFORMANCE_COLUMNS} rows={performanceRows(groups)} range={valid ? range : null} metadata={["By the closing seller's team at the time of the sale."]} graphs={printableGraphs([spec], board.types)} disabled={!valid || loading || Boolean(error)} />
+        <Link href="/admin/reports?tab=teams" className={buttonVariants({ variant: "outline", className: "tw:h-11" })}><UsersRound aria-hidden="true" /> Teams Report</Link>
       </div>
       <GraphImageAudit><GraphBoard board={board} specs={[{ ...spec, wide: true }]} /></GraphImageAudit>
     </section>

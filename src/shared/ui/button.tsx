@@ -113,7 +113,8 @@ function Button({
     <ButtonPrimitive
       data-slot="button"
       data-action-variant={variant}
-      className={buttonVariants({ variant, size, className })}
+      // While loading the spinner takes the place of the button's own icons; a dropdown's chevron stays.
+      className={buttonVariants({ variant, size, className: cn(className as string | undefined, loading && "tw:[&_svg:not([data-slot=spinner]):not(.lucide-chevron-down)]:hidden") })}
       disabled={disabled || loading}
       focusableWhenDisabled={loading || undefined}
       aria-busy={loading || undefined}

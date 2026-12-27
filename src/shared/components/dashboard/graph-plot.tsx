@@ -8,6 +8,10 @@ import { formatAxis, formatValue, describeCategory, type GraphData } from "./gra
 const DEFAULT_WIDTH = 640;
 /** Below this width per category the plot scrolls sideways instead of squeezing. */
 const MIN_BAND = 56;
+/** "Jan 2026" is written on two lines, so twelve months stay readable in a narrow card. */
+const MONTH_YEAR = /^([A-Z][a-z]{2,3}) (\d{4})$/;
+const MONTH_BAND = 36;
+const YEAR_ROW = 14;
 
 function useWidth() {
   const ref = useRef<HTMLDivElement>(null);
@@ -33,7 +37,7 @@ export function GraphPlot({
   height,
   ticks,
   y,
-  minBand = MIN_BAND,
+  minBand = 0,
   startAtEnd = false,
   children,
 }: {
@@ -50,7 +54,9 @@ export function GraphPlot({
   const { ref, width: measured } = useWidth();
   const [active, setActive] = useState<number | null>(null);
   const count = data.categories.length;
-  const width = Math.max(measured, MARGIN.left + MARGIN.right + count * Math.max(MIN_BAND, minBand));
+  const months = data.categories.map((category) => MONTH_YEAR.exec(category.label));
+  const dated = count > 0 && months.every(Boolean);
+  const width = Math.max(measured, MARGIN.left + MARGIN.right + count * Math.max(dated ? MONTH_BAND : MIN_BAND, minBand));
   const band = (width - MARGIN.left - MARGIN.right) / Math.max(1, count);
   const tipLeft = active === null ? 0 : MARGIN.left + band * (active + 0.5);
   const fit = Math.floor(band / 7);
@@ -61,7 +67,7 @@ export function GraphPlot({
   return (
     <div ref={ref} data-slot="graph-scroll" className="tw:min-w-0 tw:overflow-x-auto">
       <div className="tw:relative" style={{ width }} onPointerLeave={() => setActive(null)}>
-        <svg width={width} height={height} className="tw:block tw:motion-safe:animate-in tw:motion-safe:fade-in tw:motion-safe:duration-500">
+        <svg width={width} height={dated ? height + YEAR_ROW : height} className="tw:block tw:motion-safe:animate-in tw:motion-safe:fade-in tw:motion-safe:duration-500">
           {ticks.map((tick) => (
             <g key={tick} aria-hidden="true">
               <line x1={MARGIN.left} x2={width - MARGIN.right} y1={y(tick)} y2={y(tick)} stroke="var(--color-border-default)" strokeDasharray={tick === 0 ? undefined : "4 4"} />
@@ -74,7 +80,12 @@ export function GraphPlot({
           {data.categories.map((category, index) => (
             <g key={category.key}>
               <text aria-hidden="true" x={MARGIN.left + band * (index + 0.5)} y={height - 8} textAnchor="middle" className="tw:fill-muted-foreground tw:text-xs">
-                {category.label.length > fit ? `${category.label.slice(0, Math.max(1, fit - 1))}…` : category.label}
+                {dated ? (
+                  <>
+                    <tspan>{months[index]![1]}</tspan>
+                    <tspan x={MARGIN.left + band * (index + 0.5)} dy={YEAR_ROW}>{months[index]![2]}</tspan>
+                  </>
+                ) : category.label.length > fit ? `${category.label.slice(0, Math.max(1, fit - 1))}…` : category.label}
               </text>
               <rect
                 role="img"

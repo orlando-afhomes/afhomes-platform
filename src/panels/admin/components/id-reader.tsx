@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Check, ImageUp, RotateCw, TriangleAlert, X } from "lucide-react";
+import { Check, ImageUp, RotateCw, ScanLine, TriangleAlert, X } from "lucide-react";
 import { ApiRequestError } from "@/data/http/client";
 import { useScanIdPhoto } from "@/data/queries";
 import { useReferenceOptions } from "@/data/settings-queries";
@@ -13,12 +13,16 @@ import { listBarangays, listCities, listProvinces, postalFor } from "@/shared/da
 import { manilaToday } from "@/shared/lib/dates";
 import { notify } from "@/shared/components/modern/app-toaster";
 import type { AddressValue } from "@/shared/forms/types";
-import { TakePictureButton } from "@/shared/forms/modern";
+import { CameraCaptureDialog, TakePictureButton } from "@/shared/forms/modern";
 import type { AutoCaptureVerdict } from "@/shared/forms/modern/camera-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/shared/ui/alert";
 import { Button } from "@/shared/ui/button";
+import { cn } from "@/shared/lib/utils";
 import type { CustomerIdImagePreviewState } from "./customer-preview";
 import type { CustomerDraft, SetDraft } from "./customer-draft";
+import { IdChoiceDialog, IdReadingDialog } from "./id-choice";
+
+export type IdChoice = { made: boolean; markMade: () => void };
 
 const PLACES = { listProvinces, listCities, listBarangays };
 const ADDRESS_PARTS = ["province", "city", "barangay", "street"] as const;
@@ -28,7 +32,7 @@ type AddressKey = "address" | "secAddress";
 type Written = Record<string, string>;
 type Notice = { title: string; tips: string[] };
 /** How the read of a photo ended. */
-type Outcome = "filled" | "unclear" | "failed";
+type Outcome = "filled" | "unclear" | "failed" | "skipped";
 /** Who a card belongs to, as read; a part that was not read is null. */
 type Person = { surname: string | null; given: string | null; birth: string | null; number: string | null };
 /** A photo's read, with the form paths two camera frames of the card read differently: those are only offered. */
@@ -201,11 +205,13 @@ function shownValue(suggestion: Suggestion): string {
  * value is offered instead. An unclear photo fills nothing and says how to retake it.
  * OCR reads printed text; it does not verify the person or the card.
  */
-export function IdReader({ holder, preview, draft, set }: {
+export function IdReader({ holder, preview, draft, set, choice }: {
   holder: Holder;
   preview: CustomerIdImagePreviewState;
   draft: CustomerDraft;
   set: SetDraft;
+  /** Set to ask how the details are entered; `made` once the person has picked, so it is asked once. */
+  choice?: IdChoice;
 }) {
   const scan = useScanIdPhoto();
   const govIdOptions = useReferenceOptions("gov-id-type");
@@ -219,6 +225,16 @@ export function IdReader({ holder, preview, draft, set }: {
   }, [draft]);
   const photo = preview.value;
   const picker = useRef<HTMLInputElement>(null);
+  // Where focus goes when a pop-up closes: the bar above the form, not the Continue button that opened the step.
+  const switchButton = useRef<HTMLButtonElement>(null);
+  // The choices also close to make way for the camera or the reading pop-up, which then keeps the focus.
+  const toForm = useRef(false);
+  // Which pop-up is up. Only a new form with no photo and no typed name or birth date asks by itself.
+  const [stage, setStage] = useState<"choose" | "camera" | "reading" | null>(() =>
+    choice && !choice.made && !preview.value && !draft.firstName && !draft.lastName && !draft.dateOfBirth ? "choose" : null);
+  const captured = useRef(false);
+  // "Type the details instead" pressed before the chosen photo arrived: it is kept, not read.
+  const skipNext = useRef(false);
   // A camera frame auto capture already read and accepted; the same photo is not read a second time.
   // Its quick probe read is kept as the photo's read: on the sample cards every accepted probe frame
   // read exactly as the full read did (the skipped steps matter for a turned or barely read card, never accepted).
@@ -281,6 +297,7 @@ export function IdReader({ holder, preview, draft, set }: {
 
   const finishRead = (image: string, outcome: Outcome) => {
     reads.delete(holder);
+    setStage(null);
     setDone({ photo: image, outcome });
     setNotice(null);
     setSuggestions([]);
@@ -348,9 +365,24 @@ export function IdReader({ holder, preview, draft, set }: {
     }
   };
 
+  /** Leaves the form to be typed: the photo stays, and whatever its read finds is not used. */
+  const skip = (image: string) => {
+    ticket.current += 1;
+    const previous = lastRead.get(holder);
+    lastRead.set(holder, { photo: image, written: previous?.written ?? {}, taken: previous?.taken ?? {}, person: previous?.person ?? null, outcome: "skipped" });
+    finishRead(image, "skipped");
+    // The photo is now this one, but what an earlier card filled is still in the form.
+    if (previous && previous.photo !== image && Object.keys(previous.written).length) {
+      setNotice({ title: "Check the details against the new photo", tips: ["The details in the form came from the earlier ID."] });
+    }
+  };
+
   // A newly chosen photo is read at once; returning to this step with the same photo does not read it again.
   const readNewPhoto = useEffectEvent((image: string) => {
-    if (lastRead.get(holder)?.photo !== image) void read(image);
+    if (skipNext.current) {
+      skipNext.current = false;
+      skip(image);
+    } else if (lastRead.get(holder)?.photo !== image) void read(image);
   });
   useEffect(() => {
     // No photo (removed, or a new form starting): forget the last read so the next photo is read fresh.
@@ -360,9 +392,20 @@ export function IdReader({ holder, preview, draft, set }: {
     else {
       lastRead.delete(holder);
       reads.delete(holder);
+      // Removed: nothing is left to read, so no reading pop-up or waiting skip may outlive it.
+      skipNext.current = false;
+      setStage((now) => (now === "reading" ? null : now));
     }
     return () => { ticket.current += 1; };
   }, [photo, holder]);
+
+  // A refused file gives no photo to read, so the wait for one ends.
+  useEffect(() => {
+    if (!preview.error) return;
+    skipNext.current = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setStage((now) => (now === "reading" ? null : now));
+  }, [preview.error]);
 
   const dismiss = (index: number) => setSuggestions((items) => items.filter((_, i) => i !== index));
   const accept = (index: number) => {
@@ -378,14 +421,37 @@ export function IdReader({ holder, preview, draft, set }: {
   const current = photo !== null && done?.photo === photo;
   const reading = photo !== null && !current;
   const label = holder === "primary" ? "Scan the customer's ID" : "Scan the extra cardholder's ID";
-  const status = photo === null ? "Scan the ID with the camera, or upload a photo, to fill these details. The photo is saved as the Government ID image."
+  const status = photo === null && choice ? "You are typing the details yourself."
+    : photo === null ? "Scan the ID with the camera, or upload a photo, to fill these details. The photo is saved as the Government ID image."
     : !current ? "Reading the details from the photo…"
+    : done?.outcome === "skipped" ? "You are typing the details yourself."
     : done?.outcome === "filled" ? "The ID was read. Check the details against the card."
     : done?.outcome === "unclear" ? "Nothing was filled in from this photo. Scan the ID again, or type the details."
     : "The photo could not be read. Press Read again, or type the details.";
 
+  const cameraDialog = {
+    cardGuide: true,
+    // ID text must read the right way round in the preview and the photo, even on a laptop webcam.
+    mirrorFrontCamera: false,
+    title: "Scan the ID",
+    description: "Fit the front of the card inside the frame and hold it still. It captures by itself once the card can be read.",
+    autoCapture: checkFrame,
+  };
+  const pick = (file: File) => {
+    skipNext.current = false;
+    preview.onSelect(file);
+  };
+  const typeDetails = () => {
+    toForm.current = true;
+    choice?.markMade();
+    setStage(null);
+    if (stage !== "reading") return;
+    if (reading) skip(photo);
+    else if (photo === null) skipNext.current = true;
+  };
+
   return (
-    <div className="id-reader tw:col-span-full tw:flex tw:flex-col tw:gap-2 tw:rounded-lg tw:border tw:border-dashed tw:border-primary/40 tw:bg-primary/5 tw:p-3">
+    <div className={cn("id-reader tw:col-span-full tw:flex tw:flex-col tw:gap-2 tw:rounded-lg tw:p-3", choice ? "tw:bg-muted" : "tw:border tw:border-dashed tw:border-primary/40 tw:bg-primary/5")}>
       <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
         {/* Phones offer the camera or the gallery for this picker; no capture attribute, so both stay available. */}
         <input
@@ -398,9 +464,21 @@ export function IdReader({ holder, preview, draft, set }: {
           onChange={(event) => {
             const file = event.target.files?.[0];
             event.target.value = "";
-            if (file) preview.onSelect(file);
+            if (!file) return;
+            pick(file);
+            if (stage === "choose") {
+              toForm.current = false;
+              choice?.markMade();
+              setStage("reading");
+            }
           }}
         />
+        {choice ? (
+          <Button ref={switchButton} type="button" variant="outline" size="sm" onClick={() => setStage("choose")} disabled={reading}>
+            <ScanLine className="tw:size-4" aria-hidden="true" />
+            {photo ? "Scan again" : "Scan ID instead"}
+          </Button>
+        ) : <>
         <TakePictureButton
           size="sm"
           facingMode="environment"
@@ -408,19 +486,13 @@ export function IdReader({ holder, preview, draft, set }: {
           aria-label={photo ? `${label} again with the camera` : `${label} with the camera`}
           disabled={reading}
           onCapture={(file) => preview.onSelect(file)}
-          dialog={{
-            cardGuide: true,
-            // ID text must read the right way round in the preview and the photo, even on a laptop webcam.
-            mirrorFrontCamera: false,
-            title: "Scan the ID",
-            description: "Fit the front of the card inside the frame and hold it still. It captures by itself once the card can be read.",
-            autoCapture: checkFrame,
-          }}
+          dialog={cameraDialog}
         />
         <Button type="button" variant="outline" size="sm" onClick={() => picker.current?.click()} disabled={reading} aria-label={`${label} from a photo file`}>
           <ImageUp className="tw:size-4" aria-hidden="true" />
           Upload photo
         </Button>
+        </>}
         {photo ? (
           <Button type="button" variant="outline" size="sm" onClick={() => {
             setDone(null);
@@ -432,6 +504,39 @@ export function IdReader({ holder, preview, draft, set }: {
         ) : null}
         <span className="tw:text-xs tw:text-muted-foreground" aria-live="polite">{status}</span>
       </div>
+      {stage === "choose" ? (
+        <IdChoiceDialog
+          returnFocus={() => (toForm.current && switchButton.current) || false}
+          onCamera={() => {
+            toForm.current = false;
+            captured.current = false;
+            setStage("camera");
+          }}
+          onUpload={() => {
+            toForm.current = false;
+            picker.current?.click();
+          }}
+          onManual={typeDetails}
+        />
+      ) : null}
+      {stage === "camera" ? (
+        <CameraCaptureDialog
+          open
+          facingMode="environment"
+          {...cameraDialog}
+          onCapture={(file) => {
+            captured.current = true;
+            choice?.markMade();
+            pick(file);
+            setStage("reading");
+          }}
+          // Cancelled or blocked: back to the choices.
+          onClose={() => {
+            if (!captured.current) setStage("choose");
+          }}
+        />
+      ) : null}
+      {stage === "reading" && !current && !preview.error ? <IdReadingDialog returnFocus={switchButton} onManual={typeDetails} /> : null}
       {preview.error ? <p className="tw:text-sm tw:text-destructive" role="alert">{preview.error}</p> : null}
       {current && notice ? (
         <Alert variant="destructive" className="id-reader__notice">

@@ -67,3 +67,13 @@
 3. **Business workflow testing (finished 2026-12-08).** Browser checks as every role, receipts, month close, payouts, Allowance Review, PDF printing, keyboard focus and unsaved changes passed on the test emulators. Report totals match hand-worked cases and the company's Training Exercises answers. Hosted checks on production passed: concurrent requests were served without errors and forged or other-project session tokens were refused. One bug (bulk Record Payouts) was found and fixed in `develop`; it goes live with the next release. [Release rehearsal](../implementation/02-full-stack/02-staging/05-rehearsal.md)
 4. **Production operations (confirmed 2026-12-08).** Owners, the Cloud SQL maintenance window (Sunday 1:00 to 2:00 AM Manila), budget alerts and 30-day file recovery are set and recorded in the operations guide. Owner decision: Dan Coner and Ruben Coner do not need their own Cloud SQL maintenance email. The isolated Cloud SQL restore and readback passed earlier. [Operations guide](../implementation/02-full-stack/03-production/06-operations.md)
 5. **Close the remaining legacy and test resources.** On 2026-12-08 the owner directed deletion of the Vercel project `afhomes-platform`, the Supabase project `afhomes-platform` (empty database and three staging file buckets of test files), and the Firebase project `afhomes-staging`. Google can restore `afhomes-staging` for about 30 days. Still open: verify whether the original Storage bucket and the isolated restore instance are still needed, and retire each on the owner's direct instruction. The code that still handles the old pilot (Supabase storage and `afhomes-staging` branches) is not yet removed. [Pilot retirement procedure](../implementation/02-full-stack/03-production/06-operations.md#retire-the-vercel-and-supabase-pilot)
+
+## Sample data on the live database
+
+Sample records use `@sample.afhomes.test` emails and "Sample" in names. They add no sign-in, rate, AA number, reservation, payout list or closed month. Every add or removal needs the owner's direct command and a signed-in Firebase CLI.
+
+1. Confirm a recent Cloud SQL backup.
+2. Preview: `npm run live:sample -- --project afhomes-platform` (add) or `npm run live:sample -- --project afhomes-platform --remove` (remove).
+3. After the owner approves the preview, run the same command with `--apply` added. Adding takes a few minutes and removes what it wrote if a batch fails.
+4. **Remove the samples before the first real month close, payout list or payroll.** Removal stops when a real record depends on a sample one, including a real seller on a sample customer. Move or delete that record first.
+5. Files uploaded to a sample record in the app are not deleted by this script.

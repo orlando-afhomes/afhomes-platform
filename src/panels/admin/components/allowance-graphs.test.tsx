@@ -32,7 +32,7 @@ describe("Leader allowance graphs", () => {
     });
     const monthly = await screen.findByRole("table", { name: "Monthly allowances: data" }, { timeout: 5000 });
     expect(within(monthly).getByRole("row", { name: /Jan 2026/ })).toHaveTextContent("₱1,250.00₱1,000.00₱200.00₱50.00");
-    expect(within(monthly).getByRole("row", { name: /Feb 2026 \(estimate\)/ })).toHaveTextContent("₱2,250.00");
+    expect(within(monthly).getByRole("row", { name: /Feb 2026/ })).toHaveTextContent("₱2,250.00");
     expect([...new Set(requests)]).toEqual(["/api/v1/commissions/payroll/history?month=2026-02"]);
     expect(within(screen.getByRole("table", { name: "Allowances by leader: data" })).getByRole("row", { name: /Rosa Cruz/ })).toHaveTextContent("₱2,000.00₱200.00₱50.00");
     expect(within(screen.getByRole("table", { name: "Share of BA, PA and PB: data" })).getByRole("row", { name: /^BA/ })).toHaveTextContent("₱2,000.00");

@@ -55,5 +55,6 @@ Main content of home within 2.5 seconds on a mid-range phone and normal mobile d
 - Finance and Administrator need the new permission ticked where a saved role grid exists.
 - Test the real `x-forwarded-for` value on App Hosting before relying on per-address limits.
 - A native speaker checks the Filipino text.
+- `npm run live:sample -- --remove` deletes sample members' app access rows once the live database has them, but not an uploaded picture (`portal/<accessId>/`). Remove such pictures, or the live sample data, before members get codes.
 - Legal and the Data Protection Officer review `/privacy`: its "What we collect" list does not name the member picture or the member app sign-in records.
 - Owner decides how long the picture and the access and session records are kept (doc 12 amendment, 2026-12-27).

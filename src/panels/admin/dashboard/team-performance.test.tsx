@@ -31,8 +31,8 @@ describe("Dashboard Sales Performance", () => {
       const table = await screen.findByRole("table", { name: "Team Sales Performance: data" });
       expect(within(table).getByRole("row", { name: /Cyril Sample/ })).toHaveTextContent("₱516,000.00₱161,600.00₱443,873.00");
       expect(asked[0]).toContain(`from=${manilaToday().slice(0, 4)}-01-01`);
-      expect(screen.getByRole("link", { name: "Open Teams report" })).toHaveAttribute("href", "/admin/reports?tab=teams");
-      expect(screen.getByRole("button", { name: /PDF and print/ })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Teams Report" })).toHaveAttribute("href", "/admin/reports?tab=teams");
+      expect(screen.getByRole("button", { name: /PDF\/Print/ })).toBeInTheDocument();
       cleanup();
     }
   });

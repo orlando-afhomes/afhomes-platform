@@ -2,7 +2,7 @@ import "server-only";
 import { ApiError } from "@/server/api/errors";
 import { requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import type { Actor } from "@/server/auth/actor";
-import { ImageError, LIMIT, scan } from "@/server/ocr";
+import { ImageError, LIMIT, scan, shutdown } from "@/server/ocr";
 import type { ScanResult } from "@/modules/ocr/types";
 
 /** Card profiles that may prefill (owner decision 2026-12-17: all three). Every per-field safety rule still applies. */
@@ -15,7 +15,28 @@ export const OCR_MAX_BYTES = LIMIT;
 /** At most this many scans run at once on one server instance; each user gets one at a time. */
 export const OCR_MAX_CONCURRENT = 2;
 
+/** A crashed OCR worker never answers, so a read is given up after this long (Cloud Run ends the request at 300 s). */
+export const OCR_TIME_LIMIT_MS = 90_000;
+
 const running = new Set<string>();
+
+/** The read, or a clear error once it takes too long. The workers are then dropped, and the next read starts new ones. */
+async function withinTimeLimit<T>(read: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      console.error(JSON.stringify({ event: "ocr_scan_timeout", ms: OCR_TIME_LIMIT_MS }));
+      // Not awaited: a worker that never started never finishes stopping either.
+      void shutdown();
+      reject(new ApiError(504, "scan_timeout", "Reading the ID took too long. Try again, or type the details."));
+    }, OCR_TIME_LIMIT_MS);
+  });
+  try {
+    return await Promise.race([read, limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /**
  * One log line per scan for tuning the reader: how the photo and the read were judged, and each
@@ -52,7 +73,7 @@ export async function scanIdPhoto(actor: Actor, bytes: Uint8Array, mime: string,
   running.add(actor.userId);
   try {
     const started = Date.now();
-    const result = await scan(bytes, mime, probe ? { enabled: OCR_PROFILES, probe: true } : { enabled: OCR_PROFILES });
+    const result = await withinTimeLimit(scan(bytes, mime, probe ? { enabled: OCR_PROFILES, probe: true } : { enabled: OCR_PROFILES }));
     console.info(JSON.stringify(scanDiagnostics(result, bytes.length, Date.now() - started, probe)));
     return result;
   } catch (error) {

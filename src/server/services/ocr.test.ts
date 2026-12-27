@@ -4,6 +4,7 @@ import { ApiError } from "@/server/api/errors";
 import type { Actor } from "@/server/auth/actor";
 
 const scan = vi.fn();
+const shutdown = vi.fn();
 const requireOperation = vi.fn();
 const requireModuleAction = vi.fn();
 
@@ -11,14 +12,14 @@ vi.mock("@/server/ocr", async () => {
   class ImageError extends Error {
     constructor(readonly code: string) { super(code); }
   }
-  return { scan: (...args: unknown[]) => scan(...args), ImageError, LIMIT: 10 * 1024 * 1024 };
+  return { scan: (...args: unknown[]) => scan(...args), shutdown: () => shutdown(), ImageError, LIMIT: 10 * 1024 * 1024 };
 });
 vi.mock("@/server/auth/authorize", () => ({
   requireOperation: (...args: unknown[]) => requireOperation(...args),
   requireModuleAction: (...args: unknown[]) => requireModuleAction(...args),
 }));
 
-const { scanIdPhoto, scanDiagnostics, OCR_PROFILES, OCR_MAX_CONCURRENT } = await import("./ocr");
+const { scanIdPhoto, scanDiagnostics, OCR_PROFILES, OCR_MAX_CONCURRENT, OCR_TIME_LIMIT_MS } = await import("./ocr");
 const { ImageError } = await import("@/server/ocr");
 
 const actor = (userId = "user-1") => ({ userId }) as unknown as Actor;
@@ -74,6 +75,21 @@ describe("scanIdPhoto", () => {
   it("turns an undecodable photo into a clear 422", async () => {
     scan.mockRejectedValue(new ImageError("image"));
     expect(await code(scanIdPhoto(actor(), photo, "image/jpeg"))).toBe("422 unreadable_image");
+  });
+
+  it("gives up on a read that never ends, restarts the reader and lets the person try again", async () => {
+    vi.useFakeTimers();
+    try {
+      shutdown.mockReset().mockResolvedValue(undefined);
+      scan.mockImplementationOnce(() => new Promise(() => undefined));
+      const stuck = code(scanIdPhoto(actor("stuck"), photo, "image/jpeg"));
+      await vi.advanceTimersByTimeAsync(OCR_TIME_LIMIT_MS);
+      expect(await stuck).toBe("504 scan_timeout");
+      expect(shutdown).toHaveBeenCalledTimes(1);
+      await expect(scanIdPhoto(actor("stuck"), photo, "image/jpeg")).resolves.toBe(result);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("lets each person read one photo at a time and caps scans across people", async () => {

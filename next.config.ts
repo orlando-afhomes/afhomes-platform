@@ -37,6 +37,8 @@ const nextConfig: NextConfig = {
       "./src/server/ocr/tessdata/*.traineddata",
       "./node_modules/tesseract.js/src/**/*",
       "./node_modules/tesseract.js-core/*.{js,wasm}",
+      // Loaded by the worker script by name, where the build cannot see it (worker-files.test.ts checks this list).
+      ...["bmp-js", "is-url", "node-fetch", "regenerator-runtime", "wasm-feature-detect", "zlibjs"].map((name) => `./node_modules/${name}/**/*`),
     ],
   },
   experimental: {

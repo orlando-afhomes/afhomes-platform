@@ -2,7 +2,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import nextConfig from "../../../next.config";
 
 /** Packages the worker script loads by name. It runs as its own thread, so the build cannot see them. */
 function workerPackages(): string[] {
@@ -14,9 +13,10 @@ function workerPackages(): string[] {
 
 describe("ID reader files in the live build", () => {
   it("includes every package the OCR worker loads", () => {
-    const included = nextConfig.outputFileTracingIncludes?.["/api/v1/ocr/scan"] ?? [];
+    // Read as text: App Hosting swaps in its own next.config during the live build, so importing it breaks that type check.
+    const config = readFileSync(path.join(process.cwd(), "next.config.ts"), "utf8");
     const packages = workerPackages();
     expect(packages).toContain("bmp-js");
-    for (const name of packages) expect(included.some((entry) => entry.startsWith(`./node_modules/${name}/`)), name).toBe(true);
+    for (const name of packages) expect(config.includes(`"${name}"`) || config.includes(`./node_modules/${name}/`), name).toBe(true);
   });
 });

@@ -6,7 +6,7 @@ The production release procedure is in the [deployment runbook](deployment-recor
 
 
 <!-- DEPLOYMENT_CONFIG_START -->
-Generated 2026-12-17 17:49 (Manila) from the files in this repository at orlando/develop f861c8b + uncommitted changes. Do not edit this section by hand.
+Generated 2026-12-23 08:59 (Manila) from the files in this repository at orlando/develop afe32ae + uncommitted changes. Do not edit this section by hand.
 
 | Setting | Value |
 | --- | --- |
@@ -38,6 +38,8 @@ Environment variables in `apphosting.yaml` (secrets show their Secret Manager na
 <!-- DEPLOYMENT_LOG_START -->
 | When (Manila) | Action | Result | Revision | Source |
 | --- | --- | --- | --- | --- |
+| 2026-12-23 08:59 | 2026-12-23: released a3df2a5 (app commit afe32ae) to production. Additive schema migration and connector deploy applied first; recovery point: automated backup 2026-12-23 00:04 with point-in-time recovery. vip_position_rate and standard_rate_bp were kept. Rollout succeeded. Signed-out smoke checks passed (/ and /login 200, /admin 307, APIs 401). Signed-in check and commission rate periods are still pending. | noted | orlando/develop afe32ae + uncommitted changes | Manual note |
+| 2026-12-23 08:47 | firebase dataconnect:sql:migrate --config firebase-production.json --project afhomes-platform | succeeded | orlando/develop b4a789b + uncommitted changes | Claude Code session |
 | 2026-12-17 17:49 | Owner-directed production release: release/v1.0 commit 9441967 (merge of f861c8b) pushed; App Hosting build-2026-12-17-001 / rollout-2026-12-17-001 SUCCEEDED. Database migration applied (role_assignment.version; custom_role, role_access_request, user_role_approval, super_admin_guard tables), SQL Connect connector/schema deployed, dataconnect:sql:diff exact match. Recovery point: automated backup 2026-12-16 16:45 UTC SUCCESSFUL, PITR enabled. Smoke checks: / 200, /login 200, signed-out /admin 307, /api/v1/customers 401, /api/v1/audit 401, /api/v1/role-approvals 401, /api/v1/custom-roles 401. No Storage rules or business-data changes. | noted | orlando/develop f861c8b | Manual note |
 | 2026-12-15 22:19 | Owner-directed no-PR release: Grant commit 9aec64d pushed to orlando/develop, merged as c2d8ba6 into release/v1.0 and pushed without force. Firebase App Hosting build-2026-12-15-003 is Current. Signed-out smoke checks: / and /login 200, /admin 307, /api/v1/customers 401. No schema, Storage rules, production role, or business-data changes. Signed-in production Grant printing was not tested. | noted | orlando/develop 9aec64d + uncommitted changes | Manual note |
 | When (Manila) | Action | Result | Revision | Source |

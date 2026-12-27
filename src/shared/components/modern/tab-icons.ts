@@ -1,7 +1,7 @@
 import {
   BadgeCheck, BedDouble, Building2, CalendarDays, CircleX, Coins, CreditCard, Download, FileText, Gift, Globe, GitBranch,
   HandCoins, History, Home, Layers, LayoutDashboard, ListChecks, Map, MapPin, Network, PartyPopper, Percent, ReceiptText, RotateCcw, ScanSearch,
-  Scale, ShieldCheck, ShoppingCart, Sparkles, Table, Tag, Ticket, Trash2, Upload, UserCog, UserRound, UserPlus, Users, Wallet, type LucideIcon,
+  Scale, ShieldCheck, ShoppingCart, Sparkles, Table, Tag, Ticket, Trash2, Upload, UserCog, UserRound, UserPlus, Users, UsersRound, Wallet, type LucideIcon,
 } from "lucide-react";
 
 /**
@@ -10,7 +10,7 @@ import {
  */
 export const TAB_ICONS: Record<string, LucideIcon> = {
   // Customers and sales
-  customers: Users, import: Upload, export: Download, sales: ShoppingCart, contracts: FileText, schemes: Layers, "scheme-guide": ListChecks,
+  customers: Users, teams: UsersRound, import: Upload, export: Download, sales: ShoppingCart, contracts: FileText, schemes: Layers, "scheme-guide": ListChecks,
   registrations: UserPlus,
   // Finance
   verification: ReceiptText, collections: Wallet, cancellations: CircleX, "month-end-close": CalendarDays, reconciliation: Scale,

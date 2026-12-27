@@ -87,6 +87,9 @@ export const GOV_ID_OPTIONS = [
   "PRC ID",
   "Voter's ID",
   "Postal ID",
+  "PhilHealth ID",
+  "Pag-IBIG ID",
+  "TIN ID",
   "Other",
 ].map((value) => ({ value, label: value }));
 

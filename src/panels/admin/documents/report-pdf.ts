@@ -1,5 +1,7 @@
 import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import type { PrintGraph } from "@/shared/components/dashboard/graph-model";
+import { drawGraphPages } from "./graph-pdf";
 
 export type ReportPdfData = {
   title: string;
@@ -9,6 +11,8 @@ export type ReportPdfData = {
   rows: readonly (readonly string[])[];
   /** Headline figures from above the report table, drawn once before the first columns. */
   totals?: readonly ReportPdfTotal[];
+  /** Graphs chosen for this file, drawn after the records. */
+  graphs?: readonly PrintGraph[];
 };
 
 export type ReportPdfTotal = { label: string; value: string; detail?: string };
@@ -230,6 +234,19 @@ export async function buildReportPdf(data: ReportPdfData, assets?: Assets): Prom
         offset += linesHere;
       }
     }
+  }
+
+  if (data.graphs?.length) {
+    drawGraphPages({
+      graphs: data.graphs,
+      addPage: () => {
+        const page = pdf.addPage(pageSize);
+        page.drawRectangle({ x: 0, y: height - 6, width, height: 6, color: brand });
+        return page;
+      },
+      regular,
+      bold,
+    });
   }
 
   const pages = pdf.getPages();

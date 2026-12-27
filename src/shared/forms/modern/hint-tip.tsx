@@ -10,7 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
  * so screen readers hear which field the guide belongs to without a second
  * accessible name that collides with the field label.
  */
-export function HintTip({ labelId, text }: { labelId: string; text: string }) {
+export function HintTip({ labelId, text, label = "Field guide" }: { labelId: string; text: string; label?: string }) {
   return (
     <Popover>
       <PopoverTrigger
@@ -21,7 +21,7 @@ export function HintTip({ labelId, text }: { labelId: string; text: string }) {
         className="tw:inline-flex tw:size-5 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-full tw:text-muted-foreground tw:transition-colors tw:hover:text-foreground tw:focus-visible:ring-3 tw:focus-visible:ring-ring/40 tw:focus-visible:outline-none"
       >
         <Info aria-hidden="true" className="tw:size-3.5" />
-        <span className="tw:sr-only">Field guide</span>
+        <span className="tw:sr-only">{label}</span>
       </PopoverTrigger>
       <PopoverContent
         role="tooltip"

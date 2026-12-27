@@ -263,6 +263,9 @@ export function cleanStreetInput(value: string): string {
  */
 export type GovIdPolicy = "numeric" | "alphanumeric";
 
+/** "Pag-IBIG ID", or the short key Settings once stored for it ("pag_ibig_id"). */
+const PAG_IBIG_RE = /pag.?ibig/;
+
 /** Lowercase, trimmed ID-type key so type matching ignores casing and padding. */
 function govIdTypeKey(idType?: string | null): string {
   return typeof idType === "string" ? idType.trim().toLowerCase() : "";
@@ -280,7 +283,9 @@ export function govIdPolicyFor(idType?: string | null): GovIdPolicy {
     kind.includes("sss") ||
     kind.includes("gsis") ||
     kind.includes("umid") ||
-    kind.includes("prc")
+    kind.includes("prc") ||
+    kind.includes("philhealth") ||
+    PAG_IBIG_RE.test(kind)
   ) {
     return "numeric";
   }
@@ -315,6 +320,7 @@ export function govIdMaxLengthFor(idType?: string | null): number {
   if (kind.includes("driver")) return 14;
   if (kind.includes("tin")) return 15;
   if (kind.includes("sss") || kind.includes("gsis") || kind.includes("umid") || kind.includes("prc")) return 14;
+  if (kind.includes("philhealth") || PAG_IBIG_RE.test(kind)) return 14;
   return MAX_GOV_ID_LENGTH;
 }
 
@@ -334,6 +340,11 @@ const GOV_ID_GROUPS: readonly GovIdGroupRule[] = [
   { matches: (kind) => kind.includes("sss"), groups: [2, 7, 1], max: 12 },
   { matches: (kind) => kind.includes("umid"), groups: [4, 7, 1], max: 12 },
   { matches: (kind) => kind.includes("driver"), groups: [2, 2, 6], max: 11 },
+  // Digits past the valid length stay (up to the longest other ID's 16), so that changing the type of a longer
+  // number shows an error instead of cutting it into another valid-looking one.
+  { matches: (kind) => kind.includes("philhealth"), groups: [2, 9, 1], max: 16 },
+  { matches: (kind) => PAG_IBIG_RE.test(kind), groups: [4, 4, 4], max: 16 },
+  { matches: (kind) => kind.includes("tin"), groups: [3, 3, 3], max: 16 },
   { matches: (kind) => kind.includes("voter"), groups: [4, 5, 8], max: 40, characters: true },
 ];
 
@@ -351,6 +362,9 @@ export function govIdSampleFor(idType?: string | null): string {
   if (kind.includes("prc")) return "0123456";
   if (kind.includes("voter")) return "1234-5678A-C1234BCD";
   if (kind.includes("postal")) return "A123456789012 P";
+  if (kind.includes("philhealth")) return "12-345678901-2";
+  if (PAG_IBIG_RE.test(kind)) return "1234-5678-9012";
+  if (kind.includes("tin")) return "123-456-789";
   return "ABC123456";
 }
 

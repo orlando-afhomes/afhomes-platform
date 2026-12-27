@@ -147,6 +147,13 @@ describe("validateGovIdNumber digit-only ID types", () => {
   });
 });
 
+describe("validateGovIdNumber PhilHealth and Pag-IBIG", () => {
+  it.each([["PhilHealth ID", "PhilHealth"], ["philhealth_id", "PhilHealth"], ["Pag-IBIG ID", "Pag-IBIG MID"], ["pag_ibig_id", "Pag-IBIG MID"]])("%s takes exactly 12 digits", (idType, label) => {
+    for (const value of ["123456789012", "12-345678901-2", "1234 5678 9012"]) expect(validateGovIdNumber(value, idType), value).toBeNull();
+    for (const value of ["12345678901", "1234567890123", "1234567890123456", "A23456789012"]) expect(validateGovIdNumber(value, idType), value).toBe(`Enter a valid ${label} number (12 digits).`);
+  });
+});
+
 describe("validateGovIdNumber fallback types", () => {
   const FALLBACK_TYPES = ["Voter's ID", "Postal ID", "Other", "", undefined];
 

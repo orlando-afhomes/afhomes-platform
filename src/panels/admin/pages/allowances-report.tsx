@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type ReactNode } from "react";
-import { Award, Banknote, Briefcase, Calendar, Coins, Star, TrendingUp, Users, Wallet } from "lucide-react";
+import { Award, Banknote, Briefcase, Calendar, Coins, Star, TrendingUp, Users, Wallet, BriefcaseBusiness, ChartColumn, UserRound } from "lucide-react";
 import type { PayrollRowView, PositionRate } from "@/data/contracts/leader-payroll";
 import { targetProgress } from "@/modules/commissions/allowances";
 import { ALLOWANCE_KINDS, individualAllowanceRow, type AllowanceReportRow } from "@/modules/commissions/allowance-report";
@@ -19,6 +19,8 @@ import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/ui/table";
+import { useAllowanceGraphs } from "../components/allowance-graphs";
+import { describeFilters, ReportExport, type ReportColumn } from "../components/report-shell";
 import { PayrollExports, useLeaderPayrollRegister } from "./leader-payroll";
 
 const allowanceDate = (value: string | null) => (value ? formatDate(value) : "Not recorded");
@@ -229,7 +231,8 @@ function PositionTable({ rates }: { rates: PositionRate[] }) {
   </ReportTable>;
 }
 
-const VIEWS = [["leader", "By Leader"], ["position", "By Position"]] as const;
+const EXPORT_COLUMNS: ReportColumn<string[]>[] = ["Leader", "Position", ...ALLOWANCE_KINDS.map((kind) => kind.label), "Total"].map((header, index) => ({ header, value: (row) => row[index] }));
+const VIEWS = [["leader", "By Leader", UserRound], ["position", "By Position", BriefcaseBusiness], ["graphs", "Graphs", ChartColumn]] as const;
 const POSITION_FILTERS = [{ value: "all", label: "All positions" }, ...(["SVD", "SSM", "SM"] as const).map((value) => ({ value, label: positionName(value) }))];
 
 export function LeaderAllowancesReportPanel() {
@@ -245,6 +248,8 @@ export function LeaderAllowancesReportPanel() {
   const shown = rows.filter((row) => (position === "all" || row.position === position) && matchesSearch(search, row.leader ?? ""));
   const rates = register?.positionRates?.filter((rate) => position === "all" || rate.position === position);
   const byLeader = view === "leader";
+  const graphs = useAllowanceGraphs({ month: register?.month ?? "", rows: shown, position, search, load: view === "graphs" });
+  const exportRows = shown.map((row) => [row.leader ?? "", positionName(row.position), ...ALLOWANCE_KINDS.map((kind) => formatPeso(row.result[kind.result])), formatPeso(totalOf(row))]);
   const stat = { loading: validMonth && query.isLoading, error: validMonth ? query.error : null };
 
   return <section aria-label="Leader allowances report" className="tw:grid tw:min-w-0 tw:gap-4">
@@ -254,11 +259,11 @@ export function LeaderAllowancesReportPanel() {
     </AdminStatGrid>
     <FilterBar
       search={search}
-      onSearch={byLeader ? (value) => { setSearch(value); setPage(1); } : undefined}
+      onSearch={view !== "position" ? (value) => { setSearch(value); setPage(1); } : undefined}
       searchLabel="Search leaders"
       filters={[{ label: "Allowance position filter", value: position, onChange: (value) => { setPosition(value); setPage(1); }, options: POSITION_FILTERS }]}
       header={<div role="group" aria-label="Report view" className="tw:flex tw:flex-wrap tw:gap-2">
-        {VIEWS.map(([key, label]) => <Button key={key} type="button" variant={view === key ? "default" : "outline"} aria-pressed={view === key} onClick={() => setView(key)}><span>{label}</span></Button>)}
+        {VIEWS.map(([key, label, Icon]) => <Button key={key} type="button" variant={view === key ? "default" : "outline"} aria-pressed={view === key} onClick={() => setView(key)}><Icon aria-hidden="true" /><span>{label}</span></Button>)}
       </div>}
     >
       <div className="tw:grid tw:gap-2">
@@ -266,13 +271,14 @@ export function LeaderAllowancesReportPanel() {
         <Input id={monthId} type="month" value={month} disabled={query.isFetching} onChange={(event) => { setMonth(event.currentTarget.value); setPage(1); }} />
       </div>
       {register ? <PayrollExports month={register.month} scope="allowances" triggerLabel="Export allowances" triggerClassName="tw:h-11" /> : null}
+      {register ? <ReportExport report="Leader Allowances" fileName={`leader-allowances-${register.month}`} label="PDF/Print" pdfOnly columns={EXPORT_COLUMNS} rows={exportRows} range={null} metadata={[`Payroll month: ${register.month}${register.lifecycle === "draft" ? " (estimate)" : ""}`, "Before adjustments and deductions. Open months are estimates.", ...describeFilters([position !== "all" && `Position: ${position}`, search.trim() && `Search "${search.trim()}"`])]} graphs={graphs.printable} /> : null}
     </FilterBar>
     {register?.issues.length ? <div role="alert" className="tw:rounded-lg tw:border tw:border-border tw:p-3 tw:text-sm">
       <p className="tw:m-0 tw:font-semibold">Payroll issues for this month</p>
       <ul className="tw:my-0 tw:list-disc tw:pl-5">{register.issues.map((issue, index) => <li key={index}>{issue}</li>)}</ul>
     </div> : null}
     {validMonth ? <QueryState isLoading={query.isLoading} error={query.error} onRetry={() => void query.refetch()}>
-      {!register ? null : byLeader ? <>
+      {!register ? null : view === "graphs" ? graphs.section : byLeader ? <>
         <LeaderCards rows={shown} page={page} onPageChange={setPage} daysInMonth={new Date(Date.UTC(Number(register.month.slice(0, 4)), Number(register.month.slice(5, 7)), 0)).getUTCDate()} />
       </> : rates ? <>
         <PositionTable rates={rates} />

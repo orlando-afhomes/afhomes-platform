@@ -10,8 +10,11 @@ import { FilterBar } from "@/shared/components/modern/filter-bar";
 import { parseManilaDateOnly } from "@/shared/lib/dates";
 import { formatDate } from "@/shared/lib/format-date";
 import { commissionRoleLabel, commissionStatusLabel } from "@/modules/commissions/types";
+import { commissionPaidDate } from "@/modules/reports/commission-movement";
 import { formatBasisPoints, formatPeso } from "@/shared/lib/money";
 import { matchesSearch, optionsFrom } from "@/shared/lib/search";
+import { useCommissionGraphs } from "../components/commission-graphs";
+import { useAdminAreaTabAccess } from "../use-navigation";
 import { describeFilters, ReportFrame, ReportTable, useReportRange, type ReportColumn, type ReportTotal } from "../components/report-shell";
 
 function formatEffectiveDate(date: string): string {
@@ -47,15 +50,12 @@ const COLUMNS: ReportColumn<CommissionView>[] = [
   { header: "Paid", value: (item) => (item.payout?.confirmedAt ? formatDate(item.payout.countedDate ?? item.payout.payoutDate) : ""), screen: false },
 ];
 
-/** Paid date of a commission: confirmed disbursement only, on its counted date or payout date (doc 08). */
-const paidDate = (item: CommissionView) => (item.payout?.confirmedAt ? item.payout.countedDate ?? item.payout.payoutDate : null);
-
 /** Commission figures: approvals by approval date and confirmed payouts by disbursement date. Approved is not Paid. */
 export function useCommissionFigures(range: { inRange: (date: string | null | undefined) => boolean }) {
   const commissions = useCommissions();
   const commissionList = useMemo(() => commissions.data ?? [], [commissions.data]);
   const approvedInPeriod = commissionList.filter((item) => range.inRange(item.approvedAt)).reduce((sum, item) => sum + item.amountCentavos, 0);
-  const paidInPeriod = commissionList.filter((item) => range.inRange(paidDate(item))).reduce((sum, item) => sum + item.amountCentavos, 0);
+  const paidInPeriod = commissionList.filter((item) => range.inRange(commissionPaidDate(item))).reduce((sum, item) => sum + item.amountCentavos, 0);
   const approvedUnpaid = commissionList.filter((item) => item.status === "approved").reduce((sum, item) => sum + item.amountCentavos, 0);
   return { commissions, commissionList, approvedInPeriod, paidInPeriod, approvedUnpaid };
 }
@@ -63,8 +63,11 @@ export function useCommissionFigures(range: { inRange: (date: string | null | un
 /** Commission report body without page chrome, for the Reports area tab. */
 export function CommissionReportPanel() {
   const range = useReportRange();
+  // Graphs are for management, the same people who see the Teams tab.
+  const showGraphs = useAdminAreaTabAccess("reports").teams;
+  const graphs = useCommissionGraphs(showGraphs);
   const { commissions, commissionList, approvedInPeriod, paidInPeriod, approvedUnpaid } = useCommissionFigures(range);
-  const inPeriod = useMemo(() => commissionList.filter((item) => range.inRange(item.releaseDate) || range.inRange(item.approvedAt) || range.inRange(paidDate(item))), [commissionList, range]);
+  const inPeriod = useMemo(() => commissionList.filter((item) => range.inRange(item.releaseDate) || range.inRange(item.approvedAt) || range.inRange(commissionPaidDate(item))), [commissionList, range]);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [role, setRole] = useState("all");
@@ -88,7 +91,8 @@ export function CommissionReportPanel() {
         <AdminStatCard loading={commissions.isLoading} error={commissions.error} label="Paid" value={<Money value={paidInPeriod} />} icon={Banknote} tone="success" />
         <AdminStatCard loading={commissions.isLoading} error={commissions.error} label="Approved, Unpaid" value={<Money value={approvedUnpaid} />} icon={Clock} tone="accent" />
       </AdminStatGrid>
-      <ReportTable report="Commission Report" fileName="commissions" range={range} metadata={metadata} columns={COLUMNS} rows={rows} totals={totals} getRowId={(row) => row.id} unreadRecordType="commission" loading={commissions.isLoading} error={commissions.error} emptyText="No commissions match."
+      {showGraphs ? graphs.section : null}
+      <ReportTable graphs={graphs.printable} report="Commission Report" fileName="commissions" range={range} metadata={metadata} columns={COLUMNS} rows={rows} totals={totals} getRowId={(row) => row.id} unreadRecordType="commission" loading={commissions.isLoading} error={commissions.error} emptyText="No commissions match."
         filters={(exportButton) => <FilterBar search={search} onSearch={setSearch} searchLabel="Search commissions" filters={[
           { label: "Commission status filter", value: status, onChange: setStatus, options: optionsFrom("All statuses", inPeriod.map((item) => item.status), commissionStatusLabel) },
           { label: "Commission role filter", value: role, onChange: setRole, options: optionsFrom("All roles", inPeriod.map((item) => item.role), commissionRoleLabel) },

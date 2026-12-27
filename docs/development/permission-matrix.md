@@ -467,3 +467,15 @@ Rule-required approvals (proposed; owner decision still pending on the five mark
 
 1. Public Customer Lookup is marked removed from scope (owner ruling R11; `11` §21) in sections 1.1, 3, 5 and 12.
 2. Commission rates are dated position DSC/DRI rate periods with optional seller-specific overrides set by Admin or Super Admin and frozen on the sale (`08` §9.1–9.2; supersedes the 2026-11-12 per-person default wording), replacing Finance-set percentages; Stay Points earning is replaced by Annual Welcome Gift tranche release (`09`); receipt approval cites `07` §5.2 (Finance, Admin or Super Admin).
+
+## Report graphs (2026-12-23, approved and built locally, not released)
+
+| View | Super Admin | Admin | Finance | Sellers and others |
+|---|---|---|---|---|
+| Teams report | View | View | View | No access |
+| Commission graphs | View | View | View | No access; sellers keep their current Commission report |
+| Allowance graphs | Same as the Leader Allowances report today | | | |
+
+The server enforces these; hiding a tab is not authorization (doc 11 amendment, 2026-12-23).
+
+The Dashboard Sales Performance chart (2026-12-23) follows the Teams report row above: Super Admin, Admin and Finance only.

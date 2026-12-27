@@ -14,6 +14,7 @@ import { currentManilaYear } from "@/modules/customers/customer-number";
 import { customerAttributionErrors, sellerUpline } from "@/modules/customers/attribution";
 import { referralNumberOf } from "@/modules/customers/referral-number";
 import { CustomerIdImagePreview, type CustomerIdImagePreviewState } from "./customer-preview";
+import { IdReader, type IdChoice } from "./id-reader";
 import { CheckboxField, EmailField, GovernmentIdFields, MiddleNameField, PersonNameField, PhilippineAddressFields, PhilippineLandlineField, PhilippineMobileField, RadioCardField, SelectField, StandardDateField, SuffixField, TextField, TIN_DISPLAY_LENGTH, TinField } from "@/shared/forms/modern";
 import { OfficeAddressFields } from "@/shared/forms/modern/structured-fields";
 import { Button } from "@/shared/ui/button";
@@ -92,12 +93,13 @@ export const CIVIL_CARDS = CIVIL_STATUS_OPTIONS.map((option) => {
   return { ...option, icon: <Icon className="tw:size-3.5" /> };
 });
 
-export function IdentitySection({ draft, set, errors }: SectionProps) {
+export function IdentitySection({ draft, set, errors, idPreview, idChoice }: SectionProps & { idPreview?: CustomerIdImagePreviewState; idChoice?: IdChoice }) {
   const age = computeAge(draft.dateOfBirth);
   const { markTouched, localError } = useTouchedFields();
   return (
     <SectionBlock title="Personal Details" description="Name, gender, civil status, and birth date as shown on the customer's government ID." icon={<UserRound className="tw:size-4" />}>
       <FormGrid>
+        {idPreview ? <IdReader holder="primary" preview={idPreview} draft={draft} set={set} choice={idChoice} /> : null}
         <SelectField label="Prefix" value={draft.prefix || undefined} options={PREFIX_OPTIONS} onChange={(value) => set("prefix", value)} allowClear clearLabel="No prefix" placeholder="Search prefix" hint="Optional." />
         <PersonNameField
           label="First name"
@@ -356,6 +358,7 @@ export function SecondaryHolderSection({ draft, set, errors, newApplication, idP
     <>
       <SectionBlock title="Personal Details (Extra Cardholder)" description="Name, gender, civil status, and birth date of the secondary card holder as shown on their government ID." icon={<UserRound className="tw:size-4" />}>
         <FormGrid>
+          {idPreview ? <IdReader holder="supplementary" preview={idPreview} draft={draft} set={set} /> : null}
           <SelectField label="Prefix (Extra cardholder)" value={draft.secPrefix || undefined} options={PREFIX_OPTIONS} onChange={(value) => set("secPrefix", value)} allowClear clearLabel="No prefix" placeholder="Search prefix" hint="Optional." />
           <PersonNameField
             label="First name (Extra cardholder)"
@@ -556,29 +559,13 @@ export function AttributionSection({ draft, set, errors, members, nextCustomerNu
     [members, pendingOstIds],
   );
   const closingSeller = members.find((member) => member.id === closingSellerId);
-  const referrer = members.find((member) => member.id === referrerId);
-  // Same-team rule (owner instruction 2026-11-20): each list follows the other party's team.
-  const closingOptions = useMemo(
-    () => (referrer ? sellerOptions.filter((option) => members.find((member) => member.id === option.value)?.branchId === referrer.branchId) : sellerOptions),
-    [sellerOptions, members, referrer],
-  );
-  const referrerOptions = useMemo(
-    () => (closingSeller ? sellerOptions.filter((option) => members.find((member) => member.id === option.value)?.branchId === closingSeller.branchId) : sellerOptions),
-    [sellerOptions, members, closingSeller],
-  );
-  const chooseClosingSeller = (value: string) => {
-    set("ownerMemberId", value);
-    const nextTeam = members.find((member) => member.id === value)?.branchId;
-    if (referrer && nextTeam !== referrer.branchId) {
-      set("referrerMemberId", "");
-      set("recommenderMemberId", "");
-    }
-  };
+  // The referrer may sit under another SVD (company rulebook; owner decision 2026-12-23). A seller sees only the sellers of
+  // their own account, so the office records an outside referrer and the seller's form keeps it.
+  const referrerOptions = !office && referrerId && !sellerOptions.some((option) => option.value === referrerId)
+    ? [...sellerOptions, { value: referrerId, label: "Recorded by the office" }] : sellerOptions;
   const chooseReferrer = (value: string) => {
     set("referrerMemberId", value);
     set("recommenderMemberId", value);
-    const nextTeam = members.find((member) => member.id === value)?.branchId;
-    if (closingSeller && nextTeam !== closingSeller.branchId) set("ownerMemberId", "");
   };
   const upline = useMemo(() => sellerUpline(members, closingSellerId), [members, closingSellerId]);
   const sameSeller = Boolean(closingSellerId) && closingSellerId === referrerId;
@@ -602,12 +589,12 @@ export function AttributionSection({ draft, set, errors, members, nextCustomerNu
             disabled={pendingOstIds === null}
             error={errors.ownerMemberId}
             value={closingSellerId || undefined}
-            options={closingOptions}
-            onChange={chooseClosingSeller}
+            options={sellerOptions}
+            onChange={(value) => set("ownerMemberId", value)}
             allowClear
             clearLabel="No closing seller yet"
             placeholder="Type to search sellers"
-            hint={accreditationHint ?? "Internal Seller (IST) or Outsourced Seller (OST) in the same team. Required before approval."}
+            hint={accreditationHint ?? "Internal Seller (IST) or Outsourced Seller (OST). Required before approval."}
           />
         ) : (
           <TextField label="Closing seller" value={closingSeller ? attributionPartyLabel(closingSeller) : "You (the seller starting this draft)"} onChange={() => {}} disabled hint="The office confirms the closing seller before approval." />
@@ -622,7 +609,7 @@ export function AttributionSection({ draft, set, errors, members, nextCustomerNu
           allowClear
           clearLabel="No referrer"
           placeholder="Type to search sellers"
-          hint={accreditationHint ?? "Optional. Only teammates of the closing seller are listed; may be the same person, verified with a dated referral."}
+          hint={accreditationHint ?? (office ? "Optional. May be from another team, or the same person, verified with a dated referral." : "Optional. The office records a referrer from another team.")}
         />
         {office && sameSeller ? (
           <>

@@ -60,15 +60,6 @@ export function IgpSaleDialog({ register, sale, mode, onClose }: {
   const receiptDate = entry === "reservation" ? date : paidDate;
   const title = { record: "Record property sale (IGP)", reissue: "Reissue Series Number", correct: "Correct property sale (IGP)" }[mode];
   const sellers = register.sellers.filter(({ value }) => register.accreditations.some(({ memberId }) => value === memberId));
-  // Same-team rule: each picker follows the other party's team (owner instruction 2026-11-20).
-  const closingOptions = useMemo(() => {
-    const branch = mode === "record" ? sellers.find((sellerOption) => sellerOption.value === referrer)?.branchId : undefined;
-    return branch ? sellers.filter((sellerOption) => sellerOption.branchId === branch) : sellers;
-  }, [sellers, referrer, mode]);
-  const referrerOptions = useMemo(() => {
-    const branch = sellers.find((sellerOption) => sellerOption.value === (mode === "record" ? seller : sale?.sellerMemberId))?.branchId;
-    return branch ? sellers.filter((sellerOption) => sellerOption.branchId === branch) : sellers;
-  }, [sellers, seller, mode, sale]);
   const catalog = useIgpCatalog(mode !== "correct");
   const projectOptions = useMemo(() => {
     const options = (catalog.data?.projects ?? []).filter(({ status, id }) => status === "active" || id === sale?.projectId)
@@ -110,8 +101,8 @@ export function IgpSaleDialog({ register, sale, mode, onClose }: {
         {scheme === "T" && <TextField label="Term in months" value={term} inputMode="numeric" required onChange={setTerm} />}
         <SelectField label="Contract type" value={clauses} options={[{ value: "S", label: "Standard" }, { value: "N", label: "Non-Standard" }]} onChange={setClauses} />
       </>}
-      {mode === "record" && <SelectField label="Closing seller" value={seller} options={closingOptions} required onChange={(value) => { setSeller(value); if (referrer && referrerOptions.length > 0 && !referrerOptions.some((option) => option.value === referrer)) setReferrer(""); }} />}
-      {mode !== "reissue" && <SelectField label="Referrer" value={referrer} options={referrerOptions} allowClear onChange={(value) => { setReferrer(value); if (seller && value && closingOptions.length > 0 && !closingOptions.some((option) => option.value === seller)) setSeller(""); }} />}
+      {mode === "record" && <SelectField label="Closing seller" value={seller} options={sellers} required onChange={setSeller} />}
+      {mode !== "reissue" && <SelectField label="Referrer" value={referrer} options={sellers} allowClear onChange={setReferrer} />}
       {mode !== "reissue" && seller && seller === referrer && <>
         <TextField label="Referral number" value={referralNumberOf(sale?.referralReference) ?? "Assigned when you save (RF-YYYY-NNNN)"} disabled onChange={() => undefined} hint={sale?.referralReference && !referralNumberOf(sale.referralReference) ? `Earlier reference: ${sale.referralReference}` : undefined} />
         <StandardDateField label="Referral form date" value={referralDate} required onChange={setReferralDate} hint="The date on the separate referral. The approver checks the form." />

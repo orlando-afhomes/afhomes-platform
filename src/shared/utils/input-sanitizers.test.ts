@@ -26,6 +26,7 @@ import {
   normalizeTin,
   uppercaseGovId,
 } from "./input-sanitizers";
+import { validateGovIdNumber } from "@/shared/forms/validation/identification";
 
 describe("input sanitizers", () => {
   it("strips non-name characters", () => {
@@ -216,7 +217,7 @@ describe("govIdPolicyFor", () => {
   });
 
   it("uses the numeric policy for National ID and digit-only ID types", () => {
-    for (const idType of ["Philippine National ID", "National ID", "TIN", "SSS ID", "GSIS ID", "UMID", "PRC ID"]) {
+    for (const idType of ["Philippine National ID", "National ID", "TIN", "SSS ID", "GSIS ID", "UMID", "PRC ID", "PhilHealth ID", "Pag-IBIG ID", "pag_ibig_id", "TIN ID"]) {
       expect(govIdPolicyFor(idType), idType).toBe("numeric");
     }
   });
@@ -324,6 +325,9 @@ describe("govIdSampleFor", () => {
       ["PRC ID", "0123456"],
       ["Voter's ID", "1234-5678A-C1234BCD"],
       ["Postal ID", "A123456789012 P"],
+      ["PhilHealth ID", "12-345678901-2"],
+      ["Pag-IBIG ID", "1234-5678-9012"],
+      ["TIN ID", "123-456-789"],
       ["Other", "ABC123456"],
     ];
     for (const [idType, sample] of samples) {
@@ -343,6 +347,18 @@ describe("formatGovernmentIdNumber", () => {
   it("groups the SSS and UMID numbers in their printed shapes", () => {
     expect(formatGovernmentIdNumber("1234567890", "SSS ID")).toBe("12-3456789-0");
     expect(formatGovernmentIdNumber("123456789012", "UMID")).toBe("1234-5678901-2");
+  });
+
+  it("groups the PhilHealth, Pag-IBIG and TIN numbers in their printed shapes, and never cuts a longer number", () => {
+    expect(formatGovernmentIdNumber("123456789012", "PhilHealth ID")).toBe("12-345678901-2");
+    expect(formatGovernmentIdNumber("1234 5678 9012", "Pag-IBIG ID")).toBe("1234-5678-9012");
+    expect(formatGovernmentIdNumber("123456789", "TIN ID")).toBe("123-456-789");
+    for (const [type, number] of [["SSS ID", "12-3456789-0"], ["UMID", "1234-5678901-2"], ["Philippine National ID", "1234-5678-9012-3456"]] as const) {
+      const asTin = formatGovernmentIdNumber(number, "TIN ID");
+      expect(validateGovIdNumber(asTin, "TIN ID")).toBe("TIN must be 9 digits.");
+      expect(formatGovernmentIdNumber(asTin, type)).toBe(number);
+    }
+    expect(validateGovIdNumber(formatGovernmentIdNumber("1234-5678-9012-3456", "PhilHealth ID"), "PhilHealth ID")).toBe("Enter a valid PhilHealth number (12 digits).");
   });
 
   it("groups a driver's license as letter + 2-2-6 and keeps older digits", () => {

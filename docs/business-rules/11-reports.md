@@ -674,3 +674,34 @@ These rulings take precedence over earlier text in this document where they diff
 5. **IGP reporting.** IGP sales (doc 14) count in sales and team KPIs at their Closed Deal (10%); IGP stages and Series Number reporting follow doc 14 and doc 13.
 
 Numbering note: item numbers are kept as first cited; the master follow-up list is in `docs/implementation/decision-register.md`.
+
+## Owner decision amendment: Report graphs (2026-12-23)
+
+Status: **APPROVED and built locally (2026-12-23); not released.**
+
+1. **Where.** A new Teams report, plus graphs inside the Commissions and Leader Allowances reports. Bar, line, pie and table views, computed by the server from approved records.
+2. **Teams.** Closed Deal TCP, Collections and Reservations, shown separately, one team per SVD, opening to its SSM and SM teams. Attribution and reservation rules are in doc 13 (this date). "TCP collected" is not a company term and is not used.
+3. **Commissions.** Approved and Paid, never added together. VIP only until IGP commissions are built.
+4. **Allowances.** BA, PA and PB from Leader Payroll results. Open months are labelled as estimates.
+5. **Access.** The Teams report and the commission graphs: Super Administrator, Administrator and Finance. Sellers keep their current Commission report without graphs. Allowance graphs follow the existing Leader Allowances access.
+6. **Default period.** January to the current month.
+7. **Print and PDF.** An "Include graphs" switch, on by default, then one checkbox per graph. Leader Allowances gains a PDF with the same choice. Excel and CSV stay data only.
+
+## Owner decision amendment: Sales Performance chart (2026-12-23)
+
+Status: **APPROVED and built locally; not released.** The President's messages ask for this chart; two readings below are pending the President's confirmation.
+
+1. **Chart.** Per team: Closed Deal TCP, Collected Current Month and Collected Previous Month/s, side by side, with the amounts above the bars. In the Teams report and on the Super Administrator, Administrator and Finance Dashboard.
+2. **TCP bar.** Closed Deals only. A reservation fee alone is not sales performance (IST service contracts v2.4). *Pending President confirmation.*
+3. **Current and previous.** Split rule in doc 13 of this date. *Pending President confirmation.*
+4. **Show by.** SVD, SSM or SM teams side by side, starting on SVD.
+5. **Image.** Each report graph can be downloaded as a picture for a presentation; every download is audited.
+
+## Owner decision amendment: Graph views (2026-12-23)
+
+Status: **APPROVED and built locally; not released.** It follows the President's "customizable ... pwede bar, line saka pie". The President has not confirmed this reading.
+
+1. Every report graph offers **Bar, Line, Pie and Table**. The panel for hiding, reordering, resizing and choosing teams is removed. This replaces that part of the earlier graph amendments.
+2. A line shows movement by month. A pie shows shares of one figure. Approved and Paid are never added together, so commission pies use Approved only.
+3. On the Dashboard, Bar and Pie show the chosen month; Line shows January to that month.
+4. The chosen view is remembered per account on the browser, and PDF and Print use it.

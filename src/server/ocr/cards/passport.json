@@ -1,0 +1,140 @@
+{
+  "id": "ph.dfa.passport",
+  "revision": "r1-synthetic",
+  "flag": "ph.passport",
+  "status": "experimental: printed labels from public sample images of the Philippine ePassport data page; MRZ per ICAO Doc 9303 Part 4 (TD3) with type code P< or PP (DFA, from 1 March 2026). Synthetic fixtures only; not validated on authorized samples",
+  "detect": {
+    "headings": [
+      "pasaporte",
+      "passport"
+    ],
+    "min_headings": 1,
+    "markers": [
+      "pasaporte blg",
+      "passport no",
+      "petsa ng pagkawalang bisa",
+      "maykapangyarihang nagkaloob",
+      "kodigo ng bansa"
+    ],
+    "min_markers": 2,
+    "min_labels": 2,
+    "mrz": [
+      "PHL"
+    ],
+    "exclude": [
+      "driver",
+      "license",
+      "umid",
+      "unified multi purpose",
+      "pambansang pagkakakilanlan",
+      "postal"
+    ],
+    "generic_headings": [
+      "republika ng pilipinas",
+      "republic of the philippines"
+    ]
+  },
+  "layout": {
+    "value_position": "below",
+    "x_tolerance": 0.06,
+    "max_gap_lines": 3.0,
+    "stop_labels": [
+      "uri / type",
+      "kodigo ng bansa",
+      "country code",
+      "pasaporte blg",
+      "passport no",
+      "petsa ng kapanganakan",
+      "date of birth",
+      "kasarian",
+      "sex",
+      "nasyonalidad",
+      "nationality",
+      "lugar ng kapanganakan",
+      "place of birth",
+      "petsa ng pagkakaloob",
+      "date of issue",
+      "petsa ng pagkawalang bisa",
+      "valid until",
+      "date of expiry",
+      "maykapangyarihang nagkaloob",
+      "authority"
+    ]
+  },
+  "fields": {
+    "surname": {
+      "labels": [
+        "apelyido / surname",
+        "surname"
+      ],
+      "type": "name",
+      "max_lines": 1,
+      "upper": true
+    },
+    "given_names": {
+      "labels": [
+        "mga pangalan / given names",
+        "pangalan / given names",
+        "given names"
+      ],
+      "type": "name",
+      "max_lines": 1,
+      "upper": true
+    },
+    "middle_name": {
+      "labels": [
+        "panggitnang apelyido / middle name",
+        "middle name"
+      ],
+      "type": "name",
+      "max_lines": 1,
+      "upper": true,
+      "optional": true
+    },
+    "sex": {
+      "labels": [
+        "kasarian / sex"
+      ],
+      "type": "code",
+      "in_row": "\\b[MF]\\b",
+      "map": {
+        "M": "M",
+        "F": "F",
+        "MALE": "M",
+        "FEMALE": "F",
+        "LALAKI": "M",
+        "BABAE": "F"
+      },
+      "max_lines": 1
+    },
+    "nationality": {
+      "labels": [
+        "nasyonalidad / nationality"
+      ],
+      "type": "code",
+      "in_row": "\\bFILIPINO\\b",
+      "map": {
+        "FILIPINO": "FILIPINO"
+      },
+      "max_lines": 1
+    },
+    "id_number": {
+      "labels": [
+        "pasaporte blg / passport no"
+      ],
+      "type": "id_number",
+      "in_row": "\\b(?:[A-Z]\\d{7}[A-Z]|[A-Z]{2}\\d{7})\\b",
+      "pattern": "[A-Z]\\d{7}[A-Z]|[A-Z]{2}\\d{7}",
+      "max_lines": 1
+    }
+  },
+  "not_on_card": [
+    "address"
+  ],
+  "thresholds": {
+    "tesseract": 80,
+    "rapidocr": 85,
+    "default": 90
+  },
+  "document_name": "Philippine Passport"
+}

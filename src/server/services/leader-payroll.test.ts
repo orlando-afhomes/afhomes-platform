@@ -7,7 +7,7 @@ import { getDevIdentity } from "@/data/seed/dev-identities";
 import type { PayrollRowView } from "@/data/contracts/leader-payroll";
 import { calculatePayroll } from "@/modules/commissions/payroll-calc";
 import { payrollPosition, type PayrollLedger } from "@/modules/commissions/payroll-ledger";
-import { payrollRegisterTotals, runPayrollCommand, payrollView } from "./leader-payroll";
+import { payrollHistory, payrollRegisterTotals, runPayrollCommand, payrollView } from "./leader-payroll";
 
 type TestPayrollState = { ledger: PayrollLedger; released?: boolean; snapshot?: PayrollRowView[] };
 const states = new Map<string, { version: number; state: TestPayrollState }>();
@@ -24,7 +24,8 @@ vi.mock("./payroll-store", () => ({
   writePayroll: async (_actor: unknown, month: string, _version: number | undefined, state: { ledger: PayrollLedger }) => { states.set(month, { version: 1, state }); },
 }));
 vi.mock("@/server/repositories/records", async (load) => ({ ...await load<typeof import("@/server/repositories/records")>(), loadCommissionClawbacks: async () => [] }));
-vi.mock("./payroll-sources", () => ({ buildPayrollSources: async (month: string) => ({
+let recordReads = 0;
+vi.mock("./payroll-sources", () => ({ loadPayrollRecords: async () => { recordReads += 1; return {}; }, buildPayrollSources: async (month: string) => ({
   names: new Map([[memberId, "Leader"]]), signedDates: new Map(), effectiveDate: () => (month >= "2027-01" ? "2027-01-01" : null), override: () => ownRate, calculation: calculatePayroll({
     month, vacancies: [],
     members: [{ id: memberId, position: "SM", parentId: null, contractStartDate: "2026-10-01", appointmentDate: "2026-10-01", engagementEndDate: null, suspensionPeriods: [] }],
@@ -43,7 +44,7 @@ vi.mock("./payroll-evidence", () => ({ assertPayrollEvidence: async () => {} }))
 
 const actor = { userId: "finance", identity: getDevIdentity("dev-finance"), portal: "admin", accountStatus: "active" } as const;
 const admin = { ...actor, userId: "admin", identity: getDevIdentity("dev-admin") };
-afterEach(() => { states.clear(); baTarget = 100; ownRate = null; vi.unstubAllEnvs(); });
+afterEach(() => { states.clear(); recordReads = 0; baTarget = 100; ownRate = null; vi.unstubAllEnvs(); });
 
 it("exposes the draft targets and the same production inputs and amounts used in Leader Payroll", async () => {
   expect(await payrollView(actor, "2027-02")).toMatchObject({ lifecycle: "draft", rows: [{
@@ -152,4 +153,18 @@ it("sums every register column for the export total row", () => {
     baCentavos: 300, paCentavos: 70, pbCentavos: 25, deductionsCentavos: 10,
     adjustmentsCentavos: -3, netCentavos: 382, confirmedCentavos: 100, balanceCentavos: 282,
   });
+});
+
+it("answers the year's months with one read of the records, equal to each month's register", async () => {
+  const snapshot = (await payrollView(actor, "2027-01")).rows.map((row) => ({ ...row, result: { baCentavos: 7, paCentavos: 0, pbCentavos: 0 } }));
+  states.set("2027-01", { version: 1, state: { ledger: [], snapshot } });
+  recordReads = 0;
+  const { months } = await payrollHistory(actor, "2027-03");
+  expect(months.map(({ month, lifecycle }) => [month, lifecycle])).toEqual([["2027-01", "closed"], ["2027-02", "draft"], ["2027-03", "draft"]]);
+  expect(recordReads).toBe(1);
+  for (const { month, rows } of months) {
+    const register = await payrollView(actor, month);
+    expect(rows).toEqual(register.rows.map(({ memberId: id, memberName, position, result }) => ({ memberId: id, memberName, position, result })));
+  }
+  await expect(payrollHistory({ ...actor, identity: getDevIdentity("dev-clerk") }, "2027-03")).rejects.toMatchObject({ status: 403 });
 });

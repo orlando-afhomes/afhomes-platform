@@ -13,13 +13,15 @@ import { MembershipReportPanel } from "./membership-report";
 import { PromoPointsReportPanel } from "./promo-report";
 import { SalesReportPanel } from "./sales-report";
 import { StayPointsReportPanel } from "./stay-report";
+import { TeamsReportPanel } from "./teams-report";
 
 type ReportsTab = AdminAreaTabValue<"reports">;
 
-const PANELS: Record<ReportKey | "allowances", () => React.ReactNode> = {
+const PANELS: Record<ReportKey | "allowances" | "teams", () => React.ReactNode> = {
   sales: () => <SalesReportPanel />,
   customers: () => <CustomerGrowthReportPanel />,
   collections: () => <CollectionsReportPanel />,
+  teams: () => <TeamsReportPanel />,
   commissions: () => <CommissionReportPanel />,
   allowances: () => <LeaderAllowancesReportPanel />,
   membership: () => <MembershipReportPanel />,
@@ -34,7 +36,7 @@ export function ReportsAreaPage() {
     value,
     label,
     allowed: access[value as ReportsTab],
-    render: value === "summary" ? (select) => <ReportsSummaryPanel onOpen={select} /> : PANELS[value as ReportKey | "allowances"],
+    render: value === "summary" ? (select) => <ReportsSummaryPanel onOpen={select} /> : PANELS[value as ReportKey | "allowances" | "teams"],
   }));
   return (
     <ReportRangeProvider>

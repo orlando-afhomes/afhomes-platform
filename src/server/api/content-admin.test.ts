@@ -46,6 +46,19 @@ describe.skipIf(!up)("settings content writes (emulators)", () => {
     if (outletId) await db.dbWrite(`mutation($k: String!) { outlet_deleteMany(where: { key: { eq: $k } }) }`, { k: outletId }).catch(() => undefined);
   });
 
+  it("stores a government ID type by its name, and refuses the same name again", async () => {
+    const label = `QA1223 ID-Type ${suffix}`;
+    const add = () => call(routes.referenceLists.POST as never, { path: "/api/v1/reference-lists", method: "POST", cookie: adminCookie, body: { list: "gov-id-type", label } });
+    const created = await add();
+    try {
+      expect(created.status).toBe(201);
+      expect(created.body.entry).toMatchObject({ value: label, label });
+      expect((await add()).status).toBe(409);
+    } finally {
+      if (created.body.entry) await db.dbWrite(`mutation($k: String!) { referenceEntry_deleteMany(where: { key: { eq: $k } }) }`, { k: created.body.entry.id });
+    }
+  });
+
   it("creates, edits, deactivates and deletes an unused reference entry", async () => {
     const created = await call(routes.referenceLists.POST as never, { path: "/api/v1/reference-lists", method: "POST", cookie: adminCookie, body: { list: "program-category", label: categoryLabel } });
     expect(created.status).toBe(201);

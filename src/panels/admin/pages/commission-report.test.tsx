@@ -1,6 +1,13 @@
-import { expect, it } from "vitest";
+import { cleanup, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { renderWithApi } from "@/test/api-harness";
 import type { CommissionView } from "@/data/contracts/commission-repository";
-import { ratePeriodText } from "./commission-report";
+import { CommissionReportPanel, ratePeriodText } from "./commission-report";
+
+// The record table is not under test, and its six columns trip the test-only column guard.
+vi.mock("@/shared/components/modern/data-table", async (load) => ({ ...await load<object>(), DataTable: () => <p>Records</p> }));
+
+afterEach(cleanup);
 
 const text = (item: Partial<CommissionView>) => ratePeriodText(item as CommissionView);
 
@@ -13,4 +20,17 @@ it("never says Not recorded and keeps the override, adjusted and issue-date labe
   expect(text({ rateSource: "adjusted" })).toBe("Adjusted rate");
   expect(text({ rateIssuedOn: "2027-02-03" })).toBe("Issued on 02/03/2027");
   expect(text({})).toBe("No date recorded");
+});
+
+it("shows the graphs to management and neither shows nor requests them for a seller", async () => {
+  const requested: string[] = [];
+  const track = (url: URL) => { requested.push(url.pathname); return undefined; };
+  renderWithApi(<CommissionReportPanel />, "dev-finance", track);
+  expect(await screen.findByRole("region", { name: "Commission graphs" })).toBeInTheDocument();
+  cleanup();
+  requested.length = 0;
+  renderWithApi(<CommissionReportPanel />, "dev-svd-a", track);
+  expect(await screen.findByText("Records")).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Commission graphs" })).toBeNull();
+  expect(requested).not.toContain("/api/v1/reports/commissions");
 });

@@ -1,0 +1,129 @@
+{
+  "id": "ph.psa.national_id.front",
+  "revision": "r1-synthetic",
+  "flag": "ph.national_id.front",
+  "status": "experimental: built from public layout descriptions and synthetic fixtures only; not validated on authorized samples",
+  "detect": {
+    "headings": [
+      "pambansang pagkakakilanlan",
+      "philippine identification card"
+    ],
+    "min_headings": 1,
+    "min_labels": 3,
+    "exclude": [
+      "driver",
+      "license",
+      "licence",
+      "passport",
+      "land transportation",
+      "postal",
+      "umid",
+      "unified multi purpose",
+      "social security",
+      "government service insurance",
+      "professional regulation",
+      "philhealth",
+      "commission on elections",
+      "voter",
+      "tax identification",
+      "pag ibig",
+      "senior citizen",
+      "person with disability",
+      "school",
+      "employee",
+      "company"
+    ],
+    "other_side": [
+      "kasarian / sex",
+      "uri ng dugo / blood type",
+      "kalagayang sibil / marital status",
+      "lugar ng kapanganakan / place of birth",
+      "petsa ng pagkakaloob / date of issue"
+    ],
+    "generic_headings": [
+      "republika ng pilipinas",
+      "republic of the philippines"
+    ]
+  },
+  "layout": {
+    "value_position": "below",
+    "x_tolerance": 0.06,
+    "max_gap_lines": 3.0
+  },
+  "fields": {
+    "surname": {
+      "labels": [
+        "apelyido / last name",
+        "apelyido",
+        "last name"
+      ],
+      "type": "name",
+      "max_lines": 1,
+      "upper": true
+    },
+    "given_names": {
+      "labels": [
+        "mga pangalan / given names",
+        "mga pangalan",
+        "given names"
+      ],
+      "type": "name",
+      "max_lines": 1,
+      "upper": true
+    },
+    "middle_name": {
+      "labels": [
+        "gitnang apelyido / middle name",
+        "gitnang apelyido",
+        "middle name"
+      ],
+      "type": "name",
+      "max_lines": 1,
+      "upper": true,
+      "optional": true
+    },
+    "birth_date": {
+      "labels": [
+        "petsa ng kapanganakan / date of birth",
+        "petsa ng kapanganakan",
+        "date of birth"
+      ],
+      "type": "date",
+      "max_lines": 1,
+      "formats": [
+        "%B %d %Y",
+        "%b %d %Y",
+        "%Y/%m/%d",
+        "%Y-%m-%d"
+      ]
+    },
+    "address": {
+      "labels": [
+        "tirahan / address",
+        "tirahan",
+        "address"
+      ],
+      "type": "address",
+      "max_lines": 3
+    },
+    "id_number": {
+      "labels": [],
+      "type": "id_number",
+      "anywhere": "\\b\\d{4}-\\d{4}-\\d{4}-\\d{4}\\b",
+      "pattern": "\\d{4}-\\d{4}-\\d{4}-\\d{4}",
+      "max_lines": 1
+    }
+  },
+  "thresholds": {
+    "tesseract": 80,
+    "rapidocr": 85,
+    "default": 90
+  },
+  "document_name": "PhilSys National ID",
+  "on_other_side": [
+    "sex"
+  ],
+  "not_on_card": [
+    "nationality"
+  ]
+}

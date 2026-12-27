@@ -287,13 +287,16 @@ export const SummaryQuery = z.object({
 }).refine((value) => value.from <= value.to, "The start date must not be after the end date.");
 export const CollectionsQuery = z.object({ from: dateOnly, to: dateOnly }).refine((value) => value.from <= value.to, "The start date must not be after the end date.");
 
+/** Months of the Teams report, at most five years. */
+export const TeamsQuery = CollectionsQuery.refine((value) => Number(value.to.slice(0, 4)) - Number(value.from.slice(0, 4)) < 5, "Choose a range of at most five years.");
+
 /** Paging for lists of views: up to 500 per page, cursor = the last id of the previous page. */
 export const PageQuery = z.object({ limit: z.coerce.number().int().min(1).max(500).default(100), after: idField.optional(), ...ListExtras });
 
 /** One report export audit event: name, format, range and row count only, never row data. */
 export const ReportExportBody = z.strictObject({
   report: z.string().min(1).max(120),
-  format: z.enum(["xlsx", "csv", "pdf"]),
+  format: z.enum(["xlsx", "csv", "pdf", "png"]),
   range: z.object({ from: dateOnly, to: dateOnly }).refine((value) => value.from <= value.to, "The start date must not be after the end date.").nullable(),
   rowCount: z.number().int().min(0).max(100_000),
 });

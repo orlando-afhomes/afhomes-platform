@@ -49,6 +49,26 @@ describe("assembling one month of leader payroll from platform records", () => {
     expect(ssm.extended.collectionsCentavos).toBe(pesos(100_000));
   });
 
+  it("credits both uplines when the referrer is from another team, and a shared leader once", () => {
+    const profile = (memberId: string, position: "SSM" | "SVD") => ({ memberId, position, version: 1, appointmentDate: "2026-09-01", engagementEndDate: null, suspensionPeriods: [], overrides: { ba: null, pa: null, pbRateBp: null } });
+    const run = (second: OrgMember[]) => calculatePayroll(assemblePayrollInput({
+      ...base,
+      members: [...base.members, ...second],
+      settings: { profiles: [...base.settings.profiles, profile("ssm-b", "SSM"), profile("svd-b", "SVD")], positionTerms: undefined },
+      sales: [sale("cross", "ctr-3", "ost", "ost-b", 1_000_000, "2026-11-03")],
+      payments: [payment("p3", "ctr-3", 300_000, "2026-11-04")],
+    }).input).leaders;
+    const credited = (leaders: ReturnType<typeof run>, id: string) => leaders.find((row) => row.memberId === id)!.extended.teamTcpCentavos;
+
+    // Two separate teams: each side is credited with the full sale.
+    const apart = run([member("svd-b", "SVD", null, "2026-09-01"), member("ssm-b", "SSM", "svd-b", "2026-09-01"), member("ost-b", "OST", "ssm-b", null)]);
+    for (const id of ["svd", "ssm", "svd-b", "ssm-b"]) expect(credited(apart, id), id).toBe(pesos(1_000_000));
+    // Same SVD above both people: that SVD counts the sale once.
+    const shared = run([member("svd-b", "SVD", null, "2026-09-01"), member("ssm-b", "SSM", "svd", "2026-09-01"), member("ost-b", "OST", "ssm-b", null)]);
+    expect(credited(shared, "svd")).toBe(pesos(1_000_000));
+    expect(credited(shared, "ssm-b")).toBe(pesos(1_000_000));
+  });
+
   it("counts a leader's own sale once in their team total", () => {
     const { input } = assemblePayrollInput({
       ...base,

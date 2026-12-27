@@ -83,7 +83,7 @@ describe("Teams report", () => {
     show();
     const user = userEvent.setup();
     await screen.findByRole("table", { name: "Sales Performance: data" });
-    for (const [option, rows] of [["Show by SSM", ["Cara Ssm", "No SSM"]], ["Show by SM", ["No SM"]]] as const) {
+    for (const [option, rows] of [["By SSM", ["Cara Ssm", "No SSM"]], ["By SM", ["No SM"]]] as const) {
       await user.click(screen.getByRole("combobox", { name: "Show by" }));
       await user.click(await screen.findByRole("option", { name: option }));
       const body = within(table("Sales Performance")).getAllByRole("row").slice(1);

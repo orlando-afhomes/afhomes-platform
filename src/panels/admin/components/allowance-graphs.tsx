@@ -32,7 +32,7 @@ export function useAllowanceGraphs({ month, rows, position, search, load }: { mo
   const months = history.data?.months ?? [];
   const monthRows = months.map((item) => item.rows.filter((row) => (position === "all" || row.position === position) && matchesSearch(search, row.memberName)));
   const totals = monthRows.map(amounts);
-  const monthCategories = months.map((item) => ({ key: item.month, label: item.lifecycle === "draft" ? `${monthLabel(item.month)} (estimate)` : monthLabel(item.month) }));
+  const monthCategories = months.map((item) => ({ key: item.month, label: monthLabel(item.month) }));
   const total = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0);
   const kindSeries = CODES.map((kind, index) => ({ key: kind.code, label: kind.code, color: graphColor(index + 1), values: totals.map((values) => values[index]) }));
   const monthly: GraphData = {

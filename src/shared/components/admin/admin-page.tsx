@@ -44,6 +44,7 @@ const withSectionHrefs = (items: BreadcrumbItem[]): BreadcrumbItem[] =>
 export function AdminPage({
   anyOf,
   title,
+  hideTitle = false,
   description,
   crumbs,
   actions,
@@ -55,6 +56,8 @@ export function AdminPage({
 }: {
   anyOf: readonly AdminModuleId[];
   title: string;
+  /** For a page that draws its own h1 inside its content. */
+  hideTitle?: boolean;
   /** One short sentence at most; prefer none (owner ruling 2026-11-15: less text). */
   description?: ReactNode;
   crumbs: BreadcrumbItem[];
@@ -92,7 +95,7 @@ export function AdminPage({
   return (
     <PageContainer>
       <Breadcrumbs items={withSectionHrefs([{ label: "Dashboard", href: "/admin" }, ...crumbs])} />
-      <DashboardHeader title={title} description={description} actions={actions} back={back} backInline={backInline} />
+      {hideTitle ? null : <DashboardHeader title={title} description={description} actions={actions} back={back} backInline={backInline} />}
       <div className="tw:mt-6 tw:flex tw:flex-col tw:gap-6">{children}</div>
     </PageContainer>
   );

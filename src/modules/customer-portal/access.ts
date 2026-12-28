@@ -38,8 +38,8 @@ export function pinProblem(pin: string, birthDate?: string | null): "format" | "
 
 type CardState = Pick<Membership, "status" | "financialHold" | "validityEndDate">;
 
-/** On the validity end date the card is already expired, as in the points engine. */
-const isExpired = (card: CardState, today: string) => card.status === "expired" || Boolean(card.validityEndDate && today >= card.validityEndDate);
+/** The validity end date is the last valid day, as in the points engine. */
+const isExpired = (card: CardState, today: string) => card.status === "expired" || Boolean(card.validityEndDate && today > card.validityEndDate);
 
 /** The states that may still sign in and look. A pending or cancelled card has no app access. */
 export function hasPortalAccess(status: Membership["status"]): boolean {

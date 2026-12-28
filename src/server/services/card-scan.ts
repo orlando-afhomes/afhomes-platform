@@ -25,7 +25,7 @@ export async function resolveCardCode(code: string): Promise<ScannedCard> {
   if (!portalAccess) throw oldCode();
   const membership = toMembership(portalAccess.membership);
   const { customer } = portalAccess;
-  if (!membership.cardId || membership.customerId !== customer.id || !hasPortalAccess(membership.status)) throw oldCode();
+  if (!membership.cardId || membership.customerId !== customer.id || !hasPortalAccess(membership.status) || membership.cardState?.stopped) throw oldCode();
   if (!sameHash(parsed.check, cardCheck({ id: portalAccess.id, version: portalAccess.version, customerId: customer.id, cardId: membership.cardId }))) throw oldCode();
   return { membership, customer };
 }

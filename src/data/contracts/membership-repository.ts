@@ -1,7 +1,9 @@
-import type { CardScanResult } from "@/modules/customer-portal/types";
+import type { AppAccessState, AppCodeResult, CardScanResult } from "@/modules/customer-portal/types";
+import type { VipActionInput, VipActionResult, VipArea, VipView } from "./vip-work";
+import type { VipRequestAction, VipRequestResult, VipRequestsOverview } from "./vip-requests";
+import type { CardAction, CardInfo, PosListFile, PosListStatus } from "@/data/contracts/card-service";
 import type { MockAsyncOptions } from "@/data/contracts/async-options";
-import type { AppAccessState, AppCodeResult } from "@/modules/customer-portal/types";
-import type { CardServiceInput, Membership } from "@/modules/membership/types";
+import type { CardClaimInput, CardServiceInput, Membership } from "@/modules/membership/types";
 
 export type MembershipView = Membership & {
   customerName: string;
@@ -23,7 +25,7 @@ export type CustomerLookupResult = {
   customerNumber: string | null;
   productCode: Membership["productCode"];
   vipNumber: string | null;
-  /** Provisional end date (D12). */
+  /** Last valid day; null until the card is claimed. */
   validUntil: string | null;
   weekdayPoints: number;
   weekendPoints: number;
@@ -45,7 +47,15 @@ export interface MembershipRepository {
   scanCard(code: string, options?: MockAsyncOptions): Promise<CardScanResult>;
   /** Official activation: needs a finalized contract, Finance-verified full settlement and a valid RA. Never regenerates a Card ID. */
   activate(id: string, options?: MockAsyncOptions): Promise<MembershipView>;
-  recordCardClaim(id: string, options?: MockAsyncOptions): Promise<MembershipView>;
+  recordCardClaim(id: string, input?: CardClaimInput, options?: MockAsyncOptions): Promise<MembershipView>;
+  cardInfo(id: string, options?: MockAsyncOptions): Promise<CardInfo>;
+  cardAction(id: string, input: CardAction, options?: MockAsyncOptions): Promise<CardInfo>;
+  posStatus(options?: MockAsyncOptions): Promise<PosListStatus>;
+  exportPosList(options?: MockAsyncOptions): Promise<PosListFile>;
+  vipArea(area: VipArea, options?: MockAsyncOptions): Promise<VipView>;
+  vipAct(area: VipArea, input: VipActionInput, options?: MockAsyncOptions): Promise<VipActionResult>;
+  vipRequests(options?: MockAsyncOptions): Promise<VipRequestsOverview>;
+  vipRequestAction(input: VipRequestAction, options?: MockAsyncOptions): Promise<VipRequestResult>;
   serviceCard(id: string, input: CardServiceInput, options?: MockAsyncOptions): Promise<MembershipView>;
   /** Gives a new one-time member app code. It cancels the previous code, the PIN and every open member session. The code is shown once. */
   issueAppCode(id: string, input: { idChecked: true }): Promise<AppCodeResult>;

@@ -155,13 +155,15 @@ function statusOf(tranche: PointsTranche, facts: { period: { from: string; to: s
   return tranche.qualifyingCentavos + facts.pendingCentavos >= tranche.minimumCentavos ? "checking" : "not_received";
 }
 
-const EVENT_KIND: Record<GiftLedgerEntry["type"], PortalEvent["kind"]> = { release: "received", waiver_release: "received", carry_in: "carried", transfer: "transferred", expiry: "expired" };
+// shortcut: upgrade holds and staff corrections have no member wording yet, so they are left out of this history.
+const EVENT_KIND: Partial<Record<GiftLedgerEntry["type"], PortalEvent["kind"]>> = { release: "received", waiver_release: "received", carry_in: "carried", transfer: "transferred", expiry: "expired" };
 
 /** The weekday and weekend halves of one gift, or of one closing day, are one line for the member. */
 function eventsOf(entries: readonly GiftLedgerEntry[]): PortalEvent[] {
   const events = new Map<string, PortalEvent>();
   for (const entry of entries) {
     const kind = EVENT_KIND[entry.type];
+    if (!kind) continue;
     // Only a received gift belongs to a year of this card; carried years are the old card's.
     const year = kind === "received" ? entry.tranche : null;
     const id = [kind, entry.date, year].filter((part) => part !== null).join("-");

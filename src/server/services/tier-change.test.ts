@@ -352,7 +352,7 @@ describe.skipIf(!up)("card level change (emulators)", () => {
     expect(newCommissions.every((item) => item.basisCentavos === 39_000_000)).toBe(true);
   }, 300_000);
 
-  it("carries unused Stay Points to the replacement card and starts a fresh Welcome Gift (fully paid Bronze to Silver)", async () => {
+  it("holds unused Stay Points on an upgrade and starts a fresh Welcome Gift (fully paid Bronze to Silver)", async () => {
     const { contractId, saleId } = await openContract("B1", "scheme-spot-cash");
     await contracts.finalizeContract(admin, contractId);
     await pay(contractId, "full", 5_400_000, `${pastMonth}-05`);
@@ -392,9 +392,13 @@ describe.skipIf(!up)("card level change (emulators)", () => {
     await memberships.activate(admin, newMembership!.id);
     await memberships.recordCardClaim(admin, newMembership!.id);
     const newPoints = (await stayPoints.list(admin)).find((row) => row.membershipId === newMembership!.id)!;
-    expect(newPoints.ledger!.balances.spendableWeekday).toBeGreaterThanOrEqual(7_000);
-    expect(newPoints.ledger!.balances.spendableWeekend).toBeGreaterThanOrEqual(3_000);
-    expect(newPoints.ledger!.entries.some((entry) => entry.type === "carry_in")).toBe(true);
+    // The old points wait for the Upgrade Agreement: held on the old card, not moved and not usable (doc 09, 2026-12-27).
+    expect(newPoints.ledger!.entries.some((entry) => entry.type === "carry_in")).toBe(false);
+    expect(newPoints.heldFromOldCard).toBeGreaterThanOrEqual(10_000);
+    const oldPoints = (await stayPoints.list(admin)).find((row) => row.membershipId === oldMembership!.id)!;
+    expect(oldPoints.ledger!.balances.held).toBe(newPoints.heldFromOldCard);
+    expect(oldPoints.ledger!.balances.spendableWeekday).toBe(0);
+    expect(oldPoints.ledger!.balances.spendableWeekend).toBe(0);
     expect(await records.loadSaleForContract(replacementId)).toBeTruthy();
     expect((await records.loadSale(saleId))!.status).toBe("upgraded");
   }, 300_000);

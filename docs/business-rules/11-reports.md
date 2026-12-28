@@ -712,3 +712,13 @@ Status: **built locally; not released.** The collaborator reported the owner's a
 
 1. A member reading their own card in the member app, after signing in, is not a public card or customer lookup. Section 21 and R11 stay: there is no public lookup, and only authorized staff check other people's cards.
 2. No report is open to members.
+
+## Owner decision amendment (2026-12-27, VIP cards, Stay Points and counters)
+
+This amendment takes precedence over earlier text in this document where they differ. It is **approved but not yet built**: the application behaves as before until the matching phase of `docs/tasks/vip-plan.md` is built and released. It authorizes no code, migration or release.
+
+1. **Finance points report, monthly:** released, used, expired, corrected, held and cancelled points.
+2. **Entrance report, monthly and yearly:** visits, re-entries, companions, free entries, fees not charged and refusals.
+3. **Monthly review list:** card use that looks unusual (discount with no entrance record, discount before entry, two counters at nearly the same time, repeated card and cashier). The limits are internal settings. A listed item is a reason to look, never a finding; a person decides.
+4. **Member statements and reminders:** monthly statement, yearly points released, points-use receipt, and reminders 60 and 30 days before card end and points expiry. Statement wording needs approval.
+5. **Complaints:** staff record and follow them. The reward and public hotline are not included until the company approves them. **Waiting for company document.**

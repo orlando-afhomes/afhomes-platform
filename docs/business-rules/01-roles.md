@@ -88,6 +88,8 @@ Separation-of-duties blockers do not apply to Super Admin (owner decision, 2026-
 
 ### 3.7 Overriding Authority Rule (owner ruling, 2026-11-12)
 
+> **Amended 2026-12-27:** VIP actions need two different people. See the 2026-12-27 amendment at the end.
+
 This rule outranks every other authority statement in the business-rule documents.
 
 - **The Administrator can do everything in the system**, except create, give or remove the Super Administrator role, which only a Super Administrator may do (section 3.4).
@@ -420,3 +422,12 @@ Status: **built locally; not released.** The collaborator reported the owner's a
 
 1. **No new operation.** Scanning a card needs `customers.lookup`. Entering a bill, and saving a member's receipt as a bill, need `stay-points.enter`. Declining a bill or a receipt needs `stay-points.approve`.
 2. **GSD.** A scanned card code opens only that card and only for entering one bill, so GSD can record a purchase without access to other records. GSD stays a development-only identity; live use still needs separate authorization.
+
+## Owner decision amendment (2026-12-27, VIP cards, Stay Points and counters)
+
+This amendment takes precedence over earlier text in this document where they differ. It is **approved but not yet built**: the application behaves as before until the matching phase of `docs/tasks/vip-plan.md` is built and released. It authorizes no code, migration or release.
+
+1. **Two people for VIP actions (exception to section 3.7).** For waivers, points corrections, card replacement, payment or due-date fixes, extra card years, registered contact changes and upgrade point credits, the person who requests cannot approve. Only the Super Administrator may do both, with a written reason. Both steps are audited.
+2. **Section 3.7 is unchanged** for receipts, resort bills, sales, contracts and every other record not named in item 1.
+3. **Counter roles.** VIP Officer, cashier, supervisor and accounting are roles set up on the Roles screen (Custom roles). A VIP Officer approves a privilege and handles no cash; a cashier collects and cannot approve. One person cannot do both on one transaction.
+4. **Delegable permissions.** New VIP permissions can be given to Custom roles. Which roles hold each approval permission by default is set when the phase is built.

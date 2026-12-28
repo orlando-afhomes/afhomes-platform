@@ -51,12 +51,12 @@ it("shows card actions and Open Contract in the same order in the row and sheet"
     (url) => url.pathname === "/api/v1/memberships" ? json({ items: [membership] }) : undefined);
 
   await user.click(await screen.findByRole("button", { name: "Actions for membership of Test Customer" }));
-  expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual(["Manage Card", "Card Picked Up", "Open Contract"]);
+  expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual(["Card Picked Up", "Card And QR", "Transfer Card", "Add Extra Years", "Change Contact", "Upgrade Points", "Open Contract"]);
   await user.keyboard("{Escape}");
   await user.click(screen.getByRole("row", { name: "Open membership of Test Customer" }));
   const sheet = within(await screen.findByRole("dialog", { name: "Test Customer" }));
-  const buttons = sheet.getAllByRole("button").filter((button) => ["Manage Card", "Card Picked Up"].includes(button.textContent ?? ""));
-  expect(buttons.map((button) => button.textContent)).toEqual(["Manage Card", "Card Picked Up"]);
+  const buttons = sheet.getAllByRole("button").filter((button) => ["Card Picked Up", "Card And QR"].includes(button.textContent ?? ""));
+  expect(buttons.map((button) => button.textContent)).toEqual(["Card Picked Up", "Card And QR"]);
   await user.click(sheet.getByRole("button", { name: "More actions" }));
   expect(await screen.findByRole("menuitem", { name: "Open Contract" })).toBeVisible();
 });

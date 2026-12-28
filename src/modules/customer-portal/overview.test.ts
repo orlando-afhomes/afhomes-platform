@@ -69,11 +69,11 @@ describe("buildOverview", () => {
     expect(view.points.state).toBe("waiting");
   });
 
-  it("ends everything on the last date of the card", () => {
+  it("ends everything after the last date of the card", () => {
     const spends = [bill("b1", "2025-05-05", 120_000)];
     expect(overview("2031-03-09", { spends }).points.total).toBe(10_000);
     const persisted: GiftLedgerEntry[] = (["weekday", "weekend"] as const).map((bucket) => ({ membershipId: "m1", vipNumber: "", tranche: 1, bucket, type: "release", points: bucket === "weekday" ? 7_000 : 3_000, date: "2026-03-10", reference: null, actorId: "system" }));
-    const view = overview("2031-03-10", { spends, persisted });
+    const view = overview("2031-03-11", { spends, persisted });
     expect(view).toMatchObject({ notice: "expired", currentYear: null, points: { total: 0, state: "ready", firstPointsOn: null } });
     expect(view.events[0]).toMatchObject({ kind: "expired", weekday: 7_000, weekend: 3_000, year: null });
     expect(new Set(statuses(view).slice(1))).toEqual(new Set(["ended"]));
@@ -166,7 +166,7 @@ describe("buildOverview", () => {
 
   it("gives a card code only while the card can be used", () => {
     expect(overview("2026-06-01").cardCode).toBe("AFH1.X.Y");
-    for (const change of [{ financialHold: true }, { status: "suspended" as const }, { status: "expired" as const }, { validityEndDate: "2026-06-01" }]) expect(overview("2026-06-01", { card: change }).cardCode).toBeNull();
+    for (const change of [{ financialHold: true }, { status: "suspended" as const }, { status: "expired" as const }, { validityEndDate: "2026-05-31" }]) expect(overview("2026-06-01", { card: change }).cardCode).toBeNull();
   });
 });
 
@@ -211,7 +211,7 @@ describe("points to claim", () => {
     for (const change of [{ financialHold: true }, { status: "suspended" as const }]) {
       expect(overview("2026-06-01", { card: change, spends: one, persisted, claimed: [] })).toMatchObject({ claim: none, points: { total: 10_000 } });
     }
-    expect(overview("2031-03-10", { spends: one, persisted, claimed: [] })).toMatchObject({ notice: "expired", claim: none, points: { total: 0 } });
+    expect(overview("2031-03-11", { spends: one, persisted, claimed: [] })).toMatchObject({ notice: "expired", claim: none, points: { total: 0 } });
   });
 
   it("offers nothing when the app claims by itself", () => {

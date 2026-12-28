@@ -116,6 +116,8 @@ export type Contract = {
   classification: ContractClassification;
   validityYears: number;
   benefits: BenefitsSnapshot;
+  /** Late payments counted under replaced payment schedules (doc 07, 2026-12-27). */
+  lateCarry?: { count: number; days: number; through: string };
   schedule: ScheduleItem[];
   /** Cumulative verified amount that confirms the sale. Interim rule D25. */
   requiredInitialCentavos: number | null;

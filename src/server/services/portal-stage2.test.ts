@@ -174,6 +174,12 @@ describe.skipIf(!up)("member portal stage 2 (emulators)", () => {
 
   // ---------------------------------------------------------------- card QR code
 
+  /** A lost card is stopped by one person and replaced on a second person's approval. */
+  const replaceCard = async (membershipId: string) => {
+    const cards = await import("@/server/services/card-service");
+    const stopped = await cards.cardAction(actors.finance, membershipId, { action: "report", condition: "lost", reason: "Portal lost card", idCheck: "Portal ID", feeReceipt: "" });
+    await cards.cardAction(actors.admin, membershipId, { action: "decide", requestId: stopped.pending!.id, approved: true, note: "" });
+  };
   it("finds the card behind the code, with the same points as staff, and writes nothing", async () => {
     const card = await openCard({ ago: 3 });
     await addBill(card, years(-2), 150_000);
@@ -222,7 +228,7 @@ describe.skipIf(!up)("member portal stage 2 (emulators)", () => {
 
     const replaced = await openCard();
     old["replaced card"] = await codeOf(replaced);
-    await membership.serviceCard(actors.admin, replaced.id, { kind: "replacement", custody: "voided", requestReference: "REQ", approvalReference: "APR" });
+    await replaceCard(replaced.id);
 
     const cancelled = await openCard();
     old["cancelled card"] = await codeOf(cancelled);
@@ -252,7 +258,7 @@ describe.skipIf(!up)("member portal stage 2 (emulators)", () => {
   it("shows staff why a stopped card cannot be used, and gives the member no code", async () => {
     const card = await openCard();
     const code = await codeOf(card);
-    for (const [notice, data] of [["hold", { financialHold: true }], ["suspended", { financialHold: false, status: "suspended" }], ["expired", { status: "active", validityEndDate: today }]] as const) {
+    for (const [notice, data] of [["hold", { financialHold: true }], ["suspended", { financialHold: false, status: "suspended" }], ["expired", { status: "active", validityEndDate: addDaysToDate(today, -1) }]] as const) {
       await change(card, data);
       expect(await scan(code)).toMatchObject({ status: 200, body: { membershipId: card.id, notice } });
       expect(await overviewOf(card)).toMatchObject({ notice, cardCode: null });
@@ -288,7 +294,7 @@ describe.skipIf(!up)("member portal stage 2 (emulators)", () => {
     for (const role of ["hr", "svd", "ost"]) expect((await enter(role, card, { scannedCode: code })).status, role).toBe(403);
     // Finance may see every card, but a wrong scan still stops the bill.
     expect(errorOf(await enter("finance", card, { scannedCode: await codeOf(other) }))).toMatchObject({ error: { code: "card_code_other" } });
-    for (const data of [{ financialHold: true }, { financialHold: false, status: "suspended" }, { status: "active", validityEndDate: today }]) {
+    for (const data of [{ financialHold: true }, { financialHold: false, status: "suspended" }, { status: "active", validityEndDate: addDaysToDate(today, -1) }]) {
       await change(card, data);
       expect(errorOf(await enter("gsd", card, { scannedCode: code }))).toMatchObject({ status: 409, error: { code: "card_stopped" } });
     }

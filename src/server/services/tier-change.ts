@@ -24,7 +24,7 @@ import { loadAccreditations } from "@/server/repositories/sales-network";
 import { conflict, invalid, newId, notFound, nowIso, today, transact, type AuditSpec } from "@/server/services/common";
 import { applyCommissionTriggerFx, commissionEffects, isVipNumberTaken, issueVipNumberFx, loadMonthVipNumbers, loadSaleCommissionState, loadVipIssuanceRateContext, releaseCommissionsFx, vipIssuance, vipReferralVerified } from "@/server/services/commissions";
 import { ensureMembershipFx } from "@/server/services/membership";
-import { ledgerOf } from "@/server/services/stay-ledger";
+import { ledgerOf, upgradeHoldFx } from "@/server/services/stay-ledger";
 import { SIGNED_REFERENCE_CLAIM, issueSignedReference, signedReferenceConflict } from "@/server/services/signed-references";
 
 const isBroad = (actor: Actor) => hasOperationPermission(actor.identity, "sales.viewAll");
@@ -426,6 +426,8 @@ export async function confirmTierChange(actor: Actor, id: string): Promise<Contr
     // Record a gift that is already due while the old card is still active: a cancelled card can no longer release it, and the new card would miss those points (doc 09 §18).
     if (oldMembership?.status === "active") await ledgerOf(actor, oldMembership, contract);
     const part = await closeOldSale(actor, contract, oldSale, direction, date, replacementLabel);
+    // The old card stops here, so its unused points are held before anything can expire them (doc 09, 2026-12-27).
+    const hold = oldMembership ? await upgradeHoldFx(actor, oldMembership, contract, date, `Card level change to ${request.productCode}`) : null;
 
     // Move the credited money out of the old receipts, oldest money first, leaving any excess for Finance refund review.
     const definitions: string[] = ["$oldContractId: UUID!", "$oldVersion: Int!", "$oldData: Contract_Data!", "$newContract: Contract_Data!", "$newSale: Sale_Data!", "$newSaleId: UUID!", "$countedMonth: String!"];
@@ -436,7 +438,12 @@ export async function confirmTierChange(actor: Actor, id: string): Promise<Contr
       "newContractRow: contract_insert(data: $newContract)",
       "newSaleRow: sale_insert(data: $newSale)",
     ];
-    const audits: AuditSpec[] = [...part.audits];
+    const audits: AuditSpec[] = [...part.audits, ...(hold?.audits ?? [])];
+    if (hold) {
+      definitions.push(...hold.definitions);
+      Object.assign(variables, hold.variables);
+      fields.push(...hold.fields);
+    }
 
     if (creditPayment) {
       definitions.push("$credit: Payment_Data!");

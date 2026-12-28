@@ -645,3 +645,13 @@ Status: **built locally; not released.** The collaborator reported the owner's a
 2. **Staff events.** `MEMBER_RECEIPT_SAVED`, `MEMBER_RECEIPT_DECLINED` and `RESORT_BILL_DECLINED` (with the reason). A bill entered from a scanned card notes "Card QR code scanned". The code itself is never recorded.
 3. **Permanent delete** of a customer or sale also removes the receipts the member sent, and counts them in the delete note.
 4. **Retention of member receipts: pending owner decision,** like the other member app records.
+
+## Owner decision amendment (2026-12-27, VIP cards, Stay Points and counters)
+
+This amendment takes precedence over earlier text in this document where they differ. It is **approved but not yet built**: the application behaves as before until the matching phase of `docs/tasks/vip-plan.md` is built and released. It authorizes no code, migration or release.
+
+1. **Audit** request and approval of every VIP action named in doc 01 (2026-12-27 amendment), including old and new values, reason and proof reference.
+2. **Also audit:** late payment hold, recheck and confirmed loss; card stop, replacement and QR replacement; each POS card list export; bill file upload; points QR issue; hotel booking movements; entrance visits, voids and day close; counter slips and voids; misuse cases and their decisions.
+3. **Email log.** Keep what was sent, to whom and when, without the QR code or keys. Each event sends one email.
+4. **Privacy.** Member name and email pass through the email provider (EmailJS). Turn off its email history, update the public Privacy Policy and have the owner approve the wording before any member email is sent.
+5. **Card misuse.** Findings keep evidence, notice and the member's answer; the member has 7 days. Steps for public offering of the discount: written warning; companion privileges suspended 3 months; suspended 1 year; withdrawn permanently. Termination for impersonation or staff collusion needs management approval and stays switched off until a signed Grant or Terms of Use allows it. **Waiting for company document.** No automatic sanction.

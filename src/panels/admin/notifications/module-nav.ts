@@ -117,9 +117,11 @@ const ACTION_TABS: Partial<Record<AuditModule, Readonly<Record<string, string>>>
     COMMISSION_ALLOWANCE_REVIEWED: "allowances",
   },
   "stay-points": {
-    RESORT_BILL_ENTERED: "resort-bills", RESORT_BILL_APPROVED: "resort-bills", RESORT_BILL_REFUNDED: "resort-bills", RESORT_BILL_DECLINED: "resort-bills",
+    RESORT_BILL_ENTERED: "resort-bills", POS_BILLS_UPLOADED: "resort-bills", RESORT_BILL_APPROVED: "resort-bills", RESORT_BILL_REFUNDED: "resort-bills", RESORT_BILL_DECLINED: "resort-bills",
     MEMBER_RECEIPT_SENT: "member-receipts", MEMBER_RECEIPT_SAVED: "member-receipts", MEMBER_RECEIPT_DECLINED: "member-receipts",
     COMPASSIONATE_WAIVER_REQUESTED: "waivers", COMPASSIONATE_WAIVER_GRANTED: "waivers", COMPASSIONATE_WAIVER_REFUSED: "waivers",
+    LATE_PAYMENT_HOLD_APPLIED: "late-payments", LATE_PAYMENT_RECHECKED: "late-payments", LATE_PAYMENT_LOSS_CONFIRMED: "late-payments",
+    DATE_FIX_REQUESTED: "late-payments", DATE_FIX_APPROVED: "late-payments", DATE_FIX_REJECTED: "late-payments",
   },
 };
 

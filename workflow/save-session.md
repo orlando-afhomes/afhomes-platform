@@ -112,66 +112,67 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 # Latest Session Snapshot
 
 ## 1. Session Metadata
-- Saved at: 2026-12-27 11:39 (Asia/Manila).
+- Saved at: 2026-12-28 (Asia/Manila).
 - Repository: AFHomes Platform (`C:/Users/SSD-ORLANDO/Documents/Project/afhomes-platform`).
-- Branch: `orlando/develop`. HEAD: `07cbecf`.
-- Tool and model: Claude Code desktop, Sonnet 5.6 at save (earlier turns also used Opus 5.6).
-- Session objective: report UI fixes, releases, live sample data, live ID scan fix.
-- Development phase: live in production, with one failed release still to retry.
-- Note: long session; this snapshot is from the conversation and read-only Git checks.
+- Branch: `orlando/develop`. HEAD: `72e39a2`.
+- Tool and model: Claude Code desktop, Sonnet 5.6 (earlier turns also used Opus 5.6).
+- Session objective: build the VIP Card / Stay Points plan phase by phase, then test and demo it.
+- Development phase: VIP plan Phases 1-13 built and uncommitted; Phase 14 (full test, training, go-live) open.
+- Note: context was compacted more than once; earlier details come from the compaction summary.
 
 ## 2. Current Project State
-- **Live site still runs the 10:00 build (commit `d163862` code). The ID scan is still broken there.**
-- Release `8269832` on `release/v1.0` (11:19 build `cb902db0`) FAILED the type check: `src/server/ocr/worker-files.test.ts(5,8): error TS1192: Module '"/workspace/next.config"' has no default export.` App Hosting rewrites `next.config.ts` during its build.
-- The fix is made locally (the test reads `next.config.ts` as text). Not committed, not pushed.
-- `orlando/develop`, `develop`, `claud/develop` are at `07cbecf`; `main` `f861c8b` untouched.
-- Live database holds 563 sample records added today (10 sample sellers, 83 customers, 56 sales, 168 payments, 5 IGP sales). Counts and totals verified: sales PHP 11,364,000, verified payments PHP 5,348,000, commissions PHP 732,900. Real rates, AA numbers and reservations unchanged.
-- Live ID scan cause: the build omitted packages the tesseract.js worker loads (`Cannot find module 'bmp-js'`); the worker never answered and the per-user lock stayed (`scan_in_progress`). Fix in `next.config.ts` plus a 90 s limit in `src/server/services/ocr.ts`.
-- `portal.afhomes.com.ph` still points to the old server (DNS pending).
+- Plan: `docs/tasks/vip-plan.md`. Staff guide: `docs/tasks/vip-guide.md`. Papers to ask the company: `docs/tasks/company-requests.md`.
+- VIP features work on localhost only. Nothing committed, released or migrated for this work.
+- New data: additive table `VipRecord` in `dataconnect/schema/schema.gql`; services `src/server/services/vip-work/`; UI `src/panels/admin/components/vip-work.tsx`.
+- Current focus: a live walkthrough for the owner in Google Chrome, one feature per "next". Features 1-3 of 8 shown (card validity; late payment hold and date fix; lost card, card QR, POS list). Next is 4: extra years, points correction, contact change, upgrade hold. Then 5 POS upload and hotel booking, 6 Entrance and Counter, 7 Card Misuse and Messages, 8 Reports, Settings and VIP Requests.
 
 ## 3. Important Decisions
-- Company rulebook (`C:/Users/SSD-ORLANDO/Documents/AFHomes Document/Business Rules`) is the primary business rule source.
 - Git writes and deployments need a direct owner command.
-- Live sample data: only through `npm run live:sample` on the owner's command (`AGENTS.md` section 4). Names carry "Sample"; kept until the owner says remove; must be removed before the first real month close, payout list or payroll (January 2027). Do not put real sellers on sample customers or under sample leaders (removal stops).
-- Reports: Closed Deals only in TCP; commission pies use Approved only.
+- Company rulebook and signed agreements are the primary business sources. VIP decisions of 2026-12-27 are in the dated amendments and `docs/implementation/decision-register.md`.
+- Features waiting for company papers stay off on the live site (`AFHOMES_*_LIVE` switches; see `docs/deployment/deployment-record.md`).
+- The API calls the Counter area `outlet` (`vipAreaPath` in `src/data/contracts/vip-work.ts`) because a Chrome ad blocker drops addresses containing "counter".
+- Address the owner as "Dos"; plain English or Taglish.
+- A session `/goal` ("finish all the remaining tasks/phases") keeps firing a stop hook; Phase 14 needs outside inputs. `/goal clear` stops it.
 
 ## 4. Completed Work
-- Report UI (live): shorter button labels, icons, boxed team note, two-line month labels, no "(estimate)" in labels, spinner replaces button icons while loading.
-- ID entry pop-up (live).
-- Sample tooling: `scripts/live-sample.ts`, `src/data/seed/{history,live-target,sample-graph}.ts`; `sample-history.ts` and `sample-clear.ts` use the shared modules. Rehearsed add, refusals and removal on test emulators.
-- ID scan fix committed (`21e0882`), not live.
-- Commits today: `af38e48`, `d163862`, `21e0882`, `07cbecf`.
+- Phases 1-13 (rules, validity, late hold and date fix, approvals, lost card, card QR, POS list, upgrade hold, extra years, corrections, POS upload, points QR and email queue, hotel stay, entrance, card misuse, counter slips, reports, upgrade credit).
+- This session: Counter address fix, plus a test in `src/modules/vip-work/rules.test.ts`.
+- Browser test on localhost saved sample records: VIP Settings (room "Sample Room A", entrance fees 200/300, counter "Sample Restaurant", officer), one entrance visit, one misuse case, one complaint, 17 queued statements (email off), one hotel booking, 3 extra-year requests still waiting for approval, one counter slip, paper pad SAMPLE-PAD-1, paper slip PAPER-5.
 
 ## 5. Git Working Tree
-- Staged: none. Untracked: none. Deleted or renamed: none.
-- Unstaged (this session): `src/server/ocr/worker-files.test.ts` (build fix) and this snapshot file.
+- Staged: none. Deleted or renamed: none.
+- Unstaged (this session): 63 files (`git diff --stat`: 2995 insertions, 229 deletions), in `dataconnect/`, `docs/`, `scripts/db-seed.ts` and `src/`, plus this snapshot file.
+- Untracked (this session): `docs/tasks/{company-requests,vip-guide,vip-plan}.md`; new routes under `src/app/api/v1/{memberships,scheduled,stay-points,vip}`; new contracts, modules, components and services for the VIP work.
+- Unfinished: none mid-edit.
 
 ## 6. Pending Tasks
-- On the owner's command: commit the test fix, push the three branches and `release/v1.0`, watch Cloud Build, then the owner scans a real ID on the live site.
-- Check the live screens signed in (sample data, reports) - not performed.
-- Remove the live samples before January 2027 closing or payroll.
-- President questions still open: meaning of "Collected Previous Month/s", reserved sales in TCP, meaning of "customizable".
-- Older items carried over, not re-checked: 5 copied seller overrides live still beat the new rate periods; add live IGP rate periods before IGP Series Numbers are issued; 3 live leaders show Needs review; leader payroll go-live; finding `IR-FA5AED27FA149ACE`.
-- Export Allowances has no loading state (offered, not requested).
+- Finish the walkthrough (features 4-8), only when the owner says next.
+- Untested in the browser: counter Collect Payment, Daily Check, Void Slip, Check POS Lines, POS bill upload, POS list and report downloads, approving requests, phone size.
+- Owner: try a real printer and card scanner.
+- From the company: Terms of Use v4, Upgrade Agreement and Annex A, fees, room prices, holiday list, counters and officers, real POS export and card list format. Also EmailJS account and keys, and approval of the Privacy Policy wording.
+- Phase 14: compare company test cards, training, parallel Excel run, release and database change, Google schedule, live sample refresh - each on the owner's command.
+- Carried over from the 2026-12-27 snapshot, not re-checked: the failed `release/v1.0` build fix for the live ID scan, `portal.afhomes.com.ph` DNS, removal of live sample data before January 2027 closing or payroll, open questions to the President.
 
 ## 7. Verification State
-- After the test fix: the worker files test, `npx tsc --noEmit` and `npm run build` pass.
-- Earlier today: 349 OCR-related tests passed; screen suite 262 files passed, 2 older failures (data cleanup, application reprint); server emulator suite not rerun this session.
-- Lint on `src` and `scripts` and the architecture check passed before commit `07cbecf`; not rerun after the test fix. Full `npm run lint` also scans temporary files under `.firebase/`.
-- Scan worker verified locally from only the files the build traces. Not tested: live scan, real camera, live memory use (local peak about 280 MB, limit 1 GiB).
+- After the Counter fix: 6 related tests, `npx tsc --noEmit` and eslint on the changed files pass. Full build not rerun after the fix.
+- Before the fix: `npm run build` pass; lint of `src` and `scripts` and architecture check pass.
+- Emulator suite: 796 passed, 16 failed (older failures in commissions-f6, igp, rate-issuance, rate-recheck); `accreditation-status.test.ts` errored at suite level once and passed alone 15/15.
+- Unit and screen suite: 2069 passed, 8 failed (payment-schemes and role-dialogs passed rerun alone; data-cleanup and print-link older; 4 organization-actions also fail on a clean HEAD copy under load).
+- Not performed: live email sending, printer, scanner, phone size.
 
 ## 8. Next Session Instructions
-- First action: ask the owner to approve releasing the test fix; then confirm the Cloud Build succeeds (console: Cloud Build, History) before saying anything is live.
-- Lesson: a local build passing does not prove the App Hosting build; check the build status after every release. Detect a new live build by the `"b"` id in the `/login` HTML, then confirm in Cloud Build if it does not change.
-- Do not run `db:seed` on the local emulator; it wipes local records.
+- First action: ask whether to continue the walkthrough at feature 4, or commit the work (it exists only in the working tree).
+- The dev app (port 3000) and local emulators are the owner's: do not stop them. Never `db:seed` the local emulator.
+- The login has a robot check: the owner signs in; never complete it.
+- Clicking Print opens a blocking browser dialog; POS list and report buttons download files and need permission.
 
 ## 9. Execution Recommendation
-- Phase: release fix.
+- Phase: VIP Phase 14.
 - Recommended next mode: normal.
-- Recommended model: Sonnet for this release; Opus for money rules.
+- Recommended model: Sonnet for walkthrough and testing; Opus for money or points rule changes.
 - Effort: medium.
 - Ultracode: off.
-- Token optimization: read only the files the task touches.
-- Reason: a small verified fix remains to release.
+- Token optimization: start a new session; read only the files the task touches.
+- Reason: the remaining work is checking and waiting for inputs.
 
 <!-- SESSION_SNAPSHOT_END -->

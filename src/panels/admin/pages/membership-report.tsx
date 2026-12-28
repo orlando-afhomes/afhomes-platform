@@ -1,5 +1,6 @@
 "use client";
 
+import { validUntilText } from "@/modules/membership/rules";
 import { useMemo, useState } from "react";
 import { useMemberships, useVipProducts } from "@/data/business-queries";
 import type { MembershipView } from "@/data/contracts/membership-repository";
@@ -20,7 +21,7 @@ const reportColumns = (products: VipProduct[] | undefined): ReportColumn<Members
   { header: "VIP Number", value: (item) => item.cardId ?? "" },
   { header: "Status", value: (item) => humanize(item.status) },
   { header: "Activated", value: (item) => formatDate(item.activationDate) },
-  { header: "Valid Until", value: (item) => formatDate(item.validityEndDate), screen: false },
+  { header: "Valid Until", value: (item) => validUntilText(item), screen: false },
 ];
 
 /** Membership figures. Memberships count from official activation (doc 09). */

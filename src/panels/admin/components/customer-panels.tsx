@@ -565,8 +565,8 @@ export function MembershipTabPanel({
 }: {
   status: string;
   cardId: string | null;
-  /** Date-only value; null renders an em dash. */
-  validUntil: string | null;
+  /** Ready-to-show text, for example a date or "Starts when the card is claimed". */
+  validUntil: string;
   onHold: boolean;
 }) {
   return (
@@ -596,7 +596,7 @@ export function MembershipTabPanel({
             <span className={LABEL_COLON}>Valid Until</span>
           </dt>
           <dd className="tw:m-0 tw:min-w-0 tw:flex-1 tw:wrap-break-word tw:text-sm tw:font-medium tw:text-foreground">
-            {formatDate(validUntil)}
+            {validUntil}
           </dd>
         </div>
         <div className="tw:flex tw:items-start tw:gap-3 tw:py-2.5">

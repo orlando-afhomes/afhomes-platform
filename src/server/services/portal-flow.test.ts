@@ -115,6 +115,12 @@ describe.skipIf(!up)("member portal end to end (emulators)", () => {
   const row = async (card: Card) => (await db.dbRead<{ portalAccesses: Array<Record<string, unknown> & { id: string; version: number; failedAttempts: number; codeAttempts: number; pinHash: string | null; pinSalt: string | null; photoPath: string | null }> }>(
     "query($m: UUID!) { portalAccesses(where: { membership: { id: { eq: $m } } }) { id version codeHash codeExpiresAt codeUsedAt codeAttempts pinHash pinSalt failedAttempts openedAt photoFileId photoPath keyVersion customer { id } } }", { m: card.id })).portalAccesses[0];
 
+  /** A lost card is stopped by one person and replaced on a second person's approval. */
+  const replaceCard = async (membershipId: string) => {
+    const cards = await import("@/server/services/card-service");
+    const stopped = await cards.cardAction(actors.finance, membershipId, { action: "report", condition: "lost", reason: "Portal lost card", idCheck: "Portal ID", feeReceipt: "" });
+    await cards.cardAction(actors.admin, membershipId, { action: "decide", requestId: stopped.pending!.id, approved: true, note: "" });
+  };
   const giveCode = async (card: Card, role = "finance") => call(routes.appCode.POST, { path: `/api/v1/memberships/${card.id}/app-code`, method: "POST", params: { id: card.id }, body: { idChecked: true }, cookie: cookies[role], key: null });
   const activate = (vipNumber: string, code: string, pin = PIN) => call(routes.activate.POST, { path: "/api/v1/portal/activate", method: "POST", body: { vipNumber, code, pin, turnstileToken: "test" }, key: null });
   const signIn = (vipNumber: string, pin = PIN) => call(routes.signIn.POST, { path: "/api/v1/portal/sign-in", method: "POST", body: { vipNumber, pin, turnstileToken: "test" }, key: null });
@@ -184,13 +190,13 @@ describe.skipIf(!up)("member portal end to end (emulators)", () => {
   }, 60_000);
 
   it("gives no code for a card that cannot have one", async () => {
-    for (const data of [{ status: "pending" }, { status: "cancelled" }, { cardClaimDate: null }, { validityEndDate: today }, { financialHold: true }]) {
+    for (const data of [{ status: "pending" }, { status: "cancelled" }, { cardClaimDate: null }, { validityEndDate: addDaysToDate(today, -1) }, { financialHold: true }]) {
       const card = await newCard({ change: data });
       const refused = await giveCode(card);
       expect(refused).toMatchObject({ status: 409, body: { error: { code: "app_code_not_allowed" } } });
       expect(await row(card)).toBeUndefined();
     }
-    expect((await giveCode(await newCard({ change: { validityEndDate: addDaysToDate(today, 1) } }))).status).toBe(200);
+    expect((await giveCode(await newCard({ change: { validityEndDate: today } }))).status).toBe(200);
   }, 60_000);
 
   it("shows staff the app state in the membership list, only to people who may give codes", async () => {
@@ -383,7 +389,7 @@ describe.skipIf(!up)("member portal end to end (emulators)", () => {
     expect((await signIn(card.vip)).status).toBe(200);
     await change(card, { financialHold: false, status: "suspended" });
     expect((await overviewOf(card.token)).notice).toBe("suspended");
-    await change(card, { status: "active", validityEndDate: today });
+    await change(card, { status: "active", validityEndDate: addDaysToDate(today, -1) });
     expect(await overviewOf(card.token)).toMatchObject({ notice: "expired", currentYear: null });
     expect((await signIn(card.vip)).status).toBe(200);
     // A card level change cancels the old membership in another service; the check on every request is what ends its access.
@@ -593,7 +599,7 @@ describe.skipIf(!up)("member portal end to end (emulators)", () => {
 
   it("ends sessions and asks for a new code when the card is replaced", async () => {
     const card = await openCard();
-    await membership.serviceCard(actors.admin, card.id, { kind: "replacement", custody: "voided", requestReference: "REQ", approvalReference: "APR" });
+    await replaceCard(card.id);
     expect(await sessionOf(card.token)).toBeNull();
     expect((await signIn(card.vip)).status).toBe(401);
     expect((await activate(card.vip, (await giveCode(card)).body.code)).status).toBe(200);

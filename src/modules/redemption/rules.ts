@@ -103,7 +103,7 @@ export function checkMembershipEligibility(membership: EligibilityMembership, ch
   const claimDate = membership.cardClaimDate === undefined ? membership.activationDate : membership.cardClaimDate;
   if (!membership.cardId || !claimDate) reasons.push("The card has not been claimed.");
   else if (checkIn < claimDate) reasons.push("The stay starts before the card was claimed.");
-  if (membership.validityEndDate && checkOut > membership.validityEndDate) reasons.push("The stay is outside the card's validity period.");
+  if (membership.validityEndDate && checkOut > addDaysToDate(membership.validityEndDate, 1)!) reasons.push("The stay is outside the card's validity period.");
   return reasons;
 }
 

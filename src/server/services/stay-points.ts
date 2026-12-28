@@ -12,9 +12,9 @@ import { requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import { dbRead, listAll, uniqueViolation } from "@/server/db";
 import { centavosToInt64, int64ToCentavos } from "@/server/money";
 import {
-  loadContract, loadCustomers, loadMembership, loadMembershipSpends, loadMemberships, loadWaiversOfMembership,
+  loadContract, loadCustomers, loadLedgerEntries, loadMembership, loadMembershipForContract, loadMembershipSpends, loadMemberships, loadWaiversOfMembership,
 } from "@/server/repositories/records";
-import { conflict, invalid, newId, notFound, today, transact, versionedUpdate } from "@/server/services/common";
+import { assertSecondPerson, conflict, invalid, newId, notFound, today, transact, versionedUpdate } from "@/server/services/common";
 import { nextFreeCashDocumentNo, paperNumberTaken } from "@/server/services/payments";
 import { PAPER_CLAIM_DEFINITION, PAPER_CLAIM_FIELD, paperNumberClaim, paperNumberConflict, paperNumberSequenceConflict } from "@/server/services/paper-numbers";
 import { resolveCardCode } from "@/server/services/card-scan";
@@ -28,7 +28,11 @@ async function build(actor: Actor, membership: Membership): Promise<MembershipPo
   const [{ spends, refunds }, waivers] = await Promise.all([loadMembershipSpends(membership.id), loadWaiversOfMembership(membership.id)]);
   const ledger = await ledgerOf(actor, membership, contract.contract);
   const customer = (await loadCustomers()).find((item) => item.id === membership.customerId);
+  const replaced = contract.contract.replacesContractId ? await loadMembershipForContract(contract.contract.replacesContractId) : null;
+  const heldFromOldCard = replaced ? (await loadLedgerEntries(replaced.id)).filter((entry) => entry.type === "held").reduce((sum, entry) => sum + entry.points, 0) : 0;
   return {
+    // Once the Upgrade Agreement points are credited, nothing is held any more.
+    heldFromOldCard: ledger?.entries.some((entry) => entry.type === "carry_in" && entry.tranche === 0) ? 0 : heldFromOldCard,
     membershipId: membership.id, customerName: customer?.displayName ?? "Unknown customer", productCode: membership.productCode,
     cardId: membership.cardId, status: membership.status, financialHold: membership.financialHold, spends, refunds, waivers, ledger,
   };
@@ -53,6 +57,57 @@ export async function venues(actor: Actor) {
   return outlets.filter((outlet) => outlet.status === "active").map(({ id, name, type }) => ({ id, name, type: type as never }));
 }
 
+type NewBill = {
+  membershipId: string; venueId: string; date: string; grossCentavos: number; excludedCentavos: number;
+  holder: "primary" | "supplementary"; description: string;
+  /** The paper or POS receipt number; empty to have the system issue one. */
+  reference: string;
+  /** The member app receipt this bill saves, marked in the same transaction. */
+  receiptId?: string;
+  /** The card was found by scanning its QR code. */
+  scanned?: boolean;
+};
+
+/** Saves one checked bill as submitted, claiming its receipt number in the same transaction. */
+export async function insertBill(actor: Actor, bill: NewBill): Promise<void> {
+  const supplied = bill.reference;
+  const id = newId();
+  const saved = bill.receiptId ? saveReceiptFields(bill.receiptId, id, actor) : null;
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const reference = supplied || await nextFreeCashDocumentNo(bill.date, "stay_points_bill");
+    const claim = paperNumberClaim(reference, bill.date, attempt);
+    try {
+      await transact(actor, {
+        variableDefinitions: `$d: ResortSpend_Data!, ${PAPER_CLAIM_DEFINITION}${saved ? `, ${saved.definitions}` : ""}`,
+        fields: `bill: resortSpend_insert(data: $d)\n${PAPER_CLAIM_FIELD}\n${saved?.fields ?? ""}`,
+        variables: {
+          d: {
+            id, membershipId: bill.membershipId, venueId: bill.venueId, date: bill.date,
+            grossCentavos: centavosToInt64(bill.grossCentavos), excludedCentavos: centavosToInt64(bill.excludedCentavos),
+            amountCentavos: centavosToInt64(bill.grossCentavos - bill.excludedCentavos),
+            status: "submitted", verificationRef: reference, holder: bill.holder, description: bill.description.trim(),
+            enteredById: actor.userId, refunds: [],
+          },
+          claim: claim.data, ...saved?.variables,
+        },
+        markers: saved?.markers,
+        audit: [{ action: BUSINESS_AUDIT_ACTIONS.RESORT_BILL_ENTERED, entityType: "resort-spend", entityId: id, details: { module: "stay-points", displayReference: reference, newValue: "submitted", relatedRecordIds: [bill.membershipId], ...(bill.scanned ? { reason: "Card QR code scanned" } : {}) } },
+          ...(bill.receiptId ? [{ action: BUSINESS_AUDIT_ACTIONS.MEMBER_RECEIPT_SAVED, entityType: "member-receipt", entityId: bill.receiptId, details: { module: "stay-points" as const, displayReference: reference, previousValue: "sent", newValue: "saved", relatedRecordIds: [bill.membershipId, id] } }] : [])],
+      });
+      return;
+    } catch (error) {
+      // The bill is written before the claim, so two people saving one number at the same moment can meet either guard.
+      if (paperNumberConflict(error) || uniqueViolation(error) === BILL_NUMBER_INDEX) {
+        if (supplied) throw conflict("duplicate_number", "This official receipt number is already used.");
+        continue;
+      }
+      if (paperNumberSequenceConflict(error)) continue;
+      throw error;
+    }
+  }
+  throw conflict("number_busy", "Could not assign a receipt number. Try again.");
+}
+
 /** Bill entry, approval, refund and Compassionate Waiver actions (doc 09 §11–14). */
 export async function act(actor: Actor, input: StayPointsAction): Promise<MembershipPoints> {
   switch (input.action) {
@@ -65,6 +120,7 @@ export async function act(actor: Actor, input: StayPointsAction): Promise<Member
       const receipt = input.receiptId ? await loadWaitingReceipt(input.receiptId) : null;
       if (receipt && receipt.membershipId !== membership.id) throw notFound("Receipt");
       if (!membership.cardId) throw conflict("no_card", "The membership has no VIP Number.");
+      if (membership.cardState?.stopped) throw conflict("card_stopped", "This card is stopped. Approve its replacement first.");
       if (!parseManilaDateOnly(input.date) || input.date > today()) throw invalid("Enter a valid bill date on or before today.", { date: "Enter a valid bill date on or before today." });
       const outlet = (await listAll<{ id: string; status: string }>("outlets", "id status")).find((row) => row.id === input.venueId && row.status === "active");
       if (!outlet) throw invalid("Select an AFhomes Direct Operation.", { venueId: "Select an AFhomes Direct Operation." });
@@ -79,41 +135,8 @@ export async function act(actor: Actor, input: StayPointsAction): Promise<Member
       // A receipt from a member keeps its own printed number, so the same paper is never counted twice.
       const supplied = receipt?.receiptNumber ?? input.reference?.trim() ?? "";
       if (supplied && (await paperNumberTaken(supplied) || await onCardAlready(membership.id, supplied))) throw conflict("duplicate_number", "This official receipt number is already used.");
-      const id = newId();
-      const saved = receipt ? saveReceiptFields(receipt.id, id, actor) : null;
-      for (let attempt = 0; attempt < 5; attempt += 1) {
-        const reference = supplied || await nextFreeCashDocumentNo(input.date, "stay_points_bill");
-        const claim = paperNumberClaim(reference, input.date, attempt);
-        try {
-          await transact(actor, {
-            variableDefinitions: `$d: ResortSpend_Data!, ${PAPER_CLAIM_DEFINITION}${saved ? `, ${saved.definitions}` : ""}`,
-            fields: `bill: resortSpend_insert(data: $d)\n${PAPER_CLAIM_FIELD}\n${saved?.fields ?? ""}`,
-            variables: {
-              d: {
-                id, membershipId: membership.id, venueId: input.venueId, date: input.date,
-                grossCentavos: centavosToInt64(input.grossCentavos), excludedCentavos: centavosToInt64(input.excludedCentavos),
-                amountCentavos: centavosToInt64(input.grossCentavos - input.excludedCentavos),
-                status: "submitted", verificationRef: reference, holder: input.holder, description: input.description.trim(),
-                enteredById: actor.userId, refunds: [],
-              },
-              claim: claim.data, ...saved?.variables,
-            },
-            markers: saved?.markers,
-            audit: [{ action: BUSINESS_AUDIT_ACTIONS.RESORT_BILL_ENTERED, entityType: "resort-spend", entityId: id, details: { module: "stay-points", displayReference: reference, newValue: "submitted", relatedRecordIds: [membership.id], ...(input.scannedCode ? { reason: "Card QR code scanned" } : {}) } },
-              ...(receipt ? [{ action: BUSINESS_AUDIT_ACTIONS.MEMBER_RECEIPT_SAVED, entityType: "member-receipt", entityId: receipt.id, details: { module: "stay-points" as const, displayReference: reference, previousValue: "sent", newValue: "saved", relatedRecordIds: [membership.id, id] } }] : [])],
-          });
-          return (await build(actor, (await loadMembership(membership.id))!)) ?? hiddenRecord(membership);
-        } catch (error) {
-          // The bill is written before the claim, so two people saving one number at the same moment can meet either guard.
-          if (paperNumberConflict(error) || uniqueViolation(error) === BILL_NUMBER_INDEX) {
-            if (supplied) throw conflict("duplicate_number", "This official receipt number is already used.");
-            continue;
-          }
-          if (paperNumberSequenceConflict(error)) continue;
-          throw error;
-        }
-      }
-      throw conflict("number_busy", "Could not assign a receipt number. Try again.");
+      await insertBill(actor, { ...input, membershipId: membership.id, reference: supplied, receiptId: receipt?.id, scanned: Boolean(input.scannedCode) });
+      return (await build(actor, (await loadMembership(membership.id))!)) ?? hiddenRecord(membership);
     }
     case "approve": {
       requireOperation(actor, "stay-points.approve");
@@ -206,8 +229,8 @@ export async function act(actor: Actor, input: StayPointsAction): Promise<Member
     }
     case "decide-waiver": {
       requireOperation(actor, "stay-points.waiver");
-      const waiverRow = await dbRead<{ stayPointsWaiver: { id: string; membership: { id: string } | null; tranche: number; decision: unknown } | null }>(
-        `query($id: UUID!) { stayPointsWaiver(id: $id) { id membership { id } tranche decision } }`, { id: input.waiverId });
+      const waiverRow = await dbRead<{ stayPointsWaiver: { id: string; membership: { id: string } | null; tranche: number; decision: unknown; requestedBy: { id: string } | null } | null }>(
+        `query($id: UUID!) { stayPointsWaiver(id: $id) { id membership { id } tranche decision requestedBy { id } } }`, { id: input.waiverId });
       const waiver = waiverRow.stayPointsWaiver;
       if (!waiver || waiver.decision) throw conflict("not_pending", "Select a pending exception request.");
       const membership = await loadVisibleMembershipFor(actor, waiver.membership?.id ?? "");
@@ -216,11 +239,12 @@ export async function act(actor: Actor, input: StayPointsAction): Promise<Member
       if (input.granted && (!tranche || tranche.releaseDate || tranche.status === "forfeited" || !membership.validityEndDate)) {
         throw conflict("not_eligible", "This yearly gift can no longer be given by exception.");
       }
-      if (input.granted && (!input.releaseDate || !parseManilaDateOnly(input.releaseDate) || input.releaseDate <= today() || input.releaseDate >= membership.validityEndDate!)) {
+      if (input.granted && (!input.releaseDate || !parseManilaDateOnly(input.releaseDate) || input.releaseDate <= today() || input.releaseDate > membership.validityEndDate!)) {
         throw invalid("Enter the next administrative cycle date before expiry.", { releaseDate: "Enter the next administrative cycle date before expiry." });
       }
       const reason = input.reason.trim();
       if (!reason) throw invalid("Enter a written decision reason.", { reason: "Enter a written decision reason." });
+      assertSecondPerson(actor, waiver.requestedBy?.id ?? "", reason);
       const decision = { granted: input.granted, date: today(), actorId: actor.userId, reason, releaseDate: input.granted ? input.releaseDate : null };
       await transact(actor, {
         variableDefinitions: "$id: UUID!, $d: Any!",

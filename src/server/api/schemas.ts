@@ -771,6 +771,10 @@ export const AssembleQuery = z.object({ month: MONTH });
 
 // ---------------------------------------------------------------- F7: membership and Stay Points
 export const MembershipLookupQuery = z.object({ term: z.string().min(1).max(120) });
+export const CardClaimBody = z.strictObject({
+  termsVersion: z.string().max(100).optional(),
+  signatureReference: z.string().max(200).optional(),
+});
 export const CardServiceBody = z.strictObject({
   kind: z.enum(["replacement", "transfer", "inheritance"]),
   requestReference: z.string().min(1).max(200), approvalReference: z.string().min(1).max(200),
@@ -789,6 +793,32 @@ export const PortalSignInBody = z.strictObject({ vipNumber: z.string().max(60), 
 export const PortalClaimBody = z.strictObject({ auto: z.boolean().optional() });
 export const PortalReceiptBody = z.strictObject({ venueId: idField, date: dateOnly, grossCentavos: z.number().int().min(1), receiptNumber: z.string().min(1).max(60) });
 export const CardScanBody = z.strictObject({ code: z.string().min(1).max(200) });
+export const CardActionBody = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("report"), condition: z.enum(["lost", "stolen", "damaged"]), reason: z.string().max(500), idCheck: z.string().max(200), feeReceipt: z.string().max(100) }),
+  z.object({ action: z.literal("decide"), requestId: z.string().min(1), approved: z.boolean(), note: z.string().max(500) }),
+]);
+export const CardResolveBody = z.object({ code: z.string().min(1).max(100) });
+
+export const VipRequestBody = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("preview-years"), years: z.number().int(), notice: z.string().max(200), productCodes: z.array(z.string().max(20)).max(50), membershipId: z.string().min(1).nullable() }),
+  z.object({ action: z.literal("request-years"), years: z.number().int(), notice: z.string().max(200), reason: z.string().max(500), membershipIds: z.array(z.string().min(1)).max(500) }),
+  z.object({ action: z.literal("request-points"), membershipId: z.string().min(1), tranche: z.number().int().min(1), bucket: z.enum(["weekday", "weekend"]), points: z.number().int(), reason: z.string().max(500), reference: z.string().max(200) }),
+  z.object({ action: z.literal("request-contact"), membershipId: z.string().min(1), mobile: z.string().max(30), email: z.string().max(200), idCheck: z.string().max(200), reason: z.string().max(500) }),
+  z.object({ action: z.literal("request-upgrade"), membershipId: z.string().min(1), weekday: z.number().int(), weekend: z.number().int(), agreement: z.string().max(200), reason: z.string().max(500) }),
+  z.object({ action: z.literal("decide"), requestIds: z.array(z.string().min(1)).min(1).max(500), approved: z.boolean(), note: z.string().max(500) }),
+]);
+
+export const LatePaymentActionBody = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("request-fix"), membershipId: z.string().min(1), kind: z.enum(["payment_date", "due_date"]), target: z.string().min(1), newDate: z.string().min(1), reason: z.string().max(500), proofReference: z.string().max(200) }),
+  z.object({ action: z.literal("decide-fix"), requestId: z.string().min(1), approved: z.boolean(), note: z.string().max(500) }),
+  z.object({ action: z.literal("recheck"), membershipId: z.string().min(1) }),
+  z.object({ action: z.literal("confirm-loss"), membershipId: z.string().min(1), reason: z.string().max(500) }),
+]);
+
+export const VipWorkBody = z.object({ action: z.string().min(1).max(40), id: z.string().max(64).nullable(), values: z.record(z.string(), z.string().max(400_000)) });
+
+export const PosUploadBody = z.object({ fileName: z.string().min(1).max(200), csv: z.string().min(1).max(500_000), save: z.boolean() });
+
 export const StayPointsActionBody = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("enter"), membershipId: idField, venueId: idField, date: dateOnly,

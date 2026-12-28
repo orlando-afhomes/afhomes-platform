@@ -17,6 +17,8 @@ import type { ProductRepository } from "@/data/contracts/product-repository";
 import type { TierLevelRepository, TierLevelView } from "@/data/contracts/tier-level";
 import type { MembershipRepository, MembershipView, CustomerLookupResult } from "@/data/contracts/membership-repository";
 import type { CardScanResult, MemberReceipt } from "@/modules/customer-portal/types";
+import type { CardInfo, PosListFile, PosListStatus } from "@/data/contracts/card-service";
+import type { LatePaymentRow } from "@/data/contracts/late-payment";
 import type { MembershipPoints, StayPointsOverview, StayPointsRepository } from "@/data/contracts/stay-points";
 import type { RegistrationRepository, RegistrationCorrectionView } from "@/data/contracts/registration-repository";
 import type { ReportRepository } from "@/data/contracts/report-repository";
@@ -49,6 +51,10 @@ import type { AccreditedSellerResult, ReferralSponsorVerificationResult } from "
 import type { SeatVacancy } from "@/modules/sales-network/vacancy";
 import type { PaymentScheme, VipProduct } from "@/modules/vip/types";
 import { ApiRequestError, NotConnectedError, apiFetch, fetchAllPages, fetchOrNull } from "./client";
+
+import type { VipRequestResult, VipRequestsOverview } from "@/data/contracts/vip-requests";
+import type { PosUploadResult } from "@/data/contracts/pos-upload";
+import { vipAreaPath, type VipActionResult, type VipView } from "@/data/contracts/vip-work";
 
 const signalOf = (options?: MockAsyncOptions) => options?.signal;
 
@@ -692,7 +698,15 @@ const memberships = (): Partial<MembershipRepository> => ({
   lookupActiveVip: async (term, options) => (await apiFetch<{ items: CustomerLookupResult[] }>(`/memberships/lookup?term=${encodeURIComponent(term)}`, { signal: signalOf(options) })).items,
   scanCard: (code, options) => apiFetch<CardScanResult>("/memberships/scan", { method: "POST", body: { code }, signal: signalOf(options) }),
   activate: async (id) => (await apiFetch<{ membership: MembershipView }>(`/memberships/${id}/activate`, { method: "POST" })).membership,
-  recordCardClaim: async (id) => (await apiFetch<{ membership: MembershipView }>(`/memberships/${id}/claim`, { method: "POST" })).membership,
+  recordCardClaim: async (id, input) => (await apiFetch<{ membership: MembershipView }>(`/memberships/${id}/claim`, { method: "POST", body: input ?? {} })).membership,
+  cardInfo: (id, options) => apiFetch<CardInfo>(`/memberships/${id}/card`, { signal: signalOf(options) }),
+  cardAction: (id, input) => apiFetch<CardInfo>(`/memberships/${id}/card`, { method: "POST", body: input }),
+  posStatus: (options) => apiFetch<PosListStatus>("/memberships/pos-list", { signal: signalOf(options) }),
+  exportPosList: () => apiFetch<PosListFile>("/memberships/pos-list", { method: "POST" }),
+  vipArea: (area, options) => apiFetch<VipView>(`/vip/${vipAreaPath(area)}`, { signal: signalOf(options) }),
+  vipAct: (area, input) => apiFetch<VipActionResult>(`/vip/${vipAreaPath(area)}`, { method: "POST", body: input }),
+  vipRequests: (options) => apiFetch<VipRequestsOverview>("/memberships/requests", { signal: signalOf(options) }),
+  vipRequestAction: (input) => apiFetch<VipRequestResult>("/memberships/requests", { method: "POST", body: input }),
   serviceCard: async (id, input) => (await apiFetch<{ membership: MembershipView }>(`/memberships/${id}/service`, { method: "POST", body: input })).membership,
   issueAppCode: (id, input) => apiFetch<AppCodeResult>(`/memberships/${id}/app-code`, { method: "POST", body: input }),
 });
@@ -701,6 +715,9 @@ const stayPoints = (): Partial<StayPointsRepository> => ({
   list: async (options) => (await apiFetch<{ items: MembershipPoints[] }>("/stay-points", { signal: signalOf(options) })).items,
   venues: async (options) => (await apiFetch<{ items: StayPointsOverview["venues"] }>("/stay-points/venues", { signal: signalOf(options) })).items,
   memberReceipts: async (options) => (await apiFetch<{ items: MemberReceipt[] }>("/stay-points/receipts", { signal: signalOf(options) })).items,
+  uploadPos: (input) => apiFetch<PosUploadResult>("/stay-points/pos-upload", { method: "POST", body: input }),
+  latePayments: async (options) => (await apiFetch<{ items: LatePaymentRow[] }>("/stay-points/late", { signal: signalOf(options) })).items,
+  lateAction: (input, options) => apiFetch<LatePaymentRow>("/stay-points/late", { method: "POST", body: input, signal: signalOf(options) }),
   act: (action, options) => apiFetch<MembershipPoints>("/stay-points/act", { method: "POST", body: action, signal: signalOf(options) }),
 });
 

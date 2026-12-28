@@ -42,9 +42,9 @@ const card = { status: "active" as const, financialHold: false, validityEndDate:
 
 describe("card states", () => {
   it("is expired on the validity end date itself, not the day before", () => {
-    expect(portalNotice(card, "2027-06-29")).toBeNull();
-    expect(portalNotice(card, "2027-06-30")).toBe("expired");
-    expect(portalNotice({ ...card, financialHold: true }, "2027-06-30")).toBe("expired");
+    expect(portalNotice(card, "2027-06-30")).toBeNull();
+    expect(portalNotice(card, "2027-07-01")).toBe("expired");
+    expect(portalNotice({ ...card, financialHold: true }, "2027-07-01")).toBe("expired");
   });
   it("names a hold and a suspension", () => {
     expect(portalNotice({ ...card, financialHold: true }, "2027-01-01")).toBe("hold");
@@ -62,7 +62,7 @@ describe("appCodeProblem", () => {
   it.each([
     ["pending", { status: "pending" as const }], ["cancelled", { status: "cancelled" as const }], ["suspended", { status: "suspended" as const }],
     ["no VIP Number", { cardId: null }], ["not picked up", { cardClaimDate: null }], ["no end date", { validityEndDate: null }],
-    ["on its last date", { validityEndDate: day }], ["on hold", { financialHold: true }], ["replaced", { replaced: true }],
+    ["past its last date", { validityEndDate: "2026-12-31" }], ["on hold", { financialHold: true }], ["replaced", { replaced: true }],
   ])("refuses a card that is %s", (_name, change) => {
     expect(appCodeProblem({ ...card, ...change }, day)).toEqual(expect.any(String));
   });

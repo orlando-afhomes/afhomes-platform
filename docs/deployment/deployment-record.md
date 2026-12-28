@@ -77,3 +77,28 @@ Sample records use `@sample.afhomes.test` emails and "Sample" in names. They add
 3. After the owner approves the preview, run the same command with `--apply` added. Adding takes a few minutes and removes what it wrote if a batch fails.
 4. **Remove the samples before the first real month close, payout list or payroll.** Removal stops when a real record depends on a sample one, including a real seller on a sample customer. Move or delete that record first.
 5. Files uploaded to a sample record in the app are not deleted by this script.
+
+## VIP phases 3 to 13: release notes (built locally 2026-12-27, not released)
+
+**Database changes (additive only):** table `VipServiceRequest`, table `VipRecord`, columns `Membership.lateReview` and `Membership.cardState`. No existing column changes or deletions.
+
+**Rollback:** redeploy the previous app release. Leave the new tables and columns in place; the old app ignores them. Do not drop them: they hold approvals, slips and audit references. A card stopped or a gift held by the new app is not known to the old one, so tell the counters before rolling back.
+
+**Switches (all off on the live site until set to `true`):**
+
+| Variable | Turns on | Waits for |
+|---|---|---|
+| `AFHOMES_POS_LIST_LIVE` | POS card list export | Test import on the real POS |
+| `AFHOMES_POS_UPLOAD_LIVE` | POS bill upload | A real POS export to confirm columns |
+| `AFHOMES_EXTRA_YEARS_LIVE` | Extra card years | Signed notice |
+| `AFHOMES_EMAIL_LIVE` | Sending member emails | EmailJS account and approved Privacy Policy wording |
+| `AFHOMES_HOTEL_LIVE` | Hotel stays with points | Terms of Use v4 and the counter controls |
+| `AFHOMES_ENTRANCE_LIVE` | Entrance desk | Entrance fees and Terms of Use v4 |
+| `AFHOMES_MISUSE_LIVE` | Misuse cases | Terms of Use v4 |
+| `AFHOMES_TERMINATION_LIVE` | Ending a card for misuse | A Grant or Terms of Use that allows it |
+| `AFHOMES_COUNTER_LIVE` | Counter slips and daily check | List of counters and POS setup |
+| `AFHOMES_UPGRADE_CREDIT_LIVE` | Upgrade points | Approved Upgrade Agreement |
+
+**Email keys (set by the owner, never committed):** `AFHOMES_EMAILJS_SERVICE`, `AFHOMES_EMAILJS_TEMPLATE`, `AFHOMES_EMAILJS_PUBLIC`, `AFHOMES_EMAILJS_PRIVATE`. The template uses `to_email`, `to_name`, `subject`, `message` and, for points codes, `qr`.
+
+**Daily schedule:** `POST /api/v1/scheduled/vip` with header `x-schedule-secret` equal to `AFHOMES_SCHEDULE_SECRET`. Creating the Google schedule is a separate owner command. Without the secret every call is refused.

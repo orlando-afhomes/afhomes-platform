@@ -2656,6 +2656,40 @@ extend type Contract {
     having: Payment_Having
   ): [Payment!]! @fdc_generated(from: "Payment.contract", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
   """
+  ✨ List `VipServiceRequest` objects in a one-to-many relationship (where `VipServiceRequest`.`contract` is this object).
+  """
+  vipServiceRequests_on_contract(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: VipServiceRequest_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [VipServiceRequest_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: VipServiceRequest_Having
+  ): [VipServiceRequest!]! @fdc_generated(from: "VipServiceRequest.contract", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
+  """
   ✨ List `Membership` objects in a one-to-one relationship (where `Membership`.`contract` is this object).
   """
   membership_on_contract: Membership @fdc_generated(from: "Membership.contract", purpose: QUERY_SINGLE_ONE_TO_ONE)
@@ -6586,6 +6620,15 @@ extend type Membership {
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "Membership.cardServices", purpose: QUERY_COUNT)
   """
+  ✨ Count the number of rows in the `Membership` table where the `cardState` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  cardState_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "Membership.cardState", purpose: QUERY_COUNT)
+  """
   ✨ Count the number of rows in the `Membership` table where the `contractId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
   """
   contractId_count(
@@ -6666,6 +6709,15 @@ extend type Membership {
     """
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "Membership.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `Membership` table where the `lateReview` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  lateReview_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "Membership.lateReview", purpose: QUERY_COUNT)
   """
   ✨ Count the number of rows in the `Membership` table where the `productCode` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
   """
@@ -6760,6 +6812,10 @@ extend type Membership {
   """
   cardServices_min: Any @fdc_generated(from: "Membership.cardServices", purpose: QUERY_MIN)
   """
+  ✨ Minimum of the `cardState` field in the `Membership` table.
+  """
+  cardState_min: Any @fdc_generated(from: "Membership.cardState", purpose: QUERY_MIN)
+  """
   ✨ Minimum of the `createdAt` field in the `Membership` table.
   """
   createdAt_min: Timestamp @fdc_generated(from: "Membership.createdAt", purpose: QUERY_MIN)
@@ -6779,6 +6835,10 @@ extend type Membership {
   ✨ Minimum of the `history` field in the `Membership` table.
   """
   history_min: Any @fdc_generated(from: "Membership.history", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `lateReview` field in the `Membership` table.
+  """
+  lateReview_min: Any @fdc_generated(from: "Membership.lateReview", purpose: QUERY_MIN)
   """
   ✨ Minimum of the `restoredFromHoldOn` field in the `Membership` table.
   """
@@ -6808,6 +6868,10 @@ extend type Membership {
   """
   cardServices_max: Any @fdc_generated(from: "Membership.cardServices", purpose: QUERY_MAX)
   """
+  ✨ Maximum of the `cardState` field in the `Membership` table.
+  """
+  cardState_max: Any @fdc_generated(from: "Membership.cardState", purpose: QUERY_MAX)
+  """
   ✨ Maximum of the `createdAt` field in the `Membership` table.
   """
   createdAt_max: Timestamp @fdc_generated(from: "Membership.createdAt", purpose: QUERY_MAX)
@@ -6827,6 +6891,10 @@ extend type Membership {
   ✨ Maximum of the `history` field in the `Membership` table.
   """
   history_max: Any @fdc_generated(from: "Membership.history", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `lateReview` field in the `Membership` table.
+  """
+  lateReview_max: Any @fdc_generated(from: "Membership.lateReview", purpose: QUERY_MAX)
   """
   ✨ Maximum of the `restoredFromHoldOn` field in the `Membership` table.
   """
@@ -14891,4 +14959,286 @@ extend type VipIssuanceRecheck {
   A generated field that is used for caching results in SDKs.
   """
   _id: ID! @fdc_generated(from: "VipIssuanceRecheck.contractId", purpose: ENTITY_ID)
+}
+extend type VipRecord {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "VipRecord", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `VipRecord` table.
+  """
+  _count: Int! @fdc_generated(from: "VipRecord.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `VipRecord` table where the `createdAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  createdAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "VipRecord.createdAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `VipRecord` table where the `createdByUser` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  createdByUser_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "VipRecord.createdByUser", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `VipRecord` table where the `data` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  data_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "VipRecord.data", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `VipRecord` table where the `date` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  date_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "VipRecord.date", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `VipRecord` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  id_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "VipRecord.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `VipRecord` table where the `key` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  key_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "VipRecord.key", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `VipRecord` table where the `kind` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  kind_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "VipRecord.kind", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `VipRecord` table where the `membershipRef` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  membershipRef_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "VipRecord.membershipRef", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `VipRecord` table where the `status` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  status_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "VipRecord.status", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `VipRecord` table where the `version` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  version_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "VipRecord.version", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `version` field in the `VipRecord` table.
+  """
+  version_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "VipRecord.version", purpose: QUERY_SUM)
+  """
+  ✨ Average the `version` field in the `VipRecord` table.
+  """
+  version_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "VipRecord.version", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `createdAt` field in the `VipRecord` table.
+  """
+  createdAt_min: Timestamp @fdc_generated(from: "VipRecord.createdAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `data` field in the `VipRecord` table.
+  """
+  data_min: Any @fdc_generated(from: "VipRecord.data", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `date` field in the `VipRecord` table.
+  """
+  date_min: Date @fdc_generated(from: "VipRecord.date", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `version` field in the `VipRecord` table.
+  """
+  version_min: Int @fdc_generated(from: "VipRecord.version", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `createdAt` field in the `VipRecord` table.
+  """
+  createdAt_max: Timestamp @fdc_generated(from: "VipRecord.createdAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `data` field in the `VipRecord` table.
+  """
+  data_max: Any @fdc_generated(from: "VipRecord.data", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `date` field in the `VipRecord` table.
+  """
+  date_max: Date @fdc_generated(from: "VipRecord.date", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `version` field in the `VipRecord` table.
+  """
+  version_max: Int @fdc_generated(from: "VipRecord.version", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "VipRecord.id", purpose: ENTITY_ID)
+}
+extend type VipServiceRequest {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "VipServiceRequest", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `VipServiceRequest` table.
+  """
+  _count: Int! @fdc_generated(from: "VipServiceRequest.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `VipServiceRequest` table where the `contractId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  contractId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "VipServiceRequest.contractId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `VipServiceRequest` table where the `createdAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  createdAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "VipServiceRequest.createdAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `VipServiceRequest` table where the `decision` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  decision_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "VipServiceRequest.decision", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `VipServiceRequest` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  id_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "VipServiceRequest.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `VipServiceRequest` table where the `kind` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  kind_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "VipServiceRequest.kind", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `VipServiceRequest` table where the `payload` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  payload_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "VipServiceRequest.payload", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `VipServiceRequest` table where the `proofReference` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  proofReference_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "VipServiceRequest.proofReference", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `VipServiceRequest` table where the `reason` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  reason_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "VipServiceRequest.reason", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `VipServiceRequest` table where the `requestedByUser` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  requestedByUser_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "VipServiceRequest.requestedByUser", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `VipServiceRequest` table where the `status` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  status_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "VipServiceRequest.status", purpose: QUERY_COUNT)
+  """
+  ✨ Minimum of the `createdAt` field in the `VipServiceRequest` table.
+  """
+  createdAt_min: Timestamp @fdc_generated(from: "VipServiceRequest.createdAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `decision` field in the `VipServiceRequest` table.
+  """
+  decision_min: Any @fdc_generated(from: "VipServiceRequest.decision", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `payload` field in the `VipServiceRequest` table.
+  """
+  payload_min: Any @fdc_generated(from: "VipServiceRequest.payload", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `createdAt` field in the `VipServiceRequest` table.
+  """
+  createdAt_max: Timestamp @fdc_generated(from: "VipServiceRequest.createdAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `decision` field in the `VipServiceRequest` table.
+  """
+  decision_max: Any @fdc_generated(from: "VipServiceRequest.decision", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `payload` field in the `VipServiceRequest` table.
+  """
+  payload_max: Any @fdc_generated(from: "VipServiceRequest.payload", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "VipServiceRequest.id", purpose: ENTITY_ID)
 }

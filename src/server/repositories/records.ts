@@ -1,4 +1,5 @@
 import "server-only";
+import { movementFrom } from "@/modules/stay-points/movement";
 import type { Contract } from "@/modules/contracts/types";
 import type { Commission, CommissionClawback, CommissionPayoutList, CommissionRatePeriod, CommissionRateSetting } from "@/modules/commissions/types";
 import type { Designation } from "@/modules/organization/types";
@@ -393,19 +394,19 @@ export async function loadMembersFull(): Promise<OrgMember[]> {
 
 // ---------------------------------------------------------------- memberships and Stay Points (F7)
 export type MembershipRow = {
-  id: string; productCode: string; status: string; activationDate: string | null; fullSettlementDate: string | null;
+  id: string; productCode: string; status: string; activationDate: string | null; fullSettlementDate: string | null; lateReview?: unknown; cardState?: unknown;
   cardClaimDate: string | null; cardClaimKind: string | null; validityEndDate: string | null; deemedPadDate: string | null; cardId: string | null; raNumber: string | null;
   financialHold: boolean; restoredFromHoldOn: string | null; transferDate: string | null;
   cardServices: unknown; history: unknown; details: Json | null; version: number; customer: Ref; contract: Ref; createdAt: string;
 };
-export const MEMBERSHIP_FIELDS = "id productCode status activationDate fullSettlementDate cardClaimDate cardClaimKind validityEndDate deemedPadDate cardId raNumber financialHold restoredFromHoldOn transferDate cardServices history details version customer { id } contract { id } createdAt";
+export const MEMBERSHIP_FIELDS = "id productCode status activationDate fullSettlementDate cardClaimDate cardClaimKind validityEndDate deemedPadDate cardId raNumber financialHold restoredFromHoldOn transferDate cardServices history details lateReview cardState version customer { id } contract { id } createdAt";
 
 export function toMembership(row: MembershipRow): Membership {
   return {
     ...(row.details ?? {}),
     id: row.id, customerId: row.customer?.id ?? "", contractId: row.contract?.id ?? "",
     productCode: row.productCode as Membership["productCode"], status: row.status as Membership["status"],
-    activationDate: row.activationDate, fullSettlementDate: row.fullSettlementDate,
+    activationDate: row.activationDate, fullSettlementDate: row.fullSettlementDate, lateReview: (row.lateReview as Membership["lateReview"]) ?? null, cardState: (row.cardState as Membership["cardState"]) ?? null,
     cardClaimDate: row.cardClaimDate, ...(row.cardClaimKind ? { cardClaimKind: row.cardClaimKind as "actual" | "deemed" } : {}),
     validityEndDate: row.validityEndDate, ...(row.deemedPadDate ? { deemedPadDate: row.deemedPadDate } : {}),
     cardId: row.cardId, raNumber: row.raNumber,
@@ -489,7 +490,7 @@ export async function loadLedgerEntries(membershipId: string): Promise<GiftLedge
 function toLedgerEntry(row: LedgerEntryRow): GiftLedgerEntry {
   return {
     membershipId: row.membership?.id ?? "", vipNumber: "", tranche: row.tranche,
-    bucket: row.bucket as PointsBucket, type: row.type as GiftLedgerEntry["type"], points: row.points, date: row.date,
+    bucket: row.bucket as PointsBucket, type: (row.type.startsWith("correction:") ? "correction" : row.type) as GiftLedgerEntry["type"], points: row.points, date: row.date,
     reference: row.reference, actorId: row.actor?.id ?? "system",
   };
 }
@@ -508,9 +509,11 @@ export async function loadMembershipRecord(membershipId: string, productCode: st
   const spendFields = RESORT_SPEND_FIELDS.replace("venue { id }", "venue { id name }");
   const result = await dbRead<{
     membership: { contract: ContractRow | null; bills: SpendWithPlace[]; waivers: WaiverRow[]; entries: LedgerEntryRow[]; receipts: ReceiptRow[] } | null;
+    usage: Array<{ kind: string; status: string; data: unknown }>;
     products: Array<{ tierLevel: { name: string; colorKey: string } | null }>;
   }>(
-    `query($m: UUID!, $code: String!) {
+    `query($m: UUID!, $ref: String!, $code: String!) {
+      usage: vipRecords(where: { membershipRef: { eq: $ref }, kind: { in: ["stay", "slip"] } }, limit: ${NESTED_LIMIT}) { kind status data }
       membership(id: $m) {
         contract { ${CONTRACT_FIELDS} }
         bills: resortSpends_on_membership(orderBy: [{ id: ASC }], limit: ${NESTED_LIMIT}) { ${spendFields} }
@@ -520,7 +523,7 @@ export async function loadMembershipRecord(membershipId: string, productCode: st
       }
       products(where: { code: { eq: $code } }, limit: 1) { tierLevel { name colorKey } }
     }`,
-    { m: membershipId, code: productCode },
+    { m: membershipId, ref: membershipId, code: productCode },
   );
   const row = result.membership;
   const all = <T>(field: string, selection: string, first: T[], orderBy?: string): Promise<T[]> | T[] => (first.length < NESTED_LIMIT ? first
@@ -538,6 +541,7 @@ export async function loadMembershipRecord(membershipId: string, productCode: st
     places: Object.fromEntries(bills.flatMap((bill) => (bill.venue ? [[bill.id, bill.venue.name]] : []))) as Record<string, string>,
     waivers: waivers.map(toWaiver),
     persisted: entries.map(toLedgerEntry),
+    movement: movementFrom(result.usage.filter((item) => item.kind === "stay"), result.usage.filter((item) => item.kind === "slip")),
     receipts: (row?.receipts ?? []).map((receipt) => ({
       id: receipt.id, customerId: receipt.customer.id, place: receipt.venue?.name ?? null, date: receipt.date, number: receipt.receiptNumber,
       grossCentavos: int64ToCentavos(receipt.grossCentavos), status: receipt.status, reason: receipt.declineReason as ReceiptDeclineReason | null, decidedAt: receipt.decidedAt,

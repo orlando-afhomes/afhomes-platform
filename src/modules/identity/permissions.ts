@@ -98,6 +98,33 @@ export type AdminOperation =
   | "stay-points.approve"
   | "stay-points.refund"
   | "stay-points.waiver"
+  /** Ask for, and approve, a corrected receipt date or due date (doc 07, 2026-12-27). */
+  | "vip.datefix.request"
+  | "vip.datefix.approve"
+  /** Recheck or confirm the loss of gifts held for late payment (doc 09, 2026-12-27). */
+  | "vip.latepay.review"
+  /** Report a lost card and see its QR; approve the replacement; export the POS card list (2026-12-27). */
+  | "vip.card.request"
+  | "vip.card.approve"
+  | "vip.pos.export"
+  /** Upload a POS file of bills (doc 09, 2026-12-27). */
+  | "vip.pos.upload"
+  /** Hotel, entrance, counter, cases, messages and reports (2026-12-27). */
+  | "vip.stay.manage"
+  | "vip.email.send"
+  | "vip.entrance.record"
+  | "vip.entrance.supervise"
+  | "vip.counter.approve"
+  | "vip.counter.collect"
+  | "vip.counter.supervise"
+  | "vip.accounting"
+  | "vip.case.record"
+  | "vip.case.decide"
+  | "vip.reports.view"
+  | "vip.settings.manage"
+  /** Ask for, and approve, extra card years, points corrections and contact changes (doc 01, 2026-12-27). */
+  | "vip.change.request"
+  | "vip.change.approve"
   /** Create, edit and end Promo Points promos (Administrator, Super Administrator; owner ruling 2026-11-13). */
   | "promos.manage"
   /** Record and void Promo Points use (Clerk, Administrator, Super Administrator). */
@@ -340,6 +367,27 @@ export const SPECIAL_PERMISSION_GROUPS: ReadonlyArray<SpecialPermissionGroup> = 
       { operation: "stay-points.approve", label: "Resort bill approval", description: "Approve a resort bill and release a due tranche." },
       { operation: "stay-points.refund", label: "Resort bill refund", description: "Refund or void a resort bill; the original entry stays." },
       { operation: "stay-points.waiver", label: "Compassionate waiver", description: "Waive a rule for a special case." },
+      { operation: "vip.datefix.request", label: "Date fix request", description: "Ask to correct a receipt date or a due date." },
+      { operation: "vip.datefix.approve", label: "Date fix approval", description: "Approve or reject another person's date fix." },
+      { operation: "vip.latepay.review", label: "Late payment review", description: "Recheck or confirm the loss of gifts held for late payment." },
+      { operation: "vip.card.request", label: "Card QR and lost card", description: "Show a card's QR and report a lost, stolen or damaged card." },
+      { operation: "vip.card.approve", label: "Card replacement approval", description: "Approve or reject another person's card replacement." },
+      { operation: "vip.pos.export", label: "POS card list export", description: "Download the list of active cards for the POS." },
+      { operation: "vip.stay.manage", label: "Hotel stays", description: "Book, check in and check out stays paid with Stay Points." },
+      { operation: "vip.email.send", label: "Member emails and points QR", description: "Issue Points QR codes and send member messages." },
+      { operation: "vip.entrance.record", label: "Entrance desk", description: "Record visits and refused entry." },
+      { operation: "vip.entrance.supervise", label: "Entrance supervisor", description: "Void visits and close the day." },
+      { operation: "vip.counter.approve", label: "Counter approval (VIP Officer)", description: "Approve a VIP discount at a counter." },
+      { operation: "vip.counter.collect", label: "Counter payment (cashier)", description: "Collect payment for an approved slip." },
+      { operation: "vip.counter.supervise", label: "Counter supervisor", description: "Void slips and manage paper pads." },
+      { operation: "vip.accounting", label: "Daily counter check", description: "Check POS lines and sign the daily check." },
+      { operation: "vip.case.record", label: "Misuse cases", description: "Open a case and record the answer." },
+      { operation: "vip.case.decide", label: "Misuse decisions", description: "Decide a misuse case." },
+      { operation: "vip.reports.view", label: "VIP reports", description: "Points and entrance reports and complaints." },
+      { operation: "vip.settings.manage", label: "VIP settings", description: "Room prices, holidays, fees, counters and limits." },
+      { operation: "vip.pos.upload", label: "POS bill upload", description: "Upload a POS file of bills; each bill still needs approval." },
+      { operation: "vip.change.request", label: "VIP change request", description: "Ask for extra card years, a points correction or a contact change." },
+      { operation: "vip.change.approve", label: "VIP change approval", description: "Approve or reject another person's VIP change request." },
     ],
   },
   {
@@ -437,6 +485,132 @@ export const DELEGABLE_OPERATIONS = [
     operation: VIP_DOCUMENT_PRINT_OPERATION,
     label: "Print VIP Documents",
     description: "Print VIP documents. Super Administrators already have access. For other users, this permission works only for active IMS/SMD staff.",
+  },
+  {
+    id: "op:vip.datefix.request",
+    operation: "vip.datefix.request",
+    label: "Date Fix Request",
+    description: "Ask to correct a receipt date or a due date.",
+  },
+  {
+    id: "op:vip.datefix.approve",
+    operation: "vip.datefix.approve",
+    label: "Date Fix Approval",
+    description: "Approve or reject another person's date fix.",
+  },
+  {
+    id: "op:vip.latepay.review",
+    operation: "vip.latepay.review",
+    label: "Late Payment Review",
+    description: "Recheck or confirm the loss of gifts held for late payment.",
+  },
+  {
+    id: "op:vip.card.request",
+    operation: "vip.card.request",
+    label: "Card QR and Lost Card",
+    description: "Show a card's QR and report a lost, stolen or damaged card.",
+  },
+  {
+    id: "op:vip.card.approve",
+    operation: "vip.card.approve",
+    label: "Card Replacement Approval",
+    description: "Approve or reject another person's card replacement.",
+  },
+  {
+    id: "op:vip.pos.export",
+    operation: "vip.pos.export",
+    label: "POS Card List Export",
+    description: "Download the list of active cards for the POS.",
+  },
+  {
+    id: "op:vip.stay.manage",
+    operation: "vip.stay.manage",
+    label: "Hotel stays",
+    description: "Book, check in and check out stays paid with Stay Points.",
+  },
+  {
+    id: "op:vip.email.send",
+    operation: "vip.email.send",
+    label: "Member emails and points QR",
+    description: "Issue Points QR codes and send member messages.",
+  },
+  {
+    id: "op:vip.entrance.record",
+    operation: "vip.entrance.record",
+    label: "Entrance desk",
+    description: "Record visits and refused entry.",
+  },
+  {
+    id: "op:vip.entrance.supervise",
+    operation: "vip.entrance.supervise",
+    label: "Entrance supervisor",
+    description: "Void visits and close the day.",
+  },
+  {
+    id: "op:vip.counter.approve",
+    operation: "vip.counter.approve",
+    label: "Counter approval (VIP Officer)",
+    description: "Approve a VIP discount at a counter.",
+  },
+  {
+    id: "op:vip.counter.collect",
+    operation: "vip.counter.collect",
+    label: "Counter payment (cashier)",
+    description: "Collect payment for an approved slip.",
+  },
+  {
+    id: "op:vip.counter.supervise",
+    operation: "vip.counter.supervise",
+    label: "Counter supervisor",
+    description: "Void slips and manage paper pads.",
+  },
+  {
+    id: "op:vip.accounting",
+    operation: "vip.accounting",
+    label: "Daily counter check",
+    description: "Check POS lines and sign the daily check.",
+  },
+  {
+    id: "op:vip.case.record",
+    operation: "vip.case.record",
+    label: "Misuse cases",
+    description: "Open a case and record the answer.",
+  },
+  {
+    id: "op:vip.case.decide",
+    operation: "vip.case.decide",
+    label: "Misuse decisions",
+    description: "Decide a misuse case.",
+  },
+  {
+    id: "op:vip.reports.view",
+    operation: "vip.reports.view",
+    label: "VIP reports",
+    description: "Points and entrance reports and complaints.",
+  },
+  {
+    id: "op:vip.settings.manage",
+    operation: "vip.settings.manage",
+    label: "VIP settings",
+    description: "Room prices, holidays, fees, counters and limits.",
+  },
+  {
+    id: "op:vip.pos.upload",
+    operation: "vip.pos.upload",
+    label: "POS Bill Upload",
+    description: "Upload a POS file of bills; each bill still needs approval.",
+  },
+  {
+    id: "op:vip.change.request",
+    operation: "vip.change.request",
+    label: "VIP Change Request",
+    description: "Ask for extra card years, a points correction or a contact change.",
+  },
+  {
+    id: "op:vip.change.approve",
+    operation: "vip.change.approve",
+    label: "VIP Change Approval",
+    description: "Approve or reject another person's VIP change request.",
   },
 ] as const satisfies ReadonlyArray<{ id: string; operation: AdminOperation; label: string; description: string }>;
 
@@ -560,6 +734,27 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
     "igp.manage",
     "membership.activate",
     "membership.app-code",
+    "vip.card.request",
+    "vip.card.approve",
+    "vip.pos.export",
+    "vip.change.request",
+    "vip.change.approve",
+    "vip.datefix.request",
+    "vip.datefix.approve",
+    "vip.latepay.review",
+    "vip.stay.manage",
+    "vip.email.send",
+    "vip.entrance.record",
+    "vip.entrance.supervise",
+    "vip.counter.approve",
+    "vip.counter.collect",
+    "vip.counter.supervise",
+    "vip.accounting",
+    "vip.case.record",
+    "vip.case.decide",
+    "vip.reports.view",
+    "vip.settings.manage",
+    "vip.pos.upload",
     "stay-points.enter",
     "stay-points.approve",
     "stay-points.refund",
@@ -617,6 +812,27 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
     "igp.manage",
     "membership.activate",
     "membership.app-code",
+    "vip.card.request",
+    "vip.card.approve",
+    "vip.pos.export",
+    "vip.change.request",
+    "vip.change.approve",
+    "vip.datefix.request",
+    "vip.datefix.approve",
+    "vip.latepay.review",
+    "vip.stay.manage",
+    "vip.email.send",
+    "vip.entrance.record",
+    "vip.entrance.supervise",
+    "vip.counter.approve",
+    "vip.counter.collect",
+    "vip.counter.supervise",
+    "vip.accounting",
+    "vip.case.record",
+    "vip.case.decide",
+    "vip.reports.view",
+    "vip.settings.manage",
+    "vip.pos.upload",
     "stay-points.enter",
     "stay-points.approve",
     "stay-points.refund",
@@ -629,7 +845,7 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
   // Prototype counter actions are scoped to a scanned cardholder in the repositories.
   gsd: ["customers.lookup", "stay-points.enter", "promo-points.use", "redemption.book"],
   // Doc 01 §3.7/§3.8: the Clerk enters and completes; never approves (no finance.verify, contracts.approve, membership.activate).
-  clerk: ["customers.manage", "customers.draft", "customers.lookup", "sales.viewAll", "customers.viewAll", "contracts.prepare", "payments.submit", "stay-points.enter", "commission.payout.prepare", "igp.enter", "promo-points.use", "sales-network.create"],
+  clerk: ["vip.datefix.request", "customers.manage", "customers.draft", "customers.lookup", "sales.viewAll", "customers.viewAll", "contracts.prepare", "payments.submit", "stay-points.enter", "vip.pos.upload", "vip.stay.manage", "vip.entrance.record", "commission.payout.prepare", "igp.enter", "promo-points.use", "sales-network.create"],
   finance: [
     "sales.viewAll",
     "commission.viewAll",
@@ -647,6 +863,16 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
     // Owner ruling 2026-11-09: Finance activates memberships alongside Admin and Super Administrator.
     "membership.activate",
     "membership.app-code",
+    "vip.card.request",
+    "vip.change.request",
+    "vip.datefix.request",
+    "vip.datefix.approve",
+    "vip.stay.manage",
+    "vip.email.send",
+    "vip.case.record",
+    "vip.reports.view",
+    "vip.accounting",
+    "vip.pos.upload",
     "stay-points.enter",
     "stay-points.approve",
     "stay-points.refund",

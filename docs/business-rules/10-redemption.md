@@ -55,6 +55,8 @@ Signed customer contracts keep their governing terms. Historical bookings and po
 
 ## 4. Approved Business Decisions (owner ruling R12, 2026-11-12)
 
+> **Amended 2026-12-27:** price, weekend nights, mixed payment and point deduction changed. See the 2026-12-27 amendment at the end.
+
 1. Points pay only for accommodation at AFhomes Direct Operations that offer overnight stays: the AFhomes Smart Wellness Hotel when open, and the AFhomes Hotspring & Ecofarm Resort when open (first-portion opening targeted April 2028). Third-party concessionaires are excluded. No redemption before full payment is acknowledged.
 2. Weekday points are used for weekday and non-holiday stays; weekend points for weekend and holiday stays. They never convert.
 3. The points-per-night redemption basis is an Admin-maintained, versioned table with effective dates. Each card uses the version in effect on its Card Claim Date (Grant §I). Later changes apply only to cards whose Card Claim Date is on or after their effective date.
@@ -407,3 +409,20 @@ Status: **built locally; not released.** The collaborator reported the owner's a
 1. **Member QR code.** The member app shows a QR code for the primary cardholder of a card that can be used. The rules in "Staff QR prototype (2026-11-17)" apply again to **purchases only**: scanning finds the record, staff confirm the holder's ID, and purchases go through bill entry and approval. Codes that were replaced, and codes of a former holder, a replaced card or a cancelled card, open nothing.
 2. **Replacing a code.** Staff replace a code by giving the member a new app code (doc 01 amendment). No separate button exists.
 3. **Still disabled:** Live Redemption, bookings, Promo Points and Services. Item 2 of the stage 1 amendment is changed only for the QR code, claiming (doc 09) and sending a receipt.
+
+## Owner decision amendment (2026-12-27, VIP cards, Stay Points and counters)
+
+This amendment takes precedence over earlier text in this document where they differ. It is **approved but not yet built**: the application behaves as before until the matching phase of `docs/tasks/vip-plan.md` is built and released. It authorizes no code, migration or release.
+
+These decisions replace sections 4, 8, 9 and 10 where they differ. Live Redemption stays switched off until Terms of Use v4 is received, the counter checks are built and the owner authorizes it. Items 1 to 8 are **waiting for company document** (Terms of Use v4). The signed Grant applies the redemption basis in effect on the Card Claim Date; Terms of Use v4 must confirm how that works with published prices.
+
+1. **Price.** One point pays one peso of the published room price. Room prices are dated. This replaces the fixed points-per-night table.
+2. **Weekend nights.** Saturday, Sunday and holiday nights use weekend points. A Friday night that is not a holiday uses weekday points.
+3. **Points and money.** Both may pay for the same night. No VIP discount applies to the money part. The member may instead choose the VIP discount and use no points.
+4. **Hold and deduct.** Points are held at booking and taken at check-in after the identity check. Unused nights return as points, never as cash.
+5. **No-show and late cancellation.** Held points are lost. Cancellation cut-offs stay as configured.
+6. **Extension of stay.** A new payment and a new slip.
+7. **First use.** If no gift is available yet, only the room is held and no points are held.
+8. **Designated guest.** Allowed with the member's verified permission and the guest's photo ID, unless companion privileges are suspended or withdrawn.
+9. **Money.** The cashier collects the balance shown on the numbered slip (doc 07, 2026-12-27 amendment).
+10. **Double booking.** Two bookings can never use the same points.

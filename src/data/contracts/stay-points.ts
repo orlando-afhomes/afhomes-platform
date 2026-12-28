@@ -1,3 +1,5 @@
+import type { PosUploadInput, PosUploadResult } from "./pos-upload";
+import type { LatePaymentAction, LatePaymentRow } from "./late-payment";
 import type { MockAsyncOptions } from "@/data/contracts/async-options";
 import type { ReceiptDeclineReason } from "@/modules/customer-portal/receipts";
 import type { MemberReceipt } from "@/modules/customer-portal/types";
@@ -14,6 +16,8 @@ export type MembershipPoints = {
   refunds: SpendRefund[];
   waivers: WaiverRequest[];
   ledger: PointsLedger | null;
+  /** Points of the card this one replaced, held until the Upgrade Agreement. */
+  heldFromOldCard?: number;
 };
 
 export type StayPointsAction =
@@ -32,6 +36,9 @@ export type StayPointsOverview = {
 };
 
 export interface StayPointsRepository {
+  uploadPos(input: PosUploadInput, options?: MockAsyncOptions): Promise<PosUploadResult>;
+  latePayments(options?: MockAsyncOptions): Promise<LatePaymentRow[]>;
+  lateAction(input: LatePaymentAction, options?: MockAsyncOptions): Promise<LatePaymentRow>;
   list(options?: MockAsyncOptions): Promise<MembershipPoints[]>;
   venues(options?: MockAsyncOptions): Promise<StayPointsOverview["venues"]>;
   /** Receipts members sent from their app. */

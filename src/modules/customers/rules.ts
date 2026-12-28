@@ -12,7 +12,7 @@ export { validateCitizenship };
 
 export type CustomerErrors = Partial<Record<string, string>>;
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_AGE = 120;
 const BIRTH_DATE_MESSAGE = "Enter a valid date of birth.";
 

@@ -8,19 +8,25 @@ import { addYearsToDate } from "@/shared/lib/dates";
 import type { Actor } from "@/server/auth/actor";
 import { uniqueViolation } from "@/server/db";
 import { loadLedgerEntries, loadMembershipSpends, loadWaiversOfMembership } from "@/server/repositories/records";
+import { withDeemedClaim } from "@/server/services/card-claim";
 import { today, transact, type AuditSpec } from "@/server/services/common";
+import { withLateHold } from "@/server/services/late-hold";
+import { movementOf } from "@/server/services/vip-work/movement";
 
-// shortcut: server-side redemption is not built yet, so reserved/redeemed/forfeited movement is empty in F7.
 const NO_MOVEMENT: PointsMovement = { reserved: {}, redeemed: {}, forfeited: {} };
 
 export function termsOf(membership: Membership, contract: Contract): PointsTerms | null {
   if (!membership.cardId || !membership.cardClaimDate || !membership.validityEndDate || !membership.fullSettlementDate) return null;
   if (!contract.benefits?.earningCycles) return null;
+  const review = membership.lateReview;
+  // Gifts that came due during the hold are given from the date it was cleared.
+  const restored = [membership.restoredFromHoldOn, review?.status === "cleared" ? review.date : null].filter((date): date is string => Boolean(date)).sort().at(-1);
   return {
     membershipId: membership.id, vipNumber: membership.cardId,
     fullSettlementDate: membership.fullSettlementDate, claimDate: membership.cardClaimDate,
     validityEndDate: membership.validityEndDate, financialHold: membership.financialHold,
-    ...(membership.restoredFromHoldOn ? { restoredFromHoldOn: membership.restoredFromHoldOn } : {}),
+    ...(restored ? { restoredFromHoldOn: restored } : {}),
+    ...(review?.status === "held" || review?.status === "lost" ? { lateHold: review.status } : {}),
     mayRelease: membership.status === "active",
     benefits: {
       earningCycles: contract.benefits.earningCycles,
@@ -31,7 +37,7 @@ export function termsOf(membership: Membership, contract: Contract): PointsTerms
   };
 }
 
-export type LedgerFacts = { persisted: readonly GiftLedgerEntry[]; spends: readonly ResortSpend[]; refunds: SpendRefund[]; waivers: WaiverRequest[] };
+export type LedgerFacts = { persisted: readonly GiftLedgerEntry[]; spends: readonly ResortSpend[]; refunds: SpendRefund[]; waivers: WaiverRequest[]; movement?: PointsMovement };
 
 /** The ledger from records already loaded. It writes nothing; staff and member numbers both come from here. */
 export function computeLedger(membership: Membership, contract: Contract, facts: LedgerFacts, asOf: string): PointsLedger | null {
@@ -43,7 +49,7 @@ export function computeLedger(membership: Membership, contract: Contract, facts:
     deemedPads: membership.deemedPadDate ? { [membership.id]: membership.deemedPadDate } : {},
     transferDates: membership.transferDate ? { [membership.id]: membership.transferDate } : {},
   };
-  return computePointsLedger(terms, facts.spends, state, asOf, undefined, NO_MOVEMENT);
+  return computePointsLedger(terms, facts.spends, state, asOf, undefined, facts.movement ?? NO_MOVEMENT);
 }
 
 /**
@@ -54,11 +60,12 @@ export function computeLedger(membership: Membership, contract: Contract, facts:
  * `releasedBefore` records only gifts of an earlier date; the others are left for the next read.
  */
 export async function ledgerOf(actor: Actor, membership: Membership, contract: Contract, asOf = today(), releasedBefore?: string): Promise<PointsLedger | null> {
+  membership = await withLateHold(actor, await withDeemedClaim(actor, membership), contract);
   if (!termsOf(membership, contract)) return null;
-  const [persisted, { spends, refunds }, waivers] = await Promise.all([
-    loadLedgerEntries(membership.id), loadMembershipSpends(membership.id), loadWaiversOfMembership(membership.id),
+  const [persisted, { spends, refunds }, waivers, movement] = await Promise.all([
+    loadLedgerEntries(membership.id), loadMembershipSpends(membership.id), loadWaiversOfMembership(membership.id), movementOf(membership.id),
   ]);
-  const ledger = computeLedger(membership, contract, { persisted, spends, refunds, waivers }, asOf);
+  const ledger = computeLedger(membership, contract, { persisted, spends, refunds, waivers, movement }, asOf);
   if (ledger) await persistEntries(actor, membership, ledger, persisted, releasedBefore);
   return ledger;
 }
@@ -105,10 +112,30 @@ async function persistEntries(actor: Actor, membership: Membership, ledger: Poin
   }
 }
 
+/**
+ * Holds every unused point of a card that is being upgraded (doc 09, 2026-12-27). Returns the transaction
+ * parts so they commit with the change that replaces the card.
+ */
+export async function upgradeHoldFx(actor: Actor, membership: Membership, contract: Contract, date: string, reference: string) {
+  const ledger = membership.cardId ? await ledgerOf(actor, membership, contract, date) : null;
+  const grouped = new Map<string, GiftLedgerEntry>();
+  for (const entry of ledger ? transferClosure(ledger, membership, date, reference, actor.userId, await movementOf(membership.id)) : []) {
+    const key = `${entry.tranche}:${entry.bucket}`;
+    grouped.set(key, { ...entry, type: "held", points: (grouped.get(key)?.points ?? 0) + entry.points });
+  }
+  const entries = [...grouped.values()];
+  return {
+    definitions: entries.map((_, index) => `$held${index}: StayPointsLedgerEntry_Data!`),
+    fields: entries.map((_, index) => `held${index}: stayPointsLedgerEntry_insert(data: $held${index})`),
+    variables: Object.fromEntries(entries.map((entry, index) => [`held${index}`, { membershipId: membership.id, tranche: entry.tranche, bucket: entry.bucket, type: "held", points: entry.points, date, reference, actorId: actor.userId }])),
+    audits: entries.map((entry): AuditSpec => ({ action: BUSINESS_AUDIT_ACTIONS.STAY_POINTS_HELD, entityType: "membership", entityId: membership.id, details: { module: "stay-points", displayReference: membership.cardId, newValue: JSON.stringify({ tranche: entry.tranche, bucket: entry.bucket, points: entry.points }), reason: reference } })),
+  };
+}
+
 /** The transfer closure entries for unused released points (doc 09 §18, invariant 14). */
-export function transferClosure(ledger: PointsLedger, membership: Membership, date: string, reference: string, actorId: string): GiftLedgerEntry[] {
+export function transferClosure(ledger: PointsLedger, membership: Membership, date: string, reference: string, actorId: string, movement: PointsMovement): GiftLedgerEntry[] {
   return ledger.entries.filter(isPointsCredit).flatMap((entry) => {
-    const points = trancheAvailable(entry, ledger.entries, NO_MOVEMENT);
+    const points = trancheAvailable(entry, ledger.entries, movement);
     return points > 0 ? [{ ...entry, type: "transfer" as const, points, date, reference, actorId }] : [];
   }).filter((entry) => entry.membershipId === membership.id);
 }

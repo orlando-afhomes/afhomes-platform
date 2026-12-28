@@ -3,7 +3,7 @@ import type { NonStandardTermsInput, PrepareContractInput, ProposeTermsAmendment
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import { buildNonStandardSchedule, buildSchedule, canPrepareVipContract, finalizationHolds, nonStandardPaymentCode, nonStandardStage, nonStandardTermErrors, nonStandardTierDirection, isPendingChange, paymentCodeOf, snapshotBenefits, tierChangeDirection } from "@/modules/contracts/rules";
 import { CANCELLATION_GROUNDS, CANCELLATION_GROUND_LABELS, type Contract, type ContractCancellationGround, type GenealogyEntry } from "@/modules/contracts/types";
-import { totalVerifiedCentavos } from "@/modules/finance/rules";
+import { totalVerifiedCentavos, lateSummary } from "@/modules/finance/rules";
 import { firstOpenDate } from "@/modules/finance/month-close";
 import { activeRoles } from "@/modules/identity/active-roles";
 import { hasOperationPermission } from "@/modules/identity/permissions";
@@ -436,6 +436,9 @@ export async function confirmTermsAmendment(actor: Actor, id: string): Promise<C
     contract.schemeId = amendment.schemeId;
     contract.schemeLabel = amendment.schemeLabel;
     contract.paymentCode = amendment.paymentCode;
+    // Lateness under the old schedule stays counted; the new one applies to later payments (doc 07, 2026-12-27).
+    const late = lateSummary(contract, payments, today());
+    contract.lateCarry = { count: late.count, days: late.days, through: today() };
     contract.schedule = amendment.schedule;
     contract.requiredInitialCentavos = amendment.requiredInitialCentavos;
     if (contract.classification === "N" && contract.nonStandard) {

@@ -2,11 +2,30 @@ import type { Contract } from "@/modules/contracts/types";
 import type { Payment } from "@/modules/finance/types";
 import { isFullySettled } from "@/modules/finance/rules";
 import { isValidTierCode } from "@/modules/vip/types";
-import { addYearsToDate, parseManilaDateOnly } from "@/shared/lib/dates";
+import { addDaysToDate, addYearsToDate, parseManilaDateOnly } from "@/shared/lib/dates";
+import { EMPTY } from "@/shared/lib/empty-value";
+import { formatDate } from "@/shared/lib/format-date";
 
-/** Validity end date: activation date plus the contract validity years (owner decision 2026-12-13; boundary convention pending, D12). */
-export function computeValidityEnd(activationDate: string, validityYears: number): string | null {
-  return addYearsToDate(activationDate, validityYears);
+/** Last valid day: the day before the anniversary of the Card Claim Date that ends the contract years (doc 06, 2026-12-27). The card is usable on that day. */
+export function computeValidityEnd(claimDate: string, validityYears: number): string | null {
+  const anniversary = addYearsToDate(claimDate, validityYears);
+  return anniversary ? addDaysToDate(anniversary, -1) : null;
+}
+
+export const extraYearsOf = (state: { extensions?: { years: number }[] } | null | undefined): number =>
+  (state?.extensions ?? []).reduce((sum, item) => sum + item.years, 0);
+
+/** An unclaimed card counts as claimed on the first anniversary of full settlement (doc 06 §4.3). */
+export function deemedClaimDate(fullSettlementDate: string): string | null {
+  return addYearsToDate(fullSettlementDate, 1);
+}
+
+export const VALIDITY_NOT_STARTED = "Starts when the card is claimed";
+
+/** What staff read as "Valid Until". A card that is not yet claimed has no end date. */
+export function validUntilText(membership: { cardClaimDate?: string | null; validityEndDate: string | null; status: string }): string {
+  if (membership.validityEndDate && membership.cardClaimDate) return formatDate(membership.validityEndDate);
+  return membership.status === "active" || membership.status === "pending" ? VALIDITY_NOT_STARTED : EMPTY;
 }
 
 export function buildVipNumber(date: string, sequence: number, tierCode: string, paymentCode: string | null, classification: "S" | "N"): string {

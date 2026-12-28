@@ -100,10 +100,12 @@ describe("Annual Welcome Gift", () => {
     const state = createStayPointsState();
     const spends = [bill("a", "2025-11-01", 100_000)];
     computePointsLedger(terms, spends, state, "2027-06-01");
-    const result = computePointsLedger(terms, spends, state, "2032-06-01");
+    // The end date is the last valid day: points are still usable on it.
+    expect(computePointsLedger(terms, spends, state, "2032-06-01").balances.forfeited).toBe(0);
+    const result = computePointsLedger(terms, spends, state, "2032-06-02");
     expect(result.balances).toMatchObject({ spendableWeekday: 0, spendableWeekend: 0, forfeited: 10_000 });
     expect(result.tranches[1].status).toBe("forfeited");
-    computePointsLedger(terms, spends, state, "2032-06-02");
+    computePointsLedger(terms, spends, state, "2032-06-03");
     expect(state.ledger.filter((entry) => entry.type === "expiry")).toHaveLength(2);
   });
 });

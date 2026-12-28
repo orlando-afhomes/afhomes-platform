@@ -23,9 +23,13 @@ export type AdminNavKey =
   | "accounts";
 
 /** One access rule: any of `grants` must be held and, when set, `operation` too. */
+import { VIP_AREA_OPERATIONS } from "@/modules/vip-work/access";
+
 export type NavAccessRule = {
   grants: readonly AdminModuleId[];
   operation?: AdminOperation;
+  /** Any one of these also has to be held. */
+  anyOf?: readonly AdminOperation[];
 };
 
 export type AdminNavItem = {
@@ -122,6 +126,13 @@ export const ADMIN_AREA_TABS = {
   ],
   membership: [
     { value: "memberships", label: "Memberships", formerHref: "/admin/membership", rule: { grants: ["membership"] } },
+    { value: "requests", label: "VIP Requests", formerHref: "/admin/membership", rule: { grants: ["membership"], operation: "vip.change.request" } },
+    { value: "entrance", label: "Entrance", formerHref: "/admin/membership", rule: { grants: ["membership"], anyOf: VIP_AREA_OPERATIONS.entrance } },
+    { value: "counter", label: "Counter", formerHref: "/admin/membership", rule: { grants: ["membership"], anyOf: VIP_AREA_OPERATIONS.counter } },
+    { value: "cases", label: "Card Misuse", formerHref: "/admin/membership", rule: { grants: ["membership"], anyOf: VIP_AREA_OPERATIONS.cases } },
+    { value: "messages", label: "Messages", formerHref: "/admin/membership", rule: { grants: ["membership"], anyOf: VIP_AREA_OPERATIONS.messages } },
+    { value: "reports", label: "VIP Reports", formerHref: "/admin/membership", rule: { grants: ["membership"], anyOf: VIP_AREA_OPERATIONS.reports } },
+    { value: "settings", label: "VIP Settings", formerHref: "/admin/membership", rule: { grants: ["membership"], anyOf: VIP_AREA_OPERATIONS.settings } },
   ],
   "stay-points": [
     { value: "welcome-gift", label: "Annual Points", formerHref: "/admin/stay-points", rule: { grants: ["stay-points"] } },
@@ -129,6 +140,8 @@ export const ADMIN_AREA_TABS = {
     // Receipts members sent from their app, for the people who enter bills.
     { value: "member-receipts", label: "Member Receipts", formerHref: "/admin/stay-points", rule: { grants: ["stay-points"], operation: "stay-points.enter" } },
     { value: "waivers", label: "Special Cases", formerHref: "/admin/stay-points", rule: { grants: ["stay-points"] } },
+    { value: "late-payments", label: "Late Payments", formerHref: "/admin/stay-points", rule: { grants: ["stay-points"] } },
+    { value: "stays", label: "Hotel Stays", formerHref: "/admin/stay-points", rule: { grants: ["stay-points"], anyOf: VIP_AREA_OPERATIONS.stays } },
   ],
   redemption: [
     { value: "bookings", label: "Stay Bookings", formerHref: "/admin/redemption", rule: { grants: ["redemption"] } },
@@ -324,7 +337,8 @@ export function isNavRuleAllowed(
   grantedModules: ReadonlySet<AdminModuleId>,
   grantedOperations: ReadonlySet<AdminOperation>,
 ): boolean {
-  return rule.grants.some((moduleId) => grantedModules.has(moduleId)) && (!rule.operation || grantedOperations.has(rule.operation));
+  return rule.grants.some((moduleId) => grantedModules.has(moduleId)) && (!rule.operation || grantedOperations.has(rule.operation))
+    && (!rule.anyOf || rule.anyOf.some((operation) => grantedOperations.has(operation)));
 }
 
 /** `{ [tabValue]: allowed }` for one area, using the same rules as the sidebar. */

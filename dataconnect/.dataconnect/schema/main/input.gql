@@ -407,6 +407,18 @@ It has the same format as `VipIssuanceRecheck_Key`, but is only used as mutation
 """
 scalar VipIssuanceRecheck_KeyOutput
 """
+✨ `VipRecord_KeyOutput` returns the primary key fields of table type `VipRecord`.
+
+It has the same format as `VipRecord_Key`, but is only used as mutation return value.
+"""
+scalar VipRecord_KeyOutput
+"""
+✨ `VipServiceRequest_KeyOutput` returns the primary key fields of table type `VipServiceRequest`.
+
+It has the same format as `VipServiceRequest_Key`, but is only used as mutation return value.
+"""
+scalar VipServiceRequest_KeyOutput
+"""
 ✨ Generated data input type for table 'AccountStatusEvent'. It includes all necessary fields for creating or upserting rows into table.
 """
 input AccountStatusEvent_Data {
@@ -7585,6 +7597,10 @@ input Contract_Data {
   """
   payments_on_contract: [Payment_Data!]
   """
+  ✨ Generated from Field `Contract`.`vipServiceRequests_on_contract` of type `[VipServiceRequest!]!`
+  """
+  vipServiceRequests_on_contract: [VipServiceRequest_Data!]
+  """
   ✨ Generated from Field `Contract`.`membership_on_contract` of type `Membership`
   """
   membership_on_contract: Membership_Data
@@ -7685,6 +7701,10 @@ input Contract_Filter {
   ✨ Generated from Field `Contract`.`payments_on_contract` of type `[Payment!]!`
   """
   payments_on_contract: Payment_ListFilter
+  """
+  ✨ Generated from Field `Contract`.`vipServiceRequests_on_contract` of type `[VipServiceRequest!]!`
+  """
+  vipServiceRequests_on_contract: VipServiceRequest_ListFilter
   """
   ✨ Generated from Field `Contract`.`membership_on_contract` of type `Membership`
   """
@@ -15031,6 +15051,14 @@ input Membership_Data {
   """
   cardServices_expr: Any_Expr @fdc_forbiddenInVariables
   """
+  ✨ Generated from Field `Membership`.`cardState` of type `Any`
+  """
+  cardState: Any
+  """
+  ✨ `_expr` server value variant of `cardState` (✨ Generated from Field `Membership`.`cardState` of type `Any`)
+  """
+  cardState_expr: Any_Expr @fdc_forbiddenInVariables
+  """
   ✨ Generated from Field `Membership`.`createdAt` of type `Timestamp!`
   """
   createdAt: Timestamp
@@ -15102,6 +15130,14 @@ input Membership_Data {
   ✨ `_expr` server value variant of `history` (✨ Generated from Field `Membership`.`history` of type `Any`)
   """
   history_expr: Any_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `Membership`.`lateReview` of type `Any`
+  """
+  lateReview: Any
+  """
+  ✨ `_expr` server value variant of `lateReview` (✨ Generated from Field `Membership`.`lateReview` of type `Any`)
+  """
+  lateReview_expr: Any_Expr @fdc_forbiddenInVariables
   """
   ✨ Generated from Field `Membership`.`productCode` of type `String!`
   """
@@ -15256,6 +15292,10 @@ input Membership_Filter {
   """
   cardServices: Any_Filter
   """
+  ✨ Generated from Field `Membership`.`cardState` of type `Any`
+  """
+  cardState: Any_Filter
+  """
   ✨ Generated from Field `Membership`.`createdAt` of type `Timestamp!`
   """
   createdAt: Timestamp_Filter
@@ -15279,6 +15319,10 @@ input Membership_Filter {
   ✨ Generated from Field `Membership`.`history` of type `Any`
   """
   history: Any_Filter
+  """
+  ✨ Generated from Field `Membership`.`lateReview` of type `Any`
+  """
+  lateReview: Any_Filter
   """
   ✨ Generated from Field `Membership`.`productCode` of type `String!`
   """
@@ -15378,6 +15422,10 @@ input Membership_Having {
   """
   cardServices_count: Int_Filter
   """
+  ✨ Generated from Field `Membership`.`cardState_count` of type `Int!`
+  """
+  cardState_count: Int_Filter
+  """
   ✨ Generated from Field `Membership`.`contractId_count` of type `Int!`
   """
   contractId_count: Int_Filter
@@ -15413,6 +15461,10 @@ input Membership_Having {
   ✨ Generated from Field `Membership`.`id_count` of type `Int!`
   """
   id_count: Int_Filter
+  """
+  ✨ Generated from Field `Membership`.`lateReview_count` of type `Int!`
+  """
+  lateReview_count: Int_Filter
   """
   ✨ Generated from Field `Membership`.`productCode_count` of type `Int!`
   """
@@ -15462,6 +15514,10 @@ input Membership_Having {
   """
   cardServices_min: Any_Filter
   """
+  ✨ Generated from Field `Membership`.`cardState_min` of type `Any`
+  """
+  cardState_min: Any_Filter
+  """
   ✨ Generated from Field `Membership`.`createdAt_min` of type `Timestamp`
   """
   createdAt_min: Timestamp_Filter
@@ -15481,6 +15537,10 @@ input Membership_Having {
   ✨ Generated from Field `Membership`.`history_min` of type `Any`
   """
   history_min: Any_Filter
+  """
+  ✨ Generated from Field `Membership`.`lateReview_min` of type `Any`
+  """
+  lateReview_min: Any_Filter
   """
   ✨ Generated from Field `Membership`.`restoredFromHoldOn_min` of type `Date`
   """
@@ -15510,6 +15570,10 @@ input Membership_Having {
   """
   cardServices_max: Any_Filter
   """
+  ✨ Generated from Field `Membership`.`cardState_max` of type `Any`
+  """
+  cardState_max: Any_Filter
+  """
   ✨ Generated from Field `Membership`.`createdAt_max` of type `Timestamp`
   """
   createdAt_max: Timestamp_Filter
@@ -15529,6 +15593,10 @@ input Membership_Having {
   ✨ Generated from Field `Membership`.`history_max` of type `Any`
   """
   history_max: Any_Filter
+  """
+  ✨ Generated from Field `Membership`.`lateReview_max` of type `Any`
+  """
+  lateReview_max: Any_Filter
   """
   ✨ Generated from Field `Membership`.`restoredFromHoldOn_max` of type `Date`
   """
@@ -15617,6 +15685,10 @@ input Membership_Order {
   """
   cardServices: OrderDirection
   """
+  ✨ Generated from Field `Membership`.`cardState` of type `Any`
+  """
+  cardState: OrderDirection
+  """
   ✨ Generated from Field `Membership`.`createdAt` of type `Timestamp!`
   """
   createdAt: OrderDirection
@@ -15640,6 +15712,10 @@ input Membership_Order {
   ✨ Generated from Field `Membership`.`history` of type `Any`
   """
   history: OrderDirection
+  """
+  ✨ Generated from Field `Membership`.`lateReview` of type `Any`
+  """
+  lateReview: OrderDirection
   """
   ✨ Generated from Field `Membership`.`productCode` of type `String!`
   """
@@ -15693,6 +15769,10 @@ input Membership_Order {
   """
   cardServices_count: OrderDirection
   """
+  ✨ Generated from Field `Membership`.`cardState_count` of type `Int!`
+  """
+  cardState_count: OrderDirection
+  """
   ✨ Generated from Field `Membership`.`contractId_count` of type `Int!`
   """
   contractId_count: OrderDirection
@@ -15728,6 +15808,10 @@ input Membership_Order {
   ✨ Generated from Field `Membership`.`id_count` of type `Int!`
   """
   id_count: OrderDirection
+  """
+  ✨ Generated from Field `Membership`.`lateReview_count` of type `Int!`
+  """
+  lateReview_count: OrderDirection
   """
   ✨ Generated from Field `Membership`.`productCode_count` of type `Int!`
   """
@@ -15777,6 +15861,10 @@ input Membership_Order {
   """
   cardServices_min: OrderDirection
   """
+  ✨ Generated from Field `Membership`.`cardState_min` of type `Any`
+  """
+  cardState_min: OrderDirection
+  """
   ✨ Generated from Field `Membership`.`createdAt_min` of type `Timestamp`
   """
   createdAt_min: OrderDirection
@@ -15796,6 +15884,10 @@ input Membership_Order {
   ✨ Generated from Field `Membership`.`history_min` of type `Any`
   """
   history_min: OrderDirection
+  """
+  ✨ Generated from Field `Membership`.`lateReview_min` of type `Any`
+  """
+  lateReview_min: OrderDirection
   """
   ✨ Generated from Field `Membership`.`restoredFromHoldOn_min` of type `Date`
   """
@@ -15825,6 +15917,10 @@ input Membership_Order {
   """
   cardServices_max: OrderDirection
   """
+  ✨ Generated from Field `Membership`.`cardState_max` of type `Any`
+  """
+  cardState_max: OrderDirection
+  """
   ✨ Generated from Field `Membership`.`createdAt_max` of type `Timestamp`
   """
   createdAt_max: OrderDirection
@@ -15844,6 +15940,10 @@ input Membership_Order {
   ✨ Generated from Field `Membership`.`history_max` of type `Any`
   """
   history_max: OrderDirection
+  """
+  ✨ Generated from Field `Membership`.`lateReview_max` of type `Any`
+  """
+  lateReview_max: OrderDirection
   """
   ✨ Generated from Field `Membership`.`restoredFromHoldOn_max` of type `Date`
   """
@@ -32441,4 +32541,842 @@ input VipIssuanceRecheck_Order {
   ✨ Generated from Field `VipIssuanceRecheck`.`updatedAt_max` of type `Timestamp`
   """
   updatedAt_max: OrderDirection
+}
+"""
+✨ Generated data input type for table 'VipRecord'. It includes all necessary fields for creating or upserting rows into table.
+"""
+input VipRecord_Data {
+  """
+  ✨ Generated from Field `VipRecord`.`id` of type `UUID!`
+  """
+  id: UUID
+  """
+  ✨ `_expr` server value variant of `id` (✨ Generated from Field `VipRecord`.`id` of type `UUID!`)
+  """
+  id_expr: UUID_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `VipRecord`.`createdAt` of type `Timestamp!`
+  """
+  createdAt: Timestamp
+  """
+  ✨ `_expr` server value variant of `createdAt` (✨ Generated from Field `VipRecord`.`createdAt` of type `Timestamp!`)
+  """
+  createdAt_expr: Timestamp_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_time` server value variant of `createdAt` (✨ Generated from Field `VipRecord`.`createdAt` of type `Timestamp!`)
+  """
+  createdAt_time: Timestamp_Relative @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `createdAt` (✨ Generated from Field `VipRecord`.`createdAt` of type `Timestamp!`)
+  """
+  createdAt_update: [Timestamp_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `VipRecord`.`createdByUser` of type `String!`
+  """
+  createdByUser: String
+  """
+  ✨ `_expr` server value variant of `createdByUser` (✨ Generated from Field `VipRecord`.`createdByUser` of type `String!`)
+  """
+  createdByUser_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `VipRecord`.`data` of type `Any!`
+  """
+  data: Any
+  """
+  ✨ `_expr` server value variant of `data` (✨ Generated from Field `VipRecord`.`data` of type `Any!`)
+  """
+  data_expr: Any_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `VipRecord`.`date` of type `Date!`
+  """
+  date: Date
+  """
+  ✨ `_date` server value variant of `date` (✨ Generated from Field `VipRecord`.`date` of type `Date!`)
+  """
+  date_date: Date_Relative @fdc_forbiddenInVariables
+  """
+  ✨ `_expr` server value variant of `date` (✨ Generated from Field `VipRecord`.`date` of type `Date!`)
+  """
+  date_expr: Date_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `date` (✨ Generated from Field `VipRecord`.`date` of type `Date!`)
+  """
+  date_update: [Date_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `VipRecord`.`key` of type `String`
+  """
+  key: String
+  """
+  ✨ `_expr` server value variant of `key` (✨ Generated from Field `VipRecord`.`key` of type `String`)
+  """
+  key_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `VipRecord`.`kind` of type `String!`
+  """
+  kind: String
+  """
+  ✨ `_expr` server value variant of `kind` (✨ Generated from Field `VipRecord`.`kind` of type `String!`)
+  """
+  kind_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `VipRecord`.`membershipRef` of type `String`
+  """
+  membershipRef: String
+  """
+  ✨ `_expr` server value variant of `membershipRef` (✨ Generated from Field `VipRecord`.`membershipRef` of type `String`)
+  """
+  membershipRef_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `VipRecord`.`status` of type `String!`
+  """
+  status: String
+  """
+  ✨ `_expr` server value variant of `status` (✨ Generated from Field `VipRecord`.`status` of type `String!`)
+  """
+  status_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `VipRecord`.`version` of type `Int!`
+  """
+  version: Int
+  """
+  ✨ `_expr` server value variant of `version` (✨ Generated from Field `VipRecord`.`version` of type `Int!`)
+  """
+  version_expr: Int_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `version` (✨ Generated from Field `VipRecord`.`version` of type `Int!`)
+  """
+  version_update: [Int_Update!] @fdc_forbiddenInVariables
+}
+"""
+✨ Generated filter input type for table 'VipRecord'. This input allows filtering objects using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
+"""
+input VipRecord_Filter {
+  """
+  Apply multiple filter conditions using `AND` logic.
+  """
+  _and: [VipRecord_Filter!]
+  """
+  Negate the result of the provided filter condition.
+  """
+  _not: VipRecord_Filter
+  """
+  Apply multiple filter conditions using `OR` logic.
+  """
+  _or: [VipRecord_Filter!]
+  """
+  ✨ Generated from Field `VipRecord`.`id` of type `UUID!`
+  """
+  id: UUID_Filter
+  """
+  ✨ Generated from Field `VipRecord`.`createdAt` of type `Timestamp!`
+  """
+  createdAt: Timestamp_Filter
+  """
+  ✨ Generated from Field `VipRecord`.`createdByUser` of type `String!`
+  """
+  createdByUser: String_Filter
+  """
+  ✨ Generated from Field `VipRecord`.`data` of type `Any!`
+  """
+  data: Any_Filter
+  """
+  ✨ Generated from Field `VipRecord`.`date` of type `Date!`
+  """
+  date: Date_Filter
+  """
+  ✨ Generated from Field `VipRecord`.`key` of type `String`
+  """
+  key: String_Filter
+  """
+  ✨ Generated from Field `VipRecord`.`kind` of type `String!`
+  """
+  kind: String_Filter
+  """
+  ✨ Generated from Field `VipRecord`.`membershipRef` of type `String`
+  """
+  membershipRef: String_Filter
+  """
+  ✨ Generated from Field `VipRecord`.`status` of type `String!`
+  """
+  status: String_Filter
+  """
+  ✨ Generated from Field `VipRecord`.`version` of type `Int!`
+  """
+  version: Int_Filter
+}
+"""
+✨ Generated first-row input type for table 'VipRecord'. This input selects the first row matching the filter criteria, ordered according to the specified conditions.
+"""
+input VipRecord_FirstRow {
+  """
+  Order the result by the specified fields.
+  """
+  orderBy: [VipRecord_Order!]
+  """
+  Filters rows based on the specified conditions.
+  """
+  where: VipRecord_Filter
+}
+"""
+✨ Generated having input type for table 'VipRecord'. This input allows you to filter groups during aggregate queries using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
+"""
+input VipRecord_Having {
+  """
+  Apply multiple Having conditions using `AND` logic.
+  """
+  _and: [VipRecord_Having!]
+  """
+  Whether to apply DISTINCT to the aggregate function.
+  """
+  _distinct: Boolean
+  """
+  Negate the result of the provided Having condition.
+  """
+  _not: VipRecord_Having
+  """
+  Apply multiple Having conditions using `OR` logic.
+  """
+  _or: [VipRecord_Having!]
+  """
+  ✨ Generated from Field `VipRecord`.`_count` of type `Int!`
+  """
+  _count: Int_Filter
+  """
+  ✨ Generated from Field `VipRecord`.`createdAt_count` of type `Int!`
+  """
+  createdAt_count: Int_Filter
+  """
+  ✨ Generated from Field `VipRecord`.`createdByUser_count` of type `Int!`
+  """
+  createdByUser_count: Int_Filter
+  """
+  ✨ Generated from Field `VipRecord`.`data_count` of type `Int!`
+  """
+  data_count: Int_Filter
+  """
+  ✨ Generated from Field `VipRecord`.`date_count` of type `Int!`
+  """
+  date_count: Int_Filter
+  """
+  ✨ Generated from Field `VipRecord`.`id_count` of type `Int!`
+  """
+  id_count: Int_Filter
+  """
+  ✨ Generated from Field `VipRecord`.`key_count` of type `Int!`
+  """
+  key_count: Int_Filter
+  """
+  ✨ Generated from Field `VipRecord`.`kind_count` of type `Int!`
+  """
+  kind_count: Int_Filter
+  """
+  ✨ Generated from Field `VipRecord`.`membershipRef_count` of type `Int!`
+  """
+  membershipRef_count: Int_Filter
+  """
+  ✨ Generated from Field `VipRecord`.`status_count` of type `Int!`
+  """
+  status_count: Int_Filter
+  """
+  ✨ Generated from Field `VipRecord`.`version_count` of type `Int!`
+  """
+  version_count: Int_Filter
+  """
+  ✨ Generated from Field `VipRecord`.`version_sum` of type `Int`
+  """
+  version_sum: Int_Filter
+  """
+  ✨ Generated from Field `VipRecord`.`version_avg` of type `Float`
+  """
+  version_avg: Float_Filter
+  """
+  ✨ Generated from Field `VipRecord`.`createdAt_min` of type `Timestamp`
+  """
+  createdAt_min: Timestamp_Filter
+  """
+  ✨ Generated from Field `VipRecord`.`data_min` of type `Any`
+  """
+  data_min: Any_Filter
+  """
+  ✨ Generated from Field `VipRecord`.`date_min` of type `Date`
+  """
+  date_min: Date_Filter
+  """
+  ✨ Generated from Field `VipRecord`.`version_min` of type `Int`
+  """
+  version_min: Int_Filter
+  """
+  ✨ Generated from Field `VipRecord`.`createdAt_max` of type `Timestamp`
+  """
+  createdAt_max: Timestamp_Filter
+  """
+  ✨ Generated from Field `VipRecord`.`data_max` of type `Any`
+  """
+  data_max: Any_Filter
+  """
+  ✨ Generated from Field `VipRecord`.`date_max` of type `Date`
+  """
+  date_max: Date_Filter
+  """
+  ✨ Generated from Field `VipRecord`.`version_max` of type `Int`
+  """
+  version_max: Int_Filter
+}
+"""
+✨ Generated key input type for table 'VipRecord'. It represents the primary key fields used to uniquely identify a row in the table.
+"""
+input VipRecord_Key {
+  """
+  ✨ Generated from Field `VipRecord`.`id` of type `UUID!`
+  """
+  id: UUID
+  """
+  ✨ `_expr` server value variant of `id` (✨ Generated from Field `VipRecord`.`id` of type `UUID!`)
+  """
+  id_expr: UUID_Expr @fdc_forbiddenInVariables
+}
+"""
+✨ Generated list filter input type for table 'VipRecord'. This input applies filtering logic based on the count or existence of related objects that matches certain criteria.
+"""
+input VipRecord_ListFilter {
+  """
+  The desired number of objects that match the condition (defaults to at least one).
+  """
+  count: Int_Filter = {gt:0}
+  """
+  Condition of the related objects to filter for.
+  """
+  exist: VipRecord_Filter
+}
+"""
+✨ Generated order input type for table 'VipRecord'. This input defines the sorting order of rows in query results based on one or more fields.
+"""
+input VipRecord_Order {
+  """
+  ✨ Generated from Field `VipRecord`.`id` of type `UUID!`
+  """
+  id: OrderDirection
+  """
+  ✨ Generated from Field `VipRecord`.`createdAt` of type `Timestamp!`
+  """
+  createdAt: OrderDirection
+  """
+  ✨ Generated from Field `VipRecord`.`createdByUser` of type `String!`
+  """
+  createdByUser: OrderDirection
+  """
+  ✨ Generated from Field `VipRecord`.`data` of type `Any!`
+  """
+  data: OrderDirection
+  """
+  ✨ Generated from Field `VipRecord`.`date` of type `Date!`
+  """
+  date: OrderDirection
+  """
+  ✨ Generated from Field `VipRecord`.`key` of type `String`
+  """
+  key: OrderDirection
+  """
+  ✨ Generated from Field `VipRecord`.`kind` of type `String!`
+  """
+  kind: OrderDirection
+  """
+  ✨ Generated from Field `VipRecord`.`membershipRef` of type `String`
+  """
+  membershipRef: OrderDirection
+  """
+  ✨ Generated from Field `VipRecord`.`status` of type `String!`
+  """
+  status: OrderDirection
+  """
+  ✨ Generated from Field `VipRecord`.`version` of type `Int!`
+  """
+  version: OrderDirection
+  """
+  ✨ Generated from Field `VipRecord`.`_count` of type `Int!`
+  """
+  _count: OrderDirection
+  """
+  ✨ Generated from Field `VipRecord`.`createdAt_count` of type `Int!`
+  """
+  createdAt_count: OrderDirection
+  """
+  ✨ Generated from Field `VipRecord`.`createdByUser_count` of type `Int!`
+  """
+  createdByUser_count: OrderDirection
+  """
+  ✨ Generated from Field `VipRecord`.`data_count` of type `Int!`
+  """
+  data_count: OrderDirection
+  """
+  ✨ Generated from Field `VipRecord`.`date_count` of type `Int!`
+  """
+  date_count: OrderDirection
+  """
+  ✨ Generated from Field `VipRecord`.`id_count` of type `Int!`
+  """
+  id_count: OrderDirection
+  """
+  ✨ Generated from Field `VipRecord`.`key_count` of type `Int!`
+  """
+  key_count: OrderDirection
+  """
+  ✨ Generated from Field `VipRecord`.`kind_count` of type `Int!`
+  """
+  kind_count: OrderDirection
+  """
+  ✨ Generated from Field `VipRecord`.`membershipRef_count` of type `Int!`
+  """
+  membershipRef_count: OrderDirection
+  """
+  ✨ Generated from Field `VipRecord`.`status_count` of type `Int!`
+  """
+  status_count: OrderDirection
+  """
+  ✨ Generated from Field `VipRecord`.`version_count` of type `Int!`
+  """
+  version_count: OrderDirection
+  """
+  ✨ Generated from Field `VipRecord`.`version_sum` of type `Int`
+  """
+  version_sum: OrderDirection
+  """
+  ✨ Generated from Field `VipRecord`.`version_avg` of type `Float`
+  """
+  version_avg: OrderDirection
+  """
+  ✨ Generated from Field `VipRecord`.`createdAt_min` of type `Timestamp`
+  """
+  createdAt_min: OrderDirection
+  """
+  ✨ Generated from Field `VipRecord`.`data_min` of type `Any`
+  """
+  data_min: OrderDirection
+  """
+  ✨ Generated from Field `VipRecord`.`date_min` of type `Date`
+  """
+  date_min: OrderDirection
+  """
+  ✨ Generated from Field `VipRecord`.`version_min` of type `Int`
+  """
+  version_min: OrderDirection
+  """
+  ✨ Generated from Field `VipRecord`.`createdAt_max` of type `Timestamp`
+  """
+  createdAt_max: OrderDirection
+  """
+  ✨ Generated from Field `VipRecord`.`data_max` of type `Any`
+  """
+  data_max: OrderDirection
+  """
+  ✨ Generated from Field `VipRecord`.`date_max` of type `Date`
+  """
+  date_max: OrderDirection
+  """
+  ✨ Generated from Field `VipRecord`.`version_max` of type `Int`
+  """
+  version_max: OrderDirection
+}
+"""
+✨ Generated data input type for table 'VipServiceRequest'. It includes all necessary fields for creating or upserting rows into table.
+"""
+input VipServiceRequest_Data {
+  """
+  ✨ Generated from Field `VipServiceRequest`.`id` of type `UUID!`
+  """
+  id: UUID
+  """
+  ✨ `_expr` server value variant of `id` (✨ Generated from Field `VipServiceRequest`.`id` of type `UUID!`)
+  """
+  id_expr: UUID_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `VipServiceRequest`.`contractId` of type `UUID!`
+  """
+  contractId: UUID
+  """
+  ✨ `_expr` server value variant of `contractId` (✨ Generated from Field `VipServiceRequest`.`contractId` of type `UUID!`)
+  """
+  contractId_expr: UUID_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `VipServiceRequest`.`contract` of type `Contract!`
+  """
+  contract: Contract_Key @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `VipServiceRequest`.`createdAt` of type `Timestamp!`
+  """
+  createdAt: Timestamp
+  """
+  ✨ `_expr` server value variant of `createdAt` (✨ Generated from Field `VipServiceRequest`.`createdAt` of type `Timestamp!`)
+  """
+  createdAt_expr: Timestamp_Expr @fdc_forbiddenInVariables
+  """
+  ✨ `_time` server value variant of `createdAt` (✨ Generated from Field `VipServiceRequest`.`createdAt` of type `Timestamp!`)
+  """
+  createdAt_time: Timestamp_Relative @fdc_forbiddenInVariables
+  """
+  ✨ `_update` server value variant of `createdAt` (✨ Generated from Field `VipServiceRequest`.`createdAt` of type `Timestamp!`)
+  """
+  createdAt_update: [Timestamp_Update!] @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `VipServiceRequest`.`decision` of type `Any`
+  """
+  decision: Any
+  """
+  ✨ `_expr` server value variant of `decision` (✨ Generated from Field `VipServiceRequest`.`decision` of type `Any`)
+  """
+  decision_expr: Any_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `VipServiceRequest`.`kind` of type `String!`
+  """
+  kind: String
+  """
+  ✨ `_expr` server value variant of `kind` (✨ Generated from Field `VipServiceRequest`.`kind` of type `String!`)
+  """
+  kind_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `VipServiceRequest`.`payload` of type `Any!`
+  """
+  payload: Any
+  """
+  ✨ `_expr` server value variant of `payload` (✨ Generated from Field `VipServiceRequest`.`payload` of type `Any!`)
+  """
+  payload_expr: Any_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `VipServiceRequest`.`proofReference` of type `String!`
+  """
+  proofReference: String
+  """
+  ✨ `_expr` server value variant of `proofReference` (✨ Generated from Field `VipServiceRequest`.`proofReference` of type `String!`)
+  """
+  proofReference_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `VipServiceRequest`.`reason` of type `String!`
+  """
+  reason: String
+  """
+  ✨ `_expr` server value variant of `reason` (✨ Generated from Field `VipServiceRequest`.`reason` of type `String!`)
+  """
+  reason_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `VipServiceRequest`.`requestedByUser` of type `String!`
+  """
+  requestedByUser: String
+  """
+  ✨ `_expr` server value variant of `requestedByUser` (✨ Generated from Field `VipServiceRequest`.`requestedByUser` of type `String!`)
+  """
+  requestedByUser_expr: String_Expr @fdc_forbiddenInVariables
+  """
+  ✨ Generated from Field `VipServiceRequest`.`status` of type `String!`
+  """
+  status: String
+  """
+  ✨ `_expr` server value variant of `status` (✨ Generated from Field `VipServiceRequest`.`status` of type `String!`)
+  """
+  status_expr: String_Expr @fdc_forbiddenInVariables
+}
+"""
+✨ Generated filter input type for table 'VipServiceRequest'. This input allows filtering objects using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
+"""
+input VipServiceRequest_Filter {
+  """
+  Apply multiple filter conditions using `AND` logic.
+  """
+  _and: [VipServiceRequest_Filter!]
+  """
+  Negate the result of the provided filter condition.
+  """
+  _not: VipServiceRequest_Filter
+  """
+  Apply multiple filter conditions using `OR` logic.
+  """
+  _or: [VipServiceRequest_Filter!]
+  """
+  ✨ Generated from Field `VipServiceRequest`.`id` of type `UUID!`
+  """
+  id: UUID_Filter
+  """
+  ✨ Generated from Field `VipServiceRequest`.`contractId` of type `UUID!`
+  """
+  contractId: UUID_Filter
+  """
+  ✨ Generated from Field `VipServiceRequest`.`contract` of type `Contract!`
+  """
+  contract: Contract_Filter
+  """
+  ✨ Generated from Field `VipServiceRequest`.`createdAt` of type `Timestamp!`
+  """
+  createdAt: Timestamp_Filter
+  """
+  ✨ Generated from Field `VipServiceRequest`.`decision` of type `Any`
+  """
+  decision: Any_Filter
+  """
+  ✨ Generated from Field `VipServiceRequest`.`kind` of type `String!`
+  """
+  kind: String_Filter
+  """
+  ✨ Generated from Field `VipServiceRequest`.`payload` of type `Any!`
+  """
+  payload: Any_Filter
+  """
+  ✨ Generated from Field `VipServiceRequest`.`proofReference` of type `String!`
+  """
+  proofReference: String_Filter
+  """
+  ✨ Generated from Field `VipServiceRequest`.`reason` of type `String!`
+  """
+  reason: String_Filter
+  """
+  ✨ Generated from Field `VipServiceRequest`.`requestedByUser` of type `String!`
+  """
+  requestedByUser: String_Filter
+  """
+  ✨ Generated from Field `VipServiceRequest`.`status` of type `String!`
+  """
+  status: String_Filter
+}
+"""
+✨ Generated first-row input type for table 'VipServiceRequest'. This input selects the first row matching the filter criteria, ordered according to the specified conditions.
+"""
+input VipServiceRequest_FirstRow {
+  """
+  Order the result by the specified fields.
+  """
+  orderBy: [VipServiceRequest_Order!]
+  """
+  Filters rows based on the specified conditions.
+  """
+  where: VipServiceRequest_Filter
+}
+"""
+✨ Generated having input type for table 'VipServiceRequest'. This input allows you to filter groups during aggregate queries using various conditions. Use `_or`, `_and`, and `_not` to compose complex filters.
+"""
+input VipServiceRequest_Having {
+  """
+  Apply multiple Having conditions using `AND` logic.
+  """
+  _and: [VipServiceRequest_Having!]
+  """
+  Whether to apply DISTINCT to the aggregate function.
+  """
+  _distinct: Boolean
+  """
+  Negate the result of the provided Having condition.
+  """
+  _not: VipServiceRequest_Having
+  """
+  Apply multiple Having conditions using `OR` logic.
+  """
+  _or: [VipServiceRequest_Having!]
+  """
+  ✨ Generated from Field `VipServiceRequest`.`_count` of type `Int!`
+  """
+  _count: Int_Filter
+  """
+  ✨ Generated from Field `VipServiceRequest`.`contractId_count` of type `Int!`
+  """
+  contractId_count: Int_Filter
+  """
+  ✨ Generated from Field `VipServiceRequest`.`createdAt_count` of type `Int!`
+  """
+  createdAt_count: Int_Filter
+  """
+  ✨ Generated from Field `VipServiceRequest`.`decision_count` of type `Int!`
+  """
+  decision_count: Int_Filter
+  """
+  ✨ Generated from Field `VipServiceRequest`.`id_count` of type `Int!`
+  """
+  id_count: Int_Filter
+  """
+  ✨ Generated from Field `VipServiceRequest`.`kind_count` of type `Int!`
+  """
+  kind_count: Int_Filter
+  """
+  ✨ Generated from Field `VipServiceRequest`.`payload_count` of type `Int!`
+  """
+  payload_count: Int_Filter
+  """
+  ✨ Generated from Field `VipServiceRequest`.`proofReference_count` of type `Int!`
+  """
+  proofReference_count: Int_Filter
+  """
+  ✨ Generated from Field `VipServiceRequest`.`reason_count` of type `Int!`
+  """
+  reason_count: Int_Filter
+  """
+  ✨ Generated from Field `VipServiceRequest`.`requestedByUser_count` of type `Int!`
+  """
+  requestedByUser_count: Int_Filter
+  """
+  ✨ Generated from Field `VipServiceRequest`.`status_count` of type `Int!`
+  """
+  status_count: Int_Filter
+  """
+  ✨ Generated from Field `VipServiceRequest`.`createdAt_min` of type `Timestamp`
+  """
+  createdAt_min: Timestamp_Filter
+  """
+  ✨ Generated from Field `VipServiceRequest`.`decision_min` of type `Any`
+  """
+  decision_min: Any_Filter
+  """
+  ✨ Generated from Field `VipServiceRequest`.`payload_min` of type `Any`
+  """
+  payload_min: Any_Filter
+  """
+  ✨ Generated from Field `VipServiceRequest`.`createdAt_max` of type `Timestamp`
+  """
+  createdAt_max: Timestamp_Filter
+  """
+  ✨ Generated from Field `VipServiceRequest`.`decision_max` of type `Any`
+  """
+  decision_max: Any_Filter
+  """
+  ✨ Generated from Field `VipServiceRequest`.`payload_max` of type `Any`
+  """
+  payload_max: Any_Filter
+}
+"""
+✨ Generated key input type for table 'VipServiceRequest'. It represents the primary key fields used to uniquely identify a row in the table.
+"""
+input VipServiceRequest_Key {
+  """
+  ✨ Generated from Field `VipServiceRequest`.`id` of type `UUID!`
+  """
+  id: UUID
+  """
+  ✨ `_expr` server value variant of `id` (✨ Generated from Field `VipServiceRequest`.`id` of type `UUID!`)
+  """
+  id_expr: UUID_Expr @fdc_forbiddenInVariables
+}
+"""
+✨ Generated list filter input type for table 'VipServiceRequest'. This input applies filtering logic based on the count or existence of related objects that matches certain criteria.
+"""
+input VipServiceRequest_ListFilter {
+  """
+  The desired number of objects that match the condition (defaults to at least one).
+  """
+  count: Int_Filter = {gt:0}
+  """
+  Condition of the related objects to filter for.
+  """
+  exist: VipServiceRequest_Filter
+}
+"""
+✨ Generated order input type for table 'VipServiceRequest'. This input defines the sorting order of rows in query results based on one or more fields.
+"""
+input VipServiceRequest_Order {
+  """
+  ✨ Generated from Field `VipServiceRequest`.`id` of type `UUID!`
+  """
+  id: OrderDirection
+  """
+  ✨ Generated from Field `VipServiceRequest`.`contractId` of type `UUID!`
+  """
+  contractId: OrderDirection
+  """
+  ✨ Generated from Field `VipServiceRequest`.`contract` of type `Contract!`
+  """
+  contract: Contract_Order
+  """
+  ✨ Generated from Field `VipServiceRequest`.`createdAt` of type `Timestamp!`
+  """
+  createdAt: OrderDirection
+  """
+  ✨ Generated from Field `VipServiceRequest`.`decision` of type `Any`
+  """
+  decision: OrderDirection
+  """
+  ✨ Generated from Field `VipServiceRequest`.`kind` of type `String!`
+  """
+  kind: OrderDirection
+  """
+  ✨ Generated from Field `VipServiceRequest`.`payload` of type `Any!`
+  """
+  payload: OrderDirection
+  """
+  ✨ Generated from Field `VipServiceRequest`.`proofReference` of type `String!`
+  """
+  proofReference: OrderDirection
+  """
+  ✨ Generated from Field `VipServiceRequest`.`reason` of type `String!`
+  """
+  reason: OrderDirection
+  """
+  ✨ Generated from Field `VipServiceRequest`.`requestedByUser` of type `String!`
+  """
+  requestedByUser: OrderDirection
+  """
+  ✨ Generated from Field `VipServiceRequest`.`status` of type `String!`
+  """
+  status: OrderDirection
+  """
+  ✨ Generated from Field `VipServiceRequest`.`_count` of type `Int!`
+  """
+  _count: OrderDirection
+  """
+  ✨ Generated from Field `VipServiceRequest`.`contractId_count` of type `Int!`
+  """
+  contractId_count: OrderDirection
+  """
+  ✨ Generated from Field `VipServiceRequest`.`createdAt_count` of type `Int!`
+  """
+  createdAt_count: OrderDirection
+  """
+  ✨ Generated from Field `VipServiceRequest`.`decision_count` of type `Int!`
+  """
+  decision_count: OrderDirection
+  """
+  ✨ Generated from Field `VipServiceRequest`.`id_count` of type `Int!`
+  """
+  id_count: OrderDirection
+  """
+  ✨ Generated from Field `VipServiceRequest`.`kind_count` of type `Int!`
+  """
+  kind_count: OrderDirection
+  """
+  ✨ Generated from Field `VipServiceRequest`.`payload_count` of type `Int!`
+  """
+  payload_count: OrderDirection
+  """
+  ✨ Generated from Field `VipServiceRequest`.`proofReference_count` of type `Int!`
+  """
+  proofReference_count: OrderDirection
+  """
+  ✨ Generated from Field `VipServiceRequest`.`reason_count` of type `Int!`
+  """
+  reason_count: OrderDirection
+  """
+  ✨ Generated from Field `VipServiceRequest`.`requestedByUser_count` of type `Int!`
+  """
+  requestedByUser_count: OrderDirection
+  """
+  ✨ Generated from Field `VipServiceRequest`.`status_count` of type `Int!`
+  """
+  status_count: OrderDirection
+  """
+  ✨ Generated from Field `VipServiceRequest`.`createdAt_min` of type `Timestamp`
+  """
+  createdAt_min: OrderDirection
+  """
+  ✨ Generated from Field `VipServiceRequest`.`decision_min` of type `Any`
+  """
+  decision_min: OrderDirection
+  """
+  ✨ Generated from Field `VipServiceRequest`.`payload_min` of type `Any`
+  """
+  payload_min: OrderDirection
+  """
+  ✨ Generated from Field `VipServiceRequest`.`createdAt_max` of type `Timestamp`
+  """
+  createdAt_max: OrderDirection
+  """
+  ✨ Generated from Field `VipServiceRequest`.`decision_max` of type `Any`
+  """
+  decision_max: OrderDirection
+  """
+  ✨ Generated from Field `VipServiceRequest`.`payload_max` of type `Any`
+  """
+  payload_max: OrderDirection
 }

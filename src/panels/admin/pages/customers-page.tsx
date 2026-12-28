@@ -42,6 +42,12 @@ const STATUS_OPTIONS = [
   { value: "inactive", label: "Inactive" },
 ];
 
+const SORT_OPTIONS = [
+  { value: "newest", label: "Newest first" },
+  { value: "asc", label: "Name A-Z" },
+  { value: "desc", label: "Name Z-A" },
+];
+
 export function CustomersActions() {
   const canDraft = useAccessSnapshot().can("customers", "create");
   return canDraft ? (
@@ -59,9 +65,12 @@ export function CustomersTab() {
   // IR-4B0E: the server searches, filters, orders (newest first, sent-back and submitted ahead) and pages the directory.
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
+  const [sort, setSort] = useState("newest");
   const [page, setPage] = useState(1);
   const term = useDeferredValue(search.trim());
-  const customers = useCustomersPage({ limit: TABLE_PAGE_SIZE, page, q: term || undefined, status: status === "all" ? undefined : status });
+  // "Newest first" sends no sort, so the server keeps its default order.
+  const order = sort === "newest" ? {} : { sort: "name", dir: sort as "asc" | "desc" };
+  const customers = useCustomersPage({ limit: TABLE_PAGE_SIZE, page, q: term || undefined, status: status === "all" ? undefined : status, ...order });
   const tierName = useTierDisplayName();
   const members = useMembers();
   const discard = useDiscardCustomerDraft();
@@ -124,7 +133,7 @@ export function CustomersTab() {
         />
         <AdminStatCard label="Draft Records" value={draftCount.toLocaleString()} icon={FileText} tone="accent" loading={customers.isLoading} error={customers.error} />
       </AdminStatGrid>
-      <AdminFilterBar search={search} onSearch={(value) => { setSearch(value); setPage(1); setSelected(new Set()); }} searchLabel="Search customers" filters={[{ label: "Customer status filter", value: status, onChange: (value) => { setStatus(value); setPage(1); setSelected(new Set()); }, options: STATUS_OPTIONS }]} />
+      <AdminFilterBar search={search} onSearch={(value) => { setSearch(value); setPage(1); setSelected(new Set()); }} searchLabel="Search customers" filters={[{ label: "Customer status filter", value: status, onChange: (value) => { setStatus(value); setPage(1); setSelected(new Set()); }, options: STATUS_OPTIONS }, { label: "Sort customers", value: sort, onChange: (value) => { setSort(value); setPage(1); setSelected(new Set()); }, options: SORT_OPTIONS }]} />
       <div className="tw:flex tw:justify-end">
         <PurgeBulkButton type="customer" ids={[...selected]} onDone={() => setSelected(new Set())} />
       </div>

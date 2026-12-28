@@ -29,11 +29,13 @@ import {
   loadCustomers,
   loadCustomersByNumbers,
   loadCustomersWhere,
+  loadMembershipForContract,
 } from "@/server/repositories/records";
 import { loadPaymentSchemes, loadProducts } from "@/server/repositories/catalog";
 import { loadAccreditationsByMember } from "@/server/repositories/sales-network";
 import { type IdentityHolder, attachCustomerIdentityImage, customerIdentityFileOf, deleteCustomerIdentityFile, downloadCustomerIdentityImage } from "@/server/storage";
 import { manilaDateOf } from "@/shared/lib/dates";
+import { normalizePhilippineMobile } from "@/shared/utils/input-sanitizers";
 import { conflict, invalid, newId, notFound, nowIso, today, transact } from "@/server/services/common";
 import { listPage, type ListConfig, type ListQuery } from "@/server/services/list-page";
 import { REFERRAL_CLAIM, referralConflict, settleReferralReference, type ReferralIssue } from "@/server/services/referral-numbers";
@@ -421,6 +423,20 @@ async function reviewCustomer(actor: Actor, id: string, reason: string, status: 
 export const sendBackCustomer = (actor: Actor, id: string, reason: string) => reviewCustomer(actor, id, reason, "sent_back", BUSINESS_AUDIT_ACTIONS.CUSTOMER_SENT_BACK);
 export const rejectCustomer = (actor: Actor, id: string, reason: string) => reviewCustomer(actor, id, reason, "rejected", BUSINESS_AUDIT_ACTIONS.CUSTOMER_REJECTED);
 
+/** A card holder's mobile or email changes only through an approved contact change (doc 09, 2026-12-27). */
+async function assertContactUnchanged(customer: Customer, input: CustomerDraftInput): Promise<void> {
+  const mobile = (value: string | null | undefined) => (value?.trim() ? normalizePhilippineMobile(value.trim()) : "");
+  const email = (value: string | null | undefined) => value?.trim().toLowerCase() ?? "";
+  const changed = (input.mobileNumber !== undefined && mobile(input.mobileNumber) !== mobile(customer.mobileNumber))
+    || (input.email !== undefined && email(input.email) !== email(customer.email));
+  if (!changed) return;
+  for (const contract of await loadContractsOfCustomer(customer.id)) {
+    if ((await loadMembershipForContract(contract.id))?.cardId) {
+      throw conflict("use_contact_change", "This customer has a VIP card. Use Change Contact on the Membership page for the mobile number or email.");
+    }
+  }
+}
+
 export async function correctCustomer(actor: Actor, id: string, input: CustomerDraftInput, reason: string): Promise<Customer> {
   requireOperation(actor, "customers.manage");
   requireModuleAction(actor, "customers", "edit");
@@ -429,6 +445,7 @@ export async function correctCustomer(actor: Actor, id: string, input: CustomerD
     const customer = await ownRecord(actor, id);
     if (isEditableRegistration(customer.status)) throw conflict("edit_directly", "Draft customers are edited directly.");
     if (customer.status === "rejected") throw conflict("rejected", "A rejected registration cannot be corrected.");
+    await assertContactUnchanged(customer, input);
     const members = await loadScopeMembers();
     const [products, schemes] = await Promise.all([loadProducts(), loadPaymentSchemes()]);
     const merged = { ...customer, ...input, displayName: input.displayName || customer.displayName } as CustomerDraftInput;

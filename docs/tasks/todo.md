@@ -1,6 +1,6 @@
 # Current implementation tasks
 
-How this file works: it holds the latest implementation plan and only the work that is not finished. When a task is finished it is removed from this file, and when a new plan is approved it is added here. Phases are listed in the order they will be done, and after every addition or removal they are renumbered so the list always starts at Phase 1 with no gaps. Last updated: 2026-12-22 (Allowance Rates added as Phases 7-10; later phases renumbered).
+How this file works: it holds the latest implementation plan and only the work that is not finished. When a task is finished it is removed from this file, and when a new plan is approved it is added here. Phases are listed in the order they will be done, and after every addition or removal they are renumbered so the list always starts at Phase 1 with no gaps. Last updated: 2026-12-27 (VIP plan approved; VIP phase 1, the rules, is done and not committed).
 
 Rules that apply to every phase (`AGENTS.md`): each phase starts only on the owner's yes. Commit, push, release, production migration, deletion and any cloud change each need the owner's direct command. Check read-only first. Report real results.
 
@@ -74,6 +74,50 @@ Plan: [allowance-rates.md](allowance-rates.md). Approved 2026-12-22.
 - [ ] Production rollout: add the payroll tables, including `AllowanceRatePeriod` and `AllowanceOverride`, through the approved migration path before any release merge (a release deploys the app). Check production for saved `PayrollPositionTerms` rows and `PayrollProfile` overrides, which the app no longer reads, and carry any over. Then confirm the PDF fonts are packaged, and run the prepare, approve, record, confirm and receipt cycle on the hosted revision. Record the rollback point before the release window.
 - [ ] One release window, on the owner's direct command: deploy the approved revision, backfill the IGP claims, then enable `AFHOMES_LEADER_PAYROLL_LIVE` and `AFHOMES_LEADER_PAYROLL_EARLY_BA`. The first live month is January 2027; Orlando approves the first live payroll.
 
-## Phase 14: Custom domain (last, separate task)
+## Phase 16: VIP 4: POS card list check
+
+- [ ] Import the POS card list into the real POS and read a card QR there. Then set `AFHOMES_POS_LIST_LIVE=true` on the owner's command.
+
+## Phase 17: VIP 5: Extra years, points correction and contact change
+
+- [ ] Build and verify VIP phase 5 of [vip-plan.md](vip-plan.md). Starts only on the owner's command.
+
+## Phase 18: VIP 6: POS bill file upload
+
+- [ ] Build and verify VIP phase 6 of [vip-plan.md](vip-plan.md). Starts only on the owner's command.
+
+## Phase 19: VIP 7: Points QR, emails and scheduled runs
+
+- [ ] Build and verify VIP phase 7 of [vip-plan.md](vip-plan.md). Starts only on the owner's command.
+
+## Phase 20: VIP 8: Hotel stay with points (needs VIP phase 11 before live)
+
+- [ ] Build and verify VIP phase 8 of [vip-plan.md](vip-plan.md). Starts only on the owner's command.
+
+## Phase 21: VIP 9: Entrance desk and companions
+
+- [ ] Build and verify VIP phase 9 of [vip-plan.md](vip-plan.md). Starts only on the owner's command.
+
+## Phase 22: VIP 10: Card misuse cases
+
+- [ ] Build and verify VIP phase 10 of [vip-plan.md](vip-plan.md). Starts only on the owner's command.
+
+## Phase 23: VIP 11: Counter slips, daily check and backup
+
+- [ ] Build and verify VIP phase 11 of [vip-plan.md](vip-plan.md). Starts only on the owner's command.
+
+## Phase 24: VIP 12: Monthly review, statements, reports and complaints
+
+- [ ] Build and verify VIP phase 12 of [vip-plan.md](vip-plan.md). Starts only on the owner's command.
+
+## Phase 25: VIP 13: Upgrade points (needs the Upgrade Agreement)
+
+- [ ] Build and verify VIP phase 13 of [vip-plan.md](vip-plan.md). Starts only on the owner's command.
+
+## Phase 26: VIP 14: Full test, training and go-live
+
+- [ ] Build and verify VIP phase 14 of [vip-plan.md](vip-plan.md). Starts only on the owner's command.
+
+## Phase 27: Custom domain (last, separate task)
 
 - [ ] Follow the procedure in `docs/deployment/deployment-record.md` section 3 item 1 for `platform.afhomes.com.ph`. Only the owner can sign in to Hostinger to add the DNS records.

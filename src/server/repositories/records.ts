@@ -392,19 +392,19 @@ export async function loadMembersFull(): Promise<OrgMember[]> {
 
 // ---------------------------------------------------------------- memberships and Stay Points (F7)
 export type MembershipRow = {
-  id: string; productCode: string; status: string; activationDate: string | null; fullSettlementDate: string | null;
+  id: string; productCode: string; status: string; activationDate: string | null; fullSettlementDate: string | null; lateReview?: unknown; cardState?: unknown;
   cardClaimDate: string | null; cardClaimKind: string | null; validityEndDate: string | null; deemedPadDate: string | null; cardId: string | null; raNumber: string | null;
   financialHold: boolean; restoredFromHoldOn: string | null; transferDate: string | null;
   cardServices: unknown; history: unknown; details: Json | null; version: number; customer: Ref; contract: Ref; createdAt: string;
 };
-export const MEMBERSHIP_FIELDS = "id productCode status activationDate fullSettlementDate cardClaimDate cardClaimKind validityEndDate deemedPadDate cardId raNumber financialHold restoredFromHoldOn transferDate cardServices history details version customer { id } contract { id } createdAt";
+export const MEMBERSHIP_FIELDS = "id productCode status activationDate fullSettlementDate cardClaimDate cardClaimKind validityEndDate deemedPadDate cardId raNumber financialHold restoredFromHoldOn transferDate cardServices history details lateReview cardState version customer { id } contract { id } createdAt";
 
 export function toMembership(row: MembershipRow): Membership {
   return {
     ...(row.details ?? {}),
     id: row.id, customerId: row.customer?.id ?? "", contractId: row.contract?.id ?? "",
     productCode: row.productCode as Membership["productCode"], status: row.status as Membership["status"],
-    activationDate: row.activationDate, fullSettlementDate: row.fullSettlementDate,
+    activationDate: row.activationDate, fullSettlementDate: row.fullSettlementDate, lateReview: (row.lateReview as Membership["lateReview"]) ?? null, cardState: (row.cardState as Membership["cardState"]) ?? null,
     cardClaimDate: row.cardClaimDate, ...(row.cardClaimKind ? { cardClaimKind: row.cardClaimKind as "actual" | "deemed" } : {}),
     validityEndDate: row.validityEndDate, ...(row.deemedPadDate ? { deemedPadDate: row.deemedPadDate } : {}),
     cardId: row.cardId, raNumber: row.raNumber,
@@ -480,7 +480,7 @@ export async function loadLedgerEntries(membershipId: string): Promise<GiftLedge
   const rows = await listAll<LedgerEntryRow>("stayPointsLedgerEntries", LEDGER_ENTRY_FIELDS, { where: "{ membership: { id: { eq: $m } } }", orderBy: "[{ date: ASC }]", variableDefinitions: "$m: UUID!", variables: { m: membershipId } });
   return rows.map((row) => ({
     membershipId: row.membership?.id ?? "", vipNumber: "", tranche: row.tranche,
-    bucket: row.bucket as PointsBucket, type: row.type as GiftLedgerEntry["type"], points: row.points, date: row.date,
+    bucket: row.bucket as PointsBucket, type: (row.type.startsWith("correction:") ? "correction" : row.type) as GiftLedgerEntry["type"], points: row.points, date: row.date,
     reference: row.reference, actorId: row.actor?.id ?? "system",
   }));
 }

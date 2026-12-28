@@ -555,6 +555,10 @@ type Membership @table {
   # Bumped by every save of the card services or status. A save commits only if the version it read is still current, so two people never overwrite each other (IR-8C34).
   version: Int! @default(value: 0)
   createdAt: Timestamp! @default(expr: "request.time")
+  # Late payment hold and its review (doc 09, 2026-12-27).
+  lateReview: Any
+  # Card issue number, random QR codes, stop and companion status (2026-12-27).
+  cardState: Any
 }
 
 # Insert-only Annual Welcome Gift ledger: one row per release, waiver release, transfer closure or expiry (doc 09 §15.2).
@@ -564,7 +568,7 @@ type StayPointsLedgerEntry @table(key: ["membership", "tranche", "bucket", "type
   tranche: Int!
   # weekday | weekend
   bucket: String!
-  # release | waiver_release | transfer | expiry
+  # release | waiver_release | transfer | expiry | carry_in | held | correction:<requestId>
   type: String!
   points: Int!
   date: Date!
@@ -595,6 +599,36 @@ type ResortSpend @table {
   # Bumped by every save of the refunds. A save commits only if the version it read is still current, so two people never overwrite each other (IR-8C34).
   version: Int! @default(value: 0)
   details: Any
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+# A VIP change that one person requests and another approves (doc 01, 2026-12-27). Phase 3: date fixes.
+type VipServiceRequest @table {
+  contract: Contract!
+  # payment_date | due_date | card_replacement | extra_years | points_correction | contact_change
+  kind: String!
+  # pending | approved | rejected
+  status: String!
+  payload: Any!
+  reason: String!
+  proofReference: String!
+  requestedByUser: String!
+  decision: Any
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+# Additive store for the VIP counter features (2026-12-27): emails, hotel stays, entrance, counter, cases and settings.
+# `key` is unique, so an event, slip number or day close is recorded once; `version` stops two people overwriting.
+type VipRecord @table {
+  kind: String!
+  key: String @unique
+  status: String!
+  date: Date!
+  # Plain reference, not a link, so record cleanup is not blocked.
+  membershipRef: String
+  data: Any!
+  version: Int! @default(value: 0)
+  createdByUser: String!
   createdAt: Timestamp! @default(expr: "request.time")
 }
 

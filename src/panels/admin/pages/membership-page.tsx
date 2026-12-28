@@ -2,22 +2,36 @@
 
 import { useMemo } from "react";
 import { useSearchParams } from "next/navigation";
-import { useMemberships } from "@/data/business-queries";
+import { useMemberships, useOperation } from "@/data/business-queries";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { AdminStatGrid, AdminStatCard, AreaPage } from "@/shared/components/admin";
 import { BadgeCheck, CircleCheck, Clock, Hourglass } from "lucide-react";
 import { MembershipTable } from "../components/membership-table";
+import { PosListButton } from "../components/pos-list";
+import { ExtraYearsButton, VipRequestsPanel } from "../components/vip-changes";
+import { useVipTabs, VipWorkPanel } from "../components/vip-work";
 import { useAdminAreaTabAccess } from "../use-navigation";
 
 /** Membership area, gated like the sidebar (ADMIN_AREA_TABS.membership). */
 export function MembershipAreaPage() {
   const access = useAdminAreaTabAccess("membership");
+  const canRequest = useOperation("vip.change.request");
+  const canApprove = useOperation("vip.change.approve");
+  const work = useVipTabs();
   return (
     <AreaPage
       anyOf={["membership"]}
       title="Membership"
+      actions={() => <><ExtraYearsButton /><PosListButton /></>}
       tabs={[
         { value: "memberships", label: "Memberships", allowed: access.memberships, render: () => <MembershipsPanel /> },
+        { value: "requests", label: "VIP Requests", allowed: access.requests && (canRequest || canApprove), render: () => <VipRequestsPanel /> },
+        { value: "entrance", label: "Entrance", allowed: access.entrance && work.entrance, render: () => <VipWorkPanel area="entrance" /> },
+        { value: "counter", label: "Counter", allowed: access.counter && work.counter, render: () => <VipWorkPanel area="counter" /> },
+        { value: "cases", label: "Card Misuse", allowed: access.cases && work.cases, render: () => <VipWorkPanel area="cases" /> },
+        { value: "messages", label: "Messages", allowed: access.messages && work.messages, render: () => <VipWorkPanel area="messages" /> },
+        { value: "reports", label: "VIP Reports", allowed: access.reports && work.reports, render: () => <VipWorkPanel area="reports" /> },
+        { value: "settings", label: "VIP Settings", allowed: access.settings && work.settings, render: () => <VipWorkPanel area="settings" /> },
       ]}
     />
   );

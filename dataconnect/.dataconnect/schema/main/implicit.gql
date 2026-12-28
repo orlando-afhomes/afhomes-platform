@@ -702,3 +702,19 @@ extend type VerifySearchQuota {
   """
   id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "VerifySearchQuota", purpose: IMPLICIT_KEY_FIELD)
 }
+extend type VipRecord {
+  """
+  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
+  """
+  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "VipRecord", purpose: IMPLICIT_KEY_FIELD)
+}
+extend type VipServiceRequest {
+  """
+  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
+  """
+  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "VipServiceRequest", purpose: IMPLICIT_KEY_FIELD)
+  """
+  ✨ Implicit foreign key field based on `VipServiceRequest`.`contract`. It must match the value of `Contract`.`id`. See `@ref` for how to customize it.
+  """
+  contractId: UUID! @fdc_generated(from: "VipServiceRequest.contract", purpose: IMPLICIT_REF_FIELD)
+}

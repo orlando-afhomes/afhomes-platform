@@ -48,6 +48,7 @@ export async function selectSample({ listAll, query, schema, roots, staffIds, sa
   await include("paymentAdjustment", [["payment", "payment"]]);
   await include("unmatchedReceipt", [["matchedPayment", "payment"]]);
   await include("stayPointsLedgerEntry", [["membership", "membership"]], "tranche");
+  await include("vipServiceRequest", [["contract", "contract"]]);
   await include("stayPointsWaiver", [["membership", "membership"]]);
   await include("resortSpend", [["membership", "membership"]]);
   await include("accreditation", [["member", "member"]]);

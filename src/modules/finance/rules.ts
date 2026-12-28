@@ -71,6 +71,59 @@ export function buildScheduleState(contract: Pick<Contract, "schedule">, payment
   });
 }
 
+/** Lateness kept from a payment schedule that was replaced (doc 07, 2026-12-27). Lines due on or before `through` are already counted. */
+export type LateCarry = { count: number; days: number; through: string };
+
+export type LateLine = { seq: number; label: string; dueDate: string; settledDate: string | null; days: number };
+
+export type LateSummary = { count: number; days: number; lines: LateLine[]; noDueDate: string[] };
+
+/** The signed Grant limit: more than three delayed payments, or more than ninety days in total. */
+export const LATE_LIMIT = { count: 3, days: 90 } as const;
+
+export const exceedsLateLimit = (summary: Pick<LateSummary, "count" | "days">): boolean =>
+  summary.count > LATE_LIMIT.count || summary.days > LATE_LIMIT.days;
+
+/**
+ * Delayed installments and days of delay, using approved receipt dates. An installment is settled on the receipt date
+ * of the payment that completes it; an unsettled one counts its days up to `asOf`.
+ */
+export function lateSummary(
+  contract: Pick<Contract, "schedule"> & { lateCarry?: LateCarry }, payments: readonly Payment[], asOf: string,
+): LateSummary {
+  const received = payments.filter((payment) => netVerifiedCentavos(payment) > 0)
+    .sort((a, b) => a.paidDate.localeCompare(b.paidDate) || (a.verifiedAt ?? "").localeCompare(b.verifiedAt ?? ""));
+  const ordered = [...contract.schedule].sort((a, b) => PURPOSE_RANK[a.purpose] - PURPOSE_RANK[b.purpose] || a.seq - b.seq);
+  const carry = contract.lateCarry;
+  const lines: LateLine[] = [];
+  const noDueDate: string[] = [];
+  let needed = 0;
+  let paid = 0;
+  let index = 0;
+  for (const line of ordered) {
+    needed += line.amountCentavos;
+    while (paid < needed && index < received.length) paid += netVerifiedCentavos(received[index++]);
+    const settling = paid >= needed ? received[index - 1] : undefined;
+    // Only installments count; the reservation fee never does (doc 07, 2026-12-27).
+    if (line.purpose !== "installment") continue;
+    if (!line.dueDate) {
+      noDueDate.push(line.label);
+      continue;
+    }
+    if (carry && line.dueDate <= carry.through) continue;
+    // shortcut: money moved from a replaced card (credit transfer) has no receipt date of its own, so it is never late.
+    if (settling?.purpose === "credit_transfer") continue;
+    const settledDate = settling?.paidDate ?? null;
+    const days = daysPastDue(line.dueDate, settledDate ?? asOf);
+    if (days > 0) lines.push({ seq: line.seq, label: line.label, dueDate: line.dueDate, settledDate, days });
+  }
+  return {
+    count: (carry?.count ?? 0) + lines.length,
+    days: (carry?.days ?? 0) + lines.reduce((sum, line) => sum + line.days, 0),
+    lines, noDueDate,
+  };
+}
+
 /**
  * Remaining unpaid amount for a chosen payment purpose on the Submit Payment form.
  * Reservation and down payment use their schedule lines; Installment uses the next

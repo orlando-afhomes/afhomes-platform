@@ -66,6 +66,8 @@ Use the actual official Membership Activation Date, recorded in Philippine local
 
 ### 4.3 Membership Validity (owner decision, 2026-12-13, amending owner ruling R2)
 
+> **Amended 2026-12-27:** validity starts on the Card Claim Date, not the activation date. See the 2026-12-27 amendment at the end.
+
 > **Owner decision (2026-12-13):** the Validity Period starts on the **Membership Activation Date**, so every activated membership shows a Valid Until date. This replaces the earlier rule that validity starts on the Card Claim Date. It differs from the signed Grant §I-B(a), which still says the Validity Period commences on the Card Claim Date. The owner chose this deliberately. Legal should confirm it, and the signed Grant template wording is not changed by this document.
 
 The Validity Period starts on the **Membership Activation Date** (section 4.2).
@@ -185,6 +187,8 @@ Numbers already issued by the company workbook under NUM keep their exact value 
 Old and new numbers coexist without renumbering. Each record keeps the rule it was issued under.
 
 ### 9.3 Upgrades and downgrades (NUM §2, §5, §6; OCT R32, R33 and R38; flow built 2026-12-09)
+
+> **Amended 2026-12-27:** unused points are held, not carried over. See the 2026-12-27 amendment at the end.
 
 A card level change follows one of two paths. For a change to a different level, a higher package price is an upgrade, a lower price is a downgrade, and a change at the same package price is refused. A same-level price reduction is not a card level change; it follows the contract price amendment and commission clawback rules in docs 05, 08 and 13.
 
@@ -394,3 +398,20 @@ This ruling supersedes the signing-only trigger and date in the November 12 and 
 1. **Superseded for VIP Number issuance on 2026-12-15 (see §3 and §8).** The former trigger required the signed Reservation Agreement and net approved coverage of the reservation plus first scheduled payment. The 2026-12-16 decision in §8 also replaces this threshold for Grant printing. The company numbering guide NUM v6.2 §2 says first valid payment or formal Grant execution, but §6 says only upon Reservation Agreement signing or Grant execution; the latter conflicts with the new platform trigger. Document Control should align the company text; this task does not change the company source file.
 2. Use the Asia/Manila issue date and that month's sequence. Signing, receipt approval, issuance and finalization are separately recorded. Existing issuance checks still apply, including approved commission rates and a valid payment code. A later reversal never renumbers the purchase.
 3. Create a Membership record as Pending Activation only after contract finalization and verified full payment. A balance reopened before activation sends the purchase back to Finance and hides it from the Membership list until verified full payment is restored. The existing record and history are retained. An active membership follows Financial Hold.
+
+## Owner decision amendment (2026-12-27, VIP cards, Stay Points and counters)
+
+This amendment takes precedence over earlier text in this document where they differ. It is **approved but not yet built**: the application behaves as before until the matching phase of `docs/tasks/vip-plan.md` is built and released. It authorizes no code, migration or release.
+
+This reverses the 2026-12-13 validity decision in section 4.3 and follows the signed Grant.
+
+1. **Validity start.** The Validity Period starts on the Card Claim Date. If the card is not claimed within one year of full settlement, it starts automatically on the first anniversary of full settlement; no staff action is needed. Before claim, the card shows that validity starts when the card is claimed.
+2. **Last valid day.** The card is valid through the day before the anniversary that ends its years. The card can be used on that last day.
+3. **Existing records.** All current records are sample data (owner, 2026-12-27), so no date correction of real cards is needed. No card may be shortened by any later correction of real records.
+4. **Claim record.** Record the Terms of Use version the member accepted and where the signature is kept. Optional until Terms of Use v4 is received. **Waiting for company document.**
+5. **Lost, stolen or damaged card.** Stop the card at once. After an identity check and approval, issue a replacement with the same VIP Number and membership and a new issue number. The old card and its QR stop working. A fee receipt is optional. The replacement fee amount is **waiting for company document**.
+6. **Card QR.** The QR holds a random code with no name or personal detail. A Gold supplementary holder has a separate code.
+7. **Extra card years.** Enter the number of years and the signed notice, preview the old and new end dates, then approve (doc 01, 2026-12-27 amendment). One notice applies once per card. Several card levels may be processed in one previewed batch; upgraded, cancelled and terminated cards are skipped. No card gets extra years without the signed notice. **Waiting for company document.**
+8. **Card level change and points (amends section 9.3).** Unused points of the old card no longer move to the new card. They are held: not usable, not moved and not expiring, even if the old card's validity ends. The final points are only those written in the approved Upgrade Agreement (Annex A), credited once, with approval. **Waiting for company document.**
+9. **Companion status.** Each card records companion privileges as active, suspended until a date, or withdrawn.
+10. **Number format.** The platform keeps numbering guide v6.2. The package's v5.0 citation and 13-character test numbers are not used.

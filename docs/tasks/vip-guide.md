@@ -1,0 +1,38 @@
+# VIP counter and hotel: short staff guide
+
+Where each job is done. Screens show only what your account may do.
+
+## Membership office
+- **Membership → Memberships:** card pickup, card and QR, lost card, transfer, extra years, change contact, upgrade points.
+- **Membership → VIP Requests:** a second person approves extra years, points corrections, contact changes and upgrade points.
+- **Membership → Messages:** points QR, release and expiry messages, statements. The list shows what was sent.
+- **Membership → VIP Reports:** points report, entrance report, unusual use to check, complaints.
+- **Membership → VIP Settings:** room prices, holidays, cancellation cut-off, entrance fees, counters, limits. Set these first.
+
+## Hotel front desk
+- **Stay Points → Hotel Stays:** New Booking holds the points. Check In (after the photo ID) uses them. Check Out returns unused nights as points, never cash. Cancel late or No Show loses them.
+- Print the slip and have the cashier collect the cash shown.
+
+## Entrance
+- **Membership → Entrance → Record Visit:** scan or choose the card, check the ID, enter holders and companions, print the slip.
+- Record every refusal. A supervisor voids same-day mistakes and closes the day with the ticket count.
+
+## Counters
+- **VIP Officer:** New Slip (approval), VIP discount or Stay Points. Points are taken at once; voiding the slip returns them. Handles no cash.
+- **Cashier:** Collect Payment on the slip. Cannot collect a slip they approved.
+- **Supervisor:** void on the same day, register and receive back paper pads, encode paper slips after an outage. Do not accept points while the system is down.
+- **Accounting:** Check POS Lines, then Daily Check. Not as the cashier or officer of that day.
+
+## Stay Points bills
+- **Stay Points → Pending Bills → Upload POS File:** columns `receipt_no, date, vip_number, outlet, gross_amount, excluded_amount, points_amount, holder`. Preview, then save. Each bill still needs approval.
+
+## Card misuse
+- **Membership → Card Misuse:** open the case, record the answer (7 days), then decide. A person always decides.
+
+## Roles to create on the Roles screen
+| Role | Permissions |
+|---|---|
+| VIP Officer | Membership module; Counter approval |
+| Cashier | Membership module; Counter payment |
+| Supervisor | Membership module; Entrance supervisor, Counter supervisor |
+| Accounting | Membership module; Daily counter check, VIP reports |

@@ -5,6 +5,7 @@ import { Ban, Check, Clock, Coins, Gift, ReceiptText, Search, TriangleAlert, Und
 import { toast } from "sonner";
 import { useMemberships, useOperation, useStayPoints, useStayPointsAction, useStayPointsVenues, useVipProducts } from "@/data/business-queries";
 import { useAccessSnapshot } from "@/data/access-snapshot";
+import { LatePaymentsPanel } from "../components/late-panel";
 import { useTierDisplayName } from "../components/use-name";
 import type { MembershipPoints, StayPointsAction } from "@/data/contracts/stay-points";
 import { manilaToday } from "@/modules/accreditation/dates";
@@ -24,6 +25,9 @@ import { DetailActions, type DetailAction } from "@/shared/components/modern/det
 import { RecordDetailsSheet, type DetailSection } from "@/shared/components/modern/record-sheet";
 import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
 import { RowActionsMenu, type RowActionItem } from "@/shared/components/modern/row-menu";
+import { PointsDialog } from "../components/vip-changes";
+import { PosUploadButton } from "../components/pos-upload";
+import { useVipTabs, VipWorkPanel } from "../components/vip-work";
 import { ToneBadge, StatusBadge } from "@/shared/components/modern/status-badge";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm";
 import { MoneyField, SelectField, StandardDateField, TextAreaField, TextField } from "@/shared/forms/modern";
@@ -40,11 +44,12 @@ import { Card } from "@/shared/ui/card";
 import { useAdminAreaTabAccess } from "../use-navigation";
 
 export const GIFT_ACTIONS: Record<GiftLedgerEntry["type"], string> = {
-  release: "Given", waiver_release: "Given by exception", expiry: "Expired", transfer: "Lost on transfer", carry_in: "Carried from old card",
+  release: "Given", waiver_release: "Given by exception", expiry: "Expired", transfer: "Lost on transfer", carry_in: "Carried from old card", held: "Held for upgrade", correction: "Corrected",
 };
 
 const dayType = (entry: GiftLedgerEntry) => (entry.bucket === "weekday" ? "Weekday" : "Weekend");
-const entryKey = (entry: GiftLedgerEntry) => `${entry.tranche}:${entry.bucket}:${entry.type}`;
+// Corrections repeat per gift, so their reference tells them apart.
+const entryKey = (entry: GiftLedgerEntry) => `${entry.tranche}:${entry.bucket}:${entry.type}:${entry.type === "correction" ? entry.reference : ""}`;
 const count = (value: number | undefined) => (value ?? 0).toLocaleString("en-PH");
 const decisionLabel = (waiver: WaiverRequest) => (waiver.decision ? (waiver.decision.granted ? "Approved" : "Declined") : "Pending");
 const decisionStatus = (waiver: WaiverRequest) => waiver.decision ? (waiver.decision.granted ? "approved" : "declined") : "pending";
@@ -59,6 +64,7 @@ function giftStatus(tranche: PointsTranche, financialHold: boolean, today: strin
     case "released_by_waiver": return { label: "Given by exception", status: "released_by_waiver" };
     case "forfeited": return { label: "Lost", status: "forfeited" };
     case "non_activated": return { label: "Not earned", status: "non_activated" };
+    case "late_held": return { label: "Held (late payments)", status: "on_hold" };
     default: return financialHold && tranche.dueDate <= today ? { label: "Paused", status: "on_hold" } : { label: "Waiting", status: "pending" };
   }
 }
@@ -204,6 +210,8 @@ type GiftDetail = { kind: "tranche"; number: number } | { kind: "entry"; key: st
 export function WelcomeGiftPanel() {
   const { current } = useSelectedMembership();
   const [detail, setDetail] = useState<GiftDetail | null>(null);
+  const [correcting, setCorrecting] = useState(false);
+  const canCorrect = useOperation("vip.change.request");
   const today = useMemo(() => manilaToday(), []);
   const columns = useMemo(() => trancheColumns(current?.financialHold ?? false, today), [current?.financialHold, today]);
   if (!current) return null;
@@ -247,6 +255,10 @@ export function WelcomeGiftPanel() {
 
   return (
     <>
+      {canCorrect && ledger?.entries.some((item) => item.type === "release" || item.type === "waiver_release") ? (
+        <div><Button type="button" variant="outline" onClick={() => setCorrecting(true)}>Correct Points</Button></div>
+      ) : null}
+      {correcting && ledger ? <PointsDialog membershipId={current.membershipId} ledger={ledger} onClose={() => setCorrecting(false)} /> : null}
       <AdminStatGrid columns={4}>
         <AdminStatCard label="Weekday Points Available" value={count(balances?.spendableWeekday)} icon={Wallet} tone="info" />
         <AdminStatCard label="Weekend Points Available" value={count(balances?.spendableWeekend)} icon={Coins} tone="violet" />
@@ -257,6 +269,7 @@ export function WelcomeGiftPanel() {
         <InfoGrid label="Other points" columns={3}>
           <InfoItem term="Reserved for upcoming stays">{count(balances?.reserved)}</InfoItem>
           <InfoItem term="Lost">{count(balances?.forfeited)}</InfoItem>
+          <InfoItem term="Held for upgrade">{count((balances?.held ?? 0) + (current.heldFromOldCard ?? 0))}</InfoItem>
         </InfoGrid>
       </Card>
       <section aria-label="Yearly gifts" className="tw:flex tw:flex-col tw:gap-3">
@@ -456,7 +469,7 @@ export function RecordWaiverRequestButton() {
 }
 
 const STAY_TAB_ACTIONS: Record<string, () => ReactNode> = {
-  "resort-bills": () => <EnterResortBillButton />,
+  "resort-bills": () => <><PosUploadButton /><EnterResortBillButton /></>,
   waivers: () => <RecordWaiverRequestButton />,
 };
 
@@ -466,6 +479,7 @@ const STAY_TAB_ACTIONS: Record<string, () => ReactNode> = {
  */
 export function StayPointsAreaPage() {
   const access = useAdminAreaTabAccess("stay-points");
+  const work = useVipTabs();
   const withPicker = (panel: ReactNode) => <><StayPointsMembershipPicker />{panel}</>;
   return (
     <StayPointsMembershipProvider>
@@ -477,6 +491,8 @@ export function StayPointsAreaPage() {
           { value: "welcome-gift", label: "Annual Points", allowed: access["welcome-gift"], render: () => withPicker(<WelcomeGiftPanel />) },
           { value: "resort-bills", label: "Pending Bills", allowed: access["resort-bills"], render: () => withPicker(<ResortBillsPanel />) },
           { value: "waivers", label: "Special Cases", allowed: access.waivers, render: () => withPicker(<WaiversPanel />) },
+          { value: "late-payments", label: "Late Payments", allowed: access["late-payments"], render: () => <LatePaymentsPanel /> },
+          { value: "stays", label: "Hotel Stays", allowed: access.stays && work.stays, render: () => <VipWorkPanel area="stays" /> },
         ]}
       />
     </StayPointsMembershipProvider>

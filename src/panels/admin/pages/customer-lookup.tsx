@@ -1,21 +1,20 @@
 "use client";
 
-import { Collapsible } from "@base-ui/react/collapsible";
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { VALIDITY_NOT_STARTED } from "@/modules/membership/rules";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { AdminPage } from "@/shared/components/admin/admin-page";
 import { CUSTOMER_LOOKUP_GRANTS } from "../navigation";
 import { useRoleAwareAdminNavigation } from "../use-navigation";
 import { Button } from "@/shared/ui/button";
-import { EnterResortBillButton, type LoyaltyHolder } from "./stay-points";
-import { BadgeCheck, BedDouble, CalendarDays, ChevronDown, Coins, CreditCard, Crown, IdCard, Search, UserRound, type LucideIcon } from "lucide-react";
+import { EnterResortBillButton } from "./stay-points";
+import { BadgeCheck, BriefcaseBusiness, CalendarDays, ChevronRight, Coins, CreditCard, Crown, IdCard, ShieldCheck, Sun, X, type LucideIcon } from "lucide-react";
 import { useCustomerLookup, useVipProducts } from "@/data/business-queries";
 import { CUSTOMER_LOOKUP_MIN_LENGTH, type CustomerLookupResult } from "@/data/contracts/membership-repository";
 import { SearchInput } from "@/shared/components/modern/search-input";
 import { TextLinesSkeleton } from "@/shared/components/modern/skeletons";
 import { formatDate } from "@/shared/lib/format-date";
 import { isHexColor } from "@/modules/vip/tier-levels";
-import { Card } from "@/shared/ui/card";
 import { PlanCardImage } from "../components/customer-summary";
 import { useTierDisplayName } from "../components/use-name";
 
@@ -30,6 +29,7 @@ export function CustomerLookupPage() {
       anyOf={CUSTOMER_LOOKUP_GRANTS}
       allowed={allowed}
       title="Customer Search"
+      hideTitle
       crumbs={[{ label: "Customer Search" }]}
     >
       <CustomerLookupPanel />
@@ -52,6 +52,7 @@ function CustomerLookupSession({ counter }: { counter: boolean }) {
   const [term, setTerm] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [active, setActive] = useState(-1);
+  const field = useRef<HTMLInputElement>(null);
   const lookup = useCustomerLookup(term);
   const tierName = useTierDisplayName();
 
@@ -60,15 +61,20 @@ function CustomerLookupSession({ counter }: { counter: boolean }) {
     return () => window.clearTimeout(timer);
   }, [input]);
 
-  const tooShort = term.trim().length < CUSTOMER_LOOKUP_MIN_LENGTH;
+  // The typed text counts too, so clearing the box hides the old matches at once instead of after the delay.
+  const tooShort = Math.min(term.trim().length, input.trim().length) < CUSTOMER_LOOKUP_MIN_LENGTH;
   const results = lookup.data ?? [];
-  const detailsId = useId();
   const suggestions = results.slice(0, SUGGESTION_LIMIT);
   const listId = useId();
   // Once a customer is picked, the list of matches is hidden and only that customer's details show.
-  const picked = suggestions.some((item) => item.membershipId === selectedId);
+  const picked = suggestions.find((item) => item.membershipId === selectedId);
   const showingList = !tooShort && !picked && !lookup.isLoading && !lookup.error && suggestions.length > 0;
   const activeIndex = showingList ? Math.min(active, suggestions.length - 1) : -1;
+  const search = (next: string) => {
+    setInput(next);
+    setSelectedId(null);
+    setActive(-1);
+  };
   // Arrow keys move through the suggestions and Enter opens the highlighted customer, so search needs no mouse.
   const onSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (!showingList) return;
@@ -89,66 +95,67 @@ function CustomerLookupSession({ counter }: { counter: boolean }) {
 
   return (
     <div className="customer-lookup">
-      <Card className="customer-lookup__search">
-        <div className="customer-lookup__search-heading">
-          <span className="customer-lookup__accent-icon"><Search aria-hidden="true" /></span>
-          <div>
-            <h2>Find an active VIP customer</h2>
-            <p>Search by name, Customer ID, VIP Number or email.</p>
-          </div>
-        </div>
-        <div className="customer-lookup__search-row">
-          <SearchInput
-            label="Find customer"
-            placeholder="Name of an active VIP customer"
-            value={input}
-            onChange={(next) => {
-              setInput(next);
-              setSelectedId(null);
-              setActive(-1);
-            }}
-            className="customer-lookup__search-field"
-            inputProps={{
-              onKeyDown: onSearchKeyDown,
-              "aria-controls": showingList ? listId : undefined,
-              "aria-activedescendant": activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined,
-              "aria-autocomplete": "list",
-            }}
-          />
-        </div>
-        <div role="status" aria-live="polite" className="tw:text-sm">
-          {tooShort || picked ? null : lookup.isLoading ? (
-            <TextLinesSkeleton lines={2} />
-          ) : lookup.error ? (
-            <div role="alert" className="tw:rounded-lg tw:border tw:border-destructive/40 tw:p-3 tw:text-destructive">
-              <p className="tw:font-medium">Customer Search is unavailable right now.</p>
-              <p>{lookup.error instanceof Error ? lookup.error.message : "Please try again. If this continues, contact AFhomes support."}</p>
-            </div>
-          ) : results.length === 0 ? (
-            <div>
-              <p className="tw:font-medium">No active VIP customer found.</p>
-              <p className="tw:text-muted-foreground">Check the name and try again.</p>
-            </div>
-          ) : (
-            <SuggestionList
-              items={suggestions}
-              listId={listId}
-              activeIndex={activeIndex}
-              detailsId={detailsId}
-              selectedId={selectedId}
-              onPick={setSelectedId}
+      <section className="customer-lookup__hero" data-view={picked ? "customer" : tooShort ? "start" : "results"} aria-label="Search">
+        <div className="customer-lookup__intro">
+          <h1>Customer Search</h1>
+          <p>Search by name, Customer ID, VIP Number or email.</p>
+          <div className="customer-lookup__search-box">
+            <SearchInput
+              label="Find customer"
+              placeholder="Name of an active VIP customer"
+              value={picked ? picked.customerName : input}
+              onChange={search}
+              className="customer-lookup__search-field"
+              inputProps={{
+                ref: field,
+                onKeyDown: onSearchKeyDown,
+                "aria-controls": showingList ? listId : undefined,
+                "aria-activedescendant": activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined,
+                "aria-autocomplete": "list",
+              }}
             />
-          )}
-        </div>
-      </Card>
-      {suggestions.map((item) => (
-        <LookupDisclosure key={item.membershipId} open={item.membershipId === selectedId} id={`${detailsId}-${item.membershipId}`}>
-          <div className="customer-lookup__selected">
-            <LookupCard item={item} tierName={tierName(item.productCode) ?? item.productCode} counter={counter} />
-            {!counter ? <ManualHolderActions item={item} /> : null}
+            {input ? (
+              <Button type="button" variant="ghost" size="icon" className="customer-lookup__clear" aria-label="Clear search" onClick={() => { search(""); field.current?.focus(); }}>
+                <X aria-hidden="true" />
+              </Button>
+            ) : null}
           </div>
-        </LookupDisclosure>
-      ))}
+        </div>
+        <div className="customer-lookup__art" aria-hidden="true">
+          <PlanCardImage code="B1" className="customer-lookup__art-card" priority />
+          <PlanCardImage code="S1" className="customer-lookup__art-card" priority />
+          <PlanCardImage code="G1" className="customer-lookup__art-card" priority />
+        </div>
+      </section>
+      <div role="status" aria-live="polite">
+        {tooShort || picked ? null : (
+          <div className="customer-lookup__results">
+            {lookup.isLoading ? (
+              <div className="customer-lookup__message"><TextLinesSkeleton lines={2} /></div>
+            ) : lookup.error ? (
+              <div role="alert" className="customer-lookup__message tw:text-destructive">
+                <p className="tw:font-medium">Customer Search is unavailable right now.</p>
+                <p>{lookup.error instanceof Error ? lookup.error.message : "Please try again. If this continues, contact AFhomes support."}</p>
+              </div>
+            ) : results.length === 0 ? (
+              <div className="customer-lookup__message">
+                <p className="tw:font-medium">No active VIP customer found.</p>
+                <p className="tw:text-muted-foreground">Check the name and try again.</p>
+              </div>
+            ) : (
+              <>
+                <p className="customer-lookup__count">
+                  {results.length > SUGGESTION_LIMIT
+                    ? `Showing the first ${SUGGESTION_LIMIT} matches. Type more to narrow the list.`
+                    : results.length === 1 ? "1 active customer found" : `${results.length} active customers found`}
+                </p>
+                <SuggestionList items={suggestions} listId={listId} activeIndex={activeIndex} tierName={tierName} counter={counter} onPick={setSelectedId} />
+              </>
+            )}
+          </div>
+        )}
+      </div>
+      {picked ? <LookupCard key={picked.membershipId} item={picked} tierName={tierName(picked.productCode) ?? picked.productCode} counter={counter} /> : null}
     </div>
   );
 }
@@ -157,19 +164,20 @@ function SuggestionList({
   items,
   listId,
   activeIndex,
-  detailsId,
-  selectedId,
+  tierName,
+  counter,
   onPick,
 }: {
   items: CustomerLookupResult[];
   listId: string;
   activeIndex: number;
-  detailsId: string;
-  selectedId: string | null;
+  tierName: ReturnType<typeof useTierDisplayName>;
+  counter: boolean;
   onPick: (id: string) => void;
 }) {
+  const { data: products } = useVipProducts();
   return (
-    <ul id={listId} aria-label="Suggested customers" className="customer-lookup__suggestions">
+    <ul id={listId} aria-label="Suggested customers">
       {items.map((item, index) => (
         <li key={item.membershipId}>
           <Button variant="ghost"
@@ -177,16 +185,19 @@ function SuggestionList({
             id={`${listId}-${index}`}
             data-active={index === activeIndex ? "true" : undefined}
             ref={index === activeIndex ? (node) => node?.scrollIntoView?.({ block: "nearest" }) : undefined}
-            aria-expanded={item.membershipId === selectedId}
-            aria-controls={item.membershipId === selectedId ? `${detailsId}-${item.membershipId}` : undefined}
             onClick={() => onPick(item.membershipId)}
             className="customer-lookup__suggestion"
           >
-            <span>
+            <span aria-hidden="true" className="customer-lookup__thumb">
+              <PlanCardImage code={item.productCode} colorKey={products?.find((entry) => entry.code === item.productCode)?.tierColorKey} />
+            </span>
+            <span className="customer-lookup__suggestion-name">
               <strong>{item.customerName}</strong>
               <small>VIP No. {item.vipNumber ?? "—"}</small>
             </span>
-            <ChevronDown aria-hidden="true" />
+            <TierBadge code={item.productCode} name={tierName(item.productCode) ?? item.productCode} />
+            {!counter ? <span className="customer-lookup__suggestion-points"><strong>{numberFormat.format(item.totalPoints)}</strong> points</span> : null}
+            <ChevronRight aria-hidden="true" />
           </Button>
         </li>
       ))}
@@ -194,115 +205,74 @@ function SuggestionList({
   );
 }
 
-function LookupDisclosure({ open, id, children }: { open: boolean; id: string; children: ReactNode }) {
-  const content = useRef<HTMLDivElement>(null);
-  // Opening a section scrolls it into view once it has expanded, so the person sees what opened.
-  useEffect(() => {
-    if (!open) return;
-    const timer = window.setTimeout(() => {
-      const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-      const element = content.current;
-      if (!element) return;
-      // Content taller than most of the screen starts at the top (below the header); shorter content only needs to be fully visible.
-      const tall = element.getBoundingClientRect().height > window.innerHeight * 0.6;
-      element.scrollIntoView?.({ block: tall ? "start" : "nearest", behavior: reduce ? "auto" : "smooth" });
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [open]);
-  return <Collapsible.Root open={open}>
-    <Collapsible.Panel id={id} className="customer-lookup__disclosure" inert={!open}>
-      <div ref={content} className="customer-lookup__disclosure-content tw:scroll-mt-24">{children}</div>
-    </Collapsible.Panel>
-  </Collapsible.Root>;
-}
-
-/** Loyalty actions for the searched membership. Member-QR holder identification is retired (2026-11-26). */
-function ManualHolderActions({ item }: { item: CustomerLookupResult }) {
-  const [open, setOpen] = useState(false);
-  const loyaltyId = useId();
-  return <div className="customer-lookup__manual">
-    <div className="customer-lookup__shortcuts">
-      <Button type="button" variant="outline" className="customer-lookup__shortcut customer-lookup__shortcut--loyalty" aria-expanded={open} aria-controls={loyaltyId} onClick={() => setOpen(!open)}>
-        <span>Loyalty Actions</span>
-        <ChevronDown aria-hidden="true" className="tw:rotate-[-90deg]" />
-      </Button>
-    </div>
-    <LookupDisclosure open={open} id={loyaltyId}>
-      <div className="customer-lookup__loyalty-section"><LoyaltyActions membershipId={item.membershipId} holderName={item.customerName} vipNumber={item.vipNumber ?? ""} /></div>
-    </LookupDisclosure>
-  </div>;
+function TierBadge({ code, name, icon = false }: { code: CustomerLookupResult["productCode"]; name: string; icon?: boolean }) {
+  const { data: products } = useVipProducts();
+  const color = products?.find((entry) => entry.code === code)?.tierColorKey;
+  return (
+    <span className="customer-lookup__badge customer-lookup__tier" data-tier={color} style={color && isHexColor(color) ? { color, borderColor: color } : undefined}>
+      {icon ? <Crown aria-hidden="true" /> : null}
+      {name}
+    </span>
+  );
 }
 
 /**
  * Only the fields the search actually returns are shown: the lookup covers active, unexpired
- * memberships but carries no financial-hold data, so no status or hold text is invented here.
- * Live redemption stays retired (2026-11-26); the bookings UI is not offered.
+ * memberships but carries no financial-hold data, so no hold text is invented here.
+ * The counter role (GSD) sees neither the points nor Earn Points.
  */
-function LoyaltyActions({ membershipId, holderName, vipNumber }: LoyaltyHolder) {
-  const lookup = useCustomerLookup(vipNumber);
-  const balance = lookup.data?.find((item) => item.membershipId === membershipId);
-  return <Card className="customer-lookup__loyalty">
-    <div className="customer-lookup__loyalty-heading">
-      <span className="customer-lookup__accent-icon customer-lookup__accent-icon--member"><UserRound aria-hidden="true" /></span>
-      <h2>{holderName}</h2>
-    </div>
-    <dl className="customer-lookup__loyalty-details">
-      <div className="customer-lookup__loyalty-detail">
-        <dt><IdCard aria-hidden="true" /> VIP Card No.</dt>
-        <dd><strong>{vipNumber || "—"}</strong></dd>
-      </div>
-      <div className="customer-lookup__loyalty-detail">
-        <dt><BedDouble aria-hidden="true" /> Stay Points</dt>
-        <dd>{lookup.isError ? <span role="alert">Could not load Stay Points.</span> : balance ? (
-          <><strong>{numberFormat.format(balance.weekdayPoints)}</strong> weekday <span aria-hidden="true">·</span> <strong>{numberFormat.format(balance.weekendPoints)}</strong> weekend</>
-        ) : <span role="status">{lookup.isPending ? "Loading Stay Points…" : "Unavailable"}</span>}</dd>
-      </div>
-    </dl>
-    <div className="customer-lookup__loyalty-buttons">
-      <EnterResortBillButton selected={{ membershipId, holderName, vipNumber }} />
-    </div>
-  </Card>;
-}
-
 function LookupCard({ item, tierName, counter }: { item: CustomerLookupResult; tierName: string; counter: boolean }) {
   const { data: products } = useVipProducts();
-  const product = products?.find((entry) => entry.code === item.productCode);
-  const tierHex = product?.tierColorKey && isHexColor(product.tierColorKey) ? product.tierColorKey : undefined;
+  const card = useRef<HTMLElement>(null);
+  // The picked row is gone, so focus moves to the card that replaced it.
+  useEffect(() => card.current?.focus({ preventScroll: true }), []);
   return (
-    <Card className="customer-lookup__summary" aria-label="Customer card">
-      <PlanCardImage code={item.productCode} colorKey={product?.tierColorKey} className="customer-lookup__card-image" />
-      <div className="customer-lookup__summary-details">
-        <div className="customer-lookup__summary-heading">
-          <div className="customer-lookup__summary-name">
-            <h3>{item.customerName}</h3>
-            <span className="customer-lookup__status" title="Active membership"><BadgeCheck aria-hidden="true" /><span className={counter ? undefined : "tw:sr-only"}>Active membership</span></span>
-          </div>
-          <span
-            className="customer-lookup__tier"
-            data-tier={product?.tierColorKey}
-            style={tierHex ? { color: tierHex, borderColor: tierHex } : undefined}
-          >
-            <Crown aria-hidden="true" />{tierName}
-          </span>
+    <section ref={card} tabIndex={-1} className="customer-lookup__customer" aria-label={`Customer card of ${item.customerName}`}>
+      <div className="customer-lookup__profile">
+        <div className="customer-lookup__stage">
+          <PlanCardImage code={item.productCode} colorKey={products?.find((entry) => entry.code === item.productCode)?.tierColorKey} className="customer-lookup__card-image" priority />
         </div>
-        <dl className="customer-lookup__facts">
-          <LookupFact icon={CreditCard} term="VIP Card No." value={item.vipNumber ?? "—"} />
-          <LookupFact icon={CalendarDays} term="Valid Until" value={item.validUntil ? formatDate(item.validUntil) : "—"} />
-          <LookupFact icon={UserRound} term="Customer ID" value={item.customerNumber ?? "—"} />
-        </dl>
-        {!counter ? <dl className="customer-lookup__points">
-          <LookupFact icon={Coins} term="Total Points" value={numberFormat.format(item.totalPoints)} />
-          <LookupFact icon={CalendarDays} term="Weekday Points" value={numberFormat.format(item.weekdayPoints)} />
-          <LookupFact icon={CalendarDays} term="Weekend Points" value={numberFormat.format(item.weekendPoints)} />
-        </dl> : null}
+        <div className="customer-lookup__details">
+          <div className="customer-lookup__name">
+            <h2>{item.customerName}</h2>
+            <span className="customer-lookup__verified" title="Active membership"><BadgeCheck aria-hidden="true" /></span>
+          </div>
+          <div className="customer-lookup__badges">
+            <TierBadge code={item.productCode} name={tierName} icon />
+            <span className="customer-lookup__badge customer-lookup__status"><ShieldCheck aria-hidden="true" />Active membership</span>
+          </div>
+          <dl className="customer-lookup__facts">
+            <Fact icon={CreditCard} term="VIP Card No." value={item.vipNumber ?? "—"} className="customer-lookup__number" />
+            <Fact icon={IdCard} term="Customer ID" value={item.customerNumber ?? "—"} />
+            <Fact icon={CalendarDays} term="Valid Until" value={item.validUntil ? formatDate(item.validUntil) : VALIDITY_NOT_STARTED} />
+          </dl>
+        </div>
       </div>
-    </Card>
+      {!counter ? (
+        <div className="customer-lookup__points">
+          <dl className="customer-lookup__balances">
+            <Fact icon={Coins} term="Total Points" value={numberFormat.format(item.totalPoints)} className="customer-lookup__total" />
+            <Fact icon={BriefcaseBusiness} term="Weekday Points" value={numberFormat.format(item.weekdayPoints)} share={item.totalPoints > 0 ? item.weekdayPoints / item.totalPoints : 0} />
+            <Fact icon={Sun} term="Weekend Points" value={numberFormat.format(item.weekendPoints)} share={item.totalPoints > 0 ? item.weekendPoints / item.totalPoints : 0} className="customer-lookup__weekend" />
+          </dl>
+          <div className="customer-lookup__action">
+            <EnterResortBillButton selected={{ membershipId: item.membershipId, holderName: item.customerName, vipNumber: item.vipNumber ?? "" }} />
+          </div>
+        </div>
+      ) : null}
+    </section>
   );
 }
 
-function LookupFact({ icon: Icon, term, value }: { icon: LucideIcon; term: string; value: string }) {
-  return <div className="customer-lookup__fact">
-    <dt><span className="customer-lookup__fact-icon"><Icon aria-hidden="true" /></span>{term}</dt>
-    <dd>{value}</dd>
-  </div>;
+/** One labelled value with its icon; `share` (0 to 1) adds the part-of-total bar. */
+function Fact({ icon: Icon, term, value, share, className }: { icon: LucideIcon; term: string; value: string; share?: number; className?: string }) {
+  return (
+    <div className={className ? `customer-lookup__fact ${className}` : "customer-lookup__fact"}>
+      <dt><span className="customer-lookup__fact-icon"><Icon aria-hidden="true" /></span>{term}</dt>
+      <dd>
+        {value}
+        {share === undefined ? null : <span aria-hidden="true" className="customer-lookup__bar"><span style={{ width: `${share * 100}%` }} /></span>}
+      </dd>
+    </div>
+  );
 }

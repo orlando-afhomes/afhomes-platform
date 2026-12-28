@@ -60,8 +60,15 @@ export function onUnique(error: unknown, indexName: string, apiError: ApiError):
  * stale read aborts the whole transaction with the shared STALE_ROW marker (409 "retry"). `data` is the columns to write; the
  * version bump is added here.
  */
-export function versionedUpdate(entity: "commissionClawback" | "resortSpend" | "membership", alias: string, idVariable: string, versionVariable: string, data: string): string {
+export function versionedUpdate(entity: "commissionClawback" | "resortSpend" | "membership" | "vipRecord", alias: string, idVariable: string, versionVariable: string, data: string): string {
   return `${alias}: ${entity}_updateMany(where: { id: { eq: $${idVariable} }, version: { eq: $${versionVariable} } }, data: { ${data}, version_update: { inc: 1 } }) @check(expr: "this == 1", message: "STALE_ROW")`;
+}
+
+/** VIP actions need two people; only the Super Administrator may do both, with a written reason (doc 01, 2026-12-27). */
+export function assertSecondPerson(actor: Actor, requestedBy: string, reason: string): void {
+  if (actor.userId !== requestedBy) return;
+  if (!activeRoles(actor.identity).includes("super_admin")) throw conflict("second_person_required", "Another person must approve your own request.");
+  if (!reason.trim()) throw invalid("Write why you are approving your own request.", { reason: "Enter a written reason." });
 }
 
 export const notFound = (what: string) => new ApiError(404, "not_found", `${what} not found.`);

@@ -2,14 +2,13 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CreditCard, FileText, PackageCheck, Power } from "lucide-react";
+import { ArrowUpCircle, CalendarPlus, Contact, CreditCard, FileText, PackageCheck, Power, QrCode } from "lucide-react";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
-import { useActivateMembership, useMemberships, useOperation, useRecordCardClaim } from "@/data/business-queries";
+import { useActivateMembership, useMemberships, useOperation } from "@/data/business-queries";
 import type { MembershipView } from "@/data/contracts/membership-repository";
 import type { TableOrder } from "@/shared/lib/table-order";
 import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table";
-import { useConfirmRun } from "@/shared/components/modern/use-confirm";
 import { EMPTY } from "@/shared/lib/empty-value";
 import { DetailActions } from "@/shared/components/modern/detail-actions";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
@@ -21,6 +20,10 @@ import { FilterBar } from "@/shared/components/modern/filter-bar";
 import { matchesSearch, optionsFrom } from "@/shared/lib/search";
 import { useContractHref } from "./use-href";
 import { CardServiceDialog } from "./card-dialog";
+import { CardClaimDialog } from "./claim-dialog";
+import { CardQrSheet } from "./card-qr";
+import { ContactDialog, ExtraYearsDialog, UpgradeDialog } from "./vip-changes";
+import { validUntilText } from "@/modules/membership/rules";
 
 /** Newest activation first; payment holds and pending activations rise ahead on the same date. */
 const MEMBERSHIP_ORDER: TableOrder<MembershipView> = {
@@ -51,14 +54,20 @@ export function MembershipTable({ data, caption, emptyText, initialStatus = "all
   const memberships = useMemberships();
   const isRowUnread = useUnreadRows<MembershipView>("membership");
   const activate = useActivateMembership();
-  const claim = useRecordCardClaim();
   const canActivate = useOperation("membership.activate");
   const canService = useOperation("contracts.approve");
-  const { confirmRun, dialog } = useConfirmRun();
+  const canRequestCard = useOperation("vip.card.request");
+  const canApproveCard = useOperation("vip.card.approve");
+  const canChange = useOperation("vip.change.request");
   const contractHref = useContractHref();
   const router = useRouter();
   const [detailId, setDetailId] = useState<string | null>(null);
   const [servicing, setServicing] = useState<MembershipView | null>(null);
+  const [claiming, setClaiming] = useState<MembershipView | null>(null);
+  const [cardFor, setCardFor] = useState<MembershipView | null>(null);
+  const [yearsFor, setYearsFor] = useState<MembershipView | null>(null);
+  const [contactFor, setContactFor] = useState<MembershipView | null>(null);
+  const [upgradeFor, setUpgradeFor] = useState<MembershipView | null>(null);
   const all = useMemo(() => memberships.data ?? [], [memberships.data]);
   const [search, setSearch] = useState("");
   const [planFilter, setPlanFilter] = useState("all");
@@ -100,8 +109,14 @@ export function MembershipTable({ data, caption, emptyText, initialStatus = "all
       });
     }
     if (item.status === "active") {
-      if (canService && item.cardId) items.push({ key: "service", label: "Manage Card", variant: "default", icon: CreditCard, onClick: () => setServicing(item) });
-      if (canActivate && item.fullSettlementDate && !item.cardClaimDate) items.push({ key: "claim", label: "Card Picked Up", variant: "success", icon: PackageCheck, onClick: () => confirmRun({ title: "Did the member pick up their VIP card today?", description: "This saves today as the pickup date. Validity already started at activation.", confirmText: "Record Pickup", tone: "success", action: () => claim.mutateAsync(item.id), successTitle: "Card pickup recorded.", errorTitle: "Could not record card pickup" }) });
+      if (canActivate && item.fullSettlementDate && !item.cardClaimDate) items.push({ key: "claim", label: "Card Picked Up", variant: "success", icon: PackageCheck, onClick: () => setClaiming(item) });
+      if ((canRequestCard || canApproveCard) && item.cardId) items.push({ key: "qr", label: "Card And QR", icon: QrCode, onClick: () => { setDetailId(null); setCardFor(item); } });
+      if (canService && item.cardId) items.push({ key: "service", label: "Transfer Card", variant: "default", icon: CreditCard, onClick: () => setServicing(item) });
+      if (canChange && item.cardId) {
+        items.push({ key: "years", label: "Add Extra Years", icon: CalendarPlus, onClick: () => { setDetailId(null); setYearsFor(item); } });
+        items.push({ key: "contact", label: "Change Contact", icon: Contact, onClick: () => { setDetailId(null); setContactFor(item); } });
+        items.push({ key: "upgrade", label: "Upgrade Points", icon: ArrowUpCircle, onClick: () => { setDetailId(null); setUpgradeFor(item); } });
+      }
     }
     items.push({ key: "contract", label: "Open Contract", variant: "indigo", icon: FileText, onClick: () => router.push(contractHref(item.contractId)) });
     return items;
@@ -116,7 +131,11 @@ export function MembershipTable({ data, caption, emptyText, initialStatus = "all
 
   return (
     <>
-      {dialog}
+      {yearsFor ? <ExtraYearsDialog membership={yearsFor} onClose={() => setYearsFor(null)} /> : null}
+      {upgradeFor ? <UpgradeDialog membership={upgradeFor} onClose={() => setUpgradeFor(null)} /> : null}
+      {contactFor ? <ContactDialog membership={contactFor} onClose={() => setContactFor(null)} /> : null}
+      {claiming ? <CardClaimDialog membership={claiming} onClose={() => setClaiming(null)} /> : null}
+      {cardFor ? <CardQrSheet membership={cardFor} onClose={() => setCardFor(null)} /> : null}
       {servicing ? <CardServiceDialog membership={servicing} onClose={() => setServicing(null)} /> : null}
       <FilterBar search={search} onSearch={setSearch} searchLabel="Search memberships" filters={[
         { label: "Plan filter", value: planFilter, onChange: setPlanFilter, options: planOptions },
@@ -138,9 +157,12 @@ export function MembershipTable({ data, caption, emptyText, initialStatus = "all
                   rows: [
                     ...(detail.financialHold ? [{ label: "Membership status", value: <BizBadge status={detail.status} /> }] : []),
                     { label: "Card number", value: detail.cardId ? <span className="tw:font-mono">{detail.cardId}</span> : null },
+                    ...(detail.cardState ? [{ label: "Card issue", value: `${detail.cardState.issueNumber}${detail.cardState.stopped ? " (stopped, waiting for replacement)" : ""}` }] : []),
                     { label: "Activated", value: detail.activationDate ? formatDate(detail.activationDate) : null },
                     { label: "Card Pickup Date", value: detail.cardClaimDate ? `${formatDate(detail.cardClaimDate)}${detail.cardClaimKind === "deemed" ? " (deemed)" : ""}` : null },
-                    { label: "Valid until", value: detail.validityEndDate ? formatDate(detail.validityEndDate) : null },
+                    { label: "Valid until", value: validUntilText(detail) },
+                    ...(detail.termsVersion ? [{ label: "Terms of Use version", value: detail.termsVersion }] : []),
+                    ...(detail.signatureReference ? [{ label: "Signature kept at", value: detail.signatureReference }] : []),
                   ],
                 },
                 ...(detail.status === "pending"

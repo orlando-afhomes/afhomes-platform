@@ -4,6 +4,9 @@ import { useAccessSnapshot } from "@/data/access-snapshot";
 import { manilaToday } from "@/shared/lib/dates";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import type { VipRequestAction } from "@/data/contracts/vip-requests";
+import type { PosUploadInput } from "@/data/contracts/pos-upload";
+import type { VipActionInput, VipArea } from "@/data/contracts/vip-work";
 import type { ListPageQuery } from "@/data/contracts/list-page";
 import type { CommissionRatePairEditInput, CommissionRatePairRemoveInput, CommissionRatePeriodCreateInput, CommissionRatePeriodEditInput, CommissionRateSetting } from "@/modules/commissions/types";
 import type { AllowanceReviewInput } from "@/modules/commissions/allowances";
@@ -13,6 +16,8 @@ import type { ReportExportInput } from "@/data/contracts/report-repository";
 import type { MatchUnmatchedReceiptInput, PaymentView, SubmitPaymentInput, UnmatchedReceiptView } from "@/data/contracts/payment-repository";
 import type { SubmitUnmatchedReceiptInput } from "@/modules/finance/types";
 import { CUSTOMER_LOOKUP_MIN_LENGTH } from "@/data/contracts/membership-repository";
+import type { CardAction } from "@/data/contracts/card-service";
+import type { LatePaymentAction } from "@/data/contracts/late-payment";
 import type { StayPointsAction } from "@/data/contracts/stay-points";
 import type { Repositories } from "@/data/contracts/repositories";
 import { useRepositories } from "@/data/queries";
@@ -22,7 +27,7 @@ import { approveDeal } from "@/modules/contracts/application/approve-deal";
 import { registerCustomer, type CustomerRegistrationInput } from "@/modules/customers/application/register-customer";
 import type { CustomerDraftInput } from "@/modules/customers/types";
 import type { VipTierCode } from "@/modules/vip/types";
-import type { CardServiceInput } from "@/modules/membership/types";
+import type { CardClaimInput, CardServiceInput } from "@/modules/membership/types";
 import { type AdminOperation } from "@/modules/identity/permissions";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 
@@ -411,7 +416,7 @@ export function useActivateMembership() {
   return useBusinessMutation((r, id: string) => r.memberships.activate(id));
 }
 export function useRecordCardClaim() {
-  return useBusinessMutation((r, id: string) => r.memberships.recordCardClaim(id));
+  return useBusinessMutation((r, input: { id: string; claim: CardClaimInput }) => r.memberships.recordCardClaim(input.id, input.claim));
 }
 export function useServiceCard() {
   return useBusinessMutation((r, input: { id: string; service: CardServiceInput }) => r.memberships.serviceCard(input.id, input.service));
@@ -547,6 +552,39 @@ export function useStayPoints() {
 }
 export function useStayPointsVenues(enabled: boolean) {
   return useBusinessQuery("stay-points-venues", (r, signal) => enabled ? r.stayPoints.venues({ signal }) : Promise.resolve([]));
+}
+export function useCardInfo(membershipId: string) {
+  return useBusinessQuery(`card-info-${membershipId}`, (r, signal) => r.memberships.cardInfo(membershipId, { signal }));
+}
+export function useCardAction() {
+  return useBusinessMutation((r, v: { id: string; input: CardAction }) => r.memberships.cardAction(v.id, v.input));
+}
+export function usePosStatus() {
+  return useBusinessQuery("pos-list", (r, signal) => r.memberships.posStatus({ signal }));
+}
+export function useExportPosList() {
+  return useBusinessMutation((r) => r.memberships.exportPosList());
+}
+export function useVipRequests() {
+  return useBusinessQuery("vip-requests", (r, signal) => r.memberships.vipRequests({ signal }));
+}
+export function useVipRequestAction() {
+  return useBusinessMutation((r, input: VipRequestAction) => r.memberships.vipRequestAction(input));
+}
+export function usePosUpload() {
+  return useBusinessMutation((r, input: PosUploadInput) => r.stayPoints.uploadPos(input));
+}
+export function useVipArea(area: VipArea) {
+  return useBusinessQuery(`vip-${area}`, (r, signal) => r.memberships.vipArea(area, { signal }));
+}
+export function useVipAct(area: VipArea) {
+  return useBusinessMutation((r, input: VipActionInput) => r.memberships.vipAct(area, input));
+}
+export function useLatePayments() {
+  return useBusinessQuery("late-payments", (r, signal) => r.stayPoints.latePayments({ signal }));
+}
+export function useLatePaymentAction() {
+  return useBusinessMutation((r, input: LatePaymentAction) => r.stayPoints.lateAction(input));
 }
 export function useStayPointsAction() {
   return useBusinessMutation((r, input: StayPointsAction) => r.stayPoints.act(input));

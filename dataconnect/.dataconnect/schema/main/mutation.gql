@@ -612,6 +612,24 @@ extend type Mutation {
     data: VipIssuanceRecheck_Data!
   ): VipIssuanceRecheck_KeyOutput! @fdc_generated(from: "VipIssuanceRecheck", purpose: INSERT_SINGLE)
   """
+  ✨ Insert a single `VipRecord` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  vipRecord_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: VipRecord_Data!
+  ): VipRecord_KeyOutput! @fdc_generated(from: "VipRecord", purpose: INSERT_SINGLE)
+  """
+  ✨ Insert a single `VipServiceRequest` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  vipServiceRequest_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: VipServiceRequest_Data!
+  ): VipServiceRequest_KeyOutput! @fdc_generated(from: "VipServiceRequest", purpose: INSERT_SINGLE)
+  """
   ✨ Insert `AccountStatusEvent` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
   accountStatusEvent_insertMany(
@@ -1223,6 +1241,24 @@ extend type Mutation {
     """
     data: [VipIssuanceRecheck_Data!]!
   ): [VipIssuanceRecheck_KeyOutput!]! @fdc_generated(from: "VipIssuanceRecheck", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `VipRecord` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  vipRecord_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [VipRecord_Data!]!
+  ): [VipRecord_KeyOutput!]! @fdc_generated(from: "VipRecord", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `VipServiceRequest` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  vipServiceRequest_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [VipServiceRequest_Data!]!
+  ): [VipServiceRequest_KeyOutput!]! @fdc_generated(from: "VipServiceRequest", purpose: INSERT_MULTIPLE)
   """
   ✨ Insert or update a single `AccountStatusEvent` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `AccountStatusEvent`.
   """
@@ -1836,6 +1872,24 @@ extend type Mutation {
     data: VipIssuanceRecheck_Data!
   ): VipIssuanceRecheck_KeyOutput! @fdc_generated(from: "VipIssuanceRecheck", purpose: UPSERT_SINGLE)
   """
+  ✨ Insert or update a single `VipRecord` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `VipRecord`.
+  """
+  vipRecord_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: VipRecord_Data!
+  ): VipRecord_KeyOutput! @fdc_generated(from: "VipRecord", purpose: UPSERT_SINGLE)
+  """
+  ✨ Insert or update a single `VipServiceRequest` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `VipServiceRequest`.
+  """
+  vipServiceRequest_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: VipServiceRequest_Data!
+  ): VipServiceRequest_KeyOutput! @fdc_generated(from: "VipServiceRequest", purpose: UPSERT_SINGLE)
+  """
   ✨ Insert or update `AccountStatusEvent` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `AccountStatusEvent`.
   """
   accountStatusEvent_upsertMany(
@@ -2447,6 +2501,24 @@ extend type Mutation {
     """
     data: [VipIssuanceRecheck_Data!]!
   ): [VipIssuanceRecheck_KeyOutput!]! @fdc_generated(from: "VipIssuanceRecheck", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `VipRecord` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `VipRecord`.
+  """
+  vipRecord_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [VipRecord_Data!]!
+  ): [VipRecord_KeyOutput!]! @fdc_generated(from: "VipRecord", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `VipServiceRequest` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `VipServiceRequest`.
+  """
+  vipServiceRequest_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [VipServiceRequest_Data!]!
+  ): [VipServiceRequest_KeyOutput!]! @fdc_generated(from: "VipServiceRequest", purpose: UPSERT_MULTIPLE)
   """
   ✨ Update a single `AccountStatusEvent` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `AccountStatusEvent` or `null` if not found.
   """
@@ -4025,6 +4097,54 @@ extend type Mutation {
     data: VipIssuanceRecheck_Data!
   ): VipIssuanceRecheck_KeyOutput @fdc_generated(from: "VipIssuanceRecheck", purpose: UPDATE_SINGLE)
   """
+  ✨ Update a single `VipRecord` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `VipRecord` or `null` if not found.
+  """
+  vipRecord_update(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: VipRecord_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: VipRecord_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: VipRecord_Data!
+  ): VipRecord_KeyOutput @fdc_generated(from: "VipRecord", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `VipServiceRequest` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `VipServiceRequest` or `null` if not found.
+  """
+  vipServiceRequest_update(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: VipServiceRequest_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: VipServiceRequest_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: VipServiceRequest_Data!
+  ): VipServiceRequest_KeyOutput @fdc_generated(from: "VipServiceRequest", purpose: UPDATE_SINGLE)
+  """
   ✨ Update `AccountStatusEvent` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
   """
   accountStatusEvent_updateMany(
@@ -5317,6 +5437,44 @@ extend type Mutation {
     data: VipIssuanceRecheck_Data!
   ): Int! @fdc_generated(from: "VipIssuanceRecheck", purpose: UPDATE_MULTIPLE)
   """
+  ✨ Update `VipRecord` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  vipRecord_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: VipRecord_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: VipRecord_Data!
+  ): Int! @fdc_generated(from: "VipRecord", purpose: UPDATE_MULTIPLE)
+  """
+  ✨ Update `VipServiceRequest` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  vipServiceRequest_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: VipServiceRequest_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: VipServiceRequest_Data!
+  ): Int! @fdc_generated(from: "VipServiceRequest", purpose: UPDATE_MULTIPLE)
+  """
   ✨ Delete a single `AccountStatusEvent` based on `id`, `key` or `first` and return its key (or `null` if not found).
   """
   accountStatusEvent_delete(
@@ -6554,6 +6712,44 @@ extend type Mutation {
     first: VipIssuanceRecheck_FirstRow
   ): VipIssuanceRecheck_KeyOutput @fdc_generated(from: "VipIssuanceRecheck", purpose: DELETE_SINGLE)
   """
+  ✨ Delete a single `VipRecord` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  vipRecord_delete(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: VipRecord_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: VipRecord_FirstRow
+  ): VipRecord_KeyOutput @fdc_generated(from: "VipRecord", purpose: DELETE_SINGLE)
+  """
+  ✨ Delete a single `VipServiceRequest` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  vipServiceRequest_delete(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: VipServiceRequest_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: VipServiceRequest_FirstRow
+  ): VipServiceRequest_KeyOutput @fdc_generated(from: "VipServiceRequest", purpose: DELETE_SINGLE)
+  """
   ✨ Delete `AccountStatusEvent` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
   """
   accountStatusEvent_deleteMany(
@@ -7505,4 +7701,32 @@ extend type Mutation {
     """
     all: Boolean = false
   ): Int! @fdc_generated(from: "VipIssuanceRecheck", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `VipRecord` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  vipRecord_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: VipRecord_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "VipRecord", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `VipServiceRequest` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  vipServiceRequest_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: VipServiceRequest_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "VipServiceRequest", purpose: DELETE_MULTIPLE)
 }

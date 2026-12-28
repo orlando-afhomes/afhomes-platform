@@ -1,5 +1,6 @@
 "use client";
 
+import { validUntilText } from "@/modules/membership/rules";
 import { ReadOpenedRecord } from "../notifications/record-read";
 
 import { EMPTY } from "@/shared/lib/empty-value";
@@ -283,7 +284,7 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
         <MembershipTabPanel
           status={membership?.status ?? "pending"}
           cardId={ownRecord ? (membership?.cardId ?? null) : null}
-          validUntil={membership?.validityEndDate ?? null}
+          validUntil={membership ? validUntilText(membership) : EMPTY}
           onHold={membership?.financialHold ?? false}
         />
       ) : null}

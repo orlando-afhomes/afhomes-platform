@@ -26,7 +26,7 @@ function schemaTables(): Table[] {
 const CUSTOMER_OWNED = new Set([
   "Customer", "Contract", "Sale", "Payment", "Membership", "Commission", "CommissionClawback",
   "PaymentAdjustment", "SaleAdjustment", "StayPointsLedgerEntry", "ResortSpend", "StayPointsWaiver",
-  "UnmatchedReceipt", "IgpSale", "IgpBuyerMembership",
+  "UnmatchedReceipt", "VipServiceRequest", "IgpSale", "IgpBuyerMembership",
 ]);
 
 describe("Data Cleanup delete map (2026-12-09)", () => {

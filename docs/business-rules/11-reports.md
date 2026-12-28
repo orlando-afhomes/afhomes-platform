@@ -705,3 +705,13 @@ Status: **APPROVED and built locally; not released.** It follows the President's
 2. A line shows movement by month. A pie shows shares of one figure. Approved and Paid are never added together, so commission pies use Approved only.
 3. On the Dashboard, Bar and Pie show the chosen month; Line shows January to that month.
 4. The chosen view is remembered per account on the browser, and PDF and Print use it.
+
+## Owner decision amendment (2026-12-27, VIP cards, Stay Points and counters)
+
+This amendment takes precedence over earlier text in this document where they differ. It is **approved but not yet built**: the application behaves as before until the matching phase of `docs/tasks/vip-plan.md` is built and released. It authorizes no code, migration or release.
+
+1. **Finance points report, monthly:** released, used, expired, corrected, held and cancelled points.
+2. **Entrance report, monthly and yearly:** visits, re-entries, companions, free entries, fees not charged and refusals.
+3. **Monthly review list:** card use that looks unusual (discount with no entrance record, discount before entry, two counters at nearly the same time, repeated card and cashier). The limits are internal settings. A listed item is a reason to look, never a finding; a person decides.
+4. **Member statements and reminders:** monthly statement, yearly points released, points-use receipt, and reminders 60 and 30 days before card end and points expiry. Statement wording needs approval.
+5. **Complaints:** staff record and follow them. The reward and public hotline are not included until the company approves them. **Waiting for company document.**

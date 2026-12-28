@@ -44,11 +44,13 @@ export type PointsTerms = {
   validityEndDate: string;
   financialHold: boolean;
   restoredFromHoldOn?: string;
+  /** Late payment limit passed: gifts are held until Recheck, or lost once confirmed (doc 09, 2026-12-27). */
+  lateHold?: "held" | "lost";
   mayRelease: boolean;
   benefits: Pick<BenefitsSnapshot, "earningCycles" | "minSpendPerCycleCentavos" | "weekdayPointsPerCycle" | "weekendPointsPerCycle">;
 };
 
-export type TrancheStatus = "unreleased" | "released" | "released_by_waiver" | "non_activated" | "forfeited";
+export type TrancheStatus = "unreleased" | "released" | "released_by_waiver" | "non_activated" | "late_held" | "forfeited";
 
 export type PointsTranche = {
   number: number;
@@ -66,7 +68,7 @@ export type GiftLedgerEntry = {
   vipNumber: string;
   tranche: number;
   bucket: PointsBucket;
-  type: "release" | "waiver_release" | "expiry" | "transfer" | "carry_in";
+  type: "release" | "waiver_release" | "expiry" | "transfer" | "carry_in" | "held" | "correction";
   points: number;
   date: string;
   reference: string | null;
@@ -91,5 +93,5 @@ export type PointsLedger = {
   projected: boolean;
   tranches: PointsTranche[];
   entries: GiftLedgerEntry[];
-  balances: { spendableWeekday: number; spendableWeekend: number; released: number; reserved: number; redeemed: number; forfeited: number };
+  balances: { spendableWeekday: number; spendableWeekend: number; released: number; reserved: number; redeemed: number; forfeited: number; held: number };
 };

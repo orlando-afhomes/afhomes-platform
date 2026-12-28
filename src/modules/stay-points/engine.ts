@@ -46,14 +46,17 @@ export function trancheAvailable(
   entry: GiftLedgerEntry, entries: readonly GiftLedgerEntry[], movement?: PointsMovement,
 ): number {
   const closed = entries.filter((other) => other.tranche === entry.tranche && other.bucket === entry.bucket
-    && (other.type === "transfer" || other.type === "expiry"))
+    && (other.type === "transfer" || other.type === "expiry" || other.type === "held"))
     .reduce((sum, other) => sum + other.points, 0);
   const used = movement
     ? (movement.reserved[entry.tranche]?.[entry.bucket] ?? 0)
       + (movement.redeemed[entry.tranche]?.[entry.bucket] ?? 0)
       + (movement.forfeited[entry.tranche]?.[entry.bucket] ?? 0)
     : 0;
-  return Math.max(0, entry.points - closed - used);
+  // Corrections are signed and belong to the yearly gift they correct.
+  const corrected = isGiftRelease(entry) ? entries.filter((other) => other.type === "correction" && other.tranche === entry.tranche && other.bucket === entry.bucket)
+    .reduce((sum, other) => sum + other.points, 0) : 0;
+  return Math.max(0, entry.points + corrected - closed - used);
 }
 
 export function isGiftRelease(entry: GiftLedgerEntry): boolean {
@@ -82,7 +85,8 @@ export function computePointsLedger(
   // more) yearly gifts. The PAD itself stays unset: nothing is due or released before it.
   const scheduleAnchor = padDate ?? deemed ?? null;
   const entries = state.ledger.filter((entry) => entry.membershipId === membershipId);
-  const expired = asOf >= terms.validityEndDate;
+  // The end date is the last valid day, so points lapse the day after it.
+  const expired = asOf > terms.validityEndDate;
   const transferDate = state.transferDates[membershipId];
   const append = (entry: Omit<GiftLedgerEntry, "membershipId" | "vipNumber">) => {
     const record = { ...entry, membershipId, vipNumber };
@@ -110,7 +114,7 @@ export function computePointsLedger(
       const fromWaiver = Boolean(waiverDate && (!qualifyingDate || waiverDate < qualifyingDate));
       const releaseDate = fromWaiver ? waiverDate : qualifyingDate;
       const closedForTransfer = Boolean(transferDate && dueDate <= transferDate);
-      if (!release && due && !expired && !closedForTransfer && terms.mayRelease && !terms.financialHold
+      if (!release && due && !expired && !closedForTransfer && terms.mayRelease && !terms.financialHold && !terms.lateHold
         && releaseDate && releaseDate <= asOf) {
         for (const [bucket, points] of [["weekday", benefits.weekdayPointsPerCycle], ["weekend", benefits.weekendPointsPerCycle]] as const) {
           release = append({
@@ -121,12 +125,12 @@ export function computePointsLedger(
         }
       }
       const status = release ? (release.type === "waiver_release" ? "released_by_waiver" : "released")
-        : expired || closedForTransfer ? "forfeited" : due && !terms.financialHold ? "non_activated" : "unreleased";
+        : expired || closedForTransfer || terms.lateHold === "lost" ? "forfeited" : terms.lateHold ? "late_held" : due && !terms.financialHold ? "non_activated" : "unreleased";
       tranches.push({ number, dueDate, startDate, endDate, qualifyingCentavos, minimumCentavos, status, releaseDate: release?.date ?? null });
     }
   }
 
-  const balances = { spendableWeekday: 0, spendableWeekend: 0, released: 0, reserved: 0, redeemed: 0, forfeited: 0 };
+  const balances = { spendableWeekday: 0, spendableWeekend: 0, released: 0, reserved: 0, redeemed: 0, forfeited: 0, held: 0 };
   for (const release of entries.filter(isPointsCredit)) {
     const { bucket, tranche } = release;
     let unused = trancheAvailable(release, entries, movement);
@@ -140,7 +144,9 @@ export function computePointsLedger(
     balances.redeemed += movement?.redeemed[tranche]?.[bucket] ?? 0;
     balances.forfeited += movement?.forfeited[tranche]?.[bucket] ?? 0;
   }
-  balances.forfeited += entries.filter((entry) => !isPointsCredit(entry)).reduce((sum, entry) => sum + entry.points, 0);
+  balances.held = entries.filter((entry) => entry.type === "held").reduce((sum, entry) => sum + entry.points, 0);
+  // Held points wait for the Upgrade Agreement: not usable, not lost and never expiring (doc 09, 2026-12-27).
+  balances.forfeited += entries.filter((entry) => !isPointsCredit(entry) && entry.type !== "held" && entry.type !== "correction").reduce((sum, entry) => sum + entry.points, 0);
   return { padDate, projected: !padDate && tranches.length > 0, tranches, entries, balances };
 }
 

@@ -111,6 +111,8 @@ Gold contract source contains a previously identified pricing inconsistency (₱
 
 ## 7. Membership Validity
 
+> **Amended 2026-12-27:** validity starts on the Card Claim Date. See the 2026-12-27 amendment at the end.
+
 Membership validity begins on the Membership Activation Date (doc 06 §4.3, owner decision 2026-12-13, amending owner ruling R2). Duration follows the finalized contract's approved terms: Bronze 7 years, Silver 12 years, Gold 22 years.
 
 Do not confuse membership validity, the Points Activation Date, measurement periods, released balances, and redemption eligibility.
@@ -505,3 +507,16 @@ Approved by the owner on 2026-12-08 and built under doc 06 §9.3.
 ## Owner decision amendment (2026-12-17, Stay Points bill receipt number)
 
 System-issued Stay Points bill receipt numbers use the `SPB-YYYYMMDD-NNNN` prefix under doc 07 2026-12-17 cash receipt numbering rule. Existing recorded bill numbers stay unchanged. Uniqueness checks and paper-number reservations cover SPB alongside the payment prefixes.
+
+## Owner decision amendment (2026-12-27, VIP cards, Stay Points and counters)
+
+This amendment takes precedence over earlier text in this document where they differ. It is **approved but not yet built**: the application behaves as before until the matching phase of `docs/tasks/vip-plan.md` is built and released. It authorizes no code, migration or release.
+
+1. **Validity.** Starts on the Card Claim Date (doc 06, 2026-12-27 amendment), replacing sections 7 and 27 item 3.
+2. **Points Activation Date.** Unchanged: the first actual use of points or the second anniversary of the Card Claim Date, whichever is earlier. A first request alone does not set it.
+3. **Late payment hold.** When the limit in doc 07 (2026-12-27 amendment) is passed, all Annual Welcome Gifts are held and listed for an Administrator. The only actions are **Recheck** after an approved date fix, or **Confirm loss**. There is no "forgive" action. Other card benefits continue.
+4. **Waiver.** Only on the member's written request (section 14, unchanged). A company-initiated waiver is not allowed unless a newer signed Grant provides it. The requester and approver must be different people (doc 01, 2026-12-27 amendment).
+5. **Upgrade (replaces the 2026-12-09 points amendment).** Unused points are held, not carried over, and do not expire while held. Only the amount in the approved Upgrade Agreement is credited, once. **Waiting for company document.**
+6. **Points correction.** A separate reasoned and approved ledger entry. A balance cannot go below zero.
+7. **Points QR.** Separate codes for weekday and weekend points, random, with no name or balance. A new one cancels the old one. Staff can print it if the email does not arrive.
+8. **Registered mobile or email.** A change needs an identity check, approval and history.

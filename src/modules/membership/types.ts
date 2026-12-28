@@ -5,6 +5,32 @@ export type MembershipStatus = "pending" | "active" | "expired" | "cancelled" | 
 
 export type MembershipEvent = { at: string; actorId: string; event: string; note: string | null };
 
+export type LateReview = {
+  status: "held" | "lost" | "cleared";
+  date: string;
+  count: number;
+  days: number;
+  actorId: string;
+  reason?: string;
+};
+
+/** The physical card: issue number, random QR codes and companion status (2026-12-27). */
+/** Extra card years given under a signed notice (doc 06, 2026-12-27). */
+export type CardExtension = { years: number; notice: string; date: string; requestId: string; from: string | null; to: string | null };
+
+export type CardState = {
+  extensions?: CardExtension[];
+  /** Separate random codes for weekday and weekend points (2026-12-27). */
+  pointsQr?: { weekday: string; weekend: string };
+  issueNumber: number;
+  stopped?: { date: string; condition: "lost" | "stolen" | "damaged"; actorId: string } | null;
+  qr?: { primary: string; supplementary: string };
+  /** Changed only by a misuse case (phase 10); absent means active. */
+  companion?: { status: "active" | "suspended" | "removed"; until?: string };
+};
+
+export type CardClaimInput = { termsVersion?: string; signatureReference?: string };
+
 export type CardServiceInput = {
   requestReference: string;
   approvalReference: string;
@@ -34,8 +60,14 @@ export type Membership = {
   fullSettlementDate?: string | null;
   cardClaimDate?: string | null;
   cardClaimKind?: "actual" | "deemed";
+  /** Terms of Use version the member accepted at claim, and where the signature is kept (both optional). */
+  /** Late payment hold and its review (doc 09, 2026-12-27). */
+  lateReview?: LateReview | null;
+  cardState?: CardState | null;
+  termsVersion?: string;
+  signatureReference?: string;
   cardServices?: CardServiceRecord[];
-  /** Provisional: the expiration boundary convention is an open decision (D12). */
+  /** Last valid day; null until the card is claimed. */
   validityEndDate: string | null;
   /** The issued VIP Number used on the card. */
   cardId: string | null;

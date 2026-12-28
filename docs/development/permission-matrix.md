@@ -479,3 +479,22 @@ Rule-required approvals (proposed; owner decision still pending on the five mark
 The server enforces these; hiding a tab is not authorization (doc 11 amendment, 2026-12-23).
 
 The Dashboard Sales Performance chart (2026-12-23) follows the Teams report row above: Super Admin, Admin and Finance only.
+
+## VIP cards, Stay Points and counters (2026-12-27, approved, not built)
+
+Planned permissions. Names and default holders are set when each phase is built; the server enforces them.
+
+| Action | Rule |
+|---|---|
+| Waiver, points correction, card replacement, date fix, extra years, contact change, upgrade credit | One person requests, another approves. Super Admin may do both with a reason |
+| Late payment review (Recheck, Confirm loss) | Administrator and Super Admin |
+| POS card list export, bill file upload | Own permission; audited; bills still need approval |
+| Counter: approve VIP privilege | VIP Officer; handles no cash |
+| Counter: collect payment | Cashier; cannot approve |
+| Same-day void of slip or visit, day close | Supervisor |
+| Daily counter check and sign-off | Accounting; not as cashier or VIP Officer that day |
+| Misuse case decision | Administrator or Super Admin; termination needs management approval and stays off |
+
+New VIP permissions are delegable to Custom roles.
+
+Built (local, 2026-12-27): `vip.change.request` (Finance, Administrator, Super Admin) and `vip.change.approve` (Administrator, Super Admin) cover extra card years, points correction and contact change. Extra years stay off on the live site until `AFHOMES_EXTRA_YEARS_LIVE=true`, which waits for the signed notice.

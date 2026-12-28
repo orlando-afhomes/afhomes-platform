@@ -97,7 +97,7 @@ describe("member receipts and declined bills", () => {
       expect(notificationRowDestination({ module: "stay-points", action, entityType: "member-receipt", entityId: "receipt" })).toEqual({ area: "stay-points", tab: "member-receipts" });
     }
     expect(notificationDestination({ module: "stay-points", action: "RESORT_BILL_DECLINED" })).toEqual({ area: "stay-points", tab: "resort-bills" });
-    expect(ADMIN_AREA_TABS["stay-points"].map(({ value }) => value)).toEqual(["welcome-gift", "resort-bills", "member-receipts", "waivers"]);
+    expect(ADMIN_AREA_TABS["stay-points"].map(({ value }) => value)).toEqual(["welcome-gift", "resort-bills", "member-receipts", "waivers", "late-payments", "stays"]);
   });
 
   it("counts only receipts the table can show", async () => {

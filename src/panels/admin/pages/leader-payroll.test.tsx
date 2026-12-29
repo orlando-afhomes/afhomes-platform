@@ -56,7 +56,7 @@ describe("leader payroll register", () => {
     expect(screen.queryByRole("button", { name: /approve payroll|confirm payment/i })).not.toBeInTheDocument();
   });
 
-  it("lists the leader actions in detail order without opening the sheet when the row menu opens", async () => {
+  it("lists the leader actions in groups without opening the sheet when the row menu opens", async () => {
     renderWithApi(<LeaderPayrollPanel />, "dev-admin", withSettings((url) => {
       if (url.pathname === path) return json(register(url.searchParams.get("month")!, [{ ...leader, payments: [] }], { liveEnabled: true }));
     }));
@@ -64,8 +64,8 @@ describe("leader payroll register", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Actions for Rosa Cruz" }));
     const menu = await screen.findByRole("menu");
     expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      "Payroll Settings", "Withhold BA", "Correct Payroll", "Early BA", "Record Payment",
       "Export CSV", "Export XLSX", "Export PDF", "Print",
-      "Payroll Settings", "Withhold BA", "Correct Payroll", "Request Early BA", "Record Payment",
     ]);
     expect(screen.queryByRole("dialog", { name: "Rosa Cruz" })).not.toBeInTheDocument();
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Payroll Settings" }));

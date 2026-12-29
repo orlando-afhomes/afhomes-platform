@@ -247,7 +247,7 @@ describe("Commission Rate Schedule", () => {
 
     await user.click(await screen.findByRole("button", { name: /Actions for VIP.*Closing Seller.*Jan 1, 2020/i }));
     const menu = await screen.findByRole("menu");
-    await user.click(within(menu).getByRole("menuitem", { name: "Edit Rate Period" }));
+    await user.click(within(menu).getByRole("menuitem", { name: "Edit Period" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Edit Rate Period" }));
     fireEvent.change(dialog.getByLabelText(/Effective until/i), { target: { value: "2020-01-02" } });
     expect(await dialog.findByText("Already Expired")).toBeInTheDocument();
@@ -270,8 +270,8 @@ describe("Commission Rate Schedule", () => {
 
     await user.click(await screen.findByRole("button", { name: /Actions for VIP.*Closing Seller.*Jan 1, 2020/i }));
     const menu = await screen.findByRole("menu");
-    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Edit Rate Period", "Remove Rate Period"]);
-    await user.click(within(menu).getByRole("menuitem", { name: "Edit Rate Period" }));
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Edit Period", "Remove Period"]);
+    await user.click(within(menu).getByRole("menuitem", { name: "Edit Period" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Edit Rate Period" }));
     expect(dialog.getByLabelText(/^Rate \(%\)/)).toHaveValue("10");
     fireEvent.change(dialog.getByLabelText(/^Rate \(%\)/), { target: { value: "11.5" } });
@@ -309,14 +309,14 @@ describe("Commission Rate Schedule", () => {
     await user.click(expiredRow);
     const sheet = within(await screen.findByRole("dialog", { name: /VIP.*Jan 1, 2019/i }));
     expect(sheet.getByText(/Expired periods cannot be edited or removed/i)).toBeInTheDocument();
-    expect(sheet.queryByRole("button", { name: "Edit Rate Period" })).not.toBeInTheDocument();
-    expect(sheet.queryByRole("button", { name: "Remove Rate Period" })).not.toBeInTheDocument();
+    expect(sheet.queryByRole("button", { name: "Edit Period" })).not.toBeInTheDocument();
+    expect(sheet.queryByRole("button", { name: "Remove Period" })).not.toBeInTheDocument();
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
     await user.click(await screen.findByRole("button", { name: /Actions for VIP.*Jan 1, 2999/i }));
     const menu = await screen.findByRole("menu");
-    await user.click(within(menu).getByRole("menuitem", { name: "Remove Rate Period" }));
+    await user.click(within(menu).getByRole("menuitem", { name: "Remove Period" }));
     const alert = await screen.findByRole("alertdialog", { name: "Remove rate period?" });
     await user.click(within(alert).getByRole("button", { name: "Remove" }));
     await waitFor(() => expect(removed).toHaveLength(1));

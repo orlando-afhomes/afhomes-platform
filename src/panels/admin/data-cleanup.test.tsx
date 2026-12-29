@@ -33,7 +33,7 @@ describe("data cleanup panel", () => {
     expect(await screen.findByText("Delete notes")).toBeInTheDocument();
     expect(await screen.findByText("Sample cleanup")).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "Permanent Delete" })).not.toBeChecked();
-    expect(screen.queryByRole("button", { name: /clear all notes/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /clear notes/i })).not.toBeInTheDocument();
     expect(screen.queryByText("Records")).toBeNull();
   }, 30_000);
 
@@ -51,9 +51,9 @@ describe("data cleanup panel", () => {
     const user = userEvent.setup();
     await screen.findByText("Sample cleanup");
     await user.click(screen.getByRole("switch", { name: "Permanent Delete" }));
-    expect(screen.queryByRole("button", { name: /clear all notes/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /clear notes/i })).not.toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: "Enable" }));
-    expect(await screen.findByRole("button", { name: /clear all notes/i })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /clear notes/i })).toBeInTheDocument();
     expect(screen.queryByText("Records")).toBeNull();
   }, 30_000);
 });

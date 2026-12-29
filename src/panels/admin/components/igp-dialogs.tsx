@@ -125,7 +125,7 @@ export function IgpSaleDialog({ register, sale, mode, onClose }: {
             : "Number of the Invoice, Official Receipt, or Collection Receipt issued for this collection."}
         />
       </>}
-      {mode !== "record" && <TextAreaField label="Reason" value={reason} required onChange={setReason} />}
+      {mode !== "record" && <TextAreaField placeholder="What is being corrected, and why?" label="Reason" value={reason} required onChange={setReason} />}
     </IgpForm>
   );
 }
@@ -180,10 +180,10 @@ function IgpGrantTierDialog({ register, onClose }: { register: IgpRegister; onCl
         rules: register.grantTierRules.map(({ tier }, index) => ({ tier, minPriceCentavos: parsePesoToCentavos(minimums[index]) ?? 0 })),
       })}>
       {register.grantTierRules.map(({ tier }, index) => (
-        <MoneyField key={tier} label={`${GRANT_TIER_NAMES[tier] ?? tier} from`} value={minimums[index]} required
+        <MoneyField placeholder="Lowest price for this level" key={tier} label={`${GRANT_TIER_NAMES[tier] ?? tier} from`} value={minimums[index]} required
           onChange={(value) => setMinimums((current) => current.map((entry, at) => at === index ? value : entry))} />
       ))}
-      <TextAreaField label="Reason for the change" value={reason} required onChange={setReason} />
+      <TextAreaField placeholder="Why are the price levels changing?" label="Reason for the change" value={reason} required onChange={setReason} />
     </IgpForm>
   );
 }
@@ -229,7 +229,7 @@ function IgpSettingsFields({ register, mode, onClose }: {
         </p>
       </> : <>
         <PercentField label="Percent of contract price collected" value={threshold} required hint={`Currently ${register.thresholdBp / 100}%. This applies only to sales recorded after you save.`} onChange={setThreshold} />
-        <TextAreaField label="Reason for the change" value={reason} required onChange={setReason} />
+        <TextAreaField placeholder="Why is this percent changing?" label="Reason for the change" value={reason} required onChange={setReason} />
       </>}
     </IgpForm>
   );
@@ -260,7 +260,7 @@ export function IgpRecordDetailDialog({ sale, mode, documentKey, onClose }: {
           <MoneyField label="Refund amount" value={amount} required onChange={setAmount} />
           <StandardDateField label="Refund date" value={date} onChange={setDate} />
         </>}
-        <TextAreaField label="Reason" value={reason} required onChange={setReason} />
+        <TextAreaField placeholder={mode === "default" ? "Why is this sale marked as stopped paying?" : "Why is this sale being cancelled?"} label="Reason" value={reason} required onChange={setReason} />
       </>}
     </IgpForm>
   );

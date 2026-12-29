@@ -9,8 +9,15 @@ function rowId<T>(row: T): string {
 }
 
 export function useUnreadRows<T = { id: string }>(type: string | ((row: T) => string), getId: (row: T) => string = rowId) {
-  const { unreadRecords } = useNotifications();
-  return (row: T) => unreadRecords?.has(recordKey(typeof type === "function" ? type(row) : type, getId(row))) ?? false;
+  const { unreadRecords, markRecordsRead } = useNotifications();
+  const keyOf = (row: T) => recordKey(typeof type === "function" ? type(row) : type, getId(row));
+  // `markRead` travels with the check, so the shared table can clear a row when it is opened or its menu is used.
+  return Object.assign((row: T) => unreadRecords?.has(keyOf(row)) ?? false, {
+    markRead: (row: T) => {
+      const ids = unreadRecords?.get(keyOf(row));
+      if (ids?.length) markRecordsRead?.(ids);
+    },
+  });
 }
 
 /** Render only while the authorized record is visible, never in loading or error views. */

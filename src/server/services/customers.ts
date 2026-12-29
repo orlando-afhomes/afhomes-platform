@@ -8,7 +8,7 @@ import { currentManilaYear, nextCustomerId } from "@/modules/customers/customer-
 import { MAX_EXPORT_ROWS } from "@/modules/customers/export";
 import { approvalErrors, canReviewRegistration, isEditableRegistration } from "@/modules/customers/review";
 import { sellerIsReferrer } from "@/modules/customers/referral-number";
-import { composeCustomerName, customerCreatedOn, customerListRank, customerRecordName, restrictCustomer, validateCustomerForSubmit } from "@/modules/customers/rules";
+import { composeCustomerName, customerRecordName, restrictCustomer, validateCustomerForSubmit } from "@/modules/customers/rules";
 import { isEditableContractStatus, preferOpenContract } from "@/modules/contracts/rules";
 import type { Contract } from "@/modules/contracts/types";
 import type { Customer, CustomerDraftInput } from "@/modules/customers/types";
@@ -81,7 +81,7 @@ const CUSTOMER_LIST: ListConfig<Customer> = {
     // Customer Growth rows: created in the period (Asia/Manila date).
     (!query.from || !query.to || (Boolean(customer.createdAt) && manilaDateOf(customer.createdAt!) >= query.from && manilaDateOf(customer.createdAt!) <= query.to)),
   sorts: {
-    recent: (customer) => Date.parse(customerCreatedOn(customer.createdAt)) * 10 + customerListRank(customer.status),
+    recent: (customer) => Date.parse(customer.createdAt ?? "") || 0,
     name: (customer) => customerRecordName(customer).toLowerCase(),
     status: (customer) => customer.status,
   },

@@ -31,7 +31,7 @@ import { validUntilText } from "@/modules/membership/rules";
 
 /** Newest activation first; payment holds and pending activations rise ahead on the same date. */
 const MEMBERSHIP_ORDER: TableOrder<MembershipView> = {
-  date: (row) => row.activationDate ?? row.createdAt,
+  date: (row) => row.createdAt,
   attention: (row) => (row.financialHold ? 3 : row.status === "pending" ? 2 : 0),
 };
 
@@ -118,12 +118,12 @@ export function MembershipTable({ data, caption, emptyText, initialStatus = "all
       });
     }
     if (item.status === "active") {
-      if (canActivate && item.fullSettlementDate && !item.cardClaimDate) items.push({ key: "claim", label: "Card Picked Up", variant: "success", icon: PackageCheck, onClick: () => setClaiming(item) });
-      if (canGiveCode && item.cardClaimDate) items.push({ key: "app-code", label: "Give App Code", variant: "violet", icon: KeyRound, onClick: () => (item.appCodeProblem ? setCodeProblem(item.appCodeProblem) : setCoding(item)) });
-      if ((canRequestCard || canApproveCard) && item.cardId) items.push({ key: "qr", label: "Card And QR", icon: QrCode, onClick: () => { setDetailId(null); setCardFor(item); } });
+      if (canActivate && item.fullSettlementDate && !item.cardClaimDate) items.push({ key: "claim", label: "Picked Up", variant: "success", icon: PackageCheck, onClick: () => setClaiming(item) });
+      if (canGiveCode && item.cardClaimDate) items.push({ key: "app-code", label: "App Code", variant: "violet", icon: KeyRound, onClick: () => (item.appCodeProblem ? setCodeProblem(item.appCodeProblem) : setCoding(item)) });
+      if ((canRequestCard || canApproveCard) && item.cardId) items.push({ key: "qr", label: "Card QR", icon: QrCode, onClick: () => { setDetailId(null); setCardFor(item); } });
       if (canService && item.cardId) items.push({ key: "service", label: "Transfer Card", variant: "default", icon: CreditCard, onClick: () => setServicing(item) });
       if (canChange && item.cardId) {
-        items.push({ key: "years", label: "Add Extra Years", icon: CalendarPlus, onClick: () => { setDetailId(null); setYearsFor(item); } });
+        items.push({ key: "years", label: "Add Years", icon: CalendarPlus, onClick: () => { setDetailId(null); setYearsFor(item); } });
         items.push({ key: "contact", label: "Change Contact", icon: Contact, onClick: () => { setDetailId(null); setContactFor(item); } });
         items.push({ key: "upgrade", label: "Upgrade Points", icon: ArrowUpCircle, onClick: () => { setDetailId(null); setUpgradeFor(item); } });
       }
@@ -149,7 +149,7 @@ export function MembershipTable({ data, caption, emptyText, initialStatus = "all
       {servicing ? <CardServiceDialog membership={servicing} onClose={() => setServicing(null)} /> : null}
       {coding ? <AppCodeDialog membership={coding} onClose={() => setCoding(null)} /> : null}
       <NoticeDialog open={codeProblem !== null} title="App code cannot be given" description={codeProblem ?? ""} onClose={() => setCodeProblem(null)} />
-      <FilterBar search={search} onSearch={setSearch} searchLabel="Search memberships" filters={[
+      <FilterBar search={search} onSearch={setSearch} searchLabel="Search memberships" searchPlaceholder="Customer name or card ID" filters={[
         { label: "Plan filter", value: planFilter, onChange: setPlanFilter, options: planOptions },
         { label: "Status filter", value: statusFilter, onChange: setStatusFilter, options: STATUS_FILTER_OPTIONS },
       ]} />

@@ -70,10 +70,10 @@ export function LatePaymentsPanel() {
       { key: "recheck", label: "Recheck", icon: RefreshCw, variant: "success" as const, onClick: () => recheck(row) },
       { key: "loss", label: "Confirm Loss", icon: Ban, variant: "destructive" as const, onClick: () => setDialog({ kind: "loss" }) },
     ] : []),
-    ...(canRequest ? [{ key: "request", label: "Request Date Fix", icon: CalendarCog, onClick: () => setDialog({ kind: "request" }) }] : []),
+    ...(canRequest ? [{ key: "request", label: "Change Date", icon: CalendarCog, onClick: () => setDialog({ kind: "request" }) }] : []),
     ...(canApprove ? pendingFixes(row).flatMap((request) => [
-      { key: `approve-${request.id}`, label: "Approve Date Fix", icon: Check, variant: "success" as const, onClick: () => setDialog({ kind: "approve", request }) },
-      { key: `reject-${request.id}`, label: "Reject Date Fix", icon: XCircle, variant: "destructive" as const, onClick: () => setDialog({ kind: "reject", request }) },
+      { key: `approve-${request.id}`, label: "Approve Date", icon: Check, variant: "success" as const, onClick: () => setDialog({ kind: "approve", request }) },
+      { key: `reject-${request.id}`, label: "Reject Date", icon: XCircle, variant: "destructive" as const, onClick: () => setDialog({ kind: "reject", request }) },
     ]) : []),
   ] : [];
 
@@ -154,8 +154,8 @@ function LateDialog({ dialog, row, pending, submit, onClose }: {
             onChange={(value) => { setKind(value === "due_date" ? "due_date" : "payment_date"); setTarget(""); }} />
           <SelectField label={kind === "payment_date" ? "Receipt" : "Scheduled Payment"} required value={target} options={options} onChange={setTarget} />
           <StandardDateField label="Correct Date" required value={newDate} onChange={setNewDate} />
-          <TextAreaField label="Reason" required value={reason} onChange={setReason} />
-          <TextField label="Where The Proof Is Kept" required value={proof} onChange={setProof} />
+          <TextAreaField placeholder="How do you know the date is wrong?" label="Reason" required value={reason} onChange={setReason} />
+          <TextField placeholder="Folder or file holding the proof" label="Where The Proof Is Kept" required value={proof} onChange={setProof} />
         </>
       ) : null}
       {dialog.kind === "approve" && dialog.request.effect ? (
@@ -164,8 +164,8 @@ function LateDialog({ dialog, row, pending, submit, onClose }: {
           <InfoNote>{`After approval: ${sideText(dialog.request.effect.after)}`}</InfoNote>
         </>
       ) : null}
-      {dialog.kind === "approve" || dialog.kind === "reject" ? <TextAreaField label="Note" required={dialog.kind === "reject"} value={reason} onChange={setReason} /> : null}
-      {dialog.kind === "loss" ? <TextAreaField label="Written Reason" required value={reason} onChange={setReason} /> : null}
+      {dialog.kind === "approve" || dialog.kind === "reject" ? <TextAreaField placeholder="Why is this approved or rejected?" label="Note" required={dialog.kind === "reject"} value={reason} onChange={setReason} /> : null}
+      {dialog.kind === "loss" ? <TextAreaField placeholder="Why does the member lose the gift?" label="Written Reason" required value={reason} onChange={setReason} /> : null}
     </FormDialog>
   );
 }

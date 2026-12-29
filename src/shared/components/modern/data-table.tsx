@@ -102,7 +102,8 @@ export function DataTable<T>({
   /** Names a row for assistive tech, e.g. "Open Maria Santos". */
   getRowLabel?: (row: T) => string;
   /** Adds an accessible unread indicator without changing the row's behavior. */
-  isRowUnread?: (row: T) => boolean;
+  /** `markRead`, when given, runs as the row is opened or its actions are used (owner decision, 2026-12-13). */
+  isRowUnread?: ((row: T) => boolean) & { markRead?: (row: T) => void };
   /** Shows every row on one page with no pager (used while printing a report). */
   showAllRows?: boolean;
   /** Newest record first, with attention rows ahead on the same date. Keep the object module-level so memoization holds. */
@@ -237,7 +238,9 @@ export function DataTable<T>({
                   onClick={
                     onRowOpen
                       ? (event) => {
-                          if (!isRowControlClick(event)) onRowOpen(row.original);
+                          if (isRowControlClick(event)) return;
+                          isRowUnread?.markRead?.(row.original);
+                          onRowOpen(row.original);
                         }
                       : undefined
                   }
@@ -247,6 +250,7 @@ export function DataTable<T>({
                           // Only when the row itself has focus, never for keys typed in a control inside it.
                           if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
                             event.preventDefault();
+                            isRowUnread?.markRead?.(row.original);
                             onRowOpen(row.original);
                           }
                         }
@@ -265,7 +269,7 @@ export function DataTable<T>({
                     </TableCell>
                   ) : null}
                   {row.getVisibleCells().map((cell, cellIndex) => (
-                    <TableCell key={cell.id} className={cn("tw:px-3 tw:py-2", columnClass(cell.column.columnDef.meta))}>
+                    <TableCell key={cell.id} className={cn("tw:px-3 tw:py-2", columnClass(cell.column.columnDef.meta))} onClickCapture={cell.column.id === "actions" ? () => isRowUnread?.markRead?.(row.original) : undefined}>
                       {isRowUnread && hasAction && cellIndex === 0 ? (
                         <div className="tw:relative tw:pl-5">
                           {unread ? <span data-unread-dot aria-hidden="true" className="tw:absolute tw:top-1/2 tw:left-0 tw:size-2.5 tw:-translate-y-1/2 tw:rounded-full tw:bg-destructive" /> : null}
@@ -274,7 +278,7 @@ export function DataTable<T>({
                       ) : <CellContent cell={cell} /> }
                     </TableCell>
                   ))}
-                  {rowActions ? <TableCell className="tw:px-3 tw:py-2 tw:text-right">{rowActions(row.original)}</TableCell> : null}
+                  {rowActions ? <TableCell className="tw:px-3 tw:py-2 tw:text-right" onClickCapture={() => isRowUnread?.markRead?.(row.original)}>{rowActions(row.original)}</TableCell> : null}
                 </TableRow>
                 );
               })

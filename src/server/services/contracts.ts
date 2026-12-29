@@ -17,6 +17,7 @@ import { applicablePriceStatus } from "@/modules/vip/pricing";
 import { isSellableProduct } from "@/modules/vip/tier-options";
 import type { Actor } from "@/server/auth/actor";
 import { loadScopeMembers, requireModuleAction, requireOperation } from "@/server/auth/authorize";
+import { isSuperAdmin } from "@/server/auth/guards";
 import { listAll } from "@/server/db";
 import { centavosToInt64 } from "@/server/money";
 import { CONTRACT_SIGNED_FILES, contractColumns, loadContract, loadContractSignedFiles, loadContractsOfCustomer, loadCustomer, loadMembershipForContract, loadSaleForContract, loadPaymentsOfContract, type SignedAgreementFileMeta, type ContractWithSignedFiles } from "@/server/repositories/records";
@@ -611,6 +612,8 @@ export async function decideCancellation(actor: Actor, id: string, decision: "co
   const request = contract.cancellation;
   if (!request || request.status !== "requested") throw conflict("no_cancellation_request", "No cancellation is awaiting confirmation for this contract.");
   const selfDecided = request.requestedBy === actor.userId;
+  // Doc 07: the requester cannot decide; doc 01 exempts the Super Administrator.
+  if (selfDecided && !isSuperAdmin(actor)) throw new ApiError(403, "forbidden", "Another person must decide a cancellation you requested.");
   const selfNote = selfDecided ? "Self-approved: the decider also requested this cancellation." : null;
 
   if (decision === "decline") {

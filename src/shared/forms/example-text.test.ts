@@ -30,12 +30,15 @@ describe("example placeholders", () => {
     ["Down payment (% of price)", "40"],
     ["Term in months", "12"],
     ["Number of installments", "4"],
-    ["Note", "Customer asked for a receipt copy"],
-    ["Reason for withholding", "Customer asked for a correction"],
     ["Invoice / Receipt number", "OR-2026-001234"],
     ["Dated referral reference", "RF-2026-0001 · dated 2026-12-01"],
   ])("gives %s an example", (label, example) => {
     expect(exampleFor(label)).toBe(example);
+  });
+
+  it("leaves Reason and Note boxes to their screen", () => {
+    expect(exampleFor("Reason for withholding")).toBeUndefined();
+    expect(exampleFor("Note")).toBeUndefined();
   });
 
   it("gives nothing for an empty or unknown label", () => {

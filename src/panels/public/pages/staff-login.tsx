@@ -13,7 +13,7 @@ export function StaffLoginPage() {
         ]}
         defaultPortal="admin"
         description="Sign in to your workspace."
-        switchTo={{ href: "/login/sales", label: "Sales network login" }}
+        switchTo={{ href: "/login/sales", label: "Sales Login" }}
       />
     </LoginShell>
   );

@@ -3,32 +3,24 @@
 import { createElement, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { MoreHorizontal, Pencil, Trash2, type LucideIcon } from "lucide-react";
-import { Button, actionMenuClass, isDestructiveAction, type ActionVariant } from "@/shared/ui/button";
+import { Button, type ActionVariant } from "@/shared/ui/button";
 import { Spinner } from "@/shared/ui/spinner";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
 import { ConfirmDialog, NoticeDialog } from "./confirm-dialog";
 import { notify } from "./app-toaster";
-import { cn } from "@/shared/lib/utils";
+import { MENU_GROUP_WIDTH, MenuGroups, MenuItemText, groupedItemClass, type MenuGroupProps } from "./menu-groups";
+import { arrangeMenu } from "./menu-arrange";
 
 export type RowActionTone = "default" | "danger" | "warning" | "success" | "info";
 
-// Item text and icon colors per tone, from the semantic tokens. `danger` uses the
-// menu item's own destructive variant. Dark mode lifts the text toward white.
-const TONE_CLASS: Record<Exclude<RowActionTone, "default" | "danger">, string> = {
-  warning:
-    "tw:text-warning tw:focus:bg-warning/10 tw:focus:text-warning tw:focus:**:text-warning tw:dark:text-[color-mix(in_oklch,var(--warning),white_45%)] tw:dark:focus:bg-warning/20",
-  success:
-    "tw:text-success tw:focus:bg-success/10 tw:focus:text-success tw:focus:**:text-success tw:dark:text-[color-mix(in_oklch,var(--success),white_45%)] tw:dark:focus:bg-success/20",
-  info: "tw:text-info tw:focus:bg-info/10 tw:focus:text-info tw:focus:**:text-info tw:dark:text-[color-mix(in_oklch,var(--info),white_45%)] tw:dark:focus:bg-info/20",
-};
+const UNAVAILABLE = "delete-unavailable";
 
-export type RowActionItem = {
+export type RowActionItem = MenuGroupProps & {
   key: string;
   label: string;
   /** Colors the item: danger red, warning amber, success green, info blue. */
@@ -119,10 +111,14 @@ export function RowActionsMenu({
     return () => cancelAnimationFrame(frame);
   }, [dialogOpen, triggerId]);
 
-  const hasLeadingItems = Boolean(onEdit || extraItems.length > 0);
-  const hasDeleteEntry = Boolean(onDelete || deleteDisabledReason);
-  if (!hasLeadingItems && !hasDeleteEntry) return null;
-  const itemClass = "tw:min-h-11 tw:sm:min-h-8";
+  const items = arrangeMenu<RowActionItem>([
+    ...(onEdit ? [{ key: "edit", label: "Edit", icon: Pencil, onClick: onEdit }] : []),
+    ...extraItems,
+    ...(onDelete ? [{ key: "delete", label: deleteLabel, tone: "danger" as const, icon: Trash2, onClick: () => setConfirmOpen(true) }]
+      // The reason is not printed in the menu; choosing Delete explains it in a pop-up.
+      : deleteDisabledReason ? [{ key: UNAVAILABLE, label: deleteLabel, tone: "danger" as const, icon: Trash2, onClick: () => setNoticeOpen(true) }] : []),
+  ]);
+  if (items.length === 0) return null;
 
   const runDelete = async () => {
     if (!onDelete) return;
@@ -155,39 +151,16 @@ export function RowActionsMenu({
         >
           <MoreHorizontal aria-hidden="true" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="tw:min-w-44">
-          {onEdit ? (
-            <DropdownMenuItem onClick={onEdit} className={cn(itemClass, actionMenuClass("warning"))}>
-              <Pencil aria-hidden="true" /> Edit
-            </DropdownMenuItem>
-          ) : null}
-          {extraItems.map((extra) => {
-            const tone = extra.tone ?? (extra.danger ? "danger" : "default");
-            return (
-              <DropdownMenuItem
-                key={extra.key}
-                variant={tone === "danger" || isDestructiveAction(extra.variant) ? "destructive" : "default"}
-                disabled={extra.disabled}
-                aria-busy={extra.loading || undefined}
-                onClick={extra.onClick}
-                className={cn(itemClass, extra.variant ? actionMenuClass(extra.variant) : tone !== "default" && tone !== "danger" && TONE_CLASS[tone])}
-              >
-                {extra.loading ? <Spinner aria-hidden="true" /> : createElement(extra.icon, { "aria-hidden": true })}
-                {extra.label}
+        <DropdownMenuContent align="end" className={MENU_GROUP_WIDTH}>
+          <MenuGroups items={items}>
+            {(item) => (
+              <DropdownMenuItem key={item.key} disabled={item.disabled} aria-busy={item.loading || undefined} onClick={item.onClick} className={groupedItemClass(item.variant)}>
+                {item.loading ? <Spinner aria-hidden="true" /> : createElement(item.icon, { "aria-hidden": true })}
+                <MenuItemText label={item.label} description={item.description} variant={item.variant} />
+                {item.key === UNAVAILABLE ? <>{" "}<span className="tw:sr-only">(unavailable)</span></> : null}
               </DropdownMenuItem>
-            );
-          })}
-          {hasDeleteEntry && hasLeadingItems ? <DropdownMenuSeparator /> : null}
-          {onDelete ? (
-            <DropdownMenuItem variant="destructive" onClick={() => setConfirmOpen(true)} className={itemClass}>
-              <Trash2 aria-hidden="true" /> {deleteLabel}
-            </DropdownMenuItem>
-          ) : deleteDisabledReason ? (
-            // The reason is not printed in the menu; choosing Delete explains it in a pop-up.
-            <DropdownMenuItem variant="destructive" onClick={() => setNoticeOpen(true)} className={itemClass}>
-              <Trash2 aria-hidden="true" /> {deleteLabel} <span className="tw:sr-only">(unavailable)</span>
-            </DropdownMenuItem>
-          ) : null}
+            )}
+          </MenuGroups>
         </DropdownMenuContent>
       </DropdownMenu>
       {onDelete ? (

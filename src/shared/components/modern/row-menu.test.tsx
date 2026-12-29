@@ -11,20 +11,20 @@ afterEach(() => {
 });
 
 describe("RowActionsMenu item tones", () => {
-  it("distinguishes destructive actions by text color without a solid fill", async () => {
+  it("fills only a delete with solid red and gives other risky actions their own color", async () => {
     const user = userEvent.setup();
     render(<RowActionsMenu itemName="Customer" extraItems={[
       { key: "reject", label: "Reject", tone: "danger", icon: X, onClick: () => {} },
-      { key: "purge", label: "Permanent Delete", variant: "burgundy", icon: Circle, onClick: () => {} },
+      { key: "purge", label: "Delete Forever", variant: "burgundy", icon: Circle, onClick: () => {} },
     ]} />);
     await user.click(screen.getByRole("button", { name: "Actions for Customer" }));
-    const remove = await screen.findByRole("menuitem", { name: "Permanent Delete" });
-    expect(remove).toHaveClass("tw:text-(--color-burgundy)!");
-    expect(remove).not.toHaveClass("tw:bg-(--color-burgundy)!");
-    expect(screen.getByRole("menuitem", { name: "Reject" })).toHaveAttribute("data-variant", "destructive");
+    const remove = await screen.findByRole("menuitem", { name: /^Delete Forever/ });
+    expect(remove).toHaveClass("tw:bg-destructive");
+    expect(screen.getByRole("menuitem", { name: "Reject" })).toHaveClass("tw:text-(--color-rose)");
+    expect(screen.getByRole("menuitem", { name: "Reject" })).not.toHaveClass("tw:bg-destructive");
   });
 
-  it("colors extra items by tone and keeps the danger boolean working", async () => {
+  it("gives every item its own color and keeps the danger boolean working", async () => {
     const user = userEvent.setup();
     render(
       <RowActionsMenu
@@ -43,9 +43,8 @@ describe("RowActionsMenu item tones", () => {
     expect(screen.queryByRole("menuitem", { name: "View full details" })).toBeNull();
     expect(screen.getByRole("menuitem", { name: "Send back" }).className).toContain("tw:text-warning");
     expect(screen.getByRole("menuitem", { name: "Approve" }).className).toContain("tw:text-success");
-    expect(screen.getByRole("menuitem", { name: "Export" }).className).toContain("tw:text-info");
-    expect(screen.getByRole("menuitem", { name: "Reject" })).toHaveAttribute("data-variant", "destructive");
-    expect(screen.getByRole("menuitem", { name: "Plain" })).toHaveAttribute("data-variant", "default");
+    expect(screen.getByRole("menuitem", { name: "Reject" }).className).toContain("tw:text-(--color-rose)");
+    expect(new Set(screen.getAllByRole("menuitem").map((item) => item.className)).size).toBe(5);
   });
 });
 

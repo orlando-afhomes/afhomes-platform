@@ -12,21 +12,15 @@ import { InfoNote } from "@/shared/components/modern/detail-list";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm";
 import { ReasonDialog } from "@/shared/components/modern/form-dialog";
 import { Button } from "@/shared/ui/button";
-import { outstandingBalanceCentavos, totalVerifiedCentavos } from "@/modules/finance/rules";
-import { BizBadge } from "@/shared/components/business/biz-badge";
-import { EMPTY } from "@/shared/lib/empty-value";
-import { formatDate } from "@/shared/lib/format-date";
 import { ApproveLevelChangeDialog, ApproveArrangementDialog, ApproveNonStandardDealDialog, CancelContractDialog, EditContractDialog, ProposeTermsAmendmentDialog, RequestCancellationDialog, ResolvePaymentCodeDialog, ReturnContractDialog, SendBackNonStandardDialog, TierChangeDialog } from "../components/contract-dialogs";
 import { AmendmentCard } from "../components/amendment-card";
 import { ContractDetailTabs, type ContractDetailTab } from "../components/contract-tabs";
 import { approveDealConfirm, approveTierChangeConfirm, buildContractMenuProps, confirmNonStandardConfirm, confirmTierChangeConfirm, contractMenuInputs, distinctActionButtonVariants, finalizeContractConfirm, needsNonStandardApproval, orderActionItems } from "../actions/sales-contract";
-import { ContractStatusCard, ContractSummaryCard } from "../components/contract-cards";
 import { ContractFilesSection } from "../components/contract-files";
 import { SignedAgreementDialog, SignedAgreementPanel } from "../components/signed-agreement";
-import { ContractCommissionRateNotice, ContractHistorySection, ContractLedgerSection, ContractMilestonesSection, ContractNonStandardSection, ContractPageFrame, ContractPaymentsSection, ContractScheduleSection, ContractTermsSection, ContractTiles } from "../components/contract-sections";
+import { ContractCommissionRateNotice, ContractDetailsSection, ContractProgressSection, ContractHistorySection, ContractLedgerSection, ContractMilestonesSection, ContractNonStandardSection, ContractPageFrame, ContractPaymentsSection, ContractScheduleSection, ContractTiles } from "../components/contract-sections";
 import { PaymentSubmitDialog, usePaymentActions, useUnmatchedReceiptActions } from "../components/payment-actions";
 import { ContractPrintControls, FinancePrintControl } from "../documents/print-controls";
-import { humanize } from "@/shared/lib/humanize";
 
 const CRUMBS = [{ label: "Sales" }, { label: "Contracts", href: "/admin/sales?tab=contracts" }];
 const BUTTON = "tw:min-h-11 tw:sm:min-h-8";
@@ -117,7 +111,7 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
           <>
             {dialog}
             {dialogKind === "recordAgreement" ? <SignedAgreementDialog contract={contract} mode="record" onClose={close} /> : null}
-            <ReasonDialog open={saleDefaultOpen} title="Mark Sale as Stopped Paying" description={sale?.customerName ?? ""} confirmText="Stopped Paying" tone="warning" successText="Sale marked as Stopped Paying." onClose={() => setSaleDefaultOpen(false)} onSubmit={(reason) => sale ? markDefaulted.mutateAsync({ id: sale.id, reason }) : Promise.resolve()} />
+            <ReasonDialog placeholder="Last payment date and what the customer said" open={saleDefaultOpen} title="Mark Sale as Stopped Paying" description={sale?.customerName ?? ""} confirmText="Stopped Paying" tone="warning" successText="Sale marked as Stopped Paying." onClose={() => setSaleDefaultOpen(false)} onSubmit={(reason) => sale ? markDefaulted.mutateAsync({ id: sale.id, reason }) : Promise.resolve()} />
           {record.contract.status === "returned" && record.contract.returnReason ? <InfoNote tone="warning" title="Returned for Correction">{record.contract.returnReason}</InfoNote> : null}
           {contract.termsAmendment ? <AmendmentCard approver={specialAmendment ? "Super Administrator" : "Administrator"} amendment={contract.termsAmendment} title={contract.termsAmendment.status === "returned" ? "Terms Change Returned" : contract.termsAmendment.status === "pending_admin" ? (specialAmendment ? "Level Change Awaiting Super Administrator" : "Terms Change Awaiting Administrator") : contract.termsAmendment.status === "pending_finance" ? "Terms Change Awaiting Finance" : "Terms Change Confirmed"} actions={<>
               {canApprove && (!specialAmendment || isSuperAdmin) && contract.termsAmendment.status === "pending_admin" ? <Button type="button" className={BUTTON} onClick={() => specialAmendment ? setDialogKind("approveLevelChange") : void action.mutateAsync({ id: contract.id, action: "approveTermsAmendment" })}>Approve Terms Change</Button> : null}
@@ -146,33 +140,10 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
           <ContractTiles contract={record.contract} payments={record.payments} />
           <ContractDetailTabs value={tab} onChange={setTab} />
           {tab === "overview" ? (
-            <div className="tw:grid tw:grid-cols-1 tw:gap-6 tw:lg:grid-cols-5">
-              <div className="tw:min-w-0 tw:lg:col-span-3">
-                <ContractTermsSection record={record} />
-              </div>
-              <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-6 tw:lg:col-span-2">
-                <ContractStatusCard
-                  finalized={formatDate(record.contract.finalizedAt)}
-                  sale={record.contract.sale ? <BizBadge status={record.contract.sale.status} /> : EMPTY}
-                  membership={
-                    record.membership ? (
-                      <span>
-                        {humanize(record.membership.status)}
-                        {record.membership.cardId ? ` · Card ${record.membership.cardId}` : ""}
-                        {record.membership.financialHold ? " · Payment Hold" : ""}
-                      </span>
-                    ) : (
-                      EMPTY
-                    )
-                  }
-                />
-                {!contract.replacedByContractId ? <ContractSummaryCard
-                  priceCentavos={record.contract.priceCentavos}
-                  verifiedCentavos={totalVerifiedCentavos(record.payments)}
-                  outstandingCentavos={outstandingBalanceCentavos(record.contract, record.payments)}
-                /> : null}
-                <SignedAgreementPanel contract={contract} canApprove={canApprove} />
-              </div>
+            <div className="tw:flex tw:flex-col tw:gap-6">
+              <ContractProgressSection record={record} />
+              <ContractDetailsSection record={record} />
+              <SignedAgreementPanel contract={contract} canApprove={canApprove} />
             </div>
           ) : null}
           {tab === "overview" ? <ContractNonStandardSection contract={contract} /> : null}
@@ -212,7 +183,7 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
           {dialogKind === "amend" ? <ProposeTermsAmendmentDialog contract={contract} onClose={close} /> : null}
           {dialogKind === "tierChange" ? <TierChangeDialog contract={contract} payments={record.payments} onClose={close} /> : null}
           {dialogKind === "approveLevelChange" ? <ApproveLevelChangeDialog contract={contract} onClose={close} /> : null}
-          <ReasonDialog open={dialogKind === "returnLevelChange" && mayReturn} title="Return Level Change" description="The Seller or Clerk can correct the request and submit it for fresh approval." confirmText="Return Level Change" successText="Level change returned." onClose={close} onSubmit={(reason) => action.mutateAsync({ id: contract.id, action: "returnLevelChange", reason })} />
+          <ReasonDialog placeholder="What must be corrected in this level change?" open={dialogKind === "returnLevelChange" && mayReturn} title="Return Level Change" description="The Seller or Clerk can correct the request and submit it for fresh approval." confirmText="Return Level Change" successText="Level change returned." onClose={close} onSubmit={(reason) => action.mutateAsync({ id: contract.id, action: "returnLevelChange", reason })} />
           </>
         );
       }}

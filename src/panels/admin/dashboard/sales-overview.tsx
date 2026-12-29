@@ -91,7 +91,7 @@ export function SalesTeamOverview({
           </div>
 
           <div className="tw:min-w-0">
-            <SubHeading>Authorized leaders above</SubHeading>
+            <SubHeading>Authorized Leaders Above</SubHeading>
             {uplines.length === 0 ? (
               <DashboardEmptyState>No leaders above.</DashboardEmptyState>
             ) : (

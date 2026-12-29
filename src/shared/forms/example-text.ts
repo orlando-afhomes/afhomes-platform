@@ -1,6 +1,7 @@
 /**
  * Example text shown inside an empty field. A field that does not pass its own `placeholder`
  * gets one from its label here (first matching rule wins), so no input is left blank.
+ * Reason and Note boxes get none here: each screen says what to write (see `placeholder-guard.test.ts`).
  * Examples are made-up values. Add a rule when a new kind of field appears; `example-text.test.ts`
  * lists the labels the app uses. Date fields use the browser's own date format and are not covered.
  */
@@ -37,7 +38,7 @@ const RULES: ReadonlyArray<readonly [RegExp, string]> = [
   [/occupation|^business$/i, "Sari-sari store owner"],
   [/citizenship/i, "Filipino"],
   [/referral reference/i, "RF-2026-0001 · dated 2026-12-01"],
-  [/reference|receipt number|invoice|official receipt|\bor\b/i, "OR-2026-001234"],
+  [/reference|receipt number|invoice|official receipt/i, "OR-2026-001234"],
   [/payment code/i, "T04"],
   [/product code/i, "G1"],
   [/customer id/i, "2026-0001"],
@@ -75,9 +76,6 @@ const RULES: ReadonlyArray<readonly [RegExp, string]> = [
   [/highlight title|public title|^title$/i, "Weekend Spa Special"],
   [/subject/i, "Question about a bill"],
   [/result/i, "Matched to a payment"],
-  [/reason/i, "Customer asked for a correction"],
-  [/note|remarks?|comment/i, "Customer asked for a receipt copy"],
-  [/search/i, "Juan Dela Cruz"],
 ];
 
 /** Helper text under the receipt number field when the method is Cash. */

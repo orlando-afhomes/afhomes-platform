@@ -36,7 +36,7 @@ export function ApplicantPersonalFields({ value, onChange, errors }: FieldsProps
       />
       <PersonNameField id="applicant-last-name" label="Last name" required value={value.lastName} onChange={(lastName) => onChange({ lastName })} error={errors.lastName} autoComplete="family-name" />
       <SuffixField id="applicant-suffix" value={value.suffix || undefined} onChange={(suffix) => onChange({ suffix })} error={errors.suffix} />
-      <PhilippineMobileField id="applicant-mobile" label="Mobile number" required value={value.mobileNumber} onChange={(mobileNumber) => onChange({ mobileNumber })} placeholder="09xx xxx xxxx" error={errors.mobileNumber} />
+      <PhilippineMobileField id="applicant-mobile" label="Mobile number" required value={value.mobileNumber} onChange={(mobileNumber) => onChange({ mobileNumber })} error={errors.mobileNumber} />
       <StandardDateField id="applicant-birth-date" label="Birth date" required value={value.dateOfBirth} onChange={(dateOfBirth) => onChange({ dateOfBirth })} error={errors.dateOfBirth} />
       <EmailField id="applicant-email" label="Email address" required value={value.email} onChange={(email) => onChange({ email })} error={errors.email} className="tw:sm:col-span-2" autoComplete="email" />
     </FormGrid>

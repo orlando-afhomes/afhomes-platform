@@ -29,6 +29,7 @@ export function FilterBar({
   search,
   onSearch,
   searchLabel,
+  searchPlaceholder,
   filters = [],
   header,
   children,
@@ -36,6 +37,8 @@ export function FilterBar({
   search?: string;
   onSearch?: (value: string) => void;
   searchLabel?: string;
+  /** What can be typed in the search box, for example "Customer name or VIP Number". */
+  searchPlaceholder?: string;
   filters?: FilterBarFilter[];
   /** Full-width first line inside the card, above the controls, e.g. view chips. */
   header?: ReactNode;
@@ -47,7 +50,7 @@ export function FilterBar({
       {header ? <div className="tw:w-full">{header}</div> : null}
       {hasControls ? (
         <div className="tw:flex tw:flex-col tw:gap-3 tw:@md:flex-row tw:@md:flex-wrap tw:@md:items-end tw:@md:[&>*:not([data-slot=button])]:min-w-36!">
-          {onSearch ? <SearchInput value={search ?? ""} onChange={onSearch} label={searchLabel ?? "Search"} className="tw:@md:max-w-none tw:@md:min-w-40 tw:@md:flex-[2_1_10rem]" /> : null}
+          {onSearch ? <SearchInput value={search ?? ""} onChange={onSearch} label={searchLabel ?? "Search"} placeholder={searchPlaceholder} className="tw:@md:max-w-none tw:@md:min-w-40 tw:@md:flex-[2_1_10rem]" /> : null}
           {filters.map((filter) => (
             <div key={filter.label} className="tw:w-full tw:@md:min-w-32 tw:@md:flex-[1_1_8rem]">
               <SearchSelect

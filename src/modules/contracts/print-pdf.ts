@@ -658,7 +658,7 @@ export async function renderVipDocument(input: PrintDocumentInput, sources: Prin
   if (input.kind === "application" && input.vipNumber) {
     for (const page of pdf.getPages()) writer.put(page, 25, page.getHeight() - 12, 560, `VIP Number: ${input.vipNumber}`, "VIP Number", 9);
   }
-  if ((input.kind === "application" && !input.vipNumber) || (input.kind === "reservation" && !input.contract.vipNumber)) {
+  if (input.kind === "reservation" && !input.contract.vipNumber) {
     for (const page of pdf.getPages()) writer.put(page, 365, 16, 220, "DRAFT - NOT FOR SIGNING", "Draft marker", 11, red, true);
   }
   pdf.setTitle(`AFHomes ${input.kind}`);

@@ -16,6 +16,8 @@ export type VipRequestRow = {
   reason: string;
   /** Signed notice, ID checked or supporting document. */
   reference: string;
+  /** The uploaded signed notice of an extra-years request, when there is one. */
+  noticeId: string | null;
   requestedBy: string;
   decisionNote: string | null;
   createdAt: string;
@@ -33,6 +35,8 @@ export type ExtraYearsPreviewRow = {
 };
 
 export type VipRequestsOverview = { extraYearsEnabled: boolean; items: VipRequestRow[] };
+
+export type NoticeUploadResult = { noticeId: string; fileName: string };
 
 export type VipRequestAction =
   | { action: "preview-years"; years: number; notice: string; productCodes: string[]; membershipId: string | null }

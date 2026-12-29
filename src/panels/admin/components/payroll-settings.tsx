@@ -86,7 +86,7 @@ export function PayrollSettingsDialog({ leader, onClose }: { leader: Leader; onC
       <StandardDateField label="New suspension start" value={period.startDate} onChange={(value) => { markChanged(); setPeriod({ ...period, startDate: value }); }} />
       {!period.open ? <StandardDateField label="New suspension end (inclusive)" value={period.endDate} onChange={(value) => { markChanged(); setPeriod({ ...period, endDate: value }); }} /> : null}
       <label className="tw:flex tw:items-center tw:gap-2 tw:text-sm"><input type="checkbox" checked={period.open} onChange={(event) => { markChanged(); setPeriod({ ...period, open: event.target.checked }); }} /> Suspension still open</label>
-      <TextField label="Reason for change" value={reason} onChange={setReason} required maxLength={500} />
+      <TextField placeholder="Which date or suspension changed, and why?" label="Reason for change" value={reason} onChange={setReason} required maxLength={500} />
     </FormDialog>
   </>;
 }

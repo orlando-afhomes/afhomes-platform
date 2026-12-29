@@ -246,7 +246,7 @@ export function StaffPage({
         });
       }
     }
-    if (canDeleteStaff && staffPolicies?.[member.id]?.canDelete) items.push({ key: "purge", label: "Delete Permanently", tone: "danger", variant: "destructive", icon: Trash2, onClick: () => setPurging({ type: "staff", id: member.id }) });
+    if (canDeleteStaff && staffPolicies?.[member.id]?.canDelete) items.push({ key: "purge", label: "Delete Forever", tone: "danger", variant: "destructive", icon: Trash2, onClick: () => setPurging({ type: "staff", id: member.id }) });
     return items;
   }, [accountItems, canEditStaff, canDeleteStaff, staffPolicies, confirmRun, setLinkedStatus]);
 
@@ -257,7 +257,7 @@ export function StaffPage({
     if (canEditAccount && policy.canEdit) items.push({ key: "edit", label: "Edit Account", icon: Pencil, tone: "warning", variant: "warning", onClick: () => openAccount("edit", account.id) });
     const { activate, roles, status, password } = accountItems(account);
     items.push(...[activate, roles, status, password].filter((item) => item !== undefined));
-    if (canDeleteAccount && policy.canDelete) items.push({ key: "purge", label: "Delete Permanently", tone: "danger", variant: "destructive", icon: Trash2, onClick: () => setPurging({ type: "account", id: account.id }) });
+    if (canDeleteAccount && policy.canDelete) items.push({ key: "purge", label: "Delete Forever", tone: "danger", variant: "destructive", icon: Trash2, onClick: () => setPurging({ type: "account", id: account.id }) });
     return items;
   }, [accountPolicyFor, accountItems, canEditAccount, canDeleteAccount, openAccount]);
 
@@ -413,7 +413,7 @@ export function StaffPage({
           }
           search={search}
           onSearch={(value) => { setSearch(value); setSelected(new Set()); }}
-          searchLabel={canManageAccounts ? "Search staff and accounts" : "Search staff"}
+          searchLabel={canManageAccounts ? "Search staff and accounts" : "Search staff"} searchPlaceholder="Name or email"
           filters={[
             {
               label: "Staff department filter",

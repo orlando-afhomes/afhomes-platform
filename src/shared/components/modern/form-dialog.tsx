@@ -30,8 +30,8 @@ export function FormDialog({
   submitText: string;
   /** Color of the submit button by purpose (default = main action). */
   submitVariant?: ConfirmTone;
-  /** md = standard width, lg = wide dialog for large forms. */
-  size?: "md" | "lg";
+  /** md = standard width, lg = wide dialog for large forms, xl = a form beside a list. */
+  size?: "md" | "lg" | "xl";
   /** Scroll the fields while keeping the dialog title and actions visible. */
   scrollBody?: boolean;
   pending?: boolean;
@@ -43,7 +43,7 @@ export function FormDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => (!next && !pending ? onClose() : undefined)}>
       <DialogContent className={cn(
-        size === "lg" ? "tw:sm:max-w-3xl" : "tw:sm:max-w-xl",
+        size === "xl" ? "tw:sm:max-w-5xl" : size === "lg" ? "tw:sm:max-w-3xl" : "tw:sm:max-w-xl",
         scrollBody
           ? "tw:flex tw:max-h-[calc(100dvh-2rem)] tw:flex-col tw:gap-0 tw:overflow-hidden tw:p-0"
           : "tw:max-h-[90vh] tw:overflow-y-auto",
@@ -89,6 +89,7 @@ export function ReasonDialog({
   title,
   description,
   label = "Reason",
+  placeholder,
   confirmText = "Confirm",
   successText,
   danger,
@@ -100,6 +101,8 @@ export function ReasonDialog({
   title: string;
   description: string;
   label?: string;
+  /** Guide text in the empty box: say what to write for this action. */
+  placeholder: string;
   confirmText?: string;
   successText: string;
   danger?: boolean;
@@ -136,7 +139,7 @@ export function ReasonDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        <TextAreaField label={label} required value={reason} onChange={setReason} error={error} />
+        <TextAreaField label={label} placeholder={placeholder} required value={reason} onChange={setReason} error={error} />
         <DialogFooter>
           <Button variant="outline" disabled={pending} onClick={onClose} className="tw:min-h-11 tw:sm:min-h-8">
             Cancel

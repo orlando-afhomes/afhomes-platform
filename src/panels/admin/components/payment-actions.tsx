@@ -30,6 +30,8 @@ import { PurgeDialog, usePurgeSelection } from "./purge-button";
 import { BizBadge } from "@/shared/components/business/biz-badge";
 import { formatDate } from "@/shared/lib/format-date";
 import { humanize } from "@/shared/lib/humanize";
+import { formatNotificationAction } from "@/modules/notifications/format-action";
+import { shortHistoryNote } from "@/modules/audit/self-approval";
 import { EMPTY } from "@/shared/lib/empty-value";
 
 const PURPOSE_LABELS: Record<PaymentPurpose, string> = { reservation: "Reservation", down_payment: "Down payment", installment: "Installment", full: "Full payment", credit_transfer: "Credit transfer" };
@@ -205,7 +207,7 @@ export function UnmatchedReceiptDialog({ open, onClose }: { open: boolean; onClo
       <MoneyField label="Amount" required value={amount} onChange={setAmount} />
       <SelectField label="Method" required value={method} options={PAYMENT_METHODS.map((value) => ({ value, label: value }))} onChange={setMethod} />
       <StandardDateField label="Date on the receipt" required value={paidDate} onChange={setPaidDate} />
-      <TextField
+      <TextField placeholder={receiptNumberExample(method)}
         label="OR / bank reference number"
         required
         value={orNumber}
@@ -213,7 +215,7 @@ export function UnmatchedReceiptDialog({ open, onClose }: { open: boolean; onClo
         maxLength={60}
         hint="The number on the receipt slip. A number already used anywhere in the system is refused."
       />
-      <TextAreaField label="Why no match was found" required value={reason} onChange={setReason} />
+      <TextAreaField placeholder="Why does no contract or payment match?" label="Why no match was found" required value={reason} onChange={setReason} />
       <ReceiptUploader
         label="Receipt file"
         file={evidenceFile}
@@ -258,10 +260,10 @@ function MatchUnmatchedDialog({ record, onClose }: { record: UnmatchedReceiptVie
 
   return (
     <FormDialog open title="Match Unmatched Receipt" description={`${formatPeso(record.amountCentavos)} · ${record.method} · ${formatDate(record.paidDate)} · OR ${record.orNumber}. The created payment still needs Finance verification; a receipt dated in a closed month counts in the first open month.`} submitText="Match Receipt" pending={action.isPending} error={error} onClose={onClose} onSubmit={() => void send()}>
-      <TextField label="Find a contract by customer name" value={find} onChange={setFind} />
+      <TextField placeholder="Type the customer's name" label="Find a contract by customer name" value={find} onChange={setFind} />
       <SelectField label="Contract" required value={contractId} options={options} onChange={(value) => { setContractId(value); setChosen(options.find((option) => option.value === value) ?? null); }} placeholder={contracts.isLoading ? "Loading contracts…" : "Choose a contract"} loading={contracts.isLoading} />
       <SelectField label="Purpose" required value={purpose} options={PAYMENT_PURPOSES.map((value) => ({ value, label: PURPOSE_LABELS[value] }))} onChange={setPurpose} />
-      <TextAreaField label="Matching note (optional)" value={note} onChange={setNote} />
+      <TextAreaField placeholder="How do you know this receipt is for this contract?" label="Matching note (optional)" value={note} onChange={setNote} />
     </FormDialog>
   );
 }
@@ -383,7 +385,7 @@ function AdjustDialog({ payment, onClose }: { payment: PaymentView | null; onClo
         onChange={setKind}
       />
       <MoneyField label="Amount" required value={amount} onChange={setAmount} />
-      <TextAreaField label="Reason" required value={reason} onChange={setReason} />
+      <TextAreaField placeholder={effectiveKind === "refund" ? "Why is this money being refunded?" : "What entry error are you undoing?"} label="Reason" required value={reason} onChange={setReason} />
     </FormDialog>
   );
 }
@@ -455,7 +457,7 @@ export function usePaymentActions({ readOnly = false }: { readOnly?: boolean } =
     if (canRefund && payment.status === "verified" && adjustableCentavos(payment) > 0) {
       items.push({ key: "adjust", label: "Refund", tone: "warning", icon: Undo2, onClick: () => setAdjusting(payment) });
     }
-    if (canPurge) items.push({ key: "purge", label: "Delete Permanently", tone: "danger", icon: Trash2, onClick: () => setPurging(payment) });
+    if (canPurge) items.push({ key: "purge", label: "Delete Forever", tone: "danger", icon: Trash2, onClick: () => setPurging(payment) });
     return items;
   };
 
@@ -469,7 +471,7 @@ export function usePaymentActions({ readOnly = false }: { readOnly?: boolean } =
 
   const dialogs = (
     <>
-      <ReasonDialog
+      <ReasonDialog placeholder={reasonFor?.kind === "verify" ? "Why is this a separate payment?" : reasonFor?.kind === "reject" ? "Why is this payment not valid?" : "What must the submitter correct?"}
         open={reasonFor !== null}
         title={reasonFor?.kind === "verify" ? "Verify Possible Matching Receipt" : reasonFor?.kind === "reject" ? "Reject Payment" : "Return Payment for Correction"}
         description={reasonFor?.kind === "verify" ? "Explain why this is a separate payment." : reasonFor?.kind === "reject" ? "A rejected payment never counts toward the balance." : "The submitter can correct and resubmit. The original submission stays in history."}
@@ -531,7 +533,7 @@ export function usePaymentActions({ readOnly = false }: { readOnly?: boolean } =
           const note = prior
             ? `Earlier entry · ${humanize(prior.purpose)} · ${formatPeso(prior.amountCentavos)} · ${prior.method} · ${formatDate(prior.paidDate)} · Ref. ${prior.referenceNo ?? EMPTY} · File: ${prior.evidenceFileName ?? EMPTY}`
             : item.note;
-          return { key: `${item.at}-${index}`, when: formatDate(item.at), text: `${humanize(item.event)}${note ? `: ${note}` : ""}` };
+          return { key: `${item.at}-${index}`, when: formatDate(item.at), text: [formatNotificationAction(item.event), note && shortHistoryNote(note)].filter(Boolean).join(" · ") };
         })}
         footer={detailFooter}
       />
@@ -578,7 +580,7 @@ export function useUnmatchedReceiptActions(): {
       {intakeOpen ? <UnmatchedReceiptDialog open onClose={() => setIntakeOpen(false)} /> : null}
       {matching ? <MatchUnmatchedDialog key={matching.id} record={matching} onClose={() => setMatching(null)} /> : null}
       <ReadOpenedRecord type="unmatched-receipt" id={matching?.id} />
-      <ReasonDialog
+      <ReasonDialog placeholder="Why can this receipt not be used?"
         open={rejecting !== null}
         title="Reject Unmatched Receipt"
         description="The record is kept for history. It never counted toward any contract, and its OR number is freed because it never became a receipt."

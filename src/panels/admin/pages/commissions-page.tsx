@@ -31,7 +31,7 @@ import { ClawbackAddendumDialog } from "../components/clawback-dialog";
 
 /** Newest approved commission first; held and approved-unpaid rows rise ahead on the same date. */
 const COMMISSION_ORDER: TableOrder<CommissionView> = {
-  date: (row) => row.approvedAt,
+  date: (row) => row.history[0]?.at ?? row.approvedAt,
   attention: (row) => (row.status === "on_hold" ? 2 : row.status === "approved" ? 1 : 0),
 };
 
@@ -145,7 +145,7 @@ export function CommissionsPanel({ recipientMemberId, product, compactTotals = f
       <QueryState isLoading={commissions.isLoading} error={commissions.error}>
         {all.length === 0 ? <p>No commission records for this person and product yet.</p> : <>
           <CommissionTotals records={all} compact={compactTotals} />
-          <FilterBar search={search} onSearch={setSearch} searchLabel="Search commissions" filters={[
+          <FilterBar search={search} onSearch={setSearch} searchLabel="Search commissions" searchPlaceholder="Seller, customer or sale reference" filters={[
             { label: "Status filter", value: statusFilter, onChange: setStatusFilter, options: statusOptions },
           ]} />
           <DataTable
@@ -166,11 +166,11 @@ export function CommissionsPanel({ recipientMemberId, product, compactTotals = f
       {detail ? <ReadOpenedRecord type="commission" id={detail.id} /> : null}
       <CommissionDetailsSheet detail={detail} onClose={() => setDetailId(null)} items={detail ? itemsFor(detail) : []} />
       {state?.kind === "adjust" ? <AdjustDialog commission={state.commission} onClose={() => setState(null)} /> : null}
-      <ReasonDialog open={state?.kind === "cancel"} title="Cancel Commission" description="A cancelled commission can no longer be paid. This is recorded in the audit history." confirmText="Cancel Commission" danger successText="Commission cancelled." onClose={() => setState(null)} onSubmit={(reason) => (state?.kind === "cancel" ? action.mutateAsync({ id: state.commission.id, action: "cancel", reason }) : Promise.resolve())} />
+      <ReasonDialog placeholder="Why should this commission not be paid?" open={state?.kind === "cancel"} title="Cancel Commission" description="A cancelled commission can no longer be paid. This is recorded in the audit history." confirmText="Cancel Commission" danger successText="Commission cancelled." onClose={() => setState(null)} onSubmit={(reason) => (state?.kind === "cancel" ? action.mutateAsync({ id: state.commission.id, action: "cancel", reason }) : Promise.resolve())} />
       {state?.kind === "hold" ? <HoldDialog commission={state.commission} onClose={() => setState(null)} /> : null}
       {state?.kind === "payout" ? <PayoutDialog commissions={[state.commission]} onClose={() => setState(null)} /> : null}
       {state?.kind === "payEarly" ? <PayEarlyDialog commission={state.commission} onClose={() => setState(null)} /> : null}
-      <ReasonDialog open={state?.kind === "void"} title="Void Initiated Payout" description="The voided payout stays in the record." confirmText="Void Payout" danger successText="Payout voided."
+      <ReasonDialog placeholder="Why is this payout voided?" open={state?.kind === "void"} title="Void Initiated Payout" description="The voided payout stays in the record." confirmText="Void Payout" danger successText="Payout voided."
         onClose={() => setState(null)} onSubmit={(reason) => (state?.kind === "void" ? action.mutateAsync({ id: state.commission.id, action: "void", reason }) : Promise.resolve())} />
     </>
   );
@@ -283,9 +283,9 @@ export function CommissionRecoveryPanel() {
             .then(() => setCollecting(null)).catch((failure: Error) => setError(failure.message));
         }}>
         <MoneyField label="Amount received" required value={amount} onChange={setAmount} />
-        <TextField label="Payback reference" required value={reference} onChange={setReference} />
+        <TextField placeholder="How the seller paid it back, with its reference" label="Payback reference" required value={reference} onChange={setReference} />
       </FormDialog> : null}
-      <ReasonDialog open={writeOff !== null} title="Mark Balance as Not Collected" description="The original amount and collections stay in history." confirmText="Not Collected" danger
+      <ReasonDialog placeholder="Why can this balance not be collected?" open={writeOff !== null} title="Mark Balance as Not Collected" description="The original amount and collections stay in history." confirmText="Not Collected" danger
         successText="Marked as not collected." onClose={() => setWriteOff(null)}
         onSubmit={(reason) => writeOff ? action.mutateAsync({ kind: "writeOff", id: writeOff.id, reason }) : Promise.resolve()} />
     </section>

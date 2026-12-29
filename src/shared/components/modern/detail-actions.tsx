@@ -5,8 +5,9 @@ import Link from "next/link";
 import { MoreHorizontal, type LucideIcon } from "lucide-react";
 import { Button, actionMenuClass, isDestructiveAction } from "@/shared/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/shared/ui/dropdown-menu";
+import { MENU_GROUP_WIDTH, MenuGroups, MenuItemText, groupedItemClass, type MenuGroupProps } from "./menu-groups";
 
-export type DetailAction = {
+export type DetailAction = MenuGroupProps & {
   key: string;
   label: string;
   next?: boolean;
@@ -63,6 +64,7 @@ export function DetailActions({ actions, header = false, inline = false }: {
   const secondary = items.filter((item) => !visible.includes(item));
   const normal = secondary.filter(({ variant }) => !isDestructiveAction(variant));
   const danger = secondary.filter(({ variant }) => isDestructiveAction(variant));
+  const grouped = secondary.some(({ group }) => group);
 
   return (
     <div data-actions-managed className={`tw:relative tw:flex tw:min-w-0 tw:items-center tw:gap-2 ${rowWidth}`}>
@@ -73,8 +75,17 @@ export function DetailActions({ actions, header = false, inline = false }: {
             className={`tw:rounded-lg tw:border-transparent tw:bg-muted tw:text-foreground tw:hover:bg-muted/70 ${header ? "tw:size-11 tw:shrink-0 tw:rounded-full tw:sm:size-10" : "tw:size-11 tw:shrink-0 tw:sm:size-10"}`} />}>
             <MoreHorizontal aria-hidden="true" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" side={header ? "bottom" : "top"} className="tw:w-max tw:max-w-[calc(100vw-2rem)] tw:min-w-44">
-            {[...normal, ...danger].map(({ key, label, icon: Icon, disabled, loading, href, variant, onClick }, index) => (
+          <DropdownMenuContent align="end" side={header ? "bottom" : "top"} className={`${grouped ? MENU_GROUP_WIDTH : "tw:w-max"} tw:max-w-[calc(100vw-2rem)] tw:min-w-44`}>
+            {grouped ? (
+              <MenuGroups items={secondary}>
+                {({ key, label, description, icon: Icon, disabled, loading, href, variant, onClick }) => (
+                  <DropdownMenuItem key={key} disabled={disabled || loading} onClick={onClick} render={href ? <Link href={href} /> : undefined} className={groupedItemClass(variant)}>
+                    <Icon aria-hidden="true" />
+                    <MenuItemText label={label} description={description} variant={variant} />
+                  </DropdownMenuItem>
+                )}
+              </MenuGroups>
+            ) : [...normal, ...danger].map(({ key, label, icon: Icon, disabled, loading, href, variant, onClick }, index) => (
               <div key={key} role="presentation">
                 {index === normal.length && normal.length > 0 && danger.length > 0 && <DropdownMenuSeparator />}
                 <DropdownMenuItem variant={isDestructiveAction(variant) ? "destructive" : "default"} disabled={disabled || loading}

@@ -57,7 +57,7 @@ export function PaymentSchemesTab({ creating, onCloseCreate }: { creating: boole
     setSchemeOpen(true);
   };
   const schemeActions = (scheme: PaymentScheme): RowActionItem[] => canManage ? [
-    { key: "edit", label: "Edit Payment Plan", icon: Pencil, tone: "warning", variant: "warning", onClick: () => { setSchemeId(null); openSchemeEditor(scheme); } },
+    { key: "edit", label: "Edit Plan", icon: Pencil, tone: "warning", variant: "warning", onClick: () => { setSchemeId(null); openSchemeEditor(scheme); } },
   ] : [];
   const schemeDetail = (schemes.data ?? []).find((item) => item.id === schemeId) ?? null;
   const tierName = (tier: string) => (products.data ?? []).find((item) => item.code === tier)?.name ?? tier;
@@ -65,7 +65,7 @@ export function PaymentSchemesTab({ creating, onCloseCreate }: { creating: boole
   return (
     <>
         <QueryState isLoading={schemes.isLoading} error={schemes.error}>
-          <FilterBar search={search} onSearch={setSearch} searchLabel="Search payment plans" filters={[
+          <FilterBar search={search} onSearch={setSearch} searchLabel="Search payment plans" searchPlaceholder="Plan name or payment code" filters={[
             { label: "Status filter", value: statusFilter, onChange: setStatusFilter, options: [{ value: "all", label: "All statuses" }, { value: "available", label: "Available" }, { value: "unavailable", label: "Unavailable" }] },
             { label: "Card level filter", value: tierFilter, onChange: setTierFilter, options: [{ value: "all", label: "All card levels" }, ...configurationTierOptions(products.data, schemes.data?.flatMap((item) => item.applicableTiers))] },
           ]} />

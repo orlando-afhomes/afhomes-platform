@@ -153,7 +153,7 @@ export function IgpTab({ headerDialog, onHeaderDialogClose, historyOpen, onHisto
     <AdminPage anyOf={["sales", "finance"]} title="Property Sales" crumbs={[{ label: "Sales" }, { label: "Property Sales" }]} embedded>
       <QueryState isLoading={registerQuery.isLoading} error={registerQuery.error}>
         {register && <>
-          <FilterBar search={search} onSearch={setSearch} searchLabel="Search property sales (IGP)" filters={[{ label: "Status filter", value: statusFilter, onChange: setStatusFilter, options: statusOptions }]} />
+          <FilterBar search={search} onSearch={setSearch} searchLabel="Search property sales (IGP)" searchPlaceholder="Series number, buyer, project or unit" filters={[{ label: "Status filter", value: statusFilter, onChange: setStatusFilter, options: statusOptions }]} />
           <DataTable isRowUnread={isRowUnread} data={visibleSales} columns={REGISTER_COLUMNS} getRowId={({ id }) => id} caption="Property Sales" orderBy={IGP_SALE_ORDER}
             emptyText={register.sales.length === 0 ? "No property sales (IGP) are available." : "No property sales (IGP) match the filters."}
             onRowOpen={(row) => setSelected(row.id)}
@@ -260,7 +260,7 @@ export function IgpTab({ headerDialog, onHeaderDialogClose, historyOpen, onHisto
           {sale && (dialog === "cancel" || dialog === "default" || dialog === "document") &&
             <IgpRecordDetailDialog sale={sale} mode={dialog} documentKey={document} onClose={close} />}
           {sale && dialog === "receipt" && <IgpReceiptDialog sale={sale} onClose={close} />}
-          {sale && rejectingReceipt && <ReasonDialog open title="Reject IGP receipt" description="A rejected receipt stays in history and never counts toward collections."
+          {sale && rejectingReceipt && <ReasonDialog placeholder="Why is this receipt not valid?" open title="Reject IGP receipt" description="A rejected receipt stays in history and never counts toward collections."
             confirmText="Reject" successText="Receipt rejected." danger onClose={() => setRejectingReceipt(null)}
             onSubmit={(reason) => action.mutateAsync({ type: "rejectReceipt", saleId: sale.id, receiptId: rejectingReceipt, reason })} />}
         </>}

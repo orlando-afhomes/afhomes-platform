@@ -12,6 +12,7 @@ export type VipField = {
   required?: boolean;
   options?: { value: string; label: string }[];
   initial?: string;
+  placeholder?: string;
 };
 
 /** A form the server offers; the screen only draws it and sends the values back. */

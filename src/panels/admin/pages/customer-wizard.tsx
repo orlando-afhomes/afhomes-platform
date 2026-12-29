@@ -946,7 +946,7 @@ export function CustomerApplicationWizard({ existing, purchase }: { existing?: C
       />
 
       {isSubmitted ? (
-        <ReasonDialog
+        <ReasonDialog placeholder="What changed, and why?"
           open={correcting}
           title="Save Data Correction"
           description="Corrections to a submitted customer are audited. Explain what changed and why."

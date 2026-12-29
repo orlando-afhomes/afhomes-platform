@@ -413,7 +413,12 @@ describe.skipIf(!up)("membership and Stay Points end to end (emulators)", () => 
     const decide = (actor: typeof admin, requestId: string, note = "") => changes.act(actor, { action: "decide", requestIds: [requestId], approved: true, note });
 
     // Extra years: one notice applies once, and the end date moves by whole years.
-    const ask = { action: "request-years", years: 2, notice: `F7 Notice ${suffix}`, reason: "F7 goodwill", membershipIds: [pending.id] } as const;
+    await expect(changes.uploadNotice(finance, Buffer.from("plain text"), "notice.txt")).rejects.toMatchObject({ status: 422 });
+    const pdf = Buffer.from(`%PDF-1.4 F7 notice ${suffix}`);
+    const { noticeId } = await changes.uploadNotice(finance, pdf, "notice.pdf");
+    // The same file is the same notice, whatever it is named.
+    expect((await changes.uploadNotice(finance, pdf, "copy.pdf")).noticeId).toBe(noticeId);
+    const ask = { action: "request-years", years: 2, notice: noticeId, reason: "F7 goodwill", membershipIds: [pending.id] } as const;
     const preview = await changes.act(finance, { action: "preview-years", years: 2, notice: ask.notice, productCodes: [], membershipId: pending.id });
     const newEnd = addDaysToDate(addYearsToDate(addDaysToDate(claimed.validityEndDate!, 1)!, 2)!, -1);
     expect(preview.preview[0]).toMatchObject({ from: claimed.validityEndDate, to: newEnd, skipped: null });

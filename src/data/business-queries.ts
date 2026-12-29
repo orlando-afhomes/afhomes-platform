@@ -592,6 +592,9 @@ export function useVipRequests() {
 export function useVipRequestAction() {
   return useBusinessMutation((r, input: VipRequestAction) => r.memberships.vipRequestAction(input));
 }
+export function useUploadNotice() {
+  return useBusinessMutation((r, input: { file: File }) => r.memberships.uploadNotice(input));
+}
 export function usePosUpload() {
   return useBusinessMutation((r, input: PosUploadInput) => r.stayPoints.uploadPos(input));
 }

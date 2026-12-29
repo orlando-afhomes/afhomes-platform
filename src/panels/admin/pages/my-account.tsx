@@ -417,7 +417,7 @@ function MyAccountEditForm({ staff, linkedAccount, onClose }: { staff: StaffMemb
           <FormSection title="Personal Details">
             <FormGrid>
               <PrefixField id="account-prefix" value={prefix || undefined} onChange={setPrefix} error={visible("prefix")} />
-              <PersonNameField id="account-first-name" label="First Name" required value={firstName} onChange={setFirstName} placeholder="First Name" error={visible("firstName")} />
+              <PersonNameField id="account-first-name" label="First Name" required value={firstName} onChange={setFirstName} error={visible("firstName")} />
               <MiddleNameField
                 id="account-middle-name"
                 label="Middle Name"
@@ -426,10 +426,9 @@ function MyAccountEditForm({ staff, linkedAccount, onClose }: { staff: StaffMemb
                 onChange={setMiddleName}
                 noMiddleName={noMiddleName}
                 onNoMiddleNameChange={setNoMiddleName}
-                placeholder="Middle Name"
                 error={visible("middleName")}
               />
-              <PersonNameField id="account-last-name" label="Last Name" required value={lastName} onChange={setLastName} placeholder="Last Name" error={visible("lastName")} />
+              <PersonNameField id="account-last-name" label="Last Name" required value={lastName} onChange={setLastName} error={visible("lastName")} />
               <SuffixField id="account-suffix" value={suffix || undefined} onChange={setSuffix} error={visible("suffix")} />
             </FormGrid>
             <FormGrid>
@@ -481,7 +480,6 @@ function MyAccountEditForm({ staff, linkedAccount, onClose }: { staff: StaffMemb
                 id="account-email"
                 label="Email"
                 required
-                placeholder="Email"
                 value={email}
                 maxLength={120}
                 error={visible("email")}

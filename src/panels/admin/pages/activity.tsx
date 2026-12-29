@@ -75,7 +75,7 @@ export function ActivityPage() {
       <FilterBar
         search={action}
         onSearch={reset(setAction)}
-        searchLabel="Search by action"
+        searchLabel="Search by action" searchPlaceholder="Action, for example LOGIN"
         filters={[
           { label: "Module filter", value: moduleFilter, onChange: reset(setModuleFilter), options: MODULE_OPTIONS },
           { label: "Record type filter", value: entityFilter, onChange: reset(setEntityFilter), options: ENTITY_OPTIONS },

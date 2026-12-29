@@ -1,5 +1,9 @@
 import "@testing-library/jest-dom/vitest";
+import { configure } from "@testing-library/dom";
 import { beforeEach } from "vitest";
+
+// jsdom queries on large tables can pass 1s (the default wait) when the full suite runs.
+configure({ asyncUtilTimeout: 10_000 });
 
 // The customer wizard keeps in-progress form state in sessionStorage so a browser
 // refresh resumes the same step. Tests must start from a clean session.

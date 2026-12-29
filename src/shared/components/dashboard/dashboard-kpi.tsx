@@ -26,7 +26,7 @@ const NEUTRAL_PILL = "tw:bg-muted tw:text-muted-foreground";
 function TrendPill({ trend, scope }: { trend: DashboardKpiTrend; scope: string }) {
   const { result, previousLabel } = trend;
   if (result.kind === "none") {
-    return <span className={cn(PILL, NEUTRAL_PILL, "tw:font-medium")}>No comparison available</span>;
+    return <span className={cn(PILL, NEUTRAL_PILL, "tw:font-medium")}>No Comparison Available</span>;
   }
   const compared = `compared with ${previousLabel}`;
   let pill: ReactNode;
@@ -52,7 +52,7 @@ function TrendPill({ trend, scope }: { trend: DashboardKpiTrend; scope: string }
     <>
       {pill}
       <span className="tw:text-muted-foreground">
-        <span className="tw:sr-only">{scope}, </span>vs. previous period
+        <span className="tw:sr-only">{scope}, </span>Vs. Previous Period
       </span>
     </>
   );

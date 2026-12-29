@@ -70,7 +70,7 @@ export function CollectionsReportPanel() {
         <AdminStatCard loading={payments.isLoading} error={payments.error} label="Total After Refunds" value={<Money value={net} />} icon={Wallet} tone="info" />
       </AdminStatGrid>
       <ReportTable report="Collections Report" fileName="collections" range={range} metadata={metadata} columns={columns} rows={rows} totals={totals} getRowId={(row) => row.id} unreadRecordType="payment" getRowTitle={(row) => row.customerName} loading={periodRows.isLoading} error={periodRows.error} emptyText="No collections match."
-        filters={(exportButton) => <FilterBar search={search} onSearch={setSearch} searchLabel="Search collections" filters={[
+        filters={(exportButton) => <FilterBar search={search} onSearch={setSearch} searchLabel="Search collections" searchPlaceholder="Customer name or receipt number" filters={[
           { label: "Payment method filter", value: method, onChange: setMethod, options: optionsFrom("All methods", inPeriod.map((payment) => payment.method)) },
           { label: "Payment purpose filter", value: purpose, onChange: setPurpose, options: optionsFrom("All purposes", inPeriod.map((payment) => payment.purpose), humanize) },
         ]}>{range.dateFields}{exportButton}</FilterBar>} />

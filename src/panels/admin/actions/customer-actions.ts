@@ -86,7 +86,7 @@ export function buildCustomerMenuProps(
   const contracts = perms.canPrepare && perms.ownRecord;
   const fixFirst = isDraft || customer.status === "sent_back";
   const editItem: RowActionItem | null = canEdit && cb.onEdit
-    ? { key: "edit", label: isDraft ? "Edit Draft" : customer.status === "sent_back" ? "Fix And Resubmit" : "Correct Data", variant: fixFirst ? "teal" : "orange", icon: Pencil, onClick: cb.onEdit }
+    ? { key: "edit", label: isDraft ? "Edit Draft" : customer.status === "sent_back" ? "Fix Details" : "Correct Data", variant: fixFirst ? "teal" : "orange", icon: Pencil, onClick: cb.onEdit }
     : null;
   const purchase = contracts && canPrepareVipContract(customer.status)
     ? perms.hasContract
@@ -104,7 +104,7 @@ export function buildCustomerMenuProps(
     purchase,
     !fixFirst && editItem,
     review && cb.onReject && { key: "reject", label: "Reject", variant: "gray", icon: X, onClick: cb.onReject },
-    perms.canPurge && cb.onPurge && { key: "purge", label: "Permanent Delete", variant: "burgundy", icon: Trash2, onClick: cb.onPurge },
+    perms.canPurge && cb.onPurge && { key: "purge", label: "Delete Forever", variant: "burgundy", icon: Trash2, onClick: cb.onPurge },
   ].filter((item): item is RowActionItem => Boolean(item));
 
   return {
@@ -112,7 +112,7 @@ export function buildCustomerMenuProps(
     onEdit: editItem ? cb.onEdit : undefined,
     extraItems,
     onDelete,
-    deleteLabel: rejectedDeletable ? "Delete Permanently" : "Discard Draft",
+    deleteLabel: rejectedDeletable ? "Delete Forever" : "Discard Draft",
     deleteDisabledReason: rejectedDeletable && perms.hasContract && cb.onDeleteRejected ? CONTRACT_ATTACHED_REASON : null,
     deleteTitle: canDeleteRejected ? `Permanently delete ${itemName}?` : `Discard the draft for ${itemName}?`,
     deleteDescription: canDeleteRejected ? DELETE_REJECTED_DESCRIPTION : DELETE_DESCRIPTION,

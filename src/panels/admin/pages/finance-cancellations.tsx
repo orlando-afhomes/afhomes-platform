@@ -50,7 +50,7 @@ export function FinanceCancellationsPanel() {
 
   return (
     <QueryState isLoading={contracts.isLoading} error={contracts.error}>
-      <FilterBar search={search} onSearch={setSearch} searchLabel="Search cancellation requests" filters={[{ label: "Ground filter", value: groundFilter, onChange: setGroundFilter, options: optionsFrom("All grounds", requests.map((item) => item.cancellation?.ground), (value) => CANCELLATION_GROUND_LABELS[value as keyof typeof CANCELLATION_GROUND_LABELS] ?? humanize(value)) }]} />
+      <FilterBar search={search} onSearch={setSearch} searchLabel="Search cancellation requests" searchPlaceholder="Customer name or card level" filters={[{ label: "Ground filter", value: groundFilter, onChange: setGroundFilter, options: optionsFrom("All grounds", requests.map((item) => item.cancellation?.ground), (value) => CANCELLATION_GROUND_LABELS[value as keyof typeof CANCELLATION_GROUND_LABELS] ?? humanize(value)) }]} />
       <DataTable isRowUnread={isRowUnread} data={visible} columns={columns} getRowId={(row) => row.id} caption="Cancellation Requests" orderBy={CANCELLATION_ORDER} onRowOpen={(row) => router.push(`/admin/finance/cancellations/${row.id}`)} getRowLabel={(row) => `Open cancellation request from ${row.customerName}`} rowActions={(row) => <RowActionsMenu itemName={`cancellation request from ${row.customerName}`} onOpen={() => markRead(row.id)} extraItems={itemsFor(row)} />} emptyText={requests.length === 0 ? "No cancellation is awaiting confirmation." : "No requests match the filters."} />
       {dialogs}
     </QueryState>

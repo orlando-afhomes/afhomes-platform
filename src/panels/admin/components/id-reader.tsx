@@ -223,7 +223,9 @@ export function IdReader({ holder, preview, draft, set, choice }: {
   useEffect(() => {
     latest.current = draft;
   }, [draft]);
-  const photo = preview.value;
+  // Only the scanner and its "Upload photo" are read; a photo added in the Government ID image box is just attached.
+  const photo = preview.manual ? null : preview.value;
+  const removed = preview.value === null;
   const picker = useRef<HTMLInputElement>(null);
   // Where focus goes when a pop-up closes: the bar above the form, not the Continue button that opened the step.
   const switchButton = useRef<HTMLButtonElement>(null);
@@ -389,7 +391,7 @@ export function IdReader({ holder, preview, draft, set, choice }: {
     // The read starts a network request; its state updates happen only after that request returns.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (photo) readNewPhoto(photo);
-    else {
+    else if (removed) {
       lastRead.delete(holder);
       reads.delete(holder);
       // Removed: nothing is left to read, so no reading pop-up or waiting skip may outlive it.
@@ -397,7 +399,7 @@ export function IdReader({ holder, preview, draft, set, choice }: {
       setStage((now) => (now === "reading" ? null : now));
     }
     return () => { ticket.current += 1; };
-  }, [photo, holder]);
+  }, [photo, removed, holder]);
 
   // A refused file gives no photo to read, so the wait for one ends.
   useEffect(() => {
@@ -434,7 +436,7 @@ export function IdReader({ holder, preview, draft, set, choice }: {
     // ID text must read the right way round in the preview and the photo, even on a laptop webcam.
     mirrorFrontCamera: false,
     title: "Scan the ID",
-    description: "Fit the front of the card inside the frame and hold it still. It captures by itself once the card can be read.",
+    description: "Fit the front of the card inside the frame.",
     autoCapture: checkFrame,
   };
   const pick = (file: File) => {

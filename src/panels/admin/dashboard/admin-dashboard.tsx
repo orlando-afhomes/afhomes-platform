@@ -17,16 +17,18 @@ import { DashboardHeader, DashboardSplit } from "@/shared/components/dashboard/d
 import { DashboardPendingActions, DashboardPendingItem } from "@/shared/components/dashboard/pending-actions";
 import { DashboardTrendChart, type TrendSeries } from "@/shared/components/dashboard/trend-chart";
 import {
-  buildActivityFeed,
   countPendingMembershipActivations,
   countVisibleMembers,
   dailyConfirmedSales,
   dateSpan,
-  mergeActivity,
   tierDistributionFromCounts,
+  type DashboardActivityItem,
 } from "../dashboard-metrics";
 import { CURRENT_SCOPE, SERIES_COLORS, periodScope, periodTrend, tierRows, toActivityEntries } from "./dashboard-presentation";
 import { TeamPerformance } from "./team-performance";
+import { useDashboardActivity } from "./activity-feed";
+
+const isAdminActivity = (item: DashboardActivityItem) => item.kind !== "sale" && item.kind !== "commission";
 
 /** Super Administrator and Administrator overview. Each widget checks its own grant. */
 export function AdminDashboard() {
@@ -92,14 +94,8 @@ export function AdminDashboard() {
   const salesValue = (data?.sales.all.value.current ?? 0) + confirmedValueInPeriod(igpSales, from, to);
   const adjusted = canViewCollections && range.valid ? data?.payments.adjusted.current ?? 0 : 0;
   const tiers = useMemo(() => tierRows(tierDistributionFromCounts(data?.contracts.tierCounts ?? {}, products.data).rows), [data, products.data]);
-  const activity = useMemo(
-    () =>
-      toActivityEntries(
-        mergeActivity([canSeeCustomers ? data?.customers?.activity ?? [] : [], data?.contracts.activity ?? [], data?.payments.activity ?? [], buildActivityFeed({ memberships: memberships.data }, 5)], 5),
-        products.data,
-      ),
-    [canSeeCustomers, data, memberships.data, products.data],
-  );
+  const feed = useDashboardActivity(isAdminActivity);
+  const activity = useMemo(() => toActivityEntries(feed.items), [feed.items]);
 
   const kpiCount = [canSeeCustomers, canSeeMembers, canReview, canSeeSales].filter(Boolean).length;
   const hasQueues = canReview || canSeePaymentQueue || canSeeActivation;
@@ -118,7 +114,7 @@ export function AdminDashboard() {
           <DashboardKpiGrid columns={kpiCount}>
             {canSeeMembers ? (
               <DashboardKpiCard
-                label="Sales network members"
+                label="Sales Network Members"
                 value={countVisibleMembers(members.data ?? []).toLocaleString()}
                 icon={Users}
                 tone="brand"
@@ -140,7 +136,7 @@ export function AdminDashboard() {
             ) : null}
             {canReview ? (
               <DashboardKpiCard
-                label="Contracts requiring review"
+                label="Contracts Requiring Review"
                 value={(data?.contracts.pendingReview ?? 0).toLocaleString()}
                 icon={FileText}
                 tone="accent"
@@ -151,7 +147,7 @@ export function AdminDashboard() {
             ) : null}
             {canSeeSales ? (
               <DashboardKpiCard
-                label="Confirmed sales value"
+                label="Confirmed Sales Value"
                 value={range.valid ? <Money value={salesValue} /> : "—"}
                 icon={Coins}
                 tone="violet"
@@ -214,8 +210,8 @@ export function AdminDashboard() {
             canSeeActivity ? (
               <DashboardActivityList
                 items={activity}
-                loading={overview.isLoading || memberships.isLoading}
-                error={overview.error ?? memberships.error}
+                loading={feed.isLoading}
+                error={feed.error}
                 emptyText="No recent activity is visible for your role."
                 viewAllHref={canReadAudit && granted.has("audit-logs") ? "/admin/audit-logs" : undefined}
               />

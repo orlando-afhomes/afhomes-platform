@@ -8,6 +8,7 @@ import { useCorrectAccreditationDate } from "@/data/queries";
 import { StandardDateField, TextAreaField } from "@/shared/forms/modern";
 import { FormDialog } from "@/shared/components/modern/form-dialog";
 import { Button } from "@/shared/ui/button";
+import { ACCREDITATION_ROW_BUTTON, AccreditationActionRow } from "./accreditation-row";
 
 /**
  * Correct the original accreditation date (doc 03). Administrator and Super Administrator only.
@@ -47,10 +48,12 @@ export function AccreditationDateCorrectionAction({ record, canCorrect }: { reco
 
   return (
     <>
-      <Button type="button" size="sm" variant="outline" className="tw:min-h-11 tw:sm:min-h-8" onClick={() => setOpen(true)}>
-        <PencilLine aria-hidden="true" />
-        Correct Date
-      </Button>
+      <AccreditationActionRow title="Accreditation date" description="Fix a wrong date">
+        <Button type="button" variant="outline" className={ACCREDITATION_ROW_BUTTON} onClick={() => setOpen(true)}>
+          <PencilLine aria-hidden="true" />
+          Correct Date
+        </Button>
+      </AccreditationActionRow>
       <FormDialog
         open={open}
         title="Correct Accreditation Date"
@@ -62,7 +65,7 @@ export function AccreditationDateCorrectionAction({ record, canCorrect }: { reco
         onSubmit={() => void submit()}
       >
         <StandardDateField label="Corrected Accreditation Date" required value={correctedDate} onChange={setCorrectedDate} />
-        <TextAreaField label="Reason" required value={reason} onChange={setReason} maxLength={500} />
+        <TextAreaField placeholder="Why is the original date wrong?" label="Reason" required value={reason} onChange={setReason} maxLength={500} />
       </FormDialog>
     </>
   );

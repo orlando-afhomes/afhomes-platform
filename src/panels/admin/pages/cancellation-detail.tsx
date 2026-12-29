@@ -12,7 +12,7 @@ import { ContractLedgerSection, ContractPageFrame } from "../components/contract
 
 const CRUMBS = [{ label: "Finance" }, { label: "Cancellations", href: "/admin/finance?tab=cancellations" }];
 
-/** Finance decision on a requested cancellation with forfeiture. Requesters do not see decision actions. */
+/** Finance decision on a requested cancellation with forfeiture. Requesters do not see decision actions, except a Super Administrator. */
 export function FinanceCancellationDetailPage({ contractId }: { contractId: string }) {
   const { itemsFor, dialogs } = useCancellationActions();
 

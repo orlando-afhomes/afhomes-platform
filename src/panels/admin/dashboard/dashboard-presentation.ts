@@ -77,7 +77,7 @@ export function toActivityEntries(items: readonly DashboardActivityItem[], produ
     return {
       id: item.id,
       label: item.label,
-      description: `${noun} ${item.reference}${tier ? ` for ${tier}` : ""}.`,
+      description: `${[noun, item.reference].filter(Boolean).join(" ")}${tier ? ` for ${tier}` : ""}.`,
       timestamp: item.timestamp,
       icon,
       tone,

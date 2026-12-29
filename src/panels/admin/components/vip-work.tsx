@@ -135,12 +135,12 @@ function VipDialog({ area, form, id, onDone, onClose }: { area: VipArea; form: V
     const props = { label: field.label, required: field.required, value: values[field.name] ?? "", onChange: set(field.name) };
     switch (field.type) {
       case "select": return <SelectField key={field.name} {...props} options={field.options ?? []} />;
-      case "textarea": return <TextAreaField key={field.name} {...props} />;
+      case "textarea": return <TextAreaField key={field.name} {...props} placeholder={field.placeholder} />;
       case "date": return <StandardDateField key={field.name} {...props} />;
       case "checkbox": return <CheckboxField key={field.name} label={field.label} checked={values[field.name] === "true"} onChange={(checked) => set(field.name)(checked ? "true" : "")} />;
       case "file": return <FilePicker key={field.name} label={field.label} accept=".csv,text/csv" fileName={fileName}
         onSelect={(file) => { setFileName(file.name); void file.text().then(set(field.name)); }} onClear={() => { setFileName(undefined); set(field.name)(""); }} />;
-      default: return <TextField key={field.name} {...props} placeholder="" />;
+      default: return <TextField key={field.name} {...props} placeholder={field.placeholder} />;
     }
   };
 

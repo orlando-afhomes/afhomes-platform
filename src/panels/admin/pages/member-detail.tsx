@@ -50,6 +50,7 @@ import { AccreditationChangeHost, type AccreditationChangeTarget } from "../comp
 import { AccreditationRenewAction } from "../components/accreditation-renew";
 import { AccreditationDateCorrectionAction } from "../components/accreditation-date";
 import { AccreditationLifecycleActions } from "../components/accreditation-lifecycle";
+import { ACCREDITATION_ROW_BUTTON, AccreditationActionList, AccreditationActionRow } from "../components/accreditation-row";
 import { AccreditedSellerDialog } from "./seller-dialog";
 import { DesignationBadge } from "@/shared/components/business/designation-badge";
 import { GenealogyTree } from "./sales-genealogy";
@@ -378,20 +379,25 @@ export function SalesNetworkMemberDetailPage() {
                 <InfoItem term="Accreditation Status">{accreditationBadge}</InfoItem>
                 <InfoItem term="Validity">{validityNode}</InfoItem>
                 <InfoItem term="Original Accreditation Date">{formatDate(currentAccreditation?.originalAccreditationDate)}</InfoItem>
-                <InfoItem term="Approved Start">{formatDate(currentAccreditation?.effectiveDate)}</InfoItem>
-                <InfoItem term="Approved Expiry">{formatDate(currentAccreditation?.expiryDate)}</InfoItem>
+                <InfoItem term="Approved Period">
+                  {currentAccreditation?.effectiveDate && currentAccreditation.expiryDate
+                    ? `${formatDate(currentAccreditation.effectiveDate)} to ${formatDate(currentAccreditation.expiryDate)}`
+                    : formatDate(currentAccreditation?.effectiveDate ?? currentAccreditation?.expiryDate)}
+                </InfoItem>
                 {reminder ? <InfoItem term="Renewal Reminder">{ACCREDITATION_REMINDER_LABELS[reminder]}</InfoItem> : null}
               </InfoGrid>
-              <div className="tw:mt-4 tw:flex tw:flex-wrap tw:items-center tw:gap-3">
+              <AccreditationActionList>
                 <AccreditationRenewAction record={currentAccreditation} memberName={member.displayName} canRenew={canRenew} />
                 <AccreditationDateCorrectionAction record={currentAccreditation} canCorrect={canRenew} />
                 {canReaccredit ? (
-                  <Button type="button" variant="outline" className="tw:min-h-11 tw:sm:min-h-8" onClick={() => setReaccreditOpen(true)}>
-                    Accredit again
-                  </Button>
+                  <AccreditationActionRow title="Returning seller" description="Same login, new accreditation number">
+                    <Button type="button" variant="outline" className={ACCREDITATION_ROW_BUTTON} onClick={() => setReaccreditOpen(true)}>
+                      Accredit again
+                    </Button>
+                  </AccreditationActionRow>
                 ) : null}
                 <AccreditationLifecycleActions record={currentAccreditation} memberName={member.displayName} canManage={canEditAccreditation} />
-              </div>
+              </AccreditationActionList>
               {ambiguousAccreditation ? (
                 <p role="note" className="tw:mt-4 tw:text-sm tw:text-muted-foreground">
                   Multiple accreditation records share the latest date; status cannot be resolved automatically.

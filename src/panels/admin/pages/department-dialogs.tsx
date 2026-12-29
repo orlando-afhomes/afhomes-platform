@@ -158,7 +158,7 @@ function DepartmentForm({ editDept, onDone }: { editDept: Department | null; onD
         </Label>
         <Input
           id={nameId}
-          placeholder="Name"
+          placeholder="Finance"
           value={name}
           maxLength={80}
           aria-required="true"

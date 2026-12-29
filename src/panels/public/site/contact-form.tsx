@@ -33,7 +33,7 @@ export function ContactForm() {
     <form onSubmit={submit} noValidate className="site-form" aria-label="Contact form">
       <TextField label="Your name" required value={value.name} onChange={set("name")} error={errors.name} autoComplete="name" maxLength={120} />
       <TextField label="Your email" required inputMode="email" value={value.email} onChange={set("email")} error={errors.email} autoComplete="email" maxLength={254} />
-      <TextField label="Contact number" required inputMode="numeric" placeholder="09XXXXXXXXX" value={value.phone} onChange={set("phone")} error={errors.phone} autoComplete="tel" maxLength={11} />
+      <TextField label="Contact number" required inputMode="numeric" placeholder="09171234567" value={value.phone} onChange={set("phone")} error={errors.phone} autoComplete="tel" maxLength={11} />
       <TextField label="Subject" required value={value.subject} onChange={set("subject")} error={errors.subject} maxLength={150} />
       <div className="site-form__field">
         <label htmlFor="contact-message" className="site-form__label">Your message (optional)</label>

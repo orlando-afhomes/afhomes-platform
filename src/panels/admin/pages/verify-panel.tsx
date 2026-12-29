@@ -57,7 +57,7 @@ function VerifyLimitForm({ current }: { current: VerifyLimit }) {
       description={`Now: ${current.maxSearches} ${current.maxSearches === 1 ? "search" : "searches"} per device every ${resetLabel(current.resetHours)}. Every search counts, whether or not a seller is found. When a device uses all its tries it is blocked, and all tries come back together when the time is up.`}
     >
       <form noValidate className="verify-limit-panel__form tw:flex tw:max-w-md tw:flex-col tw:gap-4" onSubmit={(event) => { event.preventDefault(); save(); }}>
-        <TextField
+        <TextField placeholder="5"
           label="Searches allowed per device"
           required
           inputMode="numeric"
@@ -74,7 +74,7 @@ function VerifyLimitForm({ current }: { current: VerifyLimit }) {
           error={showErrors && problem && !problem.startsWith("Enter") ? problem : undefined}
           onChange={setHours}
         />
-        <TextAreaField label="Reason for the change" required value={reason} error={showErrors && reasonMissing ? "Enter the reason." : undefined} onChange={setReason} />
+        <TextAreaField placeholder="Why is the search limit changing?" label="Reason for the change" required value={reason} error={showErrors && reasonMissing ? "Enter the reason." : undefined} onChange={setReason} />
         <div>
           <Button type="submit" disabled={unchanged}>Save limit</Button>
         </div>

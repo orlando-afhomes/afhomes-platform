@@ -1,7 +1,7 @@
 // Builds the year of SAMPLE records as ordered rows with ids made up front. Pure: nothing is read or written.
 // scripts/sample-history.ts writes them to the local emulator, scripts/live-sample.ts to the live database.
 // shortcut: no commission payout lists, so that the sample cleanup keeps working.
-import { createSeedClock } from "@/data/seed/anchor";
+import { createMonthClock, createSeedClock } from "@/data/seed/anchor";
 import { buildBusiness, settleCommissions } from "@/data/seed/business";
 import { buildPaymentSchemes, buildProducts } from "@/data/seed/catalog";
 import { buildIgp } from "@/data/seed/igp";
@@ -86,9 +86,11 @@ export type HistoryInput = {
   taken: { vip: readonly { month: string | null; sequence: number | null }[]; customerNumbers: readonly (string | null)[]; paymentReferences: readonly (string | null)[] };
   /** Writes "Sample" into customer and project names, for a database people also use for real work. */
   markNames?: boolean;
+  /** Keeps every record inside the current month instead of spreading it over a year. */
+  thisMonthOnly?: boolean;
 };
 
-export function buildHistory({ today, members: people, staff, outletIds, taken, markNames = false }: HistoryInput) {
+export function buildHistory({ today, members: people, staff, outletIds, taken, markNames = false, thisMonthOnly = false }: HistoryInput) {
   const rows: SampleRow[] = [];
   const insert = (type: string, data: Json): string => {
     const id = newId();
@@ -118,11 +120,10 @@ export function buildHistory({ today, members: people, staff, outletIds, taken, 
     return value;
   };
   // --------------------------------------------------------------------------- Build
-  const clock = createSeedClock(today);
-  const earlier = createSeedClock(clock.ago(180));
+  const clock = thisMonthOnly ? createMonthClock(today) : createSeedClock(today);
   const products = buildProducts();
   const schemes = buildPaymentSchemes();
-  const runs = [earlier, clock].map((at) => ({ at, data: buildBusiness(at, members, products, schemes) }));
+  const runs = (thisMonthOnly ? [clock] : [createSeedClock(clock.ago(180)), clock]).map((at) => ({ at, data: buildBusiness(at, members, products, schemes) }));
 
   // One payout history for both halves: every month before this one is closed, the latest only partly paid.
   const thisMonth = today.slice(0, 7);

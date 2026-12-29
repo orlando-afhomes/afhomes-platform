@@ -23,11 +23,14 @@ import { InfoNote } from "@/shared/components/modern/detail-list";
 import {
   dailyConfirmedSales,
   dateSpan,
-  mergeActivity,
   tierDistributionFromCounts,
+  type DashboardActivityItem,
 } from "../dashboard-metrics";
 import { CURRENT_SCOPE, SERIES_COLORS, periodScope, periodTrend, tierRows, toActivityEntries } from "./dashboard-presentation";
 import { SalesTeamOverview } from "./sales-overview";
+import { useDashboardActivity } from "./activity-feed";
+
+const isSalesActivity = (item: DashboardActivityItem) => item.kind === "customer" || item.kind === "contract" || item.kind === "sale";
 
 type IgpReportRow = ReturnType<typeof igpSalesReportRows>[number];
 
@@ -93,10 +96,10 @@ export function SalesDashboard({ identity }: { identity: DevIdentity }) {
   const counts = team.snapshot;
   const series = useMemo(() => {
     const list: TrendSeries[] = [
-      { key: "mine", label: "My sales", color: SERIES_COLORS.primary, values: mine.daily, emptyText: "You have no confirmed sales in this period." },
+      { key: "mine", label: "My Sales", color: SERIES_COLORS.primary, values: mine.daily, emptyText: "You have no confirmed sales in this period." },
     ];
     if (isManager) {
-      list.push({ key: "team", label: "Team sales", color: SERIES_COLORS.secondary, values: team.daily, emptyText: "Your team has no confirmed sales in this period." });
+      list.push({ key: "team", label: "Team Sales", color: SERIES_COLORS.secondary, values: team.daily, emptyText: "Your team has no confirmed sales in this period." });
     }
     return list;
   }, [mine, team, isManager]);
@@ -110,10 +113,8 @@ export function SalesDashboard({ identity }: { identity: DevIdentity }) {
     };
   }, [from, to, valid, mine, team]);
   const tiers = useMemo(() => tierRows(tierDistributionFromCounts(data?.sales.team.confirmedTierCounts ?? {}, products.data).rows), [data, products.data]);
-  const activity = useMemo(
-    () => toActivityEntries(mergeActivity([canSeeCustomers ? data?.customers?.activity ?? [] : [], data?.contracts.activity ?? [], data?.sales.teamActivity ?? []], 5), products.data),
-    [canSeeCustomers, data, products.data],
-  );
+  const feed = useDashboardActivity(isSalesActivity);
+  const activity = useMemo(() => toActivityEntries(feed.items), [feed.items]);
   const contributions = useMemo(() => (isManager && valid ? data?.sales.contributions ?? [] : []), [isManager, valid, data]);
   const currentMember = (members.data ?? []).find((member) => member.id === memberId) ?? null;
   // Only the member's own records wait on them; downline records are visible but not theirs to correct.
@@ -135,7 +136,7 @@ export function SalesDashboard({ identity }: { identity: DevIdentity }) {
         {canSeeSales ? (
           <DashboardKpiGrid columns={4}>
             <DashboardKpiCard
-              label="My confirmed sales value"
+              label="My Confirmed Sales Value"
               value={valid ? <Money value={mine.value.current} /> : "—"}
               icon={Coins}
               tone="brand"
@@ -146,7 +147,7 @@ export function SalesDashboard({ identity }: { identity: DevIdentity }) {
             />
             {isManager ? (
               <DashboardKpiCard
-                label="Team confirmed sales value"
+                label="Team Confirmed Sales Value"
                 value={valid ? <Money value={team.value.current} /> : "—"}
                 icon={UsersRound}
                 tone="info"
@@ -158,7 +159,7 @@ export function SalesDashboard({ identity }: { identity: DevIdentity }) {
               />
             ) : (
               <DashboardKpiCard
-                label="My customers"
+                label="My Customers"
                 value={canSeeCustomers ? (data?.customers?.total ?? 0).toLocaleString() : "—"}
                 icon={UserPlus}
                 tone="info"
@@ -168,7 +169,7 @@ export function SalesDashboard({ identity }: { identity: DevIdentity }) {
               />
             )}
             <DashboardKpiCard
-              label="Confirmed sales"
+              label="Confirmed Sales"
               value={valid ? team.count.current.toLocaleString() : "—"}
               icon={BadgeCheck}
               tone="violet"
@@ -179,7 +180,7 @@ export function SalesDashboard({ identity }: { identity: DevIdentity }) {
               error={overview.error}
             />
             <DashboardKpiCard
-              label="Pending sales"
+              label="Pending Sales"
               value={counts.pending.toLocaleString()}
               icon={Hourglass}
               tone="accent"
@@ -234,8 +235,8 @@ export function SalesDashboard({ identity }: { identity: DevIdentity }) {
             <DashboardActivityList
               description="Latest customer, contract, and sale updates in your scope"
               items={activity}
-              loading={overview.isLoading}
-              error={overview.error}
+              loading={feed.isLoading}
+              error={feed.error}
               emptyText="No recent sales activity."
               viewAllHref={canSeeSales ? "/admin/sales" : undefined}
             />
@@ -246,7 +247,7 @@ export function SalesDashboard({ identity }: { identity: DevIdentity }) {
                 {showReturned ? (
                   <DashboardPendingItem
                     href="/admin/sales?tab=contracts"
-                    label="My returned contracts"
+                    label="My Returned Contracts"
                     count={ownReturned}
                     icon={FilePenLine}
                     tone="accent"
@@ -257,7 +258,7 @@ export function SalesDashboard({ identity }: { identity: DevIdentity }) {
                 {showDrafts ? (
                   <DashboardPendingItem
                     href="/admin/customers"
-                    label="My customer drafts"
+                    label="My Customer Drafts"
                     count={ownDrafts}
                     icon={UserPen}
                     tone="info"

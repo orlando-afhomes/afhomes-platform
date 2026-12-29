@@ -108,71 +108,73 @@ Use the global Execution Recommendation policy for section 9; do not create a se
 ## Part B â€” Latest Session Snapshot
 
 <!-- SESSION_SNAPSHOT_START -->
-
 # Latest Session Snapshot
 
 ## 1. Session Metadata
-- Saved at: 2026-12-28 (Asia/Manila).
+- Saved at: 2026-12-29, about 14:30 (Asia/Manila).
 - Repository: AFHomes Platform (`C:/Users/SSD-ORLANDO/Documents/Project/afhomes-platform`).
-- Branch: `orlando/develop`. HEAD: `72e39a2`.
-- Tool and model: Claude Code desktop, Sonnet 5.6 (earlier turns also used Opus 5.6).
-- Session objective: build the VIP Card / Stay Points plan phase by phase, then test and demo it.
-- Development phase: VIP plan Phases 1-13 built and uncommitted; Phase 14 (full test, training, go-live) open.
-- Note: context was compacted more than once; earlier details come from the compaction summary.
+- Branch: `orlando/develop`. HEAD: `1b5fb47` (nothing committed).
+- Tool and model: Claude Code desktop; Sonnet 5.6.
+- Session objective: run on localhost, reload December sample records, UI polish, redesign Add Extra Card Years.
+- Development phase: post-merge UI polish; release not done.
+- Context notes: not compacted; one tool call was interrupted by a session restart mid-build, then the work was resumed. Older items are carried from the previous snapshot.
 
 ## 2. Current Project State
-- Plan: `docs/tasks/vip-plan.md`. Staff guide: `docs/tasks/vip-guide.md`. Papers to ask the company: `docs/tasks/company-requests.md`.
-- VIP features work on localhost only. Nothing committed, released or migrated for this work.
-- New data: additive table `VipRecord` in `dataconnect/schema/schema.gql`; services `src/server/services/vip-work/`; UI `src/panels/admin/components/vip-work.tsx`.
-- Current focus: a live walkthrough for the owner in Google Chrome, one feature per "next". Features 1-3 of 8 shown (card validity; late payment hold and date fix; lost card, card QR, POS list). Next is 4: extra years, points correction, contact change, upgrade hold. Then 5 POS upload and hotel booking, 6 Entrance and Counter, 7 Card Misuse and Messages, 8 Reports, Settings and VIP Requests.
+- App runs at http://localhost:3000 (Browser pane preview server `dev`, restarted this session); emulators run in terminal tab `c1` (`npm run emulators`; one `Ctrl+C` saves). Test emulators are stopped.
+- Local data: December 2026 sample records reloaded and saved with `npm run db:save`; old data copied to `.firebase/local-baseline-dec13`. Since then the owner added 9 pending extra-years requests (not yet approved, and not in the saved baseline until the emulators stop or `db:save` runs).
+- Signed Notice upload works for the owner (requests were sent from the new dialog).
 
 ## 3. Important Decisions
+- Signed Notice is a file only (no number box), PDF/JPG/PNG; the same file counts as the same notice.
+- Designs are shown first and built only after the owner approves.
+- Owner preferences: labels capitalize each word; button labels two words maximum (stated for the approval buttons); address as "Dos"; plain English or Taglish.
+- Still in force from earlier: row menus colored per action, newest-first lists, dashboards read the Activity log, no OCR on manual Government ID upload, full government ID on the customer page.
 - Git writes and deployments need a direct owner command.
-- Company rulebook and signed agreements are the primary business sources. VIP decisions of 2026-12-27 are in the dated amendments and `docs/implementation/decision-register.md`.
-- Features waiting for company papers stay off on the live site (`AFHOMES_*_LIVE` switches; see `docs/deployment/deployment-record.md`).
-- The API calls the Counter area `outlet` (`vipAreaPath` in `src/data/contracts/vip-work.ts`) because a Chrome ad blocker drops addresses containing "counter".
-- Address the owner as "Dos"; plain English or Taglish.
-- A session `/goal` ("finish all the remaining tasks/phases") keeps firing a stop hook; Phase 14 needs outside inputs. `/goal clear` stops it.
 
 ## 4. Completed Work
-- Phases 1-13 (rules, validity, late hold and date fix, approvals, lost card, card QR, POS list, upgrade hold, extra years, corrections, POS upload, points QR and email queue, hotel stay, entrance, card misuse, counter slips, reports, upgrade credit).
-- This session: Counter address fix, plus a test in `src/modules/vip-work/rules.test.ts`.
-- Browser test on localhost saved sample records: VIP Settings (room "Sample Room A", entrance fees 200/300, counter "Sample Restaurant", officer), one entrance visit, one misuse case, one complaint, 17 queued statements (email off), one hotel booking, 3 extra-year requests still waiting for approval, one counter slip, paper pad SAMPLE-PAD-1, paper slip PAPER-5.
+- Sample data: `npm run db:sample:history -- --month --apply` (40 customers, 28 contracts and sales, 84 payments, 23 memberships, 21 commissions, 6 sellers; no Activity log entries).
+- Dashboard labels in Title Case (`src/panels/admin/dashboard/`, `dashboard-kpi.tsx`, `reports-panel.tsx`, two tests).
+- Signed notice upload: `src/server/storage.ts` (`vip-notices/{sha256}.{ext}`), routes `src/app/api/v1/memberships/requests/notice/` and `notice/[id]/`, `src/server/services/vip-requests.ts`, data contracts and repositories, `membership-f7.test.ts`.
+- Add Extra Card Years redesign: `vip-changes.tsx`, new `years-preview.tsx` (+ test), `form-dialog.tsx` (`size="xl"`), `file-picker.tsx` (`variant="field"`). Preview loads by itself; button "Request Approval".
+- VIP Requests button now "Approve All (N)".
+- Design artifacts (private): https://claude.ai/artifact/CEA1usGdA57ntZRREoVME7 and https://claude.ai/artifact/1Wohi5Pd9TZBU96bymb6xG.
+- A leftover test database process from earlier (port 9596) was stopped with the owner's approval.
 
 ## 5. Git Working Tree
-- Staged: none. Deleted or renamed: none.
-- Unstaged (this session): 63 files (`git diff --stat`: 2995 insertions, 229 deletions), in `dataconnect/`, `docs/`, `scripts/db-seed.ts` and `src/`, plus this snapshot file.
-- Untracked (this session): `docs/tasks/{company-requests,vip-guide,vip-plan}.md`; new routes under `src/app/api/v1/{memberships,scheduled,stay-points,vip}`; new contracts, modules, components and services for the VIP work.
-- Unfinished: none mid-edit.
+- Staged: none. Renamed: none.
+- Deleted (earlier session): `src/panels/admin/components/contract-cards.tsx`.
+- Unstaged: 192 tracked files (`git diff --stat`, 1406 insertions, 1275 deletions); mix of this and earlier sessions. 5 generated files under `dataconnect/.dataconnect/schema/main/` are pre-existing, not to be committed as session work.
+- Untracked, this session: the two notice route files, `years-preview.tsx`, `years-preview.test.tsx`.
+- Untracked, earlier sessions: `docs/tasks/placeholder-fixes.md`, `data/seed/audit-rows{,.test}.ts`, `accreditation-row.tsx`, `info-box.tsx`, `dashboard/activity-feed{,.test}.ts`, `notifications/actionable-rows.test.ts`, `modern/menu-arrange{,.test}.ts`, `modern/menu-groups.tsx`, `forms/modern/card-scan.css`, `forms/placeholder-guard.test.ts`.
 
 ## 6. Pending Tasks
-- Finish the walkthrough (features 4-8), only when the owner says next.
-- Untested in the browser: counter Collect Payment, Daily Check, Void Slip, Check POS Lines, POS bill upload, POS list and report downloads, approving requests, phone size.
-- Owner: try a real printer and card scanner.
-- From the company: Terms of Use v4, Upgrade Agreement and Annex A, fees, room prices, holiday list, counters and officers, real POS export and card list format. Also EmailJS account and keys, and approval of the Privacy Policy wording.
-- Phase 14: compare company test cards, training, parallel Excel run, release and database change, Google schedule, live sample refresh - each on the owner's command.
-- Carried over from the 2026-12-27 snapshot, not re-checked: the failed `release/v1.0` build fix for the live ID scan, `portal.afhomes.com.ph` DNS, removal of live sample data before January 2027 closing or payroll, open questions to the President.
+- Owner decision: commit and push (no command given).
+- Extra card years stay off on the live site until the company's signed notice exists (`AFHOMES_EXTRA_YEARS_LIVE`).
+- Told to the owner earlier: government ID still masked in the customer wizard review and staff and seller profiles; "More actions" menus in detail panels do not group or recolor; contract start date entry not confirmed; print preview revision label removal not confirmed.
+- Carried, not re-checked: push `release/v1.0` only after live database tables, columns and member app secret are prepared; confirm three merge choices (card end date is last valid day; approving a lost-card replacement ends member app sessions; upgrade holds and point corrections left out of member history); owner checks of Customer Search and A-Z sort; VIP walkthrough features 4-8 and Phase 14; `docs/tasks/company-requests.md`; `release/v1.0` ID scan build fix, `portal.afhomes.com.ph` DNS, live sample data removal before January 2027 closing, open questions to the President; 16 older server test failures (`commissions-f6`, `igp`, `rate-issuance`, `rate-recheck`).
 
 ## 7. Verification State
-- After the Counter fix: 6 related tests, `npx tsc --noEmit` and eslint on the changed files pass. Full build not rerun after the fix.
-- Before the fix: `npm run build` pass; lint of `src` and `scripts` and architecture check pass.
-- Emulator suite: 796 passed, 16 failed (older failures in commissions-f6, igp, rate-issuance, rate-recheck); `accreditation-status.test.ts` errored at suite level once and passed alone 15/15.
-- Unit and screen suite: 2069 passed, 8 failed (payment-schemes and role-dialogs passed rerun alone; data-cleanup and print-link older; 4 organization-actions also fail on a clean HEAD copy under load).
-- Not performed: live email sending, printer, scanner, phone size.
+- Tests: `membership-f7` extra-years case passed on test emulators; `years-preview`, `membership-table`, shared modern and forms tests passed (198 in the last run); dashboard and admin component tests passed after the Title Case change. Full suite not run.
+- Lint: passed on the files changed this session (the last button edit linted too). Full `npm run lint` not run; `check-names` reports pre-existing files under `outputs/` and `.playwright-mcp/`.
+- Typecheck: `npx tsc --noEmit` passed after the last layout change.
+- Build: not performed.
+- Browser QA: by the owner's screenshots only; the assistant did not sign in (robot check on the login page).
+- Known failures (earlier): under heavy load some screen tests time out and pass alone.
 
 ## 8. Next Session Instructions
-- First action: ask whether to continue the walkthrough at feature 4, or commit the work (it exists only in the working tree).
-- The dev app (port 3000) and local emulators are the owner's: do not stop them. Never `db:seed` the local emulator.
-- The login has a robot check: the owner signs in; never complete it.
-- Clicking Print opens a blocking browser dialog; POS list and report buttons download files and need permission.
+- First action: ask whether to commit the uncommitted work.
+- Before any release: `npm run lint`, `npm run build`, full test suites.
+- After adding a new server export, restart the dev server if a "is not a function" 500 appears (stale module).
+- Do not stop the owner's emulators or dev app without asking. Never `db:seed` the local emulator.
+- Server tests use separate emulators: `npm run emulators:test`, `npm run db:seed:test`, `npm run test:emulators`.
 
 ## 9. Execution Recommendation
-- Phase: VIP Phase 14.
-- Recommended next mode: normal.
-- Recommended model: Sonnet for walkthrough and testing; Opus for money or points rule changes.
-- Effort: medium.
+- Phase: commit, then release preparation.
+- Recommended next mode: normal for the commit; plan first for the release.
+- Recommended model: Sonnet for commit and UI; Opus for live database changes.
+- Effort: medium; high for release.
 - Ultracode: off.
-- Token optimization: start a new session; read only the files the task touches.
-- Reason: the remaining work is checking and waiting for inputs.
+- Token optimization: start a new session.
+- Reason: a live database change is high risk.
 
 <!-- SESSION_SNAPSHOT_END -->

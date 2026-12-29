@@ -384,7 +384,7 @@ describe("CameraCaptureDialog auto capture cadence", () => {
     expect(autoCapture).toHaveBeenCalled();
   });
 
-  it("shows what the reader misses in the live bar, above the preview and not over it", async () => {
+  it("shows what the reader misses in the live bar, below the preview and not over it", async () => {
     liveCamera();
     const autoCapture = vi.fn().mockResolvedValue({ accepted: false, hint: "Keep all four corners of the card in view." });
     render(<CameraCaptureDialog open onClose={vi.fn()} onCapture={vi.fn()} cardGuide mirrorFrontCamera={false} autoCapture={autoCapture} />);
@@ -527,7 +527,7 @@ describe("CameraCaptureDialog auto capture cadence", () => {
     expect(screen.getByText("Looks good. Press Capture photo.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Flip camera" }));
     await start();
-    expect(screen.getByText(/^Looking for a clear shot/)).toBeInTheDocument();
+    expect(screen.getByText("It captures by itself once the card can be read.")).toBeInTheDocument();
     expect(screen.queryByText(/Auto capture stopped/)).toBeNull();
   });
 });

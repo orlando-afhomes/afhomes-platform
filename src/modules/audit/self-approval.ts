@@ -6,3 +6,6 @@ export function selfApprovalNote(enteredBy: string | null | undefined, approverI
   if (!enteredBy || enteredBy !== approverId) return undefined;
   return `Self-approved: the approver also ${subject}.`;
 }
+
+/** The screen form of a history note. The stored record keeps the full sentence. */
+export const shortHistoryNote = (note: string) => (note.startsWith("Self-approved") ? "Self-approved" : note);

@@ -1,6 +1,7 @@
 "use client";
 
 import { validUntilText } from "@/modules/membership/rules";
+import { labelCase } from "@/shared/lib/label-case";
 import { ReadOpenedRecord } from "../notifications/record-read";
 
 import { EMPTY } from "@/shared/lib/empty-value";
@@ -11,7 +12,7 @@ import { recordLabel } from "@/shared/lib/record-label";
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BadgeCheck, CalendarDays, Coins, CreditCard, FileText, IdCard, Trash2 } from "lucide-react";
+import { Crown, BadgeCheck, CalendarDays, Coins, CreditCard, FileText, IdCard, Trash2 } from "lucide-react";
 import { useApproveCustomer, useContractsPage, useDeleteRejectedCustomer, useDiscardCustomerDraft, useMemberships, useOperation, usePaymentSchemes, usePaymentsPage, useRejectCustomer, useSaleOfContract, useSendBackCustomer } from "@/data/business-queries";
 import { useAccessSnapshot } from "@/data/access-snapshot";
 import { canPrepareVipContract, isEditableContractStatus, preferOpenContract } from "@/modules/contracts/rules";
@@ -108,23 +109,26 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
   const activity = (() => {
     const items: { id: string; label: string; timestamp: string }[] = [];
     if (customer?.statusHistory?.length) {
-      customer.statusHistory.forEach((entry, index) => items.push({ id: `${customer.id}-${index}-${entry.status}`, label: `Registration ${humanize(entry.status).toLowerCase()}`, timestamp: entry.at }));
+      customer.statusHistory.forEach((entry, index) => items.push({ id: `${customer.id}-${index}-${entry.status}`, label: labelCase(`Registration ${humanize(entry.status).toLowerCase()}`), timestamp: entry.at }));
     } else if (customer?.submittedAt) {
-      items.push({ id: `${customer.id}-submitted`, label: "Customer record submitted", timestamp: customer.submittedAt });
+      items.push({ id: `${customer.id}-submitted`, label: "Customer Record Submitted", timestamp: customer.submittedAt });
     }
     for (const event of contract?.history ?? []) {
       items.push({ id: `${contract?.id}-${event.at}-${event.event}`, label: formatNotificationAction(event.event), timestamp: event.at });
     }
     if (sale?.confirmedDate) {
-      items.push({ id: `${sale.id}-confirmed`, label: recordLabel("Sale confirmed", customer?.displayName, tierName(contract?.productCode)), timestamp: sale.confirmedDate });
+      items.push({ id: `${sale.id}-confirmed`, label: "Sale Confirmed", timestamp: sale.confirmedDate });
     }
     for (const event of membership?.history ?? []) {
-      items.push({ id: `${membership?.id}-${event.at}-${event.event}`, label: humanize(event.event), timestamp: event.at });
+      items.push({ id: `${membership?.id}-${event.at}-${event.event}`, label: formatNotificationAction(event.event), timestamp: event.at });
     }
     return items
       .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))
       .slice(0, 3);
   })();
+
+  const membershipActivatedAt = membership?.history.findLast((event) => event.event === "MEMBERSHIP_ACTIVATED")?.at;
+  const dated = (label: string, value: string | null | undefined) => (value ? [{ icon: CalendarDays, label, value: formatDate(value) }] : []);
 
   if (customers.isLoading) {
     return (
@@ -232,26 +236,41 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
             referralReference={ownRecord ? customer.referralReference : null}
             action={applicationPrint ? <ApplicationReprint customerId={customer.id} contractId={contract?.id} /> : undefined}
           />
-          <div className="tw:grid tw:grid-cols-1 tw:items-start tw:gap-6 tw:lg:grid-cols-5">
-            <div className="tw:min-w-0 tw:lg:col-span-3">
-              <LinkedRecordsCard
-                contractLabel={contract ? recordLabel(tierName(contract.productCode) ?? EMPTY, contract.schemeLabel, humanize(contract.status)) : "—"}
-                saleLabel={sale ? recordLabel(humanize(sale.status), customer.displayName, tierName(contract?.productCode)) : "—"}
-                membershipLabel={membership ? humanize(membership.status) : "—"}
-                saleValueCentavos={sale?.valueCentavos ?? null}
-                showSaleValue={ownRecord && sale != null}
-                onOpen={setTab}
-              />
-            </div>
-            <div className="tw:min-w-0 tw:lg:col-span-2 tw:flex tw:flex-col tw:gap-6">
-              <CustomerProgressCard
-                submittedAt={customer.submittedAt ?? null}
-                contractStatus={contract?.status ?? null}
-                membershipStatus={membership?.status ?? null}
-              />
-              <RecentActivityCard items={activity} onViewAll={() => setTab("audit")} />
-            </div>
-          </div>
+          <CustomerProgressCard
+            submittedAt={customer.submittedAt ?? null}
+            contractStatus={contract?.status ?? null}
+            contractDate={contract?.history.findLast((event) => event.event === "CONTRACT_FINALIZED")?.at}
+            membershipStatus={membership?.status ?? null}
+            membershipDate={membershipActivatedAt}
+          />
+          <LinkedRecordsCard
+            contract={contract ? {
+              status: contract.replacedByContractId ? "Replaced" : contract.status,
+              details: [
+                { icon: Crown, label: "VIP Plan", value: tierName(contract.productCode) ?? EMPTY },
+                { icon: CreditCard, label: "Payment Plan", value: contract.schemeLabel || EMPTY },
+                ...dated("Finalized On", contract.history.findLast((event) => event.event === "CONTRACT_FINALIZED")?.at),
+              ],
+            } : null}
+            sale={sale ? {
+              status: sale.status,
+              details: [
+                ...(ownRecord && sale.valueCentavos != null ? [{ icon: Coins, label: "Sale Value", value: formatPeso(sale.valueCentavos) }] : []),
+                ...dated("Recorded On", sale.recordedDate),
+                ...dated("Confirmed On", sale.confirmedDate),
+              ],
+            } : null}
+            membership={membership ? {
+              status: membership.status,
+              details: [
+                ...(ownRecord ? [{ icon: IdCard, label: "Card Number", value: membership.cardId ?? "Not Issued Yet" }] : []),
+                ...dated("Activated On", membershipActivatedAt),
+                { icon: CalendarDays, label: "Valid Until", value: validUntilText(membership) },
+              ],
+            } : null}
+            onOpen={setTab}
+          />
+          <RecentActivityCard items={activity} onViewAll={() => setTab("audit")} />
         </div>
       ) : null}
       {tab === "contract" ? (
@@ -350,7 +369,7 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
           );
         }}
       />
-      <ReasonDialog
+      <ReasonDialog placeholder="What must the Clerk fix?"
         open={review === "send_back"}
         title="Send Back to the Clerk"
         description="The Clerk sees the reason and can fix and resubmit. Nothing is deleted."
@@ -359,7 +378,7 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
         onClose={() => setReview(null)}
         onSubmit={(reason) => sendBack.mutateAsync({ id: customer.id, reason })}
       />
-      <ReasonDialog
+      <ReasonDialog placeholder="Why is this registration rejected?"
         open={review === "reject"}
         title="Reject This Registration"
         description="The record and its history are kept. An Administrator can delete a rejected application afterwards."

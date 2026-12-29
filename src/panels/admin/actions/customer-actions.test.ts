@@ -184,10 +184,10 @@ describe("buildCustomerMenuProps", () => {
     const cb = { ...rowCb(), onPurge: vi.fn() };
     const labels = (status: Status, extra: Partial<CustomerMenuCallbacks> = {}, perms: Partial<CustomerMenuPerms> = {}) =>
       buildCustomerMenuProps(customer(status), { ...FULL_PERMS, canPurge: true, ...perms }, { ...cb, ...extra }).extraItems.map((item) => item.label);
-    expect(labels("draft")).toEqual(["Edit Draft", "Permanent Delete"]);
-    expect(labels("sent_back")).toEqual(["Fix And Resubmit", "Permanent Delete"]);
-    expect(labels("approved", { onContinueContract: vi.fn(), onNewPurchase: vi.fn() }, { hasContract: true })).toEqual(["Continue Contract", "New Purchase", "Correct Data", "Permanent Delete"]);
-    expect(labels("approved")).toEqual(["Prepare Contract", "Correct Data", "Permanent Delete"]);
+    expect(labels("draft")).toEqual(["Edit Draft", "Delete Forever"]);
+    expect(labels("sent_back")).toEqual(["Fix Details", "Delete Forever"]);
+    expect(labels("approved", { onContinueContract: vi.fn(), onNewPurchase: vi.fn() }, { hasContract: true })).toEqual(["Continue Contract", "New Purchase", "Correct Data", "Delete Forever"]);
+    expect(labels("approved")).toEqual(["Prepare Contract", "Correct Data", "Delete Forever"]);
   });
 
   it("exposes an identical action set to row and detail usages across statuses, restrictions and permission combos", () => {

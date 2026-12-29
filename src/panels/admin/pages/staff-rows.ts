@@ -37,6 +37,9 @@ export type AccessFilters = {
 /** Accounts with these system roles belong to sellers, managed in Sales Network. */
 const SELLER_ROLES: ReadonlySet<string> = new Set(["svd", "ssm", "sm", "ost"]);
 
+/** Every role is a seller role. An account that also holds an admin or staff role stays visible. */
+export const isSellerOnly = (account: Account) => account.roleIds.length > 0 && account.roleIds.every((role) => SELLER_ROLES.has(role));
+
 /**
  * Joins staff to accounts. Account-only rows need the Accounts module and
  * loaded policies: before policies load, no account is known to be
@@ -62,9 +65,7 @@ export function buildAccessRows(
   if (canManageAccounts && accountPolicies) {
     for (const account of accounts) {
       const policy = accountPolicies.accounts[account.id];
-      // Seller-only means every role is a seller role. An account that also holds an admin or staff role stays visible.
-      const sellerOnly = account.roleIds.length > 0 && account.roleIds.every((role) => SELLER_ROLES.has(role));
-      if (policy && !policy.linkedToStaff && !sellerOnly) rows.push({ kind: "account", id: account.id, account });
+      if (policy && !policy.linkedToStaff && !isSellerOnly(account)) rows.push({ kind: "account", id: account.id, account });
     }
   }
   return rows;

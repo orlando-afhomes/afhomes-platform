@@ -13,7 +13,7 @@ export function SignInView({ t, language }: DoorProps) {
         <h1>{t("welcomeBack")}</h1>
         <p className="member-lead">{t("signInLead")}</p>
       </div>
-      <SignInForm language={language} text={pickText(language, [...FAILURE_KEYS, "vipNumber", "vipNumberHint", "pin", "pinHint", "showPin", "hidePin", "remember", "signIn", "needVip", "needPin", "signInFailed"])} />
+      <SignInForm language={language} text={pickText(language, [...FAILURE_KEYS, "vipNumber", "vipNumberHint", "vipNumberExample", "pinExample", "pin", "pinHint", "showPin", "hidePin", "remember", "signIn", "needVip", "needPin", "signInFailed"])} />
       <Link href="/customer/activate" className="member-button member-button--quiet">{t("haveCode")}</Link>
       <details className="member-fold">
         <summary>{t("forgotTitle")}</summary>
@@ -27,7 +27,7 @@ export function SignInView({ t, language }: DoorProps) {
 export function ActivateView({ t, language }: DoorProps) {
   const text = {
     ...pickText(language, [
-      ...FAILURE_KEYS, "vipNumber", "vipNumberHint", "code", "codeHint", "next", "back", "choosePin", "choosePinLead", "newPin", "againPin", "showPin", "hidePin",
+      ...FAILURE_KEYS, "vipNumber", "vipNumberHint", "vipNumberExample", "codeExample", "pinExample", "code", "codeHint", "next", "back", "choosePin", "choosePinLead", "newPin", "againPin", "showPin", "hidePin",
       "ruleSix", "ruleSimple", "ruleBirthday", "ruleSame", "ruleDone", "ruleOpen", "openApp", "needVip", "needCode", "pinFormat", "pinSimple", "pinWeak", "pinDifferent", "codeFailed", "maybeOpen", "signIn", "welcome", "activateLead",
     ]),
     step1: t("step", 1, 2),

@@ -63,7 +63,7 @@ export function VipCommissionCorrectionDialog({ sale, canApprove, onClose }: { s
         <TextField label="Closing seller rate (%)" hint="Leave blank to keep the frozen rate." value={dsc} onChange={setDsc} inputMode="decimal" />
         {referrer !== "none" ? <TextField label="Referrer rate (%)" hint="Leave blank to use the applicable approved rate." value={dri} onChange={setDri} inputMode="decimal" /> : null}
       </> : null}
-      <TextField label="Reason" required value={reason} onChange={setReason} />
+      <TextField placeholder="Why is the referrer or rate changing?" label="Reason" required value={reason} onChange={setReason} />
     </FormDialog>
   );
 }
@@ -157,14 +157,14 @@ export function SalesTab() {
     <>
       {dialog}
       {correction ? <VipCommissionCorrectionDialog sale={correction} canApprove={canApprove} onClose={() => setCorrection(null)} /> : null}
-      <ReasonDialog open={defaultSale !== null} title="Mark Sale as Stopped Paying" description={defaultSale?.customerName ?? ""} confirmText="Stopped Paying" tone="warning" successText="Sale marked as Stopped Paying." onClose={() => setDefaultSale(null)} onSubmit={(reason) => defaultSale ? markDefaulted.mutateAsync({ id: defaultSale.id, reason }) : Promise.resolve()} />
+      <ReasonDialog placeholder="Last payment date and what the customer said" open={defaultSale !== null} title="Mark Sale as Stopped Paying" description={defaultSale?.customerName ?? ""} confirmText="Stopped Paying" tone="warning" successText="Sale marked as Stopped Paying." onClose={() => setDefaultSale(null)} onSubmit={(reason) => defaultSale ? markDefaulted.mutateAsync({ id: defaultSale.id, reason }) : Promise.resolve()} />
       {referredView ? null : <AdminStatGrid>
         <AdminStatCard loading={summary.isLoading} error={summary.error} label="Confirmed" value={<Money value={totals.confirmed} />} icon={BadgeCheck} tone="brand" description={`${totals.confirmedCount} sale(s)`} />
         <AdminStatCard loading={summary.isLoading} error={summary.error} label="Pending" value={<Money value={totals.pending} />} icon={Clock} tone="warning" description={`${totals.pendingCount} sale(s)`} />
         <AdminStatCard loading={summary.isLoading} error={summary.error} label="Overall Recorded" value={<Money value={totals.overall} />} icon={Receipt} tone="info" />
         <AdminStatCard loading={summary.isLoading} error={summary.error} label="Confirmed This Period" value={<Money value={inPeriod} />} icon={CalendarCheck} tone="violet" description="After refunds and reversals" />
       </AdminStatGrid>}
-      <FilterBar search={search} onSearch={(value) => { setSearch(value); setPage(1); setSelected(new Set()); }} searchLabel="Search sales" filters={[...(scopes.length > 1 ? [{ label: "Show", value: scope, onChange: (value: string) => { setScope(value as SalesScope); setPage(1); setSelected(new Set()); }, options: scopes }] : []), { label: "Sale status filter", value: status, onChange: (value: string) => { setStatus(value); setPage(1); setSelected(new Set()); }, options: canApprove ? [...STATUS_OPTIONS, { value: "no-payment", label: "No approved receipt for 90 days" }] : STATUS_OPTIONS }]}>
+      <FilterBar search={search} onSearch={(value) => { setSearch(value); setPage(1); setSelected(new Set()); }} searchLabel="Search sales" searchPlaceholder="Customer or seller name" filters={[...(scopes.length > 1 ? [{ label: "Show", value: scope, onChange: (value: string) => { setScope(value as SalesScope); setPage(1); setSelected(new Set()); }, options: scopes }] : []), { label: "Sale status filter", value: status, onChange: (value: string) => { setStatus(value); setPage(1); setSelected(new Set()); }, options: canApprove ? [...STATUS_OPTIONS, { value: "no-payment", label: "No approved receipt for 90 days" }] : STATUS_OPTIONS }]}>
         <StandardDateField label="Period from" value={from} onChange={setFrom} className="tw:md:min-w-0 tw:md:flex-1" />
         <StandardDateField label="Period to" value={to} onChange={setTo} className="tw:md:min-w-0 tw:md:flex-1" />
       </FilterBar>

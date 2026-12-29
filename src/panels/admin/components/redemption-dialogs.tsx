@@ -57,7 +57,7 @@ export function PublishVersionDialog({ open, overview, onClose }: { open: boolea
         </fieldset>
       ))}
       <Button type="button" variant="outline" onClick={() => setRows((current) => [...current, { venueId: overview.venues[0]?.id ?? "", roomType: "", weekday: "", weekend: "" }])}><Plus aria-hidden="true" /> Add Row</Button>
-      <TextAreaField label="Reason for the change" value={note} onChange={setNote} />
+      <TextAreaField placeholder="Why are the points per night changing?" label="Reason for the change" value={note} onChange={setNote} />
     </FormDialog>
   );
 }
@@ -80,7 +80,7 @@ export function HolidayDialog({ open, onClose }: { open: boolean; onClose: () =>
   return (
     <FormDialog open={open} title="Add Holiday" description="A holiday night uses weekend points. Confirmed bookings are not repriced." submitText="Add Holiday" pending={act.isPending} error={error} onClose={close} onSubmit={() => void submit()}>
       <StandardDateField label="Date" required value={date} onChange={setDate} />
-      <TextField label="Name" required value={name} onChange={setName} />
+      <TextField placeholder="Independence Day" label="Name" required value={name} onChange={setName} />
     </FormDialog>
   );
 }

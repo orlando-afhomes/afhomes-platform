@@ -50,7 +50,7 @@ describe("DashboardKpiCard", () => {
     const pill = screen.getByText("+16.7%").parentElement;
     expect(pill?.className).toContain("tw:bg-success/10");
     expect(screen.getByText(`Up +16.7% compared with ${previousLabel}`)).toHaveClass("tw:sr-only");
-    expect(screen.getByText(/vs\. previous period/)).toBeInTheDocument();
+    expect(screen.getByText(/Vs\. Previous Period/)).toBeInTheDocument();
     expect(screen.getByText("Past 28 Days,")).toHaveClass("tw:sr-only");
   });
 
@@ -65,14 +65,14 @@ describe("DashboardKpiCard", () => {
     expect(flat).not.toContain("destructive");
   });
 
-  it("says New or No comparison available instead of inventing a percentage", () => {
+  it("says New or No Comparison Available instead of inventing a percentage", () => {
     card({ scope: "Past 28 Days", trend: { result: { kind: "new" }, previousLabel } });
     expect(screen.getByText("New")).toBeInTheDocument();
     expect(screen.queryByText(/%/)).toBeNull();
     cleanup();
     card({ scope: "Past 28 Days", trend: { result: { kind: "none" }, previousLabel } });
-    expect(screen.getByText("No comparison available")).toBeInTheDocument();
-    expect(screen.queryByText(/vs\. previous period/)).toBeNull();
+    expect(screen.getByText("No Comparison Available")).toBeInTheDocument();
+    expect(screen.queryByText(/Vs\. Previous Period/)).toBeNull();
   });
 
   it("keeps the decorative wave out of the accessibility tree", () => {

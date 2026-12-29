@@ -50,8 +50,8 @@ it.each([
 
   fireEvent.click(await screen.findByRole("button", { name: "Actions for Platinum" }));
   await waitFor(() => expect(settingsRequested).toBe(true));
-  if (deleteOn) await screen.findByRole("menuitem", { name: "Delete Level" });
-  expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent?.trim())).toEqual(["Edit Level", transition, ...(deleteOn ? ["Delete Level"] : [])]);
+  if (deleteOn) await screen.findByRole("menuitem", { name: /^Delete Level/ });
+  expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent?.trim())).toEqual(["Edit Level", transition, ...(deleteOn ? ["Delete LevelErases linked records too"] : [])]);
   await user.keyboard("{Escape}");
 
   fireEvent.click(screen.getByRole("row", { name: "Open Platinum" }));

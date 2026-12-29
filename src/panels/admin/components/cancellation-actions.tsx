@@ -10,9 +10,9 @@ import { ConfirmCancellationDialog, DeclineCancellationDialog } from "./contract
 
 type Decision = "confirm" | "decline";
 
-function cancellationItems(contract: ContractView, canDecide: boolean, reviewerId: string, open: (decision: Decision) => void): RowActionItem[] {
+function cancellationItems(contract: ContractView, canDecide: boolean, reviewerId: string, isSuperAdmin: boolean, open: (decision: Decision) => void): RowActionItem[] {
   const request = contract.cancellation;
-  if (!canDecide || request?.status !== "requested" || request.requestedBy === reviewerId) return [];
+  if (!canDecide || request?.status !== "requested" || (request.requestedBy === reviewerId && !isSuperAdmin)) return [];
   return [
     { key: "confirm", label: "Confirm Cancellation", variant: "destructive", icon: CircleX, onClick: () => open("confirm") },
     { key: "decline", label: "Decline Cancellation", variant: "warning", icon: Ban, onClick: () => open("decline") },
@@ -24,7 +24,9 @@ export function useCancellationActions() {
   const { identity } = useDevIdentity();
   const [selection, setSelection] = useState<{ contract: ContractView; decision: Decision } | null>(null);
   const close = () => setSelection(null);
-  const itemsFor = (contract: ContractView) => cancellationItems(contract, canDecide, identity.id, (decision) => setSelection({ contract, decision }));
+  // Doc 01: a Super Administrator may both request and decide a cancellation; everyone else needs a second person.
+  const isSuperAdmin = identity.status === "active" && identity.roles.includes("super_admin");
+  const itemsFor = (contract: ContractView) => cancellationItems(contract, canDecide, identity.id, isSuperAdmin, (decision) => setSelection({ contract, decision }));
   const dialogs = !selection || !canDecide ? null : selection.decision === "confirm" ? (
     <ConfirmCancellationDialog contract={selection.contract} open onClose={close} />
   ) : (

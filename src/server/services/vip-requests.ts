@@ -23,6 +23,7 @@ import { loadProducts } from "@/server/repositories/catalog";
 import { customerColumns, loadContract, loadCustomer, loadCustomers, loadLedgerEntries, loadMembership, loadMembershipForContract, loadMemberships } from "@/server/repositories/records";
 import { withDeemedClaim } from "@/server/services/card-claim";
 import { assertSecondPerson, conflict, invalid, newId, notFound, today, transact, versionedUpdate, type AuditSpec } from "@/server/services/common";
+import { NOTICE_ID_PATTERN, downloadNoticeFile, statNoticeFile, storeNoticeFile } from "@/server/storage";
 import { ledgerOf } from "@/server/services/stay-ledger";
 import { movementOf } from "@/server/services/vip-work/movement";
 
@@ -32,7 +33,7 @@ const extraYearsEnabled = () => process.env.AFHOMES_EXTRA_YEARS_LIVE === "true" 
 type Change = { from: string | null; to: string };
 type Payload = {
   membershipId: string;
-  years?: number; notice?: string;
+  years?: number; notice?: string; noticeName?: string;
   tranche?: number; bucket?: PointsBucket; points?: number;
   customerId?: string; mobile?: Change; email?: Change;
   weekday?: number; weekend?: number;
@@ -112,6 +113,8 @@ export async function list(actor: Actor): Promise<VipRequestsOverview> {
       id: row.id, kind: row.kind, status: row.status, membershipId: membership.id,
       customerName: customers.find((item) => item.id === membership.customerId)?.displayName ?? "Unknown customer",
       vipNumber: membership.cardId ?? "", ...text, reason: row.reason, reference: row.proofReference,
+      // Requests made before the upload hold a typed notice number and have no file.
+      noticeId: row.payload.notice && NOTICE_ID_PATTERN.test(row.payload.notice) ? row.payload.notice : null,
       requestedBy: row.requestedByUser, decisionNote: row.decision?.note ?? null, createdAt: row.createdAt,
     });
   }
@@ -124,21 +127,36 @@ function yearsBlocked(membership: Membership, contract: Contract, notice: string
   if (contract.replacedByContractId) return "The card was upgraded or replaced.";
   if (membership.validityEndDate && membership.validityEndDate < today()) return "The card has already ended.";
   const used = requests.some((row) => row.kind === "extra_years" && row.status !== "rejected" && row.payload.membershipId === membership.id
-    && row.payload.notice?.toLowerCase() === notice.toLowerCase());
+    && row.payload.notice === notice);
   return used ? "This notice was already used on this card." : null;
 }
 
 const newEnd = (membership: Membership, years: number) =>
   membership.validityEndDate ? computeValidityEnd(addDaysToDate(membership.validityEndDate, 1)!, years) : null;
 
-function checkYears(years: number, notice: string) {
+export async function uploadNotice(actor: Actor, bytes: Buffer, fileName: string | null) {
+  requireModuleAction(actor, "membership", "view");
+  requireOperation(actor, "vip.change.request");
+  if (!extraYearsEnabled()) throw conflict("extra_years_off", "Extra card years are not switched on yet.");
+  return storeNoticeFile(actor, bytes, fileName);
+}
+
+export async function downloadNotice(actor: Actor, noticeId: string) {
+  requireModuleAction(actor, "membership", "view");
+  if (!hasOperationPermission(actor.identity, "vip.change.approve")) requireOperation(actor, "vip.change.request");
+  return downloadNoticeFile(noticeId);
+}
+
+/** Returns the file name of the uploaded notice. */
+async function checkYears(years: number, notice: string): Promise<string> {
   if (!extraYearsEnabled()) throw conflict("extra_years_off", "Extra card years are not switched on yet.");
   if (!Number.isInteger(years) || years < 1 || years > 20) throw invalid("Enter 1 to 20 extra years.", { years: "Enter 1 to 20." });
-  if (!notice.trim()) throw invalid("Enter the signed notice.", { notice: "Enter the signed notice." });
+  if (!NOTICE_ID_PATTERN.test(notice)) throw invalid("Upload the signed notice.", { notice: "Upload the signed notice." });
+  return (await statNoticeFile(notice)).fileName;
 }
 
 async function previewYears(actor: Actor, input: Extract<VipRequestAction, { action: "preview-years" }>): Promise<ExtraYearsPreviewRow[]> {
-  checkYears(input.years, input.notice);
+  await checkYears(input.years, input.notice);
   if (!input.membershipId && !input.productCodes.length) throw invalid("Choose at least one card level.", { productCodes: "Choose a card level." });
   const [memberships, customers, products, requests] = await Promise.all([loadMemberships(), loadCustomers(), loadProducts(), allRequests()]);
   const rows: ExtraYearsPreviewRow[] = [];
@@ -148,7 +166,7 @@ async function previewYears(actor: Actor, input: Extract<VipRequestAction, { act
     const found = await loadContract(stored.contractId);
     if (!found || !canSeeContractRecord(actor.identity, found.contract)) continue;
     const membership = await withDeemedClaim(actor, stored);
-    const skipped = yearsBlocked(membership, found.contract, input.notice.trim(), requests);
+    const skipped = yearsBlocked(membership, found.contract, input.notice, requests);
     rows.push({
       membershipId: membership.id, vipNumber: membership.cardId!,
       customerName: customers.find((item) => item.id === membership.customerId)?.displayName ?? "Unknown customer",
@@ -160,9 +178,9 @@ async function previewYears(actor: Actor, input: Extract<VipRequestAction, { act
 }
 
 async function requestYears(actor: Actor, input: Extract<VipRequestAction, { action: "request-years" }>): Promise<number> {
-  checkYears(input.years, input.notice);
+  const noticeName = await checkYears(input.years, input.notice);
   const reason = input.reason.trim();
-  const notice = input.notice.trim();
+  const notice = input.notice;
   if (!reason) throw invalid("Enter the reason.", { reason: "Enter the reason." });
   if (!input.membershipIds.length) throw invalid("Choose at least one card.");
   let done = 0;
@@ -170,7 +188,7 @@ async function requestYears(actor: Actor, input: Extract<VipRequestAction, { act
     const { membership, contract } = await visible(actor, id);
     // Read after the membership, so a request saved in between fails the version check.
     if (yearsBlocked(membership, contract, notice, await allRequests())) continue;
-    await insertRequest(actor, membership, "extra_years", { membershipId: id, years: input.years, notice }, reason, notice,
+    await insertRequest(actor, membership, "extra_years", { membershipId: id, years: input.years, notice, noticeName }, reason, noticeName,
       BUSINESS_AUDIT_ACTIONS.EXTRA_YEARS_REQUESTED, { previousValue: membership.validityEndDate ?? "not claimed", newValue: `+${input.years} year(s)` });
     done += 1;
   }
@@ -285,12 +303,12 @@ async function decideOne(actor: Actor, request: RequestRow, approved: boolean, n
   }
   const { payload } = request;
   if (request.kind === "extra_years") {
-    checkYears(payload.years!, payload.notice!);
+    const noticeName = await checkYears(payload.years!, payload.notice!);
     const others = (await allRequests()).filter((row) => row.id !== request.id);
     const blocked = yearsBlocked(membership, contract, payload.notice!, others.filter((row) => row.status === "approved"));
     if (blocked) throw conflict("not_eligible", `${membership.cardId}: ${blocked} Reject this request.`);
     const end = newEnd(membership, payload.years!);
-    const extension = { years: payload.years!, notice: payload.notice!, date: today(), requestId: request.id, from: membership.validityEndDate, to: end };
+    const extension = { years: payload.years!, notice: noticeName, date: today(), requestId: request.id, from: membership.validityEndDate, to: end };
     const state: CardState = { issueNumber: 1, ...membership.cardState, extensions: [...(membership.cardState?.extensions ?? []), extension] };
     const bump = touch(membership, state);
     const field = end ? versionedUpdate("membership", "member", "member", "v", "cardState: $state, validityEndDate: $end") : bump.field;

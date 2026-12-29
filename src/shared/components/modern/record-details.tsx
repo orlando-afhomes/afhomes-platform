@@ -132,7 +132,8 @@ export function DetailHistory({ history }: { history: ReadonlyArray<DetailHistor
     <section aria-label="History" className={CARD}>
       <SectionHeading icon={<History />} tone="neutral" title="History" />
       <ol className="tw:m-0 tw:flex tw:list-none tw:flex-col tw:gap-4 tw:border-l tw:border-border tw:p-0 tw:pl-5">
-        {history.map((item) => (
+        {/* Callers list events oldest first; the screen shows the newest at the top. */}
+        {[...history].reverse().map((item) => (
           <li key={item.key} className="tw:relative tw:flex tw:flex-col tw:gap-0.5">
             <span
               aria-hidden="true"

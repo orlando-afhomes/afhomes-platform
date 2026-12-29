@@ -43,7 +43,7 @@ export function RestaurantReservationsTable({ selected }: { selected?: MemberQrH
     <section aria-label="Restaurant reservations" className="tw:flex tw:flex-col tw:gap-3">
       <h3 className="tw:flex tw:items-center tw:gap-2 tw:text-base tw:font-semibold"><UtensilsCrossed aria-hidden="true" className="tw:size-4 tw:text-primary" /> Restaurant Reservations</h3>
       <DataTable data={rows} columns={columns} getRowId={(row) => row.id} caption="Restaurant Reservations" emptyText="No reservations yet." />
-      <ReasonDialog
+      <ReasonDialog placeholder="Why is this reservation cancelled?"
         open={cancelling !== null}
         title="Cancel This Reservation?"
         description={cancelling ? `Reservation ${cancelling.reference} for ${cancelling.guestName} will be cancelled.` : ""}

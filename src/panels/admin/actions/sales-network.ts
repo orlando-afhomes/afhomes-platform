@@ -1,4 +1,4 @@
-import { ArrowLeftRight, BadgeCheck, Ban, CircleCheck, CircleX, Pencil, Power, RefreshCw, Trash2, Undo2 } from "lucide-react";
+import { ArrowLeftRight, BadgeCheck, Ban, CircleCheck, CircleX, Clock, Pencil, Power, RefreshCw, Trash2, UserMinus } from "lucide-react";
 import { getCurrentAccreditationRecord } from "@/modules/accreditation/eligibility";
 import { isRenewalAllowed, manilaToday } from "@/modules/accreditation/dates";
 import type { AccreditationRecord } from "@/modules/accreditation/types";
@@ -44,18 +44,18 @@ export type MemberMenuCallbacks = {
 };
 
 export function memberDeleteBlock(member: OrgMember, members: readonly OrgMember[], actorMemberId: string | null | undefined) {
-  if (actorMemberId === member.id) return "You cannot delete your own seller record.";
-  if (members.some((item) => item.parentId === member.id)) return "Move this seller's team first (Transfer), then delete.";
+  if (actorMemberId === member.id) return "You cannot remove your own seller record.";
+  if (members.some((item) => item.parentId === member.id)) return "Move this seller's team first, then remove this seller.";
   return null;
 }
 
 export function memberDeleteConfirmation(member: OrgMember, action: ConfirmRunInput["action"]): ConfirmRunInput {
   return {
-    title: `Delete ${member.displayName}?`,
+    title: `Remove ${member.displayName}?`,
     description: `Remove ${member.displayName} from the system. Past sales and pay records keep their name.`,
-    confirmText: "Delete", danger: true, tone: "destructive", action,
-    successTitle: "Seller deleted.", successDescription: `${member.displayName} has been removed from the system.`,
-    errorTitle: "Delete failed.",
+    confirmText: "Remove Member", danger: true, tone: "destructive", action,
+    successTitle: "Seller removed.", successDescription: `${member.displayName} has been removed from the system.`,
+    errorTitle: "Remove failed.",
   };
 }
 
@@ -65,7 +65,7 @@ export function memberRenewalConfirmation(record: AccreditationRecord, memberNam
 
 /** Transfer target label mirrors the members table: an OST moves to IST, anything else moves to OST. */
 export function transferLabelFor(designation: Designation): string {
-  return designation === "OST" ? "Transfer to Internal Seller (IST)" : "Transfer to Outsourced Seller (OST)";
+  return designation === "OST" ? "Make IST" : "Make OST";
 }
 
 /**
@@ -95,38 +95,34 @@ export function buildMemberMenuProps(
   perms: MemberMenuPerms,
   cb: MemberMenuCallbacks,
 ): MemberMenuProps {
+  // No two items of one menu share a color (owner decision, 2026-12-29). Only the delete that cannot be undone is red.
   const extraItems: RowActionItem[] = [];
-  if (perms.canManage && cb.onEdit) {
-    extraItems.push({ key: "edit", label: "Edit", icon: Pencil, tone: "warning", variant: "warning", onClick: cb.onEdit });
+  const push = (group: string, item: RowActionItem) => extraItems.push({ ...item, group });
+  if (perms.canManage && cb.onEdit) push("Member", { key: "edit", label: "Edit", variant: "info", icon: Pencil, onClick: cb.onEdit });
+  if (perms.canTransfer && member.designation !== "SVD" && cb.onTransfer) {
+    push("Member", { key: "transfer", label: transferLabelFor(member.designation), variant: "teal", icon: ArrowLeftRight, onClick: cb.onTransfer });
   }
   if ((member.status === "active" ? perms.canChangeStatus : perms.canReactivate) && cb.onChangeStatus) {
-    const reactivate = member.status !== "active";
-    extraItems.push({
-      key: reactivate ? "reactivate" : "deactivate",
-      label: reactivate ? "Reactivate" : "Deactivate",
-      // Each risky action keeps its own color: Deactivate gray, Revert Pending yellow, Cancel Accreditation orange, Delete red.
-      ...(reactivate ? { tone: "success" as const } : { variant: "gray" as const }),
-      icon: reactivate ? Power : Ban,
-      onClick: cb.onChangeStatus,
-    });
-  }
-  if (perms.canEditAccreditation && perms.accreditationNone && cb.onSetAccreditation) {
-    extraItems.push({ key: "set-accreditation", label: "Set Accreditation", icon: BadgeCheck, onClick: cb.onSetAccreditation });
-  }
-  if (perms.canRenew && perms.renewalAllowed && cb.onRenew) {
-    extraItems.push({ key: "renew-accreditation", label: "Renew Accreditation", icon: RefreshCw, onClick: cb.onRenew });
+    push("Member", member.status === "active"
+      ? { key: "deactivate", label: "Deactivate", variant: "gray", icon: Ban, onClick: cb.onChangeStatus }
+      : { key: "reactivate", label: "Reactivate", variant: "success", icon: Power, onClick: cb.onChangeStatus });
   }
 
+  // Set, Renew and Mark Accredited never appear together, so they share one color.
+  if (perms.canEditAccreditation && perms.accreditationNone && cb.onSetAccreditation) {
+    push("Accreditation", { key: "set-accreditation", label: "Set Accreditation", variant: "rose", icon: BadgeCheck, onClick: cb.onSetAccreditation });
+  }
+  if (perms.canRenew && perms.renewalAllowed && cb.onRenew) {
+    push("Accreditation", { key: "renew-accreditation", label: "Renew Accreditation", variant: "rose", icon: RefreshCw, onClick: cb.onRenew });
+  }
   const current = perms.accreditationEditable;
   const change = perms.canEditAccreditation ? cb.onAccreditationChange : undefined;
-  if (current === "pending" && change) extraItems.push({ key: "accreditation-accredit", label: "Mark Accredited", variant: "success", icon: CircleCheck, onClick: () => change("active") });
-  if (perms.canTransfer && member.designation !== "SVD" && cb.onTransfer) {
-    extraItems.push({ key: "transfer", label: transferLabelFor(member.designation), variant: "warning", icon: ArrowLeftRight, onClick: cb.onTransfer });
-  }
-  if (current === "active" && change) extraItems.push({ key: "accreditation-revert", label: "Revert Pending", variant: "warning", icon: Undo2, onClick: () => change("pending") });
-  if (current && change) extraItems.push({ key: "accreditation-cancel", label: "Cancel Accreditation", variant: "orange", icon: CircleX, onClick: () => change("cancel") });
-  if (perms.canDelete && cb.onDelete) extraItems.push({ key: "delete", label: "Delete", tone: "danger", variant: "destructive", icon: Trash2, onClick: cb.onDelete });
-  if (perms.canPurge && cb.onDeletePermanently) extraItems.push({ key: "purge", label: "Delete Permanently", tone: "danger", variant: "destructive", icon: Trash2, onClick: cb.onDeletePermanently });
+  if (current === "pending" && change) push("Accreditation", { key: "accreditation-accredit", label: "Mark Accredited", variant: "rose", icon: CircleCheck, onClick: () => change("active") });
+  if (current === "active" && change) push("Accreditation", { key: "accreditation-revert", label: "Set Pending", variant: "warning", icon: Clock, onClick: () => change("pending") });
+  if (current && change) push("Accreditation", { key: "accreditation-cancel", label: "Cancel Accreditation", variant: "violet", icon: CircleX, onClick: () => change("cancel") });
+
+  if (perms.canDelete && cb.onDelete) push("Remove", { key: "delete", label: "Remove Member", description: "Keeps past sales and pay", variant: "orange", icon: UserMinus, onClick: cb.onDelete });
+  if (perms.canPurge && cb.onDeletePermanently) push("Remove", { key: "purge", label: "Delete Forever", description: "Erases linked records too", variant: "destructive", icon: Trash2, onClick: cb.onDeletePermanently });
 
   return { itemName: member.displayName, extraItems };
 }

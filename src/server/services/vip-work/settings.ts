@@ -20,12 +20,12 @@ export async function view(): Promise<VipView> {
   return {
     enabled: true,
     forms: [
-      { key: "room", label: "Add Room Price", fields: [{ name: "name", label: "Room", type: "text", required: true }, { name: "price", label: "Price Per Night (pesos)", type: "number", required: true }, { name: "from", label: "Price Starts", type: "date", required: true, initial: today() }, { name: "units", label: "Number Of Rooms", type: "number", required: true, initial: "1" }] },
+      { key: "room", label: "Add Room Price", fields: [{ name: "name", label: "Room", placeholder: "Deluxe Suite", type: "text", required: true }, { name: "price", label: "Price Per Night (pesos)", type: "number", required: true }, { name: "from", label: "Price Starts", type: "date", required: true, initial: today() }, { name: "units", label: "Number Of Rooms", type: "number", required: true, initial: "1" }] },
       { key: "holiday", label: "Add Holiday", fields: [{ name: "date", label: "Date", type: "date", required: true }] },
       { key: "cutoff", label: "Cancellation Cut-off", fields: [number("days", "Days Before Check-in", hotel.cancelDays)] },
       { key: "fees", label: "Entrance Fees", description: "Companions get the card's VIP discount on these fees. Holidays use the weekend fee.", fields: [{ name: "weekday", label: "Weekday Fee (pesos)", type: "number", required: true }, { name: "weekend", label: "Weekend Fee (pesos)", type: "number", required: true }, { name: "from", label: "Starts", type: "date", required: true, initial: today() }] },
-      { key: "counter", label: "Add Counter", fields: [{ name: "name", label: "Counter", type: "text", required: true }, { name: "hasOfficer", label: "This counter has a VIP Officer", type: "checkbox" }] },
-      { key: "officer", label: "Add VIP Officer Name", description: "The name as the POS prints it.", fields: [{ name: "name", label: "Name", type: "text", required: true }] },
+      { key: "counter", label: "Add Counter", fields: [{ name: "name", label: "Counter", placeholder: "Front Desk", type: "text", required: true }, { name: "hasOfficer", label: "This counter has a VIP Officer", type: "checkbox" }] },
+      { key: "officer", label: "Add VIP Officer Name", description: "The name as the POS prints it.", fields: [{ name: "name", label: "Name", placeholder: "Officer name as printed by the POS", type: "text", required: true }] },
       { key: "limits", label: "Unusual Use Limits", fields: [number("visitsPerMonth", "Visits A Month", limits.visitsPerMonth), number("companionsPerVisit", "Companions A Visit", limits.companionsPerVisit), number("minutesBetween", "Minutes Between Two Counters", limits.minutesBetween), number("repeatsSameCashier", "Slips With The Same Cashier", limits.repeatsSameCashier)] },
     ],
     rows: [

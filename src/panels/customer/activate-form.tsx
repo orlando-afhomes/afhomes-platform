@@ -14,7 +14,7 @@ import { openPage, portalCall } from "./portal-call";
 import { Problem, TextField } from "./text-field";
 
 type Text = FailureText & Record<
-  | "vipNumber" | "vipNumberHint" | "code" | "codeHint" | "next" | "back" | "choosePin" | "choosePinLead" | "newPin" | "againPin" | "showPin" | "hidePin"
+  | "vipNumber" | "vipNumberHint" | "vipNumberExample" | "codeExample" | "pinExample" | "code" | "codeHint" | "next" | "back" | "choosePin" | "choosePinLead" | "newPin" | "againPin" | "showPin" | "hidePin"
   | "ruleSix" | "ruleSimple" | "ruleBirthday" | "ruleSame" | "ruleDone" | "ruleOpen" | "openApp" | "needVip" | "needCode" | "pinFormat" | "pinSimple" | "pinWeak" | "pinDifferent" | "codeFailed" | "maybeOpen" | "signIn" | "welcome" | "activateLead",
   string
 > & { step1: string; step2: string };
@@ -123,12 +123,12 @@ export function ActivateForm({ language, text }: { language: PortalLanguage; tex
         {problemBox}
         <TextField id="member-vip" label={text.vipNumber} hint={text.vipNumberHint} error={errors.vip}>
           {(described) => (
-            <Input {...described} className="member-input member-input--number" autoComplete="username" autoCapitalize="characters" spellCheck={false} value={vipNumber} onChange={(event) => setVipNumber(event.target.value)} />
+            <Input {...described} placeholder={text.vipNumberExample} className="member-input member-input--number" autoComplete="username" autoCapitalize="characters" spellCheck={false} value={vipNumber} onChange={(event) => setVipNumber(event.target.value)} />
           )}
         </TextField>
         <TextField id="member-code" label={text.code} hint={text.codeHint} error={errors.code}>
           {(described) => (
-            <Input {...described} className="member-input member-input--code" inputMode="numeric" autoComplete="one-time-code" value={showCode(code)} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 8))} />
+            <Input {...described} placeholder={text.codeExample} className="member-input member-input--code" inputMode="numeric" autoComplete="one-time-code" value={showCode(code)} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 8))} />
           )}
         </TextField>
         <Button type="submit" className="member-button"><span>{text.next}</span></Button>
@@ -147,8 +147,8 @@ export function ActivateForm({ language, text }: { language: PortalLanguage; tex
       <Heading ref={headingRef} step={text.step2} title={text.choosePin} lead={text.choosePinLead} />
       {/* Lets a password manager save the PIN under the right VIP Number. */}
       <input type="text" autoComplete="username" value={vipNumber} readOnly hidden />
-      <PinField id="member-new-pin" label={text.newPin} error={errors.pin} value={pin} onChange={setPin} autoComplete="new-password" text={text} />
-      <PinField id="member-again-pin" label={text.againPin} error={errors.again} value={again} onChange={setAgain} autoComplete="new-password" text={text} />
+      <PinField id="member-new-pin" label={text.newPin} placeholder={text.pinExample} error={errors.pin} value={pin} onChange={setPin} autoComplete="new-password" text={text} />
+      <PinField id="member-again-pin" label={text.againPin} placeholder={text.pinExample} error={errors.again} value={again} onChange={setAgain} autoComplete="new-password" text={text} />
       <ul className="member-rules">
         {rules.map(([rule, done]) => (
           <li key={rule} data-done={done || undefined}>

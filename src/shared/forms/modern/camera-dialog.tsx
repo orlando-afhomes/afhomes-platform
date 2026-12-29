@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState, type ComponentProps } from "react";
-import { Camera, SwitchCamera } from "lucide-react";
+import { Camera, IdCard, SwitchCamera, X } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/lib/utils";
 import {
@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/shared/ui/dialog";
 import { Spinner } from "@/shared/ui/spinner";
+import "./card-scan.css";
 import { FRAME_GOOD, FRAME_GOOD_MANUAL, FRAME_TIPS, readFrame, type FrameIssue } from "./frame-check";
 
 const MAX_CAPTURE_DIMENSION = 1920;
@@ -43,12 +44,13 @@ export type AutoCaptureVerdict = {
 export type AutoCaptureCheck = (file: File) => Promise<AutoCaptureVerdict>;
 
 type AutoState = { hint: string | null; failed: boolean; stopped: boolean };
+const AUTO_WAITING = "It captures by itself once the card can be read.";
 const AUTO_START: AutoState = { hint: null, failed: false, stopped: false };
 
 function autoStatus({ hint, failed, stopped }: AutoState): string {
   if (stopped) return `${failed && hint ? `${hint} ` : ""}Auto capture stopped. Press Capture photo when the card is in the frame.`;
   if (failed) return `${hint ?? "The photo could not be checked."} Trying again.`;
-  return `Looking for a clear shot. ${hint ?? "It captures by itself once the card can be read."}`;
+  return `Looking for a clear shot. ${hint ?? AUTO_WAITING}`;
 }
 
 export type CameraCaptureDialogProps = {
@@ -62,7 +64,7 @@ export type CameraCaptureDialogProps = {
   onCapture: (file: File) => void;
   /** Front camera for portraits, rear camera for documents and receipts. */
   facingMode?: "user" | "environment";
-  /** Draws an ID-card-shaped guide over the preview so the card is framed straight and close. */
+  /** ID scanner look, with an ID-card-shaped guide over the preview so the card is framed straight and close. */
   cardGuide?: boolean;
   /**
    * Mirror a camera that faces the user, like a selfie (default). Set false for documents: the preview
@@ -371,36 +373,23 @@ export function CameraCaptureDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => (!next ? close() : undefined)}>
-      <DialogContent className="tw:max-h-[calc(100dvh-2rem)] tw:overflow-y-auto tw:sm:max-w-lg" dimParentDialog overlayClassName="tw:bg-black/35 tw:backdrop-blur-sm">
-        <DialogHeader className="tw:flex-row tw:items-start tw:gap-3">
-          <span aria-hidden="true" className="tw:flex tw:size-10 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-xl tw:bg-primary/10 tw:text-primary tw:*:[svg]:size-5">
-            <Camera />
+      <DialogContent className={cn("tw:max-h-[calc(100dvh-2rem)] tw:overflow-y-auto", cardGuide ? "card-scan tw:gap-0 tw:rounded-3xl tw:p-0 tw:sm:max-w-xl" : "tw:sm:max-w-lg")} dimParentDialog overlayClassName="tw:bg-black/35 tw:backdrop-blur-sm">
+        <DialogHeader className={cardGuide ? "card-scan__header" : "tw:flex-row tw:items-start tw:gap-3"}>
+          <span aria-hidden="true" className={cardGuide ? "card-scan__badge" : "tw:flex tw:size-10 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-xl tw:bg-primary/10 tw:text-primary tw:*:[svg]:size-5"}>
+            {cardGuide ? <IdCard /> : <Camera />}
           </span>
           <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-1">
-            <DialogTitle className="tw:text-lg tw:font-bold">{title}</DialogTitle>
-            <DialogDescription>{description}</DialogDescription>
+            <DialogTitle className={cardGuide ? "card-scan__title" : "tw:text-lg tw:font-bold"}>{title}</DialogTitle>
+            <DialogDescription className={cardGuide ? "card-scan__subtitle" : undefined}>{description}</DialogDescription>
           </div>
         </DialogHeader>
+        <div className={cardGuide ? "card-scan__body" : "tw:contents"}>
         {error ? (
           <p role="alert" className="tw:rounded-lg tw:border tw:border-destructive/30 tw:bg-destructive/5 tw:p-3 tw:text-sm tw:text-destructive">{error}</p>
         ) : null}
-        {cardGuide && status === "ready" && live ? (
-          // Above the preview, not over it: a bar on the picture hides the top of the card.
-          <p
-            role="status"
-            aria-live="polite"
-            className={cn(
-              // Two lines high on a phone, so a longer tip does not move the card guide.
-              "camera-dialog__live-tip tw:grid tw:min-h-13 tw:shrink-0 tw:place-items-center tw:rounded-lg tw:sm:min-h-8 tw:px-3 tw:py-1.5 tw:text-center tw:text-sm tw:font-medium tw:text-white",
-              live === "good" && !readerHint ? "tw:bg-primary/90" : "tw:bg-black/75",
-            )}
-          >
-            {live !== "good" ? FRAME_TIPS[live] : auto.stopped ? FRAME_GOOD_MANUAL : readerHint ?? FRAME_GOOD}
-          </p>
-        ) : null}
         <div
           style={boxStyle}
-          className={cn("tw:relative tw:min-h-48 tw:overflow-hidden tw:rounded-xl tw:border tw:border-border tw:bg-black", tall ? "tw:mx-auto tw:max-w-full" : "tw:w-full", !boxStyle && "tw:aspect-video")}
+          className={cn(cardGuide && "card-scan__stage--card", "tw:relative tw:min-h-48 tw:overflow-hidden tw:rounded-xl tw:border tw:border-border tw:bg-black", tall ? "tw:mx-auto tw:max-w-full" : "tw:w-full", !boxStyle && "tw:aspect-video")}
         >
           <video
             ref={videoRef}
@@ -417,7 +406,10 @@ export function CameraCaptureDialog({
           {cardGuide && status === "ready" ? (
             // ID-1 card proportions (85.6 x 54 mm); the guide is only drawn, never cropped into the photo.
             <div aria-hidden="true" className="camera-dialog__card-guide tw:pointer-events-none tw:absolute tw:inset-0 tw:grid tw:place-items-center">
-              <div ref={guideRef} className="tw:aspect-[1.586] tw:w-4/5 tw:max-h-[85%] tw:rounded-xl tw:border-2 tw:border-dashed tw:border-white/90 tw:shadow-[0_0_0_9999px_rgb(0_0_0/0.35)]" />
+              <div ref={guideRef} className="card-scan__frame card-scan__frame--card tw:aspect-[1.586] tw:w-4/5 tw:max-h-[85%]">
+                <i /><i /><i /><i />
+                {autoCapture && !auto.stopped ? <span className="card-scan__line" /> : null}
+              </div>
             </div>
           ) : null}
           {canFlip && status === "ready" ? (
@@ -444,17 +436,24 @@ export function CameraCaptureDialog({
             </div>
           ) : null}
         </div>
-        {autoCapture && status === "ready" ? (
-          <p role="status" aria-live="polite" className="camera-dialog__auto-status tw:text-sm tw:text-muted-foreground">
-            {autoStatus(readerHint ? { ...auto, hint: null } : auto)}
+        {cardGuide && status === "ready" && live ? (
+          // Below the preview, not over it: a bar on the picture hides part of the card.
+          <p role="status" aria-live="polite" className="camera-dialog__live-tip card-scan__status card-scan__status--live" data-tone={live === "good" && !readerHint ? "good" : "warning"}>
+            {live !== "good" ? FRAME_TIPS[live] : auto.stopped ? FRAME_GOOD_MANUAL : readerHint ?? FRAME_GOOD}
           </p>
         ) : null}
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={close}>Cancel</Button>
-          <Button type="button" loading={capturing} onClick={() => void capture()} disabled={status !== "ready" || capturing}>
+        {autoCapture && status === "ready" ? (
+          <p role="status" aria-live="polite" className={cn("camera-dialog__auto-status", cardGuide ? "card-scan__note" : "tw:text-sm tw:text-muted-foreground")}>
+            {live && !auto.failed && !auto.stopped ? AUTO_WAITING : autoStatus(auto)}
+          </p>
+        ) : null}
+        <DialogFooter showAllActions={cardGuide} className={cardGuide ? "card-scan__footer tw:m-0 tw:border-0 tw:bg-transparent tw:p-0" : undefined}>
+          <Button type="button" variant="outline" onClick={close} className={cardGuide ? "card-scan__button" : undefined}>{cardGuide ? <X aria-hidden="true" /> : null}Cancel</Button>
+          <Button type="button" className={cardGuide ? "card-scan__button" : undefined} loading={capturing} onClick={() => void capture()} disabled={status !== "ready" || capturing}>
             <Camera aria-hidden="true" /> Capture photo
           </Button>
         </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   );

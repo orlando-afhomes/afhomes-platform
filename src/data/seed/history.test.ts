@@ -33,3 +33,16 @@ describe("live sample data", () => {
     }
   });
 });
+
+describe("this-month sample data", () => {
+  it("keeps every past-facing date inside the current month, up to today", () => {
+    const people = buildSamplePeople("2026-12-29");
+    const { rows } = buildHistory({ today: "2026-12-29", members: people.members, staff: people.staff, outletIds: new Map(), taken: { vip: [], customerNumbers: [], paymentReferences: [] }, thisMonthOnly: true });
+    const keys = ["createdOn", "createdAt", "recordedDate", "paidDate", "releaseDate", "signedAgreementRecordedDate"];
+    for (const key of keys) {
+      const dates = rows.map((row) => row.data[key]).filter((value): value is string => typeof value === "string").map((value) => value.slice(0, 10));
+      expect(dates.length, key).toBeGreaterThan(0);
+      for (const date of dates) expect(date >= "2026-12-01" && date <= "2026-12-29", `${key} ${date}`).toBe(true);
+    }
+  });
+});

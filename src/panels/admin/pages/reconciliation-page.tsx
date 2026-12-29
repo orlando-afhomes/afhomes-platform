@@ -303,7 +303,7 @@ function RecordDialog({ period, total, onClose }: { period: string; total: Sourc
           {difference === 0 ? "The totals match." : `Difference: ${formatPeso(difference)}. A reason is required.`}
         </p>
       )}
-      {difference !== null && difference !== 0 ? <TextAreaField label="Reason for the difference" required value={reason} onChange={setReason} /> : null}
+      {difference !== null && difference !== 0 ? <TextAreaField placeholder="Why do the two totals differ?" label="Reason for the difference" required value={reason} onChange={setReason} /> : null}
     </FormDialog>
   );
 }

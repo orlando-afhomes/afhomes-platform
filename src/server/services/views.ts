@@ -223,9 +223,9 @@ function paymentList(visible: PaymentRowView[]): ListConfig<PaymentRowView> {
       (query.submittedBy !== "me" || (query.userId != null && view.submittedBy === query.userId)) &&
       (!query.from || !query.to || paymentInPeriod(view, query.from, query.to)),
     status: (view, status) => (status === "waiting" ? isWaiting(view) : status === "exceptions" ? exceptionIds.has(view.id) : view.status === status),
-    // Newest receipt date first; unreviewed and blocked receipts rise ahead on the same date (owner ruling 2026-11-20).
+    // Newest entry first, by the time it was submitted (owner instruction, 2026-12-29).
     sorts: {
-      recent: (view) => (Date.parse(view.paidDate) || 0) * 10 + (view.approvalBlocked || view.referenceConflict ? 3 : isWaiting(view) ? 2 : 0),
+      recent: (view) => Date.parse(view.submittedAt) || 0,
       submitted: (view) => Date.parse(view.submittedAt) || 0,
       customer: (view) => view.customerName.toLowerCase(),
       status: (view) => view.status,
@@ -264,8 +264,8 @@ export async function getPaymentView(actor: Actor, id: string): Promise<PaymentV
 }
 
 // ---------------------------------------------------------------- sales
-const SALE_VIEW_FIELDS = widen(SALE_FIELDS, { customer: "id displayName", sellerMember: "id displayName", contract: "id details" });
-type SaleViewJoin = SaleRow & { customer: { id: string; displayName: string } | null; sellerMember: { id: string; displayName: string } | null; contract: { id: string; details: Record<string, unknown> | null } | null };
+const SALE_VIEW_FIELDS = widen(SALE_FIELDS, { customer: "id displayName", sellerMember: "id displayName", contract: "id createdAt details" });
+type SaleViewJoin = SaleRow & { customer: { id: string; displayName: string } | null; sellerMember: { id: string; displayName: string } | null; contract: { id: string; createdAt?: string; details: Record<string, unknown> | null } | null };
 
 type AdjustmentRow = { id: string; date: string; amountCentavos: string; kind: string; reason: string; actor: { id: string } | null; sale: { id: string } | null };
 const ADJUSTMENT_FIELDS = "id date amountCentavos kind reason actor { id } sale { id }";
@@ -286,6 +286,8 @@ function saleViewOf(row: SaleViewJoin, adjustments: Map<string, AdjustmentRow[]>
     customerName: row.customer?.displayName ?? "Unknown customer",
     sellerName: row.sellerMember?.displayName ?? null,
     schemeLabel: ((row.contract?.details?.schemeLabel as string | undefined) ?? ""),
+    // One sale per contract, so the contract's creation time orders the sales list.
+    createdAt: row.contract?.createdAt,
   } as SaleView;
 }
 
@@ -317,7 +319,7 @@ const SALE_LIST: ListConfig<SaleView> = {
   },
   status: (view, status) => (status === "no-payment" ? Boolean(view.defaultEligible) : view.status === status),
   sorts: {
-    recent: (view) => (Date.parse(view.confirmedDate ?? view.recordedDate) || 0) * 10 + (view.status === "pending" ? 2 : view.status === "defaulted" ? 1 : 0),
+    recent: (view) => Date.parse((view as { createdAt?: string }).createdAt ?? view.recordedDate) || 0,
     customer: (view) => view.customerName.toLowerCase(),
     status: (view) => view.status,
   },

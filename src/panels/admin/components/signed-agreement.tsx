@@ -163,28 +163,15 @@ export function SignedAgreementPanel({ contract, canApprove }: { contract: Contr
           <p className="tw:m-0 tw:text-sm tw:text-muted-foreground">Not Yet Recorded. Use Record Agreement when the signed PDF is ready.</p>
         ) : (
           <>
-            <div className="tw:flex tw:flex-wrap tw:items-baseline tw:justify-between tw:gap-x-3 tw:gap-y-1">
-              <span className="tw:text-sm tw:font-medium tw:text-foreground">Recorded Date</span>
-              <time dateTime={contract.signedAgreementRecordedDate} className="tw:text-sm tw:font-medium tw:text-foreground tw:tabular-nums">
-                {formatDate(contract.signedAgreementRecordedDate)}
-              </time>
-            </div>
-
             {current ? (
-              <div className="tw:flex tw:flex-col tw:gap-3 tw:rounded-xl tw:border tw:border-border tw:bg-muted/30 tw:p-4">
-                <div className="tw:flex tw:items-start tw:gap-3">
-                  <span
-                    aria-hidden="true"
-                    className="tw:flex tw:size-9 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-lg tw:bg-primary/10 tw:text-primary"
-                  >
-                    <FileText className="tw:size-4" />
+              <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3 tw:rounded-xl tw:border tw:border-border tw:p-4">
+                <div className="tw:flex tw:min-w-0 tw:items-center tw:gap-3">
+                  <span aria-hidden="true" className="tw:flex tw:size-10 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-xl tw:bg-primary/10 tw:text-primary">
+                    <FileText className="tw:size-5" />
                   </span>
-                  <div className="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-0.5">
-                    <span className="tw:text-xs tw:font-medium tw:text-muted-foreground">Current PDF · Version {current.version}</span>
-                    <span className="tw:text-sm tw:font-medium tw:wrap-anywhere tw:text-foreground">{current.fileName}</span>
-                    <span className="tw:text-xs tw:text-muted-foreground">
-                      {uploadedText(current.uploadedAt)} · Uploaded By {current.uploadedByName || "Unknown"}
-                    </span>
+                  <div className="tw:flex tw:min-w-0 tw:flex-col tw:gap-0.5">
+                    <span className="tw:text-sm tw:font-semibold tw:wrap-anywhere tw:text-foreground">{current.fileName}</span>
+                    <span className="tw:text-xs tw:text-muted-foreground">Uploaded {formatDate(current.uploadedAt)}</span>
                   </div>
                 </div>
                 <div className="tw:flex tw:flex-wrap tw:gap-2">

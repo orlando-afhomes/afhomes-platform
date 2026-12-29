@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { QrCode } from "lucide-react";
+import { QrCode, Smartphone, X } from "lucide-react";
 import type { IScannerControls } from "@zxing/browser";
 import { parseCardCode } from "@/modules/customer-portal/card-code";
 import { InfoNote } from "@/shared/components/modern/detail-list";
@@ -9,6 +9,7 @@ import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { Spinner } from "@/shared/ui/spinner";
+import "@/shared/forms/modern/card-scan.css";
 
 function cameraProblem(error: unknown): string {
   const name = (error as { name?: string } | null)?.name;
@@ -86,35 +87,46 @@ export function CardScanDialog({ onClose, onScan }: { onClose: () => void; onSca
 
   return (
     <Dialog open onOpenChange={(next) => (!next ? onClose() : undefined)}>
-      <DialogContent className="tw:max-h-[calc(100dvh-2rem)] tw:overflow-y-auto tw:sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Scan Card QR</DialogTitle>
-          <DialogDescription>Ask the member to open the card in the app, then hold the QR code in front of the camera.</DialogDescription>
+      <DialogContent className="card-scan tw:max-h-[calc(100dvh-2rem)] tw:gap-0 tw:overflow-y-auto tw:rounded-3xl tw:p-0 tw:sm:max-w-lg">
+        <DialogHeader className="card-scan__header">
+          <span aria-hidden="true" className="card-scan__badge"><QrCode /></span>
+          <div>
+            <DialogTitle className="card-scan__title">Scan Card QR</DialogTitle>
+            <p className="card-scan__subtitle">VIP member card</p>
+          </div>
         </DialogHeader>
-        {status === "error" ? (
-          <>
-            <p role="alert" className="tw:m-0 tw:rounded-lg tw:border tw:border-destructive/30 tw:bg-destructive/5 tw:p-3 tw:text-destructive">{problem}</p>
-            <InfoNote title="You can still find the member">Close this and search by name, or use a hand scanner in the search box.</InfoNote>
-          </>
-        ) : (
-          <>
-            <div className="tw:relative tw:mx-auto tw:aspect-square tw:w-full tw:max-w-[min(100%,45dvh)] tw:overflow-hidden tw:rounded-xl tw:border tw:border-border tw:bg-black">
-              <video ref={videoRef} muted playsInline autoPlay aria-label="Camera preview" className={cn("tw:absolute tw:inset-0 tw:size-full tw:object-cover", mirrored && "tw:-scale-x-100")} />
-              {status === "ready" ? <div aria-hidden="true" className="tw:pointer-events-none tw:absolute tw:inset-[14%] tw:rounded-xl tw:border-2 tw:border-dashed tw:border-white/90" /> : (
-                <div className="tw:absolute tw:inset-0 tw:grid tw:place-items-center tw:bg-black/40"><Spinner label="Starting camera" /></div>
-              )}
-            </div>
-            <p role="status" aria-live="polite" className="tw:m-0 tw:text-center tw:text-sm tw:text-muted-foreground">
-              {otherCode ? "This is not an AFhomes card QR code. Ask for the QR code on the Card page of the member's app." : status === "ready" ? "Looking for the QR code. It opens by itself." : null}
-            </p>
-          </>
-        )}
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose} className="tw:min-h-11 tw:sm:min-h-8">{status === "error" ? "Close" : "Cancel"}</Button>
+        <div className="card-scan__body">
+          <div className="card-scan__hint">
+            <Smartphone aria-hidden="true" />
+            <DialogDescription>Ask the member to open the card in the app, then hold the QR code in front of the camera.</DialogDescription>
+          </div>
           {status === "error" ? (
-            <Button type="button" onClick={() => { setStatus("starting"); setAttempt((count) => count + 1); }} className="tw:min-h-11 tw:sm:min-h-8"><QrCode aria-hidden="true" />Try Again</Button>
-          ) : null}
-        </DialogFooter>
+            <>
+              <p role="alert" className="tw:m-0 tw:rounded-lg tw:border tw:border-destructive/30 tw:bg-destructive/5 tw:p-3 tw:text-destructive">{problem}</p>
+              <InfoNote title="You can still find the member">Close this and search by name, or use a hand scanner in the search box.</InfoNote>
+            </>
+          ) : (
+            <>
+              <div className="card-scan__stage">
+                <video ref={videoRef} muted playsInline autoPlay aria-label="Camera preview" className={cn("tw:absolute tw:inset-0 tw:size-full tw:object-cover", mirrored && "tw:-scale-x-100")} />
+                {status === "ready" ? (
+                  <div aria-hidden="true" className="card-scan__frame"><i /><i /><i /><i /><span className="card-scan__line" /></div>
+                ) : (
+                  <div className="tw:absolute tw:inset-0 tw:grid tw:place-items-center tw:bg-black/40"><Spinner label="Starting camera" /></div>
+                )}
+              </div>
+              <p role="status" aria-live="polite" className="card-scan__status" data-tone={otherCode ? "warning" : undefined}>
+                {otherCode ? "This is not an AFhomes card QR code. Ask for the QR code on the Card page of the member's app." : status === "ready" ? "Looking for the QR code. It opens by itself." : null}
+              </p>
+            </>
+          )}
+          <DialogFooter showAllActions className="card-scan__footer tw:m-0 tw:border-0 tw:bg-transparent tw:p-0">
+            <Button type="button" variant="outline" onClick={onClose} className="card-scan__button"><X aria-hidden="true" />{status === "error" ? "Close" : "Cancel"}</Button>
+            {status === "error" ? (
+              <Button type="button" onClick={() => { setStatus("starting"); setAttempt((count) => count + 1); }} className="card-scan__button"><QrCode aria-hidden="true" />Try Again</Button>
+            ) : null}
+          </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   );

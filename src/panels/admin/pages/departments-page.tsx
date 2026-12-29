@@ -84,7 +84,7 @@ export function DepartmentsPage({
       setEditDept(dept);
       setEditDialog(true);
     } });
-    if (canDelete) items.push({ key: "purge", label: "Delete Permanently", icon: Trash2, tone: "danger", variant: "destructive", onClick: () => setPurging(dept) });
+    if (canDelete) items.push({ key: "purge", label: "Delete Forever", icon: Trash2, tone: "danger", variant: "destructive", onClick: () => setPurging(dept) });
     return items;
   }, [canEdit, canDelete]);
 
@@ -135,7 +135,7 @@ export function DepartmentsPage({
       <FilterBar
         search={search}
         onSearch={setSearch}
-        searchLabel="Search departments"
+        searchLabel="Search departments" searchPlaceholder="Department name"
         filters={[{ label: "Department status filter", value: statusFilter, onChange: setStatusFilter, options: STATUS_FILTER_ITEMS }]}
       >
         <Button variant="outline" className="tw:h-11 tw:md:flex-none" onClick={() => setSortAsc((value) => !value)} aria-label={sortLabel}>

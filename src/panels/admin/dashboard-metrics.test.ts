@@ -226,7 +226,7 @@ describe("dashboard metrics", () => {
 
   it("builds recent activity across record kinds, newest first, with an optional filter", () => {
     const sources = {
-      customers: [{ displayName: "Ida Cruz", submittedAt: "2026-11-07T09:00:00+08:00" }, { displayName: "Open draft", submittedAt: null }],
+      customers: [{ displayName: "Ida Cruz", submittedAt: "2026-11-07T09:00:00+08:00" }, { displayName: "Open Draft", submittedAt: null }],
       contracts: [
         {
           customerName: "Rafael Domingo",
@@ -236,7 +236,7 @@ describe("dashboard metrics", () => {
           ],
         },
       ],
-      sales: [{ customerName: "Rafael Domingo", adjustments: [{ id: "adj-1", date: "2026-11-05", amountCentavos: 1, kind: "confirmation", reason: "Collection reached", actorId: "a" }] }],
+      sales: [{ customerName: "Rafael Domingo", adjustments: [{ id: "adj-1", date: "2026-11-05", amountCentavos: 1, kind: "confirmation", reason: "Collection Reached", actorId: "a" }] }],
       payments: [{ customerName: "Tina Reyes", history: [{ at: "2026-11-06T10:00:00+08:00", actorId: "a", event: "PAYMENT_SUBMITTED", note: null }] }],
       memberships: [{ customerName: "Marco Santos", history: [{ at: "2026-11-03", actorId: "a", event: "MEMBERSHIP_ACTIVATED", note: null }] }],
       commissions: [
@@ -251,15 +251,15 @@ describe("dashboard metrics", () => {
     } satisfies Parameters<typeof buildActivityFeed>[0];
 
     expect(buildActivityFeed(sources, 4).map((item) => [item.label, item.reference])).toEqual([
-      ["Commission payout confirmed", "Elena Bautista"],
-      ["Payout recorded, not confirmed", "Elena Bautista"],
-      ["Customer submitted", "Ida Cruz"],
-      ["Payment submitted", "Tina Reyes"],
+      ["Commission Payout Confirmed", "Elena Bautista"],
+      ["Payout Recorded, Not Confirmed", "Elena Bautista"],
+      ["Customer Submitted", "Ida Cruz"],
+      ["Payment Submitted", "Tina Reyes"],
     ]);
     expect(buildActivityFeed(sources, 10, (item) => item.kind === "sale" || item.kind === "contract").map((item) => item.label)).toEqual([
-      "Contract finalized",
-      "Sale confirmed",
-      "Contract submitted",
+      "Contract Finalized",
+      "Sale Confirmed",
+      "Contract Submitted",
     ]);
   });
 });

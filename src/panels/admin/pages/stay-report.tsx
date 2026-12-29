@@ -68,7 +68,7 @@ export function StayPointsReportPanel() {
         <AdminStatCard loading={points.isLoading} error={points.error} label="Redeemed" value={fmt(redeemed)} icon={Gift} />
       </AdminStatGrid>
       <ReportTable report="Stay Points Report" fileName="stay-points" range={range} metadata={metadata} columns={COLUMNS} rows={rows} totals={totals} getRowId={(row) => `${row.membershipId}-${row.tranche}-${row.bucket}-${row.type}-${row.date}-${row.reference ?? ""}`} getRowTitle={(row) => row.customerName} loading={points.isLoading} error={points.error} emptyText="No point entries match."
-        filters={(exportButton) => <FilterBar search={search} onSearch={setSearch} searchLabel="Search stay points" filters={[
+        filters={(exportButton) => <FilterBar search={search} onSearch={setSearch} searchLabel="Search stay points" searchPlaceholder="Customer, VIP Number or reference" filters={[
           { label: "Entry type filter", value: type, onChange: setType, options: optionsFrom("All entry types", inPeriod.map((row) => row.type), (type) => GIFT_ACTIONS[type as GiftLedgerEntry["type"]] ?? humanize(type)) },
           { label: "Points bucket filter", value: bucket, onChange: setBucket, options: optionsFrom("All buckets", inPeriod.map((row) => row.bucket), humanize) },
         ]}>{range.dateFields}{exportButton}</FilterBar>} />

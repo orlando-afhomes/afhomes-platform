@@ -106,7 +106,7 @@ function Comparison({ current, previous, comparable }: { current: number; previo
       <KpiDelta direction={parts.unchanged ? "flat" : parts.up ? "up" : "down"}
         value={parts.value}
         label={parts.label} />
-      <span>vs. previous period</span>
+      <span>Vs. Previous Period</span>
     </p>
   );
 }

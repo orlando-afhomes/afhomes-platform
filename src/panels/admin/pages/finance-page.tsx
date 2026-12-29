@@ -104,15 +104,15 @@ function ReceiptsPanel({ initialShow }: { initialShow: string }) {
       <AdminStatGrid>
         {show === "all" ? (
           <>
-            <AdminStatCard loading={summary.isLoading} error={summary.error} label="Customer Payments" description="Verified customer receipts in the period" value={<Money value={receivedInPeriod} />} icon={BadgeCheck} tone="success" />
-            <AdminStatCard loading={summary.isLoading} error={summary.error} label="Refunds and Reversals" description="Money returned to customers" value={<Money value={refundedInPeriod} />} icon={Undo2} tone="danger" />
-            <AdminStatCard loading={summary.isLoading} error={summary.error} label="Net Received" description="Customer cash only; transfers between contracts are excluded" value={<Money value={receivedInPeriod - refundedInPeriod} />} icon={Scale} tone="info" />
+            <AdminStatCard loading={summary.isLoading} error={summary.error} label="Customer Payments" description="Verified receipts" value={<Money value={receivedInPeriod} />} icon={BadgeCheck} tone="success" />
+            <AdminStatCard loading={summary.isLoading} error={summary.error} label="Refunds and Reversals" description="Returned to customers" value={<Money value={refundedInPeriod} />} icon={Undo2} tone="danger" />
+            <AdminStatCard loading={summary.isLoading} error={summary.error} label="Net Received" description="Excludes transfers" value={<Money value={receivedInPeriod - refundedInPeriod} />} icon={Scale} tone="info" />
           </>
         ) : (
           <AdminStatCard loading={summary.isLoading} error={summary.error} label="Awaiting Verification" value={summary.data?.awaiting ?? 0} icon={Hourglass} tone="warning" />
         )}
       </AdminStatGrid>
-      <FilterBar search={search} onSearch={(value) => { setSearch(value); setPage(1); setSelected(new Set()); }} searchLabel="Search receipts" filters={[{ label: "Show", value: show, onChange: (value) => { setShow(value); setPage(1); setSelected(new Set()); }, options: SHOW_OPTIONS }]}>
+      <FilterBar search={search} onSearch={(value) => { setSearch(value); setPage(1); setSelected(new Set()); }} searchLabel="Search receipts" searchPlaceholder="Customer name or receipt number" filters={[{ label: "Show", value: show, onChange: (value) => { setShow(value); setPage(1); setSelected(new Set()); }, options: SHOW_OPTIONS }]}>
         {show === "all" ? (
           <>
             <StandardDateField label="Period from" value={from} onChange={setFrom} className="tw:md:w-56" />

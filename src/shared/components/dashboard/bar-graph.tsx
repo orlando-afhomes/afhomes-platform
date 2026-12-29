@@ -26,7 +26,9 @@ export function BarGraph({ data, height, stacked }: { data: GraphData; height: n
         const group = band * 0.7;
         const thickness = Math.min(MAX_BAR, group / Math.max(1, bars) - (stacked ? 0 : 2));
         const spacing = Math.max(thickness + 2, slot);
-        const centre = (s: number, index: number) => MARGIN.left + band * (index + 0.5) + (stacked ? 0 : (s - (bars - 1) / 2) * spacing);
+        // A zero value draws no bar, so it takes no room: the bars that show stay centred over their name.
+        const shown = data.categories.map((_, index) => data.series.flatMap((series, s) => ((series.values[index] ?? 0) === 0 ? [] : [s])));
+        const centre = (s: number, index: number) => MARGIN.left + band * (index + 0.5) + (stacked ? 0 : (Math.max(0, shown[index].indexOf(s)) - (shown[index].length - 1) / 2) * spacing);
         const rects = data.series.map((series, s) =>
           spans[s].map(([from, to], index) => {
             return (

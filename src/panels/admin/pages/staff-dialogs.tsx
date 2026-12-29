@@ -516,7 +516,7 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
                 <FormSection title="Personal Details">
                   {identityLocked ? <InfoNote>{identityRestriction}</InfoNote> : null}
                   <FormGrid>
-                    <PersonNameField id="staff-first-name" label="First Name" required value={firstName} onChange={setFirstName} placeholder="First Name" disabled={identityLocked} error={visible("firstName")} />
+                    <PersonNameField id="staff-first-name" label="First Name" required value={firstName} onChange={setFirstName} disabled={identityLocked} error={visible("firstName")} />
                     <MiddleNameField
                       id="staff-middle-name"
                       label="Middle Name"
@@ -525,11 +525,10 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
                       onChange={setMiddleName}
                       noMiddleName={noMiddleName}
                       onNoMiddleNameChange={setNoMiddleName}
-                      placeholder="Middle Name"
                       disabled={identityLocked}
                       error={visible("middleName")}
                     />
-                    <PersonNameField id="staff-last-name" label="Last Name" required value={lastName} onChange={setLastName} placeholder="Last Name" disabled={identityLocked} error={visible("lastName")} />
+                    <PersonNameField id="staff-last-name" label="Last Name" required value={lastName} onChange={setLastName} disabled={identityLocked} error={visible("lastName")} />
                     <SuffixField id="staff-suffix" value={suffix || undefined} onChange={setSuffix} disabled={identityLocked} error={visible("suffix")} />
                     <PrefixField id="staff-prefix" value={prefix || undefined} onChange={setPrefix} disabled={identityLocked} error={visible("prefix")} />
                   </FormGrid>
@@ -605,7 +604,7 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
                       placeholder="Juan Dela Cruz"
                       error={visible("facebook")}
                     />
-                    <TinField id="staff-tin" label="TIN" value={tin} onChange={setTin} placeholder="TIN" error={visible("tin")} />
+                    <TinField id="staff-tin" label="TIN" value={tin} onChange={setTin} error={visible("tin")} />
                   </FormGrid>
                 </FormSection>
               </div>
@@ -628,7 +627,7 @@ function StaffForm({ editStaff, onDone }: { editStaff: StaffMember | null; onDon
                       disabled={assignmentLocked}
                       error={visible("department")}
                     />
-                    <TextField id="staff-position" label="Position" required value={position} maxLength={120} onChange={setPosition} error={visible("position")} />
+                    <TextField placeholder="Accounting Officer" id="staff-position" label="Position" required value={position} maxLength={120} onChange={setPosition} error={visible("position")} />
                   </FormGrid>
                 </FormSection>
               </div>

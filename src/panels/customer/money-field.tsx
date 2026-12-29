@@ -21,6 +21,7 @@ export function MoneyField({ id, label, hint, error, wrong, value, onChange }: {
             {...described}
             type="text"
             inputMode="decimal"
+            placeholder="0.00"
             autoComplete="off"
             maxLength={20}
             className="member-input member-money__input"

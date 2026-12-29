@@ -106,7 +106,7 @@ describe("SignedAgreementDialog", () => {
 describe("SignedAgreementPanel", () => {
   it("shows the current PDF, earlier versions and replacement action", () => {
     render(<SignedAgreementPanel contract={contract({ signedAgreementRecordedDate: "2026-12-07", signedAgreementFiles: [previousFile, storedFile] })} canApprove />);
-    expect(screen.getByText("Current PDF · Version 2")).toBeVisible();
+    expect(screen.getAllByText(/^Uploaded /)[0]).toBeVisible();
     expect(screen.getByText("signed-v2.pdf")).toBeVisible();
     expect(screen.getAllByRole("link", { name: /View PDF/ })[0].getAttribute("href")).toBe(storedFile.url);
     expect(screen.getByRole("button", { name: "Replace PDF" })).toBeVisible();

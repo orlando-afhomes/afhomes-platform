@@ -362,7 +362,7 @@ export function ResortBillsPanel() {
       />
       {dialog ? <StayPointsDialog dialog={dialog} membershipId={current.membershipId} gold={supplementary} venues={venues.data ?? []}
         tranches={[]} pending={action.isPending} submit={action.mutateAsync} onClose={() => setDialog(null)} /> : null}
-      {declineId ? <ReasonDialog open title="Decline This Bill?" description="Use this for a bill that is wrong or cannot be checked. It stays in the history as declined, keeps its receipt number and counts for nothing. To correct it, add a new bill. The system gives it a new number; write the paper number in Notes."
+      {declineId ? <ReasonDialog placeholder="What is wrong with this bill?" open title="Decline This Bill?" description="Use this for a bill that is wrong or cannot be checked. It stays in the history as declined, keeps its receipt number and counts for nothing. To correct it, add a new bill. The system gives it a new number; write the paper number in Notes."
         confirmText="Decline Bill" tone="destructive" successText="Resort bill declined." onClose={() => setDeclineId(null)}
         onSubmit={(reason) => action.mutateAsync({ action: "decline", spendId: declineId, reason })} /> : null}
       {confirmation}

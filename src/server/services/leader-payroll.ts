@@ -79,7 +79,7 @@ async function compute(month: string, state: State) {
       appliedTargets: { baTarget: leader.terms.baTarget, paTarget: leader.terms.paTarget, pbTarget: leader.terms.pbTarget },
       rateEffectiveDate: effectiveDate(leader.memberId, leader.position),
       override: override(leader.memberId),
-      issues: leader.blockers.map(issueText),
+      issues: [...new Set(leader.blockers.map(leaderIssue))],
       sources: leader.entries.map((entry) => ({ id: entry.sourceId, kind: entry.kind, date: entry.date, amountCentavos: entry.amountCentavos })),
       deductionsCentavos: deductions, adjustmentsCentavos: adjustments, carriedEarlyBaCentavos: carriedBa, corrections: correctionViews(state.ledger, month, leader.memberId),
       netCentavos: net, balanceCentavos: net, confirmedCentavos: 0, excessEarlyBaCentavos: 0,
@@ -93,6 +93,21 @@ function afterDeductions(result: AllowanceTotals, deductions: number): Allowance
   const pb = Math.min(result.pbCentavos, deductions);
   const pa = Math.min(result.paCentavos, deductions - pb);
   return { pbCentavos: result.pbCentavos - pb, paCentavos: result.paCentavos - pa, baCentavos: result.baCentavos - (deductions - pb - pa) };
+}
+
+// Shown on one leader's sheet, so the person is already known and no record ID is printed.
+const LEADER_ISSUES: Record<string, string> = {
+  missing_contract_start: "No contract start date",
+  missing_appointment: "No appointment date",
+  unknown_engagement_end: "Engagement end not recorded",
+  unknown_suspension: "Suspension not recorded",
+  invalid_suspension_period: "Suspension dates are not valid",
+  invalid_terms: "Allowance terms are not valid",
+};
+
+function leaderIssue({ code }: { code: string }) {
+  const text = LEADER_ISSUES[code] ?? code.replaceAll("_", " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function issueText(issue: { code: string; sourceId: string }) {

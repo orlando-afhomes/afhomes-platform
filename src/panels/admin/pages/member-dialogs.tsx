@@ -369,8 +369,8 @@ function EditMemberForm({ member, onDone }: { member: OrgMember; onDone: () => v
       </FormSection>
       <FormSection title="Name & Contact">
         <FormGrid>
-          <PersonNameField id="edit-first-name" label="First Name" required value={firstName} onChange={setFirstName} placeholder="First Name" error={visible("firstName")} />
-          <PersonNameField id="edit-last-name" label="Last Name" required value={lastName} onChange={setLastName} placeholder="Last Name" error={visible("lastName")} />
+          <PersonNameField id="edit-first-name" label="First Name" required value={firstName} onChange={setFirstName} error={visible("firstName")} />
+          <PersonNameField id="edit-last-name" label="Last Name" required value={lastName} onChange={setLastName} error={visible("lastName")} />
           <MiddleNameField
             id="edit-middle-name"
             label="Middle Name"
@@ -379,13 +379,12 @@ function EditMemberForm({ member, onDone }: { member: OrgMember; onDone: () => v
             onChange={setMiddleName}
             noMiddleName={noMiddleName}
             onNoMiddleNameChange={setNoMiddleName}
-            placeholder="Middle Name"
             error={visible("middleName")}
           />
           <SuffixField id="edit-suffix" value={suffix || undefined} onChange={setSuffix} error={visible("suffix")} />
-          <PhilippineMobileField id="edit-mobile" label="Mobile Number" required value={mobileNumber} onChange={setMobileNumber} placeholder="Mobile Number" error={visible("mobile")} />
+          <PhilippineMobileField id="edit-mobile" label="Mobile Number" required value={mobileNumber} onChange={setMobileNumber} error={visible("mobile")} />
           <StandardDateField id="edit-dob" label="Birth Date" required value={dateOfBirth} onChange={setDateOfBirth} error={visible("dateOfBirth")} />
-          <EmailField id="edit-email" label="Email" required value={email} onChange={setEmail} placeholder="Email" error={visible("email")} className="tw:sm:col-span-2" />
+          <EmailField id="edit-email" label="Email" required value={email} onChange={setEmail} error={visible("email")} className="tw:sm:col-span-2" />
         </FormGrid>
       </FormSection>
       <FormSection title="Address Information">
@@ -417,11 +416,10 @@ function EditMemberForm({ member, onDone }: { member: OrgMember; onDone: () => v
             onBlur={() => setTelephone(formatPhilippineLandlineDisplay(telephone))}
             maxLength={15}
             inputMode="tel"
-            placeholder="Telephone"
             error={visible("telephone")}
           />
           <TextField id="edit-facebook" label="Facebook" value={facebook} onChange={(value) => setFacebook(capitalizeAfterSpace(value))} onBlur={() => setFacebook(facebook.trim().replace(/\s+/g, " "))} maxLength={MAX_FACEBOOK_NAME_LENGTH} hint={`Maximum ${MAX_FACEBOOK_NAME_LENGTH} characters.`} placeholder="Juan Dela Cruz" error={visible("facebook")} />
-          <TinField id="edit-tin" label="TIN" value={tin} onChange={setTin} placeholder="TIN" error={visible("tin")} />
+          <TinField id="edit-tin" label="TIN" value={tin} onChange={setTin} error={visible("tin")} />
           <TextField
             id="edit-job-position"
             label="Job Position"
@@ -429,7 +427,6 @@ function EditMemberForm({ member, onDone }: { member: OrgMember; onDone: () => v
             onChange={setJobPosition}
             onBlur={() => setJobPosition(jobPosition.trim())}
             maxLength={100}
-            placeholder="Job Position"
             error={visible("jobPosition")}
           />
           <TextField
@@ -628,7 +625,6 @@ function TransferMemberForm({ member, onDone, canChangeDesignation }: { member: 
             onChange={setTeamName}
             onBlur={() => setTeamName(teamName.trim())}
             maxLength={100}
-            placeholder="Enter Team Name"
             error={visible("teamName")}
           />
         ) : (

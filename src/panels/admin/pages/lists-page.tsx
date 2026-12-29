@@ -194,7 +194,7 @@ export function ListsPage({
       <FilterBar
         search={search}
         onSearch={setSearch}
-        searchLabel={`Search ${current.label.toLowerCase()}`}
+        searchLabel={`Search ${current.label.toLowerCase()}`} searchPlaceholder="Name"
         filters={[
           {
             label: "List",

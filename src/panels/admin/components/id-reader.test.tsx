@@ -311,3 +311,10 @@ it("opens the camera scanner with the card guide from the top bar", async () => 
   // jsdom has no camera: the dialog falls back to the upload advice instead of failing.
   expect(await screen.findByText(/Upload a file instead/i)).toBeInTheDocument();
 });
+
+it("never reads a photo added in the Government ID image box", async () => {
+  render(<IdReader holder="primary" preview={{ ...preview(newPhoto()), manual: true }} draft={toDraft()} set={vi.fn()} />);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(mutateAsync).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: /Read again/i })).toBeNull();
+});

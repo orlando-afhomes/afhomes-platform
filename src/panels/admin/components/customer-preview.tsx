@@ -14,7 +14,7 @@ const ACCEPTED_TYPES = ["image/jpeg", "image/png"];
  * It lives in the browser-scoped mock store only and disappears on refresh.
  */
 export function useCustomerIdImagePreview() {
-  const [image, setImage] = useState<{ url: string; fileName: string } | null>(null);
+  const [image, setImage] = useState<{ url: string; fileName: string; manual: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const onClear = useCallback(() => {
@@ -22,7 +22,8 @@ export function useCustomerIdImagePreview() {
     setError(null);
   }, []);
 
-  function onSelect(file: File) {
+  /** `manual`: chosen in the Government ID image box, so the photo is only attached and never read. */
+  function onSelect(file: File, manual = false) {
     if (!ACCEPTED_TYPES.includes(file.type)) {
       setError("Choose a JPEG or PNG image.");
       return;
@@ -33,15 +34,15 @@ export function useCustomerIdImagePreview() {
     }
     setError(null);
     readFileAsDataUrl(file).then(
-      (url) => setImage({ url, fileName: file.name }),
+      (url) => setImage({ url, fileName: file.name, manual }),
       () => setError("Could not read the selected image. Choose the file again."),
     );
   }
 
-  return { value: image?.url ?? null, fileName: image?.fileName, error, onSelect, onClear };
+  return { value: image?.url ?? null, fileName: image?.fileName, manual: image?.manual, error, onSelect, onClear };
 }
 
-export type CustomerIdImagePreviewState = ReturnType<typeof useCustomerIdImagePreview>;
+export type CustomerIdImagePreviewState = Omit<ReturnType<typeof useCustomerIdImagePreview>, "manual"> & { manual?: boolean };
 
 /** The image as it is stored on the customer record, or undefined when none was chosen. */
 export function toCustomerImage(preview: CustomerIdImagePreviewState): CustomerImage | undefined {
@@ -52,6 +53,7 @@ export function CustomerIdImagePreview({ preview, secondary = false }: { preview
   return (
     <ProfilePhotoUploader
       {...preview}
+      onSelect={(file) => preview.onSelect(file, true)}
       document
       uploadVariant="default"
       label="Government ID image (optional)"

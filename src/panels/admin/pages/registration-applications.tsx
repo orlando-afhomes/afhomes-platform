@@ -203,7 +203,7 @@ export function RegistrationApplicationsPage({ embedded = false }: { embedded?: 
       title="Seller Applications"
       crumbs={[{ label: "Sales Network" }, { label: "Seller Applications" }]}
     >
-      <FilterBar search={search} onSearch={setSearch} searchLabel="Search applications" filters={[{ label: "Status filter", value: status, onChange: setStatus, options: STATUS_FILTER }]} />
+      <FilterBar search={search} onSearch={setSearch} searchLabel="Search applications" searchPlaceholder="Applicant name or number" filters={[{ label: "Status filter", value: status, onChange: setStatus, options: STATUS_FILTER }]} />
       <QueryState isLoading={applications.isLoading} error={applications.error} onRetry={() => void applications.refetch()}>
         <DataTable<RegistrationApplication>
           isRowUnread={isRowUnread}
@@ -274,7 +274,7 @@ export function RegistrationApplicationsPage({ embedded = false }: { embedded?: 
       >
         <StandardDateField id="registration-approved-start" label="Accreditation start date" required value={approvedStart} onChange={setApprovedStart} hint="The accreditation is valid for one year from this date." />
       </FormDialog>
-      <ReasonDialog
+      <ReasonDialog placeholder="For example: upload a clearer photo of your ID"
         open={action?.kind === "return"}
         title="Request Fix"
         description="The applicant gets a private link to fix this same application and send it again. Tell them what to fix."
@@ -284,7 +284,7 @@ export function RegistrationApplicationsPage({ embedded = false }: { embedded?: 
         onClose={() => setAction(null)}
         onSubmit={(reason) => review.returnForCorrection.mutateAsync({ id: action?.id ?? "", reason })}
       />
-      <ReasonDialog
+      <ReasonDialog placeholder="Why is this application rejected?"
         open={action?.kind === "reject"}
         title="Reject This Application?"
         description="The application is closed. The applicant may apply again later."

@@ -36,7 +36,7 @@ describe("application PDF requests", () => {
       url.pathname === "/api/v1/vip-documents/c1" && url.searchParams.get("kind") === "application" && url.searchParams.get("contractId") === "purchase-2" && init.method === "GET" && init.body === undefined ? pdf() : json({}, 404));
     fireEvent.click(await screen.findByRole("button", { name: "Print Application" }));
     expect(await screen.findByTitle("Print Application preview")).toBeTruthy();
-    expect(screen.getByText(/V2 — December/)).toBeTruthy();
+    expect(screen.getByText("Generated")).toBeTruthy();
   });
 
   it("previews unsaved changes by POST with the saved customer's ID for scope checking", async () => {

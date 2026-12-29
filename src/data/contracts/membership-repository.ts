@@ -1,6 +1,6 @@
 import type { AppAccessState, AppCodeResult, CardScanResult } from "@/modules/customer-portal/types";
 import type { VipActionInput, VipActionResult, VipArea, VipView } from "./vip-work";
-import type { VipRequestAction, VipRequestResult, VipRequestsOverview } from "./vip-requests";
+import type { NoticeUploadResult, VipRequestAction, VipRequestResult, VipRequestsOverview } from "./vip-requests";
 import type { CardAction, CardInfo, PosListFile, PosListStatus } from "@/data/contracts/card-service";
 import type { MockAsyncOptions } from "@/data/contracts/async-options";
 import type { CardClaimInput, CardServiceInput, Membership } from "@/modules/membership/types";
@@ -56,6 +56,7 @@ export interface MembershipRepository {
   vipAct(area: VipArea, input: VipActionInput, options?: MockAsyncOptions): Promise<VipActionResult>;
   vipRequests(options?: MockAsyncOptions): Promise<VipRequestsOverview>;
   vipRequestAction(input: VipRequestAction, options?: MockAsyncOptions): Promise<VipRequestResult>;
+  uploadNotice(input: { file: File }): Promise<NoticeUploadResult>;
   serviceCard(id: string, input: CardServiceInput, options?: MockAsyncOptions): Promise<MembershipView>;
   /** Gives a new one-time member app code. It cancels the previous code, the PIN and every open member session. The code is shown once. */
   issueAppCode(id: string, input: { idChecked: true }): Promise<AppCodeResult>;

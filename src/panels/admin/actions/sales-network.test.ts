@@ -82,10 +82,10 @@ function record(overrides: Partial<AccreditationRecord> = {}): AccreditationReco
 
 describe("transferLabelFor", () => {
   it("sends OST to IST and everything else to OST", () => {
-    expect(transferLabelFor("OST")).toBe("Transfer to Internal Seller (IST)");
-    expect(transferLabelFor("SSM")).toBe("Transfer to Outsourced Seller (OST)");
-    expect(transferLabelFor("SM")).toBe("Transfer to Outsourced Seller (OST)");
-    expect(transferLabelFor("SVD")).toBe("Transfer to Outsourced Seller (OST)");
+    expect(transferLabelFor("OST")).toBe("Make IST");
+    expect(transferLabelFor("SSM")).toBe("Make OST");
+    expect(transferLabelFor("SM")).toBe("Make OST");
+    expect(transferLabelFor("SVD")).toBe("Make OST");
   });
 });
 
@@ -94,20 +94,20 @@ describe("buildMemberMenuProps", () => {
     const menu = buildMemberMenuProps(member("SSM", "active"), FULL_PERMS, rowCb());
     expect(menu.itemName).toBe("Maria Santos");
     expect("onView" in menu).toBe(false);
-    expect(keysOf(menu)).toEqual(["edit", "deactivate", "transfer"]);
-    expect(menu.extraItems.map((item) => item.label)).toEqual(["Edit", "Deactivate", "Transfer to Outsourced Seller (OST)"]);
+    expect(keysOf(menu)).toEqual(["edit", "transfer", "deactivate"]);
+    expect(menu.extraItems.map((item) => item.label)).toEqual(["Edit", "Make OST", "Deactivate"]);
     expect(menu.extraItems.find((item) => item.key === "deactivate")?.variant).toBe("gray");
-    expect(menu.extraItems[0]).toMatchObject({ icon: expect.anything(), tone: "warning" });
+    expect(menu.extraItems[0]).toMatchObject({ icon: expect.anything(), variant: "info" });
   });
 
-  it("puts Delete Permanently after ordinary Delete, only with the purge permission", () => {
+  it("puts Delete Forever after Remove Member, only with the purge permission", () => {
     const onDeletePermanently = vi.fn();
     const onDelete = vi.fn();
     const cb = { ...rowCb(), onDelete, onDeletePermanently };
     const allowed = { ...FULL_PERMS, canDelete: true, canPurge: true };
     const menu = buildMemberMenuProps(member("SM", "active"), allowed, cb);
     expect(menu.extraItems.map((item) => item.label)).toEqual([
-      "Edit", "Deactivate", "Transfer to Outsourced Seller (OST)", "Delete", "Delete Permanently",
+      "Edit", "Make OST", "Deactivate", "Remove Member", "Delete Forever",
     ]);
     menu.extraItems.find((item) => item.key === "delete")?.onClick();
     menu.extraItems.at(-1)?.onClick();
@@ -119,9 +119,9 @@ describe("buildMemberMenuProps", () => {
 
   it("offers reactivate (not danger) for inactive members when reactivation is allowed", () => {
     const menu = buildMemberMenuProps(member("SM", "inactive"), FULL_PERMS, rowCb());
-    expect(keysOf(menu)).toEqual(["edit", "reactivate", "transfer"]);
+    expect(keysOf(menu)).toEqual(["edit", "transfer", "reactivate"]);
     expect(menu.extraItems.find((item) => item.key === "reactivate")?.danger ?? false).toBe(false);
-    expect(menu.extraItems.find((item) => item.key === "reactivate")?.tone).toBe("success");
+    expect(menu.extraItems.find((item) => item.key === "reactivate")?.variant).toBe("success");
   });
 
   it("hides the status toggle for inactive members without the reactivate right", () => {
@@ -143,7 +143,7 @@ describe("buildMemberMenuProps", () => {
     const noRight = buildMemberMenuProps(member("OST", "active"), { ...FULL_PERMS, canTransfer: false }, rowCb());
     expect(keysOf(noRight)).not.toContain("transfer");
     const ost = buildMemberMenuProps(member("OST", "active"), FULL_PERMS, rowCb());
-    expect(ost.extraItems.find((item) => item.key === "transfer")?.label).toBe("Transfer to Internal Seller (IST)");
+    expect(ost.extraItems.find((item) => item.key === "transfer")?.label).toBe("Make IST");
   });
 
   it("gates edit on the manage right", () => {
@@ -171,7 +171,7 @@ describe("buildMemberMenuProps", () => {
     const active = buildMemberMenuProps(member("OST", "active"), { ...FULL_PERMS, accreditationEditable: "active" }, cb);
     expect(keysOf(active)).toEqual(expect.arrayContaining(["accreditation-revert", "accreditation-cancel"]));
     expect(keysOf(active)).not.toContain("accreditation-accredit");
-    expect(active.extraItems.find((item) => item.key === "accreditation-cancel")?.variant).toBe("orange");
+    expect(active.extraItems.find((item) => item.key === "accreditation-cancel")?.variant).toBe("violet");
     const noRight = buildMemberMenuProps(member("OST", "active"), { ...FULL_PERMS, canEditAccreditation: false, accreditationEditable: "active" }, cb);
     expect(keysOf(noRight).some((key) => key.startsWith("accreditation-"))).toBe(false);
     const locked = buildMemberMenuProps(member("OST", "active"), { ...FULL_PERMS, accreditationEditable: null }, cb);
@@ -184,6 +184,17 @@ describe("buildMemberMenuProps", () => {
     expect(keysOf(buildMemberMenuProps(member("SSM", "active"), FULL_PERMS, rowCb()))).not.toContain("renew-accreditation");
     const noRight = buildMemberMenuProps(member("SSM", "active"), { ...FULL_PERMS, renewalAllowed: true, canRenew: false }, rowCb());
     expect(keysOf(noRight)).not.toContain("renew-accreditation");
+  });
+
+  it("uses at most two words and never repeats a color in one menu", () => {
+    const cb = { ...rowCb(), onAccreditationChange: vi.fn(), onDelete: vi.fn(), onDeletePermanently: vi.fn() };
+    for (const status of ["active", "inactive"] as const) {
+      for (const accreditation of [{ accreditationNone: true }, { accreditationEditable: "pending" as const }, { accreditationEditable: "active" as const, renewalAllowed: true }]) {
+        const { extraItems } = buildMemberMenuProps(member("OST", status), { ...FULL_PERMS, canDelete: true, canPurge: true, ...accreditation }, cb);
+        expect(extraItems.filter((item) => item.label.split(" ").length > 2)).toEqual([]);
+        expect(new Set(extraItems.map((item) => item.variant)).size).toBe(extraItems.length);
+      }
+    }
   });
 
   it("omits slots whose callbacks are not wired", () => {

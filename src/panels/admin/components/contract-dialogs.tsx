@@ -69,7 +69,7 @@ export function ProposeTermsAmendmentDialog({ contract, onClose }: DialogProps) 
     <SelectField label="Payment plan" required value={schemeId} options={(schemes.data ?? []).filter((item) => item.availability === "available" && item.applicableTiers.includes(contract.productCode)).map((item) => ({ value: item.id, label: item.label }))} onChange={setSchemeId} />
     {contract.classification === "N" ? <TextField label="Monthly payments (1 to 12)" required value={months} onChange={setMonths} inputMode="numeric" /> : null}
     {contract.schedule.map((line) => <StandardDateField key={line.seq} label={`Payment ${line.seq} due date`} value={dates[line.seq] ?? ""} onChange={(value) => setDates((current) => ({ ...current, [line.seq]: value }))} />)}
-    <TextAreaField label="Reason" required value={reason} onChange={setReason} />
+    <TextAreaField placeholder="Why are the price or payments changing?" label="Reason" required value={reason} onChange={setReason} />
     {contract.signedAgreementRecordedDate ? <TextField label="Signed Reference" value="Assigned Automatically" onChange={() => undefined} disabled hint="The system numbers the signed terms change." /> : null}
   </FormDialog>;
 }
@@ -150,7 +150,7 @@ export function TierChangeDialog({ contract, payments, onClose }: DialogProps & 
         </div>
       ) : null}
       <TextField label={beforeNumber ? "Signed Reference" : "Signed Agreement Reference"} value={returned?.signedReference ?? "Assigned Automatically"} onChange={() => undefined} disabled hint="The system numbers the signed agreement." />
-      <TextAreaField label="Reason" required value={reason} onChange={setReason} />
+      <TextAreaField placeholder="Why is the customer changing card level?" label="Reason" required value={reason} onChange={setReason} />
     </FormDialog>
   );
 }
@@ -172,7 +172,7 @@ export function ApproveLevelChangeDialog({ contract, onClose }: DialogProps) {
     }
   };
   return <FormDialog open title="Approve Non-Standard Level Change" description={`Signed agreement or terms change reference: ${change?.signedReference ?? "Not recorded"}. Enter the separate signed approval reference.`} submitText="Approve Level Change" pending={action.isPending} error={error} onClose={onClose} onSubmit={() => void send()}>
-    <TextField label="Signed approval reference" required value={reference} onChange={setReference} />
+    <TextField placeholder="Signed approval document number" label="Signed approval reference" required value={reference} onChange={setReference} />
   </FormDialog>;
 }
 
@@ -199,20 +199,20 @@ export function RequestCancellationDialog({ contract, onClose }: DialogProps) { 
   return (
     <FormDialog open title="Request Cancellation" description="This contract has verified payments. Under the Reservation Agreement the company keeps them on cancellation. Finance must confirm the request." submitText="Request Cancellation" submitVariant="warning" pending={action.isPending} error={error} onClose={onClose} onSubmit={() => void send()}>
       <SelectField label="Ground" required value={ground} options={CANCELLATION_GROUNDS.map((value) => ({ value, label: CANCELLATION_GROUND_LABELS[value] }))} onChange={setGround} />
-      <TextAreaField label="Reason" required value={reason} onChange={setReason} />
+      <TextAreaField placeholder="What did the customer say or do?" label="Reason" required value={reason} onChange={setReason} />
     </FormDialog>
   );
 }
 
 export function ReturnContractDialog({ contract, open, onClose }: ReasonProps) {
   const action = useContractAction();
-  return <ReasonDialog open={open} title="Request Fix" description="The preparer can correct the contract and submit it again." confirmText="Return" tone="warning" successText="Contract returned." onClose={onClose} onSubmit={(reason) => action.mutateAsync({ id: contract.id, action: "return", reason })} />;
+  return <ReasonDialog placeholder="What must the preparer correct?" open={open} title="Request Fix" description="The preparer can correct the contract and submit it again." confirmText="Return" tone="warning" successText="Contract returned." onClose={onClose} onSubmit={(reason) => action.mutateAsync({ id: contract.id, action: "return", reason })} />;
 }
 
 /** Finance sends back Non-Standard terms; both approvals are cleared (doc 05 §10.2 step 3). */
 export function SendBackNonStandardDialog({ contract, open, onClose }: ReasonProps) {
   const action = useContractAction();
-  return <ReasonDialog open={open} title="Send Back Non-Standard Terms" description="The contract goes back to the preparer to fix the price, payments or reason. The Administrator and Finance then approve it again." confirmText="Send Back" tone="warning" successText="Contract sent back." onClose={onClose} onSubmit={(reason) => action.mutateAsync({ id: contract.id, action: "return", reason })} />;
+  return <ReasonDialog placeholder="Which price, payment or reason must be fixed?" open={open} title="Send Back Non-Standard Terms" description="The contract goes back to the preparer to fix the price, payments or reason. The Administrator and Finance then approve it again." confirmText="Send Back" tone="warning" successText="Contract sent back." onClose={onClose} onSubmit={(reason) => action.mutateAsync({ id: contract.id, action: "return", reason })} />;
 }
 
 /** "Approve deal" for Non-Standard terms not yet approved: shows the difference and asks for the signed approval reference (doc 05 §10.2 step 1). */
@@ -234,32 +234,32 @@ export function ApproveNonStandardDealDialog({ contract, onClose }: DialogProps)
   return (
     <FormDialog open title="Approve This Deal?" description="This approves the customer, sale, and Non-Standard terms. The signed Reservation Agreement is recorded separately after the VIP Number is issued. Finance must confirm the Non-Standard terms." submitText="Approve Deal" submitVariant="success" pending={approveDeal.isPending} error={error} onClose={onClose} onSubmit={() => void send()}>
       <NonStandardTermsList contract={contract} />
-      <TextField label="Signed approval reference" required value={reference} onChange={setReference} maxLength={120} />
+      <TextField placeholder="Signed approval document number" label="Signed approval reference" required value={reference} onChange={setReference} maxLength={120} />
     </FormDialog>
   );
 }
 
 export function CancelContractDialog({ contract, open, onClose }: ReasonProps) {
   const action = useContractAction();
-  return <ReasonDialog open={open} title="Cancel Contract" description="The linked sale and membership are cancelled. This is recorded in the audit history." confirmText="Cancel Contract" danger successText="Contract cancelled." onClose={onClose} onSubmit={(reason) => action.mutateAsync({ id: contract.id, action: "cancel", reason })} />;
+  return <ReasonDialog placeholder="Why is this contract being cancelled?" open={open} title="Cancel Contract" description="The linked sale and membership are cancelled. This is recorded in the audit history." confirmText="Cancel Contract" danger successText="Contract cancelled." onClose={onClose} onSubmit={(reason) => action.mutateAsync({ id: contract.id, action: "cancel", reason })} />;
 }
 
 export function ApproveArrangementDialog({ contract, open, onClose }: ReasonProps) {
   const action = useContractAction();
-  return <ReasonDialog open={open} title="Approve Special Arrangement" description={`Record the written approval for ${contract.arrangement?.schemeLabel ?? "this arrangement"}. Enter the reference of the signed approval.`} confirmText="Approve" tone="success" successText="Arrangement approved." onClose={onClose} onSubmit={(reason) => action.mutateAsync({ id: contract.id, action: "approveArrangement", reference: reason })} />;
+  return <ReasonDialog placeholder="Signed approval document number" open={open} title="Approve Special Arrangement" label="Signed approval reference" description={`Record the written approval for ${contract.arrangement?.schemeLabel ?? "this arrangement"}. Enter the reference of the signed approval.`} confirmText="Approve" tone="success" successText="Arrangement approved." onClose={onClose} onSubmit={(reason) => action.mutateAsync({ id: contract.id, action: "approveArrangement", reference: reason })} />;
 }
 
 export function ResolvePaymentCodeDialog({ contract, open, onClose }: ReasonProps) {
   const action = useContractAction();
-  return <ReasonDialog open={open} title="Set Code" description="Finds the payment code (part of the VIP Number) from the approved mapping for this payment plan and card level. Enter the reference of the approval." confirmText="Set Code" successText="Payment code recorded." onClose={onClose} onSubmit={(reason) => action.mutateAsync({ id: contract.id, action: "resolvePaymentCode", reference: reason })} />;
+  return <ReasonDialog placeholder="Approval document number" open={open} title="Set Code" label="Approval reference" description="Finds the payment code (part of the VIP Number) from the approved mapping for this payment plan and card level. Enter the reference of the approval." confirmText="Set Code" successText="Payment code recorded." onClose={onClose} onSubmit={(reason) => action.mutateAsync({ id: contract.id, action: "resolvePaymentCode", reference: reason })} />;
 }
 
 export function ConfirmCancellationDialog({ contract, open, onClose }: ReasonProps) {
   const action = useContractAction();
-  return <ReasonDialog open={open} title="Confirm Cancellation, Payments Kept" description="The contract, sale and pending membership are cancelled. Verified payments stay on record as kept by the company, a Confirmed Sale is undone this month, and unpaid commissions go on hold." confirmText="Confirm Cancellation" danger successText="Contract cancelled, payments kept." onClose={onClose} onSubmit={(reason) => action.mutateAsync({ id: contract.id, action: "decideCancel", decision: "confirm", reason })} />;
+  return <ReasonDialog placeholder="Why is this cancellation confirmed?" open={open} title="Confirm Cancellation, Payments Kept" description="The contract, sale and pending membership are cancelled. Verified payments stay on record as kept by the company, a Confirmed Sale is undone this month, and unpaid commissions go on hold." confirmText="Confirm Cancellation" danger successText="Contract cancelled, payments kept." onClose={onClose} onSubmit={(reason) => action.mutateAsync({ id: contract.id, action: "decideCancel", decision: "confirm", reason })} />;
 }
 
 export function DeclineCancellationDialog({ contract, open, onClose }: ReasonProps) {
   const action = useContractAction();
-  return <ReasonDialog open={open} title="Decline Cancellation" description="The contract stays as it is. The request and your reason are recorded in the audit history." confirmText="Decline" tone="warning" successText="Cancellation request declined." onClose={onClose} onSubmit={(reason) => action.mutateAsync({ id: contract.id, action: "decideCancel", decision: "decline", reason })} />;
+  return <ReasonDialog placeholder="Why should the contract continue?" open={open} title="Decline Cancellation" description="The contract stays as it is. The request and your reason are recorded in the audit history." confirmText="Decline" tone="warning" successText="Cancellation request declined." onClose={onClose} onSubmit={(reason) => action.mutateAsync({ id: contract.id, action: "decideCancel", decision: "decline", reason })} />;
 }

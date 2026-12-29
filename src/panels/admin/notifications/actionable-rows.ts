@@ -1,4 +1,5 @@
 import type { Repositories } from "@/data/contracts/repositories";
+import { isSellerOnly } from "../pages/staff-rows";
 
 /** Use the same scoped repositories as the tables, independently of their filters or mount state. */
 export async function loadActionableIds(type: string, ids: readonly string[], r: Repositories, signal: AbortSignal): Promise<string[]> {
@@ -23,7 +24,12 @@ export async function loadActionableIds(type: string, ids: readonly string[], r:
     case "member": return details((id) => r.members.getById(id, options));
     case "registration": return keys(await r.registrations.list(options));
     case "staff": return keys(await r.staff.list(options));
-    case "account": return keys(await r.accounts.list(options));
+    case "account": {
+      // A seller's login has no row on the Staff page unless the seller is also an employee.
+      const [accounts, staff] = await Promise.all([r.accounts.list(options), r.staff.list(options)]);
+      const linked = new Set(staff.map(({ accountId }) => accountId));
+      return keys(accounts.filter((account) => linked.has(account.id) || !isSellerOnly(account)));
+    }
     case "department": return keys(await r.departments.list(options));
     case "custom-role": return keys((await r.customRoles.list(options)).roles);
     case "system-role": return (await r.roleAccess.list(options)).roles.map(({ role }) => role);

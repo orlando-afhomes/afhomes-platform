@@ -137,8 +137,7 @@ export function AccreditationChangeHost({ target, onClose }: { target: Accredita
               </Label>
               <Textarea
                 id={reasonId}
-                rows={3}
-                placeholder="Enter the reason for this change"
+                rows={3} placeholder={target?.requested === "cancel" ? "Why is this accreditation being cancelled?" : target?.requested === "pending" ? "Why is it going back to Pending?" : "Why is the status changing?"}
                 value={reason}
                 aria-required="true"
                 aria-invalid={error ? true : undefined}

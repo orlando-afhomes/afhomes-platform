@@ -208,7 +208,7 @@ function AllowanceDraft({ month, memberId, position, prior, row, save }: {
             <Switch checked={withholdOn} onCheckedChange={(on) => { setWithholdOn(on); clearConfirmation(); }} />
             <span>Withhold basic allowance this month</span>
           </label>
-          {withholdOn ? <TextField label="Reason for withholding" required value={withholding} onChange={(reason) => { setWithholding(reason); clearConfirmation(); }} /> : null}
+          {withholdOn ? <TextField placeholder="Why is it withheld this month?" label="Reason for withholding" required value={withholding} onChange={(reason) => { setWithholding(reason); clearConfirmation(); }} /> : null}
         </div>
       ) : null}
       <label className="tw:flex tw:items-center tw:gap-3">

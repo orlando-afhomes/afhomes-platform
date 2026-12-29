@@ -260,7 +260,7 @@ export function LeaderAllowancesReportPanel() {
     <FilterBar
       search={search}
       onSearch={view !== "position" ? (value) => { setSearch(value); setPage(1); } : undefined}
-      searchLabel="Search leaders"
+      searchLabel="Search leaders" searchPlaceholder="Leader name"
       filters={[{ label: "Allowance position filter", value: position, onChange: (value) => { setPosition(value); setPage(1); }, options: POSITION_FILTERS }]}
       header={<div role="group" aria-label="Report view" className="tw:flex tw:flex-wrap tw:gap-2">
         {VIEWS.map(([key, label, Icon]) => <Button key={key} type="button" variant={view === key ? "default" : "outline"} aria-pressed={view === key} onClick={() => setView(key)}><Icon aria-hidden="true" /><span>{label}</span></Button>)}

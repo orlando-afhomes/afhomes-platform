@@ -8,7 +8,7 @@ import { CUSTOMER_LOOKUP_GRANTS } from "../navigation";
 import { useRoleAwareAdminNavigation } from "../use-navigation";
 import { Button } from "@/shared/ui/button";
 import { EnterResortBillButton } from "./stay-points";
-import { BadgeCheck, BriefcaseBusiness, CalendarDays, ChevronRight, Coins, CreditCard, Crown, IdCard, Percent, QrCode, ShieldCheck, Sun, X, type LucideIcon } from "lucide-react";
+import { BadgeCheck, BriefcaseBusiness, CalendarDays, ChevronRight, Coins, CreditCard, Crown, IdCard, Mail, Percent, QrCode, ShieldCheck, Sun, UserRound, X, type LucideIcon } from "lucide-react";
 import { useCardScan, useCustomerLookup, useVipProducts } from "@/data/business-queries";
 import { looksLikeCardCode, parseCardCode } from "@/modules/customer-portal/card-code";
 import type { CardScanResult, PortalNotice } from "@/modules/customer-portal/types";
@@ -25,6 +25,13 @@ import { useTierDisplayName } from "../components/use-name";
 
 const SUGGESTION_LIMIT = 6;
 const DEBOUNCE_MS = 300;
+/** What the search box accepts, shown under the page title. */
+const SEARCH_KEYS: { icon: LucideIcon; label: string }[] = [
+  { icon: UserRound, label: "Name" },
+  { icon: IdCard, label: "Customer ID" },
+  { icon: CreditCard, label: "VIP Number" },
+  { icon: Mail, label: "Email" },
+];
 const numberFormat = new Intl.NumberFormat("en-PH");
 
 /** What staff read when a scanned card cannot be used today. */
@@ -99,6 +106,7 @@ function CustomerLookupSession({ counter }: { counter: boolean }) {
   const results = lookup.data ?? [];
   const suggestions = results.slice(0, SUGGESTION_LIMIT);
   const listId = useId();
+  const keysId = useId();
   // Once a customer is picked, the list of matches is hidden and only that customer's details show.
   const picked = suggestions.find((item) => item.membershipId === selectedId);
   const showingList = !tooShort && !picked && !lookup.isLoading && !lookup.error && suggestions.length > 0;
@@ -135,11 +143,16 @@ function CustomerLookupSession({ counter }: { counter: boolean }) {
       <section className="customer-lookup__hero" data-view={picked || scan.data ? "customer" : tooShort && scan.isIdle ? "start" : "results"} aria-label="Search">
         <div className="customer-lookup__intro">
           <h1>Customer Search</h1>
-          <p>Search by name, Customer ID, VIP Number or email.</p>
+          <p id={keysId}>Search an active VIP customer by</p>
+          <ul className="customer-lookup__keys" aria-labelledby={keysId}>
+            {SEARCH_KEYS.map(({ icon: Icon, label }) => (
+              <li key={label}><Icon aria-hidden="true" />{label}</li>
+            ))}
+          </ul>
           <div className="customer-lookup__search-box">
             <SearchInput
               label="Find customer"
-              placeholder="Name of an active VIP customer"
+              placeholder="Search customer"
               value={picked ? picked.customerName : input}
               onChange={search}
               className="customer-lookup__search-field"

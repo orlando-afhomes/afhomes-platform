@@ -44,7 +44,7 @@ export async function view(actor: Actor): Promise<VipView> {
         { name: "room", label: "Room", type: "select", required: true, options: rooms.map((room) => ({ value: room, label: room })) },
         { name: "checkIn", label: "Check-in Date", type: "date", required: true },
         { name: "nights", label: "Nights", type: "number", required: true, initial: "1" },
-        { name: "guest", label: "Guest Name (blank for the member)", type: "text" },
+        { name: "guest", label: "Guest Name (blank for the member)", placeholder: "Juan Dela Cruz", type: "text" },
         { name: "consent", label: "The member allowed this guest, and the guest has a photo ID.", type: "checkbox" },
         { name: "pay", label: "How To Pay", type: "select", required: true, initial: "points", options: [{ value: "points", label: "Stay Points, cash for the rest" }, { value: "discount", label: "Cash with VIP discount" }] },
       ],

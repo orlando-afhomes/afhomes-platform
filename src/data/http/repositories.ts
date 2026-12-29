@@ -52,7 +52,7 @@ import type { SeatVacancy } from "@/modules/sales-network/vacancy";
 import type { PaymentScheme, VipProduct } from "@/modules/vip/types";
 import { ApiRequestError, NotConnectedError, apiFetch, fetchAllPages, fetchOrNull } from "./client";
 
-import type { VipRequestResult, VipRequestsOverview } from "@/data/contracts/vip-requests";
+import type { NoticeUploadResult, VipRequestResult, VipRequestsOverview } from "@/data/contracts/vip-requests";
 import type { PosUploadResult } from "@/data/contracts/pos-upload";
 import { vipAreaPath, type VipActionResult, type VipView } from "@/data/contracts/vip-work";
 
@@ -707,6 +707,11 @@ const memberships = (): Partial<MembershipRepository> => ({
   vipAct: (area, input) => apiFetch<VipActionResult>(`/vip/${vipAreaPath(area)}`, { method: "POST", body: input }),
   vipRequests: (options) => apiFetch<VipRequestsOverview>("/memberships/requests", { signal: signalOf(options) }),
   vipRequestAction: (input) => apiFetch<VipRequestResult>("/memberships/requests", { method: "POST", body: input }),
+  uploadNotice: async ({ file }) => {
+    const form = new FormData();
+    form.set("file", file);
+    return apiFetch<NoticeUploadResult>("/memberships/requests/notice", { method: "POST", form });
+  },
   serviceCard: async (id, input) => (await apiFetch<{ membership: MembershipView }>(`/memberships/${id}/service`, { method: "POST", body: input })).membership,
   issueAppCode: (id, input) => apiFetch<AppCodeResult>(`/memberships/${id}/app-code`, { method: "POST", body: input }),
 });

@@ -146,7 +146,7 @@ export function buildSalesMenuProps(sale: SaleMenuSale, perms: SaleMenuPerms, cb
   if (active && perms.canEditSales && perms.canApprove && sale.approval && sale.defaultEligible && cb.onMarkDefaulted) {
     extraItems.push({ key: "mark-defaulted", label: "Stopped Paying", tone: "danger", icon: ShieldAlert, onClick: cb.onMarkDefaulted });
   }
-  if (perms.canPurge && cb.onPurge) extraItems.push({ key: "purge", label: "Delete Permanently", tone: "danger", icon: Trash2, onClick: cb.onPurge });
+  if (perms.canPurge && cb.onPurge) extraItems.push({ key: "purge", label: "Delete Forever", tone: "danger", icon: Trash2, onClick: cb.onPurge });
   return { itemName: `sale for ${sale.customerName}`, extraItems: orderActionItems(extraItems) };
 }
 
@@ -287,10 +287,10 @@ export function buildContractMenuProps(contract: ContractMenuContract, perms: Co
     add(extraItems, { key: "change-card-level", label: "Change Card", tone: "info", icon: ArrowUpDown, onClick: cb.onChangeCardLevel });
   }
   if (perms.canApprove && tierChange?.status === "pending_admin" && cb.onApproveTierChange) {
-    add(extraItems, { key: "approve-tier-change", label: "Approve Level Change", tone: "success", icon: Check, onClick: cb.onApproveTierChange });
+    add(extraItems, { key: "approve-tier-change", label: "Approve Change", tone: "success", icon: Check, onClick: cb.onApproveTierChange });
   }
   if (perms.canConfirmTierChange && tierChange?.status === "pending_finance" && cb.onConfirmTierChange) {
-    add(extraItems, { key: "confirm-tier-change", label: "Confirm Level Change", tone: "success", icon: Check, onClick: cb.onConfirmTierChange });
+    add(extraItems, { key: "confirm-tier-change", label: "Confirm Change", tone: "success", icon: Check, onClick: cb.onConfirmTierChange });
   }
 
   return { itemName: recordLabel("contract", contract.customerName, contract.productCode), extraItems: orderActionItems(extraItems) };

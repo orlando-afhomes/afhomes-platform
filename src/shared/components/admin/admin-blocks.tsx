@@ -11,6 +11,7 @@ export function AdminFilterBar({
   search,
   onSearch,
   searchLabel,
+  searchPlaceholder,
   filters = [],
   header,
   children,
@@ -18,12 +19,13 @@ export function AdminFilterBar({
   search?: string;
   onSearch?: (value: string) => void;
   searchLabel?: string;
+  searchPlaceholder?: string;
   filters?: FilterBarFilter[];
   header?: ReactNode;
   children?: ReactNode;
 }) {
   return (
-    <FilterBar search={search} onSearch={onSearch} searchLabel={searchLabel} filters={filters} header={header}>
+    <FilterBar search={search} onSearch={onSearch} searchLabel={searchLabel} searchPlaceholder={searchPlaceholder} filters={filters} header={header}>
       {children}
     </FilterBar>
   );

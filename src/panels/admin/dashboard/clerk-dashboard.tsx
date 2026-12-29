@@ -20,7 +20,7 @@ export function ClerkDashboard() {
         <DashboardPendingActions title="To Do" description="Open an item to finish it">
           <DashboardPendingItem
             href="/admin/sales?tab=contracts"
-            label="Returned receipts to correct"
+            label="Returned Receipts To Correct"
             count={returnedReceipts}
             icon={ReceiptText}
             tone="accent"
@@ -29,7 +29,7 @@ export function ClerkDashboard() {
           />
           <DashboardPendingItem
             href="/admin/sales?tab=contracts"
-            label="Contracts to finish or fix"
+            label="Contracts To Finish Or Fix"
             count={openContracts}
             icon={FileText}
             tone="info"
@@ -38,7 +38,7 @@ export function ClerkDashboard() {
           />
           <DashboardPendingItem
             href="/admin/customers"
-            label="Customers to finish or fix"
+            label="Customers To Finish Or Fix"
             count={openCustomers}
             icon={Users}
             tone="brand"

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { configure, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { json, renderWithApi, type ApiHandler } from "@/test/api-harness";
@@ -7,6 +7,8 @@ import { RolesPage } from "./roles-page";
 import { StaffPage } from "./staff-page";
 
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
+// These screens query large tables; jsdom needs more than the 1s default.
+configure({ asyncUtilTimeout: 10_000 });
 
 const department = { id: "dept-1", name: "Operations", code: "OPS", status: "active" };
 const role = { id: "role-1", name: "Coordinator", departmentId: department.id, moduleIds: [], status: "active" };
@@ -42,7 +44,7 @@ async function expectMatchingActions(name: string, title: string, expected: stri
   await waitFor(() => expect(trigger).toHaveAttribute("aria-expanded", "false"));
   const row = (await screen.findByRole("button", { name: `Actions for ${name}` })).closest("tr")!;
   await user.click(within(row).getByText(name));
-  const dialog = await screen.findByRole("dialog", { name: title }, { timeout: 4000 });
+  const dialog = await screen.findByRole("dialog", { name: title });
   const footer = within(dialog.querySelector<HTMLElement>('[data-slot="dialog-footer"]')!);
   if (hasClose) expect(footer.getByRole("button", { name: "Close" })).toBeVisible();
   const detailActions = labels(footer.queryAllByRole("button").filter((button) => !["Close", "More actions"].includes(button.getAttribute("aria-label") ?? button.textContent?.trim() ?? "")));
@@ -52,15 +54,16 @@ async function expectMatchingActions(name: string, title: string, expected: stri
     detailActions.push(...labels(await screen.findAllByRole("menuitem")));
   }
   expect(detailActions).toEqual(expected);
-  expect(rowActions).toEqual(detailActions);
+  // The row menu groups and explains its actions; the set is the same.
+  expect(rowActions.map((label) => label.replace("Erases linked records too", "")).sort()).toEqual([...detailActions].sort());
 }
 
-describe("Organization record actions", () => {
+describe("Organization record actions", { timeout: 60_000 }, () => {
   beforeEach(() => { permanentDelete = true; settingsRequested = false; });
 
   it("matches department row and footer actions", async () => {
     renderWithApi(<DepartmentsPage embedded />, "dev-super-admin", api);
-    await expectMatchingActions(department.name, department.name, ["Edit Department", "Delete Permanently"]);
+    await expectMatchingActions(department.name, department.name, ["Edit Department", "Delete Forever"]);
   });
 
   it("matches custom role row and footer actions", async () => {
@@ -93,7 +96,7 @@ describe("Organization record actions", () => {
 
   it("matches employee row and profile footer actions across the overflow", async () => {
     renderWithApi(<StaffPage embedded />, "dev-super-admin", api);
-    await expectMatchingActions(employee.displayName, "Employee Profile", ["Role Assignments", "Change Status", "Edit", "Activate", "Reset Password", "Delete Permanently"], false);
+    await expectMatchingActions(employee.displayName, "Employee Profile", ["Role Assignments", "Change Status", "Edit", "Activate", "Reset Password", "Delete Forever"], false);
   });
 
   it("keeps the Staff-only status shortcut in both action lists without granting permanent delete", async () => {
@@ -103,7 +106,7 @@ describe("Organization record actions", () => {
 
   it("matches account-only row and footer actions across the overflow", async () => {
     renderWithApi(<StaffPage embedded />, "dev-super-admin", api);
-    await expectMatchingActions(standalone.displayName, standalone.displayName, ["Edit Account", "Activate", "Role Assignments", "Change Status", "Reset Password", "Delete Permanently"]);
+    await expectMatchingActions(standalone.displayName, standalone.displayName, ["Edit Account", "Activate", "Role Assignments", "Change Status", "Reset Password", "Delete Forever"]);
   });
 
   it.each([
@@ -116,6 +119,6 @@ describe("Organization record actions", () => {
     renderWithApi(page(), "dev-super-admin", api);
     if (kind !== "custom role") await waitFor(() => expect(settingsRequested).toBe(true));
     await expectMatchingActions(name, title, [...expected], title !== "Employee Profile");
-    expect(screen.queryByRole("menuitem", { name: "Delete Permanently" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Delete Forever" })).toBeNull();
   });
 });

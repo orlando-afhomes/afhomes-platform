@@ -80,7 +80,7 @@ export function RedemptionPointsTablePanel({ createOpen = false, onCreateClose =
                 <p className="tw:flex tw:items-center tw:gap-2"><Info aria-hidden="true" className="tw:size-4 tw:shrink-0 tw:text-info" /> Weekend nights: {dayList(shown.weekendDays)}</p>
                 {shown.note ? <p className="tw:text-muted-foreground">{shown.note}</p> : null}
               </Card>
-              <FilterBar search={rowSearch} onSearch={setRowSearch} searchLabel="Search room types" filters={[{ label: "Venue filter", value: rowVenue, onChange: setRowVenue, options: [{ value: "all", label: "All venues" }, ...overview.venues.map((item) => ({ value: item.id, label: item.name }))] }]} />
+              <FilterBar search={rowSearch} onSearch={setRowSearch} searchLabel="Search room types" searchPlaceholder="Room type or venue" filters={[{ label: "Venue filter", value: rowVenue, onChange: setRowVenue, options: [{ value: "all", label: "All venues" }, ...overview.venues.map((item) => ({ value: item.id, label: item.name }))] }]} />
               <DataTable data={shown.rows.filter((row) => (rowVenue === "all" || row.venueId === rowVenue) && matchesSearch(rowSearch, row.roomType))} columns={rowColumns} getRowId={(row) => `${row.venueId}-${row.roomType}`} emptyText={shown.rows.length === 0 ? "No rows." : "No rows match the filters."} caption="Night Rates" />
             </>
           ) : (
@@ -119,7 +119,7 @@ export function RedemptionHolidaysPanel({ createOpen = false, onCreateClose = ()
       <QueryState isLoading={data.isLoading} error={data.error}>
         {overview ? (
           <>
-            <FilterBar search={holidaySearch} onSearch={setHolidaySearch} searchLabel="Search holidays" filters={[{ label: "Holiday status filter", value: holidayStatus, onChange: setHolidayStatus, options: [{ value: "all", label: "All statuses" }, { value: "calendar", label: "In calendar" }, { value: "removed", label: "Removed" }] }]} />
+            <FilterBar search={holidaySearch} onSearch={setHolidaySearch} searchLabel="Search holidays" searchPlaceholder="Holiday name or date" filters={[{ label: "Holiday status filter", value: holidayStatus, onChange: setHolidayStatus, options: [{ value: "all", label: "All statuses" }, { value: "calendar", label: "In calendar" }, { value: "removed", label: "Removed" }] }]} />
             <DataTable data={overview.holidays.filter((row) => (holidayStatus === "all" || (holidayStatus === "removed") === Boolean(row.removed)) && matchesSearch(holidaySearch, row.name))} columns={holidayColumns} getRowId={(row) => row.id} emptyText={overview.holidays.length === 0 ? "No holidays." : "No holidays match the filters."} caption="Holiday Calendar" onRowOpen={(row) => setOpenId(row.id)} getRowLabel={(row) => `Open holiday ${row.name}`} rowActions={canConfigure ? (row) => (!row.removed ? <RowActionsMenu itemName={row.name} extraItems={[{ key: "remove", label: "Remove Date", tone: "danger", icon: CalendarX, onClick: () => setRemoving(row) }]} /> : null) : undefined} />
             {createOpen && canConfigure ? <HolidayDialog open onClose={onCreateClose} /> : null}
           </>
@@ -134,7 +134,7 @@ export function RedemptionHolidaysPanel({ createOpen = false, onCreateClose = ()
         sections={detail ? [{ title: "Holiday", rows: [{ label: "Name", value: detail.name }, { label: "Date", value: formatDate(detail.date) }, { label: "Status", value: detail.removed ? "Removed" : "In calendar" }] }] : []}
         footer={detail && !detail.removed && canConfigure ? <DetailActions actions={[{ key: "remove", label: "Remove Date", variant: "destructive", icon: CalendarX, onClick: () => { setRemoving(detail); setOpenId(null); } }]} /> : undefined}
       />
-      <ReasonDialog open={removing !== null} title="Remove Holiday" description="The date stops being a holiday for new bookings. Confirmed bookings keep their points." confirmText="Remove" danger successText="Holiday removed." onClose={() => setRemoving(null)} onSubmit={(reason) => (removing ? act.mutateAsync({ action: "remove-holiday", id: removing.id, reason }) : Promise.resolve())} />
+      <ReasonDialog placeholder="Why is this date no longer a holiday?" open={removing !== null} title="Remove Holiday" description="The date stops being a holiday for new bookings. Confirmed bookings keep their points." confirmText="Remove" danger successText="Holiday removed." onClose={() => setRemoving(null)} onSubmit={(reason) => (removing ? act.mutateAsync({ action: "remove-holiday", id: removing.id, reason }) : Promise.resolve())} />
     </>
   );
 }
@@ -162,7 +162,7 @@ export function RedemptionVenuesPanel({ createOpen = false, onCreateClose = () =
     <QueryState isLoading={data.isLoading} error={data.error}>
       {overview ? (
         <>
-          <FilterBar search={venueSearch} onSearch={setVenueSearch} searchLabel="Search venues" filters={[{ label: "Venue status filter", value: venueStatus, onChange: setVenueStatus, options: [{ value: "all", label: "All statuses" }, { value: "open", label: "Open" }, { value: "not_open", label: "Coming soon" }] }]} />
+          <FilterBar search={venueSearch} onSearch={setVenueSearch} searchLabel="Search venues" searchPlaceholder="Venue name" filters={[{ label: "Venue status filter", value: venueStatus, onChange: setVenueStatus, options: [{ value: "all", label: "All statuses" }, { value: "open", label: "Open" }, { value: "not_open", label: "Coming soon" }] }]} />
           <DataTable data={overview.venues.filter((row) => (venueStatus === "all" || (venueStatus === "open") === (row.status === "open")) && matchesSearch(venueSearch, row.name))} columns={venueColumns} getRowId={(row) => row.id} emptyText={overview.venues.length === 0 ? "No venues." : "No venues match the filters."} caption="Venues" onRowOpen={canConfigure ? (row) => setEditingVenue(row) : undefined} getRowLabel={(row) => `Open venue ${row.name}`} rowActions={canConfigure ? (row) => <RowActionsMenu itemName={row.name} onEdit={() => setEditingVenue(row)} /> : undefined} />
           {canConfigure && (createOpen || editingVenue) ? <VenueDialog key={createOpen ? "new" : editingVenue?.id} open venue={createOpen ? null : editingVenue} onClose={() => (createOpen ? onCreateClose() : setEditingVenue(null))} /> : null}
         </>

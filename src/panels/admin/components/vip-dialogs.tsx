@@ -159,12 +159,12 @@ function ProductForm({ product, onClose }: { product: VipProduct | null; onClose
         <SelectField label="Card level" required value={tierLevelId || undefined} options={levelOptions} onChange={setChosenLevelId} placeholder="Choose a card level" hint="Card levels are managed in the Card Levels tab." />
         <MoneyField label="Price" required value={price} onChange={setPrice} hint={product?.priceStatus === "conflict" ? "Source conflict: correcting the price needs management approval." : undefined} />
         <TextField label="Validity (years)" required inputMode="numeric" value={validity} onChange={setValidity} />
-        <TextField label="Earning cycles" required inputMode="numeric" value={cycles} onChange={setCycles} />
+        <TextField placeholder="20" label="Earning cycles" required inputMode="numeric" value={cycles} onChange={setCycles} />
         <TextField label="VIP discount (%)" required inputMode="numeric" value={discount} onChange={setDiscount} />
-        <PointsField label="Points per cycle" required value={perCycle} onChange={setPerCycle} />
-        <PointsField label="Weekday points per cycle" required value={weekday} onChange={setWeekday} />
-        <PointsField label="Weekend points per cycle" required value={weekend} onChange={setWeekend} />
-        <PointsField label="Lifetime points" required value={lifetime} onChange={setLifetime} />
+        <PointsField placeholder="10,000" label="Points per cycle" required value={perCycle} onChange={setPerCycle} />
+        <PointsField placeholder="6,000" label="Weekday points per cycle" required value={weekday} onChange={setWeekday} />
+        <PointsField placeholder="4,000" label="Weekend points per cycle" required value={weekend} onChange={setWeekend} />
+        <PointsField placeholder="50,000" label="Lifetime points" required value={lifetime} onChange={setLifetime} />
         <MoneyField label="Minimum spend per cycle" required value={minSpend} onChange={setMinSpend} />
         <TextField label="Extra cardholders" required inputMode="numeric" value={holders} onChange={setHolders} />
         {product ? <SelectField label="Availability" value={status} options={[{ value: "active", label: "Active" }, { value: "retired", label: "Retired" }]} onChange={(value) => setStatus(value)} hint="A product that has been used can only be retired." /> : null}
@@ -173,7 +173,7 @@ function ProductForm({ product, onClose }: { product: VipProduct | null; onClose
       <p className="tw:text-sm tw:text-muted-foreground">Only approved, active products appear on the public VIP page.</p>
       <TextAreaField label="Description" value={description} onChange={setDescription} hint="Optional. Up to 500 characters." />
       <TextAreaField label="Other benefits" value={benefits} onChange={setBenefits} hint={product?.approvalStatus === "approved" ? "Required for an approved product; its public card shows these benefits." : "Optional. Benefits beyond the discount and Stay Points above, in plain words."} />
-      <TextAreaField label="Reason or approval reference" required value={reason} onChange={setReason} />
+      <TextAreaField placeholder="Why, or the signed approval number" label="Reason or approval reference" required value={reason} onChange={setReason} />
     </FormDialog>
   );
 }
@@ -258,7 +258,7 @@ function SchemeForm({ scheme, onClose }: { scheme: PaymentScheme | null; onClose
       <FormGrid>
         <TextField label="Payment plan name" required value={label} onChange={setLabel} hint="The name sellers see when choosing a plan." />
         <TextField label="Payment code (part of the VIP Number)" value={code} onChange={setCode} hint="For example C01 or T04." maxLength={3} />
-        <MoneyField label="Reservation fee" value={reservation} onChange={setReservation} hint="Paid first and counted in the total." />
+        <MoneyField placeholder="10,000.00" label="Reservation fee" value={reservation} onChange={setReservation} hint="Paid first and counted in the total." />
         <TextField label="Number of installments" inputMode="numeric" value={count} onChange={setCount} hint="Leave blank when the count differs by card level." />
         <TextField label="Down payment (% of price)" inputMode="decimal" value={downPercent} onChange={setDownPercent} hint="Includes the reservation fee. Leave blank when there is none." />
       </FormGrid>
@@ -282,7 +282,7 @@ function SchemeForm({ scheme, onClose }: { scheme: PaymentScheme | null; onClose
               {selected ? (
                 <div className="tw:grid tw:grid-cols-1 tw:gap-3 tw:sm:grid-cols-3 tw:sm:items-start">
                   <MoneyField label="Package price" hint="Leave blank to use the catalog price." value={prices[tier] ?? ""} onChange={(value) => setPrices((current) => ({ ...current, [tier]: value }))} />
-                  <MoneyField label="Monthly installment" hint="Amount paid each month." value={amounts[tier] ?? ""} onChange={(value) => setAmounts((current) => ({ ...current, [tier]: value }))} />
+                  <MoneyField placeholder="5,000.00" label="Monthly installment" hint="Amount paid each month." value={amounts[tier] ?? ""} onChange={(value) => setAmounts((current) => ({ ...current, [tier]: value }))} />
                   <TextField label="Number of installments" inputMode="numeric" hint="Only when different from the payment plan." value={tierCounts[tier] ?? ""} onChange={(value) => setTierCounts((current) => ({ ...current, [tier]: value }))} />
                 </div>
               ) : null}
@@ -290,7 +290,7 @@ function SchemeForm({ scheme, onClose }: { scheme: PaymentScheme | null; onClose
           );
         })}
       </fieldset>
-      {scheme ? <TextAreaField label="Reason or approval reference" required value={reason} onChange={setReason} /> : null}
+      {scheme ? <TextAreaField placeholder="Why, or the signed approval number" label="Reason or approval reference" required value={reason} onChange={setReason} /> : null}
     </FormDialog>
   );
 }

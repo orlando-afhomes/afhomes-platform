@@ -13,7 +13,8 @@ export function FilePicker({ label, fileName, hint, accept, disabled, onSelect, 
   disabled?: boolean;
   onSelect: (file: File) => void;
   onClear: () => void;
-  variant?: "inline" | "panel" | "row";
+  /** field = a form field for narrow columns: label, one full-width control and the hint under it. */
+  variant?: "inline" | "panel" | "row" | "field";
 }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -36,6 +37,27 @@ export function FilePicker({ label, fileName, hint, accept, disabled, onSelect, 
       }}><Trash2 aria-hidden="true" /> Remove file</Button> : null}
     </div>
   );
+
+  if (variant === "field") {
+    return (
+      <div role="group" aria-labelledby={id} className="tw:flex tw:flex-col tw:gap-2">
+        <span id={id} className="tw:text-sm tw:font-medium">{label}</span>
+        {field}
+        {fileName ? (
+          <div className="tw:flex tw:min-h-11 tw:items-center tw:gap-2 tw:rounded-xl tw:border tw:border-border tw:pl-3">
+            <FileText aria-hidden="true" className="tw:size-4 tw:shrink-0 tw:text-primary" />
+            <p role="status" className="tw:m-0 tw:min-w-0 tw:flex-1 tw:truncate tw:text-sm tw:font-semibold">{fileName}</p>
+            <Button type="button" variant="ghost" disabled={disabled} aria-label="Remove file" className="tw:size-11 tw:shrink-0 tw:text-destructive" onClick={onClear}><Trash2 aria-hidden="true" /></Button>
+          </div>
+        ) : (
+          <Button ref={choose} type="button" variant="outline" disabled={disabled} className="tw:min-h-11 tw:w-full tw:border-dashed" onClick={() => input.current?.click()}>
+            <Upload aria-hidden="true" /> Choose File
+          </Button>
+        )}
+        {hint ? <p className="tw:m-0 tw:text-xs tw:text-muted-foreground">{hint}</p> : null}
+      </div>
+    );
+  }
 
   if (variant === "row") {
     return (

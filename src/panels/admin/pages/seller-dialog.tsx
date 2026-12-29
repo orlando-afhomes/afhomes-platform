@@ -761,7 +761,7 @@ export function AccreditedSellerDialog({
                     error={visible("sponsor")}
                   />
                   {effectiveDesignation === "SVD" ? (
-                    <TextField id="team-name" label="Team Name" required value={teamName} onChange={(value) => setTeamName(cleanTitleInput(value))} onBlur={() => setTeamName(teamName.trim())} maxLength={100} placeholder="Enter Team Name" error={visible("teamName")} />
+                    <TextField id="team-name" label="Team Name" required value={teamName} onChange={(value) => setTeamName(cleanTitleInput(value))} onBlur={() => setTeamName(teamName.trim())} maxLength={100} error={visible("teamName")} />
                   ) : (
                     <TextField id="inherited-team" label="Team" value={inheritedTeam ?? "Select sponsor first"} onChange={() => undefined} disabled />
                   )}

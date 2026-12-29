@@ -13,7 +13,7 @@ export const FRAME_TIPS: Record<FrameIssue, string> = {
   glare: "Glare on the card. Tilt it a little.",
   blur: "Blurry. Hold steady and let the camera focus.",
   moving: "Hold still.",
-  empty: "Fill the dashed frame with the card.",
+  empty: "Fill the gold frame with the card.",
 };
 
 export const FRAME_GOOD = "Looks good. Hold still.";

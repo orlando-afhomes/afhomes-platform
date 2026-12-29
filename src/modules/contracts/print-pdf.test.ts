@@ -85,7 +85,7 @@ describe("form templates", () => {
 });
 
 describe("fixed-layout VIP print samples", () => {
-  it("prints the VIP Number on the VPCAF and marks unnumbered copies as drafts", async () => {
+  it("prints the VIP Number on the VPCAF and leaves unnumbered copies without a draft stamp", async () => {
     const draw = vi.spyOn(PDFPage.prototype, "drawText");
     try {
       const input = { kind: "application" as const, customer, tierCode: "G1", schemeLabel: "Four-Month Installment", priceCentavos: 39_000_000, contacts: {}, date };
@@ -93,7 +93,7 @@ describe("fixed-layout VIP print samples", () => {
       expect(draw.mock.calls.map(([text]) => text)).toContain("VIP Number: 26112300001G1T04S");
       draw.mockClear();
       await renderVipDocument(input, sources);
-      expect(draw.mock.calls.map(([text]) => text)).toContain("DRAFT - NOT FOR SIGNING");
+      expect(draw.mock.calls.map(([text]) => text)).not.toContain("DRAFT - NOT FOR SIGNING");
     } finally {
       draw.mockRestore();
     }

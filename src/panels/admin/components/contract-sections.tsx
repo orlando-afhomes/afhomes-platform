@@ -4,7 +4,7 @@ import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
 
 import { useId, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Award, Calendar, CalendarCheck, CalendarDays, Check, Clock, CreditCard, Diamond, FileText, Hourglass, IdCard, Layers, Receipt, Scale, Star, Tag, User, UserCheck, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Calendar, CalendarCheck, CalendarDays, Check, Clock, CreditCard, Crown, Diamond, FileText, Hash, Hourglass, IdCard, Layers, Percent, Scale, Star, Tag, User, UserCheck, type LucideIcon } from "lucide-react";
 import { useContract, useContractPayments, useMemberships } from "@/data/business-queries";
 import { ApiRequestError, NotConnectedError } from "@/data/http/client";
 import { useAccounts } from "@/data/queries";
@@ -31,13 +31,16 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { DetailSkeleton } from "@/shared/components/modern/skeletons";
 import { AdminPage, AdminSection, AdminSectionHeading, AdminStatCard, AdminStatGrid } from "@/shared/components/admin";
 import { humanize } from "@/shared/lib/humanize";
+import { shortHistoryNote } from "@/modules/audit/self-approval";
 import { formatNotificationAction } from "@/modules/notifications/format-action";
-import { labelCase } from "@/shared/lib/label-case";
 import { recordLabel } from "@/shared/lib/record-label";
 import { cn } from "@/shared/lib/utils";
 import { useAdminAreaTabAccess } from "../use-navigation";
 import { useContractHref } from "./use-href";
 import { useTierDisplayName } from "./use-name";
+import { Fact, InfoBox, ProgressStep } from "./info-box";
+import { StatusBadge } from "@/shared/components/modern/status-badge";
+import { validUntilText } from "@/modules/membership/rules";
 
 /** Contract with its payments, membership, schedule, ledger and milestones, derived once for every detail page. */
 export function useContractRecord(contractId: string, includePaymentReference = false) {
@@ -242,80 +245,76 @@ export function ContractTiles({ contract, payments }: { contract: ContractView; 
   );
 }
 
-/** Short point total for tight rows: 500000 -> 500K; other values keep their thousand separators. */
-function compactPoints(value: number): string {
-  if (value >= 1000 && value % 1000 === 0) return `${value / 1000}K`;
-  return value.toLocaleString("en-PH");
+/** The contract's four milestones, each with the date it happened. */
+export function ContractProgressSection({ record }: { record: ContractRecord }) {
+  const { contract, membership } = record;
+  const sale = contract.sale;
+  return (
+    <ContractCard icon={BadgeCheck} title="Contract Progress">
+      <ol className="tw:m-0 tw:grid tw:list-none tw:grid-cols-1 tw:gap-4 tw:p-0 tw:sm:grid-cols-2 tw:lg:grid-cols-4">
+        <ProgressStep number={1} title="Agreement Signed" done={Boolean(contract.signedAgreementRecordedDate)} date={contract.signedAgreementRecordedDate} />
+        <ProgressStep number={2} title="Contract Finalized" done={Boolean(contract.finalizedAt)} date={contract.finalizedAt} />
+        <ProgressStep number={3} title="Sale Confirmed" done={sale?.status === "confirmed"} date={sale?.confirmedDate} badge={sale && sale.status !== "confirmed" ? <BizBadge status={sale.status} /> : undefined} />
+        <ProgressStep number={4} last title="Membership Activated" done={Boolean(membership?.activationDate)} date={membership?.activationDate} />
+      </ol>
+    </ContractCard>
+  );
 }
 
-export function ContractTermsSection({ record }: { record: ContractRecord }) {
+/** Each fact appears once: money is in the tiles above and dates are in Contract Progress. */
+export function ContractDetailsSection({ record }: { record: ContractRecord }) {
   const { contract, membership } = record;
   const contractHref = useContractHref();
-  const rows: Array<{ icon: LucideIcon; term: string; value: ReactNode }> = [
-    { icon: User, term: "Customer", value: contract.customerName },
-    { icon: UserCheck, term: "Seller", value: contract.sellerName ?? "Company" },
-    { icon: Layers, term: "Plan", value: recordLabel(record.planName ?? "—", `${contract.validityYears} years`) },
-    { icon: CalendarDays, term: "Payment plan", value: `${contract.schemeLabel}${contract.paymentCode ? ` (${contract.paymentCode})` : ""}` },
-    ...(contract.arrangement
-      ? [
-          {
-            icon: FileText,
-            term: "Special arrangement",
-            value:
-              contract.arrangement.status === "approved"
-                ? `Approved ${formatDate(contract.arrangement.approvedAt)} · ${contract.arrangement.approvalReference}`
-                : "Awaiting Super Admin written approval",
-          },
-        ]
-      : []),
-    { icon: Diamond, term: "Contract type", value: contract.classification === "S" ? "Standard (S)" : "Non-Standard (N)" },
-    {
-      icon: Star,
-      term: "Benefits",
-      value: (
-        <span className="tw:flex tw:flex-wrap tw:items-center tw:gap-1.5">
-          <span className="tw:inline-flex tw:items-center tw:rounded-full tw:bg-(--color-brand-soft) tw:px-2.5 tw:py-0.5 tw:text-xs tw:font-semibold tw:text-(--color-brand-primary)">
-            {contract.benefits.vipDiscountPercent}% Discount
-          </span>
-          <span className="tw:inline-flex tw:items-center tw:rounded-full tw:bg-(--color-accent-soft) tw:px-2.5 tw:py-0.5 tw:text-xs tw:font-semibold tw:text-(--color-accent-strong) tw:tabular-nums">
-            {compactPoints(contract.benefits.lifetimePoints)} Lifetime
-          </span>
-          <span className="tw:inline-flex tw:items-center tw:rounded-full tw:bg-info/10 tw:px-2.5 tw:py-0.5 tw:text-xs tw:font-semibold tw:text-info tw:tabular-nums">
-            {compactPoints(contract.benefits.pointsPerCycle)} Per Cycle
-          </span>
-        </span>
-      ),
-    },
-    { icon: IdCard, term: "VIP Number", value: contract.vipNumber ? (() => {
-      const numberStatus = vipNumberStatus(contract, contract.sale?.status);
-      return numberStatus === "ACTIVE" ? contract.vipNumber : `${contract.vipNumber} · ${numberStatus === "CANCELLED" ? "Cancelled" : numberStatus === "UPGRADED" ? "Upgraded" : "Downgraded"}`;
-    })() : (["submitted", "under_review", "finalized"].includes(contract.status) ? "Pending issuance" : EMPTY) },
-    { icon: CalendarCheck, term: "Signed Agreement", value: formatDate(contract.signedAgreementRecordedDate) },
-    ...(contract.raNumber && contract.raNumber !== contract.vipNumber ? [{ icon: IdCard, term: "Historical Reservation Agreement number", value: contract.raNumber }] : []),
-    ...(contract.replacesContractId ? [{ icon: Layers, term: "Replaces", value: <Link href={contractHref(contract.replacesContractId)} className="tw:underline">{contract.replacesContractId}</Link> }] : []),
-    ...(contract.replacedByContractId ? [{ icon: Layers, term: "Replaced by", value: <Link href={contractHref(contract.replacedByContractId)} className="tw:underline">{contract.replacedByContractId}</Link> }] : []),
-    { icon: Check, term: "Customer accepted", value: contract.customerAccepted ? "Yes" : "No" },
-    { icon: CalendarCheck, term: "Finalized", value: formatDate(contract.finalizedAt) },
-    { icon: Receipt, term: "Sale", value: contract.sale ? <BizBadge status={contract.sale.status} /> : EMPTY },
-    { icon: Hourglass, term: "Holds", value: contract.holds.length > 0 ? <ul className="tw:m-0 tw:list-disc tw:ps-5">{contract.holds.map((hold) => <li key={hold}>{hold}</li>)}</ul> : EMPTY },
-    { icon: Award, term: "Membership", value: membership ? <span>{humanize(membership.status)}{membership.cardId ? ` · Card ${membership.cardId}` : ""}{membership.financialHold ? " · Payment Hold" : ""}</span> : EMPTY },
-  ];
+  const numberStatus = contract.vipNumber ? vipNumberStatus(contract, contract.sale?.status) : null;
+  const numberNote = numberStatus === "CANCELLED" ? "Cancelled" : numberStatus === "UPGRADED" ? "Upgraded" : numberStatus === "DOWNGRADED" ? "Downgraded" : null;
+  // The card carries the VIP Number, so it is listed again only when the two differ or the number has a state.
+  const showVipNumber = !membership?.cardId || membership.cardId !== contract.vipNumber || numberNote !== null;
+  const vipNumber = contract.vipNumber
+    ? [contract.vipNumber, numberNote].filter(Boolean).join(" · ")
+    : ["submitted", "under_review", "finalized"].includes(contract.status) ? "Pending issuance" : EMPTY;
   return (
-    <ContractCard icon={FileText} title="Contract Terms">
-      <dl className="contract-detail__terms tw:m-0 tw:flex tw:flex-col">
-        {rows.map((row) => {
-          const Icon = row.icon;
-          return (
-            <div key={row.term} className="tw:flex tw:items-start tw:gap-3 tw:border-b tw:border-border tw:py-2.5 tw:last:border-b-0">
-              <span aria-hidden="true" className="tw:mt-0.5 tw:flex tw:size-5 tw:shrink-0 tw:items-center tw:justify-center tw:text-muted-foreground">
-                <Icon className="tw:size-4" strokeWidth={1.75} />
-              </span>
-              <dt className={`tw:w-32 tw:shrink-0 tw:font-medium tw:text-muted-foreground tw:sm:w-40 ${LABEL_COLON}`}>{row.term}</dt>
-              <dd className="tw:m-0 tw:min-w-0 tw:flex-1 tw:break-words">{row.value}</dd>
-            </div>
-          );
-        })}
-      </dl>
+    <ContractCard icon={FileText} title="Contract Details">
+      <div className="tw:grid tw:grid-cols-1 tw:items-start tw:gap-4 tw:md:grid-cols-3">
+        <InfoBox label="Contract" icon={FileText}>
+          <dl className="tw:m-0">
+            <Fact icon={User} term="Customer">{contract.customerName}</Fact>
+            <Fact icon={UserCheck} term="Seller">{contract.sellerName ?? "Company"}</Fact>
+            <Fact icon={Diamond} term="Contract Type">{contract.classification === "S" ? "Standard (S)" : "Non-Standard (N)"}</Fact>
+            <Fact icon={Check} term="Customer Accepted">{contract.customerAccepted ? "Yes" : "No"}</Fact>
+            {contract.arrangement ? (
+              <Fact icon={FileText} term="Special Arrangement">
+                {contract.arrangement.status === "approved"
+                  ? `Approved ${formatDate(contract.arrangement.approvedAt)} · ${contract.arrangement.approvalReference}`
+                  : "Awaiting Super Admin written approval"}
+              </Fact>
+            ) : null}
+            {contract.raNumber && contract.raNumber !== contract.vipNumber ? <Fact icon={IdCard} term="Historical Reservation Agreement number">{contract.raNumber}</Fact> : null}
+            {contract.replacesContractId ? <Fact icon={Layers} term="Replaces"><Link href={contractHref(contract.replacesContractId)} className="tw:underline">{contract.replacesContractId}</Link></Fact> : null}
+            {contract.replacedByContractId ? <Fact icon={Layers} term="Replaced By"><Link href={contractHref(contract.replacedByContractId)} className="tw:underline">{contract.replacedByContractId}</Link></Fact> : null}
+            {contract.holds.length > 0 ? (
+              <Fact icon={Hourglass} term="Holds"><ul className="tw:m-0 tw:list-disc tw:ps-5">{contract.holds.map((hold) => <li key={hold}>{hold}</li>)}</ul></Fact>
+            ) : null}
+          </dl>
+        </InfoBox>
+        <InfoBox label="VIP Plan" icon={Crown}>
+          <dl className="tw:m-0">
+            <Fact icon={Crown} term="Card Level">{record.planName ?? EMPTY}</Fact>
+            <Fact icon={Calendar} term="Validity">{contract.validityYears} Years</Fact>
+            <Fact icon={CreditCard} term="Payment Plan">{`${contract.schemeLabel}${contract.paymentCode ? ` (${contract.paymentCode})` : ""}`}</Fact>
+            <Fact icon={Percent} term="VIP Discount">{contract.benefits.vipDiscountPercent}%</Fact>
+          </dl>
+        </InfoBox>
+        <InfoBox label="VIP Membership" icon={IdCard} badge={membership ? <StatusBadge status={membership.status} /> : null}>
+          <dl className="tw:m-0">
+            {membership?.cardId ? <Fact icon={IdCard} term="VIP Card Number">{membership.cardId}</Fact> : null}
+            {showVipNumber ? <Fact icon={Hash} term="VIP Number">{vipNumber}</Fact> : null}
+            {membership ? <Fact icon={CalendarCheck} term="Valid Until">{validUntilText(membership)}</Fact> : null}
+            {membership?.financialHold ? <Fact icon={Hourglass} term="Payment Hold">Yes</Fact> : null}
+            <Fact icon={Star} term="Lifetime Points">{contract.benefits.lifetimePoints.toLocaleString("en-PH")}</Fact>
+            <Fact icon={Star} term="Points Per Cycle">{contract.benefits.pointsPerCycle.toLocaleString("en-PH")}</Fact>
+          </dl>
+        </InfoBox>
+      </div>
     </ContractCard>
   );
 }
@@ -628,7 +627,7 @@ export function ContractHistorySection({ contract }: { contract: ContractView })
         <p className="tw:m-0 tw:text-sm tw:text-muted-foreground">No events yet.</p>
       ) : (
         <ol className="contract-detail__history tw:m-0 tw:flex tw:list-none tw:flex-col tw:p-0">
-          {contract.history.map((event, index) => (
+          {[...contract.history].reverse().map((event, index) => (
             <li key={`${event.at}-${index}`} className="tw:relative tw:flex tw:items-start tw:gap-3.5 tw:pb-5 tw:last:pb-0">
               {index < contract.history.length - 1 ? (
                 <span aria-hidden="true" className="tw:absolute tw:top-8 tw:bottom-0 tw:left-[0.9375rem] tw:w-px tw:bg-border" />
@@ -642,13 +641,13 @@ export function ContractHistorySection({ contract }: { contract: ContractView })
               <div className="tw:flex tw:min-w-0 tw:flex-1 tw:flex-col tw:gap-0.5 tw:pt-0.5">
                 <div className="tw:flex tw:flex-wrap tw:items-baseline tw:justify-between tw:gap-x-3 tw:gap-y-1">
                   <p className="tw:m-0 tw:min-w-0 tw:text-sm tw:font-medium tw:leading-snug tw:text-foreground">
-                    {labelCase(formatNotificationAction(event.event))}
+                    {formatNotificationAction(event.event)}
                   </p>
                   <time dateTime={event.at} className="tw:shrink-0 tw:whitespace-nowrap tw:text-xs tw:font-medium tw:text-muted-foreground tw:tabular-nums">
                     {formatDate(event.at)}
                   </time>
                 </div>
-                {event.note ? <p className="tw:m-0 tw:wrap-anywhere tw:text-sm tw:leading-relaxed tw:text-muted-foreground">{event.note}</p> : null}
+                {event.note ? <p className="tw:m-0 tw:wrap-anywhere tw:text-sm tw:leading-relaxed tw:text-muted-foreground">{shortHistoryNote(event.note)}</p> : null}
               </div>
             </li>
           ))}

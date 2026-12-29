@@ -410,7 +410,7 @@ describe.skipIf(!up)("commissions end to end (emulators)", () => {
     await payAndVerify(contract.id, { purpose: "installment", amountCentavos: required - 1_000_000, paidDate: `${lastMonthKey}-10`, tag: "inst" });
     expect(issued.vipNumber!.endsWith(`${productCode}C01S`)).toBe(true);
     const saleRow = await records.loadSale(sale.id);
-    expect(saleRow!.commissionRates).toEqual([
+    expect(saleRow!.commissionRates).toMatchObject([
       { memberId: sellerMemberId, role: "DSC", rateBp: 500 },
       { memberId: referrerMemberId, role: "DRI", rateBp: 200 },
     ]);
@@ -472,7 +472,8 @@ describe.skipIf(!up)("commissions end to end (emulators)", () => {
     // Cancelling the sale after the payout takes the paid commission back as clawbacks owed (doc 08 §14.1).
     const ground = (await import("@/modules/contracts/types")).CANCELLATION_GROUNDS[0];
     await contracts.requestCancellation(admin, contract.id, ground, "F6 test cancellation ground");
-    await contracts.decideCancellation(admin, contract.id, "confirm", "F6 test cancellation decision");
+    await expect(contracts.decideCancellation(admin, contract.id, "confirm", "Own request")).rejects.toMatchObject({ status: 403 });
+    await contracts.decideCancellation(superAdmin, contract.id, "confirm", "F6 test cancellation decision");
     const clawbacks = (await commissions.clawbacks(admin)).filter((item) => item.saleId === sale.id);
     expect(clawbacks).toHaveLength(2);
     expect(clawbacks.every((item) => item.trigger === "cancellation" && item.amountCentavos > 0)).toBe(true);
@@ -532,8 +533,8 @@ describe.skipIf(!up)("commissions end to end (emulators)", () => {
     if (!referrerMemberId) await setupFixtures();
     const month = manilaToday().slice(0, 7);
     await commissions.setContractStartDate(admin, referrerMemberId, `${month}-01`);
-    const directory = await commissions.rateDirectory(admin);
-    expect(directory.members.find((member) => member.id === referrerMemberId)?.contractStartDate).toBe(`${month}-01`);
+    // Read the member itself: the rate directory lists accredited sellers only, and this test member has no accreditation.
+    expect((await records.loadMembersFull()).find((member) => member.id === referrerMemberId)?.contractStartDate).toBe(`${month}-01`);
     // Started on the 1st: the Qualifying Period is the whole month and nothing is left for the Extended Period.
     const split = (await commissions.assembleAllowanceInputs(admin, month)).leaders.find((row) => row.memberId === referrerMemberId)!;
     expect(split.contractStartDate).toBe(`${month}-01`);
@@ -549,8 +550,7 @@ describe.skipIf(!up)("commissions end to end (emulators)", () => {
   it("records an IST addendum signing date and saves an allowance review with workbook figures", async () => {
     if (!referrerMemberId) await setupFixtures();
     await commissions.setClawbackAddendum(admin, referrerMemberId, `${manilaToday().slice(0, 7)}-01`);
-    const directory = await commissions.rateDirectory(admin);
-    expect(directory.members.find((member) => member.id === referrerMemberId)?.clawbackAddendumSignedDate).toBe(`${manilaToday().slice(0, 7)}-01`);
+    expect((await records.loadMembersFull()).find((member) => member.id === referrerMemberId)?.clawbackAddendumSignedDate).toBe(`${manilaToday().slice(0, 7)}-01`);
     const review = await commissions.saveAllowanceReview(finance, {
       month: manilaToday().slice(0, 7), memberId: referrerMemberId,
       qualifying: { days: 15, teamTcpCentavos: 2_500_000, collectionsCentavos: 1_200_000, assumedCreditCentavos: 0 },

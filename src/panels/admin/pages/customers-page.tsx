@@ -133,7 +133,7 @@ export function CustomersTab() {
         />
         <AdminStatCard label="Draft Records" value={draftCount.toLocaleString()} icon={FileText} tone="accent" loading={customers.isLoading} error={customers.error} />
       </AdminStatGrid>
-      <AdminFilterBar search={search} onSearch={(value) => { setSearch(value); setPage(1); setSelected(new Set()); }} searchLabel="Search customers" filters={[{ label: "Customer status filter", value: status, onChange: (value) => { setStatus(value); setPage(1); setSelected(new Set()); }, options: STATUS_OPTIONS }, { label: "Sort customers", value: sort, onChange: (value) => { setSort(value); setPage(1); setSelected(new Set()); }, options: SORT_OPTIONS }]} />
+      <AdminFilterBar search={search} onSearch={(value) => { setSearch(value); setPage(1); setSelected(new Set()); }} searchLabel="Search customers" searchPlaceholder="Customer name or ID" filters={[{ label: "Customer status filter", value: status, onChange: (value) => { setStatus(value); setPage(1); setSelected(new Set()); }, options: STATUS_OPTIONS }, { label: "Sort customers", value: sort, onChange: (value) => { setSort(value); setPage(1); setSelected(new Set()); }, options: SORT_OPTIONS }]} />
       <div className="tw:flex tw:justify-end">
         <PurgeBulkButton type="customer" ids={[...selected]} onDone={() => setSelected(new Set())} />
       </div>
@@ -199,7 +199,7 @@ export function CustomersTab() {
           );
         }}
       />
-      <ReasonDialog
+      <ReasonDialog placeholder="What must the Clerk fix?"
         open={reviewTarget?.action === "send_back"}
         title="Send Back to the Clerk"
         description="The Clerk sees the reason and can fix and resubmit. Nothing is deleted."
@@ -208,7 +208,7 @@ export function CustomersTab() {
         onClose={() => setReviewTarget(null)}
         onSubmit={(reason) => (reviewTarget ? sendBack.mutateAsync({ id: reviewTarget.customer.id, reason }) : Promise.reject(new Error("No customer selected.")))}
       />
-      <ReasonDialog
+      <ReasonDialog placeholder="Why is this registration rejected?"
         open={reviewTarget?.action === "reject"}
         title="Reject This Registration"
         description="The record and its history are kept. An Administrator can delete a rejected application afterwards."

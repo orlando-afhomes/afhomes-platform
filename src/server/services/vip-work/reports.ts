@@ -111,13 +111,13 @@ export async function view(actor: Actor): Promise<VipView> {
     enabled: true,
     notice: `This month: ${monthVisits.length} visit(s), ${formatPeso(monthVisits.reduce((sum, item) => sum + item.data.waivedCentavos, 0))} not charged.`,
     forms: [
-      { key: "points", label: "Points Report", fields: [{ name: "month", label: "Month (YYYY-MM)", type: "text", required: true, initial: month }] },
+      { key: "points", label: "Points Report", fields: [{ name: "month", label: "Month (YYYY-MM)", placeholder: "2026-12", type: "text", required: true, initial: month }] },
       { key: "entrance", label: "Entrance Report", fields: [{ name: "year", label: "Year", type: "number", required: true, initial: today().slice(0, 4) }] },
-      { key: "complaint", label: "Add Complaint", fields: [{ name: "from", label: "From", type: "text", required: true }, { name: "details", label: "Complaint", type: "textarea", required: true }] },
+      { key: "complaint", label: "Add Complaint", fields: [{ name: "from", label: "From", placeholder: "Name of the person complaining", type: "text", required: true }, { name: "details", label: "Complaint", placeholder: "What happened, when and where", type: "textarea", required: true }] },
     ],
     rows: [
       ...unusual.filter((item) => mine.has(item.vipNumber)).map((item, index) => ({ id: `unusual-${index}`, title: item.name, kind: "Unusual Use", date: today(), status: "To Check", summary: item.text, details: [{ label: "VIP Number", value: item.vipNumber }], actions: [] })),
-      ...complaints.map((item) => ({ id: item.id, title: item.data.from, kind: "Complaint", date: item.date, status: humanize(item.status), summary: item.data.details, details: [{ label: "Resolution", value: item.data.resolution ?? "" }], actions: item.status === "open" ? [{ key: "resolve", label: "Resolve", fields: [{ name: "resolution", label: "What Was Done", type: "textarea" as const, required: true }] }] : [] })),
+      ...complaints.map((item) => ({ id: item.id, title: item.data.from, kind: "Complaint", date: item.date, status: humanize(item.status), summary: item.data.details, details: [{ label: "Resolution", value: item.data.resolution ?? "" }], actions: item.status === "open" ? [{ key: "resolve", label: "Resolve", fields: [{ name: "resolution", label: "What Was Done", placeholder: "Action taken to settle the complaint", type: "textarea" as const, required: true }] }] : [] })),
     ],
   };
 }

@@ -81,7 +81,7 @@ export function MemberReceiptsPanel() {
   const countOf = (status: MemberReceipt["status"]) => list.filter((item) => item.status === status).length.toLocaleString("en-PH");
   const open = (kind: "save" | "decline", receipt: MemberReceipt) => { setDetailId(null); setDialog({ kind, receipt }); };
   const receiptActions = (receipt: MemberReceipt): (RowActionItem & { variant?: DetailAction["variant"]; next?: boolean })[] => receipt.status !== "sent" ? [] : [
-    ...(canSave ? [{ key: "save", label: receipt.numberUsed ? "Save as Bill (number already used)" : "Save as Bill", icon: Check, variant: "success" as const, next: true, disabled: receipt.numberUsed, onClick: () => open("save", receipt) }] : []),
+    ...(canSave ? [{ key: "save", label: "Save Bill", description: receipt.numberUsed ? "Number already used" : undefined, icon: Check, variant: "success" as const, next: true, disabled: receipt.numberUsed, onClick: () => open("save", receipt) }] : []),
     ...(canDecline ? [{ key: "decline", label: "Decline Receipt", icon: Ban, tone: "danger" as const, variant: "destructive" as const, onClick: () => open("decline", receipt) }] : []),
   ];
   const receipt = detailId ? list.find((item) => item.id === detailId) : undefined;
@@ -129,7 +129,7 @@ export function MemberReceiptsPanel() {
           },
         ] : []}
         // The reason a button is off is written under Check First, so the button keeps its short name here.
-        footer={receipt ? <DetailActions actions={receiptActions(receipt).map((item) => (item.key === "save" ? { ...item, label: "Save as Bill" } : item))} /> : undefined}
+        footer={receipt ? <DetailActions actions={receiptActions(receipt).map((item) => (item.key === "save" ? { ...item, label: "Save Bill" } : item))} /> : undefined}
       />
       {dialog?.kind === "save" ? <BillDialog receipt={dialog.receipt} membershipId={dialog.receipt.membershipId} onClose={() => setDialog(null)}
         selectedHolder={{ holderName: dialog.receipt.customerName, vipNumber: dialog.receipt.vipNumber ?? "", holder: "primary" }} /> : null}

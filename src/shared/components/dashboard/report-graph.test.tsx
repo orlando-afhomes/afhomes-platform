@@ -51,6 +51,14 @@ describe("ReportGraph", () => {
     expect(marks(show().container, "amount")).toHaveLength(0);
   });
 
+  it("centres the bars that show over their name when one series is zero", () => {
+    const one: GraphData = { ...money, categories: [{ key: "a", label: "Team Alpha" }], series: [0, 1, 2].map((index) => ({ key: `s${index}`, label: `Series ${index}`, color: graphColor(index), values: [index === 2 ? 0 : pesos(312_000)] })) };
+    const { container } = show({ data: one });
+    const middles = [...marks(container, "bar")].slice(0, 2).map((bar) => Number(bar.getAttribute("x")) + Number(bar.getAttribute("width")) / 2);
+    const name = within(container.querySelector("svg")! as unknown as HTMLElement).getByText("Team Alpha");
+    expect((middles[0] + middles[1]) / 2).toBeCloseTo(Number(name.getAttribute("x")), 5);
+  });
+
   it("names every series in a legend and shows exact values on keyboard focus", () => {
     const { container } = show();
     const legend = screen.getByRole("list", { name: "Team movement legend" });

@@ -93,7 +93,7 @@ export function CommissionReportPanel() {
       </AdminStatGrid>
       {showGraphs ? graphs.section : null}
       <ReportTable graphs={graphs.printable} report="Commission Report" fileName="commissions" range={range} metadata={metadata} columns={COLUMNS} rows={rows} totals={totals} getRowId={(row) => row.id} unreadRecordType="commission" loading={commissions.isLoading} error={commissions.error} emptyText="No commissions match."
-        filters={(exportButton) => <FilterBar search={search} onSearch={setSearch} searchLabel="Search commissions" filters={[
+        filters={(exportButton) => <FilterBar search={search} onSearch={setSearch} searchLabel="Search commissions" searchPlaceholder="Seller or customer name" filters={[
           { label: "Commission status filter", value: status, onChange: setStatus, options: optionsFrom("All statuses", inPeriod.map((item) => item.status), commissionStatusLabel) },
           { label: "Commission role filter", value: role, onChange: setRole, options: optionsFrom("All roles", inPeriod.map((item) => item.role), commissionRoleLabel) },
         ]}>{range.dateFields}{exportButton}</FilterBar>} />

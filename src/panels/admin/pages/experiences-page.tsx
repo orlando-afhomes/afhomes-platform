@@ -62,7 +62,7 @@ export function ExperiencesPanel({ creating, onCloseCreate }: { creating: boolea
     if (canManage) actions.push({ key: "edit", label: "Edit", icon: Pencil, tone: "warning", variant: "warning", onClick: () => { setDetailId(null); setEditing(experience); } });
     // Unpublished pages are hidden from the public site, so they cannot be opened.
     if (experience.published) actions.push({
-      key: "public", label: "Open Public Page", icon: ExternalLink, tone: "info", href: `/experiences/${experience.slug}`,
+      key: "public", label: "View Page", icon: ExternalLink, tone: "info", href: `/experiences/${experience.slug}`,
       onClick: () => undefined,
     });
     if (canManage) actions.push({
@@ -107,7 +107,7 @@ export function ExperiencesPanel({ creating, onCloseCreate }: { creating: boolea
         <FilterBar
           search={search}
           onSearch={setSearch}
-          searchLabel="Search experiences"
+          searchLabel="Search experiences" searchPlaceholder="Title, page address or category"
           filters={[{
             label: "State filter",
             value: stateFilter,
@@ -215,7 +215,7 @@ function ExperienceDialog({ experience, onClose }: { experience: Experience | nu
     >
       {experience ? <ReadOpenedRecord type="experience" id={experience.id} /> : null}
       <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:sm:grid-cols-2">
-        <TextField label="Title" required value={title} onChange={(value) => { setTitle(value); setError(undefined); }} />
+        <TextField placeholder="Hotspring Resort" label="Title" required value={title} onChange={(value) => { setTitle(value); setError(undefined); }} />
         <TextField
           label="Page address"
           required
@@ -225,7 +225,7 @@ function ExperienceDialog({ experience, onClose }: { experience: Experience | nu
           onChange={(value) => { setSlug(value); setError(undefined); }}
           hint={experience?.standard ? "The three original destinations keep their address." : "Lowercase words joined by hyphens, for example night-market."}
         />
-        <TextField label="Category" required value={category} onChange={(value) => { setCategory(value); setError(undefined); }} hint="For example Resort, Restaurant, Community." />
+        <TextField placeholder="Resort" label="Category" required value={category} onChange={(value) => { setCategory(value); setError(undefined); }} hint="For example Resort, Restaurant, Community." />
         <TextField label="Status label" required value={status} onChange={(value) => { setStatus(value); setError(undefined); }} hint="Shown on the public card, for example Now open." />
         <SelectField label="Status tone" required value={statusTone} options={TONE_OPTIONS.map((item) => ({ ...item }))} onChange={(value) => setStatusTone((value || "upcoming") as ExperienceStatusTone)} />
         <TextField label="Image path" required value={imageSrc} onChange={(value) => { setImageSrc(value); setError(undefined); }} hint="A site path such as /images/site/resort/1-masterplan-new.webp." />

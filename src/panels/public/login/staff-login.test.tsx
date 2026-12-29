@@ -88,15 +88,15 @@ describe("Sales login page", () => {
   it("has no portal toggle and links to Outsourced Seller registration and the website", () => {
     renderPage(<SalesLoginPage />);
     expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Register as Outsourced Seller (OST)" })).toHaveAttribute("href", "/register/ost");
+    expect(screen.getByRole("link", { name: "Register OST" })).toHaveAttribute("href", "/register/ost");
     expect(screen.getByRole("link", { name: "Back to Website" })).toHaveAttribute("href", "/");
   });
 
   it("links across to the admin and staff login, and the staff login links back to sales", () => {
     const { unmount } = renderPage(<SalesLoginPage />);
-    expect(screen.getByRole("link", { name: "Admin / staff login" })).toHaveAttribute("href", "/login");
+    expect(screen.getByRole("link", { name: "Staff Login" })).toHaveAttribute("href", "/login");
     unmount();
     renderPage(<StaffLoginPage />);
-    expect(screen.getByRole("link", { name: "Sales network login" })).toHaveAttribute("href", "/login/sales");
+    expect(screen.getByRole("link", { name: "Sales Login" })).toHaveAttribute("href", "/login/sales");
   });
 });

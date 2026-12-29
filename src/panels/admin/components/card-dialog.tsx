@@ -40,13 +40,13 @@ export function CardServiceDialog({ membership, onClose }: { membership: Members
   return (
     <FormDialog open title="Transfer VIP Card" description={membership.customerName} submitText="Transfer Card" pending={action.isPending} error={error} onClose={onClose} onSubmit={() => void submit()}>
       <SelectField label="Card action" value={kind} onChange={setKind} options={[{ value: "transfer", label: "Transfer to another holder" }, { value: "inheritance", label: "Transfer to an heir" }]} />
-      <TextField label="Written request reference" required value={requestReference} onChange={setRequest} />
-      <TextField label="Management approval reference" required value={approvalReference} onChange={setApproval} />
-      <TextField label="Find the new holder by name" value={find} onChange={setFind} /><SelectField label="New holder" required value={nextCustomerId} onChange={(value) => { setHolder(value); setChosen(holders.find((item) => item.id === value) ?? null); }} options={holderOptions} />
+      <TextField placeholder="Date or number of the member's request letter" label="Written request reference" required value={requestReference} onChange={setRequest} />
+      <TextField placeholder="Signed management approval number" label="Management approval reference" required value={approvalReference} onChange={setApproval} />
+      <TextField placeholder="Type the new holder's name" label="Find the new holder by name" value={find} onChange={setFind} /><SelectField label="New holder" required value={nextCustomerId} onChange={(value) => { setHolder(value); setChosen(holders.find((item) => item.id === value) ?? null); }} options={holderOptions} />
       {kind === "transfer" ? <CheckboxField label="The former holder was informed about future bookings." checked={holderNotified} onChange={setNotified} /> : null}
       {kind === "inheritance" ? <>
-        <TextField label="Inheritance document reference" required value={inheritanceReference} onChange={setInheritance} />
-        <TextField label="Signed successor acknowledgement reference" required value={acknowledgementReference} onChange={setAcknowledgement} />
+        <TextField placeholder="Deed or document number for the inheritance" label="Inheritance document reference" required value={inheritanceReference} onChange={setInheritance} />
+        <TextField placeholder="Signed acknowledgement number" label="Signed successor acknowledgement reference" required value={acknowledgementReference} onChange={setAcknowledgement} />
       </> : null}
     </FormDialog>
   );

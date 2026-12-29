@@ -298,7 +298,7 @@ export function CommissionRateSchedule({ periods, canManage }: {
   const periodActions = (period: CommissionRatePeriod): RowActionItem[] => (isEditable(period) ? [
     {
       key: "edit",
-      label: "Edit Rate Period",
+      label: "Edit Period",
       icon: Pencil,
       tone: "warning",
       variant: "warning",
@@ -309,7 +309,7 @@ export function CommissionRateSchedule({ periods, canManage }: {
     },
     {
       key: "remove",
-      label: "Remove Rate Period",
+      label: "Remove Period",
       icon: Trash2,
       tone: "danger",
       variant: "destructive",
@@ -320,7 +320,7 @@ export function CommissionRateSchedule({ periods, canManage }: {
   const detailActions = (period: CommissionRatePeriod): DetailAction[] => (isEditable(period) ? [
     {
       key: "edit",
-      label: "Edit Rate Period",
+      label: "Edit Period",
       icon: Pencil,
       variant: "warning",
       onClick: () => {
@@ -330,7 +330,7 @@ export function CommissionRateSchedule({ periods, canManage }: {
     },
     {
       key: "remove",
-      label: "Remove Rate Period",
+      label: "Remove Period",
       icon: Trash2,
       variant: "destructive",
       onClick: () => askRemove(period),
@@ -377,7 +377,11 @@ export function CommissionRateSchedule({ periods, canManage }: {
       <DataTable
         data={scheduleRows(filtered)}
         columns={columns}
-        isRowUnread={(row) => Object.values(row.rates ?? {}).some((period) => period && isRowUnread(period))}
+        isRowUnread={Object.assign(
+          (row: ScheduleRow) => Object.values(row.rates ?? {}).some((period) => period && isRowUnread(period)),
+          // A pair row stands for two periods, so opening it clears both.
+          { markRead: (row: ScheduleRow) => Object.values(row.rates ?? {}).forEach((period) => period && isRowUnread.markRead(period)) },
+        )}
         caption="Commission Rate Schedule"
         emptyText="No rates match the current filters."
         getRowId={(row) => row.id}
@@ -392,7 +396,7 @@ export function CommissionRateSchedule({ periods, canManage }: {
                 ...action,
                 key: `${period.id}:${action.key}`,
                 label: Object.values(row.rates ?? {}).filter(Boolean).length > 1
-                  ? `${action.label} (${period.role})` : action.label,
+                  ? `${action.key === "edit" ? "Edit" : "Remove"} ${period.role}` : action.label,
               })) : [])
             : [];
           return actions.length && row.period ? <RowActionsMenu itemName={periodName(row.period)} extraItems={actions} /> : undefined;
@@ -426,8 +430,8 @@ export function CommissionRateSchedule({ periods, canManage }: {
           {
             title: "How It Applies",
             rows: [
-              { label: "Applies to", value: "Future number issuances on and within these effective dates. A seller-specific override takes precedence.", wide: true },
-              { label: "Frozen rates", value: "Rates already frozen on issued sales never change when this period changes.", wide: true },
+              { label: "Applies to", value: "New numbers issued in these dates. Seller overrides come first.", wide: true },
+              { label: "Issued sales", value: "Keep their rates.", wide: true },
               ...(ratePeriodStatus(detail, today) === "expired"
                 ? [{ label: "Read-only", value: "Expired periods cannot be edited or removed. Add a new period for a later date instead.", wide: true }]
                 : []),
@@ -512,7 +516,7 @@ function RatePairDialog({ periods, pair, onClose }: {
       {pair.map((period) => <ReadOpenedRecord key={period.id} type="commission-rate-period" id={period.id} />)}
       <div className="tw:grid tw:gap-3 tw:sm:grid-cols-2">
         {pair.map((period, index) => (
-          <PercentField key={period.id} label={`${COMMISSION_ROLE_LABELS[period.role]} (${period.role}) %`} required value={rates[index]}
+          <PercentField placeholder="5" key={period.id} label={`${COMMISSION_ROLE_LABELS[period.role]} (${period.role}) %`} required value={rates[index]}
             onChange={(value) => { setRates((current) => current.map((rate, i) => (i === index ? value : rate))); setError(undefined); }} />
         ))}
       </div>

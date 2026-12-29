@@ -1,7 +1,8 @@
+import { Crown } from "lucide-react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Customer } from "@/modules/customers/types";
-import { AuditTabPanel, ContractTabPanel, CustomerInfoCard, SalesTabPanel } from "./customer-panels";
+import { LinkedRecordsCard, AuditTabPanel, ContractTabPanel, CustomerInfoCard, SalesTabPanel } from "./customer-panels";
 
 afterEach(cleanup);
 
@@ -33,15 +34,32 @@ describe("Contract and Sales tabs", () => {
 });
 
 describe("CustomerInfoCard", () => {
-  it("masks the full government ID number on the customer record", () => {
+  it("shows the whole government ID number on the customer record", () => {
     render(<CustomerInfoCard customer={customer} vipPlanName={null} ownerName="—" recommenderName="—" />);
-    expect(screen.queryByText("1234-5678-9012-3456")).toBeNull();
-    expect(screen.getByText(/••••3456/)).toBeInTheDocument();
+    expect(screen.getByText(/1234-5678-9012-3456/)).toBeInTheDocument();
+  });
+
+  it("splits the referral into its number and date", () => {
+    render(<CustomerInfoCard customer={customer} vipPlanName="Gold" ownerName="—" recommenderName="—" referralReference="RF-2026-0001 · dated 2026-12-29" />);
+    expect(screen.getByText("RF-2026-0001")).toBeInTheDocument();
+    expect(screen.getByText("Dec 29, 2026")).toBeInTheDocument();
+    expect(screen.getByText("VIP Gold")).toBeInTheDocument();
   });
 
   it("shows an optional heading action such as printing the application", () => {
     render(<CustomerInfoCard customer={customer} vipPlanName={null} ownerName="—" recommenderName="—" action={<button type="button">Print Application</button>} />);
     expect(screen.getByRole("button", { name: "Print Application" })).toBeInTheDocument();
+  });
+});
+
+describe("LinkedRecordsCard", () => {
+  it("labels every detail and opens the matching tab", () => {
+    const onOpen = vi.fn();
+    render(<LinkedRecordsCard contract={{ status: "finalized", details: [{ icon: Crown, label: "VIP Plan", value: "Gold" }] }} sale={null} membership={null} onOpen={onOpen} />);
+    expect(screen.getByText("VIP Plan")).toBeInTheDocument();
+    expect(screen.getAllByText("Not created yet.")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Open Sale" }));
+    expect(onOpen).toHaveBeenCalledWith("sales");
   });
 });
 

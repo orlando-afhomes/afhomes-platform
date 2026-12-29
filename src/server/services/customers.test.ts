@@ -295,13 +295,14 @@ describe.skipIf(!up)("customer applications and record access (emulators)", () =
     createdCustomerIds.push((await createAndSubmit(72)).draft.id);
     expect(await reconcileCustomerListColumns({ apply: false })).toMatchObject({ mismatched: 0 });
     const [firstTwin, secondTwin] = [...twins].sort();
-    // The timestamp and the missing date both sort under January 1, 1970 in Manila.
+    // Newest first: the draft created later leads while it keeps its creation time.
+    // Both times fall on January 1, 1970 in Manila.
     const setCreatedDate = (id: string, profile: { createdAt?: string }) => db.dbWrite(
       "mutation($id: UUID!, $profile: Any!) { customer_update(id: $id, data: { profile: $profile, createdOn: \"1970-01-01\" }) }",
       { id, profile },
     );
-    await setCreatedDate(firstTwin, { createdAt: "1969-12-31T17:00:00Z" });
-    await setCreatedDate(secondTwin, {});
+    await setCreatedDate(firstTwin, { createdAt: "1969-12-31T16:30:00Z" });
+    await setCreatedDate(secondTwin, { createdAt: "1969-12-31T17:00:00Z" });
 
     const run = async (actor: typeof admin, query: Parameters<typeof customers.listCustomers>[1], sql: boolean) => {
       process.env.AFHOMES_CUSTOMERS_SQL_LIST = sql ? "1" : "0";
@@ -313,8 +314,8 @@ describe.skipIf(!up)("customer applications and record access (emulators)", () =
     };
     const draftQuery = { limit: 5000, page: 1, status: "draft" };
     const listedTwins = async (sql: boolean) => (await run(admin, draftQuery, sql)).items.map((customer) => customer.id).filter((id) => twins.includes(id));
-    expect(await listedTwins(true)).toEqual([firstTwin, secondTwin]);
-    expect(await listedTwins(false)).toEqual([firstTwin, secondTwin]);
+    expect(await listedTwins(true)).toEqual([secondTwin, firstTwin]);
+    expect(await listedTwins(false)).toEqual([secondTwin, firstTwin]);
     const withMember = { ...admin, identity: { ...admin.identity, memberId: seller.id } } as typeof admin;
     const noMember = { ...admin, identity: { ...admin.identity, memberId: null } } as typeof admin;
     for (const actor of [admin, clerk, superAdmin, withMember]) {
@@ -339,7 +340,7 @@ describe.skipIf(!up)("customer applications and record access (emulators)", () =
     expect(await listedTwins(true)).toEqual([secondTwin, firstTwin]);
     expect(await reconcileCustomerListColumns({ apply: true })).toMatchObject({ mismatched: 1, repaired: 1, skipped: 0 });
     expect(await reconcileCustomerListColumns({ apply: false })).toMatchObject({ mismatched: 0 });
-    expect(await listedTwins(true)).toEqual([firstTwin, secondTwin]);
+    expect(await listedTwins(true)).toEqual([secondTwin, firstTwin]);
   }, 120_000);
 
   it("accepts a recommender and referrer whose accreditation is current", async () => {

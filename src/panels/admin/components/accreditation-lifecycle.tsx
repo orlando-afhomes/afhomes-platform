@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
 import type { AccreditationRecord } from "@/modules/accreditation/types";
@@ -13,6 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from "@/shared/ui/label";
 import { Textarea } from "@/shared/ui/textarea";
 import { SelectField, StandardDateField } from "@/shared/forms/modern";
+import { ACCREDITATION_ROW_BUTTON, AccreditationActionRow } from "./accreditation-row";
 
 type LifecycleAction = "suspend" | "lift" | "end";
 
@@ -34,7 +36,7 @@ const COPY: Record<LifecycleAction, { button: string; title: string; intro: stri
     success: "Suspension lifted.",
   },
   end: {
-    button: "Record resignation/termination",
+    button: "Record Exit",
     title: "Record Resignation or Termination",
     intro: "Record the kind, the last day and the reason. Sales after the end date are blocked; the seller login closes after it unless the account has another active role.",
     confirmTitle: "End this seller's accreditation?",
@@ -58,12 +60,27 @@ export function AccreditationLifecycleActions({
   const canLift = record.adminStatus === "suspended";
   const canEnd = record.adminStatus === "active" || record.adminStatus === "suspended";
   return (
-    <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-3">
-      {canSuspend ? <Button type="button" variant="warning" className="tw:min-h-11 tw:sm:min-h-8" onClick={() => setAction("suspend")}>Suspend</Button> : null}
-      {canLift ? <Button type="button" variant="success" className="tw:min-h-11 tw:sm:min-h-8" onClick={() => setAction("lift")}>Lift suspension</Button> : null}
-      {canEnd ? <Button type="button" variant="destructive" className="tw:min-h-11 tw:sm:min-h-8" onClick={() => setAction("end")}>Record resignation/termination</Button> : null}
+    <>
+      {canSuspend ? (
+        <AccreditationActionRow title="Selling rights" description="Pause new sales and sponsoring">
+          <Button type="button" variant="warning" className={ACCREDITATION_ROW_BUTTON} onClick={() => setAction("suspend")}>Suspend</Button>
+        </AccreditationActionRow>
+      ) : null}
+      {canLift ? (
+        <AccreditationActionRow title="Selling rights" description="Allow sales and sponsoring again">
+          <Button type="button" variant="success" className={ACCREDITATION_ROW_BUTTON} onClick={() => setAction("lift")}>Lift suspension</Button>
+        </AccreditationActionRow>
+      ) : null}
+      {canEnd ? (
+        <AccreditationActionRow title="Leaving the company" description="Resignation or termination">
+          <Button type="button" variant="destructive" className={ACCREDITATION_ROW_BUTTON} onClick={() => setAction("end")}>
+            <LogOut aria-hidden="true" />
+            Record Exit
+          </Button>
+        </AccreditationActionRow>
+      ) : null}
       {action ? <LifecycleDialog action={action} record={record} memberName={memberName} onClose={() => setAction(null)} /> : null}
-    </div>
+    </>
   );
 }
 
@@ -163,7 +180,7 @@ function LifecycleDialog({
               <Label htmlFor="lifecycle-reason">
                 Reason <span aria-hidden="true">*</span>
               </Label>
-              <Textarea
+              <Textarea placeholder={action === "suspend" ? "Why is this seller being suspended?" : action === "lift" ? "Why is the suspension being lifted?" : "Why is this seller leaving?"}
                 id="lifecycle-reason"
                 rows={3}
                 value={reason}

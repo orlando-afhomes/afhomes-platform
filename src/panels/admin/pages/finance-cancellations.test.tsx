@@ -31,3 +31,14 @@ it("offers both decisions in order, reuses the decision dialog, and hides action
   await user.click(screen.getByRole("menuitem", { name: "Confirm Cancellation" }));
   expect(await screen.findByRole("dialog", { name: "Confirm Cancellation, Payments Kept" })).toBeVisible();
 });
+
+it("lets a Super Administrator decide a cancellation they requested", async () => {
+  const user = userEvent.setup();
+  renderWithApi(<FinanceCancellationsPanel />, "dev-super-admin", (url) => url.pathname === "/api/v1/contracts" ? json({
+    items: [{ id: "contract-1", customerName: "Same Requester", productCode: "B1", cancellation: { ...cancellationRequest, requestedBy: "dev-super-admin" } }],
+    page: 1, total: 1,
+  }) : undefined);
+  await user.click(await screen.findByRole("button", { name: "Actions for cancellation request from Same Requester" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Confirm Cancellation" }));
+  expect(await screen.findByRole("dialog", { name: "Confirm Cancellation, Payments Kept" })).toBeVisible();
+});

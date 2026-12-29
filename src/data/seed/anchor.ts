@@ -55,3 +55,26 @@ export function createSeedClock(fixedToday?: string): SeedClock {
     at: (date, time = "09:00") => `${date}T${nowTime && date === today && time > nowTime ? nowTime : time}:00+08:00`,
   };
 }
+
+/**
+ * A clock that squeezes every past offset into the current month, keeping the order, so sample
+ * records show on the screens without changing the date filter.
+ * shortcut: several events share a day early in a month, run it later in the month for a wider spread.
+ */
+export function createMonthClock(today: string): SeedClock {
+  const base = createSeedClock(today);
+  const elapsed = Number(today.slice(8)) - 1;
+  const ago = (days: number) => base.ago(Math.min(elapsed, Math.ceil((Math.max(days, 0) * elapsed) / 200)));
+  return {
+    ...base,
+    ago,
+    monthStart: () => base.monthStart(0),
+    month: () => base.month(0),
+    inMonth: (monthsBack, day) => ago(monthsBack * 30 + elapsed + 1 - day),
+    // A follow-up step never lands after today.
+    addDays: (date, days) => {
+      const next = base.addDays(date, days);
+      return date <= today && next > today ? today : next;
+    },
+  };
+}

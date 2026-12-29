@@ -44,7 +44,7 @@ const openMenu = async (user: ReturnType<typeof userEvent.setup>) => {
 };
 const openForm = async (user: ReturnType<typeof userEvent.setup>) => {
   await openMenu(user);
-  await user.click(await screen.findByRole("menuitem", { name: "Give App Code" }));
+  await user.click(await screen.findByRole("menuitem", { name: "App Code" }));
   return within(await screen.findByRole("dialog", { name: "Give App Code" }));
 };
 
@@ -53,7 +53,7 @@ describe("who sees Give App Code", () => {
     const user = userEvent.setup();
     renderWithApi(table(), identity, api);
     await openMenu(user);
-    expect(await screen.findByRole("menuitem", { name: "Give App Code" })).toBeVisible();
+    expect(await screen.findByRole("menuitem", { name: "App Code" })).toBeVisible();
   });
 
   it.each(["dev-clerk", "dev-ost-a1"])("hides it from %s, even with the operation ticked", async (identity) => {
@@ -72,7 +72,7 @@ describe("who sees Give App Code", () => {
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("row", { name: "Open membership of Test Customer" }));
     const sheet = within(await screen.findByRole("dialog", { name: "Test Customer" }));
-    expect(screen.queryByText("Give App Code")).not.toBeInTheDocument();
+    expect(screen.queryByText("App Code")).not.toBeInTheDocument();
     expect(sheet.queryByText("App access")).not.toBeInTheDocument();
   });
 
@@ -81,8 +81,8 @@ describe("who sees Give App Code", () => {
     const user = userEvent.setup();
     renderWithApi(table(), "dev-finance", api);
     await openMenu(user);
-    expect(await screen.findByRole("menuitem", { name: "Card Picked Up" })).toBeVisible();
-    expect(screen.queryByRole("menuitem", { name: "Give App Code" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("menuitem", { name: "Picked Up" })).toBeVisible();
+    expect(screen.queryByRole("menuitem", { name: "App Code" })).not.toBeInTheDocument();
   });
 });
 
@@ -91,7 +91,7 @@ it("explains the problem instead of opening the form", async () => {
   const user = userEvent.setup();
   renderWithApi(table(), "dev-finance", api);
   await openMenu(user);
-  await user.click(await screen.findByRole("menuitem", { name: "Give App Code" }));
+  await user.click(await screen.findByRole("menuitem", { name: "App Code" }));
   const notice = await screen.findByRole("alertdialog");
   expect(notice).toHaveTextContent("This card has a payment hold.");
   expect(screen.queryByRole("dialog", { name: "Give App Code" })).not.toBeInTheDocument();
@@ -108,7 +108,7 @@ it("shows the app access line in the details", async () => {
   const sheet = within(await screen.findByRole("dialog", { name: "Test Customer" }));
   expect(await sheet.findByText("App access")).toBeVisible();
   expect(sheet.getByText("Not opened yet")).toBeVisible();
-  expect(sheet.getByRole("button", { name: "Give App Code" })).toBeVisible();
+  expect(sheet.getByRole("button", { name: "App Code" })).toBeVisible();
 });
 
 it("names every app access state, with times in Manila", () => {

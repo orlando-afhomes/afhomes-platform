@@ -49,7 +49,7 @@ export function RestaurantReservationDialog({ onClose, selected }: { onClose: ()
       <TextField label="Time" required value={time} onChange={(value) => { setTime(value); setError(undefined); }} placeholder="HH:MM, for example 18:30" maxLength={5} hint="Use 24-hour time." />
       <PointsField label="Number of guests" required value={partySize} onChange={(value) => { setPartySize(value); setError(undefined); }} hint={`Up to ${MAX_PARTY_SIZE} guests per reservation.`} />
       <TextField label="Occasion" value={occasion} onChange={setOccasion} maxLength={80} hint="Optional, for example birthday or business dinner." />
-      <TextAreaField label="Notes" value={note} onChange={setNote} maxLength={300} />
+      <TextAreaField placeholder="High chair needed, one guest has a seafood allergy" label="Notes" value={note} onChange={setNote} maxLength={300} />
     </FormDialog>
   );
 }

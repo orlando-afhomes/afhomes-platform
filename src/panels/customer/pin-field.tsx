@@ -11,6 +11,7 @@ type Props = {
   label: string;
   hint?: string;
   error?: string | null;
+  placeholder?: string;
   value: string;
   onChange: (pin: string) => void;
   autoComplete: "current-password" | "new-password";
@@ -19,7 +20,7 @@ type Props = {
 };
 
 /** Six numbers, hidden until the member asks to see them. Pasting works; anything that is not a number is dropped. */
-export function PinField({ id, label, hint, error, value, onChange, autoComplete, text, inputRef }: Props) {
+export function PinField({ id, label, hint, placeholder, error, value, onChange, autoComplete, text, inputRef }: Props) {
   const [shown, setShown] = useState(false);
   return (
     <TextField id={id} label={label} hint={hint} error={error}>
@@ -30,6 +31,7 @@ export function PinField({ id, label, hint, error, value, onChange, autoComplete
             ref={inputRef}
             type={shown ? "text" : "password"}
             inputMode="numeric"
+            placeholder={placeholder}
             autoComplete={autoComplete}
             className="member-input member-pin__input"
             value={value}

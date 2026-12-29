@@ -615,7 +615,7 @@ export function AttributionSection({ draft, set, errors, members, nextCustomerNu
           <>
             <TextField
               label="Referral number"
-              value={referralNumberOf(draft.referralReference) ?? "Assigned on submit (RF-YYYY-NNNN)"}
+              value={referralNumberOf(draft.referralReference) ?? "Assigned Automatically"}
               onChange={() => {}}
               disabled
               error={errors.referralReference}

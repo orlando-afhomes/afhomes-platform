@@ -23,13 +23,19 @@
 .customer-lookup__hero[data-view="customer"] { grid-template-columns: minmax(0, 1fr); height: 90px; border-radius: 20px; }
 
 .customer-lookup__intro { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 24px 24px 24px clamp(24px, 4vw, 56px); }
-.customer-lookup__intro h1 { font-size: clamp(34px, 4.2vw, 60px); font-weight: 700; line-height: 1.05; letter-spacing: -.035em; }
-.customer-lookup__intro p { margin-top: 10px; color: var(--color-on-dark-muted); font-size: 17px; line-height: 1.5; }
+.customer-lookup__intro h1 { font-size: clamp(32px, 3.6vw, 52px); font-weight: 600; line-height: 1.05; letter-spacing: -.04em; }
+.customer-lookup__intro p { margin-top: 14px; color: var(--color-on-dark-muted); font-size: 17px; line-height: 1.5; }
+.customer-lookup__keys { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 8px; font-size: 16px; font-weight: 600; line-height: 1.5; }
+.customer-lookup__keys li { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.customer-lookup__keys svg { flex: none; width: 20px; height: 20px; color: var(--color-member-foil); }
 [data-view="results"] .customer-lookup__intro h1 { font-size: clamp(30px, 3.2vw, 44px); }
+[data-view="results"] .customer-lookup__intro p { display: none; }
+[data-view="results"] .customer-lookup__keys { margin-top: 12px; }
 
 [data-view="customer"] .customer-lookup__intro { flex-direction: row; align-items: center; justify-content: flex-start; gap: 32px; padding: 0 20px 0 28px; }
 [data-view="customer"] .customer-lookup__intro h1 { flex: none; font-size: 24px; letter-spacing: -.03em; }
 [data-view="customer"] .customer-lookup__intro p,
+[data-view="customer"] .customer-lookup__keys,
 [data-view="customer"] .customer-lookup__art { display: none; }
 
 .customer-lookup__search-box { position: relative; margin-top: 26px; }
@@ -202,6 +208,7 @@
   .customer-lookup__hero[data-view] { grid-template-columns: minmax(0, 1fr); height: auto; border-radius: 20px; }
   .customer-lookup__intro { padding: 28px 18px 20px; }
   .customer-lookup__intro p { font-size: 16px; }
+  .customer-lookup__keys { gap: 8px 20px; font-size: 15px; }
   .customer-lookup__search-box { margin-top: 20px; }
   .customer-lookup .customer-lookup__search-field input { height: 56px; padding-inline: 48px 52px; font-size: 16px; }
   .customer-lookup__search-field > svg { left: 15px; }

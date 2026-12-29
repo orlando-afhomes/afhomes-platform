@@ -12,11 +12,11 @@ export function SalesLoginPage() {
         portals={[{ value: "sales", label: "Sales" }]}
         defaultPortal="sales"
         description="Sign in to sales network."
-        switchTo={{ href: "/login", label: "Admin / staff login" }}
+        switchTo={{ href: "/login", label: "Staff Login" }}
         extraLinks={
           <Link href="/register/ost" className="login-form__switch">
             <UserPlus className="tw:size-4" aria-hidden="true" />
-            Register as Outsourced Seller (OST)
+            Register OST
           </Link>
         }
       />

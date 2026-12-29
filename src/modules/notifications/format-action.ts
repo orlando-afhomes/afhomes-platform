@@ -1,3 +1,4 @@
+import { labelCase } from "@/shared/lib/label-case";
 /** Acronyms that must stay uppercased in a notification action label. */
 const ACRONYMS = new Set(["IGP", "VIP", "AA", "OST", "IST", "CSV", "ID", "OR"]);
 
@@ -35,7 +36,7 @@ const PLAIN_WORDS: [RegExp, string][] = [
 ];
 
 /**
- * Human label for an audit action code: `COMMISSION_APPROVED` -> "Commission approved".
+ * Human label for an audit action code: `COMMISSION_APPROVED` -> "Commission Approved".
  * Company jargon becomes plain words (`COMMISSION_CLAWBACK_RAISED` -> "Commission payback raised"),
  * known acronyms stay uppercase, and every other word is lowercased so rows never shout.
  * The stored code is never changed.
@@ -44,5 +45,6 @@ export function formatNotificationAction(action: string): string {
   let label = action.split(/[_\s-]+/).filter(Boolean).join(" ").toLowerCase();
   for (const [pattern, plain] of PLAIN_WORDS) label = label.replace(pattern, plain);
   label = label.replace(/\b[a-z]+\b/g, (word) => (ACRONYMS.has(word.toUpperCase()) ? word.toUpperCase() : word));
-  return label.length > 0 ? label.charAt(0).toUpperCase() + label.slice(1) : label;
+  // Every word starts with a capital (owner, 2026-12-29).
+  return labelCase(label);
 }

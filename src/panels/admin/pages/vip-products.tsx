@@ -178,7 +178,7 @@ export function VipProductsTab({ creating, onCloseCreate }: { creating: boolean;
   return (
     <>
         <QueryState isLoading={products.isLoading} error={products.error}>
-          <FilterBar search={search} onSearch={setSearch} searchLabel="Search products" filters={[
+          <FilterBar search={search} onSearch={setSearch} searchLabel="Search products" searchPlaceholder="Product name or code" filters={[
             { label: "Status filter", value: statusFilter, onChange: setStatusFilter, options: [{ value: "all", label: "All statuses" }, { value: "active", label: "Active" }, { value: "retired", label: "Retired" }] },
             { label: "Approval filter", value: approvalFilter, onChange: setApprovalFilter, options: [{ value: "all", label: "All approvals" }, { value: "draft", label: "Draft" }, { value: "approved", label: "Approved" }] },
             { label: "Card level filter", value: tierFilter, onChange: setTierFilter, options: [{ value: "all", label: "All card levels" }, ...tierNameOptions] },
@@ -234,7 +234,7 @@ export function VipProductsTab({ creating, onCloseCreate }: { creating: boolean;
         history={productDetail ? productDetail.changes.map((item) => ({ key: `${item.date}-${item.version}`, when: `Changed on ${formatDate(item.date)}`, text: item.reason })) : []}
         footer={productDetail ? <DetailActions actions={productActions(productDetail)} /> : undefined}
       />
-      <ReasonDialog
+      <ReasonDialog placeholder={statusTarget?.status === "active" ? "Why is sale of this product stopped?" : "Why can it be sold again?"}
         open={statusTarget !== null}
         title={statusTarget?.status === "active" ? `Make ${statusTarget.name} unavailable` : `Make ${statusTarget?.name ?? "product"} available`}
         description={statusTarget?.status === "active" ? "New sales can no longer choose this product. Contracts already signed are not changed." : "New sales can choose this product again."}
@@ -245,7 +245,7 @@ export function VipProductsTab({ creating, onCloseCreate }: { creating: boolean;
         onClose={() => setStatusTarget(null)}
         onSubmit={(reason) => (statusTarget ? updateProduct.mutateAsync({ code: statusTarget.code, reason, input: { status: statusTarget.status === "active" ? "retired" : "active" } }) : Promise.resolve())}
       />
-      <ReasonDialog
+      <ReasonDialog placeholder="Signed approval document number"
         open={approvalTarget !== null}
         title={`Approve ${approvalTarget?.name ?? "product"}`}
         description="Approval needs complete terms, stated benefits, and an available payment plan. It activates the product for sale but does not issue a VIP Number. Listing it publicly is a separate choice."

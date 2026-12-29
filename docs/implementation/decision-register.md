@@ -359,6 +359,7 @@ U01 to U13 descriptions are in the atlas `COVERAGE.md` section "Incomplete and u
 - **Every module can be given to a department role (owner, 2026-11-24).** The earlier four-module limit (Dashboard, Departments, Roles, Staff) and the S3-01 limit on Staff Access are replaced. The Create Role checklist lists all modules in groups. Parent navigation scopes are still never granted.
   - **Still guarded.** A creator can only give modules they hold themselves, so the checklist shows the others locked ("Not held"). A module only opens its page; sensitive actions still need their operation permission from a system role.
   - **Accreditation changes.** Mark Accredited, Revert Pending and Cancel Accreditation moved from a dropdown in the Members table into the row menu; the Accreditation column is a plain badge. Same rules, reason and confirmation as before.
+  - **Member menu names and colors (owner, 2026-12-29).** Labels have at most two words and no two items of one menu share a color. Transfer is now Make IST or Make OST, Revert Pending is Set Pending, Delete is Remove Member (keeps past sales and pay), and Delete Permanently is Delete Forever, the only red item. The actions themselves did not change.
 
 ### New public website (2026-11-16)
 

@@ -1,5 +1,6 @@
 import type { CommissionView } from "@/data/contracts/commission-repository";
-import { humanize } from "@/shared/lib/humanize";
+import { labelCase } from "@/shared/lib/label-case";
+import { formatNotificationAction } from "@/modules/notifications/format-action";
 import type { ContractView } from "@/data/contracts/contract-repository";
 import type { MembershipView } from "@/data/contracts/membership-repository";
 import type { PaymentView } from "@/data/contracts/payment-repository";
@@ -326,10 +327,8 @@ const ACTIVITY_LABELS: Record<string, string> = {
   COMMISSION_PAID: "Commission payout confirmed",
 };
 
-function activityLabel(action: string) {
-  const known = ACTIVITY_LABELS[action];
-  if (known) return known;
-  return humanize(action);
+export function activityLabel(action: string) {
+  return labelCase(ACTIVITY_LABELS[action] ?? formatNotificationAction(action));
 }
 
 function activityTime(value: string) {

@@ -168,7 +168,7 @@ describe("payment-actions parity: row menu vs detail-sheet footer", () => {
     const dangerMarks = source.match(/tone:\s*"danger"/g) ?? [];
     expect(dangerMarks.length).toBe(3);
     expect(source).toContain('{ key: "reject", label: "Reject", tone: "danger"');
-    expect(source).toContain('{ key: "purge", label: "Delete Permanently", tone: "danger"');
+    expect(source).toContain('{ key: "purge", label: "Delete Forever", tone: "danger"');
     expect(source).toContain('{ key: "verify", label: "Verify", tone: "success"');
     expect(source).toContain('variant: TONE_VARIANT[item.tone ?? "default"]');
   });
@@ -179,7 +179,7 @@ describe("payment-actions parity: row menu vs detail-sheet footer", () => {
     expect(source).toContain("const canPurge = usePurgeSelection();");
     expect(source).toContain("if (canPurge) items.push(");
     expect(source).toContain('<PurgeDialog type="receipt"');
-    expect(source).toContain('if (canPurge) items.push({ key: "purge", label: "Delete Permanently"');
+    expect(source).toContain('if (canPurge) items.push({ key: "purge", label: "Delete Forever"');
     expect(source).toContain('menu: item.key === "purge"');
   });
 

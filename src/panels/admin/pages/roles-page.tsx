@@ -382,7 +382,7 @@ export function RolesPage({
       <FilterBar
         search={search}
         onSearch={setSearch}
-        searchLabel="Search roles"
+        searchLabel="Search roles" searchPlaceholder="Role name"
         filters={[
           { label: "Role type filter", value: typeFilter, onChange: setTypeFilter, options: TYPE_FILTER_ITEMS },
           { label: "Role status filter", value: statusFilter, onChange: setStatusFilter, options: STATUS_FILTER_ITEMS },

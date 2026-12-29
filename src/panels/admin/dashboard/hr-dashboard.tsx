@@ -19,7 +19,7 @@ export function HrDashboard() {
         <DashboardPendingActions title="Organization" description="Open an item to manage it">
           <DashboardPendingItem
             href="/admin/organization?tab=departments"
-            label="Active departments"
+            label="Active Departments"
             count={activeDepartments}
             icon={Building2}
             tone="info"
@@ -28,7 +28,7 @@ export function HrDashboard() {
           />
           <DashboardPendingItem
             href="/admin/organization?tab=staff"
-            label="Active staff members"
+            label="Active Staff Members"
             count={activeStaff}
             icon={Users}
             tone="brand"

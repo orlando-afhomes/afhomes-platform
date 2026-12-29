@@ -82,7 +82,7 @@ export function ContractsTable({ initialStatus = "all" }: { initialStatus?: stri
 
   return (
     <div className="contracts-table__wrap tw:flex tw:flex-col tw:gap-3">
-      <FilterBar search={search} onSearch={(value) => { setSearch(value); setPage(1); }} searchLabel="Search contracts" filters={[{ label: "Contract status filter", value: status, onChange: (value) => { setStatus(value); setPage(1); }, options: STATUS_OPTIONS }]} />
+      <FilterBar search={search} onSearch={(value) => { setSearch(value); setPage(1); }} searchLabel="Search contracts" searchPlaceholder="Customer name or card level" filters={[{ label: "Contract status filter", value: status, onChange: (value) => { setStatus(value); setPage(1); }, options: STATUS_OPTIONS }]} />
       <QueryState isLoading={contracts.isLoading} error={contracts.error}>
         <DataTable
           data={rows}
@@ -131,7 +131,7 @@ export function ContractsTable({ initialStatus = "all" }: { initialStatus?: stri
         />
       </QueryState>
       {confirmDialog}
-      <ReasonDialog open={defaultTarget !== null} title="Mark Sale as Stopped Paying" description={defaultTarget?.customerName ?? ""} confirmText="Stopped Paying" tone="warning" successText="Sale marked as Stopped Paying." onClose={() => setDefaultTarget(null)} onSubmit={(reason) => defaultTarget?.sale ? markDefaulted.mutateAsync({ id: defaultTarget.sale.id, reason }) : Promise.resolve()} />
+      <ReasonDialog placeholder="Last payment date and what the customer said" open={defaultTarget !== null} title="Mark Sale as Stopped Paying" description={defaultTarget?.customerName ?? ""} confirmText="Stopped Paying" tone="warning" successText="Sale marked as Stopped Paying." onClose={() => setDefaultTarget(null)} onSubmit={(reason) => defaultTarget?.sale ? markDefaulted.mutateAsync({ id: defaultTarget.sale.id, reason }) : Promise.resolve()} />
       {target?.kind === "requestCancel" ? <RequestCancellationDialog contract={target.contract} onClose={closeTarget} /> : null}
       {target?.kind === "approveNonStandard" ? <ApproveNonStandardDealDialog contract={target.contract} onClose={closeTarget} /> : null}
       {target?.kind === "recordAgreement" ? <SignedAgreementDialog contract={target.contract} mode="record" onClose={closeTarget} /> : null}

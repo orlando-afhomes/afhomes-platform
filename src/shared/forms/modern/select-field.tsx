@@ -49,7 +49,7 @@ export function SelectField<T extends string = string>({
         id={ids.id}
         items={items}
         value={value}
-        placeholder={placeholder}
+        placeholder={placeholder ?? `Select ${/^[A-Z][a-z]/.test(label) ? label.charAt(0).toLowerCase() + label.slice(1) : label}`}
         disabled={disabled}
         loading={loading}
         onChange={(next) => onChange((next && next !== CLEAR_VALUE ? next : "") as T)}

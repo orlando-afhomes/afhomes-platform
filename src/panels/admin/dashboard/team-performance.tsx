@@ -49,7 +49,7 @@ function SalesPerformance() {
           <Input id={monthId} type="month" value={month} className="tw:h-11" onChange={(event) => setMonth(event.currentTarget.value)} />
         </div>
         <div className="tw:sm:w-44">
-          <SearchSelect aria-label="Show by" items={LEVEL_OPTIONS} value={level} onChange={(value) => setLevel((value ?? "svd") as TeamLevel)} />
+          <SearchSelect aria-label="Show By" items={LEVEL_OPTIONS} value={level} onChange={(value) => setLevel((value ?? "svd") as TeamLevel)} />
         </div>
         {board.types[spec.id] === "pie" ? (
           <div className="tw:sm:w-72">

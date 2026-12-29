@@ -27,8 +27,12 @@ it.each([
 
   fireEvent.click(await screen.findByRole("button", { name: "Actions for Sample Product" }));
   await waitFor(() => expect(settingsRequested).toBe(true));
-  if (deleteOn) await screen.findByRole("menuitem", { name: "Delete Product" });
-  expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent?.trim())).toEqual(["Edit Product", action, ...(deleteOn ? ["Delete Product"] : [])]);
+  if (deleteOn) await screen.findByRole("menuitem", { name: /^Delete Product/ });
+  expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent?.trim())).toEqual([
+    // An approval sits in the Review group, ahead of the others.
+    ...(action === "Approve Product" ? [action, "Edit Product"] : ["Edit Product", action]),
+    ...(deleteOn ? ["Delete ProductErases linked records too"] : []),
+  ]);
   fireEvent.keyDown(document, { key: "Escape" });
 
   fireEvent.click(screen.getByRole("row", { name: "Open Sample Product" }));

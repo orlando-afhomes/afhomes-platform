@@ -53,7 +53,7 @@ export function NonStandardTermsFields({
         hint={`Normal: ${normalMonths === 0 ? "full payment" : `${normalMonths} monthly payments`}.${reservation} The rest is split into equal monthly payments.`}
         error={errors.months}
       />
-      <TextAreaField label="Reason" required value={value.reason} onChange={(reason) => onChange({ ...value, reason })} error={errors.reason} />
+      <TextAreaField placeholder="Why does this customer need special terms?" label="Reason" required value={value.reason} onChange={(reason) => onChange({ ...value, reason })} error={errors.reason} />
     </div>
   );
 }

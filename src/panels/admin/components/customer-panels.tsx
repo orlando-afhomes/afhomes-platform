@@ -12,12 +12,10 @@
  * resolves to a design token. No animations, so reduced-motion is safe.
  */
 import Link from "next/link";
-import { maskGovIdNumber } from "@/shared/forms";
 import {
   BadgeCheck,
   Briefcase,
   CalendarDays,
-  Check,
   ChevronRight,
   Clock3,
   Coins,
@@ -25,7 +23,10 @@ import {
   Crown,
   FilePlus,
   FileText,
+  Hash,
   History,
+  IdCard,
+  Image as ImageIcon,
   Link2,
   Mail,
   MapPin,
@@ -36,10 +37,13 @@ import {
   ShoppingCart,
   Upload,
   User,
+  UserPlus,
   XCircle,
   type LucideIcon,
 } from "lucide-react";
 import type { Customer } from "@/modules/customers/types";
+import { referralDateOf, referralNumberOf } from "@/modules/customers/referral-number";
+import { Fact, InfoBox, ProgressStep } from "./info-box";
 import { formatDate } from "@/shared/lib/format-date";
 import { cn } from "@/shared/lib/utils";
 import { Money } from "@/shared/components/modern/money";
@@ -49,7 +53,7 @@ import { ImagePreview } from "@/shared/components/modern/image-preview";
 import { Avatar, AvatarFallback, AvatarImage } from "@/shared/ui/avatar";
 import { buttonVariants } from "@/shared/ui/button";
 import { StatusBadge, ToneBadge, toneClass, type BadgeTone } from "@/shared/components/modern/status-badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
 
 /** Asia/Manila timestamp such as "Sep 29, 2026, 10:24 AM". Raw value on parse failure. */
 export function formatManilaDateTime(value: string): string {
@@ -83,34 +87,11 @@ function CardHeading({ icon: Icon, title, action }: { icon: LucideIcon; title: s
   );
 }
 
-function Fact({
-  icon: Icon,
-  term,
-  children,
-}: {
-  icon: LucideIcon;
-  term: string;
-  children: React.ReactNode;
-}) {
+function FactList({ label, icon, children }: { label: string; icon: LucideIcon; children: React.ReactNode }) {
   return (
-    <div className="customer-detail__fact tw:flex tw:items-start tw:gap-3">
-      <span aria-hidden="true" className="customer-detail__fact-icon tw:flex tw:size-9 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-xl">
-        <Icon className="tw:size-4.5" />
-      </span>
-      <div className="tw:min-w-0 tw:flex-1">
-        <dt className="tw:text-xs tw:font-medium tw:text-muted-foreground">{term}</dt>
-        <dd className="tw:m-0 tw:mt-0.5 tw:wrap-break-word tw:text-sm tw:font-semibold tw:text-foreground">{children}</dd>
-      </div>
-    </div>
-  );
-}
-
-function FactList({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <section aria-label={label} className="customer-detail__group tw:flex tw:min-w-0 tw:flex-col tw:gap-4">
-      <h3 className="customer-detail__group-title tw:m-0 tw:text-xs tw:font-bold tw:tracking-wider tw:text-primary tw:uppercase">{label}</h3>
-      <dl className="tw:m-0 tw:flex tw:flex-col tw:gap-4">{children}</dl>
-    </section>
+    <InfoBox label={label} icon={icon}>
+      <dl className="tw:m-0">{children}</dl>
+    </InfoBox>
   );
 }
 
@@ -137,12 +118,13 @@ export function CustomerInfoCard({
   /** Optional heading action, e.g. printing the application form. */
   action?: React.ReactNode;
 }) {
-  const addressLines = customer.address
-    ? [
-        customer.address.street,
-        [customer.address.barangay, customer.address.city, customer.address.province].filter(Boolean).join(", "),
-      ].filter((line) => line.trim() !== "")
-    : [];
+  // City and province stay together on the second line.
+  const addressLines = [
+    [customer.address?.street, customer.address?.barangay],
+    [customer.address?.city, customer.address?.province],
+  ].map((parts) => parts.map((part) => part?.trim()).filter(Boolean).join(", ")).filter(Boolean);
+  const referralNumber = referralNumberOf(referralReference) ?? referralReference;
+  const referralDate = referralDateOf(referralReference);
   return (
     <Card className="customer-detail__card tw:rounded-2xl">
       <CardHeading icon={User} title="Customer Information" action={action} />
@@ -156,48 +138,39 @@ export function CustomerInfoCard({
             <span className="tw:text-sm tw:text-muted-foreground">Profile picture uploaded by the customer</span>
           </div>
         ) : null}
-        <div className="customer-detail__facts tw:grid tw:grid-cols-1 tw:gap-8 tw:md:grid-cols-2 tw:xl:grid-cols-3">
-          <FactList label="Contact">
-            <Fact icon={Phone} term="Mobile">
+        <div className="customer-detail__facts tw:grid tw:grid-cols-1 tw:items-start tw:gap-4 tw:md:grid-cols-2 tw:xl:grid-cols-3">
+          <FactList label="Contact" icon={Phone}>
+            <Fact icon={Phone} term="Mobile Number">
               {customer.mobileNumber ?? "—"}
             </Fact>
-            <Fact icon={Mail} term="Email">
+            <Fact icon={Mail} term="Email Address">
               {customer.email ?? "—"}
             </Fact>
             <Fact icon={MapPin} term="Address">
-              {addressLines.length > 0 ? (
-                <span>
-                  {addressLines.map((line) => (
-                    <span key={line} className="tw:block">
-                      {line}
-                    </span>
-                  ))}
-                </span>
-              ) : (
-                "—"
-              )}
+              {addressLines.length > 0 ? addressLines.map((line) => <span key={line} className="tw:block">{line}</span>) : "—"}
             </Fact>
           </FactList>
-          <FactList label="Identity">
+          <FactList label="Identity" icon={IdCard}>
             <Fact icon={CalendarDays} term="Date of Birth">
               {formatDate(customer.dateOfBirth)}
             </Fact>
-            <Fact icon={BadgeCheck} term="Government ID">
-              <span className="tw:flex tw:flex-col tw:gap-2">
-                <span>
-                  {[customer.governmentIdType, customer.governmentIdNumber ? maskGovIdNumber(customer.governmentIdNumber) : null].filter(Boolean).join(" · ") || "—"}
-                </span>
-                {customer.governmentIdImage ? (
-                  <ImagePreview
-                    src={customer.governmentIdImage.dataUrl}
-                    fileName={customer.governmentIdImage.fileName}
-                    label="Government ID image"
-                  />
-                ) : null}
-              </span>
+            <Fact icon={BadgeCheck} term="ID Type">
+              {customer.governmentIdType || "—"}
             </Fact>
+            <Fact icon={Hash} term="ID Number">
+              {customer.governmentIdNumber || "—"}
+            </Fact>
+            {customer.governmentIdImage ? (
+              <Fact icon={ImageIcon} term="ID Image">
+                <ImagePreview
+                  src={customer.governmentIdImage.dataUrl}
+                  fileName={customer.governmentIdImage.fileName}
+                  label="Government ID image"
+                />
+              </Fact>
+            ) : null}
             {customer.supplementaryHolder?.governmentIdImage ? (
-              <Fact icon={BadgeCheck} term="Extra cardholder ID">
+              <Fact icon={ImageIcon} term="Extra Cardholder ID">
                 <ImagePreview
                   src={customer.supplementaryHolder.governmentIdImage.dataUrl}
                   fileName={customer.supplementaryHolder.governmentIdImage.fileName}
@@ -206,24 +179,29 @@ export function CustomerInfoCard({
               </Fact>
             ) : null}
           </FactList>
-          <FactList label="Sales">
+          <FactList label="Sales" icon={ShoppingCart}>
             <Fact icon={Crown} term="VIP Plan">
-              {vipPlanName ? <ToneBadge tone="success">{vipPlanName}</ToneBadge> : "—"}
+              {vipPlanName ? <ToneBadge tone="warning">{vipPlanName.startsWith("VIP") ? vipPlanName : `VIP ${vipPlanName}`}</ToneBadge> : "—"}
+            </Fact>
+            <Fact icon={Briefcase} term="Closing Seller">
+              {ownerName}
+            </Fact>
+            <Fact icon={UserPlus} term="Referrer">
+              {recommenderName}
             </Fact>
             <Fact icon={Share2} term="Channel">
               {customer.acquisitionChannel ?? "—"}
             </Fact>
-            <Fact icon={User} term="Referrer">
-              {recommenderName}
-            </Fact>
-            {referralReference ? (
-              <Fact icon={Share2} term="Referral reference">
-                {referralReference}
+            {referralNumber ? (
+              <Fact icon={Hash} term="Referral Number">
+                {referralNumber}
               </Fact>
             ) : null}
-            <Fact icon={Briefcase} term="Closing seller">
-              {ownerName}
-            </Fact>
+            {referralDate ? (
+              <Fact icon={CalendarDays} term="Referral Date">
+                {formatDate(referralDate)}
+              </Fact>
+            ) : null}
           </FactList>
         </div>
       </CardContent>
@@ -235,73 +213,29 @@ export function CustomerInfoCard({
 /* CustomerProgressCard                                                */
 /* ------------------------------------------------------------------ */
 
-function ProgressStep({
-  done,
-  title,
-  date,
-  pill,
-  last,
-}: {
-  done: boolean;
-  title: string;
-  date?: string;
-  pill?: React.ReactNode;
-  last?: boolean;
-}) {
-  return (
-    <li className="customer-detail__step tw:flex tw:gap-3">
-      <span aria-hidden="true" className="tw:flex tw:flex-col tw:items-center">
-        <span
-          className={cn(
-            "tw:flex tw:size-6 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-full tw:border-2",
-            done ? "tw:border-success tw:bg-success tw:text-white" : "tw:border-border tw:bg-card",
-          )}
-        >
-          {done ? <Check className="tw:size-3.5" strokeWidth={3} /> : null}
-        </span>
-        {last ? null : <span className="customer-detail__rail tw:min-h-6 tw:flex-1" />}
-      </span>
-      <span className="tw:min-w-0 tw:flex-1 tw:pb-5 tw:last:pb-0">
-        <span className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2">
-          <span className="tw:text-sm tw:font-semibold tw:text-foreground">{title}</span>
-          {pill}
-        </span>
-        {date ? <span className="tw:mt-0.5 tw:block tw:text-xs tw:text-muted-foreground">{date}</span> : null}
-      </span>
-    </li>
-  );
-}
-
 export function CustomerProgressCard({
   submittedAt,
   contractStatus,
+  contractDate,
   membershipStatus,
+  membershipDate,
 }: {
   submittedAt: string | null | undefined;
   /** Null (or "pending") renders the amber Pending pill; any other value renders Done. */
   contractStatus: string | null;
+  contractDate?: string | null;
   /** Null (or "pending") renders the amber Pending pill; any other value renders Done. */
   membershipStatus: string | null;
+  membershipDate?: string | null;
 }) {
-  const contractDone = isStepDone(contractStatus);
-  const membershipDone = isStepDone(membershipStatus);
   return (
     <Card className="customer-detail__card tw:rounded-2xl">
       <CardHeading icon={BadgeCheck} title="Customer Progress" />
       <CardContent>
-        <ol className="tw:m-0 tw:list-none tw:p-0">
-          <ProgressStep done title="Application Submitted" date={formatDate(submittedAt ?? undefined)} />
-          <ProgressStep
-            done={contractDone}
-            title="Contract Finalization"
-            pill={contractDone ? <ToneBadge tone="success">Done</ToneBadge> : <ToneBadge tone="warning">Pending</ToneBadge>}
-          />
-          <ProgressStep
-            done={membershipDone}
-            last
-            title="Membership Activation"
-            pill={membershipDone ? <ToneBadge tone="success">Done</ToneBadge> : <ToneBadge tone="warning">Pending</ToneBadge>}
-          />
+        <ol className="tw:m-0 tw:grid tw:list-none tw:grid-cols-1 tw:gap-4 tw:p-0 tw:sm:grid-cols-3">
+          <ProgressStep number={1} title="Application Submitted" done date={submittedAt} />
+          <ProgressStep number={2} title="Contract Finalized" done={isStepDone(contractStatus)} date={contractDate} />
+          <ProgressStep number={3} last title="Membership Activated" done={isStepDone(membershipStatus)} date={membershipDate} />
         </ol>
       </CardContent>
     </Card>
@@ -312,68 +246,62 @@ export function CustomerProgressCard({
 /* LinkedRecordsCard                                                   */
 /* ------------------------------------------------------------------ */
 
-/** The green "Linked" badge only appears when there is a real record to point at. */
-const isMissingValue = (value: string) => value.trim() === "" || value.trim() === "—";
-function LinkedBadge({ value }: { value: string }) {
-  return isMissingValue(value) ? null : <ToneBadge tone="success">Linked</ToneBadge>;
-}
-
 export type LinkedRecordTab = "contract" | "sales" | "membership";
 
-function LinkedRow({ icon: Icon, title, value, onOpen }: { icon: LucideIcon; title: string; value: string; onOpen: () => void }) {
+export type LinkedRecord = {
+  /** Null when there is no record yet. */
+  status: string | null;
+  /** Only the details the record has, already permission-filtered by the page. */
+  details: readonly { label: string; value: string; icon: LucideIcon }[];
+};
+
+function RecordBox({ icon: Icon, title, record, action, onOpen }: { icon: LucideIcon; title: string; record: LinkedRecord | null; action: string; onOpen: () => void }) {
   return (
-    <li className="customer-detail__linked-row">
+    <InfoBox label={title} icon={Icon} badge={record?.status ? <StatusBadge status={record.status} /> : null}>
+      {record ? (
+        <dl className="tw:m-0 tw:flex-1">
+          {record.details.map((detail) => (
+            <Fact key={detail.label} icon={detail.icon} term={detail.label}>
+              {detail.value}
+            </Fact>
+          ))}
+        </dl>
+      ) : (
+        <p className="tw:m-0 tw:flex-1 tw:px-4 tw:py-3 tw:text-sm tw:text-muted-foreground">Not created yet.</p>
+      )}
       <button
         type="button"
         onClick={onOpen}
-        aria-label={`Open ${title}`}
-        className="tw:flex tw:min-h-14 tw:w-full tw:cursor-pointer tw:items-center tw:gap-3 tw:rounded-lg tw:px-2 tw:py-3 tw:text-left tw:transition-colors tw:hover:bg-muted/60 tw:focus-visible:ring-3 tw:focus-visible:ring-ring/40 tw:focus-visible:outline-none"
+        className="tw:flex tw:min-h-11 tw:w-full tw:cursor-pointer tw:items-center tw:justify-center tw:gap-1 tw:border-t tw:border-border tw:text-sm tw:font-semibold tw:text-primary tw:transition-colors tw:hover:bg-muted/60 tw:focus-visible:ring-3 tw:focus-visible:ring-ring/40 tw:focus-visible:outline-none tw:focus-visible:ring-inset"
       >
-        <Icon aria-hidden="true" className="tw:size-5 tw:shrink-0 tw:text-primary" />
-        <span className="tw:w-32 tw:shrink-0 tw:text-sm tw:font-semibold tw:text-foreground">{title}</span>
-        <span className="tw:min-w-0 tw:flex-1 tw:truncate tw:text-sm tw:text-muted-foreground">{value}</span>
-        <LinkedBadge value={value} />
-        <ChevronRight aria-hidden="true" className="tw:size-4 tw:shrink-0 tw:text-muted-foreground" />
+        {action}
+        <ChevronRight aria-hidden="true" className="tw:size-4" />
       </button>
-    </li>
+    </InfoBox>
   );
 }
 
-/** Each row opens the matching tab of this customer, whether or not a record exists yet (the tab then says what is missing). */
+/** Each button opens the matching tab of this customer, whether or not a record exists yet (the tab then says what is missing). */
 export function LinkedRecordsCard({
-  contractLabel,
-  saleLabel,
-  membershipLabel,
-  saleValueCentavos,
-  showSaleValue,
+  contract,
+  sale,
+  membership,
   onOpen,
 }: {
-  contractLabel: string;
-  saleLabel: string;
-  membershipLabel: string;
-  /** Integer centavos; Money never receives floating-point amounts. */
-  saleValueCentavos: number | null;
-  /** Parent hides the value for viewers without finance visibility. */
-  showSaleValue: boolean;
+  contract: LinkedRecord | null;
+  sale: LinkedRecord | null;
+  membership: LinkedRecord | null;
   onOpen: (tab: LinkedRecordTab) => void;
 }) {
   return (
     <Card className="customer-detail__card tw:rounded-2xl">
       <CardHeading icon={Link2} title="Linked Records" />
       <CardContent>
-        <CardDescription className="tw:-mt-2">Contract, sale and membership connected to this customer. Select one to open it.</CardDescription>
-        <ul className="tw:m-0 tw:flex tw:list-none tw:flex-col tw:p-0">
-          <LinkedRow icon={FileText} title="Contract" value={contractLabel} onOpen={() => onOpen("contract")} />
-          <LinkedRow icon={ShoppingCart} title="Sale" value={saleLabel} onOpen={() => onOpen("sales")} />
-          <LinkedRow icon={Crown} title="VIP Membership" value={membershipLabel} onOpen={() => onOpen("membership")} />
-        </ul>
-        {showSaleValue && saleValueCentavos != null ? (
-          <p className="customer-detail__valuebar tw:m-0 tw:mt-1 tw:flex tw:items-center tw:gap-2 tw:rounded-xl tw:px-4 tw:py-3">
-            <Coins aria-hidden="true" className="tw:size-5 tw:shrink-0 tw:text-primary" />
-            <span className="tw:text-sm tw:font-semibold tw:text-foreground">Sale Value</span>
-            <Money value={saleValueCentavos} className="tw:text-base tw:font-bold tw:text-primary" />
-          </p>
-        ) : null}
+        <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:md:grid-cols-3">
+          <RecordBox icon={FileText} title="Contract" record={contract} action="Open Contract" onOpen={() => onOpen("contract")} />
+          <RecordBox icon={ShoppingCart} title="Sale" record={sale} action="Open Sale" onOpen={() => onOpen("sales")} />
+          <RecordBox icon={Crown} title="VIP Membership" record={membership} action="Open Membership" onOpen={() => onOpen("membership")} />
+        </div>
       </CardContent>
     </Card>
   );
@@ -429,23 +357,12 @@ export function RecentActivityCard({
           <p className="tw:m-0 tw:text-sm tw:text-muted-foreground">No recent activity.</p>
         ) : (
           <ul className="tw:m-0 tw:flex tw:list-none tw:flex-col tw:p-0">
-            {items.map((item, index) => (
-              <li key={item.id} className="customer-detail__activity tw:flex tw:gap-3">
-                <span aria-hidden="true" className="tw:flex tw:flex-col tw:items-center">
-                  <span
-                    className={cn(
-                      "tw:mt-1.5 tw:size-2.5 tw:shrink-0 tw:rounded-full",
-                      index === 0 ? "tw:bg-success" : "tw:bg-border",
-                    )}
-                  />
-                  {index === items.length - 1 ? null : <span className="customer-detail__rail tw:min-h-4 tw:flex-1" />}
-                </span>
-                <span className="tw:min-w-0 tw:flex-1 tw:pb-4 tw:last:pb-0">
-                  <span className="tw:block tw:text-sm tw:font-medium tw:text-foreground">{item.label}</span>
-                  <time dateTime={item.timestamp} className="tw:mt-0.5 tw:block tw:text-xs tw:text-muted-foreground">
-                    {formatManilaDateTime(item.timestamp)}
-                  </time>
-                </span>
+            {items.map((item) => (
+              <li key={item.id} className="customer-detail__activity tw:flex tw:min-h-11 tw:flex-wrap tw:items-center tw:justify-between tw:gap-x-4 tw:gap-y-1 tw:border-t tw:border-border tw:py-2 tw:first:border-t-0">
+                <span className="tw:text-sm tw:font-semibold tw:text-foreground">{item.label}</span>
+                <time dateTime={item.timestamp} className="tw:text-sm tw:text-muted-foreground tw:tabular-nums">
+                  {formatManilaDateTime(item.timestamp)}
+                </time>
               </li>
             ))}
           </ul>

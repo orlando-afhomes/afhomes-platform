@@ -79,7 +79,7 @@ export function CustomerGrowthReportPanel() {
         <AdminStatCard loading={everyone.isLoading} error={everyone.error} label="All Customers" value={allCustomers} icon={Users} tone="info" />
       </AdminStatGrid>
       <ReportTable report="Customer Growth" fileName="customer-growth" range={range} metadata={metadata} columns={COLUMNS} rows={rows} totals={totals} getRowId={(row) => row.id} unreadRecordType="customer" loading={periodRows.isLoading} error={periodRows.error} emptyText="No customers match." exportExtraItems={fullExportItems}
-        filters={(exportButton) => <FilterBar search={search} onSearch={setSearch} searchLabel="Search customers" filters={[
+        filters={(exportButton) => <FilterBar search={search} onSearch={setSearch} searchLabel="Search customers" searchPlaceholder="Customer name or ID" filters={[
           { label: "Status filter", value: status, onChange: setStatus, options: optionsFrom("All statuses", inPeriod.map((item) => item.status), humanize) },
           { label: "VIP plan filter", value: plan, onChange: setPlan, options: optionsFrom("All VIP plans", inPeriod.map((item) => item.vipPlan)) },
         ]}>{range.dateFields}{exportButton}</FilterBar>} />

@@ -176,7 +176,7 @@ export function RedemptionBookingsPanel() {
       <QueryState isLoading={data.isLoading} error={data.error}>
         {overview ? (
           <>
-            <FilterBar search={bookingSearch} onSearch={setBookingSearch} searchLabel="Search bookings" filters={[{ label: "Booking status filter", value: bookingStatus, onChange: setBookingStatus, options: bookingStatusOptions }, { label: "Venue filter", value: bookingVenue, onChange: setBookingVenue, options: venueOptions }]} />
+            <FilterBar search={bookingSearch} onSearch={setBookingSearch} searchLabel="Search bookings" searchPlaceholder="Guest name or reference" filters={[{ label: "Booking status filter", value: bookingStatus, onChange: setBookingStatus, options: bookingStatusOptions }, { label: "Venue filter", value: bookingVenue, onChange: setBookingVenue, options: venueOptions }]} />
             <DataTable data={visibleBookings} columns={bookingColumns} getRowId={(row) => row.id} emptyText={overview.bookings.length === 0 ? "No bookings yet." : "No bookings match the filters."} caption="Redemption Bookings" orderBy={BOOKING_ORDER} onRowOpen={(row) => setOpenId(row.id)} getRowLabel={(row) => `Open booking ${row.reference}`} rowActions={(row) => {
               const menu = buildRedemptionBookingMenuProps(row, { canBook, canApprove }, {
                 onApproveCash: () => open("approve-cash", row),
@@ -239,9 +239,9 @@ export function RedemptionBookingsPanel() {
         onSubmit={() => void submitDialog()}
       >
         {dialog?.kind === "approve-cash" ? (
-          <TextField label="Receipt reference" required value={text} onChange={setText} />
+          <TextField placeholder="Approved receipt reference number" label="Receipt reference" required value={text} onChange={setText} />
         ) : (
-          <TextAreaField label="Reason" required value={text} onChange={setText} />
+          <TextAreaField placeholder={dialog?.kind === "no-show" ? "What happened when the guest did not arrive?" : "Why is this booking cancelled?"} label="Reason" required value={text} onChange={setText} />
         )}
         {dialog?.kind === "cancel" ? (
           <div className="tw:flex tw:flex-col tw:gap-1">
@@ -281,7 +281,7 @@ export function RedemptionCardholderPointsPanel() {
       <QueryState isLoading={data.isLoading} error={data.error}>
         {overview ? (
           <>
-            <FilterBar search={memberSearch} onSearch={setMemberSearch} searchLabel="Search cardholders" />
+            <FilterBar search={memberSearch} onSearch={setMemberSearch} searchLabel="Search cardholders" searchPlaceholder="Name or VIP Number" />
             <DataTable data={visibleMembers} columns={memberColumns} getRowId={(row) => row.membershipId} emptyText={overview.members.length === 0 ? "No activated memberships." : "No cardholders match the search."} caption="Points by Cardholder" onRowOpen={(row) => setOpenId(row.membershipId)} getRowLabel={(row) => `Open points for ${row.customerName}`} />
           </>
         ) : null}

@@ -24,8 +24,8 @@ export function CardClaimDialog({ membership, onClose }: { membership: Membershi
   };
   return (
     <FormDialog open title="Record Card Pickup" description={`${membership.customerName} picked up the card today. The card's valid years start from this date.`} submitText="Record Pickup" pending={claim.isPending} error={error} onClose={onClose} onSubmit={() => void submit()}>
-      <TextField label="Terms of Use version accepted" value={termsVersion} onChange={setTerms} />
-      <TextField label="Where the signature is kept" value={signatureReference} onChange={setSignature} />
+      <TextField placeholder="Version number printed on the Terms of Use" label="Terms of Use version accepted" value={termsVersion} onChange={setTerms} />
+      <TextField placeholder="Folder or cabinet holding the signature" label="Where the signature is kept" value={signatureReference} onChange={setSignature} />
     </FormDialog>
   );
 }

@@ -263,7 +263,7 @@ export function SalesNetworkMembersPage({
       <FilterBar
         search={search}
         onSearch={(value) => { setSearch(value); setSelected(new Set()); }}
-        searchLabel="Search members"
+        searchLabel="Search members" searchPlaceholder="Member name"
         filters={[
           { label: "Position filter", value: designationFilter, onChange: (value) => { setDesignationFilter(value); setSelected(new Set()); }, options: DESIGNATION_ITEMS },
           { label: "Status filter", value: statusFilter, onChange: (value) => { setStatusFilter(value); setSelected(new Set()); }, options: STATUS_ITEMS },
@@ -308,10 +308,7 @@ export function SalesNetworkMembersPage({
           mode={accreditedMode}
           open
           onClose={() => onAccreditedModeChange?.(null)}
-          onCreated={(memberKey) => {
-            onAccreditedModeChange?.(null);
-            router.push(`/admin/sales-network/members/${memberKey}`);
-          }}
+          onCreated={() => onAccreditedModeChange?.(null)}
         />
       ) : null}
       {confirmDialog}

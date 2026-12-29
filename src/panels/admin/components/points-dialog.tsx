@@ -121,14 +121,14 @@ export function StayPointsDialog({ dialog, membershipId, gold, venues, tranches,
       <MoneyField label="Total Bill Amount" required value={amount} onChange={setAmount} hint="The full bill before any discount." />
       <MoneyField label="Amount Not Eligible for Points" value={excluded} onChange={setExcluded} hint="Exclude taxes, government fees, gratuities, points, and other amounts that do not qualify." />
       <PriceGuide amount={amount} excluded={excluded} percent={discountPercent ?? null} />
-      <TextAreaField label="Notes" required maxLength={300} value={reason} onChange={setReason} hint="A few words about the bill, such as what was bought." />
+      <TextAreaField placeholder="Lunch for four at the restaurant" label="Notes" required maxLength={300} value={reason} onChange={setReason} hint="A few words about the bill, such as what was bought." />
     </> : null}
     {dialog.kind === "refund" ? <MoneyField label="Qualifying amount refunded" required value={amount} onChange={setAmount} /> : null}
-    {dialog.kind === "refund" || dialog.kind === "grant" || dialog.kind === "refuse" ? <TextAreaField label="Written reason" required value={reason} onChange={setReason} /> : null}
+    {dialog.kind === "refund" || dialog.kind === "grant" || dialog.kind === "refuse" ? <TextAreaField placeholder={dialog.kind === "refund" ? "Why was money refunded on this bill?" : dialog.kind === "grant" ? "Why is this exception granted?" : "Why is this request refused?"} label="Written reason" required value={reason} onChange={setReason} /> : null}
     {dialog.kind === "request" ? <>
       <SelectField label="Year" required value={tranche} options={tranches.map((item) => ({ value: String(item.number), label: `Year ${item.number}` }))} onChange={setTranche} />
       <SelectField label="Ground" required value={ground} options={WAIVER_GROUNDS.map((item) => ({ value: item, label: item }))} onChange={(value) => setGround(WAIVER_GROUNDS.find((item) => item === value))} />
-      <TextField label="Supporting document reference" required value={reference} onChange={setReference} />
+      <TextField placeholder="Document number that supports the request" label="Supporting document reference" required value={reference} onChange={setReference} />
     </> : null}
   </FormDialog>;
 }

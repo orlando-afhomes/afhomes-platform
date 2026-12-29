@@ -37,13 +37,13 @@ export async function view(actor: Actor): Promise<VipView> {
   return {
     enabled: enabled(),
     forms: !enabled() ? [] : [
-      { key: "visit", label: "Record Visit", fields: [cardField, { name: "qr", label: "Card QR Code", type: "text" },
+      { key: "visit", label: "Record Visit", fields: [cardField, { name: "qr", label: "Card QR Code", placeholder: "Scan or paste the card QR code", type: "text" },
         { name: "idChecked", label: "I checked the holder's ID.", type: "checkbox", required: true },
         { name: "holders", label: "Cardholders Who Came", type: "select", required: true, initial: "1", options: [{ value: "1", label: "One" }, { value: "2", label: "Two" }] },
         { name: "companions", label: "Companions", type: "number", required: true, initial: "0" },
         { name: "reEntry", label: "Re-entry of an overnight guest (no fee)", type: "checkbox" }] },
-      { key: "refuse", label: "Refused Entry", danger: true, fields: [cardField, { name: "who", label: "Who Was Refused", type: "text", required: true }, { name: "reason", label: "Reason", type: "textarea", required: true }] },
-      ...(supervisor ? [{ key: "close", label: "Close The Day", description: "A closed day can no longer be changed.", fields: [{ name: "date", label: "Date", type: "date" as const, required: true, initial: today() }, { name: "tickets", label: "Tickets Counted", type: "number" as const, required: true }, { name: "cash", label: "Cash", type: "number" as const, required: true, initial: "0" }, { name: "card", label: "Card Payments", type: "number" as const, required: true, initial: "0" }, { name: "ewallet", label: "E-wallet", type: "number" as const, required: true, initial: "0" }, { name: "note", label: "Note If Tickets Or Money Differ", type: "textarea" as const }] }] : []),
+      { key: "refuse", label: "Refused Entry", danger: true, fields: [cardField, { name: "who", label: "Who Was Refused", placeholder: "Name of the person refused", type: "text", required: true }, { name: "reason", label: "Reason", placeholder: "Why was entry refused?", type: "textarea", required: true }] },
+      ...(supervisor ? [{ key: "close", label: "Close The Day", description: "A closed day can no longer be changed.", fields: [{ name: "date", label: "Date", type: "date" as const, required: true, initial: today() }, { name: "tickets", label: "Tickets Counted", type: "number" as const, required: true }, { name: "cash", label: "Cash", type: "number" as const, required: true, initial: "0" }, { name: "card", label: "Card Payments", type: "number" as const, required: true, initial: "0" }, { name: "ewallet", label: "E-wallet", type: "number" as const, required: true, initial: "0" }, { name: "note", label: "Note If Tickets Or Money Differ", placeholder: "Two tickets short, counted twice with the guard", type: "textarea" as const }] }] : []),
     ],
     rows: [
       ...visits.map((item) => ({
@@ -52,7 +52,7 @@ export async function view(actor: Actor): Promise<VipView> {
         details: [{ label: "Slip", value: item.data.slip }, { label: "Time", value: item.data.time }, { label: "Void reason", value: item.data.voidReason ?? "" }],
         slip: item.status === "refused" ? undefined : slipText(item.data, item.date),
         actions: enabled() && supervisor && item.status === "entered" && item.date === today() && !shut.has(item.date)
-          ? [{ key: "void", label: "Void Visit", danger: true, fields: [{ name: "reason", label: "Reason", type: "textarea" as const, required: true }] }] : [],
+          ? [{ key: "void", label: "Void Visit", danger: true, fields: [{ name: "reason", label: "Reason", placeholder: "Why is this visit voided?", type: "textarea" as const, required: true }] }] : [],
       })),
       ...closes.map((item) => ({ id: item.id, title: `Day closed ${formatDate(item.date)}`, kind: "Day Close", date: item.date, status: "Closed", summary: `${item.data.visits} visit(s), ${item.data.tickets} ticket(s), ${formatPeso(item.data.collectedCentavos ?? 0)} of ${formatPeso(item.data.dueCentavos ?? 0)}`, details: [{ label: "Note", value: item.data.note }], actions: [] })),
     ],

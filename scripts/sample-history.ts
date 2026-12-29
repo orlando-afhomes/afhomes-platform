@@ -1,8 +1,9 @@
 // Adds a year of backdated SAMPLE records on top of the local emulator. Nothing is wiped.
 // Dry run: npm run db:sample:history   Write: npm run db:sample:history -- --apply
+// Add --month to keep every record inside the current month; it also adds any missing sample sellers.
 // `npm run db:sample:clear` removes the people and their records again.
 import { createSeedClock } from "@/data/seed/anchor";
-import { buildHistory, SAMPLE_ALIASES } from "@/data/seed/history";
+import { buildHistory, buildSamplePeople, SAMPLE_ALIASES } from "@/data/seed/history";
 import { SAMPLE_EMAIL_DOMAIN, isSampleEmail } from "@/data/seed/sample-marker";
 import { assertSeedTarget } from "@/data/seed/target-guard";
 import type { OrgMember } from "@/modules/organization/types";
@@ -12,6 +13,7 @@ const host = process.env.DATA_CONNECT_EMULATOR_HOST ?? "";
 assertSeedTarget({ project, host });
 const endpoint = `http://${host}/v1/projects/${project}/locations/${process.env.DATA_CONNECT_LOCATION ?? "asia-southeast1"}/services/${process.env.DATA_CONNECT_SERVICE_ID ?? "afhomes"}:executeGraphql`;
 const apply = process.argv.includes("--apply");
+const thisMonthOnly = process.argv.includes("--month");
 
 type Json = Record<string, unknown>;
 async function gql(query: string, variables?: Json): Promise<Json> {
@@ -52,10 +54,22 @@ const userByEmail = (name: string) => {
   return user.id;
 };
 
-const people = new Map(Object.values(SAMPLE_ALIASES).map((name) => [name, memberByEmail(name)]));
 const today = createSeedClock().today;
+const built = buildSamplePeople(today);
+const missing = thisMonthOnly ? [...built.members].filter(([name]) => !existing.members.some((row) => row.normalizedEmail === `${name}@${SAMPLE_EMAIL_DOMAIN}`)) : [];
+// A new sample seller reports to the sponsor already there, when there is one.
+const kept = new Map([...built.members].flatMap(([name, member]) => {
+  const found = existing.members.find((row) => row.normalizedEmail === `${name}@${SAMPLE_EMAIL_DOMAIN}`);
+  return found ? [[member.id, found.id] as const] : [];
+}));
+const newIds = new Set(missing.map(([, member]) => member.id));
+const newRows = built.rows
+  .filter((row) => (row.type === "Member" && newIds.has(row.data.id as string)) || (row.type === "PayrollProfile" && newIds.has(row.data.memberId as string)))
+  .map((row) => (kept.has(row.data.parentId as string) ? { ...row, data: { ...row.data, parentId: kept.get(row.data.parentId as string) } } : row));
+const added = new Map(missing.map(([name, member]) => [name, { ...member, parentId: kept.get(member.parentId ?? "") ?? member.parentId }]));
+const people = new Map(Object.values(SAMPLE_ALIASES).map((name) => [name, added.get(name) ?? memberByEmail(name)]));
 const history = buildHistory({
-  today, members: people,
+  today, members: people, thisMonthOnly,
   staff: { admin: userByEmail("antonio.reyes"), clerk: userByEmail("beatriz.lopez"), finance: userByEmail("diana.cruz"), gsd: userByEmail("carlos.mendoza") },
   outletIds: new Map(existing.outlets.map((row) => [row.key, row.id])),
   taken: {
@@ -64,13 +78,13 @@ const history = buildHistory({
     paymentReferences: existing.payments.map((row) => row.referenceNo),
   },
 });
-console.log("History to add:", history.summary);
+console.log("History to add:", history.summary, "New sample sellers:", [...added.keys()]);
 if (!apply) {
   console.log("Dry run only. Re-run with --apply to add the records.");
   process.exit(0);
 }
 
-for (const row of history.rows) await insert(row.type, row.data);
+for (const row of [...newRows, ...history.rows]) await insert(row.type, row.data);
 for (const data of history.igpAccreditations) await insert("IgpAccreditation", data);
 
 // Sample leaders were appointed mid-year; move their start to January so every month has figures.

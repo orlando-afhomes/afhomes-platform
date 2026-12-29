@@ -85,7 +85,7 @@ export function AuditLogsPage() {
       <AdminStatGrid>
         <AdminStatCard label="Matching Events" value={total} icon={ScrollText} tone="info" loading={result.isLoading} error={result.error} />
       </AdminStatGrid>
-      <FilterBar search={action} onSearch={reset(setAction)} searchLabel="Search by action" filters={[
+      <FilterBar search={action} onSearch={reset(setAction)} searchLabel="Search by action" searchPlaceholder="Action, for example LOGIN" filters={[
         ...(canOversight ? [{ label: "History view", value: surface, onChange: (value: string) => { setSurface(value === "security" ? "security" : "audit"); setPage(1); setSelected(new Set()); }, options: [{ value: "audit", label: "Business activity" }, { value: "security", label: "Security & Compliance" }] }] : []),
         { label: "Module filter", value: moduleFilter, onChange: reset(setModuleFilter), options: MODULE_OPTIONS },
         { label: "Record type filter", value: entityFilter, onChange: reset(setEntityFilter), options: ENTITY_OPTIONS },

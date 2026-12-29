@@ -8,6 +8,7 @@ import { CLEAN_SEED_ACCOUNT } from "@/data/seed/dev-credentials";
 import { assertSeedTarget } from "@/data/seed/target-guard";
 import { buildPaymentSchemes, buildProducts } from "@/data/seed/catalog";
 import { buildSampleSeed } from "@/data/seed/sample";
+import { sampleAuditRows } from "@/data/seed/audit-rows";
 import { SAMPLE_ALLOWANCE_START } from "@/data/seed/sample-marker";
 import { SHIPPED_ALLOWANCE_TERMS } from "@/modules/commissions/allowances";
 import { vipMonthPrefix } from "@/modules/membership/rules";
@@ -496,9 +497,10 @@ for (const sale of sales) {
   }
 }
 
+const paymentIds = new Map<string, string>();
 for (const payment of payments) {
   const { picked, rest } = pick(payment as unknown as Json, ["id", "contractId", "customerId", "purpose", "amountCentavos", "method", "paidDate", "countedDate", "referenceNo", "documentNo", "status", "submittedBy", "submittedAt", "verifiedBy", "verifiedAt", "verifiedDate", "decisionReason"]);
-  await insert("Payment", "payment", clean({
+  const paymentId = await insert("Payment", "payment", clean({
     contractId: contractIds.get(payment.contractId),
     customerId: customerIds.get(payment.customerId),
     purpose: picked.purpose,
@@ -517,16 +519,27 @@ for (const payment of payments) {
     decisionReason: picked.decisionReason ?? undefined,
     details: rest,
   }));
+  paymentIds.set(payment.id, paymentId!);
 }
 
 // A new membership has no Welcome Gift ledger entries until a qualifying event.
+const membershipIds = new Map<string, string>();
 for (const membership of sample?.memberships ?? []) {
   const { id, customerId, contractId, createdAt, history, ...fields } = membership;
   if (!contractIds.has(contractId) || !customerIds.has(customerId)) throw new Error(`Missing links for ${id}.`);
-  await insert("Membership", "membership", {
+  const membershipId = await insert("Membership", "membership", {
     ...fields, customerId: customerIds.get(customerId), contractId: contractIds.get(contractId), createdAt: ts(createdAt),
     history: history.map((event) => ({ ...event, actorId: userIds.get(event.actorId) ?? event.actorId })),
   });
+  membershipIds.set(id, membershipId!);
+}
+
+// The audit entries behind that history, so Activity and Audit Logs agree with the dashboard.
+if (sample) {
+  const recordIds = new Map([...contractIds, ...paymentIds, ...membershipIds]);
+  for (const row of sampleAuditRows(sample)) {
+    await insert("AuditEvent", "auditEvent", clean({ ...row, actorId: userIds.get(row.actorId), entityId: recordIds.get(row.entityId), module: row.details.module, occurredAt: ts(row.occurredAt), details: clean(row.details) }));
+  }
 }
 
 const counts = await gql(`query { userAccounts { id } roleAssignments { role } members { id } customers { id } contracts { id } sales { id } memberships { id } saleAdjustments { id } payments { id } tierLevels { id } products { id } paymentSchemes { id } experiences { id } outlets { id } referenceEntries { id } printTemplates { id } }`);

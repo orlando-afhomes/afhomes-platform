@@ -203,7 +203,7 @@ function RateDialog({ directory, onClose, saleContext, seller, onRemove }: {
         resetRateFields();
       }} options={[{ value: "DSC", label: roleLabel("DSC") }, { value: "DRI", label: roleLabel("DRI"), disabled: fromSale && !selectedSale?.referrerMemberId }]} />
       <TextField label="Override rate (%)" required hint="Enter 0 for an approved zero." inputMode="decimal" value={values.rate} onChange={(rate) => setDraft({ ...values, rate })} />
-      <TextField label="Reason" value={reason} onChange={setReason} />
+      <TextField placeholder="Who approved this rate, and why?" label="Reason" value={reason} onChange={setReason} />
       {current && onRemove ? (
         <Button type="button" variant="outline" className="tw:justify-self-start" disabled={save.isPending} onClick={() => onRemove(current)}>
           Remove Override

@@ -94,7 +94,7 @@ export function ReceiptForm({ places, dates, text }: Props) {
       </TextField>
       <MoneyField id="receipt-amount" label={text.receiptAmount} error={errors.amount} wrong={text.amountWrong} value={typed.amount} onChange={change("amount")} />
       <TextField id="receipt-number" label={text.receiptNumber} hint={text.receiptNumberHint} error={errors.number}>
-        {(described) => <Input {...described} className="member-input member-input--number" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={40} value={typed.number} onChange={(event) => change("number")(event.target.value)} />}
+        {(described) => <Input {...described} placeholder={text.receiptNumberExample} className="member-input member-input--number" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={40} value={typed.number} onChange={(event) => change("number")(event.target.value)} />}
       </TextField>
       <p>{text.keepPaper}</p>
       {failure ? <Problem>{failure}</Problem> : null}

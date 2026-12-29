@@ -98,7 +98,7 @@ export function IgpProjectsTab({ adding, onAddingClose }: { adding: boolean; onA
     item.status === "active"
       ? { key: "deactivate", label: "Deactivate Project", variant: "orange", icon: Ban, onClick: () => setProjectStatus(item, "inactive") }
       : { key: "reactivate", label: "Reactivate", variant: "success", icon: RotateCcw, onClick: () => setProjectStatus(item, "active") },
-    ...(!item.inUse && canPurge ? [{ key: "purge", label: "Delete Permanently", tone: "danger" as const, variant: "destructive" as const, icon: Trash2, onClick: () => setPurgingProject(item.id) }] : []),
+    ...(!item.inUse && canPurge ? [{ key: "purge", label: "Delete Forever", tone: "danger" as const, variant: "destructive" as const, icon: Trash2, onClick: () => setPurgingProject(item.id) }] : []),
   ];
 
   const unitRows = project ? (units.length === 0
@@ -131,7 +131,7 @@ export function IgpProjectsTab({ adding, onAddingClose }: { adding: boolean; onA
     <AdminPage anyOf={["sales", "finance"]} allowed={canManage} title="Projects" crumbs={[{ label: "Sales" }, { label: "Projects" }]} embedded>
       <QueryState isLoading={catalogQuery.isLoading} error={catalogQuery.error}>
         {catalog && <>
-          <FilterBar search={search} onSearch={setSearch} searchLabel="Search projects" />
+          <FilterBar search={search} onSearch={setSearch} searchLabel="Search projects" searchPlaceholder="Project name or location" />
           <DataTable data={projects} columns={COLUMNS} getRowId={({ id }) => id} isRowUnread={isProjectUnread} caption="Projects"
             emptyText={catalog.projects.length === 0 ? "No projects yet. Add one so sales can pick it." : "No projects match the search."}
             onRowOpen={(row) => setSelectedId(row.id)} getRowLabel={(row) => `Open project ${row.name}`}
@@ -224,7 +224,7 @@ function IgpUnitDialog({ project, unit, onClose }: { project: IgpProjectView; un
     <FormDialog open title={unit ? "Edit Unit or Lot" : "Add Unit or Lot"} description={`In ${project.name}.`} submitText={unit ? "Save" : "Add"}
       pending={create.isPending || update.isPending} error={error} onClose={onClose} onSubmit={() => void submit()}>
       {unit ? <ReadOpenedRecord type="igp-unit" id={unit.id} /> : null}
-      <TextField label="Unit or lot" required value={unitOrLot} maxLength={IGP_UNIT_MAX} onChange={(value) => { setUnitOrLot(value); setError(undefined); }} />
+      <TextField placeholder="Block 3 Lot 12" label="Unit or lot" required value={unitOrLot} maxLength={IGP_UNIT_MAX} onChange={(value) => { setUnitOrLot(value); setError(undefined); }} />
       <TextField label="Property owner" required value={propertyOwner} maxLength={IGP_OWNER_MAX} onChange={setPropertyOwner} />
     </FormDialog>
   );

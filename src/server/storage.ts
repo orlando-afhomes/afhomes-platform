@@ -1,5 +1,5 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/shared/lib/file-data";
 import { getStorage } from "firebase-admin/storage";
 import { AUDIT_ACTIONS, BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
@@ -202,6 +202,41 @@ export async function downloadSignedAgreementFile(contractId: string, fileId: st
     if ((error as { code?: number }).code === 404) throw notFound("Signed agreement file");
     throw error;
   }
+}
+
+// ---------------------------------------------------------------- signed company notices (extra card years)
+
+/** The content hash is the id, so the same file is always the same notice. */
+export const NOTICE_ID_PATTERN = /^[a-f0-9]{64}\.(pdf|jpg|png)$/;
+const noticeFile = (noticeId: string) => bucket().file(`vip-notices/${noticeId}`);
+
+export async function storeNoticeFile(actor: Actor, bytes: Buffer, originalName: string | null): Promise<{ noticeId: string; fileName: string }> {
+  if (bytes.length === 0) throw invalid("The signed notice file is empty.");
+  if (bytes.length > MAX_EVIDENCE_BYTES) throw new ApiError(413, "file_too_large", `Attach a file of ${MAX_UPLOAD_LABEL} or less.`);
+  const type = detectEvidenceType(bytes);
+  if (!type) throw invalid("Attach the signed notice as a PDF, JPG or PNG file.");
+  const noticeId = `${createHash("sha256").update(bytes).digest("hex")}.${TYPES[type]}`;
+  const fileName = displayName(originalName, TYPES[type], "signed-notice");
+  await noticeFile(noticeId).save(bytes, { contentType: type, resumable: false, metadata: { metadata: { fileName, uploaderId: actor.userId } } });
+  return { noticeId, fileName };
+}
+
+/** The stored name and type; 404 when the id is not an uploaded notice. */
+export async function statNoticeFile(noticeId: string): Promise<{ fileName: string; contentType: string }> {
+  if (!NOTICE_ID_PATTERN.test(noticeId)) throw notFound("Signed notice file");
+  try {
+    const [meta] = await noticeFile(noticeId).getMetadata();
+    return { fileName: String(meta.metadata?.fileName ?? noticeId), contentType: meta.contentType ?? "application/octet-stream" };
+  } catch (error) {
+    if ((error as { code?: number }).code === 404) throw notFound("Signed notice file");
+    throw error;
+  }
+}
+
+export async function downloadNoticeFile(noticeId: string): Promise<{ bytes: Buffer; fileName: string; contentType: string }> {
+  const meta = await statNoticeFile(noticeId);
+  const [bytes] = await noticeFile(noticeId).download();
+  return { bytes, ...meta };
 }
 
 // ---------------------------------------------------------------- customer identity images

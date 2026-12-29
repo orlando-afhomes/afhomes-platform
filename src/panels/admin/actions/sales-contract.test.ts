@@ -95,7 +95,7 @@ describe("buildSalesMenuProps", () => {
     const menu = buildSalesMenuProps(saleFixture(), { ...approver, canOpenContract: true, canEditSales: true, canPrepare: true, canPurge: true }, {
       ...saleCallbacks(), onOpenContract: vi.fn(), onCorrectCommission: vi.fn(), onPurge: vi.fn(),
     });
-    expect(menu.extraItems.map(({ label }) => label)).toEqual(["Open Contract", "Approve Deal", "Correct Commission", "Delete Permanently"]);
+    expect(menu.extraItems.map(({ label }) => label)).toEqual(["Open Contract", "Approve Deal", "Correct Commission", "Delete Forever"]);
   });
 
   it("exposes the identical action set on rows and on detail pages (no View entry)", () => {

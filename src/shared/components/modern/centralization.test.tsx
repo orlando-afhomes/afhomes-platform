@@ -169,7 +169,7 @@ describe("centralized feedback", () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
     const onClose = vi.fn();
     render(
-      <ReasonDialog open title="Remove?" description="Why?" successText="Removed." onClose={onClose} onSubmit={onSubmit} />,
+      <ReasonDialog placeholder="Why?" open title="Remove?" description="Why?" successText="Removed." onClose={onClose} onSubmit={onSubmit} />,
     );
     await user.click(screen.getByRole("button", { name: "Confirm" }));
     expect(screen.getByText("Reason is required.")).toBeInTheDocument();

@@ -41,7 +41,7 @@ export function CardQrSheet({ membership, onClose }: { membership: MembershipVie
   const card = query.data;
 
   const actions: (DetailAction & { key: string })[] = !card ? [] : [
-    ...(canRequest && !card.stopped ? [{ key: "report", label: "Report Lost Card", icon: OctagonX, variant: "destructive" as const, onClick: () => setDialog("report") }] : []),
+    ...(canRequest && !card.stopped ? [{ key: "report", label: "Report Lost", icon: OctagonX, variant: "destructive" as const, onClick: () => setDialog("report") }] : []),
     ...(canApprove && card.pending ? [
       { key: "approve", label: "Approve Replacement", icon: Check, variant: "success" as const, onClick: () => setDialog("approve") },
       { key: "reject", label: "Reject Replacement", icon: XCircle, variant: "destructive" as const, onClick: () => setDialog("reject") },
@@ -102,12 +102,12 @@ function CardDialog({ kind, card, pending, submit, onClose }: {
       {kind === "report" ? (
         <>
           <SelectField label="Card Was" required value={condition} options={[{ value: "lost", label: "Lost" }, { value: "stolen", label: "Stolen" }, { value: "damaged", label: "Damaged" }]} onChange={(value) => setCondition(value === "stolen" || value === "damaged" ? value : "lost")} />
-          <TextAreaField label="What Happened" required value={reason} onChange={setReason} />
-          <TextField label="ID Checked" required value={idCheck} onChange={setIdCheck} />
+          <TextAreaField placeholder="How and when was the card lost or damaged?" label="What Happened" required value={reason} onChange={setReason} />
+          <TextField placeholder="ID type and number you checked" label="ID Checked" required value={idCheck} onChange={setIdCheck} />
           <CheckboxField label="I checked that the ID matches the cardholder." checked={checked} onChange={setChecked} />
-          <TextField label="Fee Receipt Number" value={feeReceipt} onChange={setFee} />
+          <TextField placeholder="Receipt number of the replacement fee" label="Fee Receipt Number" value={feeReceipt} onChange={setFee} />
         </>
-      ) : <TextAreaField label="Note" required={kind === "reject"} value={reason} onChange={setReason} />}
+      ) : <TextAreaField placeholder="Why is this approved or rejected?" label="Note" required={kind === "reject"} value={reason} onChange={setReason} />}
     </FormDialog>
   );
 }

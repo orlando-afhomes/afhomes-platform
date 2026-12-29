@@ -78,7 +78,7 @@ describe("admin kit", () => {
     expect(html).toContain("Awaiting verification");
     expect(html).toContain("Queue depth");
     expect(html).not.toContain("Current");
-    expect(html).not.toContain("vs. previous period");
+    expect(html).not.toContain("Vs. Previous Period");
     expect(html).toContain("M0 100");
   });
 

@@ -248,6 +248,7 @@ describe.skipIf(!up)("finance receipt decisions and closed months (emulators)", 
     const adjustmentsBefore = sale.adjustments.length;
     const requested = await contracts.requestCancellation(admin, contractId!, "voluntary_withdrawal", "The customer withdrew in writing.");
     expect(requested.cancellation?.status).toBe("requested");
+    await expect(contracts.decideCancellation(admin, contractId!, "confirm", "Own request.")).rejects.toMatchObject({ status: 403, message: "Another person must decide a cancellation you requested." });
     const decided = await contracts.decideCancellation(finance, contractId!, "confirm", "Forfeiture per the Reservation Agreement.");
     expect(decided.status).toBe("cancelled");
     expect(decided.cancellation?.forfeitedCentavos ?? 0).toBeGreaterThan(0);

@@ -107,7 +107,7 @@ export function SellerCommissionsPanel({ tableActions }: { tableActions?: ReactN
       {canPayout || canPrepare || canApprove ? <CommissionPayoutBar commissions={all} /> : null}
       <CommissionTotals records={productRecords} />
       {canManageRates && tableActions ? <div className="tw:mb-4 tw:flex tw:justify-end">{tableActions}</div> : null}
-      <FilterBar search={search} onSearch={setSearch} searchLabel="Search commissions" filters={[
+      <FilterBar search={search} onSearch={setSearch} searchLabel="Search commissions" searchPlaceholder="Seller, customer or sale reference" filters={[
         { label: "Product filter", value: product, onChange: (value) => setProduct(value === "IGP" ? "IGP" : "VIP"), options: products },
         { label: "Status filter", value: status, onChange: setStatus, options: statusOptions },
       ]} />

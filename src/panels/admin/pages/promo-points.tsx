@@ -88,7 +88,7 @@ export function PromoPointsPanel() {
 
   return (
     <>
-      <FilterBar search={search} onSearch={setSearch} searchLabel="Search Promo Points" filters={[
+      <FilterBar search={search} onSearch={setSearch} searchLabel="Search Promo Points" searchPlaceholder="Customer, VIP Number, promo or outlet" filters={[
         { label: "Promo filter", value: promoId, onChange: setPromoId, options: promoOptions },
         { label: "Entry type filter", value: type, onChange: setType, options: optionsFrom("All entry types", data.map((row) => row.type), (value) => ENTRY_TYPE_LABELS[value as PromoLedgerRow["type"]] ?? value) },
       ]} />
@@ -113,7 +113,7 @@ export function PromoPointsPanel() {
           ],
         }] : []}
       />
-      <ReasonDialog
+      <ReasonDialog placeholder="Why are these points returned?"
         open={voiding !== null}
         title="Void This Points Use?"
         description={voiding ? `${voiding.points.toLocaleString("en-PH")} points used by ${voiding.customerName} go back to their Promo Points balance.` : ""}
@@ -211,7 +211,7 @@ function UseDialog({ onClose, selected }: { onClose: () => void; selected?: Memb
           <div><dt className="tw:text-xs tw:text-muted-foreground">Left after this</dt><dd className={afterUse !== null && afterUse < 0 ? "tw:font-semibold tw:text-destructive" : "tw:font-semibold"}>{afterUse === null ? "—" : `${afterUse.toLocaleString("en-PH")} points`}</dd></div>
         </dl>
       ) : null}
-      <TextField label="Note" value={note} maxLength={200} onChange={setNote} />
+      <TextField placeholder="What were the points used for?" label="Note" value={note} maxLength={200} onChange={setNote} />
     </FormDialog>{confirmation}</>
   );
 }

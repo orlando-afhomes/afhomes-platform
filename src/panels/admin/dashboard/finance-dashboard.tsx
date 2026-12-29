@@ -16,20 +16,19 @@ import { DashboardTrendChart } from "@/shared/components/dashboard/trend-chart";
 import { formatPeso } from "@/shared/lib/money";
 import { manilaToday } from "@/shared/lib/dates";
 import {
-  buildActivityFeed,
   commissionPayoutSummary,
   countFinancialHolds,
   countPendingMembershipActivations,
   dateSpan,
-  mergeActivity,
   type DashboardActivityItem,
 } from "../dashboard-metrics";
 import { CURRENT_SCOPE, SERIES_COLORS, periodScope, periodTrend, toActivityEntries } from "./dashboard-presentation";
 
 import { TeamPerformance } from "./team-performance";
+import { useDashboardActivity } from "./activity-feed";
 const RECEIVABLE_ROWS = [
   { state: "settled", label: "Settled", color: "var(--color-brand-primary)" },
-  { state: "outstanding", label: "Outstanding, not overdue", color: "var(--color-accent-light)" },
+  { state: "outstanding", label: "Outstanding, Not Overdue", color: "var(--color-accent-light)" },
   { state: "overdue", label: "Overdue", color: "var(--color-danger)" },
 ] as const;
 
@@ -73,10 +72,8 @@ export function FinanceDashboard() {
   );
   const receivables = data?.receivables ?? { rows: [], contractCount: 0, outstandingCentavos: 0, overdueCentavos: 0 };
   const payouts = useMemo(() => commissionPayoutSummary(commissions.data ?? [], today), [commissions.data, today]);
-  const activity = useMemo(
-    () => toActivityEntries(mergeActivity([data?.payments.activity ?? [], buildActivityFeed({ commissions: commissions.data }, 5, isFinanceEvent)], 5)),
-    [data, commissions.data],
-  );
+  const feed = useDashboardActivity(isFinanceEvent);
+  const activity = useMemo(() => toActivityEntries(feed.items), [feed.items]);
   const receivableRows: DistributionRow[] = RECEIVABLE_ROWS.map((row) => {
     const totals = receivables.rows.find((item) => item.state === row.state);
     return {
@@ -112,7 +109,7 @@ export function FinanceDashboard() {
           <DashboardKpiGrid columns={kpiCount}>
             {hasFinance ? (
               <DashboardKpiCard
-                label="Pending payment verifications"
+                label="Pending Payment Verifications"
                 value={(data?.payments.pendingVerification ?? 0).toLocaleString()}
                 icon={Wallet}
                 tone="accent"
@@ -123,7 +120,7 @@ export function FinanceDashboard() {
             ) : null}
             {canViewCollections ? (
               <DashboardKpiCard
-                label="Verified collections"
+                label="Verified Collections"
                 value={collections ? <Money value={collections.gross} /> : "—"}
                 icon={Landmark}
                 tone="brand"
@@ -136,7 +133,7 @@ export function FinanceDashboard() {
             ) : null}
             {hasFinance ? (
               <DashboardKpiCard
-                label="Outstanding receivables"
+                label="Outstanding Receivables"
                 value={<Money value={receivables.outstandingCentavos} />}
                 icon={ReceiptText}
                 tone="info"
@@ -148,7 +145,7 @@ export function FinanceDashboard() {
             ) : null}
             {hasCommissions ? (
               <DashboardKpiCard
-                label="Approved unpaid commissions"
+                label="Approved Unpaid Commissions"
                 value={<Money value={payouts.approvedUnpaidCentavos} />}
                 icon={Coins}
                 tone="violet"
@@ -177,7 +174,7 @@ export function FinanceDashboard() {
                 dates={dates}
                 series={[
                   { key: "gross", label: "Verified", color: SERIES_COLORS.primary, values: daily.gross, emptyText: "No verified collections in this period." },
-                  { key: "adjustments", label: "Undone payments & refunds", color: SERIES_COLORS.secondary, values: daily.adjustments, emptyText: "No undone payments or refunds in this period." },
+                  { key: "adjustments", label: "Undone Payments & Refunds", color: SERIES_COLORS.secondary, values: daily.adjustments, emptyText: "No undone payments or refunds in this period." },
                   { key: "net", label: "Net", color: SERIES_COLORS.tertiary, values: daily.net, emptyText: "No net collections in this period." },
                 ]}
                 loading={overview.isLoading}
@@ -211,8 +208,8 @@ export function FinanceDashboard() {
               <DashboardActivityList
                 description=""
                 items={activity}
-                loading={overview.isLoading || commissions.isLoading}
-                error={overview.error ?? commissions.error}
+                loading={feed.isLoading}
+                error={feed.error}
                 emptyText="No recent Finance activity."
                 viewAllHref="/admin/finance?tab=verification&show=all"
               />
@@ -246,7 +243,7 @@ export function FinanceDashboard() {
                 {queues.payments ? (
                   <DashboardPendingItem
                     href="/admin/finance?tab=collections&state=nonstandard"
-                    label="Non-Standard Terms to Confirm"
+                    label="Non-Standard Terms To Confirm"
                     count={data?.contracts.nonStandardToConfirm ?? 0}
                     icon={Scale}
                     tone="info"

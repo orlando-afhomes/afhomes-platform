@@ -101,7 +101,7 @@ export async function loadCustomersWhere(filter: { ownerIds?: readonly string[];
 }
 
 /**
- * One numbered page of the Customers list in the default order (newest day first, then list rank, then id), with the exact
+ * One numbered page of the Customers list in the default order (newest first by the time of creation), with the exact
  * counts per status for the same filter. Reads only the page plus one small aggregate; needs createdOn and listRank filled.
  */
 export async function loadCustomerListPage(filter: { statuses?: readonly string[]; ownerMemberId?: string }, window: { offset: number; limit: number }): Promise<{ items: Customer[]; statusCounts: Record<string, number> }> {
@@ -112,19 +112,41 @@ export async function loadCustomerListPage(filter: { statuses?: readonly string[
   if (filter.statuses) { conditions.push("status: { in: $statuses }"); definitions.push("$statuses: [String!]!"); variables.statuses = [...filter.statuses]; }
   const where = conditions.length > 0 ? `where: { ${conditions.join(", ")} }, ` : "";
   const counted = dbRead<{ customers: Array<{ status: string; _count: number }> }>(`query${definitions.length > 0 ? `(${definitions.join(", ")})` : ""} { customers${where ? `(${where.replace(/, $/, "")})` : ""} { status _count } }`, variables);
-  const rows: CustomerRow[] = [];
-  while (rows.length < window.limit) {
-    const size = Math.min(100, window.limit - rows.length);
-    const page = await dbRead<{ customers: CustomerRow[] }>(
-      `query(${[...definitions, "$limit: Int!", "$offset: Int!"].join(", ")}) { customers(${where}orderBy: [{ createdOn: DESC }, { listRank: DESC }, { id: ASC }], limit: $limit, offset: $offset) { ${CUSTOMER_FIELDS} } }`,
-      { ...variables, limit: size, offset: window.offset + rows.length },
-    );
-    rows.push(...page.customers);
-    if (page.customers.length < size) break;
+  type ListRow = CustomerRow & { createdOn: string | null };
+  const select = async (clause: string, limit: number, offset: number): Promise<ListRow[]> => {
+    const found: ListRow[] = [];
+    while (found.length < limit) {
+      const size = Math.min(100, limit - found.length);
+      const page = await dbRead<{ customers: ListRow[] }>(
+        `query(${[...definitions, "$limit: Int!", "$offset: Int!"].join(", ")}) { customers(${clause}orderBy: [{ createdOn: DESC }, { listRank: DESC }, { id: ASC }], limit: $limit, offset: $offset) { ${CUSTOMER_FIELDS} createdOn } }`,
+        { ...variables, limit: size, offset: offset + found.length },
+      );
+      found.push(...page.customers);
+      if (page.customers.length < size) break;
+    }
+    return found;
+  };
+  const rows = await select(where, window.limit, window.offset);
+  let items = rows.map(toCustomer);
+  if (items.length > 0) {
+    // SQL only knows the day. Read the whole days this page touches and order them by the time of creation.
+    const day = (row: ListRow) => row.createdOn ?? "1970-01-01";
+    const first = day(rows[0]);
+    const last = day(rows.at(-1)!);
+    const within = (range: string) => `where: { ${[...conditions, `createdOn: { ${range} }`].join(", ")} }, `;
+    const days = await select(within(`ge: "${last}", le: "${first}"`), Number.MAX_SAFE_INTEGER, 0);
+    const newer = await dbRead<{ customers: Array<{ _count: number }> }>(`query${definitions.length > 0 ? `(${definitions.join(", ")})` : ""} { customers(${within(`gt: "${first}"`).replace(/, $/, "")}) { _count } }`, variables);
+    const start = window.offset - (newer.customers[0]?._count ?? 0);
+    const time = (value: string | undefined) => Date.parse(value ?? "") || 0;
+    items = days
+      .map((row) => ({ day: day(row), customer: toCustomer(row) }))
+      .sort((a, b) => b.day.localeCompare(a.day) || time(b.customer.createdAt) - time(a.customer.createdAt) || (a.customer.id < b.customer.id ? -1 : 1))
+      .slice(start, start + window.limit)
+      .map((entry) => entry.customer);
   }
   const statusCounts: Record<string, number> = {};
   for (const group of (await counted).customers) statusCounts[group.status] = group._count;
-  return { items: rows.map(toCustomer), statusCounts };
+  return { items, statusCounts };
 }
 
 export async function loadCustomer(id: string): Promise<Customer | null> {

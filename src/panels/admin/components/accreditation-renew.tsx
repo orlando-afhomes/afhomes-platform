@@ -9,6 +9,7 @@ import { isRenewalAllowed, manilaToday, parseManilaDateOnly } from "@/modules/ac
 import { useRenewAccreditation } from "@/data/queries";
 import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
 import { Button } from "@/shared/ui/button";
+import { ACCREDITATION_ROW_BUTTON, AccreditationActionRow } from "./accreditation-row";
 import { formatDate } from "@/shared/lib/format-date";
 
 function openingMonth(expiryDate: string): string {
@@ -35,17 +36,12 @@ export function AccreditationRenewAction({ record, memberName, canRenew }: { rec
 
   return (
     <>
-      <div className="tw:mt-4 tw:flex tw:flex-wrap tw:items-center tw:gap-3">
-        <Button type="button" size="sm" variant="outline" disabled={!allowed || renew.isPending} className="tw:min-h-11 tw:sm:min-h-8" onClick={() => setOpen(true)}>
+      <AccreditationActionRow title="Renewal" description={allowed ? "Open now" : `Opens ${openingMonth(record.expiryDate)}`}>
+        <Button type="button" variant="outline" disabled={!allowed || renew.isPending} className={ACCREDITATION_ROW_BUTTON} onClick={() => setOpen(true)}>
           <RefreshCw aria-hidden="true" />
-          Renew Accreditation
+          Renew
         </Button>
-        {allowed ? null : (
-          <p role="note" className="tw:text-sm tw:text-muted-foreground">
-            A renewal is recorded in the expiry month or later. Renewal opens in {openingMonth(record.expiryDate)}; papers received earlier are held.
-          </p>
-        )}
-      </div>
+      </AccreditationActionRow>
       <ConfirmDialog
         open={open}
         title="Renew Accreditation?"

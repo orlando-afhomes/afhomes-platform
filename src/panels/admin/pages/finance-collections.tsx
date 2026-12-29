@@ -68,9 +68,9 @@ export function FinanceCollectionsPanel() {
   return (
     <>
       <AdminStatGrid>
-        <AdminStatCard loading={query.isLoading} error={query.error} label="Receivables" value={<Money value={receivables} />} description="What customers still owe; excludes refunds Finance owes them." icon={Wallet} tone="accent" />
+        <AdminStatCard loading={query.isLoading} error={query.error} label="Receivables" value={<Money value={receivables} />} description="Still owed by customers" icon={Wallet} tone="accent" />
       </AdminStatGrid>
-      <FilterBar search={search} onSearch={(value) => { setSearch(value); setPage(1); }} searchLabel="Search customers" filters={[{ label: "Status filter", value: collectionState, onChange: (value) => { setCollectionState(value); setPage(1); }, options: COLLECTION_FILTERS }]} />
+      <FilterBar search={search} onSearch={(value) => { setSearch(value); setPage(1); }} searchLabel="Search customers" searchPlaceholder="Customer name" filters={[{ label: "Status filter", value: collectionState, onChange: (value) => { setCollectionState(value); setPage(1); }, options: COLLECTION_FILTERS }]} />
       <QueryState isLoading={query.isLoading} error={query.error}>
         <DataTable isRowUnread={isRowUnread} data={collections} columns={columns} getRowId={(row) => row.contract.id} emptyText="No contracts match." caption="Payment Status" loading={query.isPlaceholderData} serverPagination={{ page, pageSize: TABLE_PAGE_SIZE, total: query.data?.total ?? 0, onPageChange: setPage }} onRowOpen={(row) => setDetailId(row.contract.id)} getRowLabel={(row) => `View collection for ${row.contract.customerName}`} rowActions={(row) => <RowActionsMenu itemName={`collection for ${row.contract.customerName}`} extraItems={itemsFor(row)} />} />
       </QueryState>

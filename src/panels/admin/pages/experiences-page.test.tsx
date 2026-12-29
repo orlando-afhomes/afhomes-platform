@@ -18,18 +18,18 @@ it.each([false, true])("matches experience actions when published is %s", async 
   });
 
   fireEvent.click(await screen.findByRole("button", { name: "Actions for Sample Park" }));
-  expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent?.trim())).toEqual(published ? ["Edit", "Open Public Page", "Archive"] : ["Edit", "Publish"]);
+  expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent?.trim())).toEqual(published ? ["Edit", "Archive", "View Page"] : ["Edit", "Publish"]);
   fireEvent.keyDown(document, { key: "Escape" });
 
   fireEvent.click(screen.getByRole("row", { name: "Open Sample Park" }));
   const sheet = within(await screen.findByRole("dialog", { name: "Sample Park" }));
   expect(sheet.getByRole("button", { name: "Edit" })).toBeInTheDocument();
   if (published) {
-    expect(sheet.getByRole("button", { name: "Open Public Page" })).toBeInTheDocument();
+    expect(sheet.getByRole("button", { name: "View Page" })).toBeInTheDocument();
     fireEvent.click(sheet.getByRole("button", { name: "More actions" }));
     expect(await screen.findByRole("menuitem", { name: "Archive" })).toBeInTheDocument();
   } else {
     expect(sheet.getByRole("button", { name: "Publish" })).toBeInTheDocument();
-    expect(sheet.queryByRole("button", { name: "Open Public Page" })).not.toBeInTheDocument();
+    expect(sheet.queryByRole("button", { name: "View Page" })).not.toBeInTheDocument();
   }
 });

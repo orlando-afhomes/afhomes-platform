@@ -14,7 +14,7 @@ import { Problem, TextField } from "./text-field";
 
 const REMEMBER_KEY = "afhomes_vip_number";
 
-type Text = FailureText & Record<"vipNumber" | "vipNumberHint" | "pin" | "pinHint" | "showPin" | "hidePin" | "remember" | "signIn" | "needVip" | "needPin" | "signInFailed", string>;
+type Text = FailureText & Record<"vipNumber" | "vipNumberHint" | "vipNumberExample" | "pinExample" | "pin" | "pinHint" | "showPin" | "hidePin" | "remember" | "signIn" | "needVip" | "needPin" | "signInFailed", string>;
 
 export function SignInForm({ language, text }: { language: PortalLanguage; text: Text }) {
   const [vipNumber, setVipNumber] = useState("");
@@ -70,10 +70,10 @@ export function SignInForm({ language, text }: { language: PortalLanguage; text:
     <form noValidate onSubmit={submit} className="member-form">
       <TextField id="member-vip" label={text.vipNumber} hint={text.vipNumberHint} error={errors.vip}>
         {(described) => (
-          <Input {...described} ref={vipRef} className="member-input member-input--number" autoComplete="username" autoCapitalize="characters" spellCheck={false} value={vipNumber} onChange={(event) => setVipNumber(event.target.value)} />
+          <Input {...described} ref={vipRef} placeholder={text.vipNumberExample} className="member-input member-input--number" autoComplete="username" autoCapitalize="characters" spellCheck={false} value={vipNumber} onChange={(event) => setVipNumber(event.target.value)} />
         )}
       </TextField>
-      <PinField id="member-pin" label={text.pin} hint={text.pinHint} error={errors.pin} value={pin} onChange={setPin} autoComplete="current-password" text={text} inputRef={pinRef} />
+      <PinField id="member-pin" label={text.pin} hint={text.pinHint} placeholder={text.pinExample} error={errors.pin} value={pin} onChange={setPin} autoComplete="current-password" text={text} inputRef={pinRef} />
       <label className="member-tick">
         <Checkbox
           checked={remember}

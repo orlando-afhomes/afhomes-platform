@@ -132,13 +132,13 @@ function PaymentForm({ form, row, month, close, submit }: {
     {record ? <>
       <StandardDateField label="Payment date" value={paidOn} onChange={setPaidOn} required disabled={pending} />
       <SelectField label="Method" value={method} options={methods} onChange={setMethod} required disabled={pending} />
-      <TextField label="Payment reference" value={reference} onChange={setReference} maxLength={120} required disabled={pending} />
+      <TextField placeholder={method === "cash" ? "Cash voucher number" : "Bank or e-wallet reference number"} label="Payment reference" value={reference} onChange={setReference} maxLength={120} required disabled={pending} />
       <div className="tw:flex tw:flex-col tw:gap-1.5">
         <FilePicker label="Payment proof" fileName={proofName || undefined} accept="image/*,application/pdf" disabled={uploading || pending}
           onSelect={(file) => void chooseProof(file)} onClear={() => { setProof(""); setProofName(""); setError(undefined); }} />
         <p className="tw:text-xs tw:text-muted-foreground">Image or PDF up to {MAX_UPLOAD_LABEL}. It stays private.</p>
       </div>
-      <TextField label="Payment proof reference" value={proof} onChange={setProof} maxLength={240} required disabled={pending} hint="Filled by the upload. Paste a proof reference only when it was uploaded earlier." />
+      <TextField placeholder="Filled in by the upload above" label="Payment proof reference" value={proof} onChange={setProof} maxLength={240} required disabled={pending} hint="Filled by the upload. Paste a proof reference only when it was uploaded earlier." />
     </> : null}
   </FormDialog>;
 }
@@ -179,11 +179,11 @@ function CorrectionForm({ row, month, close, submit }: {
   return <FormDialog open title="Correct closed payroll" description={`Correct ${row.memberName}'s locked ${month} figures. The dated adjustment posts in the next open month; the closed month is never rewritten.`}
     submitText="Record correction" onClose={close} onSubmit={() => void save()} pending={pending} error={error}>
     <SelectField label="Direction" value={direction} options={[...correctionDirections]} onChange={setDirection} required disabled={pending} />
-    <MoneyField label="BA adjustment (PHP)" value={ba} onChange={setBa} disabled={pending} />
-    <MoneyField label="PA adjustment (PHP)" value={pa} onChange={setPa} disabled={pending} />
-    <MoneyField label="PB adjustment (PHP)" value={pb} onChange={setPb} disabled={pending} />
-    <TextField label="Correction reference" value={reference} onChange={setReference} maxLength={120} required disabled={pending} />
-    <TextField label="Reason for correction" value={reason} onChange={setReason} maxLength={500} required disabled={pending} />
+    <MoneyField placeholder="1,000.00" label="BA adjustment (PHP)" value={ba} onChange={setBa} disabled={pending} />
+    <MoneyField placeholder="1,000.00" label="PA adjustment (PHP)" value={pa} onChange={setPa} disabled={pending} />
+    <MoneyField placeholder="1,000.00" label="PB adjustment (PHP)" value={pb} onChange={setPb} disabled={pending} />
+    <TextField placeholder="Correction paper number" label="Correction reference" value={reference} onChange={setReference} maxLength={120} required disabled={pending} />
+    <TextField placeholder="What was wrong in the payroll?" label="Reason for correction" value={reason} onChange={setReason} maxLength={500} required disabled={pending} />
   </FormDialog>;
 }
 
@@ -248,7 +248,7 @@ export function LeaderPayrollPanel() {
       ...(canManageSettings ? [{ key: "settings", label: "Payroll Settings", icon: Settings2, onClick: () => setSettingsFor(row) }] : []),
       ...(register.canWithhold ? [{
         key: "withhold",
-        label: row.withholdingReason ? "Remove BA Withholding" : "Withhold BA",
+        label: row.withholdingReason ? "Release BA" : "Withhold BA",
         icon: Ban,
         disabled: busy,
         onClick: () => {
@@ -258,7 +258,7 @@ export function LeaderPayrollPanel() {
         },
       }] : []),
       ...(register.canCorrect ? [{ key: "correct", label: "Correct Payroll", icon: Pencil, disabled: busy, onClick: () => setForm({ action: "correct", memberId: row.memberId }) }] : []),
-      ...(register.liveEnabled && register.canRequestEarly && !row.issues.length && !row.withholdingReason ? [{ key: "early", label: "Request Early BA", icon: CalendarPlus, disabled: busy, onClick: () => setForm({ action: "request-early", memberId: row.memberId }) }] : []),
+      ...(register.liveEnabled && register.canRequestEarly && !row.issues.length && !row.withholdingReason ? [{ key: "early", label: "Early BA", icon: CalendarPlus, disabled: busy, onClick: () => setForm({ action: "request-early", memberId: row.memberId }) }] : []),
       ...(register.liveEnabled && register.canRecordPayment && register.lifecycle === "released" && limit > 0 && !row.excessEarlyBaCentavos ? [{ key: "payment", label: "Record Payment", icon: HandCoins, disabled: busy, onClick: () => setForm({ action: "record-payment", memberId: row.memberId, limit }) }] : []),
     ];
     return items;
@@ -304,7 +304,7 @@ export function LeaderPayrollPanel() {
       { label: "Collections", value: <Money value={part.collectionsCentavos} /> },
       { label: "Assumed credit", value: <Money value={part.assumedCreditCentavos} /> },
     ] })),
-    ...(detail.issues.length ? [{ title: "Issues to resolve", rows: detail.issues.map((issue) => ({ label: "Issue", value: issue })) }] : []),
+    ...(detail.issues.length ? [{ title: "Issues to resolve", rows: [], content: <ul className="tw:m-0 tw:flex tw:list-disc tw:flex-col tw:gap-1 tw:pl-5 tw:text-sm tw:font-semibold">{detail.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul> }] : []),
     ...(detail.corrections.length ? [{ title: "Corrections posted to this month", rows: detail.corrections.map((correction) => ({
       label: `${formatDate(correction.date)} · ${correction.reference}`,
       value: <><Money value={correction.baCentavos + correction.paCentavos + correction.pbCentavos} /><span className="tw:block tw:text-xs tw:text-muted-foreground">{correction.reason}</span></>,
@@ -422,7 +422,7 @@ export function LeaderPayrollPanel() {
     {overrideForm && rates ? <RateDialog target={overrideForm} view={rates} initialMonth={month} onClose={() => setOverrideForm(null)} /> : null}
     {settingsFor ? <PayrollSettingsDialog leader={{ memberId: settingsFor.memberId, name: settingsFor.memberName, position: settingsFor.position }} onClose={() => setSettingsFor(null)} /> : null}
     {target ? <>
-      {form?.action === "withhold" ? <ReasonDialog open title="Withhold BA" description={`Enter the reason for withholding ${target.memberName}'s basic allowance.`}
+      {form?.action === "withhold" ? <ReasonDialog placeholder="Why is the basic allowance withheld?" open title="Withhold BA" description={`Enter the reason for withholding ${target.memberName}'s basic allowance.`}
         confirmText="Withhold BA" successText="BA withheld." onClose={() => setForm(null)}
         onSubmit={(reason) => command.mutateAsync({ action: "withhold", memberId: target.memberId, month, reason })} />
         : form?.action === "correct" ? <CorrectionForm row={target} month={month} close={() => setForm(null)} submit={command.mutateAsync} />

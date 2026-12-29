@@ -44,7 +44,7 @@ describe("MemberReceiptsPanel", () => {
     const user = userEvent.setup();
     const bodies = open();
     await openMenu("OR 20177");
-    await user.click(await screen.findByRole("menuitem", { name: "Save as Bill" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Save Bill" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Save as Bill" }));
     expect(dialog.getByLabelText(/Official receipt number/i)).toHaveValue("OR 20177");
     expect(dialog.getByLabelText(/Official receipt number/i)).toBeDisabled();
@@ -62,7 +62,7 @@ describe("MemberReceiptsPanel", () => {
     fireEvent.click(await screen.findByRole("row", { name: "Open receipt OR 5 of Sample Member" }));
     const sheet = within(await screen.findByRole("dialog", { name: "Receipt OR 5" }));
     expect(sheet.getByText(/already on a bill or payment/)).toBeInTheDocument();
-    expect(sheet.getByRole("button", { name: /Save as Bill/ })).toBeDisabled();
+    expect(sheet.getByRole("button", { name: /Save Bill/ })).toBeDisabled();
   });
 
   it("declines with one of the three reasons", async () => {
@@ -84,6 +84,6 @@ describe("MemberReceiptsPanel", () => {
   it("offers a Clerk only the save", async () => {
     open("dev-clerk");
     await openMenu("OR 20177");
-    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent?.trim())).toEqual(["Save as Bill"]);
+    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent?.trim())).toEqual(["Save Bill"]);
   });
 });

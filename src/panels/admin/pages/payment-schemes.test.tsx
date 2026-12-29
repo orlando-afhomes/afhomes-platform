@@ -13,16 +13,16 @@ const plan: PaymentScheme = {
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-it("offers Edit Payment Plan from the row menu and detail footer", async () => {
+it("offers Edit Plan from the row menu and detail footer", async () => {
   renderWithApi(<PaymentSchemesTab creating={false} onCloseCreate={() => undefined} />, "dev-super-admin", (url) => {
     if (url.pathname === "/api/v1/payment-schemes") return json({ items: [plan] });
   });
 
   fireEvent.click(await screen.findByRole("button", { name: "Actions for Sample Plan" }));
-  expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent?.trim())).toEqual(["Edit Payment Plan"]);
+  expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent?.trim())).toEqual(["Edit Plan"]);
   fireEvent.keyDown(document, { key: "Escape" });
 
   fireEvent.click(screen.getByRole("row", { name: "Open Sample Plan" }));
   const sheet = within(await screen.findByRole("dialog", { name: "Sample Plan" }));
-  expect(sheet.getByRole("button", { name: "Edit Payment Plan" })).toBeInTheDocument();
+  expect(sheet.getByRole("button", { name: "Edit Plan" })).toBeInTheDocument();
 });

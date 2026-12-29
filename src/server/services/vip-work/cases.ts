@@ -35,7 +35,7 @@ export async function view(actor: Actor): Promise<VipView> {
         { name: "card", label: "Card", type: "select", required: true, options: cards.map((item) => ({ value: item.membershipId, label: item.label })) },
         { name: "type", label: "What Happened", type: "select", required: true, options: TYPES },
         { name: "date", label: "Date It Happened", type: "date", required: true },
-        { name: "evidence", label: "Evidence And Where It Is Kept", type: "textarea", required: true },
+        { name: "evidence", label: "Evidence And Where It Is Kept", placeholder: "What proof you have, and where it is filed", type: "textarea", required: true },
         { name: "noticeDate", label: "Date The Notice Was Given", type: "date", required: true },
       ],
     }],
@@ -52,10 +52,10 @@ export async function view(actor: Actor): Promise<VipView> {
           { label: "Findings in the last 3 years", value: String(next.step - 1) }, { label: "Decision", value: item.data.decisionReason ?? "" },
         ],
         actions: !enabled() || item.status !== "open" ? [] : [
-          { key: "answer", label: "Record Answer", fields: [{ name: "answer", label: "Member's Answer", type: "textarea" as const, required: true }] },
+          { key: "answer", label: "Record Answer", fields: [{ name: "answer", label: "Member's Answer", placeholder: "What the member said, in their own words", type: "textarea" as const, required: true }] },
           ...(decider ? [{ key: "decide", label: "Decide Case", danger: true, fields: [
             { name: "finding", label: "Decision", type: "select" as const, required: true, options: [{ value: "yes", label: "Misuse found" }, { value: "no", label: "No misuse" }] },
-            { name: "reason", label: "Written Reason", type: "textarea" as const, required: true },
+            { name: "reason", label: "Written Reason", placeholder: "What proof supports this decision?", type: "textarea" as const, required: true },
             ...(terminationOn() && item.data.type !== "public_offer" ? [{ name: "terminate", label: "End the card (management approval)", type: "checkbox" as const }] : []),
           ] }] : []),
         ],

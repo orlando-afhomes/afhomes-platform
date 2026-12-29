@@ -1,0 +1,50 @@
+/* Scanner dialogs (card QR and ID card): green header, gold scanning frame and a moving scan line. */
+.card-scan__header { flex-direction: row; align-items: center; gap: 16px; padding: 22px 60px 20px 26px; background: var(--color-brand-primary); color: var(--color-on-dark); }
+.card-scan__badge { display: grid; flex: none; place-items: center; width: 52px; height: 52px; border-radius: 15px; background: var(--color-member-foil); color: var(--color-brand-deep); }
+.card-scan__badge svg { width: 28px; height: 28px; }
+.card-scan .card-scan__title { font-size: 22px; font-weight: 600; line-height: 1.2; letter-spacing: -.02em; }
+.card-scan__subtitle { margin: 2px 0 0; color: var(--color-on-dark-muted); font-size: 14px; }
+.card-scan > [data-slot="dialog-close"] { top: 24px; right: 16px; width: 44px; height: 44px; border-radius: 12px; background: var(--color-on-dark-hover); color: var(--color-on-dark); }
+
+.card-scan__body { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 20px 26px 22px; }
+.card-scan__hint { display: flex; align-items: center; gap: 12px; }
+.card-scan__hint > svg { flex: none; width: 28px; height: 28px; color: var(--color-brand-primary); }
+.dark .card-scan__hint > svg { color: var(--color-member-foil); }
+
+.card-scan__stage { position: relative; overflow: hidden; width: min(100%, 360px, 42dvh); aspect-ratio: 1; margin-inline: auto; border-radius: 22px; background: var(--color-brand-deep); }
+.card-scan__frame { position: absolute; inset: 14%; border-radius: 18px; box-shadow: 0 0 0 999px color-mix(in srgb, var(--color-brand-deep) 52%, transparent); pointer-events: none; }
+.card-scan__frame i { position: absolute; width: 46px; height: 46px; border: 0 solid var(--color-member-foil); }
+.card-scan__frame i:nth-of-type(1) { top: -3px; left: -3px; border-width: 5px 0 0 5px; border-top-left-radius: 20px; }
+.card-scan__frame i:nth-of-type(2) { top: -3px; right: -3px; border-width: 5px 5px 0 0; border-top-right-radius: 20px; }
+.card-scan__frame i:nth-of-type(3) { bottom: -3px; left: -3px; border-width: 0 0 5px 5px; border-bottom-left-radius: 20px; }
+.card-scan__frame i:nth-of-type(4) { right: -3px; bottom: -3px; border-width: 0 5px 5px 0; border-bottom-right-radius: 20px; }
+/* The camera dialog sizes and centers its own frame, shaped like an ID card. */
+.card-scan__frame--card { position: relative; inset: auto; }
+.card-scan__stage--card { border: 0; border-radius: 20px; background: var(--color-brand-deep); }
+.card-scan__line { position: absolute; top: 12%; right: 14px; left: 14px; height: 3px; border-radius: 2px; background: var(--color-member-foil); box-shadow: 0 0 18px 4px color-mix(in srgb, var(--color-member-foil) 55%, transparent); animation: card-scan-sweep 2.4s ease-in-out infinite alternate; }
+@keyframes card-scan-sweep { to { top: 86%; } }
+
+.card-scan__status { display: flex; align-items: center; gap: 10px; align-self: center; margin: 0; padding: 10px 18px; border-radius: 22px; background: var(--color-brand-soft); color: var(--color-brand-primary); font-weight: 600; }
+/* Two lines high on a phone, so a longer tip does not resize the centered dialog. */
+.card-scan__status--live { min-height: 44px; }
+.card-scan__status[data-tone="good"] { background: var(--color-brand-primary); color: var(--color-on-dark); }
+.card-scan__note { margin: -4px 0 0; color: var(--muted-foreground); text-align: center; }
+.card-scan__status:empty { display: none; }
+.card-scan__status::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: currentColor; animation: card-scan-pulse 1.4s ease-in-out infinite; }
+.card-scan__status[data-tone="warning"] { background: var(--color-accent-soft); color: var(--color-warning-strong); }
+.dark .card-scan__status:not([data-tone="good"]) { background: var(--color-on-dark-hover); color: var(--color-on-dark); }
+@keyframes card-scan-pulse { 50% { opacity: .3; } }
+
+.card-scan__footer > div { flex-wrap: nowrap; }
+.card-scan .card-scan__button { flex: 1; min-height: 48px; border-radius: 14px; font-size: 15px; font-weight: 600; }
+
+@media (max-width: 560px) {
+  .card-scan__header { padding-left: 16px; }
+  .card-scan__body { padding: 16px; }
+  .card-scan__status--live { min-height: 62px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-scan__line { top: 50%; animation: none; }
+  .card-scan__status::before { animation: none; }
+}

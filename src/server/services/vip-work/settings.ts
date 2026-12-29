@@ -1,8 +1,6 @@
 import "server-only";
-import type { VipActionInput, VipActionResult, VipRow, VipView } from "@/data/contracts/vip-work";
+import type { VipActionInput, VipActionResult, VipView } from "@/data/contracts/vip-work";
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
-import { formatDate } from "@/shared/lib/format-date";
-import { formatPeso } from "@/shared/lib/money";
 import type { Actor } from "@/server/auth/actor";
 import { invalid, today } from "@/server/services/common";
 import { COUNTER_DEFAULT } from "@/server/services/vip-work/counter";
@@ -15,27 +13,9 @@ export async function view(): Promise<VipView> {
   const [{ value: hotel }, { value: fees }, { value: counter }, { value: limits }] = await Promise.all([
     loadSetting("hotel", HOTEL_DEFAULT), loadSetting("entrance", FEE_DEFAULT), loadSetting("counter", COUNTER_DEFAULT), loadSetting("limits", LIMIT_DEFAULT),
   ]);
-  const row = (id: string, kind: string, title: string, summary: string, date = today()): VipRow => ({ id, kind, title, summary, date, status: "Set", details: [], actions: [] });
-  const number = (name: string, label: string, initial: number) => ({ name, label, type: "number" as const, required: true, initial: String(initial) });
   return {
-    enabled: true,
-    forms: [
-      { key: "room", label: "Add Room Price", fields: [{ name: "name", label: "Room", placeholder: "Deluxe Suite", type: "text", required: true }, { name: "price", label: "Price Per Night (pesos)", type: "number", required: true }, { name: "from", label: "Price Starts", type: "date", required: true, initial: today() }, { name: "units", label: "Number Of Rooms", type: "number", required: true, initial: "1" }] },
-      { key: "holiday", label: "Add Holiday", fields: [{ name: "date", label: "Date", type: "date", required: true }] },
-      { key: "cutoff", label: "Cancellation Cut-off", fields: [number("days", "Days Before Check-in", hotel.cancelDays)] },
-      { key: "fees", label: "Entrance Fees", description: "Companions get the card's VIP discount on these fees. Holidays use the weekend fee.", fields: [{ name: "weekday", label: "Weekday Fee (pesos)", type: "number", required: true }, { name: "weekend", label: "Weekend Fee (pesos)", type: "number", required: true }, { name: "from", label: "Starts", type: "date", required: true, initial: today() }] },
-      { key: "counter", label: "Add Counter", fields: [{ name: "name", label: "Counter", placeholder: "Front Desk", type: "text", required: true }, { name: "hasOfficer", label: "This counter has a VIP Officer", type: "checkbox" }] },
-      { key: "officer", label: "Add VIP Officer Name", description: "The name as the POS prints it.", fields: [{ name: "name", label: "Name", placeholder: "Officer name as printed by the POS", type: "text", required: true }] },
-      { key: "limits", label: "Unusual Use Limits", fields: [number("visitsPerMonth", "Visits A Month", limits.visitsPerMonth), number("companionsPerVisit", "Companions A Visit", limits.companionsPerVisit), number("minutesBetween", "Minutes Between Two Counters", limits.minutesBetween), number("repeatsSameCashier", "Slips With The Same Cashier", limits.repeatsSameCashier)] },
-    ],
-    rows: [
-      ...hotel.rooms.map((item, index) => row(`room-${index}`, "Room Price", item.name, `${formatPeso(item.priceCentavos)} from ${formatDate(item.from)}${item.units ? `, ${item.units} room(s)` : ""}`, item.from)),
-      ...hotel.holidays.map((date) => row(`holiday-${date}`, "Holiday", formatDate(date), "Weekend points", date)),
-      row("cutoff", "Cancellation", "Cut-off", `${hotel.cancelDays} day(s) before check-in`),
-      ...fees.fees.map((item, index) => row(`fee-${index}`, "Entrance Fee", `From ${formatDate(item.from)}`, `Weekday ${formatPeso(item.weekdayCentavos)}, weekend ${formatPeso(item.weekendCentavos)}`, item.from)),
-      ...(counter.officers ?? []).map((name) => row(`officer-${name}`, "VIP Officer", name, "Name on POS lines")),
-      ...counter.counters.map((item) => row(`counter-${item.name}`, "Counter", item.name, item.hasOfficer ? "Has a VIP Officer" : "No VIP Officer")),
-    ],
+    enabled: true, forms: [], rows: [],
+    settings: { today: today(), rooms: hotel.rooms, holidays: hotel.holidays, cancelDays: hotel.cancelDays, fees: fees.fees, counters: counter.counters, officers: counter.officers ?? [], limits },
   };
 }
 
@@ -68,15 +48,28 @@ export async function act(actor: Actor, input: VipActionInput): Promise<VipActio
     }
     case "counter": {
       const item = { name: text(input, "name", "the counter"), hasOfficer: input.values["hasOfficer"] === "true" };
-      return put(actor, "counter", COUNTER_DEFAULT, (value) => ({ ...value, counters: [...value.counters.filter((other) => other.name !== item.name), item] }));
+      // `previous` is the old name when a counter is renamed.
+      const previous = text(input, "previous", "the old name", false);
+      return put(actor, "counter", COUNTER_DEFAULT, (value) => ({ ...value, counters: [...value.counters.filter((other) => other.name !== item.name && other.name !== previous), item] }));
     }
     case "officer": {
       const name = text(input, "name", "the name");
-      return put(actor, "counter", COUNTER_DEFAULT, (value) => ({ ...value, officers: [...new Set([...(value.officers ?? []), name])] }));
+      const previous = text(input, "previous", "the old name", false);
+      return put(actor, "counter", COUNTER_DEFAULT, (value) => ({ ...value, officers: [...new Set([...(value.officers ?? []).filter((other) => other !== previous), name])] }));
     }
     case "limits": {
       const next = { visitsPerMonth: count(input, "visitsPerMonth", "the visits", 1), companionsPerVisit: count(input, "companionsPerVisit", "the companions", 1), minutesBetween: count(input, "minutesBetween", "the minutes", 1, 600), repeatsSameCashier: count(input, "repeatsSameCashier", "the slips", 1) };
       return put(actor, "limits", LIMIT_DEFAULT, () => next);
+    }
+    // Saved bookings, visits and slips keep their own copy of names and prices.
+    case "remove": {
+      const what = text(input, "what", "what to remove");
+      const key = text(input, "key", "what to remove");
+      if (what === "room") return put(actor, "hotel", HOTEL_DEFAULT, (value) => ({ ...value, rooms: value.rooms.filter((item) => item.name !== key) }));
+      if (what === "holiday") return put(actor, "hotel", HOTEL_DEFAULT, (value) => ({ ...value, holidays: value.holidays.filter((item) => item !== key) }));
+      if (what === "counter") return put(actor, "counter", COUNTER_DEFAULT, (value) => ({ ...value, counters: value.counters.filter((item) => item.name !== key) }));
+      if (what === "officer") return put(actor, "counter", COUNTER_DEFAULT, (value) => ({ ...value, officers: (value.officers ?? []).filter((item) => item !== key) }));
+      throw invalid("Choose a valid setting.");
     }
     default: throw invalid("Choose a valid setting.");
   }

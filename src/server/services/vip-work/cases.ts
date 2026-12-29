@@ -105,5 +105,5 @@ export async function act(actor: Actor, input: VipActionInput): Promise<VipActio
     });
   }
   await save(actor, parts, [audit(BUSINESS_AUDIT_ACTIONS.MISUSE_CASE_DECIDED, membership.id, "membership", { displayReference: membership.cardId, newValue: terminate ? "card ended" : step?.label ?? String(finding), reason })]);
-  return { message: step || terminate ? "Decided. Export a new POS card list." : "Decided." };
+  return { message: "Decided." };
 }

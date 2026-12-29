@@ -81,6 +81,17 @@ export async function nextNumber(kind: string, prefix: string): Promise<string> 
 
 export type CardChoice = { membershipId: string; name: string; vipNumber: string; label: string };
 
+/** Every issued card this person may see, with its contract and customer. */
+export async function visibleMemberships(actor: Actor) {
+  const [memberships, customers] = await Promise.all([loadMemberships(), loadCustomers()]);
+  const found = await Promise.all(memberships.filter((membership) => membership.cardId).map(async (membership) => {
+    const record = await loadContract(membership.contractId);
+    if (!record || !canSeeContractRecord(actor.identity, record.contract)) return null;
+    return { membership, contract: record.contract, customer: customers.find((item) => item.id === membership.customerId) };
+  }));
+  return found.filter((item) => item !== null);
+}
+
 /** The active cards this person may see. */
 export async function visibleCards(actor: Actor): Promise<CardChoice[]> {
   const [memberships, customers] = await Promise.all([loadMemberships(), loadCustomers()]);

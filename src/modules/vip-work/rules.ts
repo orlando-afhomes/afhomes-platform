@@ -7,6 +7,9 @@ export function nightBucket(date: string, holidays: readonly string[]): PointsBu
   return day === 0 || day === 6 || holidays.includes(date) ? "weekend" : "weekday";
 }
 
+/** What one companion pays at the gate: today's fee less the card's VIP discount. */
+export const companionFee = (fullCentavos: number, discountPercent: number) => fullCentavos - Math.floor((fullCentavos * discountPercent) / 100);
+
 export type Night = { date: string; bucket: PointsBucket; priceCentavos: number; points: number; cashCentavos: number };
 
 /**

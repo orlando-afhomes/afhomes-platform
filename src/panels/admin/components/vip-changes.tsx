@@ -119,10 +119,13 @@ export function ExtraYearsDialog({ membership, onClose }: { membership?: Members
               </div>
             </fieldset>
           )}
+          {membership ? null : <hr className="tw:m-0 tw:h-px tw:shrink-0 tw:border-0 tw:bg-border" />}
           <TextField label="Extra Years" required placeholder="Example: 1" value={years} onChange={setYears} />
+          <hr className="tw:m-0 tw:h-px tw:shrink-0 tw:border-0 tw:bg-border" />
           <FilePicker variant="field" label="Signed Notice (Required)" fileName={file?.name} accept="application/pdf,image/jpeg,image/png"
               hint={`PDF, JPG or PNG, up to ${MAX_UPLOAD_LABEL}`} disabled={action.isPending || upload.isPending}
               onSelect={(next) => void chooseFile(next)} onClear={() => { setFile(null); setNotice(""); setError(undefined); }} />
+          <hr className="tw:m-0 tw:h-px tw:shrink-0 tw:border-0 tw:bg-border" />
           <TextAreaField placeholder="Why are extra years given?" label="Reason" required value={reason} onChange={setReason} />
         </section>
         <YearsPreview rows={rows} levels={(products.data ?? []).map((product) => product.name)}

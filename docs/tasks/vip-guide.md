@@ -14,8 +14,9 @@ Where each job is done. Screens show only what your account may do.
 - Print the slip and have the cashier collect the cash shown.
 
 ## Entrance
-- **Membership → Entrance → Record Visit:** scan or choose the card, check the ID, enter holders and companions, print the slip.
-- Record every refusal. A supervisor voids same-day mistakes and closes the day with the ticket count.
+- **Membership → Entrance → Record Visit** (every guest): scan or search the card, or choose No Card. Check the ID. A good card and ID: count the people and record. Anything else becomes a saved refusal; **Refuse Entry** also covers a good card.
+- **Ticket window:** open the visit and press **Mark Paid** (Cash, Card or E-wallet). Needs Counter payment. The person who recorded the visit cannot mark it paid, except a Super Administrator.
+- **Supervisor:** voids same-day mistakes, corrects a payment, and presses **Close Day**. Type only the cash in the drawer; a difference or an unpaid guest needs a note.
 
 ## Counters
 - **VIP Officer:** New Slip (approval), VIP discount or Stay Points. Points are taken at once; voiding the slip returns them. Handles no cash.

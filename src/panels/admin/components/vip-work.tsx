@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { Check, OctagonX, Printer } from "lucide-react";
+import { Banknote, Check, ClipboardCheck, Lock, OctagonX, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { useOperation, useVipAct, useVipArea } from "@/data/business-queries";
 import type { VipActionResult, VipArea, VipField, VipForm, VipRow } from "@/data/contracts/vip-work";
@@ -18,6 +18,10 @@ import { StandardDateField } from "@/shared/forms/modern/date-field";
 import { FilePicker } from "@/shared/forms/modern/file-picker";
 import { formatDate } from "@/shared/lib/format-date";
 import { Button } from "@/shared/ui/button";
+import { CloseDayDialog } from "./close-day";
+import { printTicket } from "./entrance-slip";
+import { RecordVisitDialog } from "./record-visit";
+import { VipSettingsPanel } from "./vip-settings";
 
 /** Which VIP areas this account may open. */
 export function useVipTabs(): Record<VipArea, boolean> {
@@ -51,6 +55,10 @@ function printText(text: string) {
   page.print();
 }
 
+type Printable = Pick<VipRow, "slip" | "ticket">;
+/** Entrance slips print as a designed card; the other slips are plain text. */
+const printSlip = (item: Printable) => (item.ticket ? printTicket(item.ticket) : printText(item.slip!));
+
 function Qr({ value }: { value: string }) {
   const [url, setUrl] = useState("");
   useEffect(() => {
@@ -70,14 +78,21 @@ const columns: ColumnDef<VipRow, unknown>[] = [
   { id: "status", header: "Status", meta: { className: "tw:hidden tw:sm:table-cell" }, cell: ({ row }) => row.original.status },
 ];
 
+/** The entrance buttons each have their own icon and color (owner, 2026-12-29). */
+const FORM_LOOK: Record<string, { icon: typeof Check; variant: "primary" | "indigo" }> = {
+  visit: { icon: ClipboardCheck, variant: "primary" },
+  close: { icon: Lock, variant: "indigo" },
+};
+
 /** One VIP counter area: its forms and records, as the server describes them. */
 export function VipWorkPanel({ area }: { area: VipArea }) {
   const query = useVipArea(area);
   const [openId, setOpenId] = useState<string | null>(null);
   const [form, setForm] = useState<{ form: VipForm; id: string | null } | null>(null);
-  const [slip, setSlip] = useState<string | null>(null);
+  const [slip, setSlip] = useState<Printable | null>(null);
   const view = query.data;
   const row = view?.rows.find((item) => item.id === openId);
+  if (area === "settings" && view?.settings) return <VipSettingsPanel settings={view.settings} />;
 
   return (
     <QueryState isLoading={query.isLoading} error={query.error}>
@@ -87,10 +102,13 @@ export function VipWorkPanel({ area }: { area: VipArea }) {
           {view.notice ? <InfoNote>{view.notice}</InfoNote> : null}
           {view.forms.length ? (
             <div className="tw:flex tw:flex-wrap tw:gap-2">
-              {view.forms.map((item) => <Button key={item.key} type="button" variant="outline" onClick={() => setForm({ form: item, id: null })}>{item.label}</Button>)}
+              {view.forms.map((item) => {
+                const look = area === "entrance" ? FORM_LOOK[item.key] : undefined;
+                return <Button key={item.key} type="button" variant={look?.variant ?? "outline"} onClick={() => setForm({ form: item, id: null })}>{look ? <look.icon aria-hidden="true" /> : null}{item.label}</Button>;
+              })}
             </div>
           ) : null}
-          {slip ? <Button type="button" variant="outline" className="tw:self-start" onClick={() => printText(slip)}><Printer aria-hidden="true" />Print Last Slip</Button> : null}
+          {slip ? <Button type="button" variant="outline" className="tw:self-start" onClick={() => printSlip(slip)}><Printer aria-hidden="true" />Print Last Slip</Button> : null}
           <DataTable data={view.rows} columns={columns} getRowId={(item) => item.id} caption="Records" emptyText="Nothing recorded yet."
             onRowOpen={(item) => setOpenId(item.id)} getRowLabel={(item) => `Open ${item.kind} of ${item.title}`} />
         </>
@@ -98,21 +116,24 @@ export function VipWorkPanel({ area }: { area: VipArea }) {
       <RecordDetailsSheet open={row !== undefined} onClose={() => setOpenId(null)} title={row?.title ?? "Record"} subtitle={row?.kind}
         sections={row ? [{ rows: [
           { label: "Status", value: row.status },
-          { label: "Summary", value: row.summary },
+          // A visit lists its facts one by one instead.
+          ...(row.kind === "Visit" || row.kind === "Refused" ? [] : [{ label: "Summary", value: row.summary }]),
           ...row.details.map((item) => ({ label: item.label, value: item.qr ? <Qr value={item.value} /> : item.value || null })),
         ] }] : []}
         footer={row && (row.actions.length || row.slip) ? (
           <DetailActions actions={[
-            ...row.actions.map((item) => ({ key: item.key, label: item.label, icon: item.danger ? OctagonX : Check, variant: item.danger ? "destructive" as const : undefined, onClick: () => setForm({ form: item, id: row.id }) })),
-            ...(row.slip ? [{ key: "print", label: "Print Slip", icon: Printer, onClick: () => printText(row.slip!) }] : []),
+            ...row.actions.map((item) => ({ key: item.key, label: item.label, icon: item.danger ? OctagonX : item.key === "pay" ? Banknote : Check, variant: item.danger ? "destructive" as const : item.key === "pay" ? "primary" as const : undefined, onClick: () => setForm({ form: item, id: row.id }) })),
+            ...(row.slip ? [{ key: "print", label: "Print Slip", icon: Printer, variant: "info" as const, onClick: () => printSlip(row) }] : []),
           ]} />
         ) : undefined} />
-      {form ? <VipDialog key={`${form.form.key}:${form.id}`} area={area} form={form.form} id={form.id} onDone={setSlip} onClose={() => setForm(null)} /> : null}
+      {form?.form.key === "visit" && view?.desk ? <RecordVisitDialog desk={view.desk} onSlip={setSlip} onClose={() => setForm(null)} />
+        : form?.form.key === "close" && view?.desk ? <CloseDayDialog desk={view.desk} onClose={() => setForm(null)} />
+        : form ? <VipDialog key={`${form.form.key}:${form.id}`} area={area} form={form.form} id={form.id} onDone={setSlip} onClose={() => setForm(null)} /> : null}
     </QueryState>
   );
 }
 
-function VipDialog({ area, form, id, onDone, onClose }: { area: VipArea; form: VipForm; id: string | null; onDone: (slip: string | null) => void; onClose: () => void }) {
+function VipDialog({ area, form, id, onDone, onClose }: { area: VipArea; form: VipForm; id: string | null; onDone: (slip: Printable | null) => void; onClose: () => void }) {
   const action = useVipAct(area);
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(form.fields.map((field) => [field.name, field.initial ?? ""])));
   const [fileName, setFileName] = useState<string>();
@@ -123,7 +144,7 @@ function VipDialog({ area, form, id, onDone, onClose }: { area: VipArea; form: V
     try {
       const result = await action.mutateAsync({ action: form.key, id, values });
       toast.success(result.message);
-      if (result.slip) onDone(result.slip);
+      if (result.slip) onDone(result);
       if (result.file) saveFile(result.file);
       onClose();
     } catch (failure) {

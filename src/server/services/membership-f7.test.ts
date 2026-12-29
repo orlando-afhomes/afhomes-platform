@@ -506,6 +506,13 @@ describe.skipIf(!up)("membership and Stay Points end to end (emulators)", () => 
     await run(admin, "settings", "room", { name: "F7 Room", price: "1000", from: today, units: "1" });
     await run(admin, "settings", "fees", { weekday: "200", weekend: "300", from: today });
     await run(admin, "settings", "counter", { name: "F7 Spa", hasOfficer: "true" });
+    // A renamed counter replaces the old name, and a removed one is gone.
+    const settings = async () => (await work.viewArea(admin, "settings")).settings!;
+    await run(admin, "settings", "counter", { previous: "F7 Spa", name: "F7 Temp", hasOfficer: "true" });
+    expect((await settings()).counters.map((item) => item.name)).toEqual(expect.not.arrayContaining(["F7 Spa"]));
+    await run(admin, "settings", "remove", { what: "counter", key: "F7 Temp" });
+    expect((await settings()).counters.map((item) => item.name)).not.toContain("F7 Temp");
+    await run(admin, "settings", "counter", { name: "F7 Spa", hasOfficer: "true" });
 
     // Give the card a released gift, then book two nights with it.
     const past = addYearsToDate(today, -3)!;
@@ -533,8 +540,22 @@ describe.skipIf(!up)("membership and Stay Points end to end (emulators)", () => 
     const visit = { card: pending.id, qr: "", idChecked: "true", holders: "1", companions: "2", reEntry: "" };
     // Two companions at the day's fee less the card's 15% VIP discount.
     const fee = [0, 6].includes(new Date(`${today}T00:00:00Z`).getUTCDay()) ? 300 : 200;
-    expect((await run(admin, "entrance", "visit", visit)).slip).toContain(String(fee * 2 * 0.85));
-    expect((await run(admin, "entrance", "visit", visit)).message).toContain("already came in");
+    // The desk lists the card with what the gate screen needs, and a scanned printed card finds it.
+    const desk = (await work.viewArea(admin, "entrance")).desk!;
+    const atDesk = desk.cards.find((item) => item.membershipId === pending.id)!;
+    expect(atDesk).toMatchObject({ problem: null, discountPercent: 15 });
+    expect(desk.feeCentavos).toBe(fee * 100);
+    await cards.cardInfo(admin, pending.id);
+    const printed = (await records.loadMembership(pending.id))!.cardState!.qr!.primary;
+    expect((await run(admin, "entrance", "scan", { qr: printed })).card).toBe(pending.id);
+    // Re-entry is free only for an overnight visit already on record.
+    const reEntry = { ...visit, reEntry: "true" };
+    await expect(run(admin, "entrance", "visit", reEntry)).rejects.toMatchObject({ code: "no_overnight_visit" });
+    const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+    expect((await run(admin, "entrance", "visit", { ...visit, departure: tomorrow })).slip).toContain(String(fee * 2 * 0.85));
+    const again = await run(superAdmin, "entrance", "visit", visit);
+    expect(again.message).toContain("already came in");
+    expect(again.ticket).toMatchObject({ holders: 1, companions: 2, level: `F7 Product ${suffix}`, feeCentavos: Math.round(fee * 2 * 0.85 * 100) });
 
     // Counter: the officer who approved cannot collect; the POS lines and daily check are recorded.
     const slip = await run(admin, "counter", "slip", { card: pending.id, counter: "F7 Spa", type: "discount", amount: "500" });
@@ -552,7 +573,30 @@ describe.skipIf(!up)("membership and Stay Points end to end (emulators)", () => 
     expect((await run(finance, "counter", "pos-check", { file: lines })).message).toContain("problem");
     await expect(run(finance, "counter", "daily", { date: today, sales: "100", cash: "90", card: "0", ewallet: "0", vip: "0", other: "0", note: "" })).rejects.toMatchObject({ status: 422 });
 
-    await run(admin, "entrance", "close", { date: today, tickets: "2", cash: String(fee * 2 * 0.85 * 2), card: "0", ewallet: "0", note: "" });
+    // No more people than the overnight visit recorded.
+    await expect(run(admin, "entrance", "visit", { ...reEntry, companions: "3" })).rejects.toMatchObject({ code: "no_overnight_visit" });
+    expect((await run(admin, "entrance", "visit", reEntry)).slip).toContain("Re-entry of slip");
+    // Three visits of one cardholder and two companions are nine tickets, not three.
+    await expect(run(admin, "entrance", "close", { date: today, tickets: "3", cash: String(fee * 2 * 0.85 * 2), card: "0", ewallet: "0", note: "" })).rejects.toMatchObject({ status: 422 });
+    // Nothing is paid yet, so no cash is expected. The one who recorded a visit cannot mark it paid, unless a Super Administrator.
+    expect((await run(admin, "entrance", "count", { date: today })).expected).toEqual({ cashCentavos: 0 });
+    const day = async () => (await work.viewArea(admin, "entrance")).desk!.days.find((item) => item.date === today)!;
+    expect(await day()).toMatchObject({ tickets: 9, cardCentavos: 0 });
+    const [slipA, slipB] = (await day()).unpaid.map((item) => item.slip);
+    const paying = (await rows("entrance")).filter((row) => row.kind === "Visit");
+    const idOf = (slip: string) => paying.find((row) => row.details.some((item) => item.label === "Slip" && item.value === slip))!.id;
+    await expect(run(admin, "entrance", "pay", { method: "cash" }, idOf(slipB))).rejects.toMatchObject({ code: "same_person" });
+    await run(superAdmin, "entrance", "pay", { method: "cash" }, idOf(slipA));
+    // An unpaid guest needs a note even when the cash typed would cover the fees.
+    const each = fee * 2 * 0.85;
+    await expect(run(admin, "entrance", "close", { date: today, cash: String(each * 2), note: "" })).rejects.toMatchObject({ status: 422 });
+    await run(superAdmin, "entrance", "pay", { method: "ewallet" }, idOf(slipB));
+    await run(superAdmin, "entrance", "pay", { method: "card" }, idOf(slipB));
+    expect(await day()).toMatchObject({ cardCentavos: Math.round(each * 100), ewalletCentavos: 0, unpaid: [] });
+    await expect(run(admin, "entrance", "close", { date: today, cash: "0", note: "" })).rejects.toMatchObject({ status: 422 });
+    await run(admin, "entrance", "close", { date: today, cash: String(each), note: "" });
+    await expect(run(superAdmin, "entrance", "pay", { method: "cash" }, idOf(slipA))).rejects.toMatchObject({ code: "day_closed" });
+    await expect(run(admin, "entrance", "count", { date: today })).rejects.toMatchObject({ code: "day_closed" });
     await expect(run(admin, "entrance", "visit", visit)).rejects.toMatchObject({ code: "day_closed" });
 
     // Misuse: no decision while the member still has time to answer; a second finding suspends companions.

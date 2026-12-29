@@ -1,0 +1,47 @@
+/* Entrance slip: the same card on screen and on paper (design approved 2026-12-29). */
+.entrance-slip {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 400px;
+  overflow: hidden;
+  border: 1px solid var(--color-border-default);
+  border-radius: 18px;
+  background: #fff;
+  color: var(--color-text-primary);
+  text-align: left;
+  line-height: 1.4;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.entrance-slip__head { display: flex; align-items: center; gap: 16px; padding: 20px 24px; background: var(--color-brand-deep); color: #fff; }
+.entrance-slip__logo { flex: none; display: grid; place-items: center; width: 64px; height: 68px; border-radius: 12px; background: #fff; }
+.entrance-slip__logo img { width: 54px; height: 61px; object-fit: contain; }
+.entrance-slip__title { font-size: 22px; font-weight: 700; line-height: 1.2; }
+.entrance-slip__when { margin-top: 4px; font-size: 15px; opacity: 0.85; }
+.entrance-slip__band { height: 6px; background: var(--gradient-brand-logo); }
+.entrance-slip__body { display: flex; flex-direction: column; gap: 20px; padding: 24px 24px 28px; }
+.entrance-slip__member { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.entrance-slip__name { font-size: 21px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.entrance-slip__number { color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.entrance-slip__level { flex: none; padding: 5px 12px; border: 1px solid var(--color-border-strong); border-radius: 999px; font-size: 14px; font-weight: 700; }
+.entrance-slip__lines { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.entrance-slip__lines > div { display: flex; justify-content: space-between; gap: 16px; }
+.entrance-slip__lines dt { color: var(--color-text-secondary); }
+.entrance-slip__lines dd { margin: 0; font-weight: 600; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.entrance-slip__pay { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-radius: 14px; background: var(--color-brand-soft); font-weight: 600; }
+.entrance-slip__pay strong { color: var(--color-brand-primary); font-size: 34px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.entrance-slip__stub { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 22px 24px 24px; border-top: 2px dashed var(--color-border-strong); }
+.entrance-slip__stub::before,
+.entrance-slip__stub::after { content: ""; position: absolute; top: -13px; width: 24px; height: 24px; border: 1px solid var(--color-border-default); border-radius: 50%; background: var(--color-bg-surface); }
+.entrance-slip__stub::before { left: -13px; }
+.entrance-slip__stub::after { right: -13px; }
+.entrance-slip__no { color: var(--color-text-secondary); }
+.entrance-slip__no strong { display: block; color: var(--color-text-primary); font-size: 18px; font-variant-numeric: tabular-nums; }
+.entrance-slip__no small { display: block; margin-top: 4px; font-size: 14px; }
+.entrance-slip__tickets { text-align: right; font-weight: 600; }
+.entrance-slip__tickets strong { display: block; color: var(--color-brand-primary); font-size: 44px; font-weight: 800; line-height: 1; }
+
+.entrance-slip-print { margin: 0; padding: 16px; background: #fff; font-family: var(--font-sans, system-ui), system-ui, sans-serif; }
+.entrance-slip-print .entrance-slip { margin: 0 auto; }
+.entrance-slip-print .entrance-slip__stub::before,
+.entrance-slip-print .entrance-slip__stub::after { background: #fff; }

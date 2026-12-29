@@ -7,6 +7,7 @@ import { parseCardCode } from "@/modules/customer-portal/card-code";
 import { InfoNote } from "@/shared/components/modern/detail-list";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
+import { FilePicker } from "@/shared/forms/modern/file-picker";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { Spinner } from "@/shared/ui/spinner";
 import "@/shared/forms/modern/card-scan.css";
@@ -23,17 +24,40 @@ function cameraProblem(error: unknown): string {
  * Reads the QR code on the member's card with the camera. Mount it only while it is open: the reader is loaded and the camera
  * starts with it, and the camera stops as soon as it closes. It only reads the code; the server decides what the code opens.
  */
-export function CardScanDialog({ onClose, onScan }: { onClose: () => void; onScan: (code: string) => void }) {
+export function CardScanDialog({ onClose, onScan, accepts = parseCardCode, hint = "Ask the member to open the card in the app, then hold the QR code in front of the camera." }: {
+  onClose: () => void; onScan: (code: string) => void; accepts?: (code: string) => unknown; hint?: string;
+}) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [status, setStatus] = useState<"starting" | "ready" | "error">("starting");
   const [problem, setProblem] = useState("");
   const [otherCode, setOtherCode] = useState(false);
+  const [fileProblem, setFileProblem] = useState("");
+  const [picture, setPicture] = useState("");
   const [mirrored, setMirrored] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const known = useEffectEvent((code: string) => Boolean(accepts(code)));
   const found = useEffectEvent((code: string) => {
     onScan(code);
     onClose();
   });
+
+  /** Reads the code from a saved picture of the QR, for when the camera cannot. */
+  const readPicture = async (file: File) => {
+    setFileProblem("");
+    setPicture(file.name);
+    const url = URL.createObjectURL(file);
+    try {
+      const { BrowserQRCodeReader } = await import("@zxing/browser");
+      const code = (await new BrowserQRCodeReader().decodeFromImageUrl(url)).getText();
+      if (!accepts(code)) return setFileProblem("That picture is not an AFhomes card QR code.");
+      onScan(code);
+      onClose();
+    } catch {
+      setFileProblem("No QR code was found. Use a clear, straight picture.");
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  };
 
   useEffect(() => {
     let ended = false;
@@ -70,7 +94,7 @@ export function CardScanDialog({ onClose, onScan }: { onClose: () => void; onSca
         const reading = await new BrowserQRCodeReader().decodeFromStream(opened, video, (result) => {
           if (ended || !result) return;
           const code = result.getText();
-          if (!parseCardCode(code)) return setOtherCode(true);
+          if (!known(code)) return setOtherCode(true);
           stop();
           found(code);
         });
@@ -87,7 +111,7 @@ export function CardScanDialog({ onClose, onScan }: { onClose: () => void; onSca
 
   return (
     <Dialog open onOpenChange={(next) => (!next ? onClose() : undefined)}>
-      <DialogContent className="card-scan tw:max-h-[calc(100dvh-2rem)] tw:gap-0 tw:overflow-y-auto tw:rounded-3xl tw:p-0 tw:sm:max-w-lg">
+      <DialogContent dimParentDialog overlayClassName="tw:bg-black/50" className="card-scan tw:max-h-[calc(100dvh-2rem)] tw:gap-0 tw:overflow-y-auto tw:rounded-3xl tw:p-0 tw:sm:max-w-lg">
         <DialogHeader className="card-scan__header">
           <span aria-hidden="true" className="card-scan__badge"><QrCode /></span>
           <div>
@@ -98,7 +122,7 @@ export function CardScanDialog({ onClose, onScan }: { onClose: () => void; onSca
         <div className="card-scan__body">
           <div className="card-scan__hint">
             <Smartphone aria-hidden="true" />
-            <DialogDescription>Ask the member to open the card in the app, then hold the QR code in front of the camera.</DialogDescription>
+            <DialogDescription>{hint}</DialogDescription>
           </div>
           {status === "error" ? (
             <>
@@ -120,6 +144,9 @@ export function CardScanDialog({ onClose, onScan }: { onClose: () => void; onSca
               </p>
             </>
           )}
+          <FilePicker variant="field" label="Camera not working? Upload a picture of the QR." accept="image/*" fileName={picture || undefined}
+            onSelect={(file) => void readPicture(file)} onClear={() => { setPicture(""); setFileProblem(""); }} />
+          {fileProblem ? <p role="alert" className="tw:m-0 tw:text-sm tw:text-destructive">{fileProblem}</p> : null}
           <DialogFooter showAllActions className="card-scan__footer tw:m-0 tw:border-0 tw:bg-transparent tw:p-0">
             <Button type="button" variant="outline" onClick={onClose} className="card-scan__button"><X aria-hidden="true" />{status === "error" ? "Close" : "Cancel"}</Button>
             {status === "error" ? (

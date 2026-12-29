@@ -7,7 +7,6 @@ import { QueryState } from "@/shared/components/modern/query-state";
 import { AdminStatGrid, AdminStatCard, AreaPage } from "@/shared/components/admin";
 import { BadgeCheck, CircleCheck, Clock, Hourglass } from "lucide-react";
 import { MembershipTable } from "../components/membership-table";
-import { PosListButton } from "../components/pos-list";
 import { ExtraYearsButton, VipRequestsPanel } from "../components/vip-changes";
 import { useVipTabs, VipWorkPanel } from "../components/vip-work";
 import { useAdminAreaTabAccess } from "../use-navigation";
@@ -22,7 +21,8 @@ export function MembershipAreaPage() {
     <AreaPage
       anyOf={["membership"]}
       title="Membership"
-      actions={() => <><ExtraYearsButton /><PosListButton /></>}
+      // POS Card List is hidden until the cashier system is known (owner, 2026-12-29); the button lives in ../components/pos-list.
+      actions={() => <ExtraYearsButton />}
       tabs={[
         { value: "memberships", label: "Memberships", allowed: access.memberships, render: () => <MembershipsPanel /> },
         { value: "requests", label: "VIP Requests", allowed: access.requests && (canRequest || canApprove), render: () => <VipRequestsPanel /> },

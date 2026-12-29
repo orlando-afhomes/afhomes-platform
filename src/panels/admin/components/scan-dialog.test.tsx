@@ -7,8 +7,8 @@ import { CardScanDialog } from "./scan-dialog";
 const CODE = formatCardCode("0f8fad5b-d9cb-469f-a165-70867728950e", "a".repeat(32));
 
 type Callback = (result: { getText: () => string } | undefined) => void;
-const reader = vi.hoisted(() => ({ decode: vi.fn(), stop: vi.fn() }));
-vi.mock("@zxing/browser", () => ({ BrowserQRCodeReader: class { decodeFromStream = reader.decode; } }));
+const reader = vi.hoisted(() => ({ decode: vi.fn(), stop: vi.fn(), image: vi.fn() }));
+vi.mock("@zxing/browser", () => ({ BrowserQRCodeReader: class { decodeFromStream = reader.decode; decodeFromImageUrl = reader.image; } }));
 
 const stopTrack = vi.fn();
 const getUserMedia = vi.fn();
@@ -48,6 +48,22 @@ describe("CardScanDialog", () => {
     expect(screen.getByText(/not an AFhomes card QR code/)).toBeInTheDocument();
     expect(onScan).not.toHaveBeenCalled();
     expect(stopTrack).not.toHaveBeenCalled();
+  });
+
+  it("reads an uploaded QR picture, and explains a picture without a card code", async () => {
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:qr", revokeObjectURL: vi.fn() }));
+    const onScan = vi.fn();
+    render(<CardScanDialog onScan={onScan} onClose={vi.fn()} />);
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = new File(["x"], "qr.png", { type: "image/png" });
+
+    reader.image.mockRejectedValueOnce(new Error("none"));
+    await userEvent.upload(input, file);
+    expect(await screen.findByRole("alert")).toHaveTextContent("No QR code was found");
+
+    reader.image.mockResolvedValueOnce({ getText: () => CODE });
+    await userEvent.upload(input, file);
+    await waitFor(() => expect(onScan.mock.calls).toEqual([[CODE]]));
   });
 
   it("stops the camera when the dialog goes away", async () => {

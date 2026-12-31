@@ -100,7 +100,7 @@ async function pointsReport(month: string): Promise<string> {
     add("lost", (stay.data.lost ?? []).reduce((sum, night) => sum + night.points, 0));
   }
   for (const slip of await loadRecords<Slip>("slip")) {
-    if (slip.date.startsWith(month) && slip.status !== "voided") add("used", (slip.data.parts ?? []).reduce((sum, part) => sum + part.points, 0));
+    if (slip.date.startsWith(month) && (slip.status !== "voided" || slip.data.lost)) add(slip.status === "voided" ? "lost" : "used", (slip.data.parts ?? []).reduce((sum, part) => sum + part.points, 0));
   }
   return csv([["month", "movement", "points"], ...["release", "waiver_release", "used", "expiry", "correction", "held", "held_for_stays", "carry_in", "transfer", "lost", "cancelled"].map((name) => [month, name, totals[name] ?? 0])]);
 }

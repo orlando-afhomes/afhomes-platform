@@ -118,13 +118,14 @@ describe("Bookings page", () => {
     expect(await menuItems()).toEqual(["Decline Request", "Cancel Stay"]);
   });
 
-  it("asks how many nights the guest stayed before it completes a stay", async () => {
+  it("asks how many nights the guest used, with a missed first night, before it completes a stay", async () => {
     const user = userEvent.setup();
     const bodies = open(<RoomStaysPanel />);
     await openMenu("stay RDM-in");
     await user.click(await screen.findByRole("menuitem", { name: "Complete Stay" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Complete Stay" }));
-    const box = dialog.getByRole("textbox", { name: /Nights Stayed/ });
+    const box = dialog.getByRole("textbox", { name: /Nights Used/ });
+    expect(box).toHaveAccessibleDescription(/Count from the booked arrival day, also when the guest came late/);
     expect(box).toHaveValue("2");
     await user.clear(box);
     await user.type(box, "3");

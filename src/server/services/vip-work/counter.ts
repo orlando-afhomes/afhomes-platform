@@ -10,7 +10,9 @@ import { formatPeso } from "@/shared/lib/money";
 import type { Actor } from "@/server/auth/actor";
 import { requireOperation } from "@/server/auth/authorize";
 import { loadHolidayDates } from "@/server/repositories/booking";
-import { assertSecondPerson, conflict, invalid, today } from "@/server/services/common";
+import { loadMembership } from "@/server/repositories/records";
+import { assertSecondPerson, conflict, invalid, notFound, today } from "@/server/services/common";
+import { holdReturned } from "@/server/services/stay-ledger";
 import type { PointsSlip } from "@/server/services/vip-work/movement";
 import { allocate, availablePoints, firstUse, lockCard } from "@/server/services/vip-work/points";
 import {
@@ -104,7 +106,7 @@ export async function act(actor: Actor, input: VipActionInput): Promise<VipActio
       await availablePoints(actor, membership.id);
       const current = (await card(actor, membership.id)).membership;
       const [parts] = await allocate(actor, membership.id, [{ bucket, points: amountCentavos / 100 }]);
-      points = { bucket, parts };
+      points = { bucket, parts, customerId: current.customerId };
       guards.push(lockCard(current), ...firstUse(current));
     }
     const slip: Slip = { ...points, number: await nextNumber("slip", "VS"), vipNumber: membership.cardId!, name, counter: counter.name, amountCentavos, officer };
@@ -126,8 +128,23 @@ export async function act(actor: Actor, input: VipActionInput): Promise<VipActio
     if (found.status === "voided" || found.date !== today()) throw conflict("not_voidable", "A slip can be voided on the same day only.");
     const reason = text(input, "reason", "the reason");
     assertSecondPerson(actor, found.createdByUser, reason);
-    await save(actor, [updateFx("row", found, "voided", { ...found.data, voidReason: reason })], [audit(BUSINESS_AUDIT_ACTIONS.COUNTER_SLIP_VOIDED, found.membershipRef!, "membership", { displayReference: found.data.number, reason })]);
-    return { message: "Slip voided." };
+    const { number, bucket, parts = [], customerId } = found.data;
+    const guards: Fx[] = [];
+    let lost = false;
+    let held: Awaited<ReturnType<typeof holdReturned>> = null;
+    if (bucket) {
+      const membership = await loadMembership(found.membershipRef!);
+      if (!membership) throw notFound("Card");
+      // The same rules as a hotel stay: lost after a transfer, and held for the new card after a level change.
+      lost = customerId !== undefined && customerId !== membership.customerId;
+      held = lost ? null : await holdReturned(actor, membership, parts.map((part) => ({ ...part, bucket })), `Returned from ${number}`);
+      // A transfer or level change saved in between then refuses this void.
+      guards.push(lockCard(membership), ...(held ? [held] : []));
+    }
+    const points = parts.reduce((sum, part) => sum + part.points, 0);
+    await save(actor, [updateFx("row", found, "voided", { ...found.data, voidReason: reason, ...(lost ? { lost } : {}) }), ...guards],
+      [audit(BUSINESS_AUDIT_ACTIONS.COUNTER_SLIP_VOIDED, found.membershipRef!, "membership", { displayReference: number, reason, ...(lost ? { newValue: `${points} points lost` } : {}) }), ...(held?.audits ?? [])]);
+    return { message: lost ? "Slip voided. Its points are lost, because the card has another holder now." : held ? "Slip voided. Its points are held for the new card." : "Slip voided." };
   }
   if (input.action === "pad") {
     requireOperation(actor, "vip.counter.supervise");

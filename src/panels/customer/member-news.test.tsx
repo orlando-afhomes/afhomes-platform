@@ -91,6 +91,7 @@ describe("places and services", () => {
   it("shows only the restaurant as open, and promises nothing at the others", () => {
     render(<PlacesView {...props("en")} bookable={[]} />);
     expect(card("AFhomes ALM Japanese Restaurant").getByText("Open now")).toBeInTheDocument();
+    expect(screen.getAllByText("Architectural rendering")).toHaveLength(3);
     for (const [name, status] of [["AFhomes Smart Wellness Hotel", "Opening soon"], ["AFhomes Hotspring & Ecofarm Resort", "Being built"]]) {
       const place = card(name);
       for (const words of [status, "When it opens", "Architectural rendering"]) expect(place.getByText(words)).toBeInTheDocument();

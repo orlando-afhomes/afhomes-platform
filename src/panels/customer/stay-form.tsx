@@ -205,6 +205,7 @@ export function StayForm({ bookings, language, text }: Props) {
           </dl>
           {usePoints && points && plan.moneyNights ? <p>{text.bookMixed}</p> : null}
           {points && plan.moneyNights && bookings.discountPercent ? <p>{text.bookNoDiscount}</p> : null}
+          {plan.nights.length > 1 ? <p>{text.bookLateArrive}</p> : null}
           {points && !(bookings.points.firstStay) ? <p>{cutoff > now ? fillText(text.bookFreeUntil, [portalDateTime(language, cutoff), portalNumber(points)]) : text.bookSoon}</p> : null}
         </section>
       ) : null}

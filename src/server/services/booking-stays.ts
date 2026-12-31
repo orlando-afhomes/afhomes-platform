@@ -314,13 +314,13 @@ export const checkInStay = (actor: Actor, id: string, holder: "primary" | "suppl
   await save(actor, result);
 });
 
-/** The guest left. The points of nights not stayed go back, never as money. It works even when the card ended on the departure day. */
+/** The guest left. Nights count from the booked arrival, so a missed first night is used; the points of later nights go back, never as money. It works even when the card ended on the departure day. */
 export const completeStay = (actor: Actor, id: string, nightsStayed: number): Promise<void> => retrying(async () => {
   const { stay, membership, movements, asOf } = await openStay(id);
   if (stay.status !== "checked_in") throw wrongStatus();
   if (asOf <= stay.checkIn) throw conflict("too_early", "The stay can be completed from the day after arrival.");
   const past = stay.nights.filter((night) => night.date < asOf).length;
-  if (nightsStayed < 1 || nightsStayed > past) throw invalid(`Enter the nights stayed, from 1 to ${past}.`, { nightsStayed: "Check the nights." });
+  if (nightsStayed < 1 || nightsStayed > past) throw invalid(`Enter the nights used, from 1 to ${past}.`, { nightsStayed: "Check the nights." });
   const nights = stay.nights.slice(0, nightsStayed);
   const used = (bucket: PointsBucket) => nights.reduce((sum, night) => sum + (night.bucket === bucket ? night.points : 0), 0);
   const early = nights.length < stay.nights.length ? `Left after ${nights.length} of ${stay.nights.length} nights` : undefined;

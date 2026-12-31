@@ -144,9 +144,9 @@ Status: **built locally; not released.**
 - New nullable columns: `PortalAccess.seenMessages`, `PortalReceipt.photoPath`, `StayBooking.decidedAt`, `TableBooking.decidedAt`, `StayWait.offeredAt`. Answers given before these existed show no message.
 
 ## Before production
-- Owner confirms the texts of the places and services page, and how long receipt photos are kept.
-- Owner confirms whether the picture on the ALM restaurant card (`hotel/teppan-scene-2-ps-1`) is a real photo. If it is a drawing, it needs the "drawing" label, also on the public site.
-- Owner decides what happens to a missed first night when a guest arrives late. Now staff enter how many nights were stayed, and those count from the first booked night, at both desks.
+- Owner confirms the texts of the places and services page.
+- The picture on the ALM restaurant card (`hotel/teppan-scene-2-ps-1`) has the "Architectural rendering" label in the member app until someone confirms that it is a real photo. The public site uses the same picture without a label.
+- Late arrival is decided (doc 10, 2026-12-31): a missed first night counts as used. Tell the hotel desk to leave the suggested number of nights when a guest came late.
 - Owner confirms the stage 2 rules above, mainly: members may send receipts, the card QR code comes back after its retirement on 2026-11-26, a bill can be declined before approval, whether a declined bill should give its receipt number back, and whether to keep the red dot for member receipts.
 - Owner confirms the stage 3 rules above, mainly: when points are reserved, used and lost; the 24-hour offer; that GSD may make bookings; how members pay the money part; that the money part of a stay that also uses points has no card discount; whether the receipt of a room payment may also be entered as a resort bill (now refused when the number is already used); whether checking in with carried-over points may start the first points year; and the missing `return` row.
 - Owner authorizes the additive schema change in `dataconnect-production` and its migration.
@@ -155,5 +155,4 @@ Status: **built locally; not released.**
 - Test the real `x-forwarded-for` value on App Hosting before relying on per-address limits.
 - A native speaker checks the Filipino text.
 - `npm run live:sample -- --remove` deletes sample members' app access rows once the live database has them, but not an uploaded picture (`portal/<accessId>/`). Remove such pictures, or the live sample data, before members get codes.
-- Legal and the Data Protection Officer review `/privacy`: its "What we collect" list does not name the member picture, the photos of receipts or the member app sign-in records.
-- Owner decides how long the picture and the access and session records are kept (doc 12 amendment, 2026-12-27).
+- Legal and the Data Protection Officer review `/privacy`, which now names the member picture, the photos of receipts and the member app sign-in records. Set `PRIVACY_EFFECTIVE_DATE` on the day it is published.

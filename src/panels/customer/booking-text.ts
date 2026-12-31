@@ -11,7 +11,7 @@ const SENT_KEYS = ["bookSend", "bookSent", "bookSentText", "bookSee", "bookReque
 export const STAY_KEYS = [
   ...FAILURE_KEYS, ...SENT_KEYS, "bookPlace", "bookRoomType", "bookChoose", "bookArriveDay", "bookLeaveDay", "bookDatesHint", "bookGuests", "bookHowPay", "bookUsePoints", "bookUseMoney",
   "bookHave", "bookFirst", "bookFirstNeeds", "bookNoteLabel", "bookPlan", "bookNightWeekday", "bookNightWeekend", "bookNightHoliday", "bookTotalPoints", "youPay", "pointsWord", "bookPriceLater",
-  "bookMixed", "bookNoDiscount", "bookFreeUntil", "bookSoon", "bookNeedRoom", "bookNeedArrive", "bookNeedLeave", "bookClosedDay", "bookFull", "bookJoin", "bookJoined",
+  "bookMixed", "bookNoDiscount", "bookFreeUntil", "bookSoon", "bookLateArrive", "bookNeedRoom", "bookNeedArrive", "bookNeedLeave", "bookClosedDay", "bookFull", "bookJoin", "bookJoined",
 ] as const satisfies readonly PortalTextKey[];
 
 export const TABLE_KEYS = [

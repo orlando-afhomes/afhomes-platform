@@ -54,20 +54,20 @@ export function AcceptDialog({ stay, ownRequest, onClose }: { stay: StaffStay; o
   );
 }
 
-/** The guest left. Nights not stayed give their points back, never money. */
+/** The guest left. Nights after that give their points back, never money. A first night the guest missed counts as used (doc 10, 2026-12-31). */
 export function CompleteDialog({ stay, onClose }: { stay: StaffStay; onClose: () => void }) {
   const { send, error, setError, pending } = useSend(onClose);
   const past = stay.nights.filter((night) => night.date < manilaToday()).length;
   const [nights, setNights] = useState(String(past));
   const submit = () => {
     const nightsStayed = Number(nights);
-    if (!Number.isInteger(nightsStayed) || nightsStayed < 1 || nightsStayed > past) return setError(`Enter the nights stayed, from 1 to ${past}.`);
+    if (!Number.isInteger(nightsStayed) || nightsStayed < 1 || nightsStayed > past) return setError(`Enter the nights used, from 1 to ${past}.`);
     void send({ action: "stay-complete", id: stay.id, nightsStayed }, "Stay completed.");
   };
   return (
     <FormDialog open title="Complete Stay" description={`${stay.reference}, ${stay.card.customerName}`} submitText="Complete Stay" submitVariant="success"
       pending={pending} error={error} onClose={onClose} onSubmit={submit}>
-      <TextField label="Nights stayed" required value={nights} onChange={setNights} inputMode="numeric" maxLength={2} hint={`Booked: ${plural(stay.nights.length, "night")}. Points of nights not stayed go back to the card, never as money.`} />
+      <TextField label="Nights used" required value={nights} onChange={setNights} inputMode="numeric" maxLength={2} hint={`Booked: ${plural(stay.nights.length, "night")}. Count from the booked arrival day, also when the guest came late. Points of the nights after the guest left go back to the card, never as money.`} />
     </FormDialog>
   );
 }

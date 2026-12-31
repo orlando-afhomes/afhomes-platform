@@ -490,6 +490,7 @@ export const PORTAL_TEXT = {
   bookMixed: { en: "Your points are not enough for the full price, so money pays the rest.", fil: "Kulang ang points para sa buong presyo, kaya pera ang ibabayad sa natitira." },
   bookNoDiscount: { en: "The part you pay with money has no VIP discount, because this stay also uses points.", fil: "Walang VIP discount ang bahaging babayaran ng pera, dahil gumagamit din ng points ang stay na ito." },
   bookRequestOnly: { en: "This is a request. It is not confirmed yet. Our staff will check it and answer.", fil: "Request pa lang po ito at hindi pa kumpirmado. Susuriin ito ng staff at sasagot." },
+  bookLateArrive: { en: "If you arrive a day or more late, the nights you missed still count, because we kept the room for you.", fil: "Kung mahuli po kayo ng isang araw o higit pa, bilang pa rin ang mga gabing hindi ninyo nagamit, dahil inilaan namin ang kuwarto para sa inyo." },
   bookSoon: { en: "This stay is very soon. Once we confirm it, you will lose the points if you cancel.", fil: "Malapit na ang stay na ito. Kapag nakumpirma na, mawawala ang points kung magkakansela kayo." },
   bookSend: { en: "Send my request", fil: "Ipadala ang request ko" },
   bookSent: { en: "We received your request", fil: "Natanggap na po namin ang request ninyo" },

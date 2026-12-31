@@ -3,7 +3,13 @@ import type { PointsMovement, TrancheUse } from "./types";
 
 export type NightHold = { date: string; bucket: PointsBucket; priceCentavos: number; points: number; cashCentavos: number; parts: { tranche: number; points: number }[] };
 /** A counter slip paid with points uses them at once; voiding the slip gives them back. */
-export type PointsSlip = { bucket?: PointsBucket; parts?: { tranche: number; points: number }[] };
+export type PointsSlip = {
+  bucket?: PointsBucket; parts?: { tranche: number; points: number }[];
+  /** The cardholder when the slip was made. */
+  customerId?: string;
+  /** Voided after the card went to another holder, so its points are lost. */
+  lost?: boolean;
+};
 
 export type Stay = {
   room: string; guest: string; nights: NightHold[]; slip: string; checkIn: string;
@@ -34,9 +40,10 @@ export function movementFrom(stays: readonly UsageRecord[], slips: readonly Usag
   }
   for (const slip of slips) {
     const data = slip.data as PointsSlip;
-    if (slip.status === "voided" || !data.bucket) continue;
+    if ((slip.status === "voided" && !data.lost) || !data.bucket) continue;
+    const uses = slip.status === "voided" ? movement.forfeited : movement.redeemed;
     for (const part of data.parts ?? []) {
-      const use = (movement.redeemed[part.tranche] ??= { weekday: 0, weekend: 0 });
+      const use = (uses[part.tranche] ??= { weekday: 0, weekend: 0 });
       use[data.bucket] += part.points;
     }
   }

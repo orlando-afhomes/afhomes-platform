@@ -52,7 +52,7 @@ describe.skipIf(!up)("booking (emulators)", () => {
     view = await import("@/server/services/portal-view");
     const auth = await import("@/server/auth/actor");
     const session = await import("@/app/api/v1/session/route");
-    for (const role of ["finance", "admin", "clerk", "gsd"]) {
+    for (const role of ["finance", "admin", "clerk", "gsd", "super-claud"]) {
       const row = account(`sample-${role}`);
       cookies[role] = await sessionCookieFor(session.POST, row.email, row.password);
       actors[role] = (await auth.resolveActorFromSessionCookie(cookies[role]))!;
@@ -204,6 +204,21 @@ describe.skipIf(!up)("booking (emulators)", () => {
     expect(await pointsOf(card)).toBe(10_000 - first.points);
   }, 30_000);
 
+  it("counts a first night the guest missed as used, and gives back only the nights after they left", async () => {
+    await openHotel();
+    const card = await newCard();
+    const id = await book(card, 5, 3);
+    const [missed, slept, left] = (await stay(id)).nights;
+    expect(left.points).toBeGreaterThan(0);
+    travel(day(6));
+    await stays.checkInStay(actors.gsd, id, "primary");
+    travel(day(7));
+    await stays.completeStay(actors.gsd, id, 2);
+    vi.useRealTimers();
+    expect((await stay(id)).nights).toEqual([missed, slept]);
+    expect(await pointsOf(card)).toBe(10_000 - missed.points - slept.points);
+  }, 30_000);
+
   /** Checks a two-night stay in, changes the card during it, and lets the guest leave after one night. */
   async function leaveEarlyAfter(card: Card, changeCard: () => Promise<unknown>) {
     const id = await book(card, 5, 2);
@@ -279,6 +294,84 @@ describe.skipIf(!up)("booking (emulators)", () => {
       await db.dbWrite('mutation($m: [String!]!) { vipRecord_deleteMany(where: { membershipRef: { in: $m } }) }', { m: made.memberships });
     }
   }, 60_000);
+
+  describe("a counter slip paid with points and voided on the same day", () => {
+    const POINTS = 1_000;
+    const work = () => import("@/server/services/vip-work/dispatch");
+    const run = async (who: string, action: string, id: string | null, values: Record<string, string>) => (await work()).actArea(actors[who], "counter", { action, id, values });
+    const slipOf = async (card: Card) => (await db.dbRead<{ vipRecords: Array<{ id: string; status: string; data: { bucket: "weekday" | "weekend" } }> }>("query($m: String!) { vipRecords(where: { membershipRef: { eq: $m }, kind: { eq: \"slip\" } }) { id status data } }", { m: card.id })).vipRecords[0];
+    const pay = async (card: Card) => {
+      await run("admin", "slip", null, { card: card.id, counter: "Slip Test", type: "points", amount: String(POINTS) });
+      return slipOf(card);
+    };
+    const voidSlip = (id: string) => run("super-claud", "void", id, { reason: "Wrong amount" });
+    const available = async (card: Card) => (await import("@/server/services/vip-work/points")).availablePoints(actors.admin, card.id);
+    const report = async () => {
+      const { file } = await (await import("./vip-work/reports")).act(actors.admin, { action: "points", id: null, values: { month: today.slice(0, 7) } });
+      return Object.fromEntries(file!.content.split("\r\n").slice(1).map((line) => line.replaceAll('"', "").split(",").slice(1)).map(([name, points]) => [name, Number(points)]));
+    };
+    const grown = (before: Record<string, number>, after: Record<string, number>, name: string) => after[name] - before[name];
+    let counters: unknown = null;
+
+    beforeAll(async () => {
+      const { vipRecords } = await db.dbRead<{ vipRecords: unknown[] }>('query { vipRecords(where: { key: { eq: "setting:counter" } }) { id kind key status date membershipRef data createdByUser } }');
+      counters = vipRecords[0] ?? null;
+      await db.dbWrite('mutation($d: VipRecord_Data!) @transaction { vipRecord_deleteMany(where: { key: { eq: "setting:counter" } }) vipRecord_insert(data: $d) }',
+        { d: { id: uuid(), kind: "setting", key: "setting:counter", status: "active", date: today, createdByUser: "test", data: { counters: [{ name: "Slip Test", hasOfficer: false }] } } });
+    });
+    afterEach(() => db.dbWrite('mutation($m: [String!]!) { vipRecord_deleteMany(where: { membershipRef: { in: $m } }) }', { m: made.memberships }));
+    afterAll(async () => {
+      await db.dbWrite('mutation { vipRecord_deleteMany(where: { key: { eq: "setting:counter" } }) }');
+      if (counters) await db.dbWrite("mutation($d: VipRecord_Data!) { vipRecord_insert(data: $d) }", { d: counters });
+    });
+
+    it("gives the points back to the same card when nothing changed", async () => {
+      const card = await newCard();
+      const start = await available(card);
+      const before = await report();
+      const slip = await pay(card);
+      expect((await available(card))[slip.data.bucket]).toBe(start[slip.data.bucket] - POINTS);
+      expect(grown(before, await report(), "used")).toBe(POINTS);
+      await voidSlip(slip.id);
+      expect((await slipOf(card)).status).toBe("voided");
+      expect(await available(card)).toEqual(start);
+      expect(await report()).toEqual(before);
+    }, 40_000);
+
+    it("loses the points after a transfer, and never gives them to the next holder", async () => {
+      const card = await newCard();
+      const { weekday, weekend } = await available(card);
+      const before = await report();
+      const slip = await pay(card);
+      await membership.serviceCard(actors.admin, card.id, { kind: "transfer", requestReference: "REQ", approvalReference: `APR-${uuid()}`, nextCustomerId: await newCustomer(), holderNotified: true });
+      await voidSlip(slip.id);
+      expect(await available(card)).toEqual({ weekday: 0, weekend: 0 });
+      const after = await report();
+      expect(["used", "lost", "transfer", "held"].map((name) => grown(before, after, name))).toEqual([0, POINTS, weekday + weekend - POINTS, 0]);
+    }, 40_000);
+
+    it("holds the points for the new card after a level change", async () => {
+      const { upgradeHoldFx } = await import("./stay-ledger");
+      const { transact } = await import("./common");
+      const card = await newCard();
+      const { weekday, weekend } = await available(card);
+      const before = await report();
+      const slip = await pay(card);
+      const contract = (await records.loadContract(card.contractId))!.contract;
+      const hold = async () => upgradeHoldFx(actors.admin, (await records.loadMembership(card.id))!, contract, today, "Card level change");
+      const fx = await hold();
+      await transact(actors.admin, { variableDefinitions: fx.definitions.join(", "), fields: fx.fields.join("\n"), variables: fx.variables, audit: fx.audits });
+      await db.dbWrite("mutation($id: UUID!, $details: Any!) { contract_update(id: $id, data: { details: $details }) }", { id: card.contractId, details: { history: [], genealogy: [], benefits: contract.benefits, replacedByContractId: uuid() } });
+      await change(card, { status: "cancelled" });
+      await voidSlip(slip.id);
+      expect(await ledgerSum(card, "held")).toBe(weekday + weekend);
+      // Nothing usable is left on the old card, and activating the new card finds nothing more to hold.
+      expect(await available(card)).toEqual({ weekday: 0, weekend: 0 });
+      expect((await hold()).fields).toEqual([]);
+      const after = await report();
+      expect(["used", "lost", "transfer", "held"].map((name) => grown(before, after, name))).toEqual([0, 0, 0, weekday + weekend]);
+    }, 40_000);
+  });
 
   it("does not plan a first stay with a gift that late payments hold back", async () => {
     await openHotel(2);

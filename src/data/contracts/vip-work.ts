@@ -52,12 +52,14 @@ export type EntranceDesk = { today: string; feeCentavos: number | null; cards: E
 export type VipSettings = {
   today: string;
   rooms: { name: string; priceCentavos: number; from: string; units?: number }[];
-  holidays: string[];
+  holidays: { date: string; name: string }[];
   cancelDays: number;
   fees: { weekdayCentavos: number; weekendCentavos: number; from: string }[];
   counters: { name: string; hasOfficer: boolean }[];
   officers: string[];
   limits: { visitsPerMonth: number; companionsPerVisit: number; minutesBetween: number; repeatsSameCashier: number };
+  /** How the cashier system writes dates in its files. */
+  posDateFormat: string;
 };
 
 export type VipView = { enabled: boolean; notice?: string; forms: VipForm[]; rows: VipRow[]; desk?: EntranceDesk; settings?: VipSettings };

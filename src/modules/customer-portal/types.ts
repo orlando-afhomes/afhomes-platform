@@ -157,6 +157,8 @@ export type MemberReceipt = {
   sentAt: string;
   status: "sent" | "saved" | "declined";
   declineReason: ReceiptDeclineReason | null;
+  /** Private address of the member's photo of the paper; null when none was sent. */
+  photoUrl: string | null;
   /** The number is already on a bill or payment, so it cannot be saved again. */
   numberUsed: boolean;
   /** A bill of the same place, day and amount. Two real bills can look alike, so this only warns. */

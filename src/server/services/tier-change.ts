@@ -24,6 +24,7 @@ import { loadAccreditations } from "@/server/repositories/sales-network";
 import { conflict, invalid, newId, notFound, nowIso, today, transact, type AuditSpec } from "@/server/services/common";
 import { applyCommissionTriggerFx, commissionEffects, isVipNumberTaken, issueVipNumberFx, loadMonthVipNumbers, loadSaleCommissionState, loadVipIssuanceRateContext, releaseCommissionsFx, vipIssuance, vipReferralVerified } from "@/server/services/commissions";
 import { ensureMembershipFx } from "@/server/services/membership";
+import { endCardBookings } from "@/server/services/booking-write";
 import { ledgerOf, upgradeHoldFx } from "@/server/services/stay-ledger";
 import { SIGNED_REFERENCE_CLAIM, issueSignedReference, signedReferenceConflict } from "@/server/services/signed-references";
 
@@ -427,7 +428,9 @@ export async function confirmTierChange(actor: Actor, id: string): Promise<Contr
     if (oldMembership?.status === "active") await ledgerOf(actor, oldMembership, contract);
     const part = await closeOldSale(actor, contract, oldSale, direction, date, replacementLabel);
     // The old card stops here, so its unused points are held before anything can expire them (doc 09, 2026-12-27).
-    const hold = oldMembership ? await upgradeHoldFx(actor, oldMembership, contract, date, `Card level change to ${request.productCode}`) : null;
+    // Its open bookings end first, so the points they kept are held too.
+    const ended = oldMembership && oldMembership.status !== "cancelled" ? await endCardBookings(oldMembership, "level_change", actor) : null;
+    const hold = oldMembership ? await upgradeHoldFx(actor, oldMembership, contract, date, `Card level change to ${request.productCode}`, ended?.movements, ended?.desk) : null;
 
     // Move the credited money out of the old receipts, oldest money first, leaving any excess for Finance refund review.
     const definitions: string[] = ["$oldContractId: UUID!", "$oldVersion: Int!", "$oldData: Contract_Data!", "$newContract: Contract_Data!", "$newSale: Sale_Data!", "$newSaleId: UUID!", "$countedMonth: String!"];
@@ -474,12 +477,15 @@ export async function confirmTierChange(actor: Actor, id: string): Promise<Contr
       }
     }
 
-    if (oldMembership && oldMembership.status !== "cancelled") {
+    if (oldMembership && ended) {
       const history = [...(oldMembership.history ?? []), { at: nowIso(), actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.MEMBERSHIP_CANCELLED, note: `Replaced by ${request.productCode} contract ${newContractId}` }];
-      definitions.push("$oldMembershipId: UUID!", "$oldMembershipHistory: Any!");
+      const { draft } = ended;
+      definitions.push("$oldMembershipId: UUID!", "$oldMembershipVersion: Int!", "$oldMembershipHistory: Any!", ...draft.definitions);
+      Object.assign(variables, draft.variables, { oldMembershipVersion: oldMembership.version ?? 0 });
+      audits.push(...draft.audits);
       variables["oldMembershipId"] = oldMembership.id;
       variables["oldMembershipHistory"] = history;
-      fields.push('oldMembership: membership_updateMany(where: { id: { eq: $oldMembershipId }, status: { ne: "cancelled" } }, data: { status: "cancelled", history: $oldMembershipHistory, version_update: { inc: 1 } })');
+      fields.push('oldMembership: membership_updateMany(where: { id: { eq: $oldMembershipId }, version: { eq: $oldMembershipVersion }, status: { ne: "cancelled" } }, data: { status: "cancelled", history: $oldMembershipHistory, version_update: { inc: 1 } }) @check(expr: "this == 1", message: "STALE_ROW")', ...draft.fields);
       audits.push({ action: BUSINESS_AUDIT_ACTIONS.MEMBERSHIP_CANCELLED, entityType: "membership", entityId: oldMembership.id, details: { module: "membership", previousValue: oldMembership.status, newValue: "cancelled", reason: "Replaced by a card level change", relatedRecordIds: [contract.id, newContractId] } });
       audits.push({ action: BUSINESS_AUDIT_ACTIONS.CARD_VOIDED, entityType: "membership", entityId: oldMembership.id, details: { module: "membership", displayReference: oldMembership.cardId, previousValue: oldMembership.cardId, newValue: "void", reason: "Replaced by a card level change", relatedRecordIds: [contract.id, newContractId] } });
     }

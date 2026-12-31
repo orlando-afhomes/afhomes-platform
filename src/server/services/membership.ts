@@ -12,9 +12,10 @@ import { requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import { withDeemedClaim, writeClaim } from "@/server/services/card-claim";
 import type { CommissionEffects } from "@/server/services/commissions";
 import { appAccessOf, canGiveAppCode, endPortalFields, loadAppAccess, removeFormerPhotos } from "@/server/services/portal-access";
+import { endCardBookings } from "@/server/services/booking-write";
 import { nextIssue } from "@/server/services/card-service";
 import { ledgerOf, transferClosure, upgradeHoldFx } from "@/server/services/stay-ledger";
-import { movementOf } from "@/server/services/vip-work/movement";
+import { movementWith } from "@/server/services/vip-work/movement";
 import { loadContract, loadCustomers, loadMembership, loadMembershipForContract, loadMemberships, loadPaymentsOfContract } from "@/server/repositories/records";
 import { loadProducts } from "@/server/repositories/catalog";
 import { conflict, invalid, newId, notFound, nowIso, today, transact, versionedUpdate, type AuditSpec } from "@/server/services/common";
@@ -198,8 +199,10 @@ export async function serviceCard(actor: Actor, id: string, input: CardServiceIn
   const history = historyEvent(membership, actor.userId, action, approvalReference);
   // A transfer or inheritance closes unused released points as not transferred; later tranches continue (doc 09 §18).
   const nextCustomerId = input.nextCustomerId;
+  // Bookings the former holder still has end with it, and their reserved points are lost (doc 10 section 12).
   const ledger = await ledgerOf(actor, membership, contract);
-  const closures = ledger ? transferClosure(ledger, membership, date, approvalReference, actor.userId, await movementOf(membership.id)) : [];
+  const ended = await endCardBookings(membership, "transfer", actor);
+  const closures = ledger ? transferClosure(ledger, membership, date, approvalReference, actor.userId, await movementWith(membership.id, ended.movements, date, ended.desk)) : [];
   const definitions = ["$id: UUID!", "$v: Int!", "$services: Any!", "$h: Any!", "$next: UUID!", "$transferDate: Date!", "$state: Any!", "$portalNow: Timestamp!"];
   const variables: Record<string, unknown> = { id, v: membership.version ?? 0, services: cardServices, h: history, next: nextCustomerId, transferDate: date, state: nextIssue(membership.cardState), portalNow: nowIso() };
   const fields = [versionedUpdate("membership", "row", "id", "v", "customerId: $next, cardServices: $services, history: $h, transferDate: $transferDate, cardState: $state"), endPortalFields(true)];
@@ -211,7 +214,10 @@ export async function serviceCard(actor: Actor, id: string, input: CardServiceIn
     fields.push(`${alias}: stayPointsLedgerEntry_insert(data: $${alias})`);
     audits.push({ action: BUSINESS_AUDIT_ACTIONS.STAY_POINTS_TRANSFERRED, entityType: "membership", entityId: membership.id, details: { module: "stay-points", displayReference: membership.cardId, newValue: JSON.stringify({ tranche: entry.tranche, bucket: entry.bucket, points: entry.points }), reason: approvalReference } });
   });
-  await transact(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: audits });
+  await transact(actor, {
+    variableDefinitions: [...definitions, ...ended.draft.definitions].join(", "), fields: [...fields, ...ended.draft.fields].join("\n"),
+    variables: { ...variables, ...ended.draft.variables }, audit: [...audits, ...ended.draft.audits],
+  });
   await removeFormerPhotos(id);
   return viewOf((await loadMembership(id))!, await customerName(nextCustomerId));
 }

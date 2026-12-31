@@ -2,7 +2,7 @@ import type { ActionVariant } from "@/shared/ui/button";
 
 type MenuItem = { key: string; label: string; group?: string; description?: string; variant?: ActionVariant; tone?: string; danger?: boolean };
 
-const REVIEW = /^(approve|reject|decline|verify|confirm|match|resend|finalize|request fix|send back|fix details|mark paid|add details|update details)\b/i;
+const REVIEW = /^(approve|accept|reject|decline|verify|confirm|match|resend|finalize|request fix|send back|fix details|mark paid|add details|update details)\b/i;
 const VIEW = /^(open|view|print|export|copy|previous|new number|card qr|history)\b/i;
 const FOREVER = /^(delete|discard|remove)\b/i;
 const GROUP_ORDER = ["Review", "Manage", "View", "Remove"];
@@ -22,7 +22,7 @@ function groupOf(item: MenuItem): string {
 function hueOf(item: MenuItem): ActionVariant | undefined {
   const { label, variant } = item;
   if (/^(edit|correct data|change terms)\b/i.test(label)) return "info";
-  if (/^(approve|verify|confirm|match|activate|reactivate|make available|mark paid|finalize)\b/i.test(label)) return "success";
+  if (/^(approve|accept|verify|confirm|match|activate|reactivate|make available|mark paid|finalize)\b/i.test(label)) return "success";
   if (/^(request fix|send back|fix details|resend)\b/i.test(label)) return "warning";
   if (/^(reject|decline)\b/i.test(label)) return "rose";
   if (/^deactivate\b/i.test(label)) return "gray";

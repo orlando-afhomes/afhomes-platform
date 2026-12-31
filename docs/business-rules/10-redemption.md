@@ -426,3 +426,13 @@ These decisions replace sections 4, 8, 9 and 10 where they differ. Live Redempti
 8. **Designated guest.** Allowed with the member's verified permission and the guest's photo ID, unless companion privileges are suspended or withdrawn.
 9. **Money.** The cashier collects the balance shown on the numbered slip (doc 07, 2026-12-27 amendment).
 10. **Double booking.** Two bookings can never use the same points.
+
+## Proposed amendment (2026-12-28, member portal stage 3)
+
+Status: **built locally; not released; the project owner has not confirmed it yet.** Until the owner confirms it, Live Redemption and bookings stay disabled in production, and every place is closed by default. Design: `docs/implementation/member-portal/README.md`, section "Stage 3".
+
+1. Members may ask for a room or a restaurant table in the member app; staff accept or decline.
+2. The rules of sections 7 to 14 apply to these stays, except where the owner decision amendment of 2026-12-27 differs: that amendment takes precedence. Items 1 to 4 of that amendment are now built in the member booking too: Saturday, Sunday and holiday nights are weekend nights, one point pays one peso of the published price, points and money may pay the same night, points are taken at check-in, and the points of nights not stayed go back. Services and Promo Points stay disabled.
+3. Points used by a member booking and points used by a hotel stay or a counter slip are counted together, so the same points are never used twice (item 10 of that amendment). Both desks also share one list of rooms, prices and holidays.
+4. From the VIP staff package v1.9 (built locally, waiting for the owner): a stay paid with points needs a second person (whoever booked it does not check it in or accept it); whoever recorded a visit or a slip does not void it; whoever recorded a visit does not mark it paid (a Super Administrator may, as the Entrance screen of 2026-12-29 allows); and someone who recorded no points that day signs the points of each finished day. A Super Administrator may do both steps of these with a written reason, except the points day, which nobody signs for a day they took part in.
+5. Free re-entry of an overnight guest needs a recorded overnight visit, which the system finds and links, on the same card, before the departure date ends, with no more companions than on that first visit.

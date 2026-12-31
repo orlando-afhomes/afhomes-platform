@@ -1,7 +1,7 @@
 import {
   BadgeCheck, CalendarCog, BedDouble, Building2, CalendarDays, CircleX, Coins, CreditCard, Download, FileText, Gift, Globe, GitBranch,
-  HandCoins, History, Home, Layers, LayoutDashboard, ListChecks, Map, MapPin, Network, PartyPopper, Percent, ReceiptText, RotateCcw, ScanSearch,
-  Scale, ShieldCheck, ShoppingCart, Sparkles, Table, Tag, Ticket, Trash2, Upload, UserCog, UserRound, UserPlus, Users, UsersRound, Wallet, type LucideIcon,
+  HandCoins, History, Home, Layers, LayoutDashboard, Hourglass, ListChecks, Map, MapPin, Network, PartyPopper, Percent, ReceiptText, RotateCcw, ScanSearch,
+  Scale, ShieldCheck, ShoppingCart, Sparkles, Settings2, Table, Tag, Ticket, Trash2, Upload, UserCog, UserRound, UserPlus, Users, UsersRound, UtensilsCrossed, Wallet, type LucideIcon,
   ClipboardCheck,
 } from "lucide-react";
 
@@ -20,6 +20,8 @@ export const TAB_ICONS: Record<string, LucideIcon> = {
   // Membership, points and redemption
   membership: BadgeCheck, memberships: BadgeCheck, "stay-points": Gift, "welcome-gift": Gift, "resort-bills": ReceiptText, "late-payments": CalendarCog,
   requests: ClipboardCheck, stays: BedDouble, entrance: ScanSearch, counter: HandCoins, cases: ShieldCheck, messages: Globe, reports: ListChecks, settings: Layers, waivers: ShieldCheck, promos: Ticket, "promo-points": Sparkles, bookings: BedDouble, "cardholder-points": CreditCard,
+  // Bookings
+  tables: UtensilsCrossed, waiting: Hourglass, setup: Settings2,
   // Settings
   products: Tag, "tier-codes": Layers, "points-table": Table, holidays: PartyPopper, venues: MapPin, lists: ListChecks,
   "verify-limit": ScanSearch, "data-cleanup": Trash2,

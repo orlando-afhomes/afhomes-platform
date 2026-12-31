@@ -122,6 +122,8 @@ html:has(.member-root[data-size="extra"]:not([style*="none"])) { font-size: 130%
 .member-call__number { display: block; font-size: 1rem; font-weight: 500; }
 .member-more { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 3.25rem; padding: 0.5rem 0.25rem; border-bottom: 1px solid var(--color-border-strong); color: var(--color-brand-primary); font-weight: 600; line-height: 1.3; }
 .member-more svg { flex: none; width: 1.4rem; height: 1.4rem; }
+.member-more > span:first-child { flex: 1; }
+.member-more .member-tag { flex: none; }
 .member-wallet .member-more { border-color: var(--color-on-dark-faint); color: var(--color-on-dark); }
 .member-more:hover span { text-decoration: underline; text-underline-offset: 0.2em; }
 
@@ -245,6 +247,34 @@ html:has(.member-root[data-size="extra"]:not([style*="none"])) { font-size: 130%
 .member-select > svg { position: absolute; top: 1rem; right: 0.9rem; width: 1.5rem; height: 1.5rem; pointer-events: none; }
 .member-thanks { justify-items: center; text-align: center; }
 .member-thanks > svg { width: 3.25rem; height: 3.25rem; color: var(--color-success-strong); }
+
+.member-shot { display: grid; justify-items: start; gap: 0.6rem; }
+.member-shot img { width: auto; max-width: 100%; max-height: 16rem; border: 1px solid var(--color-border-strong); border-radius: 0.85rem; }
+.member-shot__buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+
+/* ---- messages, and places and services ---- */
+.member-message { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.35rem 0.75rem; min-height: 4rem; padding: 0.9rem 0.25rem; border-bottom: 1px solid var(--color-border-strong); line-height: 1.4; }
+.member-message > div { display: grid; gap: 0.25rem; }
+.member-message p { overflow-wrap: anywhere; }
+.member-message[data-new] .member-message__text { font-weight: 700; }
+.member-message__day { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; color: var(--color-text-secondary); font-size: 1.0625rem; }
+.member-message > svg { width: 1.4rem; height: 1.4rem; color: var(--color-brand-primary); }
+.member-place { display: grid; align-content: start; overflow: hidden; border-radius: 1.15rem; background: var(--color-bg-surface-raised); box-shadow: 0 0 0 1px var(--color-border-default), var(--shadow-soft); }
+.member-place__photo { position: relative; aspect-ratio: 16 / 9; background: var(--color-brand-deep); }
+.member-place__photo img { object-fit: cover; }
+.member-place__drawing { position: absolute; right: 0.6rem; bottom: 0.5rem; padding: 0.1rem 0.6rem; border-radius: 999px; background: var(--color-member-photo-shade-strong); color: var(--color-on-dark); font-size: 0.875rem; }
+.member-place__words { display: grid; justify-items: start; gap: 0.6rem; padding: 1rem 1.1rem 1.15rem; }
+.member-place__words h2 { overflow-wrap: anywhere; }
+.member-place__words h3 { font-size: 1.125rem; font-weight: 700; }
+.member-list { display: grid; gap: 0.35rem; padding-left: 1.25rem; list-style: disc; }
+
+/* ---- rooms and tables ---- */
+.member-wide { grid-column: 1 / -1; }
+.member-booking { display: grid; gap: 0.75rem; padding-block: 1rem; }
+.member-booking h3 { font-size: 1.25rem; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.member-booking__status { font-weight: 700; color: var(--color-brand-primary); }
+.member-booking__confirm { display: grid; gap: 0.75rem; }
+.member-textarea { width: 100%; height: auto; min-height: 6.5rem; padding-block: 0.75rem; }
 
 /* ---- home ---- */
 .member-hero { position: relative; isolation: isolate; overflow: hidden; background: var(--color-brand-deep); color: var(--color-on-dark); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45); }
@@ -401,6 +431,8 @@ html:has(.member-root[data-size="extra"]:not([style*="none"])) { font-size: 130%
 .member-skeleton--steps { width: min(100%, 30rem); height: 27rem; }
 .member-skeleton--claim { width: min(100%, 24rem); height: 8rem; }
 .member-skeleton--bill { min-height: 32rem; }
+.member-skeleton--rooms { grid-column: 1 / -1; height: 9.75rem; }
+.member-skeleton--place { min-height: 31rem; }
 .member-skeleton--auto { min-height: 7.5rem; }
 .member-skeleton--form { min-height: 35rem; }
 .member-skeleton--face { width: min(100%, 22rem); height: 12.25rem; }

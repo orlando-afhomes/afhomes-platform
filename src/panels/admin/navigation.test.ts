@@ -25,11 +25,11 @@ function tabAccess(identityId: string, area: keyof typeof ADMIN_AREA_TABS) {
   return Object.keys(access).filter((tab) => access[tab]);
 }
 
-const ALL_AREAS = ["dashboard", "customer-lookup", "customers", "sales", "finance", "commissions", "membership", "stay-points", "sales-network", "organization", "vip-products", "reports", "activity", "audit-logs"];
+const ALL_AREAS = ["dashboard", "customer-lookup", "customers", "sales", "finance", "commissions", "membership", "stay-points", "bookings", "sales-network", "organization", "vip-products", "reports", "activity", "audit-logs"];
 const SELLER_AREAS = ["dashboard", "customers", "sales", "commissions", "membership", "stay-points", "sales-network", "reports", "activity"];
 
 describe("admin navigation", () => {
-  it("is a flat list of 14 pages with no groups", () => {
+  it("is a flat list of 15 pages with no groups", () => {
     const items = getAvailableAdminNavigation();
     expect(items.map((item) => item.href)).toEqual([
       "/admin",
@@ -40,6 +40,7 @@ describe("admin navigation", () => {
       "/admin/commissions",
       "/admin/membership",
       "/admin/stay-points",
+      "/admin/bookings",
       "/admin/sales-network",
       "/admin/organization",
       "/admin/vip-products",
@@ -49,7 +50,8 @@ describe("admin navigation", () => {
     ]);
     expect(items.every((item) => !item.children?.length)).toBe(true);
     // Owner decision 2026-11-26: the redemption, promo, member-QR and reservation prototypes are retired with the mock layer.
-    expect(JSON.stringify(items).toLowerCase()).not.toMatch(/services|redemption|promo/);
+    // Member portal stage 3 (2026-12-27) brings bookings back as one new area; the prototype's own pages stay retired.
+    expect(JSON.stringify(items.map(({ id, label, href }) => [id, label, href])).toLowerCase()).not.toMatch(/services|redemption|promo/);
   });
 
   it("uses one unique key and href per navigation item", () => {
@@ -79,7 +81,7 @@ describe("admin navigation", () => {
   });
 
   it("shows Finance its own areas, property sales (IGP) and reports", () => {
-    expect(visibleIds("dev-finance")).toEqual(["dashboard", "customer-lookup", "sales", "finance", "commissions", "membership", "stay-points", "reports", "activity"]);
+    expect(visibleIds("dev-finance")).toEqual(["dashboard", "customer-lookup", "sales", "finance", "commissions", "membership", "stay-points", "bookings", "reports", "activity"]);
     expect(tabAccess("dev-finance", "customers")).toEqual([]);
     expect(tabAccess("dev-finance", "sales")).toEqual(["igp"]);
     expect(tabAccess("dev-finance", "finance")).toEqual(["verification", "collections", "cancellations", "month-end-close", "reconciliation"]);
@@ -156,6 +158,13 @@ describe("admin navigation", () => {
     const access = (ops: string[]) => getAdminAreaTabAccess("reports", modules, new Set(ops as never[]));
     expect(access([]).allowances).toBe(false);
     expect(access(["commission.approve"]).allowances).toBe(true);
+  });
+
+  it("shows Bookings to the roles that hold it, and its setup only to Administrators", () => {
+    expect(tabAccess("dev-admin", "bookings")).toEqual(["stays", "tables", "waiting", "setup"]);
+    expect(tabAccess("dev-super-admin", "bookings")).toEqual(["stays", "tables", "waiting", "setup"]);
+    expect(tabAccess("dev-finance", "bookings")).toEqual(["stays", "tables", "waiting"]);
+    for (const identityId of ["dev-svd-a", "dev-ost-a1", "dev-clerk", "dev-hr"]) expect(visibleIds(identityId), identityId).not.toContain("bookings");
   });
 
   it("no longer lists the retired redemption area or its settings tabs", () => {

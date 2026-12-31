@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { portalTranslate } from "@/modules/customer-portal/text";
 import type { PortalClaim, PortalLanguage, PortalOverview } from "@/modules/customer-portal/types";
 import type { ViewProps } from "./member-screen";
+import { receiptScale } from "./receipt-photo";
 import { sampleOverview } from "./sample.fixture";
 import { BuyView } from "./views/buy-view";
 import { ClaimView } from "./views/claim-view";
@@ -137,12 +138,12 @@ describe("claiming points", () => {
     fetchMock.mockResolvedValue(answer(200, claim));
     const { rerender, container } = render(page(ClaimView, sampleOverview({ claim })));
     expect(container).toHaveTextContent("10,000 points");
-    expect(container).toHaveTextContent("This is your gift for year 1. You will not lose them if you claim later. Our staff can already use them for you.");
+    expect(container).toHaveTextContent("This is your gift for year 1. You will not lose them if you claim later, as long as your card is still valid. Our staff can already use them for you.");
     const button = screen.getByRole("button", { name: "Claim now" });
     fireEvent.click(button);
     fireEvent.click(button);
     const title = await screen.findByRole("heading", { name: "They are yours, Rosa!" });
-    expect(title).toHaveFocus();
+    await waitFor(() => expect(title).toHaveFocus());
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(sent()).toEqual({ url: "/api/v1/portal/claim", body: {} });
     expect(refresh).toHaveBeenCalledTimes(1);
@@ -235,7 +236,9 @@ describe("sending a receipt", () => {
     fill(good);
     send();
     send();
-    expect(await screen.findByRole("heading", { name: "Thank you. We are checking your receipt." })).toHaveFocus();
+    const title = await screen.findByRole("heading", { name: "Thank you. We are checking your receipt." });
+    // The focus moves just after the heading appears.
+    await waitFor(() => expect(title).toHaveFocus());
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(sent()).toEqual({ url: "/api/v1/portal/receipts", body: { venueId: "v1", date: "2027-05-20", grossCentavos: 125_050, receiptNumber: "OR 20177" } });
     expect(refresh).toHaveBeenCalledTimes(1);
@@ -243,6 +246,92 @@ describe("sending a receipt", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send another receipt" }));
     expect(screen.getByLabelText("Receipt number")).toHaveValue("");
     expect(screen.getByLabelText("Where did you pay?")).toHaveFocus();
+  });
+
+  /** jsdom cannot open pictures, so the phone's part is played here. */
+  async function addPhoto() {
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:shot", revokeObjectURL: () => undefined }));
+    vi.stubGlobal("Image", class { naturalWidth = 3000; naturalHeight = 4000; src = ""; decode = async () => undefined; });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: vi.fn() } as never);
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(function (done) { done(new Blob(["photo"], { type: "image/jpeg" })); });
+    fireEvent.change(screen.getByLabelText("Add a photo", { selector: "input" }), { target: { files: [new File(["x"], "r.jpg", { type: "image/jpeg" })] } });
+    expect(await screen.findByRole("img", { name: "The photo you will send" })).toHaveAttribute("src", "blob:shot");
+  }
+
+  it("sends the photo after the receipt", async () => {
+    fetchMock.mockImplementation(async () => answer(200, { id: "r1" }));
+    render(page(Receipt, sampleOverview()));
+    fill(good);
+    await addPhoto();
+    send();
+    await screen.findByRole("heading", { name: "Thank you. We are checking your receipt." });
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(["/api/v1/portal/receipts", "/api/v1/portal/receipts/r1/photo"]);
+    expect(fetchMock.mock.calls[1][1].body).toBeInstanceOf(Blob);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("never calls the receipt lost when only its photo failed, and sends the photo again", async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, { id: "r1" })).mockResolvedValueOnce(refuse(500, "internal")).mockResolvedValueOnce(answer(200, { ok: true }));
+    render(page(Receipt, sampleOverview()));
+    fill(good);
+    await addPhoto();
+    send();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Your receipt arrived, but the photo did not.");
+    expect(screen.getByRole("heading", { name: "Thank you. We are checking your receipt." })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Send the photo again" }));
+    expect(await screen.findByText("Your photo arrived too.")).toBeInTheDocument();
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(["/api/v1/portal/receipts", "/api/v1/portal/receipts/r1/photo", "/api/v1/portal/receipts/r1/photo"]);
+  });
+
+  it("sends only the photo when the first answer was lost and the receipt is already there", async () => {
+    fetchMock.mockResolvedValueOnce(answer(409, { error: { code: "receipt_exists", fields: { receiptId: "r9" } } })).mockResolvedValueOnce(answer(200, { ok: true }));
+    render(page(Receipt, sampleOverview()));
+    fill(good);
+    await addPhoto();
+    send();
+    await screen.findByRole("heading", { name: "Thank you. We are checking your receipt." });
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(["/api/v1/portal/receipts", "/api/v1/portal/receipts/r9/photo"]);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("does not send the receipt while its photo is still being made ready", async () => {
+    fetchMock.mockImplementation(async () => answer(200, { id: "r1" }));
+    render(page(Receipt, sampleOverview()));
+    fill(good);
+    await addPhoto();
+    let finish = () => undefined as void;
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(function (done) { finish = () => done(new Blob(["second"], { type: "image/jpeg" })); });
+    fireEvent.change(screen.getByLabelText("Add a photo", { selector: "input" }), { target: { files: [new File(["y"], "s.jpg", { type: "image/jpeg" })] } });
+    await waitFor(() => expect(HTMLCanvasElement.prototype.toBlob).toHaveBeenCalled());
+    fireEvent.submit(document.querySelector("form")!);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await act(async () => finish());
+    send();
+    await screen.findByRole("heading", { name: "Thank you. We are checking your receipt." });
+    expect(await (fetchMock.mock.calls[1][1].body as Blob).text()).toBe("second");
+  });
+
+  it("keeps the photo when the receipt itself was refused, lets the member remove it, and explains a wrong file", async () => {
+    fetchMock.mockResolvedValue(refuse(409, "receipt_exists"));
+    render(page(Receipt, sampleOverview()));
+    fill(good);
+    await addPhoto();
+    send();
+    expect(await screen.findByRole("alert")).toHaveTextContent("We already have this receipt.");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Remove the photo" }));
+    expect(screen.queryByRole("img", { name: "The photo you will send" })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Add a photo", { selector: "input" }), { target: { files: [new File(["x"], "r.pdf", { type: "application/pdf" })] } });
+    expect(await screen.findByText("Please choose a picture: JPG, PNG or WebP.")).toBeInTheDocument();
+  });
+
+  it("keeps a receipt photo inside the server's limits and never makes it larger", () => {
+    for (const [width, height] of [[3000, 4000], [1000, 9000], [4000, 4000]]) {
+      const scale = receiptScale(width, height);
+      expect(Math.round(width * scale) * Math.round(height * scale)).toBeLessThan(4_000_000);
+      expect(Math.max(width, height) * scale).toBeLessThanOrEqual(3000.001);
+    }
+    expect(receiptScale(600, 900)).toBeGreaterThan(1);
   });
 
   it("names each problem next to its field and sends nothing", () => {

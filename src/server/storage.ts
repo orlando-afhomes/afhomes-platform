@@ -636,6 +636,13 @@ export async function writePortalPhoto(accessId: string, webp: Buffer): Promise<
   return { fileId, storagePath };
 }
 
+/** Stores a member's photo of one paper receipt. It belongs to the receipt, not to the app access, so staff can still check it after a transfer. */
+export async function writeReceiptPhoto(receiptId: string, webp: Buffer): Promise<string> {
+  const storagePath = `portal-receipts/${receiptId}/${randomUUID()}.webp`;
+  await bucket().file(storagePath).save(webp, { contentType: "image/webp", resumable: false });
+  return storagePath;
+}
+
 export async function readPortalPhoto(storagePath: string): Promise<Buffer> {
   try {
     const [bytes] = await bucket().file(storagePath).download();
@@ -665,8 +672,11 @@ export async function deletePortalPhoto(storagePath: string | null): Promise<boo
  * Removes everything stored for one app access, also a picture its row no longer names. Never throws: the caller has already
  * committed, and a failure is logged and reported.
  */
-export async function deletePortalFolder(accessId: string): Promise<{ removed: number; failed: number }> {
-  const prefix = `portal/${accessId}/`;
+export const deletePortalFolder = (accessId: string) => deletePictures(`portal/${accessId}/`);
+/** By folder, not by the saved path: a photo that arrived while the receipt was being deleted goes too. */
+export const deleteReceiptFolder = (receiptId: string) => deletePictures(`portal-receipts/${receiptId}/`);
+
+async function deletePictures(prefix: string): Promise<{ removed: number; failed: number }> {
   try {
     const [files] = await bucket().getFiles({ prefix });
     const results = await Promise.all(files.map((file) => deletePortalPhoto(file.name)));

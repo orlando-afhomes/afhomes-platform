@@ -18,6 +18,7 @@ import type { SubmitUnmatchedReceiptInput } from "@/modules/finance/types";
 import { CUSTOMER_LOOKUP_MIN_LENGTH } from "@/data/contracts/membership-repository";
 import type { CardAction } from "@/data/contracts/card-service";
 import type { LatePaymentAction } from "@/data/contracts/late-payment";
+import type { BookingAction, BookingSetupAction } from "@/modules/booking/types";
 import type { StayPointsAction } from "@/data/contracts/stay-points";
 import type { Repositories } from "@/data/contracts/repositories";
 import { useRepositories } from "@/data/queries";
@@ -609,6 +610,27 @@ export function useLatePayments() {
 }
 export function useLatePaymentAction() {
   return useBusinessMutation((r, input: LatePaymentAction) => r.stayPoints.lateAction(input));
+}
+export function useBookings(enabled = true) {
+  return useBusinessQuery("bookings", (r, signal) => r.bookings.list({ signal }), enabled);
+}
+export function useBookingMembers() {
+  return useBusinessQuery("booking-members", (r, signal) => r.bookings.members({ signal }));
+}
+export function useBookingMemberPlan(membershipId: string | undefined) {
+  const repositories = useRepositories();
+  const { identity } = useDevIdentity();
+  return useQuery({
+    queryKey: [...queryKeys.business.list("booking-member", identity.id), membershipId],
+    queryFn: ({ signal }) => repositories.bookings.memberPlan(membershipId!, { signal }),
+    enabled: Boolean(membershipId),
+  });
+}
+export function useBookingAction() {
+  return useBusinessMutation((r, input: BookingAction) => r.bookings.act(input));
+}
+export function useBookingSetupAction() {
+  return useBusinessMutation((r, input: BookingSetupAction) => r.bookings.changeSetup(input));
 }
 export function useStayPointsAction() {
   return useBusinessMutation((r, input: StayPointsAction) => r.stayPoints.act(input));

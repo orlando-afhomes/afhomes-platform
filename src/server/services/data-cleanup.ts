@@ -5,7 +5,7 @@ import type { Actor } from "@/server/auth/actor";
 import { ApiError } from "@/server/api/errors";
 import { dbRead, dbWrite, listAll, uniqueViolation } from "@/server/db";
 import { getAdminApp } from "@/server/firebase-admin";
-import { customerIdentityFileOf, deleteCustomerIdentityFiles, deletePaymentEvidenceFile, deletePortalFolder, deleteSellerAvatarFile, deleteSignedAgreementFiles, deleteStaffAvatarFile, staffAvatarFileOf } from "@/server/storage";
+import { customerIdentityFileOf, deleteCustomerIdentityFiles, deletePaymentEvidenceFile, deletePortalFolder, deleteReceiptFolder, deleteSellerAvatarFile, deleteSignedAgreementFiles, deleteStaffAvatarFile, staffAvatarFileOf } from "@/server/storage";
 import { signedAgreementFilesOf } from "@/server/repositories/records";
 import { newId, nowIso, transact } from "@/server/services/common";
 import { adjustPayment } from "@/server/services/payments";
@@ -75,6 +75,8 @@ type PurgeJobPayload = {
   contractDetails?: Array<Record<string, unknown> | null>;
   /** App access rows whose stored pictures go too, whatever the rows say about them. */
   portalAccessIds?: string[];
+  /** Stored photos of the paper receipts members sent. */
+  receiptIds?: string[];
   memberProfile?: Record<string, unknown> | null;
   staffProfile?: Record<string, unknown> | null;
   firebaseUids?: string[];
@@ -229,6 +231,11 @@ async function finalizePurgeJob(
     const { removed, failed } = await deletePortalFolder(accessId);
     filesRemoved += removed;
     if (failed) failures.push("member app picture");
+  }
+  for (const receiptId of payload.receiptIds ?? []) {
+    const { removed, failed } = await deleteReceiptFolder(receiptId);
+    filesRemoved += removed;
+    if (failed) failures.push("member receipt photo");
   }
 
   const rowsRemoved = overrides.rowsRemoved ?? job.rowsRemoved ?? {};
@@ -390,6 +397,13 @@ async function listIds(table: string, where?: string, variableDefinitions?: stri
   return rows.map((row) => row.id);
 }
 
+/** The receipts members sent, and how many of them have a photo. */
+async function receiptRows(where: string, variableDefinitions: string, variables: { ids: string[]; id?: string }): Promise<{ portalReceipts: string[]; receiptPhotos: number }> {
+  if (!variables.ids.length && !variables.id) return { portalReceipts: [], receiptPhotos: 0 };
+  const rows = await listAll<{ id: string; photoPath: string | null }>("portalReceipts", "id photoPath", { where, variableDefinitions, variables });
+  return { portalReceipts: rows.map((row) => row.id), receiptPhotos: rows.filter((row) => row.photoPath).length };
+}
+
 /** Audit rows directly about the ids, plus rows that mention any id in details.relatedRecordIds. */
 async function auditIdsFor(allIds: readonly string[]): Promise<string[]> {
   if (allIds.length === 0) return [];
@@ -413,6 +427,45 @@ type CustomerPlan = PurgePreview & {
   ledgerKeys: Array<{ membershipId: string; tranche: number; bucket: string; type: string }>;
   tables: Record<string, string[]>;
 };
+
+type BookingRows = { stayBookings: string[]; stayWaits: string[]; tableBookings: string[] };
+
+/** Stays, waiting-list entries and tables of these cards, or booked by this customer. */
+async function bookingRows(memberships: string[], customerId?: string): Promise<BookingRows> {
+  if (!memberships.length && !customerId) return { stayBookings: [], stayWaits: [], tableBookings: [] };
+  const where = customerId ? "{ _or: [ { membership: { id: { in: $ids } } }, { customer: { id: { eq: $id } } } ] }" : "{ membership: { id: { in: $ids } } }";
+  const [stayBookings, stayWaits, tableBookings] = await Promise.all(["stayBookings", "stayWaits", "tableBookings"].map((table) =>
+    listIds(table, where, customerId ? "$ids: [UUID!]!, $id: UUID!" : "$ids: [UUID!]!", { ids: memberships, ...(customerId ? { id: customerId } : {}) })));
+  return { stayBookings, stayWaits, tableBookings };
+}
+
+const bookingCounts = (rows: BookingRows) => ({ stayBookings: rows.stayBookings.length, stayWaits: rows.stayWaits.length, tableBookings: rows.tableBookings.length });
+
+/** Points movements and room nights have no id of their own; they go with their stay or waiting-list entry. */
+function deleteBookings(rows: Record<string, string[]>, definitions: string[], fields: string[], variables: Record<string, unknown>): void {
+  // Hotel stays booked at the desk are VIP records and hold rooms too.
+  const holders = [...rows.stayBookings, ...rows.stayWaits, ...(rows.vipRecords ?? [])];
+  if (holders.length) {
+    definitions.push("$roomHolders: [String!]!");
+    fields.push("roomNights: stayNightClaim_deleteMany(where: { _or: [ { bookingId: { in: $roomHolders } }, { waitId: { in: $roomHolders } } ] })");
+    variables.roomHolders = holders;
+  }
+  if (rows.stayBookings.length) {
+    definitions.push("$stayIds: [UUID!]!");
+    fields.push("stayMoves: stayPointsMovement_deleteMany(where: { booking: { id: { in: $stayIds } } })", "stays: stayBooking_deleteMany(where: { id: { in: $stayIds } })");
+    variables.stayIds = rows.stayBookings;
+  }
+  if (rows.stayWaits.length) {
+    definitions.push("$waitIds: [UUID!]!");
+    fields.push("waits: stayWait_deleteMany(where: { id: { in: $waitIds } })");
+    variables.waitIds = rows.stayWaits;
+  }
+  if (rows.tableBookings.length) {
+    definitions.push("$tableIds: [UUID!]!");
+    fields.push("tables: tableBooking_deleteMany(where: { id: { in: $tableIds } })");
+    variables.tableIds = rows.tableBookings;
+  }
+}
 
 async function planCustomer(customerId: string): Promise<CustomerPlan> {
   const customer = (await dbRead<{ customer: { id: string; displayName: string; profile: Record<string, unknown> | null } | null }>(
@@ -457,7 +510,8 @@ async function planCustomer(customerId: string): Promise<CustomerPlan> {
   const portalAccesses = portalRows.map((row) => row.id);
   const portalSessions = portalAccesses.length ? await listIds("portalSessions", "{ access: { id: { in: $ids } } }", "$ids: [UUID!]!", { ids: portalAccesses }) : [];
   const portalFiles = portalRows.filter((row) => row.photoPath).length;
-  const portalReceipts = await listIds("portalReceipts", "{ _or: [ { membership: { id: { in: $ids } } }, { customer: { id: { eq: $id } } } ] }", "$ids: [UUID!]!, $id: UUID!", { ids: memberships, id: customerId });
+  const bookings = await bookingRows(memberships, customerId);
+  const { portalReceipts, receiptPhotos } = await receiptRows("{ _or: [ { membership: { id: { in: $ids } } }, { customer: { id: { eq: $id } } } ] }", "$ids: [UUID!]!, $id: UUID!", { ids: memberships, id: customerId });
 
   const payoutLists = (await listAll<{ id: string; month: string; entries: Array<Record<string, unknown>> | null; approvedCommissionIds: string[] | null; offsets: Array<Record<string, unknown>> | null; approvedAt: string | null }>(
     "commissionPayoutLists", "id month entries approvedCommissionIds offsets approvedAt",
@@ -480,7 +534,7 @@ async function planCustomer(customerId: string): Promise<CustomerPlan> {
     };
   }).filter((row) => row.changed);
 
-  const allIds = [customerId, ...contractIds, ...sales, ...paymentIds, ...memberships, ...igpSales, ...igpBuyerMemberships, ...paymentAdjustments, ...saleAdjustments, ...commissions, ...clawbacks, ...resortSpends, ...waivers, ...unmatched, ...portalAccesses, ...portalSessions, ...portalReceipts, ...serviceRequests];
+  const allIds = [customerId, ...contractIds, ...sales, ...paymentIds, ...memberships, ...igpSales, ...igpBuyerMemberships, ...paymentAdjustments, ...saleAdjustments, ...commissions, ...clawbacks, ...resortSpends, ...waivers, ...unmatched, ...portalAccesses, ...portalSessions, ...portalReceipts, ...serviceRequests, ...Object.values(bookings).flat()];
   const auditIds = await auditIdsFor(allIds);
   const closedMonths = (await listAll<{ month: string }>("closedMonths", "month")).map((row) => row.month);
   const touchedMonths = new Set<string>();
@@ -511,6 +565,7 @@ async function planCustomer(customerId: string): Promise<CustomerPlan> {
     portalAccesses: portalAccesses.length,
     portalSessions: portalSessions.length,
     portalReceipts: portalReceipts.length,
+    ...bookingCounts(bookings),
     igpSales: igpSales.length,
     igpBuyerMemberships: igpBuyerMemberships.length,
     auditEvents: auditIds.length,
@@ -529,7 +584,7 @@ async function planCustomer(customerId: string): Promise<CustomerPlan> {
     files: ["primary", "supplementary"].filter((holder) => customerIdentityFileOf(customer.profile, holder as "primary" | "supplementary")).length
       + payments.filter((payment) => payment.details?.evidence).length
       + contractDetails.reduce((sum, details) => sum + signedAgreementFilesOf(details as never).length, 0)
-      + portalFiles,
+      + portalFiles + receiptPhotos,
     moneyCentavos,
     vipNumbers: contracts.map((contract) => contract.vipNumber).filter((value): value is string => Boolean(value)),
     closedMonths: touchedClosed,
@@ -540,7 +595,7 @@ async function planCustomer(customerId: string): Promise<CustomerPlan> {
     tables: {
       customers: [customerId],
       contracts: contractIds, sales, payments: paymentIds, paymentAdjustments, saleAdjustments, commissions, commissionClawbacks: clawbacks,
-      memberships, resortSpends, stayPointsWaivers: waivers, unmatchedReceipts: unmatched, portalAccesses, portalSessions, portalReceipts, vipServiceRequests: serviceRequests, vipRecords,
+      memberships, resortSpends, stayPointsWaivers: waivers, unmatchedReceipts: unmatched, portalAccesses, portalSessions, portalReceipts, vipServiceRequests: serviceRequests, vipRecords, ...bookings,
       igpSales, igpBuyerMemberships, auditEvents: auditIds,
     },
   };
@@ -561,7 +616,7 @@ export async function purgeCustomer(actor: Actor, input: { customerId: string; c
   if (plan.ledgerKeys.length > 0) rowsRemoved.stayPointsLedgerEntries = plan.ledgerKeys.length;
   const noteId = newId();
   const occurredAt = nowIso();
-  const jobPayload: PurgeJobPayload = { customerProfile: plan.customerProfile, paymentDetails: plan.paymentDetails, contractDetails: plan.contractDetails, portalAccessIds: plan.tables.portalAccesses, expectedFiles: plan.files };
+  const jobPayload: PurgeJobPayload = { customerProfile: plan.customerProfile, paymentDetails: plan.paymentDetails, contractDetails: plan.contractDetails, portalAccessIds: plan.tables.portalAccesses, receiptIds: plan.tables.portalReceipts, expectedFiles: plan.files };
   const definitions: string[] = ["$purgeJob: PurgeJob_Data!"];
   const fields: string[] = ["purgeJob: purgeJob_insert(data: $purgeJob)"];
   const variables: Record<string, unknown> = {
@@ -587,6 +642,7 @@ export async function purgeCustomer(actor: Actor, input: { customerId: string; c
   deleteStep("waiverIds", "stayPointsWaiver", plan.tables.stayPointsWaivers);
   deleteStep("unmatchedIds", "unmatchedReceipt", plan.tables.unmatchedReceipts);
   deleteStep("paymentIds", "payment", plan.tables.payments);
+  deleteBookings(plan.tables, definitions, fields, variables);
   deleteStep("portalReceiptIds", "portalReceipt", plan.tables.portalReceipts);
   deleteStep("portalSessionIds", "portalSession", plan.tables.portalSessions);
   deleteStep("portalAccessIds", "portalAccess", plan.tables.portalAccesses);
@@ -687,9 +743,10 @@ async function planSale(saleId: string): Promise<SalePlan> {
   const portalAccesses = portalRows.map((row) => row.id);
   const portalSessions = portalAccesses.length ? await listIds("portalSessions", "{ access: { id: { in: $ids } } }", "$ids: [UUID!]!", { ids: portalAccesses }) : [];
   const portalFiles = portalRows.filter((row) => row.photoPath).length;
-  const portalReceipts = memberships.length ? await listIds("portalReceipts", "{ membership: { id: { in: $ids } } }", "$ids: [UUID!]!", { ids: memberships }) : [];
+  const bookings = await bookingRows(memberships);
+  const { portalReceipts, receiptPhotos } = await receiptRows("{ membership: { id: { in: $ids } } }", "$ids: [UUID!]!", { ids: memberships });
   const lists = await payoutRewrites(commissions, clawbacks);
-  const allIds = [saleId, contractId, ...paymentIds, ...memberships, ...paymentAdjustments, ...saleAdjustments, ...unmatched, ...commissions, ...clawbacks, ...portalAccesses, ...portalSessions, ...portalReceipts, ...serviceRequests];
+  const allIds = [saleId, contractId, ...paymentIds, ...memberships, ...paymentAdjustments, ...saleAdjustments, ...unmatched, ...commissions, ...clawbacks, ...portalAccesses, ...portalSessions, ...portalReceipts, ...serviceRequests, ...Object.values(bookings).flat()];
   const auditIds = await auditIdsFor(allIds);
   const closed = await closedMonthNames();
   const months = [
@@ -701,7 +758,7 @@ async function planSale(saleId: string): Promise<SalePlan> {
   const label = saleLabel(sale.contract?.vipNumber ?? null, sale.customer?.displayName ?? "Customer", sale.productCode);
   const tables = {
     payments: paymentIds, paymentAdjustments, saleAdjustments, commissions, commissionClawbacks: clawbacks,
-    memberships, portalAccesses, portalSessions, portalReceipts, unmatchedReceipts: unmatched, vipServiceRequests: serviceRequests, vipRecords, sales: [saleId], contracts: [contractId], auditEvents: auditIds,
+    memberships, portalAccesses, portalSessions, portalReceipts, unmatchedReceipts: unmatched, vipServiceRequests: serviceRequests, vipRecords, ...bookings, sales: [saleId], contracts: [contractId], auditEvents: auditIds,
   };
   return {
     type: "sale", recordIds: [saleId], recordLabel: label, saleId, contractId,
@@ -709,9 +766,9 @@ async function planSale(saleId: string): Promise<SalePlan> {
     counts: {
       sales: 1, contracts: 1, payments: paymentIds.length, paymentAdjustments: paymentAdjustments.length,
       saleAdjustments: saleAdjustments.length, commissions: commissions.length, commissionClawbacks: clawbacks.length,
-      memberships: memberships.length, portalAccesses: portalAccesses.length, portalSessions: portalSessions.length, portalReceipts: portalReceipts.length, unmatchedReceipts: unmatched.length, vipServiceRequests: serviceRequests.length, vipRecords: vipRecords.length, auditEvents: auditIds.length,
+      memberships: memberships.length, portalAccesses: portalAccesses.length, portalSessions: portalSessions.length, portalReceipts: portalReceipts.length, unmatchedReceipts: unmatched.length, vipServiceRequests: serviceRequests.length, vipRecords: vipRecords.length, ...bookingCounts(bookings), auditEvents: auditIds.length,
     },
-    files: payments.filter((row) => row.details?.evidence).length + contractDetails.reduce((sum, details) => sum + signedAgreementFilesOf(details as never).length, 0) + portalFiles,
+    files: payments.filter((row) => row.details?.evidence).length + contractDetails.reduce((sum, details) => sum + signedAgreementFilesOf(details as never).length, 0) + portalFiles + receiptPhotos,
     moneyCentavos,
     vipNumbers: sale.contract?.vipNumber ? [sale.contract.vipNumber] : [],
     closedMonths: closedTouched,
@@ -737,7 +794,7 @@ export async function purgeSale(actor: Actor, input: { saleId: string; confirmat
   const rowsRemoved = Object.fromEntries(Object.entries(plan.tables).filter(([, ids]) => ids.length > 0).map(([table, ids]) => [table, ids.length]));
   const noteId = newId();
   const occurredAt = nowIso();
-  const jobPayload: PurgeJobPayload = { paymentDetails: plan.paymentDetails, contractDetails: plan.contractDetails, portalAccessIds: plan.tables.portalAccesses, expectedFiles: plan.files };
+  const jobPayload: PurgeJobPayload = { paymentDetails: plan.paymentDetails, contractDetails: plan.contractDetails, portalAccessIds: plan.tables.portalAccesses, receiptIds: plan.tables.portalReceipts, expectedFiles: plan.files };
   const definitions: string[] = ["$purgeJob: PurgeJob_Data!"];
   const fields: string[] = ["purgeJob: purgeJob_insert(data: $purgeJob)"];
   const variables: Record<string, unknown> = {
@@ -755,6 +812,7 @@ export async function purgeSale(actor: Actor, input: { saleId: string; confirmat
   deleteStep("commissionIds", "commission", plan.tables.commissions);
   deleteStep("unmatchedIds", "unmatchedReceipt", plan.tables.unmatchedReceipts);
   deleteStep("paymentIds", "payment", plan.tables.payments);
+  deleteBookings(plan.tables, definitions, fields, variables);
   deleteStep("portalReceiptIds", "portalReceipt", plan.tables.portalReceipts);
   deleteStep("portalSessionIds", "portalSession", plan.tables.portalSessions);
   deleteStep("portalAccessIds", "portalAccess", plan.tables.portalAccesses);

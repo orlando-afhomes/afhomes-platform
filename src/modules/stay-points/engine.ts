@@ -54,9 +54,14 @@ export function trancheAvailable(
       + (movement.forfeited[entry.tranche]?.[entry.bucket] ?? 0)
     : 0;
   // Corrections are signed and belong to the yearly gift they correct.
-  const corrected = isGiftRelease(entry) ? entries.filter((other) => other.type === "correction" && other.tranche === entry.tranche && other.bucket === entry.bucket)
-    .reduce((sum, other) => sum + other.points, 0) : 0;
-  return Math.max(0, entry.points + corrected - closed - used);
+  const pointsOf = (credit: GiftLedgerEntry) => credit.points + (isGiftRelease(credit) ? entries.filter((other) => other.type === "correction" && other.tranche === credit.tranche && other.bucket === credit.bucket)
+    .reduce((sum, other) => sum + other.points, 0) : 0);
+  // A card can hold points carried from its old card and a gift of the same year number. What was used or closed comes out of the
+  // first of them, then out of the next, so nothing is counted against both.
+  const earlier = entries.slice(0, Math.max(0, entries.indexOf(entry)))
+    .filter((other) => isPointsCredit(other) && other.tranche === entry.tranche && other.bucket === entry.bucket)
+    .reduce((sum, other) => sum + pointsOf(other), 0);
+  return Math.max(0, pointsOf(entry) - Math.max(0, closed + used - earlier));
 }
 
 export function isGiftRelease(entry: GiftLedgerEntry): boolean {
@@ -131,15 +136,23 @@ export function computePointsLedger(
   }
 
   const balances = { spendableWeekday: 0, spendableWeekend: 0, released: 0, reserved: 0, redeemed: 0, forfeited: 0, held: 0 };
+  const counted = new Set<string>();
+  const freshExpiry = new Map<string, GiftLedgerEntry>();
   for (const release of entries.filter(isPointsCredit)) {
     const { bucket, tranche } = release;
+    const key = `${tranche}:${bucket}`;
     let unused = trancheAvailable(release, entries, movement);
     if (expired && unused > 0) {
-      append({ tranche, bucket, type: "expiry", points: unused, date: terms.validityEndDate, reference: null, actorId: "system" });
+      // One expiry row per gift year and bucket, as the database keeps it.
+      const same = freshExpiry.get(key);
+      if (same) same.points += unused;
+      else freshExpiry.set(key, append({ tranche, bucket, type: "expiry", points: unused, date: terms.validityEndDate, reference: null, actorId: "system" }));
       unused = 0;
     }
     balances.released += release.points;
     balances[bucket === "weekday" ? "spendableWeekday" : "spendableWeekend"] += unused;
+    if (counted.has(key)) continue;
+    counted.add(key);
     balances.reserved += movement?.reserved[tranche]?.[bucket] ?? 0;
     balances.redeemed += movement?.redeemed[tranche]?.[bucket] ?? 0;
     balances.forfeited += movement?.forfeited[tranche]?.[bucket] ?? 0;

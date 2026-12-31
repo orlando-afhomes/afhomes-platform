@@ -30,7 +30,7 @@ export const ADMIN_NAV_ICONS: Partial<Record<AdminNavKey, LucideIcon>> = {
   commissions: Percent,
   membership: IdCard,
   "stay-points": Coins,
-  redemption: Hotel,
+  bookings: Hotel,
   "vip-products": Settings,
   experiences: Mountain,
   "sales-network": Network,

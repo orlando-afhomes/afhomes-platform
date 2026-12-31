@@ -21,6 +21,11 @@ const INSIDE: Record<string, { tab: (typeof TABS)[number]["key"]; up: string }> 
   "/customer/claim": { tab: "points", up: "/customer/points" },
   "/customer/receipt": { tab: "points", up: "/customer/purchases" },
   "/customer/buy": { tab: "card", up: "/customer/card" },
+  "/customer/messages": { tab: "home", up: HOME },
+  "/customer/places": { tab: "home", up: HOME },
+  "/customer/bookings": { tab: "home", up: HOME },
+  "/customer/bookings/room": { tab: "home", up: "/customer/bookings" },
+  "/customer/bookings/table": { tab: "home", up: "/customer/bookings" },
 };
 
 type Text = Record<(typeof TABS)[number]["key"] | "back" | "menu" | "call" | "callShort" | "appName", string>;

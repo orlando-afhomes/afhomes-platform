@@ -12,7 +12,7 @@ const AREA_HREFS: Record<string, string> = {
   Commissions: "/admin/commissions",
   Membership: "/admin/membership",
   "Stay Points": "/admin/stay-points",
-  Redemption: "/admin/redemption",
+  Bookings: "/admin/bookings",
   Settings: "/admin/vip-products",
   Experiences: "/admin/experiences",
   "Sales Network": "/admin/sales-network",

@@ -38,6 +38,16 @@ describe("selectSample and the member app", () => {
     expect([...read, ...deletes.keys(), queries].join(" ")).not.toMatch(/portalReceipt/i);
   });
 
+  it("selects the bookings of a sample card, stays before their points", async () => {
+    const { deletes, read } = await select(localSchema);
+    expect(read).toEqual(expect.arrayContaining(["stayBookings", "stayPointsMovements", "stayNightClaims", "stayWaits", "tableBookings"]));
+    const order = [...deletes.keys()];
+    expect(order.indexOf("stayPointsMovement")).toBeGreaterThan(order.indexOf("stayBooking"));
+    expect(order.indexOf("stayBooking")).toBeGreaterThan(order.indexOf("membership"));
+    const without = await select(localSchema.replace(/^type (StayBooking|StayNightClaim|StayPointsMovement|StayWait|TableBooking) [\s\S]*?^\}\r?\n/gm, ""));
+    expect([...without.read, ...without.deletes.keys(), without.queries].join(" ")).not.toMatch(/stayBooking|stayWait|tableBooking|stayNight/i);
+  });
+
   it("never asks for those tables on a database that does not have them yet", async () => {
     expect(withoutPortal).not.toContain("PortalAccess @table");
     const { deletes, read, queries } = await select(withoutPortal);

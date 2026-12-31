@@ -1,5 +1,6 @@
 import "server-only";
 import { movementFrom } from "@/modules/stay-points/movement";
+import type { MovementRow } from "@/modules/booking/types";
 import type { Contract } from "@/modules/contracts/types";
 import type { Commission, CommissionClawback, CommissionPayoutList, CommissionRatePeriod, CommissionRateSetting } from "@/modules/commissions/types";
 import type { Designation } from "@/modules/organization/types";
@@ -517,6 +518,23 @@ function toLedgerEntry(row: LedgerEntryRow): GiftLedgerEntry {
   };
 }
 
+type MovementDbRow = { tranche: number; bucket: string; type: string; points: number; date: string; booking: { id: string; status: string; checkIn: string; checkOut: string; roomName: string; reference: string; customer: { id: string } } };
+const MOVEMENT_FIELDS = "tranche bucket type points date booking { id status checkIn checkOut roomName reference customer { id } }";
+
+function toMovement(row: MovementDbRow): MovementRow {
+  const { id, customer, ...booking } = row.booking;
+  return {
+    bookingId: id, tranche: row.tranche, bucket: row.bucket as PointsBucket, type: row.type as MovementRow["type"], points: row.points, date: row.date,
+    booking: { ...booking, status: booking.status as MovementRow["booking"]["status"], customerId: customer.id },
+  };
+}
+
+/** Every points movement of the stays booked with one card (doc 10 section 13). */
+export async function loadMovements(membershipId: string): Promise<MovementRow[]> {
+  const rows = await listAll<MovementDbRow>("stayPointsMovements", MOVEMENT_FIELDS, { where: "{ membership: { id: { eq: $m } } }", orderBy: "[{ createdAt: ASC }, { tranche: ASC }, { bucket: ASC }, { type: ASC }]", variableDefinitions: "$m: UUID!", variables: { m: membershipId } });
+  return rows.map(toMovement);
+}
+
 /** SQL Connect returns at most 100 rows of a nested list and drops the rest silently, so a full list is read again in pages. */
 const NESTED_LIMIT = 100;
 
@@ -530,7 +548,7 @@ export async function loadMembershipRecord(membershipId: string, productCode: st
   // SQL Connect refuses the same relation twice in one selection, so the venue is widened in place.
   const spendFields = RESORT_SPEND_FIELDS.replace("venue { id }", "venue { id name }");
   const result = await dbRead<{
-    membership: { contract: ContractRow | null; bills: SpendWithPlace[]; waivers: WaiverRow[]; entries: LedgerEntryRow[]; receipts: ReceiptRow[] } | null;
+    membership: { contract: ContractRow | null; bills: SpendWithPlace[]; waivers: WaiverRow[]; entries: LedgerEntryRow[]; movements: MovementDbRow[]; receipts: ReceiptRow[] } | null;
     usage: Array<{ kind: string; status: string; data: unknown }>;
     products: Array<{ tierLevel: { name: string; colorKey: string } | null }>;
   }>(
@@ -541,6 +559,7 @@ export async function loadMembershipRecord(membershipId: string, productCode: st
         bills: resortSpends_on_membership(orderBy: [{ id: ASC }], limit: ${NESTED_LIMIT}) { ${spendFields} }
         waivers: stayPointsWaivers_on_membership(orderBy: [{ id: ASC }], limit: ${NESTED_LIMIT}) { ${WAIVER_FIELDS} }
         entries: stayPointsLedgerEntries_on_membership(orderBy: [{ date: ASC }], limit: ${NESTED_LIMIT}) { ${LEDGER_ENTRY_FIELDS} }
+        movements: stayPointsMovements_on_membership(orderBy: [{ createdAt: ASC }], limit: ${NESTED_LIMIT}) { ${MOVEMENT_FIELDS} }
         receipts: portalReceipts_on_membership(where: { status: { in: ["sent", "declined"] } }, orderBy: [{ createdAt: DESC }], limit: 50) { id customer { id } venue { name } date grossCentavos receiptNumber status declineReason decidedAt }
       }
       products(where: { code: { eq: $code } }, limit: 1) { tierLevel { name colorKey } }
@@ -550,10 +569,11 @@ export async function loadMembershipRecord(membershipId: string, productCode: st
   const row = result.membership;
   const all = <T>(field: string, selection: string, first: T[], orderBy?: string): Promise<T[]> | T[] => (first.length < NESTED_LIMIT ? first
     : listAll<T>(field, selection, { where: "{ membership: { id: { eq: $m } } }", orderBy, variableDefinitions: "$m: UUID!", variables: { m: membershipId } }));
-  const [bills, waivers, entries] = await Promise.all([
+  const [bills, waivers, entries, movements] = await Promise.all([
     all("resortSpends", spendFields, row?.bills ?? []),
     all("stayPointsWaivers", WAIVER_FIELDS, row?.waivers ?? []),
     all("stayPointsLedgerEntries", LEDGER_ENTRY_FIELDS, row?.entries ?? [], "[{ tranche: ASC }, { bucket: ASC }, { type: ASC }]"),
+    (row?.movements.length ?? 0) < NESTED_LIMIT ? (row?.movements ?? []).map(toMovement) : loadMovements(membershipId),
   ]);
   return {
     contract: row?.contract ? toContract(row.contract) : null,
@@ -563,7 +583,9 @@ export async function loadMembershipRecord(membershipId: string, productCode: st
     places: Object.fromEntries(bills.flatMap((bill) => (bill.venue ? [[bill.id, bill.venue.name]] : []))) as Record<string, string>,
     waivers: waivers.map(toWaiver),
     persisted: entries.map(toLedgerEntry),
+    // Hotel stays and counter slips; the member's own bookings are in `movements`.
     movement: movementFrom(result.usage.filter((item) => item.kind === "stay"), result.usage.filter((item) => item.kind === "slip")),
+    movements,
     receipts: (row?.receipts ?? []).map((receipt) => ({
       id: receipt.id, customerId: receipt.customer.id, place: receipt.venue?.name ?? null, date: receipt.date, number: receipt.receiptNumber,
       grossCentavos: int64ToCentavos(receipt.grossCentavos), status: receipt.status, reason: receipt.declineReason as ReceiptDeclineReason | null, decidedAt: receipt.decidedAt,

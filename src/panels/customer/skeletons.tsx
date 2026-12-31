@@ -20,7 +20,7 @@ export function HomeSkeleton() {
         {/* Holds the line of the picture's note. */}
         <p className="member-hero__note">&nbsp;</p>
       </div>
-      <div className="member-band member-columns"><Blocks names={["year", "latest", "bills"]} /></div>
+      <div className="member-band member-columns"><Blocks names={["rooms", "year", "latest", "bills"]} /></div>
       <div className="member-help"><Blocks names={["help"]} /></div>
     </div>
   );
@@ -37,6 +37,11 @@ const PAGES = {
   buy: { top: "member-head", head: ["title", "line"], body: "member-columns", blocks: ["bill", "year"] },
   claim: { top: "member-head", head: ["title", "claim"], body: "member-columns", blocks: ["auto", "year"] },
   receipt: { top: "member-head", head: ["title", "lead"], body: "member-band--narrow", blocks: ["form"] },
+  bookings: { top: "member-head", head: ["title", "lead"], body: "member-band--narrow", blocks: ["links", "list"] },
+  messages: { top: "member-head", head: ["title", "lead"], body: "member-band--narrow", blocks: ["events"] },
+  places: { top: "member-head", head: ["title", "line"], body: "member-columns", blocks: ["place", "place", "place"] },
+  stay: { top: "member-head", head: ["title", "lead"], body: "member-band--narrow", blocks: ["form"] },
+  table: { top: "member-head", head: ["title", "lead"], body: "member-band--narrow", blocks: ["form"] },
 } as const;
 
 export function PageSkeleton({ of }: { of: keyof typeof PAGES }) {

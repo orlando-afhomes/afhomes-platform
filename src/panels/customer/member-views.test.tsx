@@ -136,7 +136,7 @@ describe("a card that cannot be used", () => {
     const words = notice === "expired" ? "Expired on" : "Expires on";
     expect(page.querySelector(".member-vip")).toHaveTextContent(`${words} March 15, 2046`);
     expect(page.querySelector(".member-facts")).toHaveTextContent(`${words}March 15, 2046`);
-    expect(page).not.toHaveTextContent(/Good until|Show this QR code|bank card/);
+    expect(page).not.toHaveTextContent(/Good until|this QR code|bank card/);
     expect(screen.queryByRole("img", { name: "Your QR code" })).toBeNull();
     expect(page).toHaveTextContent("Please call us before you use your card.");
   });
@@ -149,9 +149,9 @@ describe("the card", () => {
     expect(screen.getByRole("img", { name: "Your QR code" })).toBeInTheDocument();
     expect(page.querySelector(".member-qr")).toHaveTextContent("Rosa Maria Santos26031500012G1C01S");
     expect([...page.querySelectorAll(".member-steps li")].map((step) => step.textContent)).toEqual([
-      "Show this QR code and a valid ID to our staff before you pay.",
+      "Show your VIP card, this QR code and a valid photo ID to our staff before you pay.",
       "Our staff take 25% off your bill. Taxes, tips and sale items have no discount.",
-      "Pay in cash or by bank card, and keep your receipt.",
+      "Pay in cash, by bank card or by e-wallet, and keep your receipt.",
     ]);
     // The code comes before the details, so a phone shows it without a long scroll.
     expect(page.querySelector(".member-qr")!.compareDocumentPosition(page.querySelector(".member-facts")!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);

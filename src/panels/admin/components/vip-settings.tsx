@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { BedDouble, CalendarDays, CalendarX, ChevronLeft, ChevronRight, CreditCard, DoorOpen, Hotel, Pencil, Plus, Store, Ticket, Trash2, TriangleAlert, UserRound, type LucideIcon } from "lucide-react";
+import { BedDouble, CalendarDays, CalendarX, FileText, ChevronLeft, ChevronRight, CreditCard, DoorOpen, Hotel, Pencil, Plus, Store, Ticket, Trash2, TriangleAlert, UserRound, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { useVipAct } from "@/data/business-queries";
 import type { VipActionInput, VipField, VipSettings } from "@/data/contracts/vip-work";
 import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
 import { FormDialog } from "@/shared/components/modern/form-dialog";
-import { CheckboxField, TextField } from "@/shared/forms/modern";
+import { POS_DATE_FORMATS } from "@/modules/stay-points/pos-csv";
+import { CheckboxField, SelectField, TextField } from "@/shared/forms/modern";
 import { StandardDateField } from "@/shared/forms/modern/date-field";
 import { formatDate } from "@/shared/lib/format-date";
 import { centavosToInputText, formatPeso } from "@/shared/lib/money";
@@ -15,7 +16,7 @@ import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 
 const PAGE = 6;
-type Kind = "rooms" | "holidays" | "cancel" | "fees" | "counters" | "officers" | "limits";
+type Kind = "rooms" | "holidays" | "cancel" | "fees" | "counters" | "officers" | "limits" | "pos";
 type Edit = { action: string; title: string; description?: string; fields: VipField[]; values: Record<string, string> };
 type Removal = { what: "room" | "holiday" | "counter" | "officer"; key: string; label: string };
 type Row = { key: string; name: string; note?: string; value?: string; edit?: Edit; remove?: Removal };
@@ -28,11 +29,12 @@ const KINDS: Record<Kind, { title: string; help: string; icon: LucideIcon; searc
   counters: { title: "Counters", help: "Places where members use their card.", icon: Store, search: "Search a counter" },
   officers: { title: "VIP Officers", help: "Names as printed by the cashier system.", icon: UserRound, search: "Search a name" },
   limits: { title: "Unusual Use Limits", help: "The app flags a card that goes over these.", icon: TriangleAlert },
+  pos: { title: "Cashier File Dates", help: "How the cashier system writes dates in its files.", icon: FileText },
 };
 const GROUPS: { title: string; icon: LucideIcon; kinds: Kind[] }[] = [
   { title: "Hotel", icon: Hotel, kinds: ["rooms", "holidays", "cancel"] },
   { title: "Entrance", icon: DoorOpen, kinds: ["fees"] },
-  { title: "Counter And Card Use", icon: CreditCard, kinds: ["counters", "officers", "limits"] },
+  { title: "Counter And Card Use", icon: CreditCard, kinds: ["counters", "officers", "limits", "pos"] },
 ];
 
 const many = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -76,6 +78,7 @@ export function VipSettingsPanel({ settings }: { settings: VipSettings }) {
     counters: { label: "Add Counter", icon: Plus, edit: { action: "counter", title: "Add Counter", values: {}, fields: counterFields } },
     officers: { label: "Add Officer", icon: Plus, edit: { action: "officer", title: "Add Officer", values: {}, fields: officerFields } },
     limits: { label: "Edit Limits", icon: Pencil, edit: { action: "limits", title: "Edit Limits", values: Object.fromEntries(Object.entries(limits).map(([key, value]) => [key, String(value)])), fields: limitFields } },
+    pos: { label: "Change Format", icon: Pencil, edit: { action: "pos", title: "Cashier File Dates", description: "YYYY-MM-DD is always read.", values: { format: settings.posDateFormat }, fields: [{ ...field("format", "Date Format", "select"), options: POS_DATE_FORMATS.map((value) => ({ value, label: value })) }] } },
   };
 
   const rowsOf: Record<Kind, () => Row[]> = {
@@ -92,7 +95,7 @@ export function VipSettingsPanel({ settings }: { settings: VipSettings }) {
         remove: { what: "room", key: name, label: name },
       };
     }),
-    holidays: () => [...settings.holidays].sort().map((date) => ({ key: date, name: formatDate(date), remove: { what: "holiday", key: date, label: formatDate(date) } })),
+    holidays: () => [...settings.holidays].sort((a, b) => a.date.localeCompare(b.date)).map(({ date, name }) => ({ key: date, name: formatDate(date), note: name, remove: { what: "holiday", key: date, label: name ? `${name}, ${formatDate(date)}` : formatDate(date) } })),
     cancel: () => [{ key: "cancel", name: "Free Until", value: `${many(settings.cancelDays, "day")} before check-in` }],
     fees: () => (fee ? ([["Weekday", "weekdayCentavos"], ["Weekend And Holiday", "weekendCentavos"]] as const).map(([name, key]) => ({
       key, name,
@@ -102,12 +105,13 @@ export function VipSettingsPanel({ settings }: { settings: VipSettings }) {
     counters: () => settings.counters.map((item) => ({ key: item.name, name: item.name, note: item.hasOfficer ? "Has a VIP Officer" : "No VIP Officer", edit: { action: "counter", title: "Edit Counter", values: { previous: item.name, name: item.name, hasOfficer: item.hasOfficer ? "true" : "" }, fields: counterFields }, remove: { what: "counter", key: item.name, label: item.name } })),
     officers: () => settings.officers.map((name) => ({ key: name, name, edit: { action: "officer", title: "Edit Officer", values: { previous: name, name }, fields: officerFields }, remove: { what: "officer", key: name, label: name } })),
     limits: () => ([["Visits A Month", String(limits.visitsPerMonth)], ["Companions A Visit", String(limits.companionsPerVisit)], ["Minutes Between Two Counters", `${limits.minutesBetween} min`], ["Slips With The Same Cashier", String(limits.repeatsSameCashier)]] as const).map(([name, value]) => ({ key: name, name, value })),
+    pos: () => [{ key: "pos", name: "Date Format", value: settings.posDateFormat }],
   };
 
   const summary: Record<Kind, string> = {
     rooms: many(roomNames.length, "room"), holidays: many(settings.holidays.length, "day"), cancel: `${many(settings.cancelDays, "day")} before`,
     fees: fee ? `${formatPeso(fee.weekdayCentavos)} and ${formatPeso(fee.weekendCentavos)}` : "Not set",
-    counters: many(settings.counters.length, "counter"), officers: many(settings.officers.length, "officer"), limits: "4 limits",
+    counters: many(settings.counters.length, "counter"), officers: many(settings.officers.length, "officer"), limits: "4 limits", pos: settings.posDateFormat,
   };
 
   const send = async (input: VipActionInput) => {
@@ -203,6 +207,7 @@ export function VipSettingsPanel({ settings }: { settings: VipSettings }) {
           onClose={() => setEdit(null)} onSubmit={() => void send({ action: edit.action, id: null, values: edit.values })}>
           {edit.fields.map((item) => {
             const props = { label: item.label, required: item.required, value: edit.values[item.name] ?? "", onChange: set(item.name) };
+            if (item.type === "select") return <SelectField key={item.name} {...props} options={item.options ?? []} />;
             if (item.type === "date") return <StandardDateField key={item.name} {...props} />;
             if (item.type === "checkbox") return <CheckboxField key={item.name} label={item.label} checked={edit.values[item.name] === "true"} onChange={(checked) => set(item.name)(checked ? "true" : "")} />;
             return <TextField key={item.name} {...props} placeholder={item.placeholder} inputMode={item.type === "number" ? "decimal" : undefined} />;

@@ -4,7 +4,7 @@ export type AuditModule =
 
 export type AuditEntityType =
   | "member" | "accreditation" | "registration" | "account" | "staff" | "department-role" | "custom-role" | "system-role" | "department"
-  | "customer" | "customer-import" | "customer-export" | "report-export" | "product" | "payment-scheme" | "contract" | "sale" | "payment" | "membership" | "commission" | "commission-position-rate" | "commission-rate-period" | "resort-spend" | "reconciliation" | "redemption-booking" | "redemption-config" | "reference-entry" | "tier-level" | "outlet" | "promo" | "igp-project" | "igp-unit" | "experience" | "restaurant-reservation" | "member-receipt";
+  | "customer" | "customer-import" | "customer-export" | "report-export" | "product" | "payment-scheme" | "contract" | "sale" | "payment" | "membership" | "commission" | "commission-position-rate" | "commission-rate-period" | "resort-spend" | "reconciliation" | "redemption-booking" | "redemption-config" | "reference-entry" | "tier-level" | "outlet" | "promo" | "igp-project" | "igp-unit" | "experience" | "restaurant-reservation" | "member-receipt" | "stay-wait";
 
 /** Minimal append-only mock audit event for Sales Network / Accreditation / Organization actions. */
 export type AuditEvent = {
@@ -62,7 +62,7 @@ export const AUDIT_MODULES = [
 ] as const satisfies ReadonlyArray<AuditEvent["module"]>;
 export const AUDIT_ENTITY_TYPES = [
   "member", "accreditation", "registration", "account", "staff", "department-role", "custom-role", "system-role", "department",
-  "customer", "report-export", "product", "payment-scheme", "contract", "sale", "payment", "membership", "commission", "commission-position-rate", "commission-rate-period", "resort-spend", "reconciliation", "redemption-booking", "redemption-config", "reference-entry", "tier-level", "outlet", "promo", "igp-project", "igp-unit", "experience", "member-receipt",
+  "customer", "report-export", "product", "payment-scheme", "contract", "sale", "payment", "membership", "commission", "commission-position-rate", "commission-rate-period", "resort-spend", "reconciliation", "redemption-booking", "redemption-config", "reference-entry", "tier-level", "outlet", "promo", "igp-project", "igp-unit", "experience", "member-receipt", "restaurant-reservation", "stay-wait",
 ] as const satisfies ReadonlyArray<AuditEvent["entityType"]>;
 
 /** Plain labels for record types whose automatic title-casing reads wrong (acronyms, sentence case). */
@@ -73,6 +73,10 @@ export const AUDIT_ENTITY_LABELS: Partial<Record<AuditEvent["entityType"], strin
   "custom-role": "Custom role",
   "system-role": "System role",
   "commission-rate-period": "Commission rate period",
+  "redemption-booking": "Room stay",
+  "redemption-config": "Booking setup",
+  "restaurant-reservation": "Restaurant table",
+  "stay-wait": "Waiting list",
 };
 
 export const AUDIT_DEFAULT_PAGE_SIZE = 25;
@@ -112,6 +116,10 @@ export const AUDIT_MODULE_BY_ENTITY: Readonly<Record<string, AuditModule>> = {
   "commission-rate-period": "commissions",
   "resort-spend": "stay-points",
   "member-receipt": "stay-points",
+  "redemption-booking": "stay-points",
+  "redemption-config": "stay-points",
+  "restaurant-reservation": "stay-points",
+  "stay-wait": "stay-points",
 };
 
 /** Filters and paging for the read-only audit history. Every field is optional. */
@@ -328,6 +336,7 @@ export const BUSINESS_AUDIT_ACTIONS = {
   PAPER_PAD_REGISTERED: "PAPER_PAD_REGISTERED",
   PAPER_PAD_RETURNED: "PAPER_PAD_RETURNED",
   COUNTER_CHECKED: "COUNTER_CHECKED",
+  POINTS_DAY_SIGNED: "POINTS_DAY_SIGNED",
   COMPLAINT_RECORDED: "COMPLAINT_RECORDED",
   COMPLAINT_RESOLVED: "COMPLAINT_RESOLVED",
   VIP_SETTING_CHANGED: "VIP_SETTING_CHANGED",
@@ -373,6 +382,7 @@ export const BUSINESS_AUDIT_ACTIONS = {
   COMMISSION_CONTRACT_START_RECORDED: "COMMISSION_CONTRACT_START_RECORDED",
   COMMISSION_ALLOWANCE_REVIEWED: "COMMISSION_ALLOWANCE_REVIEWED",
   POINTS_ACTIVATION_DEEMED: "POINTS_ACTIVATION_DEEMED",
+  POINTS_ACTIVATION_FIRST_STAY: "POINTS_ACTIVATION_FIRST_STAY",
   STAY_POINTS_RELEASED: "STAY_POINTS_RELEASED",
   STAY_POINTS_EXPIRED: "STAY_POINTS_EXPIRED",
   STAY_POINTS_TRANSFERRED: "STAY_POINTS_TRANSFERRED",
@@ -392,6 +402,30 @@ export const BUSINESS_AUDIT_ACTIONS = {
   MEMBER_RECEIPT_SENT: "MEMBER_RECEIPT_SENT",
   MEMBER_RECEIPT_SAVED: "MEMBER_RECEIPT_SAVED",
   MEMBER_RECEIPT_DECLINED: "MEMBER_RECEIPT_DECLINED",
+  STAY_REQUESTED: "STAY_REQUESTED",
+  STAY_CONFIRMED: "STAY_CONFIRMED",
+  STAY_PAYMENT_NEEDED: "STAY_PAYMENT_NEEDED",
+  STAY_PAYMENT_APPROVED: "STAY_PAYMENT_APPROVED",
+  STAY_MONEY_SETTLED: "STAY_MONEY_SETTLED",
+  STAY_DECLINED: "STAY_DECLINED",
+  STAY_CANCELLED: "STAY_CANCELLED",
+  STAY_CANCELLED_LATE: "STAY_CANCELLED_LATE",
+  STAY_CHECKED_IN: "STAY_CHECKED_IN",
+  STAY_COMPLETED: "STAY_COMPLETED",
+  STAY_NO_SHOW: "STAY_NO_SHOW",
+  TABLE_REQUESTED: "TABLE_REQUESTED",
+  TABLE_CONFIRMED: "TABLE_CONFIRMED",
+  TABLE_DECLINED: "TABLE_DECLINED",
+  TABLE_CANCELLED: "TABLE_CANCELLED",
+  TABLE_COMPLETED: "TABLE_COMPLETED",
+  TABLE_MISSED: "TABLE_MISSED",
+  ROOM_WAIT_JOINED: "ROOM_WAIT_JOINED",
+  ROOM_WAIT_OFFERED: "ROOM_WAIT_OFFERED",
+  ROOM_WAIT_ENDED: "ROOM_WAIT_ENDED",
+  BOOKING_PLACE_CHANGED: "BOOKING_PLACE_CHANGED",
+  BOOKING_ROOM_CHANGED: "BOOKING_ROOM_CHANGED",
+  BOOKING_HOLIDAY_ADDED: "BOOKING_HOLIDAY_ADDED",
+  BOOKING_HOLIDAY_REMOVED: "BOOKING_HOLIDAY_REMOVED",
   RESORT_BILL_ENTERED: "RESORT_BILL_ENTERED",
   POS_BILLS_UPLOADED: "POS_BILLS_UPLOADED",
   RESORT_BILL_APPROVED: "RESORT_BILL_APPROVED",

@@ -84,6 +84,7 @@ describe.skipIf(!up)("card level change (emulators)", () => {
       `query($ids: [UUID!]) { memberships(where: { contract: { id: { in: $ids } } }) { id } }`, { ids: contractIds }).catch(() => ({ memberships: [] }));
     const membershipIds = membershipsOfContracts.memberships.map((row) => row.id);
     for (const membershipId of membershipIds) {
+      await db.dbWrite(`mutation($m: UUID!) @transaction { stayPointsMovement_deleteMany(where: { membership: { id: { eq: $m } } }) stayBooking_deleteMany(where: { membership: { id: { eq: $m } } }) }`, { m: membershipId }).catch(() => undefined);
       await db.dbWrite(`mutation($m: UUID!) { stayPointsLedgerEntry_deleteMany(where: { membership: { id: { eq: $m } } }) }`, { m: membershipId }).catch(() => undefined);
       await db.dbWrite(`mutation($m: UUID!) { resortSpend_deleteMany(where: { membership: { id: { eq: $m } } }) }`, { m: membershipId }).catch(() => undefined);
       await db.dbWrite(`mutation($m: UUID!) { stayPointsWaiver_deleteMany(where: { membership: { id: { eq: $m } } }) }`, { m: membershipId }).catch(() => undefined);
@@ -375,6 +376,14 @@ describe.skipIf(!up)("card level change (emulators)", () => {
     expect(approvedBill.ledger!.balances.spendableWeekend).toBeGreaterThanOrEqual(3_000);
     // As if no staff screen had opened this card since the gift fell due: nothing is recorded yet.
     await db.dbWrite(`mutation($m: UUID!) { stayPointsLedgerEntry_deleteMany(where: { membership: { id: { eq: $m } } }) }`, { m: oldMembership!.id });
+    // A confirmed stay on the old card keeps a room and 1,000 of its points.
+    const stayId = crypto.randomUUID().replaceAll("-", "");
+    const arrival = addDaysToDate(manilaToday(), 9)!;
+    await db.dbWrite(`mutation($s: StayBooking_Data!, $c: StayNightClaim_Data!, $p: StayPointsMovement_Data!) @transaction { stayBooking_insert(data: $s) stayNightClaim_insert(data: $c) stayPointsMovement_insert(data: $p) }`, {
+      s: { id: stayId, membershipId: oldMembership!.id, customerId: oldMembership!.customerId, reference: `RDM-TC-${suffix}`, vipNumber: "TC", venueKey: "resort", roomKey: `tier-change-${suffix}`, roomName: "Test room", checkIn: arrival, checkOut: addDaysToDate(arrival, 1), guests: 1, nights: [], weekdayPoints: 1_000, weekendPoints: 0, moneyNights: 0, status: "confirmed", cutoffAt: `${arrival}T00:00:00Z`, openKey: `tc-${suffix}`, createdVia: "member" },
+      c: { roomKey: `tier-change-${suffix}`, unit: 1, date: arrival, membershipId: oldMembership!.id, bookingId: stayId },
+      p: { bookingId: stayId, membershipId: oldMembership!.id, tranche: 1, bucket: "weekday", type: "reserve", points: 1_000, vipNumber: "TC", date: manilaToday() },
+    });
 
     await tierChange.requestTierChange(clerk, contractId, {
       productCode: "S1", schemeId: "scheme-spot-cash", signedReference: "TC-RA-S1-002", reason: "Customer moved from Bronze to Silver.",
@@ -382,6 +391,11 @@ describe.skipIf(!up)("card level change (emulators)", () => {
     await tierChange.approveTierChange(admin, contractId);
     const changed = await tierChange.confirmTierChange(finance, contractId);
     expect((await records.loadMembership(oldMembership!.id))!.status).toBe("cancelled");
+    // The stay ended with the old card; its room is free and its points went back, so the new card carries them all.
+    const ended = await db.dbRead<{ stayBooking: { status: string; endedBy: string }; stayNightClaims: unknown[] }>(
+      `query($id: UUID!, $room: String!) { stayBooking(id: $id) { status endedBy } stayNightClaims(where: { roomKey: { eq: $room } }) { unit } }`, { id: stayId, room: `tier-change-${suffix}` });
+    expect(ended).toEqual({ stayBooking: { status: "cancelled", endedBy: "afhomes" }, stayNightClaims: [] });
+    expect((await records.loadMovements(oldMembership!.id)).map((row) => row.type).sort()).toEqual(["reserve", "return"]);
     const replacementId = changed.replacedByContractId!;
     expect(await records.loadMembershipForContract(replacementId)).toBeNull();
 

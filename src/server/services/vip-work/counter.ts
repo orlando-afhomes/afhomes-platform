@@ -2,16 +2,17 @@ import "server-only";
 import type { VipActionInput, VipActionResult, VipView } from "@/data/contracts/vip-work";
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import { hasOperationPermission } from "@/modules/identity/permissions";
-import { pesosToCentavos, readCsv } from "@/modules/stay-points/pos-csv";
+import { pesosToCentavos, POS_DEFAULT, posDate, readCsv, type PosDateFormat } from "@/modules/stay-points/pos-csv";
 import { checkPosLines, nightBucket, type PosLine } from "@/modules/vip-work/rules";
 import { formatDate } from "@/shared/lib/format-date";
 import { humanize } from "@/shared/lib/humanize";
 import { formatPeso } from "@/shared/lib/money";
 import type { Actor } from "@/server/auth/actor";
 import { requireOperation } from "@/server/auth/authorize";
-import { conflict, invalid, today } from "@/server/services/common";
+import { loadHolidayDates } from "@/server/repositories/booking";
+import { assertSecondPerson, conflict, invalid, today } from "@/server/services/common";
 import type { PointsSlip } from "@/server/services/vip-work/movement";
-import { allocate, firstUse, lockCard } from "@/server/services/vip-work/points";
+import { allocate, availablePoints, firstUse, lockCard } from "@/server/services/vip-work/points";
 import {
   audit, card, count, dateValue, findRecord, insertFx, loadRecords, loadSetting, money, nextNumber, save, switchedOn, text, updateFx, visibleCards, type Fx,
 } from "@/server/services/vip-work/store";
@@ -66,7 +67,7 @@ export async function view(actor: Actor): Promise<VipView> {
 }
 
 /** The company's daily POS VIP lines template. */
-function posLines(content: string): PosLine[] {
+function posLines(content: string, format: PosDateFormat): PosLine[] {
   const [header, ...body] = readCsv(content);
   const names = (header ?? []).map((name) => name.trim().toLowerCase());
   const needed = ["date", "time", "counter", "bill no", "cashier", "authorised by", "line type", "amount", "reference", "card no"];
@@ -75,7 +76,10 @@ function posLines(content: string): PosLine[] {
   if (!body.length || body.length > 2000) throw invalid("Upload 1 to 2000 lines.", { file: "Check the number of lines." });
   return body.map((values, index) => {
     const at = (name: string) => (values[names.indexOf(name)] ?? "").trim();
-    return { line: index + 2, date: at("date"), time: at("time"), counter: at("counter"), billNo: at("bill no"), cashier: at("cashier"), officer: at("authorised by"), type: at("line type"), amountCentavos: pesosToCentavos(at("amount")) ?? -1, reference: at("reference"), cardNo: at("card no") };
+    const date = posDate(at("date"), format);
+    // An unread date would match no slip, and the check would find nothing wrong.
+    if (!date) throw invalid(`Line ${index + 2}: the date must be ${format}. The format is set in VIP Settings.`, { file: "Check the dates." });
+    return { line: index + 2, date, time: at("time"), counter: at("counter"), billNo: at("bill no"), cashier: at("cashier"), officer: at("authorised by"), type: at("line type"), amountCentavos: pesosToCentavos(at("amount")) ?? -1, reference: at("reference"), cardNo: at("card no") };
   });
 }
 
@@ -95,10 +99,12 @@ export async function act(actor: Actor, input: VipActionInput): Promise<VipActio
     const guards: Fx[] = [];
     if (text(input, "type", "the benefit") === "points") {
       if (amountCentavos % 100) throw invalid("Points are whole pesos.", { amount: "No centavos." });
-      const bucket = nightBucket(today(), (await loadSetting("hotel", { holidays: [] as string[] })).value.holidays);
+      const bucket = nightBucket(today(), await loadHolidayDates());
+      // The card is read before its points: a use of points saved in between then refuses this one.
+      await availablePoints(actor, membership.id);
+      const current = (await card(actor, membership.id)).membership;
       const [parts] = await allocate(actor, membership.id, [{ bucket, points: amountCentavos / 100 }]);
       points = { bucket, parts };
-      const current = (await card(actor, membership.id)).membership;
       guards.push(lockCard(current), ...firstUse(current));
     }
     const slip: Slip = { ...points, number: await nextNumber("slip", "VS"), vipNumber: membership.cardId!, name, counter: counter.name, amountCentavos, officer };
@@ -119,6 +125,7 @@ export async function act(actor: Actor, input: VipActionInput): Promise<VipActio
     const found = await findRecord<Slip>(input.id, "slip");
     if (found.status === "voided" || found.date !== today()) throw conflict("not_voidable", "A slip can be voided on the same day only.");
     const reason = text(input, "reason", "the reason");
+    assertSecondPerson(actor, found.createdByUser, reason);
     await save(actor, [updateFx("row", found, "voided", { ...found.data, voidReason: reason })], [audit(BUSINESS_AUDIT_ACTIONS.COUNTER_SLIP_VOIDED, found.membershipRef!, "membership", { displayReference: found.data.number, reason })]);
     return { message: "Slip voided." };
   }
@@ -149,7 +156,7 @@ export async function act(actor: Actor, input: VipActionInput): Promise<VipActio
   }
   requireOperation(actor, "vip.accounting");
   if (input.action === "pos-check") {
-    const lines = posLines(text(input, "file", "the file"));
+    const lines = posLines(text(input, "file", "the file"), (await loadSetting("pos", POS_DEFAULT)).value.dateFormat);
     // A paper slip is written on the POS line by its pad number.
     const slips = (await loadRecords<Slip>("slip")).map((item) => ({ number: item.data.number.replace(/^PAPER-/, ""), amountCentavos: item.data.amountCentavos, voided: item.status === "voided", points: Boolean(item.data.bucket), date: item.date }));
     const officers = (await loadSetting("counter", COUNTER_DEFAULT)).value.officers ?? [];

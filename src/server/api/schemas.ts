@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { PrepareContractInput } from "@/data/contracts/contract-repository";
 import type { SubmitPaymentInput } from "@/data/contracts/payment-repository";
 import { AUDIT_ENTITY_TYPES, AUDIT_MODULES } from "@/modules/audit/types";
+import { TABLE_OCCASIONS } from "@/modules/booking/types";
 import { RECEIPT_DECLINE_REASONS } from "@/modules/customer-portal/receipts";
 import type { CustomerDraftInput } from "@/modules/customers/types";
 import { PAYMENT_METHODS, PAYMENT_PURPOSES } from "@/modules/finance/types";
@@ -791,7 +792,53 @@ export const PortalActivateBody = z.strictObject({ vipNumber: z.string().max(60)
 export const PortalSignInBody = z.strictObject({ vipNumber: z.string().max(60), pin: z.string().max(40), turnstileToken: z.string().max(4096) });
 /** `auto` turns automatic claiming on or off; without it this only claims. */
 export const PortalClaimBody = z.strictObject({ auto: z.boolean().optional() });
+/** Ids of the messages the member's screen showed. */
+export const PortalMessagesBody = z.strictObject({ seen: z.array(z.string().min(1).max(120)).max(100) });
 export const PortalReceiptBody = z.strictObject({ venueId: idField, date: dateOnly, grossCentavos: z.number().int().min(1), receiptNumber: z.string().min(1).max(60) });
+const stayRequest = {
+  roomKey: z.string().min(1).max(60), checkIn: dateOnly, checkOut: dateOnly, guests: z.number().int().min(1).max(50), usePoints: z.boolean(), note: z.string().max(500).optional(),
+  expected: z.strictObject({ weekdayPoints: z.number().int().min(0), weekendPoints: z.number().int().min(0), moneyNights: z.number().int().min(0), moneyCentavos: z.number().int().min(0).nullable() }),
+};
+const tableRequest = {
+  venueKey: z.enum(["hotel", "resort", "alm"]), date: dateOnly, time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Choose a time."), people: z.number().int().min(1).max(50),
+  occasion: z.enum(TABLE_OCCASIONS).optional(), note: z.string().max(500).optional(),
+};
+export const PortalStayBody = z.strictObject(stayRequest);
+export const PortalTableBody = z.strictObject(tableRequest);
+export const PortalWaitBody = z.strictObject({ roomKey: z.string().min(1).max(60), date: dateOnly });
+export const PortalCancelBody = z.strictObject({ expected: z.enum(["free", "late"]) });
+const bookingReason = z.string().trim().min(1, "Write the reason.").max(300);
+export const BookingActionBody = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("stay-accept"), id: idField, moneyCentavos: z.number().int().min(1).max(1_000_000_000).optional(), reason: z.string().trim().max(300).optional() }),
+  z.strictObject({ action: z.literal("stay-decline"), id: idField, reason: bookingReason }),
+  z.strictObject({ action: z.literal("stay-payment"), id: idField, reference: z.string().trim().min(1).max(60) }),
+  z.strictObject({ action: z.literal("stay-settled"), id: idField, note: bookingReason }),
+  z.strictObject({ action: z.literal("stay-cancel"), id: idField, by: z.enum(["member", "afhomes"]), reason: bookingReason, expected: z.enum(["free", "late"]) }),
+  z.strictObject({ action: z.literal("stay-check-in"), id: idField, holder: z.enum(["primary", "supplementary"]), idChecked: z.literal(true, "Check the guest's valid ID first.") }),
+  z.strictObject({ action: z.literal("stay-complete"), id: idField, nightsStayed: z.number().int().min(1).max(31) }),
+  z.strictObject({ action: z.literal("stay-no-show"), id: idField, reason: bookingReason }),
+  z.strictObject({ action: z.literal("table-confirm"), id: idField }),
+  z.strictObject({ action: z.literal("table-decline"), id: idField, reason: bookingReason }),
+  z.strictObject({ action: z.literal("table-cancel"), id: idField, reason: bookingReason }),
+  z.strictObject({ action: z.literal("table-came"), id: idField }),
+  z.strictObject({ action: z.literal("table-missed"), id: idField }),
+  z.strictObject({ action: z.literal("wait-offer"), id: idField }),
+  z.strictObject({ action: z.literal("wait-end"), id: idField }),
+  z.strictObject({ action: z.literal("stay-new"), membershipId: idField, ...stayRequest }),
+  z.strictObject({ action: z.literal("table-new"), membershipId: idField, ...tableRequest }),
+]);
+const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use the time format HH:MM.");
+export const BookingSetupBody = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("venue"), key: z.enum(["hotel", "resort", "alm"]), version: z.number().int().min(0), open: z.boolean(), closedDates: z.array(dateOnly).max(400), cutoffHours: z.number().int().min(0).max(720),
+    checkInTime: clock, closedWeekdays: z.array(z.number().int().min(0).max(6)).max(7), tableTimes: z.array(clock).max(48), tableSeats: z.number().int().min(0).max(1000),
+  }),
+  z.strictObject({
+    action: z.literal("room"), key: z.string().min(1).max(60), version: z.number().int().min(0), units: z.number().int().min(0).max(200), maxGuests: z.number().int().min(1).max(50),
+  }),
+  z.strictObject({ action: z.literal("holiday-add"), date: dateOnly, name: z.string().trim().min(1).max(80) }),
+  z.strictObject({ action: z.literal("holiday-remove"), date: dateOnly }),
+]);
 export const CardScanBody = z.strictObject({ code: z.string().min(1).max(200) });
 export const CardActionBody = z.discriminatedUnion("action", [
   z.object({ action: z.literal("report"), condition: z.enum(["lost", "stolen", "damaged"]), reason: z.string().max(500), idCheck: z.string().max(200), feeReceipt: z.string().max(100) }),

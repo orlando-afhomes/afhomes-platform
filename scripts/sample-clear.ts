@@ -84,7 +84,7 @@ do {
 } while (pageToken);
 
 const bucket = getStorage(app).bucket();
-const prefixes = [...owned.get("payment")!.map((id) => `payments/${id}/`), ...owned.get("portalAccess")!.map((id) => `portal/${id}/`)];
+const prefixes = [...owned.get("payment")!.map((id) => `payments/${id}/`), ...owned.get("portalAccess")!.map((id) => `portal/${id}/`), ...owned.get("portalReceipt")!.map((id) => `portal-receipts/${id}/`)];
 const files = (await Promise.all(prefixes.map(async (prefix) => (await bucket.getFiles({ prefix }))[0]))).flat();
 const counts = Object.fromEntries([...deletes].map(([table, { count }]) => [plural(table), count]));
 const kept = [...new Set([...protectedAccounts.map(({ email }) => email), ...staffMembers.filter(({ email }) => isProtectedEmail(email)).map(({ email }) => email)])];

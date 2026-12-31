@@ -18,7 +18,7 @@ const view: VipView = {
     today: "2026-12-29",
     rooms: [{ name: "Deluxe", priceCentavos: 50_000, from: "2026-12-01", units: 2 }, { name: "Deluxe", priceCentavos: 60_000, from: "2027-01-15", units: 2 }],
     holidays: [], cancelDays: 3, fees: [{ weekdayCentavos: 20_000, weekendCentavos: 30_000, from: "2026-12-29" }],
-    counters: [], officers: [], limits: { visitsPerMonth: 12, companionsPerVisit: 10, minutesBetween: 15, repeatsSameCashier: 8 },
+    counters: [], officers: [], limits: { visitsPerMonth: 12, companionsPerVisit: 10, minutesBetween: 15, repeatsSameCashier: 8 }, posDateFormat: "YYYY-MM-DD",
   },
 };
 

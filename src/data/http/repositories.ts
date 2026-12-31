@@ -16,6 +16,8 @@ import type { ReferenceEntryView, ReferenceListRepository } from "@/data/contrac
 import type { ProductRepository } from "@/data/contracts/product-repository";
 import type { TierLevelRepository, TierLevelView } from "@/data/contracts/tier-level";
 import type { MembershipRepository, MembershipView, CustomerLookupResult } from "@/data/contracts/membership-repository";
+import type { BookingRepository } from "@/data/contracts/booking-repository";
+import type { BookingMember, BookingMemberPlan, StaffBookings } from "@/modules/booking/types";
 import type { CardScanResult, MemberReceipt } from "@/modules/customer-portal/types";
 import type { CardInfo, PosListFile, PosListStatus } from "@/data/contracts/card-service";
 import type { LatePaymentRow } from "@/data/contracts/late-payment";
@@ -750,6 +752,14 @@ const reconciliation = (): Partial<ReconciliationRepository> => ({
   recordMonthSwitch: async (month) => (await apiFetch<{ signOff: MonthSwitchSignOff }>("/reconciliation/switch", { method: "POST", body: { month } })).signOff,
 });
 
+const bookings = (): BookingRepository => ({
+  list: (options) => apiFetch<StaffBookings>("/bookings", { signal: signalOf(options) }),
+  members: async (options) => (await apiFetch<{ items: BookingMember[] }>("/bookings/members", { signal: signalOf(options) })).items,
+  memberPlan: (id, options) => apiFetch<BookingMemberPlan>(`/bookings/members/${encodeURIComponent(id)}`, { signal: signalOf(options) }),
+  act: async (action) => { await apiFetch("/bookings/act", { method: "POST", body: action }); },
+  changeSetup: async (action) => { await apiFetch("/bookings/setup", { method: "POST", body: action }); },
+});
+
 const NOT_IN_PILOT = [
   "memberQr", "redemption",
   "reservations", "promos",
@@ -777,6 +787,7 @@ export function createHttpRepositories(): Repositories {
     commissions: partial("commissions", commissions()),
     memberships: partial("memberships", memberships()),
     stayPoints: partial("stayPoints", stayPoints()),
+    bookings: bookings(),
     audit: partial("audit", audit()),
     reconciliation: partial("reconciliation", reconciliation()),
     experiences: partial("experiences", experiences()),

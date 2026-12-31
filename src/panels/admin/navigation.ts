@@ -12,6 +12,7 @@ export type AdminNavKey =
   | "commissions"
   | "membership"
   | "stay-points"
+  | "bookings"
   | "redemption"
   | "vip-products"
   | "experiences"
@@ -87,7 +88,8 @@ export type AdminAreaTabRule = {
  *   [commissions] + commission.rates.manage; Allowance Review [commissions] + commission.approve.
  * - Membership: VIP Memberships [membership]; Activation Queue [membership] + membership.activate.
  * - Stay Points: Stay Points, Promos, Promo Points [stay-points].
- * - Redemption: Bookings [redemption] (also cardholder points).
+ * - Bookings: Room Stays, Restaurant Tables and Waiting List [redemption]; Booking Setup [redemption] +
+ *   redemption.configure. It replaces the retired Redemption prototype, whose old link opens this area.
  * - Settings (key "vip-products"): Product Catalog, Payment Schemes, Tier Codes [vip-products]; Points
  *   Table, Holidays and Venues [redemption] + redemption.configure (hidden from Finance and other
  *   read-only holders); Lists [departments] + settings.lists.manage; Public Verify [departments] + settings.security.manage;
@@ -142,6 +144,12 @@ export const ADMIN_AREA_TABS = {
     { value: "waivers", label: "Special Cases", formerHref: "/admin/stay-points", rule: { grants: ["stay-points"] } },
     { value: "late-payments", label: "Late Payments", formerHref: "/admin/stay-points", rule: { grants: ["stay-points"] } },
     { value: "stays", label: "Hotel Stays", formerHref: "/admin/stay-points", rule: { grants: ["stay-points"], anyOf: VIP_AREA_OPERATIONS.stays } },
+  ],
+  bookings: [
+    { value: "stays", label: "Room Stays", formerHref: "/admin/bookings", rule: { grants: ["redemption"] } },
+    { value: "tables", label: "Restaurant Tables", formerHref: "/admin/bookings", rule: { grants: ["redemption"] } },
+    { value: "waiting", label: "Waiting List", formerHref: "/admin/bookings", rule: { grants: ["redemption"] } },
+    { value: "setup", label: "Booking Setup", formerHref: "/admin/bookings", rule: { grants: ["redemption"], operation: "redemption.configure" } },
   ],
   redemption: [
     { value: "bookings", label: "Stay Bookings", formerHref: "/admin/redemption", rule: { grants: ["redemption"] } },
@@ -226,6 +234,7 @@ export const adminNavigation: AdminNavItem[] = [
   areaItem("commissions", "Commissions"),
   areaItem("membership", "Membership"),
   areaItem("stay-points", "Stay Points"),
+  areaItem("bookings", "Bookings"),
   areaItem("sales-network", "Sales Network"),
   areaItem("organization", "Organization"),
   areaItem("vip-products", "Settings"),

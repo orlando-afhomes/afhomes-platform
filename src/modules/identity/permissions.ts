@@ -397,8 +397,8 @@ export const SPECIAL_PERMISSION_GROUPS: ReadonlyArray<SpecialPermissionGroup> = 
       { operation: "settings.security.manage", label: "Public Verify limit", description: "Change the public verification search limit. Super Administrator only." },
       { operation: "audit.read", label: "Read audit history", description: "View the privacy-projected audit log." },
       { operation: "audit.oversight", label: "Security and Compliance", description: "View security and session events in the separate oversight history. Never shows Super Administrator actions to another role." },
-      { operation: "redemption.book", label: "Redemption bookings", description: "Record, cancel or complete points bookings. Retired prototype; live use is not authorized." },
-      { operation: "redemption.configure", label: "Redemption setup", description: "Maintain the points table, holidays and venues. Retired prototype; live use is not authorized." },
+      { operation: "redemption.book", label: "Bookings", description: "Answer and record room stays, restaurant tables and the waiting list." },
+      { operation: "redemption.configure", label: "Booking setup", description: "Open or close a place and change its rooms, prices, table times and holidays." },
       { operation: "promos.manage", label: "Promo setup", description: "Create, edit and end Promo Points promos. Retired with the mock layer." },
       { operation: "promo-points.use", label: "Promo Points use", description: "Record and void Promo Points use. Retired with the mock layer." },
     ],
@@ -420,8 +420,8 @@ const ROLE_MODULE_GRANTS: Record<DevRole, readonly AdminModuleId[]> = {
   super_admin: [...BASE_MODULES, "departments", "roles", "staff", "accounts", "vip-products", "experiences", "sales-network", "sales-network-members", "sales-network-genealogy", "accreditation-registrations", "accreditation-records", "accreditation-renewals", ...BUSINESS_ADMIN_MODULES],
   admin: [...BASE_MODULES, "departments", "roles", "staff", "accounts", "vip-products", "experiences", "sales-network", "sales-network-members", "sales-network-genealogy", "accreditation-registrations", "accreditation-records", "accreditation-renewals", ...BUSINESS_ADMIN_MODULES],
   hr: [...BASE_MODULES, "departments", "staff"],
-  // Prototype-only General Service Department counter identity: scan and Promo Points use, no broad access.
-  gsd: [...BASE_MODULES, "stay-points"],
+  // Prototype-only General Service Department counter identity: scan, bookings and Promo Points use, no broad access.
+  gsd: [...BASE_MODULES, "stay-points", "redemption"],
   // Interim baseline (doc 01 §3.2: module set per role stays open): the Clerk enters customers, contracts, receipts
   // and new sellers. Seller entry needs the Sales Network area and its member list; approval stays with Admin.
   clerk: [...BASE_MODULES, "customers", "sales", "sales-network", "sales-network-members", "accreditation-registrations", "stay-points"],
@@ -642,7 +642,7 @@ export const MODULE_CATALOG: ReadonlyArray<{ id: AdminModuleId; label: string; g
   { id: "commissions", label: "Commissions", group: "Finance" },
   { id: "membership", label: "Membership", group: "Member Programs" },
   { id: "stay-points", label: "Stay Points", group: "Member Programs" },
-  { id: "redemption", label: "Redemption", group: "Member Programs" },
+  { id: "redemption", label: "Bookings", group: "Member Programs" },
   { id: "reports", label: "Reports", group: "Reports and Audit" },
   { id: "audit-logs", label: "Audit Logs", group: "Reports and Audit" },
 ];

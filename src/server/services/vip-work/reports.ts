@@ -1,14 +1,16 @@
 import "server-only";
 import type { VipActionInput, VipActionResult, VipView } from "@/data/contracts/vip-work";
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
+import { stayStatus } from "@/modules/booking/rules";
 import { humanize } from "@/shared/lib/humanize";
 import { formatPeso } from "@/shared/lib/money";
 import type { Actor } from "@/server/auth/actor";
-import { loadCustomers, loadLedgerEntries, loadMemberships } from "@/server/repositories/records";
+import { loadCustomers, loadLedgerEntries, loadMemberships, loadMovements } from "@/server/repositories/records";
 import { invalid, today } from "@/server/services/common";
 import type { Check, Slip } from "@/server/services/vip-work/counter";
 import type { Visit } from "@/server/services/vip-work/entrance";
 import type { Stay } from "@/server/services/vip-work/movement";
+import { pointsDayRows, signPointsDay } from "@/server/services/vip-work/points-day";
 import { audit, findRecord, insertFx, loadRecords, loadSetting, save, text, updateFx, visibleCards } from "@/server/services/vip-work/store";
 
 export type LimitSetting = { visitsPerMonth: number; companionsPerVisit: number; minutesBetween: number; repeatsSameCashier: number };
@@ -75,7 +77,18 @@ async function pointsReport(month: string): Promise<string> {
   const totals: Record<string, number> = {};
   const add = (name: string, points: number) => { totals[name] = (totals[name] ?? 0) + points; };
   for (const membership of await loadMemberships()) {
-    for (const entry of await loadLedgerEntries(membership.id)) if (entry.date.startsWith(month)) add(entry.type, entry.points);
+    const [entries, movements] = await Promise.all([loadLedgerEntries(membership.id), loadMovements(membership.id)]);
+    for (const entry of entries) if (entry.date.startsWith(month)) add(entry.type, entry.points);
+    // Member bookings, counted by check-in day like the hotel stays below.
+    const bookings = movements.filter((row) => row.booking.checkIn.startsWith(month));
+    for (const row of bookings) {
+      if (row.type !== "reserve") {
+        add({ consume: "used", forfeit: "lost", return: "cancelled" }[row.type], row.points);
+        continue;
+      }
+      const closed = bookings.filter((item) => item.type !== "reserve" && item.bookingId === row.bookingId && item.tranche === row.tranche && item.bucket === row.bucket).reduce((sum, item) => sum + item.points, 0);
+      add(row.booking.status === "checked_in" ? "used" : stayStatus(row.booking, today()) === "lapsed" ? "cancelled" : "held_for_stays", row.points - closed);
+    }
   }
   for (const stay of await loadRecords<Stay>("stay")) {
     if (!stay.data.checkIn.startsWith(month)) continue;
@@ -84,6 +97,7 @@ async function pointsReport(month: string): Promise<string> {
     else if (stay.status === "checked_in" || stay.status === "completed") add("used", points);
     else if (stay.status === "no_show" || stay.status === "late_cancel") add("lost", points);
     else add("cancelled", points);
+    add("lost", (stay.data.lost ?? []).reduce((sum, night) => sum + night.points, 0));
   }
   for (const slip of await loadRecords<Slip>("slip")) {
     if (slip.date.startsWith(month) && slip.status !== "voided") add("used", (slip.data.parts ?? []).reduce((sum, part) => sum + part.points, 0));
@@ -104,7 +118,7 @@ async function entranceReport(year: string): Promise<string> {
 
 export async function view(actor: Actor): Promise<VipView> {
   const month = today().slice(0, 7);
-  const [unusual, complaints, cards, visits] = await Promise.all([unusualUse(month), loadRecords<Complaint>("complaint"), visibleCards(actor), loadRecords<Visit>("visit")]);
+  const [unusual, complaints, cards, visits, pointsDays] = await Promise.all([unusualUse(month), loadRecords<Complaint>("complaint"), visibleCards(actor), loadRecords<Visit>("visit"), pointsDayRows(actor)]);
   const mine = new Set(cards.map((item) => item.vipNumber));
   const monthVisits = visits.filter((item) => item.date.startsWith(month) && item.status === "entered");
   return {
@@ -116,6 +130,7 @@ export async function view(actor: Actor): Promise<VipView> {
       { key: "complaint", label: "Add Complaint", fields: [{ name: "from", label: "From", placeholder: "Name of the person complaining", type: "text", required: true }, { name: "details", label: "Complaint", placeholder: "What happened, when and where", type: "textarea", required: true }] },
     ],
     rows: [
+      ...pointsDays,
       ...unusual.filter((item) => mine.has(item.vipNumber)).map((item, index) => ({ id: `unusual-${index}`, title: item.name, kind: "Unusual Use", date: today(), status: "To Check", summary: item.text, details: [{ label: "VIP Number", value: item.vipNumber }], actions: [] })),
       ...complaints.map((item) => ({ id: item.id, title: item.data.from, kind: "Complaint", date: item.date, status: humanize(item.status), summary: item.data.details, details: [{ label: "Resolution", value: item.data.resolution ?? "" }], actions: item.status === "open" ? [{ key: "resolve", label: "Resolve", fields: [{ name: "resolution", label: "What Was Done", placeholder: "Action taken to settle the complaint", type: "textarea" as const, required: true }] }] : [] })),
     ],
@@ -138,6 +153,7 @@ export async function act(actor: Actor, input: VipActionInput): Promise<VipActio
     await save(actor, [insertFx("row", actor, { kind: "complaint", status: "open", data })], [audit(BUSINESS_AUDIT_ACTIONS.COMPLAINT_RECORDED, today(), "membership")]);
     return { message: "Complaint recorded." };
   }
+  if (input.action === "sign-points") return signPointsDay(actor, input);
   if (input.action === "resolve") {
     const found = await findRecord<Complaint>(input.id, "complaint");
     await save(actor, [updateFx("row", found, "resolved", { ...found.data, resolution: text(input, "resolution", "what was done") })], [audit(BUSINESS_AUDIT_ACTIONS.COMPLAINT_RESOLVED, found.id, "membership")]);

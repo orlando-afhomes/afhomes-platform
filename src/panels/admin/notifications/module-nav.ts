@@ -1,4 +1,4 @@
-import { ADMIN_AREA_TABS, type AdminAreaKey, type AdminNavKey } from "@/panels/admin/navigation";
+import { ADMIN_AREA_TABS, type AdminAreaKey, type AdminAreaTabValue, type AdminNavKey } from "@/panels/admin/navigation";
 import type { AuditEventView, AuditModule } from "@/modules/audit/types";
 
 /**
@@ -65,6 +65,9 @@ const RECORD_TABS: Readonly<Record<string, NotificationDestination>> = {
   membership: { area: "membership", tab: "memberships" },
   "resort-spend": { area: "stay-points", tab: "resort-bills" },
   "member-receipt": { area: "stay-points", tab: "member-receipts" },
+  "redemption-booking": { area: "bookings", tab: "stays" },
+  "restaurant-reservation": { area: "bookings", tab: "tables" },
+  "stay-wait": { area: "bookings", tab: "waiting" },
   product: { area: "vip-products", tab: "products" },
   "payment-scheme": { area: "vip-products", tab: "schemes" },
   "tier-level": { area: "vip-products", tab: "tier-codes" },
@@ -125,9 +128,20 @@ const ACTION_TABS: Partial<Record<AuditModule, Readonly<Record<string, string>>>
   },
 };
 
-/** Events that now open another area entirely (the customer export moved to Reports). */
+/** Booking events are kept with Stay Points in the audit history but open the Bookings area. */
+function to(tab: AdminAreaTabValue<"bookings">, actions: readonly string[]): Record<string, NotificationDestination> {
+  return Object.fromEntries(actions.map((action) => [action, { area: "bookings", tab }]));
+}
+
+/** Events that open another area entirely (the customer export moved to Reports). */
 const ACTION_DESTINATIONS: Partial<Record<AuditModule, Readonly<Record<string, NotificationDestination>>>> = {
   customers: { CUSTOMERS_EXPORTED: { area: "reports", tab: "customers" } },
+  "stay-points": {
+    ...to("stays", ["STAY_REQUESTED", "STAY_CONFIRMED", "STAY_PAYMENT_NEEDED", "STAY_PAYMENT_APPROVED", "STAY_MONEY_SETTLED", "STAY_DECLINED", "STAY_CANCELLED", "STAY_CANCELLED_LATE", "STAY_CHECKED_IN", "STAY_COMPLETED", "STAY_NO_SHOW"]),
+    ...to("tables", ["TABLE_REQUESTED", "TABLE_CONFIRMED", "TABLE_DECLINED", "TABLE_CANCELLED", "TABLE_COMPLETED", "TABLE_MISSED"]),
+    ...to("waiting", ["ROOM_WAIT_JOINED", "ROOM_WAIT_OFFERED", "ROOM_WAIT_ENDED"]),
+    ...to("setup", ["BOOKING_PLACE_CHANGED", "BOOKING_ROOM_CHANGED", "BOOKING_HOLIDAY_ADDED", "BOOKING_HOLIDAY_REMOVED"]),
+  },
 };
 
 export function notificationDestination({ module, action }: Pick<AuditEventView, "module" | "action">): NotificationDestination {

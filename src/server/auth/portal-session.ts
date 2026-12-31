@@ -22,13 +22,15 @@ export type PortalSession = {
   openedAt: string | null;
   /** The yearly gifts the member claimed, and whether the app claims new ones by itself. */
   claimedGifts: number[];
+  /** Ids of the messages the member has already seen. */
+  seenMessages: string[];
   autoClaim: boolean;
 };
 
 type SessionRow = {
   id: string; accessVersion: number; expiresAt: string; revokedAt: string | null;
   access: {
-    id: string; version: number; photoFileId: string | null; photoPath: string | null; openedAt: string | null; claimedGifts: number[] | null; autoClaim: boolean;
+    id: string; version: number; photoFileId: string | null; photoPath: string | null; openedAt: string | null; claimedGifts: number[] | null; seenMessages: string[] | null; autoClaim: boolean;
     customer: { id: string; displayName: string; profile: Record<string, unknown> | null };
     membership: MembershipRow;
   };
@@ -43,7 +45,7 @@ export async function readPortalSession(cookie: string | undefined): Promise<Por
   const { portalSessions } = await dbRead<{ portalSessions: SessionRow[] }>(
     `query($token: String!) { portalSessions(where: { tokenHash: { eq: $token } }, limit: 1) {
       id accessVersion expiresAt revokedAt
-      access { id version photoFileId photoPath openedAt claimedGifts autoClaim customer { id displayName profile } membership { ${MEMBERSHIP_FIELDS} } }
+      access { id version photoFileId photoPath openedAt claimedGifts seenMessages autoClaim customer { id displayName profile } membership { ${MEMBERSHIP_FIELDS} } }
     } }`,
     { token: sessionTokenHash(cookie) },
   );
@@ -57,7 +59,7 @@ export async function readPortalSession(cookie: string | undefined): Promise<Por
     id: row.id, accessId: access.id, accessVersion: row.accessVersion, customerId: access.customer.id, membership,
     customer: { displayName: access.customer.displayName, firstName: typeof firstName === "string" && firstName.trim() ? firstName.trim() : null },
     photoFileId: access.photoFileId, photoPath: access.photoPath, openedAt: access.openedAt,
-    claimedGifts: access.claimedGifts ?? [], autoClaim: access.autoClaim,
+    claimedGifts: access.claimedGifts ?? [], seenMessages: access.seenMessages ?? [], autoClaim: access.autoClaim,
   };
 }
 

@@ -1,3 +1,4 @@
+import type { BookingRepository } from "@/data/contracts/booking-repository";
 import type { MemberQrRepository } from "@/data/contracts/member-qr";
 import type { CustomerRepository } from "@/data/contracts/customer-repository";
 import type { MemberRepository } from "@/data/contracts/member-repository";
@@ -51,6 +52,7 @@ export type Repositories = {
   memberships: MembershipRepository;
   commissions: CommissionRepository;
   stayPoints: StayPointsRepository;
+  bookings: BookingRepository;
   redemption: RedemptionRepository;
   reservations: ReservationRepository;
   referenceLists: ReferenceListRepository;

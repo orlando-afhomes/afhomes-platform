@@ -63,6 +63,17 @@ describe("Data Cleanup delete map (2026-12-09)", () => {
     expect(PURGE_TABLE_ORDER.customer.indexOf("PortalReceipt")).toBeLessThan(PURGE_TABLE_ORDER.customer.indexOf("Customer"));
   });
 
+  it("deletes a card's bookings before the card", () => {
+    for (const type of ["customer", "sale"] as const) {
+      const order = PURGE_TABLE_ORDER[type];
+      for (const table of ["StayPointsMovement", "StayNightClaim", "StayBooking", "StayWait", "TableBooking"]) {
+        expect(order).toContain(table);
+        expect(order.indexOf(table)).toBeLessThan(order.indexOf("Membership"));
+      }
+      expect(order.indexOf("StayPointsMovement")).toBeLessThan(order.indexOf("StayBooking"));
+    }
+  });
+
   it("has no duplicate table in one delete order", () => {
     for (const [type, tables] of Object.entries(PURGE_TABLE_ORDER)) {
       expect(new Set(tables).size, type).toBe(tables.length);

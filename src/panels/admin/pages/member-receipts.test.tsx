@@ -8,10 +8,10 @@ import { MemberReceiptsPanel } from "./member-receipts";
 const base: MemberReceipt = {
   id: "waiting", membershipId: "membership", customerName: "Sample Member", vipNumber: "SAMPLE", venueId: "venue", venueName: "Hot Spring Resort", date: "2026-12-01",
   // 1 AM on December 3 in the Philippines.
-  grossCentavos: 123_450, receiptNumber: "OR 20177", sentAt: "2026-12-02T17:00:00Z", status: "sent", declineReason: null, numberUsed: false, similarBill: null,
+  grossCentavos: 123_450, receiptNumber: "OR 20177", sentAt: "2026-12-02T17:00:00Z", status: "sent", declineReason: null, photoUrl: null, numberUsed: false, similarBill: null,
 };
 const receipts: MemberReceipt[] = [
-  { ...base, similarBill: { number: "OR-9", grossCentavos: 123_450, otherCard: false } },
+  { ...base, photoUrl: "/api/v1/stay-points/receipts/waiting/photo", similarBill: { number: "OR-9", grossCentavos: 123_450, otherCard: false } },
   { ...base, id: "used", receiptNumber: "OR 5", numberUsed: true },
   { ...base, id: "refused", receiptNumber: "OR 6", status: "declined", declineReason: "not_found" },
 ];
@@ -63,6 +63,21 @@ describe("MemberReceiptsPanel", () => {
     const sheet = within(await screen.findByRole("dialog", { name: "Receipt OR 5" }));
     expect(sheet.getByText(/already on a bill or payment/)).toBeInTheDocument();
     expect(sheet.getByRole("button", { name: /Save Bill/ })).toBeDisabled();
+  });
+
+  it("shows the member's photo next to the numbers, also while the bill is written", async () => {
+    open();
+    fireEvent.click(await screen.findByRole("row", { name: "Open receipt OR 20177 of Sample Member" }));
+    const sheet = within(await screen.findByRole("dialog", { name: "Receipt OR 20177" }));
+    expect(sheet.getByRole("button", { name: "View Receipt OR 20177 full size" }).querySelector("img")).toHaveAttribute("src", "/api/v1/stay-points/receipts/waiting/photo");
+    fireEvent.click(sheet.getByRole("button", { name: "Save Bill" }));
+    expect(within(await screen.findByRole("dialog", { name: "Save as Bill" })).getByRole("button", { name: "View Receipt OR 20177 full size" })).toBeInTheDocument();
+  });
+
+  it("says when no photo was sent", async () => {
+    open();
+    fireEvent.click(await screen.findByRole("row", { name: "Open receipt OR 5 of Sample Member" }));
+    expect(within(await screen.findByRole("dialog", { name: "Receipt OR 5" })).getByText("None sent")).toBeInTheDocument();
   });
 
   it("declines with one of the three reasons", async () => {

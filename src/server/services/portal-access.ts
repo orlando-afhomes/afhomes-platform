@@ -82,7 +82,7 @@ export async function issueAppCode(actor: Actor, id: string, nowMs = Date.now())
     await safely(() => (existing
       ? transact(actor, {
         variableDefinitions: "$id: UUID!, $v: Int!, $customer: UUID!, $code: String!, $expires: Timestamp!, $now: Timestamp!, $by: String!, $key: Int!",
-        fields: `row: portalAccess_updateMany(where: { id: { eq: $id }, version: { eq: $v } }, data: { customerId: $customer, codeHash: $code, codeExpiresAt: $expires, codeUsedAt: null, codeAttempts: 0, codeIssuedAt: $now, codeIssuedById: $by, pinHash: null, pinSalt: null, keyVersion: $key, failedAttempts: 0, ${newHolder ? "photoFileId: null, photoPath: null, openedAt: null, claimedGifts: null, autoClaim: false, " : ""}version_update: { inc: 1 } }) @check(expr: "this == 1", message: "STALE_ROW")
+        fields: `row: portalAccess_updateMany(where: { id: { eq: $id }, version: { eq: $v } }, data: { customerId: $customer, codeHash: $code, codeExpiresAt: $expires, codeUsedAt: null, codeAttempts: 0, codeIssuedAt: $now, codeIssuedById: $by, pinHash: null, pinSalt: null, keyVersion: $key, failedAttempts: 0, ${newHolder ? NEW_HOLDER : ""}version_update: { inc: 1 } }) @check(expr: "this == 1", message: "STALE_ROW")
           sessions: portalSession_updateMany(where: { access: { id: { eq: $id } }, revokedAt: { isNull: true } }, data: { revokedAt: $now })`,
         variables: { id: accessId, v: existing.version, customer: given.customerId, code: given.codeHash, expires: expiresAt, now: given.codeIssuedAt, by: given.codeIssuedById, key: given.keyVersion },
         audit,
@@ -97,6 +97,9 @@ export async function issueAppCode(actor: Actor, id: string, nowMs = Date.now())
   return { code, expiresAt };
 }
 
+/** What the former holder left behind on the access row. */
+const NEW_HOLDER = "photoFileId: null, photoPath: null, openedAt: null, claimedGifts: null, seenMessages: null, autoClaim: false, ";
+
 async function removePhotos(accessId: string) {
   // Loaded only here, so sign-in never loads the storage client.
   await (await import("@/server/storage")).deletePortalFolder(accessId);
@@ -107,7 +110,7 @@ async function removePhotos(accessId: string) {
  * definitions. A new holder starts with nothing; a replaced card keeps the member's own picture.
  */
 export function endPortalFields(newHolder: boolean): string {
-  return `portal: portalAccess_updateMany(where: { membership: { id: { eq: $id } } }, data: { codeHash: null, codeExpiresAt: null, codeUsedAt: null, codeAttempts: 0, pinHash: null, pinSalt: null, failedAttempts: 0, ${newHolder ? "photoFileId: null, photoPath: null, openedAt: null, claimedGifts: null, autoClaim: false, " : ""}version_update: { inc: 1 } })
+  return `portal: portalAccess_updateMany(where: { membership: { id: { eq: $id } } }, data: { codeHash: null, codeExpiresAt: null, codeUsedAt: null, codeAttempts: 0, pinHash: null, pinSalt: null, failedAttempts: 0, ${newHolder ? NEW_HOLDER : ""}version_update: { inc: 1 } })
     portalSessions: portalSession_updateMany(where: { access: { membership: { id: { eq: $id } } }, revokedAt: { isNull: true } }, data: { revokedAt: $portalNow })`;
 }
 

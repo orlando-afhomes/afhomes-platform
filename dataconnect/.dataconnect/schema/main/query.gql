@@ -133,6 +133,48 @@ extend type Query {
     first: AuditEvent_FirstRow
   ): AuditEvent @fdc_generated(from: "AuditEvent", purpose: QUERY_SINGLE)
   """
+  ✨ Look up a single `BookingHoliday` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  bookingHoliday(
+    """
+    The key used to identify the object.
+    """
+    key: BookingHoliday_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: BookingHoliday_FirstRow
+  ): BookingHoliday @fdc_generated(from: "BookingHoliday", purpose: QUERY_SINGLE)
+  """
+  ✨ Look up a single `BookingRoom` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  bookingRoom(
+    """
+    The key used to identify the object.
+    """
+    key: BookingRoom_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: BookingRoom_FirstRow
+  ): BookingRoom @fdc_generated(from: "BookingRoom", purpose: QUERY_SINGLE)
+  """
+  ✨ Look up a single `BookingVenue` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  bookingVenue(
+    """
+    The key used to identify the object.
+    """
+    key: BookingVenue_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: BookingVenue_FirstRow
+  ): BookingVenue @fdc_generated(from: "BookingVenue", purpose: QUERY_SINGLE)
+  """
   ✨ Look up a single `ClosedMonth` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
   """
   closedMonth(
@@ -1119,6 +1161,39 @@ extend type Query {
     first: StaffMember_FirstRow
   ): StaffMember @fdc_generated(from: "StaffMember", purpose: QUERY_SINGLE)
   """
+  ✨ Look up a single `StayBooking` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  stayBooking(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: StayBooking_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: StayBooking_FirstRow
+  ): StayBooking @fdc_generated(from: "StayBooking", purpose: QUERY_SINGLE)
+  """
+  ✨ Look up a single `StayNightClaim` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  stayNightClaim(
+    """
+    The key used to identify the object.
+    """
+    key: StayNightClaim_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: StayNightClaim_FirstRow
+  ): StayNightClaim @fdc_generated(from: "StayNightClaim", purpose: QUERY_SINGLE)
+  """
   ✨ Look up a single `StayPointsLedgerEntry` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
   """
   stayPointsLedgerEntry(
@@ -1132,6 +1207,20 @@ extend type Query {
     """
     first: StayPointsLedgerEntry_FirstRow
   ): StayPointsLedgerEntry @fdc_generated(from: "StayPointsLedgerEntry", purpose: QUERY_SINGLE)
+  """
+  ✨ Look up a single `StayPointsMovement` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  stayPointsMovement(
+    """
+    The key used to identify the object.
+    """
+    key: StayPointsMovement_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: StayPointsMovement_FirstRow
+  ): StayPointsMovement @fdc_generated(from: "StayPointsMovement", purpose: QUERY_SINGLE)
   """
   ✨ Look up a single `StayPointsWaiver` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
   """
@@ -1151,6 +1240,25 @@ extend type Query {
     """
     first: StayPointsWaiver_FirstRow
   ): StayPointsWaiver @fdc_generated(from: "StayPointsWaiver", purpose: QUERY_SINGLE)
+  """
+  ✨ Look up a single `StayWait` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  stayWait(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: StayWait_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: StayWait_FirstRow
+  ): StayWait @fdc_generated(from: "StayWait", purpose: QUERY_SINGLE)
   """
   ✨ Look up a single `SuperAdminGuard` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
   """
@@ -1184,6 +1292,25 @@ extend type Query {
     """
     first: SystemRoleAccess_FirstRow
   ): SystemRoleAccess @fdc_generated(from: "SystemRoleAccess", purpose: QUERY_SINGLE)
+  """
+  ✨ Look up a single `TableBooking` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
+  """
+  tableBooking(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: TableBooking_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: TableBooking_FirstRow
+  ): TableBooking @fdc_generated(from: "TableBooking", purpose: QUERY_SINGLE)
   """
   ✨ Look up a single `TierLevel` based on `id`, `key` or `first` and return selected fields (or `null` if not found).
   """
@@ -1569,6 +1696,108 @@ extend type Query {
     """
     having: AuditEvent_Having
   ): [AuditEvent!]! @fdc_generated(from: "AuditEvent", purpose: QUERY_MULTIPLE)
+  """
+  ✨ List `BookingHoliday` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  bookingHolidays(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: BookingHoliday_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [BookingHoliday_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: BookingHoliday_Having
+  ): [BookingHoliday!]! @fdc_generated(from: "BookingHoliday", purpose: QUERY_MULTIPLE)
+  """
+  ✨ List `BookingRoom` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  bookingRooms(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: BookingRoom_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [BookingRoom_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: BookingRoom_Having
+  ): [BookingRoom!]! @fdc_generated(from: "BookingRoom", purpose: QUERY_MULTIPLE)
+  """
+  ✨ List `BookingVenue` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  bookingVenues(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: BookingVenue_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [BookingVenue_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: BookingVenue_Having
+  ): [BookingVenue!]! @fdc_generated(from: "BookingVenue", purpose: QUERY_MULTIPLE)
   """
   ✨ List `ClosedMonth` objects in the table and return selected fields, optionally filtered by `where` conditions
   """
@@ -3406,6 +3635,74 @@ extend type Query {
     having: StaffMember_Having
   ): [StaffMember!]! @fdc_generated(from: "StaffMember", purpose: QUERY_MULTIPLE)
   """
+  ✨ List `StayBooking` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  stayBookings(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: StayBooking_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [StayBooking_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: StayBooking_Having
+  ): [StayBooking!]! @fdc_generated(from: "StayBooking", purpose: QUERY_MULTIPLE)
+  """
+  ✨ List `StayNightClaim` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  stayNightClaims(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: StayNightClaim_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [StayNightClaim_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: StayNightClaim_Having
+  ): [StayNightClaim!]! @fdc_generated(from: "StayNightClaim", purpose: QUERY_MULTIPLE)
+  """
   ✨ List `StayPointsLedgerEntry` objects in the table and return selected fields, optionally filtered by `where` conditions
   """
   stayPointsLedgerEntries(
@@ -3440,6 +3737,40 @@ extend type Query {
     having: StayPointsLedgerEntry_Having
   ): [StayPointsLedgerEntry!]! @fdc_generated(from: "StayPointsLedgerEntry", purpose: QUERY_MULTIPLE)
   """
+  ✨ List `StayPointsMovement` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  stayPointsMovements(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: StayPointsMovement_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [StayPointsMovement_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: StayPointsMovement_Having
+  ): [StayPointsMovement!]! @fdc_generated(from: "StayPointsMovement", purpose: QUERY_MULTIPLE)
+  """
   ✨ List `StayPointsWaiver` objects in the table and return selected fields, optionally filtered by `where` conditions
   """
   stayPointsWaivers(
@@ -3473,6 +3804,40 @@ extend type Query {
     """
     having: StayPointsWaiver_Having
   ): [StayPointsWaiver!]! @fdc_generated(from: "StayPointsWaiver", purpose: QUERY_MULTIPLE)
+  """
+  ✨ List `StayWait` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  stayWaits(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: StayWait_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [StayWait_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: StayWait_Having
+  ): [StayWait!]! @fdc_generated(from: "StayWait", purpose: QUERY_MULTIPLE)
   """
   ✨ List `SuperAdminGuard` objects in the table and return selected fields, optionally filtered by `where` conditions
   """
@@ -3541,6 +3906,40 @@ extend type Query {
     """
     having: SystemRoleAccess_Having
   ): [SystemRoleAccess!]! @fdc_generated(from: "SystemRoleAccess", purpose: QUERY_MULTIPLE)
+  """
+  ✨ List `TableBooking` objects in the table and return selected fields, optionally filtered by `where` conditions
+  """
+  tableBookings(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: TableBooking_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [TableBooking_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: TableBooking_Having
+  ): [TableBooking!]! @fdc_generated(from: "TableBooking", purpose: QUERY_MULTIPLE)
   """
   ✨ List `TierLevel` objects in the table and return selected fields, optionally filtered by `where` conditions
   """

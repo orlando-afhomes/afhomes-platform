@@ -63,6 +63,33 @@ extend type Mutation {
     data: AuditEvent_Data!
   ): AuditEvent_KeyOutput! @fdc_generated(from: "AuditEvent", purpose: INSERT_SINGLE)
   """
+  ✨ Insert a single `BookingHoliday` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  bookingHoliday_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: BookingHoliday_Data!
+  ): BookingHoliday_KeyOutput! @fdc_generated(from: "BookingHoliday", purpose: INSERT_SINGLE)
+  """
+  ✨ Insert a single `BookingRoom` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  bookingRoom_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: BookingRoom_Data!
+  ): BookingRoom_KeyOutput! @fdc_generated(from: "BookingRoom", purpose: INSERT_SINGLE)
+  """
+  ✨ Insert a single `BookingVenue` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  bookingVenue_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: BookingVenue_Data!
+  ): BookingVenue_KeyOutput! @fdc_generated(from: "BookingVenue", purpose: INSERT_SINGLE)
+  """
   ✨ Insert a single `ClosedMonth` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
   closedMonth_insert(
@@ -549,6 +576,24 @@ extend type Mutation {
     data: StaffMember_Data!
   ): StaffMember_KeyOutput! @fdc_generated(from: "StaffMember", purpose: INSERT_SINGLE)
   """
+  ✨ Insert a single `StayBooking` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  stayBooking_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: StayBooking_Data!
+  ): StayBooking_KeyOutput! @fdc_generated(from: "StayBooking", purpose: INSERT_SINGLE)
+  """
+  ✨ Insert a single `StayNightClaim` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  stayNightClaim_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: StayNightClaim_Data!
+  ): StayNightClaim_KeyOutput! @fdc_generated(from: "StayNightClaim", purpose: INSERT_SINGLE)
+  """
   ✨ Insert a single `StayPointsLedgerEntry` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
   stayPointsLedgerEntry_insert(
@@ -558,6 +603,15 @@ extend type Mutation {
     data: StayPointsLedgerEntry_Data!
   ): StayPointsLedgerEntry_KeyOutput! @fdc_generated(from: "StayPointsLedgerEntry", purpose: INSERT_SINGLE)
   """
+  ✨ Insert a single `StayPointsMovement` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  stayPointsMovement_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: StayPointsMovement_Data!
+  ): StayPointsMovement_KeyOutput! @fdc_generated(from: "StayPointsMovement", purpose: INSERT_SINGLE)
+  """
   ✨ Insert a single `StayPointsWaiver` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
   stayPointsWaiver_insert(
@@ -566,6 +620,15 @@ extend type Mutation {
     """
     data: StayPointsWaiver_Data!
   ): StayPointsWaiver_KeyOutput! @fdc_generated(from: "StayPointsWaiver", purpose: INSERT_SINGLE)
+  """
+  ✨ Insert a single `StayWait` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  stayWait_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: StayWait_Data!
+  ): StayWait_KeyOutput! @fdc_generated(from: "StayWait", purpose: INSERT_SINGLE)
   """
   ✨ Insert a single `SuperAdminGuard` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
@@ -584,6 +647,15 @@ extend type Mutation {
     """
     data: SystemRoleAccess_Data!
   ): SystemRoleAccess_KeyOutput! @fdc_generated(from: "SystemRoleAccess", purpose: INSERT_SINGLE)
+  """
+  ✨ Insert a single `TableBooking` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  tableBooking_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: TableBooking_Data!
+  ): TableBooking_KeyOutput! @fdc_generated(from: "TableBooking", purpose: INSERT_SINGLE)
   """
   ✨ Insert a single `TierLevel` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
@@ -719,6 +791,33 @@ extend type Mutation {
     """
     data: [AuditEvent_Data!]!
   ): [AuditEvent_KeyOutput!]! @fdc_generated(from: "AuditEvent", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `BookingHoliday` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  bookingHoliday_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [BookingHoliday_Data!]!
+  ): [BookingHoliday_KeyOutput!]! @fdc_generated(from: "BookingHoliday", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `BookingRoom` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  bookingRoom_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [BookingRoom_Data!]!
+  ): [BookingRoom_KeyOutput!]! @fdc_generated(from: "BookingRoom", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `BookingVenue` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  bookingVenue_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [BookingVenue_Data!]!
+  ): [BookingVenue_KeyOutput!]! @fdc_generated(from: "BookingVenue", purpose: INSERT_MULTIPLE)
   """
   ✨ Insert `ClosedMonth` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
@@ -1206,6 +1305,24 @@ extend type Mutation {
     data: [StaffMember_Data!]!
   ): [StaffMember_KeyOutput!]! @fdc_generated(from: "StaffMember", purpose: INSERT_MULTIPLE)
   """
+  ✨ Insert `StayBooking` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  stayBooking_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [StayBooking_Data!]!
+  ): [StayBooking_KeyOutput!]! @fdc_generated(from: "StayBooking", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `StayNightClaim` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  stayNightClaim_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [StayNightClaim_Data!]!
+  ): [StayNightClaim_KeyOutput!]! @fdc_generated(from: "StayNightClaim", purpose: INSERT_MULTIPLE)
+  """
   ✨ Insert `StayPointsLedgerEntry` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
   stayPointsLedgerEntry_insertMany(
@@ -1215,6 +1332,15 @@ extend type Mutation {
     data: [StayPointsLedgerEntry_Data!]!
   ): [StayPointsLedgerEntry_KeyOutput!]! @fdc_generated(from: "StayPointsLedgerEntry", purpose: INSERT_MULTIPLE)
   """
+  ✨ Insert `StayPointsMovement` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  stayPointsMovement_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [StayPointsMovement_Data!]!
+  ): [StayPointsMovement_KeyOutput!]! @fdc_generated(from: "StayPointsMovement", purpose: INSERT_MULTIPLE)
+  """
   ✨ Insert `StayPointsWaiver` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
   stayPointsWaiver_insertMany(
@@ -1223,6 +1349,15 @@ extend type Mutation {
     """
     data: [StayPointsWaiver_Data!]!
   ): [StayPointsWaiver_KeyOutput!]! @fdc_generated(from: "StayPointsWaiver", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `StayWait` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  stayWait_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [StayWait_Data!]!
+  ): [StayWait_KeyOutput!]! @fdc_generated(from: "StayWait", purpose: INSERT_MULTIPLE)
   """
   ✨ Insert `SuperAdminGuard` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
@@ -1241,6 +1376,15 @@ extend type Mutation {
     """
     data: [SystemRoleAccess_Data!]!
   ): [SystemRoleAccess_KeyOutput!]! @fdc_generated(from: "SystemRoleAccess", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `TableBooking` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  tableBooking_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [TableBooking_Data!]!
+  ): [TableBooking_KeyOutput!]! @fdc_generated(from: "TableBooking", purpose: INSERT_MULTIPLE)
   """
   ✨ Insert `TierLevel` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
@@ -1376,6 +1520,33 @@ extend type Mutation {
     """
     data: AuditEvent_Data!
   ): AuditEvent_KeyOutput! @fdc_generated(from: "AuditEvent", purpose: UPSERT_SINGLE)
+  """
+  ✨ Insert or update a single `BookingHoliday` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `BookingHoliday`.
+  """
+  bookingHoliday_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: BookingHoliday_Data!
+  ): BookingHoliday_KeyOutput! @fdc_generated(from: "BookingHoliday", purpose: UPSERT_SINGLE)
+  """
+  ✨ Insert or update a single `BookingRoom` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `BookingRoom`.
+  """
+  bookingRoom_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: BookingRoom_Data!
+  ): BookingRoom_KeyOutput! @fdc_generated(from: "BookingRoom", purpose: UPSERT_SINGLE)
+  """
+  ✨ Insert or update a single `BookingVenue` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `BookingVenue`.
+  """
+  bookingVenue_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: BookingVenue_Data!
+  ): BookingVenue_KeyOutput! @fdc_generated(from: "BookingVenue", purpose: UPSERT_SINGLE)
   """
   ✨ Insert or update a single `ClosedMonth` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `ClosedMonth`.
   """
@@ -1863,6 +2034,24 @@ extend type Mutation {
     data: StaffMember_Data!
   ): StaffMember_KeyOutput! @fdc_generated(from: "StaffMember", purpose: UPSERT_SINGLE)
   """
+  ✨ Insert or update a single `StayBooking` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `StayBooking`.
+  """
+  stayBooking_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: StayBooking_Data!
+  ): StayBooking_KeyOutput! @fdc_generated(from: "StayBooking", purpose: UPSERT_SINGLE)
+  """
+  ✨ Insert or update a single `StayNightClaim` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `StayNightClaim`.
+  """
+  stayNightClaim_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: StayNightClaim_Data!
+  ): StayNightClaim_KeyOutput! @fdc_generated(from: "StayNightClaim", purpose: UPSERT_SINGLE)
+  """
   ✨ Insert or update a single `StayPointsLedgerEntry` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `StayPointsLedgerEntry`.
   """
   stayPointsLedgerEntry_upsert(
@@ -1872,6 +2061,15 @@ extend type Mutation {
     data: StayPointsLedgerEntry_Data!
   ): StayPointsLedgerEntry_KeyOutput! @fdc_generated(from: "StayPointsLedgerEntry", purpose: UPSERT_SINGLE)
   """
+  ✨ Insert or update a single `StayPointsMovement` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `StayPointsMovement`.
+  """
+  stayPointsMovement_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: StayPointsMovement_Data!
+  ): StayPointsMovement_KeyOutput! @fdc_generated(from: "StayPointsMovement", purpose: UPSERT_SINGLE)
+  """
   ✨ Insert or update a single `StayPointsWaiver` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `StayPointsWaiver`.
   """
   stayPointsWaiver_upsert(
@@ -1880,6 +2078,15 @@ extend type Mutation {
     """
     data: StayPointsWaiver_Data!
   ): StayPointsWaiver_KeyOutput! @fdc_generated(from: "StayPointsWaiver", purpose: UPSERT_SINGLE)
+  """
+  ✨ Insert or update a single `StayWait` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `StayWait`.
+  """
+  stayWait_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: StayWait_Data!
+  ): StayWait_KeyOutput! @fdc_generated(from: "StayWait", purpose: UPSERT_SINGLE)
   """
   ✨ Insert or update a single `SuperAdminGuard` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `SuperAdminGuard`.
   """
@@ -1898,6 +2105,15 @@ extend type Mutation {
     """
     data: SystemRoleAccess_Data!
   ): SystemRoleAccess_KeyOutput! @fdc_generated(from: "SystemRoleAccess", purpose: UPSERT_SINGLE)
+  """
+  ✨ Insert or update a single `TableBooking` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `TableBooking`.
+  """
+  tableBooking_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: TableBooking_Data!
+  ): TableBooking_KeyOutput! @fdc_generated(from: "TableBooking", purpose: UPSERT_SINGLE)
   """
   ✨ Insert or update a single `TierLevel` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `TierLevel`.
   """
@@ -2033,6 +2249,33 @@ extend type Mutation {
     """
     data: [AuditEvent_Data!]!
   ): [AuditEvent_KeyOutput!]! @fdc_generated(from: "AuditEvent", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `BookingHoliday` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `BookingHoliday`.
+  """
+  bookingHoliday_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [BookingHoliday_Data!]!
+  ): [BookingHoliday_KeyOutput!]! @fdc_generated(from: "BookingHoliday", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `BookingRoom` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `BookingRoom`.
+  """
+  bookingRoom_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [BookingRoom_Data!]!
+  ): [BookingRoom_KeyOutput!]! @fdc_generated(from: "BookingRoom", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `BookingVenue` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `BookingVenue`.
+  """
+  bookingVenue_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [BookingVenue_Data!]!
+  ): [BookingVenue_KeyOutput!]! @fdc_generated(from: "BookingVenue", purpose: UPSERT_MULTIPLE)
   """
   ✨ Insert or update `ClosedMonth` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `ClosedMonth`.
   """
@@ -2520,6 +2763,24 @@ extend type Mutation {
     data: [StaffMember_Data!]!
   ): [StaffMember_KeyOutput!]! @fdc_generated(from: "StaffMember", purpose: UPSERT_MULTIPLE)
   """
+  ✨ Insert or update `StayBooking` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `StayBooking`.
+  """
+  stayBooking_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [StayBooking_Data!]!
+  ): [StayBooking_KeyOutput!]! @fdc_generated(from: "StayBooking", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `StayNightClaim` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `StayNightClaim`.
+  """
+  stayNightClaim_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [StayNightClaim_Data!]!
+  ): [StayNightClaim_KeyOutput!]! @fdc_generated(from: "StayNightClaim", purpose: UPSERT_MULTIPLE)
+  """
   ✨ Insert or update `StayPointsLedgerEntry` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `StayPointsLedgerEntry`.
   """
   stayPointsLedgerEntry_upsertMany(
@@ -2529,6 +2790,15 @@ extend type Mutation {
     data: [StayPointsLedgerEntry_Data!]!
   ): [StayPointsLedgerEntry_KeyOutput!]! @fdc_generated(from: "StayPointsLedgerEntry", purpose: UPSERT_MULTIPLE)
   """
+  ✨ Insert or update `StayPointsMovement` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `StayPointsMovement`.
+  """
+  stayPointsMovement_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [StayPointsMovement_Data!]!
+  ): [StayPointsMovement_KeyOutput!]! @fdc_generated(from: "StayPointsMovement", purpose: UPSERT_MULTIPLE)
+  """
   ✨ Insert or update `StayPointsWaiver` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `StayPointsWaiver`.
   """
   stayPointsWaiver_upsertMany(
@@ -2537,6 +2807,15 @@ extend type Mutation {
     """
     data: [StayPointsWaiver_Data!]!
   ): [StayPointsWaiver_KeyOutput!]! @fdc_generated(from: "StayPointsWaiver", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `StayWait` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `StayWait`.
+  """
+  stayWait_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [StayWait_Data!]!
+  ): [StayWait_KeyOutput!]! @fdc_generated(from: "StayWait", purpose: UPSERT_MULTIPLE)
   """
   ✨ Insert or update `SuperAdminGuard` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `SuperAdminGuard`.
   """
@@ -2555,6 +2834,15 @@ extend type Mutation {
     """
     data: [SystemRoleAccess_Data!]!
   ): [SystemRoleAccess_KeyOutput!]! @fdc_generated(from: "SystemRoleAccess", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `TableBooking` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `TableBooking`.
+  """
+  tableBooking_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [TableBooking_Data!]!
+  ): [TableBooking_KeyOutput!]! @fdc_generated(from: "TableBooking", purpose: UPSERT_MULTIPLE)
   """
   ✨ Insert or update `TierLevel` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `TierLevel`.
   """
@@ -2795,6 +3083,63 @@ extend type Mutation {
     """
     data: AuditEvent_Data!
   ): AuditEvent_KeyOutput @fdc_generated(from: "AuditEvent", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `BookingHoliday` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `BookingHoliday` or `null` if not found.
+  """
+  bookingHoliday_update(
+    """
+    The key used to identify the object.
+    """
+    key: BookingHoliday_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: BookingHoliday_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: BookingHoliday_Data!
+  ): BookingHoliday_KeyOutput @fdc_generated(from: "BookingHoliday", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `BookingRoom` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `BookingRoom` or `null` if not found.
+  """
+  bookingRoom_update(
+    """
+    The key used to identify the object.
+    """
+    key: BookingRoom_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: BookingRoom_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: BookingRoom_Data!
+  ): BookingRoom_KeyOutput @fdc_generated(from: "BookingRoom", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `BookingVenue` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `BookingVenue` or `null` if not found.
+  """
+  bookingVenue_update(
+    """
+    The key used to identify the object.
+    """
+    key: BookingVenue_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: BookingVenue_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: BookingVenue_Data!
+  ): BookingVenue_KeyOutput @fdc_generated(from: "BookingVenue", purpose: UPDATE_SINGLE)
   """
   ✨ Update a single `ClosedMonth` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `ClosedMonth` or `null` if not found.
   """
@@ -4052,6 +4397,49 @@ extend type Mutation {
     data: StaffMember_Data!
   ): StaffMember_KeyOutput @fdc_generated(from: "StaffMember", purpose: UPDATE_SINGLE)
   """
+  ✨ Update a single `StayBooking` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `StayBooking` or `null` if not found.
+  """
+  stayBooking_update(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: StayBooking_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: StayBooking_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: StayBooking_Data!
+  ): StayBooking_KeyOutput @fdc_generated(from: "StayBooking", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `StayNightClaim` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `StayNightClaim` or `null` if not found.
+  """
+  stayNightClaim_update(
+    """
+    The key used to identify the object.
+    """
+    key: StayNightClaim_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: StayNightClaim_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: StayNightClaim_Data!
+  ): StayNightClaim_KeyOutput @fdc_generated(from: "StayNightClaim", purpose: UPDATE_SINGLE)
+  """
   ✨ Update a single `StayPointsLedgerEntry` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `StayPointsLedgerEntry` or `null` if not found.
   """
   stayPointsLedgerEntry_update(
@@ -4070,6 +4458,25 @@ extend type Mutation {
     """
     data: StayPointsLedgerEntry_Data!
   ): StayPointsLedgerEntry_KeyOutput @fdc_generated(from: "StayPointsLedgerEntry", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `StayPointsMovement` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `StayPointsMovement` or `null` if not found.
+  """
+  stayPointsMovement_update(
+    """
+    The key used to identify the object.
+    """
+    key: StayPointsMovement_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: StayPointsMovement_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: StayPointsMovement_Data!
+  ): StayPointsMovement_KeyOutput @fdc_generated(from: "StayPointsMovement", purpose: UPDATE_SINGLE)
   """
   ✨ Update a single `StayPointsWaiver` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `StayPointsWaiver` or `null` if not found.
   """
@@ -4094,6 +4501,30 @@ extend type Mutation {
     """
     data: StayPointsWaiver_Data!
   ): StayPointsWaiver_KeyOutput @fdc_generated(from: "StayPointsWaiver", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `StayWait` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `StayWait` or `null` if not found.
+  """
+  stayWait_update(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: StayWait_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: StayWait_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: StayWait_Data!
+  ): StayWait_KeyOutput @fdc_generated(from: "StayWait", purpose: UPDATE_SINGLE)
   """
   ✨ Update a single `SuperAdminGuard` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `SuperAdminGuard` or `null` if not found.
   """
@@ -4137,6 +4568,30 @@ extend type Mutation {
     """
     data: SystemRoleAccess_Data!
   ): SystemRoleAccess_KeyOutput @fdc_generated(from: "SystemRoleAccess", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `TableBooking` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `TableBooking` or `null` if not found.
+  """
+  tableBooking_update(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: TableBooking_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: TableBooking_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: TableBooking_Data!
+  ): TableBooking_KeyOutput @fdc_generated(from: "TableBooking", purpose: UPDATE_SINGLE)
   """
   ✨ Update a single `TierLevel` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `TierLevel` or `null` if not found.
   """
@@ -4457,6 +4912,63 @@ extend type Mutation {
     """
     data: AuditEvent_Data!
   ): Int! @fdc_generated(from: "AuditEvent", purpose: UPDATE_MULTIPLE)
+  """
+  ✨ Update `BookingHoliday` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  bookingHoliday_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: BookingHoliday_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: BookingHoliday_Data!
+  ): Int! @fdc_generated(from: "BookingHoliday", purpose: UPDATE_MULTIPLE)
+  """
+  ✨ Update `BookingRoom` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  bookingRoom_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: BookingRoom_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: BookingRoom_Data!
+  ): Int! @fdc_generated(from: "BookingRoom", purpose: UPDATE_MULTIPLE)
+  """
+  ✨ Update `BookingVenue` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  bookingVenue_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: BookingVenue_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: BookingVenue_Data!
+  ): Int! @fdc_generated(from: "BookingVenue", purpose: UPDATE_MULTIPLE)
   """
   ✨ Update `ClosedMonth` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
   """
@@ -5484,6 +5996,44 @@ extend type Mutation {
     data: StaffMember_Data!
   ): Int! @fdc_generated(from: "StaffMember", purpose: UPDATE_MULTIPLE)
   """
+  ✨ Update `StayBooking` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  stayBooking_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: StayBooking_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: StayBooking_Data!
+  ): Int! @fdc_generated(from: "StayBooking", purpose: UPDATE_MULTIPLE)
+  """
+  ✨ Update `StayNightClaim` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  stayNightClaim_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: StayNightClaim_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: StayNightClaim_Data!
+  ): Int! @fdc_generated(from: "StayNightClaim", purpose: UPDATE_MULTIPLE)
+  """
   ✨ Update `StayPointsLedgerEntry` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
   """
   stayPointsLedgerEntry_updateMany(
@@ -5503,6 +6053,25 @@ extend type Mutation {
     data: StayPointsLedgerEntry_Data!
   ): Int! @fdc_generated(from: "StayPointsLedgerEntry", purpose: UPDATE_MULTIPLE)
   """
+  ✨ Update `StayPointsMovement` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  stayPointsMovement_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: StayPointsMovement_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: StayPointsMovement_Data!
+  ): Int! @fdc_generated(from: "StayPointsMovement", purpose: UPDATE_MULTIPLE)
+  """
   ✨ Update `StayPointsWaiver` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
   """
   stayPointsWaiver_updateMany(
@@ -5521,6 +6090,25 @@ extend type Mutation {
     """
     data: StayPointsWaiver_Data!
   ): Int! @fdc_generated(from: "StayPointsWaiver", purpose: UPDATE_MULTIPLE)
+  """
+  ✨ Update `StayWait` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  stayWait_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: StayWait_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: StayWait_Data!
+  ): Int! @fdc_generated(from: "StayWait", purpose: UPDATE_MULTIPLE)
   """
   ✨ Update `SuperAdminGuard` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
   """
@@ -5559,6 +6147,25 @@ extend type Mutation {
     """
     data: SystemRoleAccess_Data!
   ): Int! @fdc_generated(from: "SystemRoleAccess", purpose: UPDATE_MULTIPLE)
+  """
+  ✨ Update `TableBooking` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  tableBooking_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: TableBooking_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: TableBooking_Data!
+  ): Int! @fdc_generated(from: "TableBooking", purpose: UPDATE_MULTIPLE)
   """
   ✨ Update `TierLevel` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
   """
@@ -5844,6 +6451,48 @@ extend type Mutation {
     """
     first: AuditEvent_FirstRow
   ): AuditEvent_KeyOutput @fdc_generated(from: "AuditEvent", purpose: DELETE_SINGLE)
+  """
+  ✨ Delete a single `BookingHoliday` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  bookingHoliday_delete(
+    """
+    The key used to identify the object.
+    """
+    key: BookingHoliday_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: BookingHoliday_FirstRow
+  ): BookingHoliday_KeyOutput @fdc_generated(from: "BookingHoliday", purpose: DELETE_SINGLE)
+  """
+  ✨ Delete a single `BookingRoom` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  bookingRoom_delete(
+    """
+    The key used to identify the object.
+    """
+    key: BookingRoom_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: BookingRoom_FirstRow
+  ): BookingRoom_KeyOutput @fdc_generated(from: "BookingRoom", purpose: DELETE_SINGLE)
+  """
+  ✨ Delete a single `BookingVenue` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  bookingVenue_delete(
+    """
+    The key used to identify the object.
+    """
+    key: BookingVenue_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: BookingVenue_FirstRow
+  ): BookingVenue_KeyOutput @fdc_generated(from: "BookingVenue", purpose: DELETE_SINGLE)
   """
   ✨ Delete a single `ClosedMonth` based on `id`, `key` or `first` and return its key (or `null` if not found).
   """
@@ -6831,6 +7480,39 @@ extend type Mutation {
     first: StaffMember_FirstRow
   ): StaffMember_KeyOutput @fdc_generated(from: "StaffMember", purpose: DELETE_SINGLE)
   """
+  ✨ Delete a single `StayBooking` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  stayBooking_delete(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: StayBooking_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: StayBooking_FirstRow
+  ): StayBooking_KeyOutput @fdc_generated(from: "StayBooking", purpose: DELETE_SINGLE)
+  """
+  ✨ Delete a single `StayNightClaim` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  stayNightClaim_delete(
+    """
+    The key used to identify the object.
+    """
+    key: StayNightClaim_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: StayNightClaim_FirstRow
+  ): StayNightClaim_KeyOutput @fdc_generated(from: "StayNightClaim", purpose: DELETE_SINGLE)
+  """
   ✨ Delete a single `StayPointsLedgerEntry` based on `id`, `key` or `first` and return its key (or `null` if not found).
   """
   stayPointsLedgerEntry_delete(
@@ -6844,6 +7526,20 @@ extend type Mutation {
     """
     first: StayPointsLedgerEntry_FirstRow
   ): StayPointsLedgerEntry_KeyOutput @fdc_generated(from: "StayPointsLedgerEntry", purpose: DELETE_SINGLE)
+  """
+  ✨ Delete a single `StayPointsMovement` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  stayPointsMovement_delete(
+    """
+    The key used to identify the object.
+    """
+    key: StayPointsMovement_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: StayPointsMovement_FirstRow
+  ): StayPointsMovement_KeyOutput @fdc_generated(from: "StayPointsMovement", purpose: DELETE_SINGLE)
   """
   ✨ Delete a single `StayPointsWaiver` based on `id`, `key` or `first` and return its key (or `null` if not found).
   """
@@ -6863,6 +7559,25 @@ extend type Mutation {
     """
     first: StayPointsWaiver_FirstRow
   ): StayPointsWaiver_KeyOutput @fdc_generated(from: "StayPointsWaiver", purpose: DELETE_SINGLE)
+  """
+  ✨ Delete a single `StayWait` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  stayWait_delete(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: StayWait_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: StayWait_FirstRow
+  ): StayWait_KeyOutput @fdc_generated(from: "StayWait", purpose: DELETE_SINGLE)
   """
   ✨ Delete a single `SuperAdminGuard` based on `id`, `key` or `first` and return its key (or `null` if not found).
   """
@@ -6896,6 +7611,25 @@ extend type Mutation {
     """
     first: SystemRoleAccess_FirstRow
   ): SystemRoleAccess_KeyOutput @fdc_generated(from: "SystemRoleAccess", purpose: DELETE_SINGLE)
+  """
+  ✨ Delete a single `TableBooking` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  tableBooking_delete(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: TableBooking_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: TableBooking_FirstRow
+  ): TableBooking_KeyOutput @fdc_generated(from: "TableBooking", purpose: DELETE_SINGLE)
   """
   ✨ Delete a single `TierLevel` based on `id`, `key` or `first` and return its key (or `null` if not found).
   """
@@ -7141,6 +7875,48 @@ extend type Mutation {
     """
     all: Boolean = false
   ): Int! @fdc_generated(from: "AuditEvent", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `BookingHoliday` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  bookingHoliday_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: BookingHoliday_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "BookingHoliday", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `BookingRoom` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  bookingRoom_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: BookingRoom_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "BookingRoom", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `BookingVenue` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  bookingVenue_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: BookingVenue_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "BookingVenue", purpose: DELETE_MULTIPLE)
   """
   ✨ Delete `ClosedMonth` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
   """
@@ -7898,6 +8674,34 @@ extend type Mutation {
     all: Boolean = false
   ): Int! @fdc_generated(from: "StaffMember", purpose: DELETE_MULTIPLE)
   """
+  ✨ Delete `StayBooking` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  stayBooking_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: StayBooking_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `StayNightClaim` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  stayNightClaim_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: StayNightClaim_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "StayNightClaim", purpose: DELETE_MULTIPLE)
+  """
   ✨ Delete `StayPointsLedgerEntry` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
   """
   stayPointsLedgerEntry_deleteMany(
@@ -7912,6 +8716,20 @@ extend type Mutation {
     all: Boolean = false
   ): Int! @fdc_generated(from: "StayPointsLedgerEntry", purpose: DELETE_MULTIPLE)
   """
+  ✨ Delete `StayPointsMovement` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  stayPointsMovement_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: StayPointsMovement_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "StayPointsMovement", purpose: DELETE_MULTIPLE)
+  """
   ✨ Delete `StayPointsWaiver` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
   """
   stayPointsWaiver_deleteMany(
@@ -7925,6 +8743,20 @@ extend type Mutation {
     """
     all: Boolean = false
   ): Int! @fdc_generated(from: "StayPointsWaiver", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `StayWait` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  stayWait_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: StayWait_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "StayWait", purpose: DELETE_MULTIPLE)
   """
   ✨ Delete `SuperAdminGuard` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
   """
@@ -7953,6 +8785,20 @@ extend type Mutation {
     """
     all: Boolean = false
   ): Int! @fdc_generated(from: "SystemRoleAccess", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `TableBooking` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  tableBooking_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: TableBooking_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "TableBooking", purpose: DELETE_MULTIPLE)
   """
   ✨ Delete `TierLevel` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
   """

@@ -134,7 +134,7 @@ describe("member sign-in", () => {
 
   it("explains what to do about a forgotten or locked PIN and links to the activation page", () => {
     render(<SignInView {...door()} />);
-    expect(screen.getByText(/visit the AFhomes office with a valid ID. Our staff/)).toBeInTheDocument();
+    expect(screen.getByText(/visit the AFhomes office with a valid photo ID. Our staff/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "I have an activation code" })).toHaveAttribute("href", "/customer/activate");
   });
 });

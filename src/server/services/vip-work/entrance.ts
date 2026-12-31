@@ -6,6 +6,7 @@ import { hasOperationPermission } from "@/modules/identity/permissions";
 import { looksLikeCardCode } from "@/modules/customer-portal/card-code";
 import { companionFee, companionNow, nightBucket } from "@/modules/vip-work/rules";
 import { composeCustomerName } from "@/modules/customers/rules";
+import { addDaysToDate } from "@/shared/lib/dates";
 import { formatDate } from "@/shared/lib/format-date";
 import { humanize } from "@/shared/lib/humanize";
 import { formatPeso } from "@/shared/lib/money";
@@ -14,7 +15,8 @@ import { requireOperation } from "@/server/auth/authorize";
 import { loadProducts } from "@/server/repositories/catalog";
 import { resolveCardCode } from "@/server/services/card-scan";
 import { resolveCard } from "@/server/services/card-service";
-import { conflict, invalid, today } from "@/server/services/common";
+import { loadHolidayDates } from "@/server/repositories/booking";
+import { assertSecondPerson, conflict, invalid, today } from "@/server/services/common";
 import {
   audit, card, count, dateValue, findRecord, insertFx, loadRecords, loadSetting, money, nextNumber, save, switchedOn, text, updateFx, visibleCards, visibleMemberships,
 } from "@/server/services/vip-work/store";
@@ -78,10 +80,10 @@ const overnight = (visits: Awaited<ReturnType<typeof loadRecords<Visit>>>) =>
   visits.filter((item) => item.status === "entered" && !item.data.reEntry && (item.data.departure ?? "") >= today());
 
 async function todaysFee(): Promise<number | null> {
-  const [{ value: setting }, { value: hotel }] = await Promise.all([loadSetting("entrance", FEE_DEFAULT), loadSetting("hotel", { holidays: [] as string[] })]);
+  const [{ value: setting }, holidays] = await Promise.all([loadSetting("entrance", FEE_DEFAULT), loadHolidayDates()]);
   const fee = setting.fees.filter((item) => item.from <= today()).sort((a, b) => b.from.localeCompare(a.from))[0];
   if (!fee) return null;
-  return nightBucket(today(), hotel.holidays) === "weekend" ? fee.weekendCentavos : fee.weekdayCentavos;
+  return nightBucket(today(), holidays) === "weekend" ? fee.weekendCentavos : fee.weekdayCentavos;
 }
 
 /** One day's totals from its recorded visits. */
@@ -202,6 +204,8 @@ export async function act(actor: Actor, input: VipActionInput): Promise<VipActio
     const visit = await findRecord<Visit>(input.id, "visit");
     if (visit.status !== "entered" || visit.date !== today() || await closed(visit.date)) throw conflict("not_voidable", "Only today's visit on an open day can be voided.");
     const reason = text(input, "reason", "the reason");
+    assertSecondPerson(actor, visit.createdByUser, reason);
+    if ((await loadRecords<Visit>("visit")).some((item) => item.status === "entered" && item.data.originalSlip === visit.data.slip)) throw conflict("has_re_entry", "Void the free re-entry of this visit first.");
     await save(actor, [updateFx("row", visit, "voided", { ...visit.data, voidReason: reason })], [audit(BUSINESS_AUDIT_ACTIONS.ENTRANCE_VOIDED, visit.membershipRef ?? visit.id, "membership", { displayReference: visit.data.slip, reason })]);
     return { message: "Visit voided." };
   }
@@ -237,6 +241,7 @@ export async function act(actor: Actor, input: VipActionInput): Promise<VipActio
   const due = reEntry ? 0 : companions * companionFee(full, discountOf(membership, contract));
   const departure = !reEntry && text(input, "departure", "the departure date", false) ? dateValue(input, "departure", "the departure date") : "";
   if (departure && departure <= today()) throw invalid("An overnight stay ends after today.", { departure: "Choose a later date." });
+  if (departure > addDaysToDate(today(), 30)!) throw invalid("An overnight stay can be at most 30 days. Check the departure date.", { departure: "Within 30 days." });
   const earlier = (await loadRecords<Visit>("visit", { membershipId })).filter((item) => item.status === "entered");
   // A re-entry is free only against an overnight visit of this card, for no more people than it recorded.
   const stay = reEntry ? overnight(earlier).find((item) => holders <= item.data.holders && companions <= item.data.companions) : undefined;

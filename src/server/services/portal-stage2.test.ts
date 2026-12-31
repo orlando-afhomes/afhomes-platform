@@ -1,5 +1,6 @@
 // @vitest-environment node
 // Member portal, stage 2 (docs/implementation/member-portal): card QR code, claiming points, receipts from members and declining a bill.
+import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { MembershipPoints, StayPointsAction } from "@/data/contracts/stay-points";
 import type { MemberReceipt, PortalOverview } from "@/modules/customer-portal/types";
@@ -474,6 +475,126 @@ describe.skipIf(!up)("member portal stage 2 (emulators)", () => {
     expect((await claim(card)).status).toBe(200);
   }, 90_000);
 
+  const paper = (width = 900, height = 2400) => sharp({ create: { width, height, channels: 3, background: "#fff" } }).withExif({ IFD0: { Copyright: "HOME-ADDRESS" } }).jpeg().toBuffer();
+  const photoPath = async (id: string) => (await db.dbRead<{ portalReceipt: { photoPath: string | null } }>("query($id: UUID!) { portalReceipt(id: $id) { photoPath } }", { id })).portalReceipt.photoPath;
+  /** The two photo addresses, exactly as a browser calls them. */
+  const sendPhoto = async (card: { token: string } | null, id: string, bytes: Buffer, type = "image/jpeg", origin = "http://localhost:3000") => {
+    const { NextRequest } = await import("next/server");
+    const { POST } = await import("@/app/api/v1/portal/receipts/[id]/photo/route");
+    return POST(new NextRequest(`http://localhost:3000/api/v1/portal/receipts/${id}/photo`, { method: "POST", headers: { "content-type": type, origin, ...(card ? { cookie: `afhomes_member=${card.token}` } : {}) }, body: new Uint8Array(bytes) }), { params: Promise.resolve({ id }) });
+  };
+  const staffPhoto = async (role: string | null, id: string) => {
+    const { NextRequest } = await import("next/server");
+    const { GET } = await import("@/app/api/v1/stay-points/receipts/[id]/photo/route");
+    return GET(new NextRequest(`http://localhost:3000/api/v1/stay-points/receipts/${id}/photo`, { headers: role ? { cookie: `afhomes_session=${cookies[role]}` } : {} }), { params: Promise.resolve({ id }) });
+  };
+
+  it("keeps the whole photo of a receipt for staff only, without where it was taken, also after a transfer", async () => {
+    const card = await openCard();
+    const receipt = await sentReceipt(card);
+    expect((await listed()).find((item) => item.id === receipt.id)).toMatchObject({ photoUrl: null });
+    expect((await staffPhoto("finance", receipt.id)).status).toBe(404);
+    const original = await paper();
+    expect(original.includes("HOME-ADDRESS")).toBe(true);
+    expect((await sendPhoto(card, receipt.id, original)).status).toBe(200);
+    const path = await photoPath(receipt.id);
+    // The same photo again, because the first answer was lost, changes nothing.
+    expect((await sendPhoto(card, receipt.id, original)).status).toBe(200);
+    expect(await photoPath(receipt.id)).toBe(path);
+
+    expect((await listed()).find((item) => item.id === receipt.id)).toMatchObject({ photoUrl: `/api/v1/stay-points/receipts/${receipt.id}/photo` });
+    await transfer(card);
+    const shown = await staffPhoto("finance", receipt.id);
+    expect(Object.fromEntries(shown.headers)).toMatchObject({ "content-type": "image/webp", "cache-control": "private, no-store", "x-content-type-options": "nosniff" });
+    const bytes = Buffer.from(await shown.arrayBuffer());
+    expect(await sharp(bytes).metadata()).toMatchObject({ format: "webp", width: 900, height: 2400 });
+    expect(bytes.includes("HOME-ADDRESS")).toBe(false);
+    for (const role of ["hr", "svd", "ost"]) expect((await staffPhoto(role, receipt.id)).status, role).toBe(403);
+    expect((await staffPhoto(null, receipt.id)).status).toBe(401);
+  }, 60_000);
+
+  it("takes a receipt photo only from the member who sent it, while it waits, and only a real picture", async () => {
+    const [card, other] = [await openCard(), await openCard()];
+    const receipt = await sentReceipt(card);
+    const photo = await paper(300, 400);
+    expect((await sendPhoto(other, receipt.id, photo)).status).toBe(404);
+    expect((await sendPhoto(null, receipt.id, photo)).status).toBe(401);
+    expect((await sendPhoto(card, receipt.id, photo, "image/jpeg", "https://evil.example")).status).toBe(403);
+    expect((await sendPhoto(card, receipt.id, photo, "text/html")).status).toBe(422);
+    expect((await sendPhoto(card, receipt.id, Buffer.from("not a picture"))).status).toBe(422);
+    expect((await sendPhoto(card, receipt.id, Buffer.alloc(2 * 1024 * 1024 + 1))).status).toBe(413);
+    expect((await sendPhoto(card, receipt.id, await paper(2100, 2000))).status).toBe(422);
+    expect((await act("finance", { action: "decline-receipt", receiptId: receipt.id, reason: "not_found" })).status).toBeLessThan(300);
+    expect((await sendPhoto(card, receipt.id, photo)).status).toBe(409);
+    expect(await photoPath(receipt.id)).toBeNull();
+  }, 60_000);
+
+  it("names the member's own waiting receipt when it is sent again, only while its photo is missing", async () => {
+    const card = await openCard();
+    const { id, number } = await sentReceipt(card);
+    const again = async () => errorOf(await send(card, number)) as { status: number; error: { code: string; fields?: Record<string, string> } };
+    expect(await again()).toMatchObject({ status: 409, error: { code: "receipt_exists", fields: { receiptId: id } } });
+    expect((await sendPhoto(card, id, await paper(300, 400))).status).toBe(200);
+    const after = await again();
+    expect(after).toMatchObject({ status: 409, error: { code: "receipt_exists" } });
+    expect(after.error.fields).toBeUndefined();
+    // The same digits on another receipt: its photo must never go to the first one.
+    const other = await sentReceipt(card);
+    const mixed = errorOf(await send(card, other.number, { grossCentavos: 12_300 })) as { status: number; error: { code: string; fields?: Record<string, string> } };
+    expect(mixed).toMatchObject({ status: 409, error: { code: "receipt_exists" } });
+    expect(mixed.error.fields).toBeUndefined();
+  }, 30_000);
+
+  it("keeps a photo that was saved although the database's answer was lost, and removes one that was not saved", async () => {
+    const actual = await vi.importActual<typeof import("@/server/db")>("@/server/db");
+    const storage = await import("@/server/storage");
+    const card = await openCard();
+    const photo = await paper(300, 400);
+    const failing = async (id: string, saveFirst: boolean) => {
+      vi.mocked(db.dbWrite).mockImplementation(async (query, variables) => {
+        if (!query.includes("photoPath: $path")) return actual.dbWrite(query, variables);
+        if (saveFirst) await actual.dbWrite(query, variables);
+        throw new Error("connection lost");
+      });
+      try { return await sendPhoto(card, id, photo); } finally { vi.mocked(db.dbWrite).mockImplementation(actual.dbWrite); }
+    };
+    const lost = await sentReceipt(card);
+    expect((await failing(lost.id, true)).status).toBe(200);
+    expect((await staffPhoto("finance", lost.id)).status).toBe(200);
+    const unsaved = await sentReceipt(card);
+    expect((await failing(unsaved.id, false)).status).toBe(500);
+    expect(await photoPath(unsaved.id)).toBeNull();
+    expect((await storage.deleteReceiptFolder(unsaved.id)).removed).toBe(0);
+    expect((await sendPhoto(card, unsaved.id, photo)).status).toBe(200);
+  }, 60_000);
+
+  it("tells the member about a checked receipt and an approved bill, and remembers what was seen until the card changes hands", async () => {
+    const messages = await import("@/server/services/portal-messages");
+    const { POST } = await import("@/app/api/v1/portal/messages/route");
+    const card = await openCard();
+    const news = async (who: { token: string }) => (await messages.loadMessages(await sessionOf(who))).map((message) => [message.id, message.unread]);
+    const see = (seen: unknown) => call(POST as never, { path: "/api/v1/portal/messages", method: "POST", body: { seen }, memberCookie: card.token, key: null });
+    const receipt = await sentReceipt(card);
+    expect(await news(card)).toEqual([]);
+    await act("finance", { action: "decline-receipt", receiptId: receipt.id, reason: "duplicate" });
+    const bill = await addBill(card, today, 50_000);
+    expect((await news(card)).sort()).toEqual([[`bill:${bill}`, true], [`receipt:${receipt.id}`, true]]);
+    expect((await see([`bill:${bill}`, "bill:someone-else"])).status).toBe(200);
+    expect((await news(card)).sort()).toEqual([[`bill:${bill}`, false], [`receipt:${receipt.id}`, true]]);
+    expect((await sessionOf(card)).seenMessages).toEqual([`bill:${bill}`]);
+    vi.mocked(db.dbWrite).mockClear();
+    expect((await see([`bill:${bill}`])).status).toBe(200);
+    expect(vi.mocked(db.dbWrite)).not.toHaveBeenCalled();
+    expect((await see("all")).status).toBe(422);
+
+    const before = await sessionOf(card);
+    await transfer(card);
+    await expect(messages.markMessagesSeen(before, [`receipt:${receipt.id}`])).rejects.toMatchObject({ code: "retry" });
+    const next = { token: await openApp(card) };
+    expect((await sessionOf(next)).seenMessages).toEqual([]);
+    expect(await news(next)).toEqual([]);
+  }, 60_000);
+
   it("never keeps more than ten waiting receipts, also when they are sent at the same moment", async () => {
     const card = await openCard();
     for (let index = 0; index < 9; index += 1) await sentReceipt(card, newNumber());
@@ -550,13 +671,17 @@ describe.skipIf(!up)("member portal stage 2 (emulators)", () => {
     const numbers = Array.from({ length: 10 }, newNumber);
     for (const number of numbers) await sentReceipt(card, number);
     expect(errorOf(await send(card, newNumber()))).toMatchObject({ status: 429, error: { code: "too_many_receipts" } });
+    // The tenth itself, sent again because its answer was lost: its photo can still follow.
+    const twin = errorOf(await send(card, numbers[9])) as { status: number; error: { code: string; fields?: Record<string, string> } };
+    expect(twin).toMatchObject({ status: 409, error: { code: "receipt_exists" } });
+    expect(twin.error.fields?.receiptId).toBeTruthy();
     expect((await records(card)).receipts).toHaveLength(10);
     // Staff decided one, so there is room again.
     const [first] = (await records(card)).receipts;
     expect((await act("finance", { action: "decline-receipt", receiptId: first.id, reason: "not_found" })).status).toBe(200);
     await sentReceipt(card);
-    // 12 tries so far. A refused one counts too.
-    for (let index = 0; index < 8; index += 1) expect(errorOf(await send(card, numbers[5]))).toMatchObject({ status: 429, error: { code: "too_many_receipts" } });
+    // 13 tries so far. A refused one counts too.
+    for (let index = 0; index < 7; index += 1) expect(errorOf(await send(card, newNumber()))).toMatchObject({ status: 429, error: { code: "too_many_receipts" } });
     expect(errorOf(await send(card, newNumber()))).toMatchObject({ status: 429, error: { code: "request_limit_reached" } });
     // The limit is per member.
     expect((await send(await openCard(), newNumber())).status).toBe(200);
@@ -574,7 +699,7 @@ describe.skipIf(!up)("member portal stage 2 (emulators)", () => {
     const items = mine(await listed());
     expect(items.find((item) => item.id === id)).toEqual({
       id, membershipId: card.id, customerName: expect.stringContaining("Stage Member"), vipNumber: card.vip, venueId, venueName: expect.any(String), date: today, grossCentavos: 120_000,
-      receiptNumber: number, sentAt: expect.any(String), status: "sent", declineReason: null, numberUsed: false, similarBill: { number: expect.anything(), grossCentavos: 120_000, otherCard: false },
+      receiptNumber: number, sentAt: expect.any(String), status: "sent", declineReason: null, photoUrl: null, numberUsed: false, similarBill: { number: expect.anything(), grossCentavos: 120_000, otherCard: false },
     });
     expect(items.find((item) => item.id === used.id)).toMatchObject({ numberUsed: true, similarBill: { grossCentavos: 120_000, otherCard: false } });
     // GSD enters bills but may see no contract, so the list holds nothing. The others may not open it.

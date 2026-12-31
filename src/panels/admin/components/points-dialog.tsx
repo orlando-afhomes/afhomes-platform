@@ -13,6 +13,7 @@ import { WAIVER_GROUNDS } from "@/modules/stay-points/types";
 import type { PointsTranche, WaiverRequest } from "@/modules/stay-points/types";
 import { DetailList, DetailRow } from "@/shared/components/modern/detail-list";
 import { FormDialog } from "@/shared/components/modern/form-dialog";
+import { ImagePreview } from "@/shared/components/modern/image-preview";
 import { Money } from "@/shared/components/modern/money";
 import { MoneyField, SelectField, StandardDateField, TextAreaField, TextField } from "@/shared/forms/modern";
 import { parsePesoToCentavos } from "@/shared/lib/money";
@@ -118,6 +119,7 @@ export function StayPointsDialog({ dialog, membershipId, gold, venues, tranches,
       {selectedHolder ? <p>{selectedHolder.holderName} · {selectedHolder.vipNumber}</p> : gold ? <SelectField label="Cardholder" value={holder} options={[{ value: "primary", label: "Primary" }, { value: "supplementary", label: "Extra cardholder" }]} onChange={(value) => setHolder(value === "supplementary" ? value : "primary")} /> : null}
       <TextField label={earnPoints ? "Receipt Number" : "Official receipt number"} value={receipt?.receiptNumber ?? "Assigned automatically when saved"} onChange={() => undefined} disabled
         hint={receipt ? "The number the member typed. Check it against the paper receipt. It cannot be edited." : "The system issues the receipt number. It cannot be edited."} />
+      {receipt?.photoUrl ? <ImagePreview src={receipt.photoUrl} contentType="image/webp" label={`Receipt ${receipt.receiptNumber}`} /> : null}
       <MoneyField label="Total Bill Amount" required value={amount} onChange={setAmount} hint="The full bill before any discount." />
       <MoneyField label="Amount Not Eligible for Points" value={excluded} onChange={setExcluded} hint="Exclude taxes, government fees, gratuities, points, and other amounts that do not qualify." />
       <PriceGuide amount={amount} excluded={excluded} percent={discountPercent ?? null} />

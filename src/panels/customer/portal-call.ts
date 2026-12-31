@@ -1,5 +1,5 @@
 export type PortalFailure = "offline" | "refused" | "weak" | "busy" | "robot" | "failed";
-export type PortalReply<T> = { ok: true; data: T } | { ok: false; reason: PortalFailure; code?: string };
+export type PortalReply<T> = { ok: true; data: T } | { ok: false; reason: PortalFailure; code?: string; fields?: Record<string, string> };
 
 const REASONS: Record<number, PortalFailure> = { 401: "refused", 422: "weak", 429: "busy" };
 
@@ -15,12 +15,12 @@ export async function portalCall<T = { ok: true }>(path: string, init: { method?
       body: init.file ?? (init.json === undefined ? undefined : JSON.stringify(init.json)),
       cache: "no-store",
     });
-    const body = (await response.json().catch(() => null)) as (T & { error?: { code?: string } }) | null;
+    const body = (await response.json().catch(() => null)) as (T & { error?: { code?: string; fields?: Record<string, string> } }) | null;
     if (response.ok && body) return { ok: true, data: body };
     if (body?.error?.code?.startsWith("robot_check")) return { ok: false, reason: "robot" };
     // Two other pictures are being saved. Trying again works, so this is not "too many tries".
     if (body?.error?.code === "photo_busy") return { ok: false, reason: "failed" };
-    return { ok: false, reason: REASONS[response.status] ?? "failed", code: body?.error?.code };
+    return { ok: false, reason: REASONS[response.status] ?? "failed", code: body?.error?.code, fields: body?.error?.fields };
   } catch {
     return { ok: false, reason: "offline" };
   }

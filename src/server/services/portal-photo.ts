@@ -1,5 +1,5 @@
 import "server-only";
-import sharp from "sharp";
+import sharp, { type ResizeOptions } from "sharp";
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import { ApiError } from "@/server/api/errors";
 import type { PortalSession } from "@/server/auth/portal-session";
@@ -12,6 +12,8 @@ import { deletePortalPhoto, detectAvatarType, readPortalPhoto, writePortalPhoto 
 export const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 const MAX_PHOTO_PIXELS = 4_000_000;
 const PHOTO_SIDE = 512;
+/** Long side of a receipt photo. The app sends one inside the pixel limit, so the small print stays readable. */
+const RECEIPT_SIDE = 3000;
 /** At most this many pictures are unpacked at once on one server instance; each member gets one at a time. */
 export const PHOTO_MAX_CONCURRENT = 2;
 const running = new Set<string>();
@@ -20,7 +22,11 @@ export const photoTooLarge = () => new ApiError(413, "file_too_large", "Choose a
 const unreadable = () => invalid("This picture could not be read. Choose another one.");
 
 /** A square WebP of the picture. Re-encoding also drops the location and camera data a phone puts in the file. */
-export async function toPortalPhoto(bytes: Buffer): Promise<Buffer> {
+export const toPortalPhoto = (bytes: Buffer): Promise<Buffer> => toWebp(bytes, { width: PHOTO_SIDE, height: PHOTO_SIDE, fit: "cover" });
+/** The whole receipt, never cut and never made larger. */
+export const toReceiptPhoto = (bytes: Buffer): Promise<Buffer> => toWebp(bytes, { width: RECEIPT_SIDE, height: RECEIPT_SIDE, fit: "inside", withoutEnlargement: true });
+
+async function toWebp(bytes: Buffer, size: ResizeOptions): Promise<Buffer> {
   if (bytes.length === 0) throw invalid("The picture is empty.");
   if (bytes.length > MAX_PHOTO_BYTES) throw photoTooLarge();
   if (!detectAvatarType(bytes)) throw invalid("Choose a JPEG, PNG or WebP picture.");
@@ -30,7 +36,7 @@ export async function toPortalPhoto(bytes: Buffer): Promise<Buffer> {
   if ((facts.pages ?? 1) > 1 || facts.depth !== "uchar") throw invalid("This kind of picture cannot be used. Choose an ordinary photo.");
   try {
     return await sharp(bytes, { limitInputPixels: MAX_PHOTO_PIXELS, failOn: "error", autoOrient: true })
-      .resize(PHOTO_SIDE, PHOTO_SIDE, { fit: "cover" }).webp({ quality: 82 }).toBuffer();
+      .resize(size).webp({ quality: 82 }).toBuffer();
   } catch {
     throw unreadable();
   }
@@ -49,20 +55,20 @@ async function replacePhoto(session: PortalSession, next: { fileId: string; stor
   await deletePortalPhoto(session.photoPath);
 }
 
-/** Counts the upload against the member's hourly limit and unpacks it, never more than two at a time on this server. */
-async function inPhotoSlot(accessId: string, bytes: Buffer): Promise<Buffer> {
+/** Counts the upload against the member's limit and unpacks it, never more than two at a time on this server. */
+export async function inPhotoSlot(accessId: string, quota: "member-photo" | "member-receipt-photo", unpack: () => Promise<Buffer>): Promise<Buffer> {
   if (running.has(accessId) || running.size >= PHOTO_MAX_CONCURRENT) throw new ApiError(429, "photo_busy", "Another picture is being saved. Try again in a few seconds.");
   running.add(accessId);
   try {
-    await consumeMemberQuota("member-photo", quotaKey("d", accessId, "member-photo:"), null);
-    return await toPortalPhoto(bytes);
+    await consumeMemberQuota(quota, quotaKey("d", accessId, `${quota}:`), null);
+    return await unpack();
   } finally {
     running.delete(accessId);
   }
 }
 
 export async function savePhoto(session: PortalSession, bytes: Buffer): Promise<{ photoUrl: string }> {
-  const saved = await writePortalPhoto(session.accessId, await inPhotoSlot(session.accessId, bytes));
+  const saved = await writePortalPhoto(session.accessId, await inPhotoSlot(session.accessId, "member-photo", () => toPortalPhoto(bytes)));
   try {
     await replacePhoto(session, saved);
   } catch (error) {

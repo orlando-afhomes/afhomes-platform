@@ -10,6 +10,10 @@ export function nightBucket(date: string, holidays: readonly string[]): PointsBu
 /** What one companion pays at the gate: today's fee less the card's VIP discount. */
 export const companionFee = (fullCentavos: number, discountPercent: number) => fullCentavos - Math.floor((fullCentavos * discountPercent) / 100);
 
+/** The published price on a date: the newest one that has started. */
+export const publishedPrice = (prices: readonly { priceCentavos: number; from: string }[], date: string): number | undefined =>
+  prices.filter((item) => item.from <= date).sort((a, b) => b.from.localeCompare(a.from))[0]?.priceCentavos;
+
 export type Night = { date: string; bucket: PointsBucket; priceCentavos: number; points: number; cashCentavos: number };
 
 /**

@@ -43,7 +43,7 @@ describe("top bar and tabs", () => {
     expect(nav.back).toHaveBeenCalledTimes(1);
   });
 
-  it.each([["/customer/claim", "/customer/points", "Points"], ["/customer/receipt", "/customer/purchases", "Points"], ["/customer/buy", "/customer/card", "Card"]])("knows the tab and the parent of %s", (path, up, tab) => {
+  it.each([["/customer/claim", "/customer/points", "Points"], ["/customer/receipt", "/customer/purchases", "Points"], ["/customer/buy", "/customer/card", "Card"], ["/customer/bookings", "/customer", "Home"], ["/customer/bookings/room", "/customer/bookings", "Home"], ["/customer/bookings/table", "/customer/bookings", "Home"]])("knows the tab and the parent of %s", (path, up, tab) => {
     nav.path = path;
     render(<TopBar text={barText} phoneHref="tel:1" />);
     expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", up);

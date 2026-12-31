@@ -1232,6 +1232,364 @@ extend type AuditEvent {
   """
   _id: ID! @fdc_generated(from: "AuditEvent.id", purpose: ENTITY_ID)
 }
+extend type BookingHoliday {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "BookingHoliday", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `BookingHoliday` table.
+  """
+  _count: Int! @fdc_generated(from: "BookingHoliday.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `BookingHoliday` table where the `date` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  date_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "BookingHoliday.date", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `BookingHoliday` table where the `name` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  name_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "BookingHoliday.name", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `BookingHoliday` table where the `removed` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  removed_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "BookingHoliday.removed", purpose: QUERY_COUNT)
+  """
+  ✨ Minimum of the `date` field in the `BookingHoliday` table.
+  """
+  date_min: Date @fdc_generated(from: "BookingHoliday.date", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `date` field in the `BookingHoliday` table.
+  """
+  date_max: Date @fdc_generated(from: "BookingHoliday.date", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "BookingHoliday.date", purpose: ENTITY_ID)
+}
+extend type BookingRoom {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "BookingRoom", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `BookingRoom` table.
+  """
+  _count: Int! @fdc_generated(from: "BookingRoom.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `BookingRoom` table where the `key` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  key_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "BookingRoom.key", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `BookingRoom` table where the `maxGuests` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  maxGuests_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "BookingRoom.maxGuests", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `BookingRoom` table where the `units` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  units_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "BookingRoom.units", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `BookingRoom` table where the `version` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  version_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "BookingRoom.version", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `maxGuests` field in the `BookingRoom` table.
+  """
+  maxGuests_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "BookingRoom.maxGuests", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `units` field in the `BookingRoom` table.
+  """
+  units_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "BookingRoom.units", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `version` field in the `BookingRoom` table.
+  """
+  version_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "BookingRoom.version", purpose: QUERY_SUM)
+  """
+  ✨ Average the `maxGuests` field in the `BookingRoom` table.
+  """
+  maxGuests_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "BookingRoom.maxGuests", purpose: QUERY_AVG)
+  """
+  ✨ Average the `units` field in the `BookingRoom` table.
+  """
+  units_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "BookingRoom.units", purpose: QUERY_AVG)
+  """
+  ✨ Average the `version` field in the `BookingRoom` table.
+  """
+  version_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "BookingRoom.version", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `maxGuests` field in the `BookingRoom` table.
+  """
+  maxGuests_min: Int @fdc_generated(from: "BookingRoom.maxGuests", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `units` field in the `BookingRoom` table.
+  """
+  units_min: Int @fdc_generated(from: "BookingRoom.units", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `version` field in the `BookingRoom` table.
+  """
+  version_min: Int @fdc_generated(from: "BookingRoom.version", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `maxGuests` field in the `BookingRoom` table.
+  """
+  maxGuests_max: Int @fdc_generated(from: "BookingRoom.maxGuests", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `units` field in the `BookingRoom` table.
+  """
+  units_max: Int @fdc_generated(from: "BookingRoom.units", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `version` field in the `BookingRoom` table.
+  """
+  version_max: Int @fdc_generated(from: "BookingRoom.version", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "BookingRoom.key", purpose: ENTITY_ID)
+}
+extend type BookingVenue {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "BookingVenue", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `BookingVenue` table.
+  """
+  _count: Int! @fdc_generated(from: "BookingVenue.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `BookingVenue` table where the `checkInTime` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  checkInTime_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "BookingVenue.checkInTime", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `BookingVenue` table where the `cutoffHours` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  cutoffHours_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "BookingVenue.cutoffHours", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `BookingVenue` table where the `key` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  key_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "BookingVenue.key", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `BookingVenue` table where the `status` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  status_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "BookingVenue.status", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `BookingVenue` table where the `tableSeats` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  tableSeats_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "BookingVenue.tableSeats", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `BookingVenue` table where the `tableSequence` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  tableSequence_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "BookingVenue.tableSequence", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `BookingVenue` table where the `version` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  version_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "BookingVenue.version", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `cutoffHours` field in the `BookingVenue` table.
+  """
+  cutoffHours_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "BookingVenue.cutoffHours", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `tableSeats` field in the `BookingVenue` table.
+  """
+  tableSeats_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "BookingVenue.tableSeats", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `tableSequence` field in the `BookingVenue` table.
+  """
+  tableSequence_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "BookingVenue.tableSequence", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `version` field in the `BookingVenue` table.
+  """
+  version_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "BookingVenue.version", purpose: QUERY_SUM)
+  """
+  ✨ Average the `cutoffHours` field in the `BookingVenue` table.
+  """
+  cutoffHours_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "BookingVenue.cutoffHours", purpose: QUERY_AVG)
+  """
+  ✨ Average the `tableSeats` field in the `BookingVenue` table.
+  """
+  tableSeats_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "BookingVenue.tableSeats", purpose: QUERY_AVG)
+  """
+  ✨ Average the `tableSequence` field in the `BookingVenue` table.
+  """
+  tableSequence_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "BookingVenue.tableSequence", purpose: QUERY_AVG)
+  """
+  ✨ Average the `version` field in the `BookingVenue` table.
+  """
+  version_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "BookingVenue.version", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `cutoffHours` field in the `BookingVenue` table.
+  """
+  cutoffHours_min: Int @fdc_generated(from: "BookingVenue.cutoffHours", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `tableSeats` field in the `BookingVenue` table.
+  """
+  tableSeats_min: Int @fdc_generated(from: "BookingVenue.tableSeats", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `tableSequence` field in the `BookingVenue` table.
+  """
+  tableSequence_min: Int @fdc_generated(from: "BookingVenue.tableSequence", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `version` field in the `BookingVenue` table.
+  """
+  version_min: Int @fdc_generated(from: "BookingVenue.version", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `cutoffHours` field in the `BookingVenue` table.
+  """
+  cutoffHours_max: Int @fdc_generated(from: "BookingVenue.cutoffHours", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `tableSeats` field in the `BookingVenue` table.
+  """
+  tableSeats_max: Int @fdc_generated(from: "BookingVenue.tableSeats", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `tableSequence` field in the `BookingVenue` table.
+  """
+  tableSequence_max: Int @fdc_generated(from: "BookingVenue.tableSequence", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `version` field in the `BookingVenue` table.
+  """
+  version_max: Int @fdc_generated(from: "BookingVenue.version", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "BookingVenue.key", purpose: ENTITY_ID)
+}
 extend type ClosedMonth {
   """
   Implicit metadata field that cannot be written. It provides extra information about query results.
@@ -3365,6 +3723,108 @@ extend type Customer {
     """
     having: Sale_Having
   ): [Sale!]! @fdc_generated(from: "Sale.customer", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
+  """
+  ✨ List `StayBooking` objects in a one-to-many relationship (where `StayBooking`.`customer` is this object).
+  """
+  stayBookings_on_customer(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: StayBooking_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [StayBooking_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: StayBooking_Having
+  ): [StayBooking!]! @fdc_generated(from: "StayBooking.customer", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
+  """
+  ✨ List `StayWait` objects in a one-to-many relationship (where `StayWait`.`customer` is this object).
+  """
+  stayWaits_on_customer(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: StayWait_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [StayWait_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: StayWait_Having
+  ): [StayWait!]! @fdc_generated(from: "StayWait.customer", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
+  """
+  ✨ List `TableBooking` objects in a one-to-many relationship (where `TableBooking`.`customer` is this object).
+  """
+  tableBookings_on_customer(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: TableBooking_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [TableBooking_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: TableBooking_Having
+  ): [TableBooking!]! @fdc_generated(from: "TableBooking.customer", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
   """
   Implicit metadata field that cannot be written. It provides extra information about query results.
   """
@@ -6495,6 +6955,74 @@ extend type Membership {
     having: ResortSpend_Having
   ): [ResortSpend!]! @fdc_generated(from: "ResortSpend.membership", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
   """
+  ✨ List `StayBooking` objects in a one-to-many relationship (where `StayBooking`.`membership` is this object).
+  """
+  stayBookings_on_membership(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: StayBooking_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [StayBooking_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: StayBooking_Having
+  ): [StayBooking!]! @fdc_generated(from: "StayBooking.membership", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
+  """
+  ✨ List `StayNightClaim` objects in a one-to-many relationship (where `StayNightClaim`.`membership` is this object).
+  """
+  stayNightClaims_on_membership(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: StayNightClaim_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [StayNightClaim_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: StayNightClaim_Having
+  ): [StayNightClaim!]! @fdc_generated(from: "StayNightClaim.membership", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
+  """
   ✨ List `StayPointsLedgerEntry` objects in a one-to-many relationship (where `StayPointsLedgerEntry`.`membership` is this object).
   """
   stayPointsLedgerEntries_on_membership(
@@ -6529,6 +7057,40 @@ extend type Membership {
     having: StayPointsLedgerEntry_Having
   ): [StayPointsLedgerEntry!]! @fdc_generated(from: "StayPointsLedgerEntry.membership", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
   """
+  ✨ List `StayPointsMovement` objects in a one-to-many relationship (where `StayPointsMovement`.`membership` is this object).
+  """
+  stayPointsMovements_on_membership(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: StayPointsMovement_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [StayPointsMovement_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: StayPointsMovement_Having
+  ): [StayPointsMovement!]! @fdc_generated(from: "StayPointsMovement.membership", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
+  """
   ✨ List `StayPointsWaiver` objects in a one-to-many relationship (where `StayPointsWaiver`.`membership` is this object).
   """
   stayPointsWaivers_on_membership(
@@ -6562,6 +7124,74 @@ extend type Membership {
     """
     having: StayPointsWaiver_Having
   ): [StayPointsWaiver!]! @fdc_generated(from: "StayPointsWaiver.membership", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
+  """
+  ✨ List `StayWait` objects in a one-to-many relationship (where `StayWait`.`membership` is this object).
+  """
+  stayWaits_on_membership(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: StayWait_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [StayWait_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: StayWait_Having
+  ): [StayWait!]! @fdc_generated(from: "StayWait.membership", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
+  """
+  ✨ List `TableBooking` objects in a one-to-many relationship (where `TableBooking`.`membership` is this object).
+  """
+  tableBookings_on_membership(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: TableBooking_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [TableBooking_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: TableBooking_Having
+  ): [TableBooking!]! @fdc_generated(from: "TableBooking.membership", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
   """
   ✨ List `PortalAccess` objects in a one-to-one relationship (where `PortalAccess`.`membership` is this object).
   """
@@ -6718,6 +7348,15 @@ extend type Membership {
     """
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "Membership.lateReview", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `Membership` table where the `padCause` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  padCause_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "Membership.padCause", purpose: QUERY_COUNT)
   """
   ✨ Count the number of rows in the `Membership` table where the `productCode` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
   """
@@ -9095,6 +9734,15 @@ extend type PortalReceipt {
     """
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "PortalReceipt.openKey", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalReceipt` table where the `photoPath` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  photoPath_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalReceipt.photoPath", purpose: QUERY_COUNT)
   """
   ✨ Count the number of rows in the `PortalReceipt` table where the `receiptNumber` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
   """
@@ -12455,6 +13103,691 @@ extend type StaffMember {
   """
   _id: ID! @fdc_generated(from: "StaffMember.id", purpose: ENTITY_ID)
 }
+extend type StayBooking {
+  """
+  ✨ List `StayPointsMovement` objects in a one-to-many relationship (where `StayPointsMovement`.`booking` is this object).
+  """
+  stayPointsMovements_on_booking(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: StayPointsMovement_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [StayPointsMovement_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: StayPointsMovement_Having
+  ): [StayPointsMovement!]! @fdc_generated(from: "StayPointsMovement.booking", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "StayBooking", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `StayBooking` table.
+  """
+  _count: Int! @fdc_generated(from: "StayBooking.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `checkIn` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  checkIn_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.checkIn", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `checkOut` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  checkOut_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.checkOut", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `createdAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  createdAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.createdAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `createdById` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  createdById_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.createdById", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `createdVia` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  createdVia_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.createdVia", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `customerId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  customerId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.customerId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `cutoffAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  cutoffAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.cutoffAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `decidedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  decidedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.decidedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `decidedById` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  decidedById_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.decidedById", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `endReason` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  endReason_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.endReason", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `endedBy` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  endedBy_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.endedBy", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `guests` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  guests_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.guests", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `holder` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  holder_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.holder", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  id_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `membershipId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  membershipId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.membershipId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `moneyApprovedById` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  moneyApprovedById_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.moneyApprovedById", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `moneyCentavos` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  moneyCentavos_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.moneyCentavos", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `moneyNights` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  moneyNights_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.moneyNights", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `moneyReference` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  moneyReference_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.moneyReference", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `moneySettledAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  moneySettledAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.moneySettledAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `moneySettledNote` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  moneySettledNote_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.moneySettledNote", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `nights` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  nights_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.nights", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `note` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  note_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.note", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `openKey` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  openKey_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.openKey", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `provisional` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  provisional_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.provisional", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `reference` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  reference_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.reference", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `roomKey` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  roomKey_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.roomKey", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `roomName` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  roomName_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.roomName", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `status` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  status_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.status", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `venueKey` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  venueKey_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.venueKey", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `version` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  version_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.version", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `vipNumber` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  vipNumber_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.vipNumber", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `weekdayPoints` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  weekdayPoints_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.weekdayPoints", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayBooking` table where the `weekendPoints` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  weekendPoints_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayBooking.weekendPoints", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `guests` field in the `StayBooking` table.
+  """
+  guests_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "StayBooking.guests", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `moneyCentavos` field in the `StayBooking` table.
+  """
+  moneyCentavos_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int64 @fdc_generated(from: "StayBooking.moneyCentavos", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `moneyNights` field in the `StayBooking` table.
+  """
+  moneyNights_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "StayBooking.moneyNights", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `version` field in the `StayBooking` table.
+  """
+  version_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "StayBooking.version", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `weekdayPoints` field in the `StayBooking` table.
+  """
+  weekdayPoints_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "StayBooking.weekdayPoints", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `weekendPoints` field in the `StayBooking` table.
+  """
+  weekendPoints_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "StayBooking.weekendPoints", purpose: QUERY_SUM)
+  """
+  ✨ Average the `guests` field in the `StayBooking` table.
+  """
+  guests_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "StayBooking.guests", purpose: QUERY_AVG)
+  """
+  ✨ Average the `moneyCentavos` field in the `StayBooking` table.
+  """
+  moneyCentavos_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "StayBooking.moneyCentavos", purpose: QUERY_AVG)
+  """
+  ✨ Average the `moneyNights` field in the `StayBooking` table.
+  """
+  moneyNights_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "StayBooking.moneyNights", purpose: QUERY_AVG)
+  """
+  ✨ Average the `version` field in the `StayBooking` table.
+  """
+  version_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "StayBooking.version", purpose: QUERY_AVG)
+  """
+  ✨ Average the `weekdayPoints` field in the `StayBooking` table.
+  """
+  weekdayPoints_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "StayBooking.weekdayPoints", purpose: QUERY_AVG)
+  """
+  ✨ Average the `weekendPoints` field in the `StayBooking` table.
+  """
+  weekendPoints_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "StayBooking.weekendPoints", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `checkIn` field in the `StayBooking` table.
+  """
+  checkIn_min: Date @fdc_generated(from: "StayBooking.checkIn", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `checkOut` field in the `StayBooking` table.
+  """
+  checkOut_min: Date @fdc_generated(from: "StayBooking.checkOut", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `createdAt` field in the `StayBooking` table.
+  """
+  createdAt_min: Timestamp @fdc_generated(from: "StayBooking.createdAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `cutoffAt` field in the `StayBooking` table.
+  """
+  cutoffAt_min: Timestamp @fdc_generated(from: "StayBooking.cutoffAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `decidedAt` field in the `StayBooking` table.
+  """
+  decidedAt_min: Timestamp @fdc_generated(from: "StayBooking.decidedAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `guests` field in the `StayBooking` table.
+  """
+  guests_min: Int @fdc_generated(from: "StayBooking.guests", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `moneyCentavos` field in the `StayBooking` table.
+  """
+  moneyCentavos_min: Int64 @fdc_generated(from: "StayBooking.moneyCentavos", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `moneyNights` field in the `StayBooking` table.
+  """
+  moneyNights_min: Int @fdc_generated(from: "StayBooking.moneyNights", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `moneySettledAt` field in the `StayBooking` table.
+  """
+  moneySettledAt_min: Timestamp @fdc_generated(from: "StayBooking.moneySettledAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `nights` field in the `StayBooking` table.
+  """
+  nights_min: Any @fdc_generated(from: "StayBooking.nights", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `version` field in the `StayBooking` table.
+  """
+  version_min: Int @fdc_generated(from: "StayBooking.version", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `weekdayPoints` field in the `StayBooking` table.
+  """
+  weekdayPoints_min: Int @fdc_generated(from: "StayBooking.weekdayPoints", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `weekendPoints` field in the `StayBooking` table.
+  """
+  weekendPoints_min: Int @fdc_generated(from: "StayBooking.weekendPoints", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `checkIn` field in the `StayBooking` table.
+  """
+  checkIn_max: Date @fdc_generated(from: "StayBooking.checkIn", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `checkOut` field in the `StayBooking` table.
+  """
+  checkOut_max: Date @fdc_generated(from: "StayBooking.checkOut", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `createdAt` field in the `StayBooking` table.
+  """
+  createdAt_max: Timestamp @fdc_generated(from: "StayBooking.createdAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `cutoffAt` field in the `StayBooking` table.
+  """
+  cutoffAt_max: Timestamp @fdc_generated(from: "StayBooking.cutoffAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `decidedAt` field in the `StayBooking` table.
+  """
+  decidedAt_max: Timestamp @fdc_generated(from: "StayBooking.decidedAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `guests` field in the `StayBooking` table.
+  """
+  guests_max: Int @fdc_generated(from: "StayBooking.guests", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `moneyCentavos` field in the `StayBooking` table.
+  """
+  moneyCentavos_max: Int64 @fdc_generated(from: "StayBooking.moneyCentavos", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `moneyNights` field in the `StayBooking` table.
+  """
+  moneyNights_max: Int @fdc_generated(from: "StayBooking.moneyNights", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `moneySettledAt` field in the `StayBooking` table.
+  """
+  moneySettledAt_max: Timestamp @fdc_generated(from: "StayBooking.moneySettledAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `nights` field in the `StayBooking` table.
+  """
+  nights_max: Any @fdc_generated(from: "StayBooking.nights", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `version` field in the `StayBooking` table.
+  """
+  version_max: Int @fdc_generated(from: "StayBooking.version", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `weekdayPoints` field in the `StayBooking` table.
+  """
+  weekdayPoints_max: Int @fdc_generated(from: "StayBooking.weekdayPoints", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `weekendPoints` field in the `StayBooking` table.
+  """
+  weekendPoints_max: Int @fdc_generated(from: "StayBooking.weekendPoints", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "StayBooking.id", purpose: ENTITY_ID)
+}
+extend type StayNightClaim {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "StayNightClaim", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `StayNightClaim` table.
+  """
+  _count: Int! @fdc_generated(from: "StayNightClaim.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayNightClaim` table where the `bookingId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  bookingId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayNightClaim.bookingId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayNightClaim` table where the `date` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  date_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayNightClaim.date", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayNightClaim` table where the `heldUntil` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  heldUntil_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayNightClaim.heldUntil", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayNightClaim` table where the `membershipId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  membershipId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayNightClaim.membershipId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayNightClaim` table where the `roomKey` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  roomKey_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayNightClaim.roomKey", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayNightClaim` table where the `unit` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  unit_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayNightClaim.unit", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayNightClaim` table where the `waitId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  waitId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayNightClaim.waitId", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `unit` field in the `StayNightClaim` table.
+  """
+  unit_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "StayNightClaim.unit", purpose: QUERY_SUM)
+  """
+  ✨ Average the `unit` field in the `StayNightClaim` table.
+  """
+  unit_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "StayNightClaim.unit", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `date` field in the `StayNightClaim` table.
+  """
+  date_min: Date @fdc_generated(from: "StayNightClaim.date", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `heldUntil` field in the `StayNightClaim` table.
+  """
+  heldUntil_min: Timestamp @fdc_generated(from: "StayNightClaim.heldUntil", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `unit` field in the `StayNightClaim` table.
+  """
+  unit_min: Int @fdc_generated(from: "StayNightClaim.unit", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `date` field in the `StayNightClaim` table.
+  """
+  date_max: Date @fdc_generated(from: "StayNightClaim.date", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `heldUntil` field in the `StayNightClaim` table.
+  """
+  heldUntil_max: Timestamp @fdc_generated(from: "StayNightClaim.heldUntil", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `unit` field in the `StayNightClaim` table.
+  """
+  unit_max: Int @fdc_generated(from: "StayNightClaim.unit", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "StayNightClaim.roomKey,unit,date", purpose: ENTITY_ID)
+}
 extend type StayPointsLedgerEntry {
   """
   Implicit metadata field that cannot be written. It provides extra information about query results.
@@ -12618,6 +13951,187 @@ extend type StayPointsLedgerEntry {
   """
   _id: ID! @fdc_generated(from: "StayPointsLedgerEntry.membershipId,tranche,bucket,type", purpose: ENTITY_ID)
 }
+extend type StayPointsMovement {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "StayPointsMovement", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `StayPointsMovement` table.
+  """
+  _count: Int! @fdc_generated(from: "StayPointsMovement.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayPointsMovement` table where the `actorId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  actorId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayPointsMovement.actorId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayPointsMovement` table where the `bookingId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  bookingId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayPointsMovement.bookingId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayPointsMovement` table where the `bucket` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  bucket_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayPointsMovement.bucket", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayPointsMovement` table where the `createdAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  createdAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayPointsMovement.createdAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayPointsMovement` table where the `date` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  date_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayPointsMovement.date", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayPointsMovement` table where the `membershipId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  membershipId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayPointsMovement.membershipId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayPointsMovement` table where the `points` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  points_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayPointsMovement.points", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayPointsMovement` table where the `reason` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  reason_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayPointsMovement.reason", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayPointsMovement` table where the `tranche` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  tranche_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayPointsMovement.tranche", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayPointsMovement` table where the `type` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  type_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayPointsMovement.type", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayPointsMovement` table where the `vipNumber` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  vipNumber_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayPointsMovement.vipNumber", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `points` field in the `StayPointsMovement` table.
+  """
+  points_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "StayPointsMovement.points", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `tranche` field in the `StayPointsMovement` table.
+  """
+  tranche_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "StayPointsMovement.tranche", purpose: QUERY_SUM)
+  """
+  ✨ Average the `points` field in the `StayPointsMovement` table.
+  """
+  points_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "StayPointsMovement.points", purpose: QUERY_AVG)
+  """
+  ✨ Average the `tranche` field in the `StayPointsMovement` table.
+  """
+  tranche_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "StayPointsMovement.tranche", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `createdAt` field in the `StayPointsMovement` table.
+  """
+  createdAt_min: Timestamp @fdc_generated(from: "StayPointsMovement.createdAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `date` field in the `StayPointsMovement` table.
+  """
+  date_min: Date @fdc_generated(from: "StayPointsMovement.date", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `points` field in the `StayPointsMovement` table.
+  """
+  points_min: Int @fdc_generated(from: "StayPointsMovement.points", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `tranche` field in the `StayPointsMovement` table.
+  """
+  tranche_min: Int @fdc_generated(from: "StayPointsMovement.tranche", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `createdAt` field in the `StayPointsMovement` table.
+  """
+  createdAt_max: Timestamp @fdc_generated(from: "StayPointsMovement.createdAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `date` field in the `StayPointsMovement` table.
+  """
+  date_max: Date @fdc_generated(from: "StayPointsMovement.date", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `points` field in the `StayPointsMovement` table.
+  """
+  points_max: Int @fdc_generated(from: "StayPointsMovement.points", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `tranche` field in the `StayPointsMovement` table.
+  """
+  tranche_max: Int @fdc_generated(from: "StayPointsMovement.tranche", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "StayPointsMovement.bookingId,tranche,bucket,type", purpose: ENTITY_ID)
+}
 extend type StayPointsWaiver {
   """
   Implicit metadata field that cannot be written. It provides extra information about query results.
@@ -12762,6 +14276,142 @@ extend type StayPointsWaiver {
   A generated field that is used for caching results in SDKs.
   """
   _id: ID! @fdc_generated(from: "StayPointsWaiver.id", purpose: ENTITY_ID)
+}
+extend type StayWait {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "StayWait", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `StayWait` table.
+  """
+  _count: Int! @fdc_generated(from: "StayWait.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayWait` table where the `createdAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  createdAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayWait.createdAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayWait` table where the `customerId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  customerId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayWait.customerId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayWait` table where the `date` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  date_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayWait.date", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayWait` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  id_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayWait.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayWait` table where the `membershipId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  membershipId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayWait.membershipId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayWait` table where the `offeredAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  offeredAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayWait.offeredAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayWait` table where the `offeredUntil` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  offeredUntil_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayWait.offeredUntil", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayWait` table where the `openKey` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  openKey_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayWait.openKey", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayWait` table where the `roomKey` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  roomKey_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayWait.roomKey", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `StayWait` table where the `status` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  status_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "StayWait.status", purpose: QUERY_COUNT)
+  """
+  ✨ Minimum of the `createdAt` field in the `StayWait` table.
+  """
+  createdAt_min: Timestamp @fdc_generated(from: "StayWait.createdAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `date` field in the `StayWait` table.
+  """
+  date_min: Date @fdc_generated(from: "StayWait.date", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `offeredAt` field in the `StayWait` table.
+  """
+  offeredAt_min: Timestamp @fdc_generated(from: "StayWait.offeredAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `offeredUntil` field in the `StayWait` table.
+  """
+  offeredUntil_min: Timestamp @fdc_generated(from: "StayWait.offeredUntil", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `createdAt` field in the `StayWait` table.
+  """
+  createdAt_max: Timestamp @fdc_generated(from: "StayWait.createdAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `date` field in the `StayWait` table.
+  """
+  date_max: Date @fdc_generated(from: "StayWait.date", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `offeredAt` field in the `StayWait` table.
+  """
+  offeredAt_max: Timestamp @fdc_generated(from: "StayWait.offeredAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `offeredUntil` field in the `StayWait` table.
+  """
+  offeredUntil_max: Timestamp @fdc_generated(from: "StayWait.offeredUntil", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "StayWait.id", purpose: ENTITY_ID)
 }
 extend type SuperAdminGuard {
   """
@@ -12912,6 +14562,258 @@ extend type SystemRoleAccess {
   A generated field that is used for caching results in SDKs.
   """
   _id: ID! @fdc_generated(from: "SystemRoleAccess.id", purpose: ENTITY_ID)
+}
+extend type TableBooking {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "TableBooking", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `TableBooking` table.
+  """
+  _count: Int! @fdc_generated(from: "TableBooking.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `TableBooking` table where the `createdAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  createdAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "TableBooking.createdAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `TableBooking` table where the `createdVia` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  createdVia_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "TableBooking.createdVia", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `TableBooking` table where the `customerId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  customerId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "TableBooking.customerId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `TableBooking` table where the `date` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  date_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "TableBooking.date", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `TableBooking` table where the `decidedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  decidedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "TableBooking.decidedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `TableBooking` table where the `decidedById` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  decidedById_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "TableBooking.decidedById", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `TableBooking` table where the `endReason` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  endReason_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "TableBooking.endReason", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `TableBooking` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  id_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "TableBooking.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `TableBooking` table where the `membershipId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  membershipId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "TableBooking.membershipId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `TableBooking` table where the `note` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  note_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "TableBooking.note", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `TableBooking` table where the `occasion` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  occasion_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "TableBooking.occasion", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `TableBooking` table where the `openKey` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  openKey_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "TableBooking.openKey", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `TableBooking` table where the `people` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  people_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "TableBooking.people", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `TableBooking` table where the `reference` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  reference_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "TableBooking.reference", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `TableBooking` table where the `status` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  status_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "TableBooking.status", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `TableBooking` table where the `time` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  time_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "TableBooking.time", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `TableBooking` table where the `venueKey` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  venueKey_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "TableBooking.venueKey", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `TableBooking` table where the `version` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  version_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "TableBooking.version", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `people` field in the `TableBooking` table.
+  """
+  people_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "TableBooking.people", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `version` field in the `TableBooking` table.
+  """
+  version_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "TableBooking.version", purpose: QUERY_SUM)
+  """
+  ✨ Average the `people` field in the `TableBooking` table.
+  """
+  people_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "TableBooking.people", purpose: QUERY_AVG)
+  """
+  ✨ Average the `version` field in the `TableBooking` table.
+  """
+  version_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "TableBooking.version", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `createdAt` field in the `TableBooking` table.
+  """
+  createdAt_min: Timestamp @fdc_generated(from: "TableBooking.createdAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `date` field in the `TableBooking` table.
+  """
+  date_min: Date @fdc_generated(from: "TableBooking.date", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `decidedAt` field in the `TableBooking` table.
+  """
+  decidedAt_min: Timestamp @fdc_generated(from: "TableBooking.decidedAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `people` field in the `TableBooking` table.
+  """
+  people_min: Int @fdc_generated(from: "TableBooking.people", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `version` field in the `TableBooking` table.
+  """
+  version_min: Int @fdc_generated(from: "TableBooking.version", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `createdAt` field in the `TableBooking` table.
+  """
+  createdAt_max: Timestamp @fdc_generated(from: "TableBooking.createdAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `date` field in the `TableBooking` table.
+  """
+  date_max: Date @fdc_generated(from: "TableBooking.date", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `decidedAt` field in the `TableBooking` table.
+  """
+  decidedAt_max: Timestamp @fdc_generated(from: "TableBooking.decidedAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `people` field in the `TableBooking` table.
+  """
+  people_max: Int @fdc_generated(from: "TableBooking.people", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `version` field in the `TableBooking` table.
+  """
+  version_max: Int @fdc_generated(from: "TableBooking.version", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "TableBooking.id", purpose: ENTITY_ID)
 }
 extend type TierLevel {
   """

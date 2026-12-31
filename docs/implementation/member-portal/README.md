@@ -9,7 +9,7 @@ VIP members, aged about 40 to 80, need an easy and beautiful way to see their ow
 1. **This document:** one-time code, own PIN, home, card, picture, points, yearly gifts, history, purchases, English and Filipino, and the staff button that makes the code.
 2. Buying with the card (member QR, staff bill entry) and claiming points.
 3. Booking: ALM tables, room stays, cancellation and waiting list. Rooms stay closed until an Administrator opens a venue.
-4. Promo Points, messages, visit planner and tours.
+4. Messages, places and services, and the photo of a receipt (built 2026-12-31). Promo Points, visit planner and tours are not built.
 
 Nothing from stages 2 to 4 appears in stage 1: no claim button, QR, booking, buying, "free nights" line, or sample label.
 
@@ -52,7 +52,7 @@ Main content of home within 2.5 seconds on a mid-range phone and normal mobile d
 ## Stage 2: buying with the card, receipts and claiming points (2026-12-27)
 
 ### What the member gets
-- **Card page:** a QR code beside the card, with the steps at the counter (show the code and an ID, staff take the discount, pay in cash or by bank card, keep the receipt). A stopped card shows no code.
+- **Card page:** a QR code beside the card, with the steps at the counter (show the VIP card, the code and a valid photo ID, staff take the discount, pay in cash, by bank card or by e-wallet, keep the receipt). A stopped card shows no code.
 - **What will I pay (`/customer/buy`):** type the bill; see the discount, the amount to pay and the amount that counts. Two more boxes, closed at first: taxes, service charge and tips; items already on sale. It is an estimate; the cashier's bill is final. Nothing is saved.
 - **My purchases:** each bill opens to show its receipt number, the whole bill, the part that does not count, the part that counts, refunds, and where the check is.
 - **Send a receipt (`/customer/receipt`):** place, date, amount before discount and the number on the receipt. Shown as "we are checking" until staff decide.
@@ -65,7 +65,7 @@ Main content of home within 2.5 seconds on a mid-range phone and normal mobile d
 4. **Discount shown** comes from the member's own signed contract. Taxes, service charge, tips and sale items get no discount; sale items still count (doc 09 section 10).
 5. **Receipts from members** are a message to staff, not a bill. They count for nothing until staff save them as a resort bill, which Finance or an Administrator then approves like any other. The printed number becomes the bill's number, so one number never makes two bills on a card, however it is typed ("OR 20177" and "20177" are the same). Staff also see a warning, not a block, when the card has another bill from the same place and day, or when another card has a bill with the same number and day. A bill entered at the counter carries only a system number, so this warning is what helps staff notice the same purchase. One open receipt per number, at most 10 waiting and 20 a day per member. Dates run from the card's activation, or the day after a transfer, to today. People who enter bills see and save them; declining needs `stay-points.approve` and one of three fixed reasons, because the member reads it in English or Filipino: not found, already recorded, does not count.
 6. **Declining a bill.** A bill that is not approved yet can now be declined with a reason by those who approve. It stays in history as voided and counts for nothing. An approved bill is still corrected only by a refund (doc 09 section 13). The declined bill keeps its receipt number, because a number is unique system-wide and the original bill is never edited (doc 09 section 11). To enter the corrected bill, staff enter a new bill, the system gives it a new receipt number, and staff write the paper number in Notes.
-7. **Claiming never changes points.** Doc 09 says released points are usable from their release, so claiming is only the member's own step: the big number leaves out points that wait to be claimed, and the page says that nothing is lost by claiming later. Staff always see and use the whole balance. Nothing is written to the points ledger. Points carried from a replaced card are not claimed again. A transfer clears the former holder's claims.
+7. **Claiming never changes points.** Doc 09 says released points are usable from their release, so claiming is only the member's own step: the big number leaves out points that wait to be claimed, and the page says that nothing is lost by claiming later, as long as the card is still valid. Staff always see and use the whole balance. Nothing is written to the points ledger. Points carried from a replaced card are not claimed again. A transfer clears the former holder's claims.
 8. Member claims are audit history, not staff activity. A receipt that is sent, saved or declined shows in the bell and lights the red dot on Stay Points and its Member Receipts tab, like every other record staff act on (doc 12). The list in `creation-actions.ts` is locked to the owner and was not changed.
 
 ### Checked on 2026-12-27
@@ -74,15 +74,86 @@ Main content of home within 2.5 seconds on a mid-range phone and normal mobile d
 - **Not checked:** a real phone camera, a real hand scanner, App Hosting, and the Filipino text by a native speaker.
 
 ### Not in stage 2
-Family (supplementary) QR codes and app access, messages when a bill is approved (stage 4), Promo Points (stage 4), the list of places and services (stage 3, with booking), a picture of the receipt, and a live update of an open screen after staff save a bill.
+Family (supplementary) QR codes and app access, Promo Points, and a live update of an open screen after staff save a bill. Messages, the list of places and the photo of a receipt came in stage 4.
+
+## Stage 3: asking for rooms and tables (2026-12-28)
+
+Status: **built locally; not released.** Every place starts closed. Nothing can be booked until an Administrator opens a place in Booking Setup, and a hotel or resort needs its number of rooms first.
+
+### What the member gets
+- **My bookings (`/customer/bookings`):** upcoming and earlier bookings, the waiting list, and buttons to ask for a room or a table. While every place is closed the page says so and shows the Call button.
+- **Ask for a room:** place, dates, guests, points or money. Each night shows its points or price before the request is sent.
+- **Ask for a table:** day, time, people and an optional occasion. A table uses no points.
+- **Cancel:** the page says first whether points are lost.
+- **Waiting list:** a member can wait for a full night.
+
+### What staff get
+**Bookings** (Member Programs) with four tabs: Room Stays, Restaurant Tables, Waiting List and Booking Setup. Staff with `redemption.book` accept, decline, check in, complete, cancel, record a no-show and make a booking for a member. Finance (`finance.verify`, `finance.refund`) approves and settles the money part. Only `redemption.configure` changes the setup.
+
+### Rules
+1. **Request first.** The member asks and staff accept. The request keeps the room at once, until its arrival day is over.
+2. **Points** are reserved when staff accept, used at check-in, returned for nights not stayed and on a cancellation in time or by AFhomes, and lost on a late cancellation, a no-show or a card transfer (doc 10 sections 9, 10 and 12).
+3. **One point pays one peso of the published room price, and points and money may pay the same night.** Saturday, Sunday and holiday nights use weekend points. A stay paid fully with money has the card discount. When a stay uses any point, its money part has no card discount, because points pay the published rate (VIP Front-of-House Control Rules v1.1 section 5; matched on 2026-12-28). The stay is confirmed only after Finance approves the receipt. The app takes no payment.
+4. **A closed place.** A place, or a day, that closes stops new requests, and requests that were not answered can no longer be accepted. Confirmed bookings stay.
+5. **Receipt numbers** are used once in the whole system (doc 07 section 9.2).
+6. **Late money.** A stay not paid before its arrival day ended does not come back. Finance can still record the receipt; the stay shows "Money to settle" until the refund is recorded.
+7. **First stay.** Before the first yearly gift arrives, the points are taken at check-in and only if the yearly goal is reached (doc 10 section 11).
+8. Limits: 7 nights, 3 open stays, 3 open tables and 5 waiting nights per card. A waiting-list offer lasts 24 hours.
+9. **Room prices come from VIP Settings** (Add Room Price), matched by room name. A room without a published price cannot be paid with points; staff give its price for each stay.
+10. **Second person.** When staff ask for a stay that uses points, another person accepts it. A Super Administrator may accept their own request with a written reason.
+11. **Last valid day.** A member may sleep on the last valid day of the card and leave the next day. A table is not booked after that last day.
+12. Staff who may book but cannot open Membership (GSD) see only names and card numbers in New Booking, then the points and discount of the chosen card.
+
+### Known limits
+- A stay that ends unanswered or unpaid gives its points back by calculation, without a `return` row in the points records, because nothing runs in the background (doc 10 section 10 item 6 asks for a row).
+- "Extra cardholder" is offered at every check-in; the server refuses it for a card without one.
+
+### Matched with the VIP workbooks and manual (2026-12-28)
+Compared with User Manual v1.2, Front-of-House Control Rules v1.1 and the settings of Workbooks 1 and 2. The Bronze, Silver and Gold discounts, yearly points, weekday and weekend split, years and minimum spending are the same. Corrected in the app: photo ID and the VIP card at the counter, e-wallet payment, points last only while the card is valid, and no card discount on a stay that also uses points.
+
+Seven rules differed. After joining the owner decisions of 2026-12-27 (docs 05, 06, 07, 09 and 10):
+- **Same now:** validity starts at card claim, and late payments hold the yearly gifts.
+- **Unused points on a level change:** they are held, not moved to the new card (doc 09). The workbooks cancel them; the written owner decision is to hold them.
+- **Same now in the member booking too:** Saturday and Sunday nights as weekend nights, points equal to the published room price, and a night paid by both points and money. Both desks use the same calculation (`src/modules/vip-work/rules.ts`).
+- **Waiting for company document:** Super Bronze, Super Silver, Elite Prime and Elite Royale (doc 05, amendment of 2026-12-27).
+
+There are two stay features: member booking and staff hotel stays. They share points, prices, holidays and, for a room type with the same name in both, the nights that are taken, so one room is never promised twice. A room name that exists only in VIP Settings is counted by the hotel desk alone.
+
+### Added from the VIP staff package v1.9 (2026-12-28)
+- Second person: check-in of a stay paid with points, and voiding a visit or a slip. Closing an entrance day follows the Entrance screen of 2026-12-29 instead: whoever recorded a visit cannot mark it paid, and the expected cash is shown only after the count.
+- Re-entry of an overnight guest is linked to the first visit by the Entrance screen of 2026-12-29. A first visit with a re-entry cannot be voided before the re-entry.
+- Holidays are one list: a day added or removed in VIP Settings or in Booking Setup changes for both, and for the entrance fee.
+- Points of a finished day are signed by someone who recorded none of them (VIP Reports, "Points Day"). A day that changes after signing asks for a new signature.
+- When a card is transferred, changes level or its contract is cancelled, stays booked at the hotel desk end too: the held points are lost on a transfer and go back otherwise.
+- At the hotel desk, a no-show is recorded from the day after arrival, and a card without points for the nights keeps its discount.
+- The POS date format is chosen in VIP Settings: YYYY-MM-DD or MM/DD/YYYY. It is never guessed.
+
+## Stage 4: messages, places and the photo of a receipt (2026-12-31)
+
+Status: **built locally; not released.**
+
+- **Messages (`/customer/messages`):** made from records that already exist, so nothing is sent and no message can disagree with its record: a bill approved, a receipt declined with its reason, points that arrived, the card's last 90 days, AFhomes' answer to a room or table request, and a freed room that is kept for the member. News older than 90 days leaves the list; at most 50 are shown. What the member did themself makes no message. The app keeps only the ids of the messages already shown (`PortalAccess.seenMessages`). A new holder of the card starts with an empty list and never sees the former holder's news.
+- **No SMS, email or phone notification.** The member sees messages after opening the app. Home shows how many are new.
+- **Places and services (`/customer/places`):** only what the public site and the VIP agreement already say. A place that is not open is never shown as open; when an Administrator opens it in Booking Setup it changes to "Open now" and gets the booking link. The discount comes from the member's own contract.
+- **Photo of the receipt:** optional. The phone shrinks it; the server makes a new WebP picture from it, which removes hidden data such as the location. At most 40 a day for one card. Only staff who may see the receipt can open it (`private, no-store`). It can be added only by the member who sent the receipt and only while the receipt waits. If the photo fails, the receipt still counts and the member may send the photo again.
+- The photo belongs to the receipt (`portal-receipts/<receiptId>/`), so staff can still check it after a transfer. It is deleted when the receipt's customer or sale is permanently deleted.
+- If the first answer to a receipt is lost, sending it again returns the waiting receipt's own id to that member, so the photo can still follow it.
+- After a level change, a stay or table that AFhomes ended on the old card is shown as a message on the new card.
+- Points of nights not stayed, when the card changed during the stay (member bookings and the hotel desk): lost after a transfer; after a level change they join the points held for the new card.
+- The VIP Points Report also counts member bookings, by check-in month.
+- New nullable columns: `PortalAccess.seenMessages`, `PortalReceipt.photoPath`, `StayBooking.decidedAt`, `TableBooking.decidedAt`, `StayWait.offeredAt`. Answers given before these existed show no message.
 
 ## Before production
+- Owner confirms the texts of the places and services page, and how long receipt photos are kept.
+- Owner confirms whether the picture on the ALM restaurant card (`hotel/teppan-scene-2-ps-1`) is a real photo. If it is a drawing, it needs the "drawing" label, also on the public site.
+- Owner decides what happens to a missed first night when a guest arrives late. Now staff enter how many nights were stayed, and those count from the first booked night, at both desks.
 - Owner confirms the stage 2 rules above, mainly: members may send receipts, the card QR code comes back after its retirement on 2026-11-26, a bill can be declined before approval, whether a declined bill should give its receipt number back, and whether to keep the red dot for member receipts.
+- Owner confirms the stage 3 rules above, mainly: when points are reserved, used and lost; the 24-hour offer; that GSD may make bookings; how members pay the money part; that the money part of a stay that also uses points has no card discount; whether the receipt of a room payment may also be entered as a resort bill (now refused when the number is already used); whether checking in with carried-over points may start the first points year; and the missing `return` row.
 - Owner authorizes the additive schema change in `dataconnect-production` and its migration.
 - Create the secret `MEMBER_PORTAL_SECRET`, and in the same release add its entry to `apphosting.yaml`: `- variable: MEMBER_PORTAL_SECRET` with `secret: member-portal-secret`. Without the entry the running app never receives the secret, and sign-in, activation and Give App Code answer 503. An entry for a secret that does not exist breaks the rollout, so create the secret first. Losing or changing it makes every PIN and code useless.
 - Finance and Administrator need the new permission ticked where a saved role grid exists.
 - Test the real `x-forwarded-for` value on App Hosting before relying on per-address limits.
 - A native speaker checks the Filipino text.
 - `npm run live:sample -- --remove` deletes sample members' app access rows once the live database has them, but not an uploaded picture (`portal/<accessId>/`). Remove such pictures, or the live sample data, before members get codes.
-- Legal and the Data Protection Officer review `/privacy`: its "What we collect" list does not name the member picture or the member app sign-in records.
+- Legal and the Data Protection Officer review `/privacy`: its "What we collect" list does not name the member picture, the photos of receipts or the member app sign-in records.
 - Owner decides how long the picture and the access and session records are kept (doc 12 amendment, 2026-12-27).

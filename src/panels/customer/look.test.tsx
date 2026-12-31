@@ -36,7 +36,7 @@ describe("the photograph at the top of Home on a phone", () => {
 
 describe("skeletons", () => {
   it("give every block a height from the real page", () => {
-    const pages = [<HomeSkeleton key="home" />, ...(["points", "card", "profile", "years", "history", "purchases", "buy", "claim", "receipt"] as const).map((of) => <PageSkeleton key={of} of={of} />)];
+    const pages = [<HomeSkeleton key="home" />, ...(["points", "card", "profile", "years", "history", "purchases", "buy", "claim", "receipt", "bookings", "stay", "table"] as const).map((of) => <PageSkeleton key={of} of={of} />)];
     for (const page of pages) {
       const { container } = render(page);
       const blocks = [...container.querySelectorAll(".member-skeleton")];

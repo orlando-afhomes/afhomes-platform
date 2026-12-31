@@ -12,10 +12,12 @@ describe("member portal text", () => {
   });
 
   it("never says that points are lost and never offers what stage 2 does not have", () => {
-    for (const { en, fil } of Object.values(PORTAL_TEXT)) {
+    for (const [key, { en, fil }] of Object.entries(PORTAL_TEXT)) {
+      // Stage 3 has bookings, and a late cancellation does lose points (doc 10 section 10). Only "book..." keys may say so.
+      const stage3 = key.startsWith("book");
       // "You will not lose them" is the promise itself.
-      expect(en.replace("not lose", "")).not.toMatch(/\b(lost|lose|forfeit|book|redeem|free night|promo|sample|prototype)/i);
-      expect(fil.replace("Hindi mawawala", "")).not.toMatch(/(mawawala|nawala|i-book|promo|prototype|halimbawa lang)/i);
+      expect(en.replace("not lose", "")).not.toMatch(stage3 ? /\b(forfeit|redeem|free night|promo|sample|prototype)/i : /\b(lost|lose|forfeit|book|redeem|free night|promo|sample|prototype)/i);
+      expect(fil.replace("Hindi mawawala", "")).not.toMatch(stage3 ? /(promo|prototype|halimbawa lang)/i : /(mawawala|nawala|i-book|promo|prototype|halimbawa lang)/i);
     }
   });
 

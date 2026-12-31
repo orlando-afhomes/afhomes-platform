@@ -90,6 +90,25 @@ describe("notificationDestination", () => {
   });
 });
 
+describe("bookings", () => {
+  it("open on their own tabs", () => {
+    const opens = { STAY_REQUESTED: ["redemption-booking", "stays"], TABLE_REQUESTED: ["restaurant-reservation", "tables"], ROOM_WAIT_JOINED: ["stay-wait", "waiting"] } as const;
+    for (const [action, [entityType, tab]] of Object.entries(opens)) {
+      expect(notificationDestination({ module: "stay-points", action })).toEqual({ area: "bookings", tab });
+      expect(notificationRowDestination({ module: "stay-points", action, entityType, entityId: "row" })).toEqual({ area: "bookings", tab });
+    }
+    expect(notificationDestination({ module: "stay-points", action: "BOOKING_ROOM_CHANGED" })).toEqual({ area: "bookings", tab: "setup" });
+  });
+
+  it("counts only rows the tables can show", async () => {
+    const repositories = { bookings: { list: async () => ({ stays: [{ id: "stay" }], tables: [{ id: "table" }], waits: [{ id: "wait" }] }) } } as unknown as Repositories;
+    const signal = new AbortController().signal;
+    expect(await loadActionableIds("redemption-booking", ["stay", "gone"], repositories, signal)).toEqual(["stay"]);
+    expect(await loadActionableIds("restaurant-reservation", ["table", "gone"], repositories, signal)).toEqual(["table"]);
+    expect(await loadActionableIds("stay-wait", ["wait", "gone"], repositories, signal)).toEqual(["wait"]);
+  });
+});
+
 describe("member receipts and declined bills", () => {
   it("open on their own tabs", () => {
     for (const action of ["MEMBER_RECEIPT_SENT", "MEMBER_RECEIPT_SAVED", "MEMBER_RECEIPT_DECLINED"]) {

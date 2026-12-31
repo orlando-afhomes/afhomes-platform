@@ -2,12 +2,13 @@ import "server-only";
 import type { PosUploadInput, PosUploadResult, PosUploadRow } from "@/data/contracts/pos-upload";
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import { canSeeContractRecord } from "@/modules/identity/record-scope";
-import { parsePosCsv, type PosRow } from "@/modules/stay-points/pos-csv";
+import { parsePosCsv, POS_DEFAULT, type PosRow } from "@/modules/stay-points/pos-csv";
 import type { Actor } from "@/server/auth/actor";
 import { requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import { listAll } from "@/server/db";
 import { loadContract, loadCustomers, loadMembershipSpends, loadMemberships } from "@/server/repositories/records";
 import { conflict, invalid, newId, today, transact } from "@/server/services/common";
+import { loadSetting } from "@/server/services/vip-work/store";
 import { paperNumberTaken } from "@/server/services/payments";
 import { insertBill } from "@/server/services/stay-points";
 
@@ -57,9 +58,10 @@ export async function uploadPosFile(actor: Actor, input: PosUploadInput): Promis
   requireOperation(actor, "vip.pos.upload");
   requireModuleAction(actor, "stay-points", "create");
   if (!uploadEnabled()) throw conflict("pos_upload_off", "The POS upload is not switched on yet.");
+  const { dateFormat } = (await loadSetting("pos", POS_DEFAULT)).value;
   let parsed: PosRow[];
   try {
-    parsed = parsePosCsv(input.csv, today());
+    parsed = parsePosCsv(input.csv, today(), dateFormat);
   } catch (error) {
     throw invalid((error as Error).message, { csv: (error as Error).message });
   }

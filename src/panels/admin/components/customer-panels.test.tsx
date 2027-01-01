@@ -2,7 +2,7 @@ import { Crown } from "lucide-react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Customer } from "@/modules/customers/types";
-import { LinkedRecordsCard, AuditTabPanel, ContractTabPanel, CustomerInfoCard, SalesTabPanel } from "./customer-panels";
+import { LinkedRecordsCard, AuditTabPanel, ContractTabPanel, CustomerInfoCard, CustomerProgressCard, SalesTabPanel } from "./customer-panels";
 
 afterEach(cleanup);
 
@@ -60,6 +60,23 @@ describe("LinkedRecordsCard", () => {
     expect(screen.getAllByText("Not created yet.")).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: "Open Sale" }));
     expect(onOpen).toHaveBeenCalledWith("sales");
+  });
+});
+
+describe("CustomerProgressCard", () => {
+  const steps = () => screen.getAllByRole("listitem").map((item) => item.textContent);
+
+  it("marks the contract step done only once the contract is finalized", () => {
+    const { rerender } = render(<CustomerProgressCard submittedAt="2027-01-01" contractStatus="submitted" membershipStatus="pending" />);
+    expect(steps()[1]).toContain("Contract FinalizedPending");
+    expect(steps()[2]).toContain("Membership ActivatedPending");
+    rerender(<CustomerProgressCard submittedAt="2027-01-01" contractStatus="finalized" membershipStatus="active" />);
+    expect(steps()[1]).toContain("Contract FinalizedDone");
+    expect(steps()[2]).toContain("Membership ActivatedDone");
+    // A later cancellation does not undo the steps that happened; one that never happened is not claimed.
+    rerender(<CustomerProgressCard submittedAt="2027-01-01" contractStatus="cancelled" contractDate="2026-12-07" membershipStatus="cancelled" />);
+    expect(steps()[1]).toContain("Contract FinalizedDone");
+    expect(steps()[2]).toContain("Membership ActivatedPending");
   });
 });
 

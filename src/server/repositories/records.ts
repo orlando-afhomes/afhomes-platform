@@ -549,11 +549,11 @@ export async function loadMembershipRecord(membershipId: string, productCode: st
   const spendFields = RESORT_SPEND_FIELDS.replace("venue { id }", "venue { id name }");
   const result = await dbRead<{
     membership: { contract: ContractRow | null; bills: SpendWithPlace[]; waivers: WaiverRow[]; entries: LedgerEntryRow[]; movements: MovementDbRow[]; receipts: ReceiptRow[] } | null;
-    usage: Array<{ kind: string; status: string; data: unknown }>;
+    usage: Array<{ id: string; kind: string; status: string; date: string; createdAt: string; data: unknown }>;
     products: Array<{ tierLevel: { name: string; colorKey: string } | null }>;
   }>(
     `query($m: UUID!, $ref: String!, $code: String!) {
-      usage: vipRecords(where: { membershipRef: { eq: $ref }, kind: { in: ["stay", "slip"] } }, limit: ${NESTED_LIMIT}) { kind status data }
+      usage: vipRecords(where: { membershipRef: { eq: $ref }, kind: { in: ["stay", "slip"] } }, limit: ${NESTED_LIMIT}) { id kind status date createdAt data }
       membership(id: $m) {
         contract { ${CONTRACT_FIELDS} }
         bills: resortSpends_on_membership(orderBy: [{ id: ASC }], limit: ${NESTED_LIMIT}) { ${spendFields} }
@@ -586,6 +586,7 @@ export async function loadMembershipRecord(membershipId: string, productCode: st
     // Hotel stays and counter slips; the member's own bookings are in `movements`.
     movement: movementFrom(result.usage.filter((item) => item.kind === "stay"), result.usage.filter((item) => item.kind === "slip")),
     movements,
+    desk: result.usage,
     receipts: (row?.receipts ?? []).map((receipt) => ({
       id: receipt.id, customerId: receipt.customer.id, place: receipt.venue?.name ?? null, date: receipt.date, number: receipt.receiptNumber,
       grossCentavos: int64ToCentavos(receipt.grossCentavos), status: receipt.status, reason: receipt.declineReason as ReceiptDeclineReason | null, decidedAt: receipt.decidedAt,

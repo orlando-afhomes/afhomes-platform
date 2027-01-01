@@ -11,10 +11,12 @@ import { hasOperationPermission } from "@/modules/identity/permissions";
 import { canSeeContractRecord } from "@/modules/identity/record-scope";
 import type { OrgMember } from "@/modules/organization/types";
 import { DEFAULT_IGP_GRANT_TIER_RULES, type IgpBuyerMembership, type IgpGrantTierRule, type IgpProject, type IgpReceipt, type IgpSale, type IgpScheme, type IgpUnit, type JadAccreditation } from "@/modules/igp/types";
-import { formatIgpSeriesNumber, grantTierRulesProblem, igpChecklist, igpCountedPayments, igpGrantTier, igpMilestones, igpPriceBand, igpReceiptPayment, isIgpDefaultReviewDue, jadAccreditationOn, jadNumberProblem } from "@/modules/igp/rules";
+import { formatIgpSeriesNumber, grantTierRulesProblem, IGP_SELF_REFERRAL_COPY, igpChecklist, igpCountedPayments, igpGrantTier, igpMilestones, igpPriceBand, igpReceiptPayment, igpChangedValue, igpSaleAdjustments, isIgpDefaultReviewDue, jadAccreditationOn, jadNumberProblem } from "@/modules/igp/rules";
 import { commissionRateSummary, resolveCommissionRate, resolveIssuanceCommissionRates, frozenRate } from "@/modules/commissions/rate-schedule";
 import type { FrozenCommissionRate } from "@/modules/commissions/types";
-import { addYearsToDate, parseManilaDateOnly } from "@/shared/lib/dates";
+import { addYearsToDate, manilaDateOf, parseManilaDateOnly } from "@/shared/lib/dates";
+import { formatPeso } from "@/shared/lib/money";
+import { ApiError } from "@/server/api/errors";
 import type { Actor } from "@/server/auth/actor";
 import { loadScopeMembers, requireAnyModule, requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import { dbRead, listAll, uniqueViolation } from "@/server/db";
@@ -108,6 +110,7 @@ function toIgpSale(row: IgpRow, computeRegisterMilestones = true): IgpSaleRecord
   } as unknown as IgpSaleRecord;
   readDetails.set(sale, structuredClone(row.details));
   readStatus.set(sale, sale.status);
+  readPrice.set(sale, row.priceCentavos);
   if (computeRegisterMilestones && (sale.status === "approved" || sale.status === "defaulted")) {
     const milestones = igpMilestones(sale.priceCentavos, sale.thresholdBp, asPayments(sale, sale.receipts));
     sale.closedDealDate = milestones.closedDealDate; sale.stage1Date = milestones.stage1Date; sale.fullPaymentDate = milestones.fullPaymentDate;
@@ -124,15 +127,41 @@ function canSeeSale(actor: Actor, sale: Pick<IgpSale, "sellerMemberId" | "referr
     (hasOperationPermission(identity, "sales.viewTeam") && (own || canSeeContractRecord(identity, { genealogy: sale.genealogy })));
 }
 
-export async function loadIgpSales(): Promise<IgpSaleRecord[]> {
+/** The sales exactly as stored; the only ones a write may start from. */
+async function readIgpSales(): Promise<IgpSaleRecord[]> {
   const rows = await listAll<IgpRow>("igpSales", IGP_SALE_FIELDS);
   return rows.map((row) => toIgpSale(row));
+}
+
+/** The sales with their dated sales value worked out from the receipts, for the register and the reports. Never saved back. */
+export async function loadIgpSales(): Promise<IgpSaleRecord[]> {
+  const sales = await readIgpSales();
+  const endedDate = await endedDates(sales);
+  return sales.map((sale) => ({ ...sale, adjustments: igpSaleAdjustments(sale, asPayments(sale, sale.receipts), endedDate(sale)) }));
+}
+
+/** The day each cancelled or Stopped Paying sale ended. Sales that ended before their value was saved take it from the history. */
+async function endedDates(sales: readonly IgpSaleRecord[]): Promise<(sale: IgpSaleRecord) => string | null> {
+  const events = sales.some((sale) => !sale.valueSettled && (sale.status === "defaulted" || (sale.status === "cancelled" && !sale.cancelledDate)))
+    ? await listAll<{ entityId: string; action: string; occurredAt: string }>("auditEvents", "entityId action occurredAt", { where: `{ action: { in: ["${BUSINESS_AUDIT_ACTIONS.IGP_SALE_CANCELLED}", "${BUSINESS_AUDIT_ACTIONS.IGP_SALE_DEFAULTED}"] } }` }) : [];
+  const ended = new Map(events.map((event) => [`${event.action} ${event.entityId}`, manilaDateOf(event.occurredAt)]));
+  return (sale) => sale.status === "defaulted"
+    ? ended.get(`${BUSINESS_AUDIT_ACTIONS.IGP_SALE_DEFAULTED} ${sale.id}`) ?? null
+    : sale.cancelledDate ?? ended.get(`${BUSINESS_AUDIT_ACTIONS.IGP_SALE_CANCELLED} ${sale.id}`) ?? sale.refund?.date ?? null;
+}
+
+/** Keeps what the reports already show for a sale and returns how to date the next change of its value (doc 13 §4.5, §6). */
+async function salesValueChange(actor: Actor, sale: IgpSaleRecord, reason: string) {
+  const payments = asPayments(sale, sale.receipts);
+  const reported = igpSaleAdjustments(sale, payments, (await endedDates([sale]))(sale));
+  const date = firstOpenDate(await listAll<{ month: string }>("closedMonths", "month"), today());
+  return () => igpChangedValue(reported, sale, payments, { id: newId(), date, reason, actorId: actor.userId });
 }
 
 /**
  * Internal payroll input. Only approved receipts count, at their stored counted date. A waiting or rejected receipt
  * does not count and does not block payroll; a sale is flagged only when an approved receipt has inconsistent data
- * (never posted using the receipt date as a fallback).
+ * (never posted using the receipt date as a fallback). Flagged sales are listed by Series Number, because the payroll issue shows it.
  */
 export async function listIgpPayrollSources(): Promise<{ sales: IgpSale[]; payments: Payment[]; unverifiedSaleIds: string[] }> {
   const rows = await listAll<IgpRow>("igpSales", IGP_SALE_FIELDS);
@@ -143,7 +172,7 @@ export async function listIgpPayrollSources(): Promise<{ sales: IgpSale[]; payme
     if (sale.status !== "approved" && sale.status !== "defaulted") return sale;
     const counted = igpCountedPayments(sale, receipts);
     if (!counted) {
-      unverifiedSaleIds.push(sale.id);
+      unverifiedSaleIds.push(sale.seriesNumber);
       return sale;
     }
     payments.push(...counted);
@@ -284,6 +313,11 @@ function requireManage(actor: Actor): void {
   requireOperation(actor, "igp.manage");
 }
 
+/** Only an Administrator may save a sale whose closing seller is also the referrer (doc 14 §6.7). */
+function requireSelfReferral(actor: Actor): void {
+  if (!hasOperationPermission(actor.identity, "igp.manage")) throw new ApiError(403, "forbidden", IGP_SELF_REFERRAL_COPY);
+}
+
 async function monthlySequence(date: string): Promise<number> {
   const month = date.slice(0, 7);
   const [sales, reserved] = await Promise.all([loadIgpSales(), loadIgpReservations(date)]);
@@ -317,7 +351,7 @@ async function prepareSale(actor: Actor, input: PrepareInput, replaced?: IgpSale
   if (input.scheme === "C" && input.termMonths !== 1) throw invalid("Cash uses one month.", { termMonths: "Cash uses one month." });
   const sequence = await monthlySequence(issueDate);
   const seriesNumber = formatIgpSeriesNumber({ date: issueDate, sequence, priceCentavos: input.priceCentavos, scheme: input.scheme, termMonths: input.termMonths, clauses: input.clauses });
-  if ((await loadIgpSales()).some((sale) => sale.seriesNumber === seriesNumber) || (await loadIgpReservations(issueDate)).some((row) => row.number === seriesNumber)) {
+  if ((await readIgpSales()).some((sale) => sale.seriesNumber === seriesNumber) || (await loadIgpReservations(issueDate)).some((row) => row.number === seriesNumber)) {
     throw conflict("series_taken", "This Series Number was already used.");
   }
   const buyers = replaced ? null : await loadApprovedBuyers();
@@ -340,7 +374,7 @@ async function prepareSale(actor: Actor, input: PrepareInput, replaced?: IgpSale
     if (!referrerJad) throw invalid("Referrer needs a JA&D accreditation number effective on the sale date.");
   }
   if (input.referrerMemberId === input.sellerMemberId) {
-    requireManage(actor);
+    requireSelfReferral(actor);
     if (replaced && !text(input.referralReference ?? "")) throw invalid("Enter the verified referral reference for the closing seller.");
   }
   const [overrides, periods] = await Promise.all([loadCommissionRateSettings(), loadCommissionRatePeriods()]);
@@ -392,9 +426,9 @@ async function saveDetails(actor: Actor, sale: IgpSaleRecord, status: string, au
   const { id: _id, ...columns } = saleData(sale);
   void _id;
   await transact(actor, {
-    variableDefinitions: ["$id: UUID!", "$expected: String!", details.definition, "$data: IgpSale_Data!", extra?.definitions].filter(Boolean).join(", "),
-    fields: `sale: igpSale_updateMany(where: { id: { eq: $id }, status: { eq: $expected }, details: ${details.filter} }, data: $data)\n${extra?.fields ?? ""}\n${igpGuard("$id", "sale")}`,
-    variables: { id: sale.id, expected, ...details.variables, data: { ...columns, status }, ...extra?.variables },
+    variableDefinitions: ["$id: UUID!", "$expected: String!", "$expectedPrice: Int64!", details.definition, "$data: IgpSale_Data!", extra?.definitions].filter(Boolean).join(", "),
+    fields: `sale: igpSale_updateMany(where: { id: { eq: $id }, status: { eq: $expected }, priceCentavos: { eq: $expectedPrice }, details: ${details.filter} }, data: $data)\n${extra?.fields ?? ""}\n${igpGuard("$id", "sale")}`,
+    variables: { id: sale.id, expected, expectedPrice: readPrice.get(sale), ...details.variables, data: { ...columns, status }, ...extra?.variables },
     markers: IGP_MARKERS,
     audit: audits,
   });
@@ -415,6 +449,8 @@ function saleDetails(sale: IgpSaleRecord): Record<string, unknown> {
 // A receipt write also compares the whole stored `details` JSON, so two receipt actions on the same sale can never
 // overwrite each other even though the sale keeps its status.
 const readStatus = new WeakMap<IgpSaleRecord, string>();
+// The price is its own column, so a price correction saved at the same moment would not show in `details`.
+const readPrice = new WeakMap<IgpSaleRecord, unknown>();
 const igpGuard = (idVariable: string, alias: string) => `query @redact { s: igpSale(id: ${idVariable}) @check(expr: "response.${alias} == 1", message: "STALE_IGP_SALE") { id } }`;
 const IGP_MARKERS = { STALE_IGP_SALE: conflict("igp_sale_changed", "This property sale changed while you were working. Reload and try again.") };
 
@@ -428,18 +464,18 @@ async function saveReceipts(actor: Actor, sale: IgpSaleRecord, audits: AuditSpec
   void _id;
   // The counted month's lock row is changed first, so an approval and a month close commit one after the other.
   await transact(actor, {
-    variableDefinitions: ["$id: UUID!", "$expected: String!", "$data: IgpSale_Data!", expectedDetails.definition, countedMonth ? "$countedMonth: String!" : "", claim ? PAPER_CLAIM_DEFINITION : ""].filter(Boolean).join(", "),
+    variableDefinitions: ["$id: UUID!", "$expected: String!", "$expectedPrice: Int64!", "$data: IgpSale_Data!", expectedDetails.definition, countedMonth ? "$countedMonth: String!" : "", claim ? PAPER_CLAIM_DEFINITION : ""].filter(Boolean).join(", "),
     fields: [
       countedMonth ? "monthLock: monthLock_upsert(data: { month: $countedMonth })" : "",
       countedMonth ? 'monthBump: monthLock_updateMany(where: { month: { eq: $countedMonth }, closedAt: { isNull: true } }, data: { version_update: { inc: 1 } })' : "",
-      `sale: igpSale_updateMany(where: { id: { eq: $id }, status: { eq: $expected }, details: ${expectedDetails.filter} }, data: $data)`,
+      `sale: igpSale_updateMany(where: { id: { eq: $id }, status: { eq: $expected }, priceCentavos: { eq: $expectedPrice }, details: ${expectedDetails.filter} }, data: $data)`,
       claim ? PAPER_CLAIM_FIELD : "",
       `query @redact {
         ${countedMonth ? 'm: monthLock(key: { month: $countedMonth }) @check(expr: "response.monthBump == 1", message: "MONTH_CLOSED") { month }' : ""}
         s: igpSale(id: $id) @check(expr: "response.sale == 1", message: "STALE_IGP_SALE") { id }
       }`,
     ].filter(Boolean).join("\n"),
-    variables: { id: sale.id, expected, data, ...expectedDetails.variables, ...(countedMonth ? { countedMonth } : {}), ...(claim ? { claim: claim.data } : {}) },
+    variables: { id: sale.id, expected, expectedPrice: readPrice.get(sale), data, ...expectedDetails.variables, ...(countedMonth ? { countedMonth } : {}), ...(claim ? { claim: claim.data } : {}) },
     markers: { ...IGP_MARKERS, MONTH_CLOSED: conflict("retry", "The month closed while this receipt was being approved.") },
     audit: audits,
   });
@@ -627,8 +663,10 @@ async function reissueSale(actor: Actor, sale: IgpSaleRecord, input: ReissueIgpS
   const entry = sale.entry === "cts" && input.scheme === "C" ? "reservation" : sale.entry;
   const next = await prepareSale(actor, { ...sale, ...input, entry }, sale);
   next.receipts = sale.receipts.map((receipt) => ({ ...receipt, history: [...receipt.history, { at: nowIso(), actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.IGP_PAYMENT_MOVED, note: `${sale.seriesNumber} → ${next.seriesNumber}` }] }));
+  const changedValue = await salesValueChange(actor, sale, reason);
   sale.status = "replaced";
   sale.replacedById = next.id;
+  sale.adjustments = changedValue();
   sale.receipts = [];
   // The replacement, the old number's closing and both audit entries commit together.
   const details = expectedDetailsFilter(sale);
@@ -657,7 +695,7 @@ async function correctSale(actor: Actor, sale: IgpSaleRecord, input: CorrectIgpS
   if (igpPriceBand(input.priceCentavos) !== igpPriceBand(sale.priceCentavos)) throw invalid("A different price band requires reissue.");
   if (input.priceCentavos < totalVerifiedCentavos(payments)) throw invalid("The corrected price is below approved collections.");
   const nextReferrerId = input.referrerMemberId;
-  if (nextReferrerId === sale.sellerMemberId) requireManage(actor);
+  if (nextReferrerId === sale.sellerMemberId) requireSelfReferral(actor);
   let nextReferrer: OrgMember | null = null;
   if (nextReferrerId) {
     nextReferrer = (await loadScopeMembers()).find((member) => member.id === nextReferrerId) ?? null;
@@ -712,7 +750,9 @@ async function correctSale(actor: Actor, sale: IgpSaleRecord, input: CorrectIgpS
     }
     sale.commissionRates = dri ? [dsc, dri] : [dsc];
   }
+  const changedValue = await salesValueChange(actor, sale, reason);
   sale.priceCentavos = input.priceCentavos;
+  sale.adjustments = changedValue();
   sale.referrerMemberId = nextReferrerId;
   if (reference) sale.referralReference = reference;
   else delete sale.referralReference;
@@ -812,9 +852,11 @@ export async function actIgp(actor: Actor, action: IgpAction): Promise<IgpSale |
   }
   if (action.type === "record") return recordSale(actor, action.input);
 
-  const sales = await loadIgpSales();
+  const sales = await readIgpSales();
   const sale = findSale(actor, sales, "saleId" in action ? action.saleId : action.id);
-  if (sale.status === "cancelled" || sale.status === "replaced" || sale.status === "pending_review") throw conflict("sale_closed", "This Series Number is closed.");
+  // A receipt still waiting when the sale was cancelled can be rejected, so every receipt gets its decision (doc 14 §7.1).
+  const rejectable = sale.status === "cancelled" && action.type === "rejectReceipt";
+  if (!rejectable && (sale.status === "cancelled" || sale.status === "replaced" || sale.status === "pending_review")) throw conflict("sale_closed", "This Series Number is closed.");
 
   if (action.type === "reissue") return reissueSale(actor, sale, action.input);
   if (action.type === "correct") return correctSale(actor, sale, action.input);
@@ -827,7 +869,10 @@ export async function actIgp(actor: Actor, action: IgpAction): Promise<IgpSale |
   if (action.type === "approve") {
     requireManage(actor);
     if (sale.status !== "pending") throw conflict("not_pending", "Only a pending property sale (IGP) can be approved.");
+    // Payments moved from a replaced number may already make this a Closed Deal; that value counts from the approval, never in a past month.
+    const changedValue = sale.replacesId ? await salesValueChange(actor, sale, "Approved as the replacement of an earlier number") : null;
     sale.status = "approved";
+    if (changedValue) sale.adjustments = changedValue();
     const note = sale.createdBy === actor.userId ? "Self-approved." : null;
     const details = expectedDetailsFilter(sale);
     await transact(actor, {
@@ -844,7 +889,10 @@ export async function actIgp(actor: Actor, action: IgpAction): Promise<IgpSale |
     const reason = text(action.reason);
     if (!reason) throw invalid("Enter the reason.");
     if (!isIgpDefaultReviewDue(sale, asPayments(sale, sale.receipts), today())) throw invalid("This sale is not due for a stopped-paying review.");
+    const changedValue = await salesValueChange(actor, sale, reason);
     sale.status = "defaulted";
+    sale.adjustments = changedValue();
+    sale.valueSettled = true;
     await saveDetails(actor, sale, sale.status, [auditOf(sale, BUSINESS_AUDIT_ACTIONS.IGP_SALE_DEFAULTED, { previousValue: "approved", newValue: "defaulted", reason })]);
     return (await loadIgpSale(sale.id))!;
   }
@@ -855,9 +903,20 @@ export async function actIgp(actor: Actor, action: IgpAction): Promise<IgpSale |
     if (!Number.isSafeInteger(action.refundCentavos) || action.refundCentavos < 0) throw invalid("Enter a valid refund amount.");
     const refundDate = action.refundDate ? businessDate(action.refundDate, "refund date") : null;
     if (action.refundCentavos > 0 && !refundDate) throw invalid("Enter the refund date.");
+    const collected = totalVerifiedCentavos(asPayments(sale, sale.receipts));
+    if (action.refundCentavos > collected) {
+      throw invalid(collected > 0
+        ? `The refund cannot be more than the ${formatPeso(collected)} approved on this sale. Check the amount and enter it again.`
+        : "No payment is approved on this sale yet, so no refund can be recorded. Enter 0, or have the sale and its receipt approved first.");
+    }
+    const closed = refundDate ? await listAll<{ month: string }>("closedMonths", "month") : [];
     const previous = sale.status;
+    const changedValue = await salesValueChange(actor, sale, reason);
     sale.status = "cancelled";
-    sale.refund = { amountCentavos: action.refundCentavos, date: refundDate, reason };
+    sale.adjustments = changedValue();
+    sale.valueSettled = true;
+    sale.cancelledDate = today();
+    sale.refund = { amountCentavos: action.refundCentavos, date: refundDate, reason, countedDate: refundDate ? firstOpenDate(closed, refundDate) : null };
     await saveDetails(actor, sale, sale.status, [auditOf(sale, BUSINESS_AUDIT_ACTIONS.IGP_SALE_CANCELLED, { previousValue: previous, newValue: "cancelled", reason })]);
     return (await loadIgpSale(sale.id))!;
   }

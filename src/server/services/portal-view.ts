@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { formatCardCode } from "@/modules/customer-portal/card-code";
 import { buildOverview, receivedGiftYears } from "@/modules/customer-portal/overview";
+import { pointsUse } from "@/modules/customer-portal/points-use";
 import type { PortalOverview } from "@/modules/customer-portal/types";
 import type { PortalSession } from "@/server/auth/portal-session";
 import { cardCheck } from "@/server/security/portal-secret";
@@ -29,6 +30,7 @@ export const loadMemberRecord = cache(async (session: PortalSession): Promise<Me
     openedAt: session.openedAt,
     tier: record.tier,
     ledger,
+    uses: pointsUse(record.movements, record.desk.filter((item) => item.kind === "stay"), record.desk.filter((item) => item.kind === "slip"), asOf),
     giftPoints: benefits ? { weekday: benefits.weekdayPointsPerCycle, weekend: benefits.weekendPointsPerCycle } : null,
     spends: record.spends, refunds: record.refunds, waivers: record.waivers, places: record.places, receipts: record.receipts,
     claimedGifts: session.claimedGifts, autoClaim: session.autoClaim,

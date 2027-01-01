@@ -2,6 +2,7 @@ import "server-only";
 import type { MembershipPoints, StayPointsAction } from "@/data/contracts/stay-points";
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import { portalNotice } from "@/modules/customer-portal/access";
+import { pointsUse } from "@/modules/customer-portal/points-use";
 import { receiptKey } from "@/modules/customer-portal/receipts";
 import { canSeeContractRecord } from "@/modules/identity/record-scope";
 import type { Membership } from "@/modules/membership/types";
@@ -12,7 +13,7 @@ import { requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import { dbRead, listAll, uniqueViolation } from "@/server/db";
 import { centavosToInt64, int64ToCentavos } from "@/server/money";
 import {
-  loadContract, loadCustomers, loadLedgerEntries, loadMembership, loadMembershipForContract, loadMembershipSpends, loadMemberships, loadWaiversOfMembership,
+  loadContract, loadCustomers, loadLedgerEntries, loadMembership, loadMembershipForContract, loadMembershipSpends, loadMemberships, loadMovements, loadWaiversOfMembership,
 } from "@/server/repositories/records";
 import { assertSecondPerson, conflict, invalid, newId, notFound, today, transact, versionedUpdate } from "@/server/services/common";
 import { nextFreeCashDocumentNo, paperNumberTaken } from "@/server/services/payments";
@@ -20,30 +21,40 @@ import { PAPER_CLAIM_DEFINITION, PAPER_CLAIM_FIELD, paperNumberClaim, paperNumbe
 import { resolveCardCode } from "@/server/services/card-scan";
 import { declineReceipt, loadWaitingReceipt, saveReceiptFields } from "@/server/services/portal-receipts";
 import { ledgerOf } from "@/server/services/stay-ledger";
+import { loadRecords } from "@/server/services/vip-work/store";
+
+/** What the view of every card needs, so a list reads it once. */
+async function sharedFacts(membershipId?: string) {
+  const [customers, stays, slips] = await Promise.all([loadCustomers(), loadRecords("stay", { membershipId }), loadRecords("slip", { membershipId })]);
+  return { customers, stays, slips };
+}
 
 /** The membership's points view for one visible membership; null when the viewer may not see its contract. */
-async function build(actor: Actor, membership: Membership): Promise<MembershipPoints | null> {
+async function build(actor: Actor, membership: Membership, shared?: Awaited<ReturnType<typeof sharedFacts>>): Promise<MembershipPoints | null> {
   const contract = await loadContract(membership.contractId);
   if (!contract || !canSeeContractRecord(actor.identity, contract.contract)) return null;
-  const [{ spends, refunds }, waivers] = await Promise.all([loadMembershipSpends(membership.id), loadWaiversOfMembership(membership.id)]);
+  const [{ spends, refunds }, waivers, movements, { customers, stays, slips }] = await Promise.all([loadMembershipSpends(membership.id), loadWaiversOfMembership(membership.id), loadMovements(membership.id), shared ?? sharedFacts(membership.id)]);
   const ledger = await ledgerOf(actor, membership, contract.contract);
-  const customer = (await loadCustomers()).find((item) => item.id === membership.customerId);
+  const ofCard = (item: { membershipRef: string | null }) => item.membershipRef === membership.id;
+  const customer = customers.find((item) => item.id === membership.customerId);
   const replaced = contract.contract.replacesContractId ? await loadMembershipForContract(contract.contract.replacesContractId) : null;
   const heldFromOldCard = replaced ? (await loadLedgerEntries(replaced.id)).filter((entry) => entry.type === "held").reduce((sum, entry) => sum + entry.points, 0) : 0;
   return {
     // Once the Upgrade Agreement points are credited, nothing is held any more.
     heldFromOldCard: ledger?.entries.some((entry) => entry.type === "carry_in" && entry.tranche === 0) ? 0 : heldFromOldCard,
     membershipId: membership.id, customerName: customer?.displayName ?? "Unknown customer", productCode: membership.productCode,
-    cardId: membership.cardId, status: membership.status, financialHold: membership.financialHold, spends, refunds, waivers, ledger,
+    cardId: membership.cardId, status: membership.status, financialHold: membership.financialHold, cardClaimDate: membership.cardClaimDate, spends, refunds, waivers, ledger,
+    uses: pointsUse(movements, stays.filter(ofCard), slips.filter(ofCard), today()).map(({ customerId: _holder, ...line }) => line),
   };
 }
 
 export async function list(actor: Actor): Promise<MembershipPoints[]> {
   requireModuleAction(actor, "stay-points", "view");
   const memberships = (await loadMemberships()).filter((item) => item.cardId);
+  const shared = await sharedFacts();
   const rows: MembershipPoints[] = [];
   for (const membership of memberships) {
-    const row = await build(actor, membership);
+    const row = await build(actor, membership, shared);
     // Record scope: a membership the viewer may not see is simply absent, never a failed list (doc 09 §22).
     if (row) rows.push(row);
   }

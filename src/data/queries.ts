@@ -2,6 +2,7 @@
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CustomerPageQuery } from "@/data/contracts/customer-repository";
+import type { FillSeatVacancyInput } from "@/data/contracts/member-repository";
 import type { AdminModuleId } from "@/modules/identity/permissions";
 import type { DevRole } from "@/modules/identity/types";
 import type { CustomerDraftInput } from "@/modules/customers/types";
@@ -620,7 +621,8 @@ export function useUpdateAccountStatus() {
   const queryClient = useQueryClient();
   const { identity } = useDevIdentity();
   return useMutation({
-    meta: { affectsAccess: true },
+    // Another person's status never changes what the signed-in person may do, so their page stays as it is.
+    meta: { affectsAccess: (input: { id: string }) => input.id === identity.id },
     mutationFn: (input: { id: string; status: "pending" | "active" | "suspended" | "deactivated" }) =>
       repositories.accounts.updateStatus(input.id, input.status),
     onSuccess: () => invalidateOrganization(queryClient, identity.id),
@@ -904,6 +906,7 @@ function useAccreditationLifecycleMutation<TInput>(
       queryClient.invalidateQueries({ queryKey: ["member-accreditations"] });
       queryClient.invalidateQueries({ queryKey: ["accreditation-record"] });
       queryClient.invalidateQueries({ queryKey: ["sales-network-eligible-parents"] });
+      queryClient.invalidateQueries({ queryKey: ["seat-vacancies"] });
     },
   });
 }
@@ -994,6 +997,19 @@ export function useSeatVacancies() {
   return useQuery({
     queryKey: ["seat-vacancies", identity.id],
     queryFn: ({ signal }) => repositories.members.listSeatVacancies({ signal }),
+  });
+}
+
+/** Ends a vacant seat's roll-up from the fill date; the new holder is promoted or transferred first (doc 02 section 5.1.1). */
+export function useFillSeatVacancy() {
+  const repositories = useRepositories();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ vacancyId, ...input }: FillSeatVacancyInput & { vacancyId: string }) => repositories.members.fillSeatVacancy(vacancyId, input),
+    onSuccess: () => {
+      invalidateAudit(queryClient);
+      queryClient.invalidateQueries({ queryKey: ["seat-vacancies"] });
+    },
   });
 }
 

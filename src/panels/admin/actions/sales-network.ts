@@ -1,4 +1,4 @@
-import { ArrowLeftRight, BadgeCheck, Ban, CircleCheck, CircleX, Clock, Pencil, Power, RefreshCw, Trash2, UserMinus } from "lucide-react";
+import { ArrowLeftRight, BadgeCheck, Ban, CircleCheck, CircleX, Clock, KeyRound, Pencil, Power, RefreshCw, Trash2, UserMinus } from "lucide-react";
 import { getCurrentAccreditationRecord } from "@/modules/accreditation/eligibility";
 import { isRenewalAllowed, manilaToday } from "@/modules/accreditation/dates";
 import type { AccreditationRecord } from "@/modules/accreditation/types";
@@ -27,6 +27,8 @@ export type MemberMenuPerms = {
   renewalAllowed: boolean;
   canDelete: boolean;
   canPurge: boolean;
+  /** The seller has a sign-in and the person may request its password reset. */
+  canResetPassword?: boolean;
   /** Current status of an editable (Pending or Accredited) record; omit or null when the status cannot be changed here. */
   accreditationEditable?: "pending" | "active" | null;
 };
@@ -36,6 +38,7 @@ export type MemberMenuCallbacks = {
   onEdit?: () => void;
   onTransfer?: () => void;
   onChangeStatus?: () => void;
+  onResetPassword?: () => void;
   onSetAccreditation?: () => void;
   onRenew?: () => void;
   onAccreditationChange?: (requested: "pending" | "active" | "cancel") => void;
@@ -107,6 +110,7 @@ export function buildMemberMenuProps(
       ? { key: "deactivate", label: "Deactivate", variant: "gray", icon: Ban, onClick: cb.onChangeStatus }
       : { key: "reactivate", label: "Reactivate", variant: "success", icon: Power, onClick: cb.onChangeStatus });
   }
+  if (perms.canResetPassword && cb.onResetPassword) push("Member", { key: "reset-password", label: "Reset Password", variant: "indigo", icon: KeyRound, onClick: cb.onResetPassword });
 
   // Set, Renew and Mark Accredited never appear together, so they share one color.
   if (perms.canEditAccreditation && perms.accreditationNone && cb.onSetAccreditation) {

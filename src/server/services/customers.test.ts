@@ -269,6 +269,23 @@ describe.skipIf(!up)("customer applications and record access (emulators)", () =
     expect(own.items.every((customer) => !customer.restricted)).toBe(true);
   });
 
+  it("gives Finance only the columns of the customer report, and other jobs without Customers nothing", async () => {
+    const session = await import("@/app/api/v1/session/route");
+    const actorOf = async (id: string) => auth.requireActor(await sessionCookieFor(session.POST, account(id).email, account(id).password));
+    const finance = await actorOf("sample-finance");
+    const { submitted } = await createAndSubmit(31);
+    const [page, office] = await Promise.all([customers.listCustomers(finance, { page: 1, limit: 100 }), customers.listCustomers(admin, { page: 1, limit: 100 })]);
+    expect(page.total).toBe(office.total);
+    const row = page.items.find((item) => item.id === submitted.id)!;
+    expect(row).toMatchObject({ status: "submitted", vipPlan: submitted.vipPlan, restricted: true });
+    expect(Object.keys(row).sort()).toEqual(["branchId", "createdAt", "customerNumber", "displayName", "id", "ownerMemberId", "restricted", "status", "vipPlan"]);
+    const period = await customers.listCustomers(finance, { limit: 100, from: "2020-01-01", to: "2099-12-31" });
+    expect(period.items.every((item) => item.restricted && item.mobileNumber === undefined)).toBe(true);
+    expect(period.items.length).toBeGreaterThan(0);
+    await expect(customers.listCustomers(finance, { limit: 100 })).rejects.toMatchObject({ status: 403 });
+    for (const id of ["sample-hr", "sample-gsd"]) await expect(customers.listCustomers(await actorOf(id), { page: 1, limit: 10 })).rejects.toMatchObject({ status: 403 });
+  }, 60_000);
+
   it("pages and filters the list in SQL with the same totals, scope and one contract link per row", async () => {
     const everything = await customers.listCustomers(admin, { limit: 5000 });
     const drafts = everything.items.filter((customer) => customer.status === "draft");

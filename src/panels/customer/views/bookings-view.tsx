@@ -85,6 +85,8 @@ function Stay({ stay, t, language, bookings }: Seen & { stay: MemberStay }) {
   const points = stay.weekdayPoints + stay.weekendPoints;
   const money = stay.moneyCentavos === null ? null : shortPeso(stay.moneyCentavos);
   const open = OPEN_STAYS.includes(stay.status);
+  const paid = stay.moneyPaid && money ? t("bookMoneyContact", money) : null;
+  const ended = !open && stay.status !== "completed";
   const venue = bookings.venues.find((item) => item.key === stay.venueKey);
   const status = stay.status === "cancelled" && stay.endedByStaff ? "bookByUs" : STAY_STATUS[stay.status];
   return (
@@ -97,12 +99,13 @@ function Stay({ stay, t, language, bookings }: Seen & { stay: MemberStay }) {
         <div><dt>{t("bookLeave")}</dt><dd>{portalDate(language, stay.checkOut)}</dd></div>
         <div><dt>{t("bookGuests")}</dt><dd>{stay.guests}</dd></div>
         {points ? <div><dt>{t("points")}</dt><dd>{portalNumber(points)}</dd></div> : null}
-        {stay.moneyNights ? <div><dt>{t("youPay")}</dt><dd>{money ?? t("bookPriceLater")}</dd></div> : null}
+        {stay.moneyNights ? <div><dt>{t(ended && paid ? "bookYouPaid" : "youPay")}</dt><dd>{money ?? t("bookPriceLater")}</dd></div> : null}
         {stay.note ? <div><dt>{t("bookYourNote")}</dt><dd translate="no">{stay.note}</dd></div> : null}
         <div><dt>{t("bookNumber")}</dt><dd className="member-facts__number" translate="no">{stay.reference}</dd></div>
       </dl>
       {stay.status === "pending_payment" && money && !stay.moneyPaid ? <p>{t("bookPayNow", money)}</p> : null}
       {open && stay.moneyPaid ? <p>{t("bookPaid")}</p> : null}
+      {ended && paid ? <p>{paid}</p> : null}
       {open && stay.provisional ? <p>{t("bookFirst")}</p> : null}
       {open && stay.provisional && bookings.firstStayNeedsCentavos ? <p>{t("bookFirstNeeds", shortPeso(bookings.firstStayNeedsCentavos))}</p> : null}
       {stay.status === "confirmed" && !stay.provisional && points && stay.cancel === "free" ? <p>{t("bookFreeUntil", portalDateTime(language, stay.cutoffAt), portalNumber(points))}</p> : null}
@@ -111,7 +114,7 @@ function Stay({ stay, t, language, bookings }: Seen & { stay: MemberStay }) {
           path={`bookings/stays/${stay.id}/cancel`}
           expected={stay.cancel}
           text={pickText(language, FAILURE_KEYS)}
-          words={{ open: t("bookCancelStay"), sure: stay.cancel === "late" ? t("bookSureLate", portalNumber(points)) : t("bookSureFree"), yes: t(stay.cancel === "late" ? "bookYesLose" : "bookYesCancel"), no: t("bookKeep") }}
+          words={{ open: t("bookCancelStay"), sure: [stay.cancel === "late" ? t("bookSureLate", portalNumber(points)) : t("bookSureFree"), paid].filter(Boolean).join(" "), yes: t(stay.cancel === "late" ? "bookYesLose" : "bookYesCancel"), no: t("bookKeep") }}
         />
       ) : null}
     </article>

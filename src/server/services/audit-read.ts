@@ -3,7 +3,7 @@ import { ApiError } from "@/server/api/errors";
 import type { Actor } from "@/server/auth/actor";
 import { requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import { activeRoles } from "@/modules/identity/active-roles";
-import { getGrantedModuleIds, hasOperationPermission } from "@/modules/identity/permissions";
+import { getGrantedModuleIds, hasOperationPermission, type AdminModuleId } from "@/modules/identity/permissions";
 import { canSeeAuditEvent, isSellerActivityModule, type AuditSurface, type AuditViewer } from "@/modules/audit/event-access";
 import { hasContinuousSupervision, type ReportingEdge } from "@/modules/audit/team-scope";
 import { listAll } from "@/server/db";
@@ -60,11 +60,14 @@ function relatedIdsOf(row: AuditRow): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 }
 
+/** Who acted, for an event that never had a staff account behind it. */
+const ACTOR_NAME: Record<string, string | undefined> = { customer: "VIP member", system: "System", public: "Website visitor" };
+
 function viewOf(row: AuditRow, rolesByActor: Map<string, string[]>): AuditEventView {
   const name = entityNameOf(row);
   const actorId = row.actor?.id ?? SYSTEM_ACTOR_ID;
   const actorName = row.actor?.displayName
-    ?? (row.entityType === "registration_application" ? "Applicant" : "Deleted user");
+    ?? (row.entityType === "registration_application" ? "Applicant" : ACTOR_NAME[row.actorClass ?? ""] ?? "Deleted user");
   return {
     id: row.id,
     timestamp: row.occurredAt,
@@ -232,10 +235,41 @@ async function rolesByActor(actorIds: readonly string[]): Promise<Map<string, st
   return grouped;
 }
 
-function pageOf(rows: readonly AuditRow[], query: ValidatedQuery, roles: Map<string, string[]>): AuditPage {
+const recordId = (value: string) => value.replaceAll("-", "").toLowerCase();
+const CUSTOM_ROLE = /custom:([0-9a-f]{32})/gi;
+
+/**
+ * Puts the present name on account, staff, role and department events, which record only an id, and a role's name in place of its
+ * code. A viewer gets a name only when one of their own modules already shows that record.
+ */
+async function withRecordNames(viewer: AuditViewer, items: AuditEventView[]): Promise<AuditEventView[]> {
+  const may = (...modules: AdminModuleId[]) => modules.some((id) => viewer.modules.has(id));
+  const unnamed = (type: string) => items.filter((item) => item.entityType === type && !item.entityName).map((item) => recordId(item.entityId));
+  const coded = items.flatMap((item) => [...`${item.previousValue ?? ""} ${item.newValue ?? ""}`.matchAll(CUSTOM_ROLE)].map((match) => match[1].toLowerCase()));
+  const named = async <T extends { id: string }>(field: string, selection: string, ids: string[], nameOf: (row: T) => string | null) => {
+    const wanted = [...new Set(ids.filter((id) => /^[0-9a-f]{32}$/.test(id)))];
+    const rows = wanted.length ? await listAll<T>(field, `id ${selection}`, { where: "{ id: { in: $ids } }", variableDefinitions: "$ids: [UUID!]!", variables: { ids: wanted } }) : [];
+    return new Map(rows.map((row) => [recordId(row.id), nameOf(row)]));
+  };
+  type Named = { id: string; name: string };
+  const [account, staff, role, department] = await Promise.all([
+    named<{ id: string; displayName: string; staff: { id: string } | null }>("userAccounts", "displayName staff { id }", may("accounts", "staff") ? unnamed("account") : [], (row) => (may("accounts") || row.staff ? row.displayName : null)),
+    named<{ id: string; displayName: string }>("staffMembers", "displayName", may("staff") ? unnamed("staff") : [], (row) => row.displayName),
+    named<Named>("customRoles", "name", may("roles", "accounts") ? [...unnamed("custom-role"), ...coded] : [], (row) => row.name),
+    named<Named>("departments", "name", may("departments") ? unnamed("department") : [], (row) => row.name),
+  ]);
+  const names: Record<string, Map<string, string | null> | undefined> = { account, staff, "custom-role": role, department };
+  const readable = (value: string | null) => value?.replace(CUSTOM_ROLE, (_code, id: string) => role.get(id.toLowerCase()) ?? "Custom role") ?? null;
+  return items.map((item) => {
+    const name = item.entityName ?? (item.entityType === "system-role" ? humanize(item.entityId) : names[item.entityType]?.get(recordId(item.entityId)) ?? null);
+    return { ...item, entityName: name, entityLabel: recordLabel(humanize(item.entityType), name), previousValue: readable(item.previousValue), newValue: readable(item.newValue) };
+  });
+}
+
+async function pageOf(viewer: AuditViewer, rows: readonly AuditRow[], query: ValidatedQuery, roles: Map<string, string[]>): Promise<AuditPage> {
   const start = (query.page - 1) * query.pageSize;
   return {
-    items: rows.slice(start, start + query.pageSize).map((row) => viewOf(row, roles)),
+    items: await withRecordNames(viewer, rows.slice(start, start + query.pageSize).map((row) => viewOf(row, roles))),
     page: query.page,
     pageSize: query.pageSize,
     total: rows.length,
@@ -251,9 +285,9 @@ export async function listAuditEvents(actor: Actor, query: AuditQuery = {}): Pro
   requireOperation(actor, "audit.read");
   requireModuleAction(actor, "audit-logs", "view");
   const validated = validateQuery(query);
-  const { rows } = await visibleRows(actor, validated);
+  const { viewer, rows } = await visibleRows(actor, validated);
   const roles = await rolesByActor(rows.map((row) => row.actor?.id).filter((id): id is string => Boolean(id)));
-  return pageOf(rows, validated, roles);
+  return pageOf(viewer, rows, validated, roles);
 }
 
 /**
@@ -264,9 +298,9 @@ export async function listAuditEvents(actor: Actor, query: AuditQuery = {}): Pro
  */
 export async function listActivity(actor: Actor, query: AuditQuery = {}): Promise<AuditPage> {
   const validated = validateQuery({ ...query, surface: "activity" });
-  const { rows } = await visibleRows(actor, validated);
+  const { viewer, rows } = await visibleRows(actor, validated);
   const roles = await rolesByActor(rows.map((row) => row.actor?.id).filter((id): id is string => Boolean(id)));
-  return pageOf(rows, validated, roles);
+  return pageOf(viewer, rows, validated, roles);
 }
 
 async function actorOptions(actor: Actor, query: AuditQuery): Promise<AuditActorOption[]> {

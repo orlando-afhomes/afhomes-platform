@@ -10,6 +10,7 @@ import { DetailActions } from "@/shared/components/modern/detail-actions";
 import { useCollectionsPage } from "@/data/business-queries";
 import { useTierDisplayName } from "../components/use-name";
 import type { CollectionRow } from "@/data/contracts/summary-repository";
+import { termsWaitForFinance } from "@/modules/contracts/rules";
 import type { CollectionState } from "@/modules/finance/rules";
 import { DataTable, TABLE_PAGE_SIZE, type ColumnDef } from "@/shared/components/modern/data-table";
 import { AdminStatCard, AdminStatGrid } from "@/shared/components/admin";
@@ -28,8 +29,8 @@ const COLLECTION_FILTERS = [
   { value: "outstanding", label: "Outstanding" },
   { value: "settled", label: "Fully Settled" },
   { value: "on-hold", label: "On payment hold" },
-  // Doc 05 §10.2: Non-Standard contracts the Administrator approved, waiting for Finance to confirm.
-  { value: "nonstandard", label: "Non-Standard terms to confirm" },
+  // Doc 05 §10.2 and §13, doc 06 §9.3: terms and card level changes the Administrator approved, waiting for Finance to confirm.
+  { value: "nonstandard", label: "Terms to confirm" },
 ];
 
 /** Collections tab of the Finance area ([finance]). */
@@ -55,7 +56,7 @@ export function FinanceCollectionsPanel() {
       { id: "plan", header: "Plan", meta: { className: "tw:hidden tw:md:table-cell" }, cell: ({ row }) => tierName(row.original.contract.productCode) },
       { id: "balance", header: "Balance", cell: ({ row }) => <Money value={row.original.balance} /> },
       { id: "overdue", header: "Overdue", meta: { className: "tw:hidden tw:sm:table-cell" }, cell: ({ row }) => (row.original.overdue > 0 ? <Money value={row.original.overdue} /> : "—") },
-      { id: "state", header: "Status", cell: ({ row }) => <CollectionBadge state={row.original.state} /> },
+      { id: "state", header: "Status", cell: ({ row }) => <span className="tw:flex tw:flex-wrap tw:gap-1"><CollectionBadge state={row.original.state} />{termsWaitForFinance(row.original.contract) ? <BizBadge status="pending" label="Terms to Confirm" /> : null}</span> },
     ],
     [tierName],
   );

@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo } from "react";
-import { Ban, ChartColumn, Coins, HandCoins, Landmark, ListChecks, PieChart, ReceiptText, Scale, ShieldAlert, Wallet } from "lucide-react";
+import { Ban, Building2, ChartColumn, Coins, HandCoins, Landmark, ListChecks, PieChart, ReceiptText, Scale, ShieldAlert, Wallet } from "lucide-react";
 import { useEffectiveModuleIds } from "@/data/queries";
 import { useCommissions, useDashboardOverview, useMemberships, useOperation } from "@/data/business-queries";
+import { useIgpRegister } from "@/data/igp-queries";
 import { Money } from "@/shared/components/modern/money";
 import { InfoNote } from "@/shared/components/modern/detail-list";
 import { DashboardActivityList } from "@/shared/components/dashboard/activity-list";
@@ -20,6 +21,7 @@ import {
   countFinancialHolds,
   countPendingMembershipActivations,
   dateSpan,
+  hasIgpReceiptToVerify,
   type DashboardActivityItem,
 } from "../dashboard-metrics";
 import { CURRENT_SCOPE, SERIES_COLORS, periodScope, periodTrend, toActivityEntries } from "./dashboard-presentation";
@@ -58,6 +60,7 @@ export function FinanceDashboard() {
   const data = overview.data;
   const commissions = useCommissions();
   const memberships = useMemberships();
+  const igp = useIgpRegister(hasFinance && canVerify);
 
   const dates = useMemo(() => (valid ? dateSpan(from, to) : []), [valid, from, to]);
   const daily = useMemo(() => {
@@ -229,6 +232,17 @@ export function FinanceDashboard() {
                     error={overview.error}
                   />
                 ) : null}
+                {queues.payments ? (
+                  <DashboardPendingItem
+                    href="/admin/sales?tab=igp&status=receipts-to-verify"
+                    label="Property Receipts To Verify"
+                    count={(igp.data?.sales ?? []).filter(hasIgpReceiptToVerify).length}
+                    icon={Building2}
+                    tone="info"
+                    loading={igp.isLoading}
+                    error={igp.error}
+                  />
+                ) : null}
                 {queues.payouts ? (
                   <DashboardPendingItem
                     href="/admin/commissions?tab=commissions"
@@ -243,7 +257,7 @@ export function FinanceDashboard() {
                 {queues.payments ? (
                   <DashboardPendingItem
                     href="/admin/finance?tab=collections&state=nonstandard"
-                    label="Non-Standard Terms To Confirm"
+                    label="Contract Terms To Confirm"
                     count={data?.contracts.nonStandardToConfirm ?? 0}
                     icon={Scale}
                     tone="info"

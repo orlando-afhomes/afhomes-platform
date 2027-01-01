@@ -199,7 +199,7 @@ async function finalizePurgeJob(
   let filesRemoved = 0;
   const failures: string[] = [];
   if (job.recordType === "customer") {
-    const identity = await deleteCustomerIdentityFiles(payload.customerProfile ?? null);
+    const identity = await deleteCustomerIdentityFiles(payload.customerProfile ?? null, job.recordIds?.[0]);
     filesRemoved += identity.removed;
     failures.push(...identity.failures);
     for (const details of payload.paymentDetails ?? []) {

@@ -8,7 +8,8 @@ import { getAdminApp } from "@/server/firebase-admin";
 import { dbRead } from "@/server/db";
 import { normalizeId, paymentEvidenceOf, signedAgreementFilesOf, type PaymentEvidenceMeta, type SignedAgreementFileMeta } from "@/server/repositories/records";
 import type { Actor } from "@/server/auth/actor";
-import { invalid, notFound, nowIso, transact } from "@/server/services/common";
+import { hasOperationPermission } from "@/modules/identity/permissions";
+import { conflict, invalid, notFound, nowIso, transact } from "@/server/services/common";
 import type { SellerPhotoFile } from "@/modules/organization/types";
 
 export const MAX_EVIDENCE_BYTES = MAX_UPLOAD_BYTES;
@@ -43,10 +44,12 @@ function bucket() {
   return getStorage(getAdminApp()).bucket(process.env.FIREBASE_STORAGE_BUCKET ?? `${projectId}.appspot.com`);
 }
 
-type PaymentDetailsRow = { payment: { details: Record<string, unknown> | null; contract: { id: string } | null } | null; };
+type PaymentDetailsRow = { payment: { status: string; details: Record<string, unknown> | null; contract: { id: string; collectionVersion: number; sellerMember: { id: string } | null } } | null; };
+/** `earlier` keeps every file a newer one replaced, oldest first. It sits inside `evidence`, which never leaves the server. */
+type StoredEvidence = PaymentEvidenceMeta & { earlier?: PaymentEvidenceMeta[] };
 
 async function loadDetails(paymentId: string) {
-  return dbRead<PaymentDetailsRow>(`query($id: UUID!) { payment(id: $id) { details contract { id } } }`, { id: paymentId });
+  return dbRead<PaymentDetailsRow>(`query($id: UUID!) { payment(id: $id) { status details contract { id collectionVersion sellerMember { id } } } }`, { id: paymentId });
 }
 
 /** The public part of the metadata; the storage path and uploader stay on the server. */
@@ -56,10 +59,14 @@ async function deleteReceiptFile(meta: PaymentEvidenceMeta) {
   await bucket().file(meta.storagePath).delete();
 }
 
-/** Removes one payment's private evidence file during a permanent cleanup; one retry, false on failure. */
+/** Removes one payment's private evidence, the replaced files included, during a permanent cleanup; one retry each, false on failure. */
 export async function deletePaymentEvidenceFile(details: Record<string, unknown> | null): Promise<boolean> {
-  const meta = paymentEvidenceOf(details as never);
+  const meta: StoredEvidence | null = paymentEvidenceOf(details as never);
   if (!meta) return true;
+  return (await Promise.all([meta, ...(meta.earlier ?? [])].map(removeReceiptFile))).every(Boolean);
+}
+
+async function removeReceiptFile(meta: PaymentEvidenceMeta): Promise<boolean> {
   try {
     await deleteReceiptFile(meta);
     return true;
@@ -74,18 +81,26 @@ export async function deletePaymentEvidenceFile(details: Record<string, unknown>
   }
 }
 
+/** People who may enter receipts, and the closing seller for their own customer's slip (doc 07 section 5.1), until the receipt is decided. */
+function assertMayAttachEvidence({ identity }: Actor, payment: NonNullable<PaymentDetailsRow["payment"]>): void {
+  const ownSale = identity.memberId != null && payment.contract.sellerMember?.id === identity.memberId;
+  if (!ownSale && !hasOperationPermission(identity, "payments.submit")) throw new ApiError(403, "forbidden", "Only the office or the closing seller of this sale can attach its proof. Send the file to the Clerk.");
+  if (!["submitted", "under_review", "returned"].includes(payment.status)) throw conflict("proof_locked", "This receipt is already decided, so its proof cannot be changed. Ask Finance if the file is wrong.");
+}
+
 /**
  * Stores one receipt file in the private bucket and records its metadata on the payment in the same
  * transaction as the audit entry. The caller has already checked that the actor may see the payment.
+ * A replaced file is kept (doc 07 section 9.1 item 6).
  */
 export async function attachPaymentEvidence(actor: Actor, paymentId: string, bytes: Buffer, originalName: string | null): Promise<UploadedEvidence> {
   const found = await loadDetails(paymentId);
   if (!found.payment) throw notFound("Payment");
+  assertMayAttachEvidence(actor, found.payment);
   if (bytes.length === 0) throw invalid("The file is empty.");
   if (bytes.length > MAX_EVIDENCE_BYTES) throw new ApiError(413, "file_too_large", `Attach a file of ${MAX_UPLOAD_LABEL} or less.`);
   const contentType = detectEvidenceType(bytes);
   if (!contentType) throw invalid("Attach a JPEG, PNG or PDF file.");
-  const previous = paymentEvidenceOf(found.payment.details);
   const fileId = randomUUID();
   const storagePath = `payments/${paymentId}/${fileId}.${TYPES[contentType]}`;
   const meta: PaymentEvidenceMeta = {
@@ -93,24 +108,42 @@ export async function attachPaymentEvidence(actor: Actor, paymentId: string, byt
   };
   await bucket().file(storagePath).save(bytes, { contentType, resumable: false, metadata: { metadata: { paymentId, uploaderId: actor.userId } } });
   try {
-    await transact(actor, {
-      variableDefinitions: "$id: UUID!, $details: Any!",
-      fields: "payment: payment_update(id: $id, data: { details: $details })",
-      variables: { id: paymentId, details: { ...(found.payment.details ?? {}), evidence: meta } },
-      audit: [{
-        action: BUSINESS_AUDIT_ACTIONS.PAYMENT_EVIDENCE_UPLOADED,
-        entityType: "payment",
-        entityId: paymentId,
-        details: { module: "finance", newValue: contentType, relatedRecordIds: found.payment.contract ? [found.payment.contract.id] : [] },
-      }],
-    });
+    for (let attempt = 0; ; attempt += 1) {
+      const payment = attempt === 0 ? found.payment : (await loadDetails(paymentId)).payment;
+      if (!payment) throw notFound("Payment");
+      assertMayAttachEvidence(actor, payment);
+      const stored = payment.details ?? {};
+      const previous: StoredEvidence | null = paymentEvidenceOf(stored as never);
+      const { earlier = [], ...replaced } = previous ?? {};
+      const details = {
+        ...stored,
+        evidence: previous ? { ...meta, earlier: [...earlier, replaced] } : meta,
+        ...(previous ? { history: [...((stored.history as unknown[] | undefined) ?? []), { at: meta.uploadedAt, actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.PAYMENT_EVIDENCE_UPLOADED, note: "A new receipt file replaced the earlier one. The earlier file is kept." }] } : {}),
+      };
+      try {
+        // The contract version makes a simultaneous approval or second upload read the details again, so no file is lost.
+        await transact(actor, {
+          variableDefinitions: "$id: UUID!, $details: Any!, $contract: UUID!, $version: Int!",
+          fields: `bump: contract_updateMany(where: { id: { eq: $contract }, collectionVersion: { eq: $version } }, data: { collectionVersion_update: { inc: 1 } }) @check(expr: "this == 1", message: "STALE_ROW")
+payment: payment_updateMany(where: { id: { eq: $id }, status: { eq: "${payment.status}" } }, data: { details: $details }) @check(expr: "this == 1", message: "STALE_ROW")`,
+          variables: { id: paymentId, details, contract: payment.contract.id, version: payment.contract.collectionVersion },
+          audit: [{
+            action: BUSINESS_AUDIT_ACTIONS.PAYMENT_EVIDENCE_UPLOADED,
+            entityType: "payment",
+            entityId: paymentId,
+            details: { module: "finance", newValue: contentType, relatedRecordIds: [payment.contract.id] },
+          }],
+        });
+        break;
+      } catch (error) {
+        if (!(error instanceof ApiError && error.code === "retry") || attempt === 4) throw error;
+      }
+    }
   } catch (error) {
     // The database write failed, so the new object is unreferenced.
     await deleteReceiptFile(meta).catch(() => undefined);
     throw error;
   }
-  // Replacing a receipt removes the earlier object; a failure here only leaves an unreferenced file.
-  if (previous) await deleteReceiptFile(previous).catch(() => undefined);
   return { fileId: meta.fileId, fileName: meta.fileName, size: meta.size, contentType: meta.contentType, uploadedAt: meta.uploadedAt };
 }
 
@@ -321,11 +354,11 @@ export async function downloadCustomerIdentityImage(customerId: string, profile:
 
 /** Best effort cleanup when a draft that never had a file is discarded; an unreferenced object is harmless. */
 export async function deleteCustomerIdentityFile(profile: Record<string, unknown> | null): Promise<void> {
-  await deleteCustomerIdentityFiles(profile);
+  await deleteCustomerIdentityFiles(profile, profile?.id);
 }
 
-/** Removes both identity images, retries once, and reports what actually happened. */
-export async function deleteCustomerIdentityFiles(profile: Record<string, unknown> | null): Promise<{ removed: number; failures: string[] }> {
+/** Removes both identity images and the customer's payment slips, retries once, and reports what actually happened. */
+export async function deleteCustomerIdentityFiles(profile: Record<string, unknown> | null, customerId: unknown): Promise<{ removed: number; failures: string[] }> {
   let removed = 0;
   const failures: string[] = [];
   for (const holder of ["primary", "supplementary"] as const) {
@@ -348,8 +381,54 @@ export async function deleteCustomerIdentityFiles(profile: Record<string, unknow
       }
     }
   }
+  const folderId = typeof customerId === "string" ? normalizeId(customerId) : null;
+  if (folderId) {
+    const slips = await deletePictures(paymentSlipFolder(folderId));
+    removed += slips.removed;
+    if (slips.failed) failures.push("customer payment slip");
+  }
   return { removed, failures };
 }
+
+// ---------------------------------------------------------------- payment slips a seller sends as proof (doc 07 section 5.1)
+const paymentSlipFolder = (customerId: string) => `customers/${customerId}/payment-slips/`;
+export type PaymentSlipFile = { slipId: string; uploaderId: string; fileName: string; size: number; contentType: EvidenceType; uploadedAt: string };
+
+/** Stores one slip in the private bucket. The caller has checked the record and writes the audit entry. */
+export async function savePaymentSlip(actor: Actor, customerId: string, bytes: Buffer, originalName: string | null): Promise<PaymentSlipFile> {
+  if (bytes.length === 0) throw invalid("The file is empty. Choose another file.");
+  if (bytes.length > MAX_EVIDENCE_BYTES) throw new ApiError(413, "file_too_large", `Attach a file of ${MAX_UPLOAD_LABEL} or less.`);
+  const contentType = detectEvidenceType(bytes);
+  if (!contentType) throw invalid("Attach a JPEG, PNG or PDF file.");
+  const meta: PaymentSlipFile = { slipId: randomUUID(), uploaderId: actor.userId, fileName: displayName(originalName, TYPES[contentType], "payment-slip"), size: bytes.length, contentType, uploadedAt: nowIso() };
+  await bucket().file(`${paymentSlipFolder(customerId)}${meta.slipId}`).save(bytes, {
+    contentType, resumable: false, preconditionOpts: { ifGenerationMatch: 0 },
+    metadata: { metadata: { slipId: meta.slipId, uploaderId: meta.uploaderId, fileName: meta.fileName, size: String(meta.size), uploadedAt: meta.uploadedAt } },
+  });
+  return meta;
+}
+
+/** Every slip of one customer, newest first. */
+export async function listPaymentSlips(customerId: string): Promise<PaymentSlipFile[]> {
+  const [files] = await bucket().getFiles({ prefix: paymentSlipFolder(customerId) });
+  return files.flatMap(({ metadata }): PaymentSlipFile[] => {
+    const fields = (metadata.metadata ?? {}) as Record<string, string | undefined>;
+    if (!fields.slipId || !fields.uploaderId || !fields.uploadedAt || !metadata.contentType || !(metadata.contentType in TYPES)) return [];
+    return [{ slipId: fields.slipId, uploaderId: fields.uploaderId, fileName: fields.fileName ?? "payment-slip", size: Number(fields.size ?? 0), contentType: metadata.contentType as EvidenceType, uploadedAt: fields.uploadedAt }];
+  }).sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt));
+}
+
+export async function readPaymentSlip(customerId: string, slipId: string): Promise<Buffer> {
+  try {
+    return (await bucket().file(`${paymentSlipFolder(customerId)}${slipId}`).download())[0];
+  } catch (error) {
+    if ((error as { code?: number }).code === 404) throw notFound("Payment slip");
+    throw error;
+  }
+}
+
+/** Only to undo an upload whose audit entry failed. */
+export const deletePaymentSlip = (customerId: string, slipId: string) => deletePortalPhoto(`${paymentSlipFolder(customerId)}${slipId}`);
 
 // ---------------------------------------------------------------- staff avatars
 const AVATAR_EXTENSIONS = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as const;

@@ -42,12 +42,16 @@ export async function allocate(actor: Actor, membershipId: string, wanted: { buc
   });
 }
 
-/** Saving a use of points bumps the membership version, so two uses never take the same points. */
-export function lockCard(membership: { id: string; version?: number; cardState?: unknown }): Fx {
+/**
+ * Saving a use of points bumps the membership version, so two uses never take the same points. When the points are used now, the
+ * first use date goes into this same update: a second update of the row in one transaction would be lost.
+ */
+export function lockCard(membership: { id: string; version?: number; cardState?: unknown; deemedPadDate?: string | null }, usedNow = false): Fx {
+  const starts = usedNow && !membership.deemedPadDate;
   return {
-    definition: "$member: UUID!, $mv: Int!, $state: Any!",
-    field: versionedUpdate("membership", "member", "member", "mv", "cardState: $state"),
-    variables: { member: membership.id, mv: membership.version ?? 0, state: membership.cardState ?? { issueNumber: 1 } },
+    definition: `$member: UUID!, $mv: Int!, $state: Any!${starts ? ", $pad: Date!" : ""}`,
+    field: versionedUpdate("membership", "member", "member", "mv", `cardState: $state${starts ? ", deemedPadDate: $pad" : ""}`),
+    variables: { member: membership.id, mv: membership.version ?? 0, state: membership.cardState ?? { issueNumber: 1 }, ...(starts ? { pad: today() } : {}) },
   };
 }
 

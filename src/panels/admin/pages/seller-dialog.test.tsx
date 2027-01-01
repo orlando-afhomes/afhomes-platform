@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import Swal from "sweetalert2";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OrgMember } from "@/modules/organization/types";
+import { AppToaster } from "@/shared/components/modern/app-toaster";
 import { json, renderWithApi } from "@/test/api-harness";
 import { AccreditedSellerDialog } from "./seller-dialog";
 
@@ -226,5 +227,61 @@ describe("AccreditedSellerDialog returning seller without a login", () => {
     expect(await screen.findByText(/without a login/i)).toBeInTheDocument();
     expect(await screen.findByText("Starting Password")).toBeInTheDocument();
     expect(document.getElementById("seller-password")).toBeInTheDocument();
+  });
+
+  it("says the seller waits for approval when the server saved it as pending", async () => {
+    const sponsor = { id: "mem-sm-a", displayName: "Jose Sponsor", designation: "SM", branchId: "branch-a", status: "active", accountId: null, parentId: null, aaNumber: "AAI26010001" };
+    const returningMember = {
+      id: "mem-old", displayName: "Old Seller", designation: "OST", branchId: "branch-a", status: "inactive",
+      accountId: null, parentId: sponsor.id, teamName: null,
+      sellerProfile: {
+        firstName: "Old", middleName: "", noMiddleName: true, lastName: "Seller", suffix: "",
+        mobileNumber: "09170000000", dateOfBirth: "1990-01-01", email: "old-seller@example.test",
+        profilePhotoName: null,
+        address: { street: "1 Test Street", province: "Laguna", city: "Calamba", barangay: "Banlic", postalCode: "4027" },
+        governmentIdType: "Passport", governmentIdNumber: "P1234567",
+        cardApplicationDate: "2025-01-01", programCategory: "vip_privilege_card_holder", vipCardLevel: "B1",
+        gender: "Male", civilStatus: "Single",
+      },
+    } as unknown as OrgMember;
+    renderWithApi(<><AccreditedSellerDialog mode="OST" open onClose={vi.fn()} returningMember={returningMember} /><AppToaster /></>, "dev-super-admin", (url, init) => {
+      if (init?.method === "POST") return json({ memberId: "mem-old", accountId: "acct-1", accreditationId: "acc-1", aaNumber: "AAO27010001", expiryDate: "2028-01-01", adminStatus: "pending" });
+      if (url.pathname === "/api/v1/members/eligible-parents" || url.pathname === "/api/v1/members") return json({ items: [sponsor] });
+      if (url.pathname.includes("reference")) return json({ items: [{ id: "ref-1", list: "program-category", value: "vip_privilege_card_holder", label: "VIP Privilege Card Holder", status: "active", sortOrder: 1 }] });
+      return undefined;
+    });
+    const user = userEvent.setup();
+    await screen.findByText("Starting Password");
+    await user.type(document.getElementById("seller-password")!, "Test-only-12345");
+    await user.type(document.getElementById("seller-confirm-password")!, "Test-only-12345");
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(await screen.findByRole("combobox", { name: /Sponsor/ }));
+    await user.click(await screen.findByRole("option", { name: /Jose Sponsor/ }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(await screen.findByRole("combobox", { name: /Accreditation Status/ }));
+    await user.click(await screen.findByRole("option", { name: "Accredited" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(await screen.findByRole("button", { name: "Create & Accredit Seller" }));
+    const alert = await screen.findByRole("alertdialog");
+    await user.click(within(alert).getAllByRole("button").find((button) => button.textContent !== "Cancel")!);
+    expect(await screen.findByText("Seller saved. Waiting for the Administrator's approval.")).toBeInTheDocument();
+    expect(screen.getByText(/Reserved AAO27010001; accreditation stays Pending/)).toBeInTheDocument();
+    expect(screen.queryByText(/successfully created and accredited/)).toBeNull();
+  }, 30_000);
+});
+
+describe("AccreditedSellerDialog for a clerk", () => {
+  it("does not offer Existing Employee without the employee list and says who can help", async () => {
+    renderWithApi(<AccreditedSellerDialog mode="OST" open onClose={vi.fn()} />, "dev-clerk");
+    expect(await screen.findByText("To add an existing employee as a seller, ask the Administrator.")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /existing employee/i })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("radio", { name: "New Individual" })).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("keeps the choice for a Super Administrator", async () => {
+    renderDialog();
+    expect(await screen.findByRole("radio", { name: /existing employee/i })).not.toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByText(/ask the Administrator/)).toBeNull();
   });
 });

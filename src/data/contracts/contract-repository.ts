@@ -27,6 +27,8 @@ export type ContractView = Contract & {
   missingCommissionRates: { role: CommissionRole; memberName: string | null }[];
   /** Stored signed Reservation Agreement PDFs in upload order. */
   signedAgreementFiles?: SignedAgreementFileView[];
+  /** Detail endpoint only: who asked for the cancellation; null when that account no longer exists. */
+  cancellationRequesterName?: string | null;
   /** Detail endpoint only; the paged list returns the same facts in `rowFlags`. */
   actionFlags?: ContractRowFlags;
 };

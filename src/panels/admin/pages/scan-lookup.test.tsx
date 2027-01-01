@@ -52,6 +52,14 @@ describe("Customer Search with a card QR code", () => {
     expect(scans()).toHaveLength(1);
   });
 
+  it("says what to do with the code printed on the card, and never searches it as a name", async () => {
+    const { calls } = open("dev-gsd");
+    fireEvent.change(await box(), { target: { value: `MariaAFVIP-${"0a1b".repeat(8)}` } });
+    expect(await screen.findByText("This is the printed card. Ask for the QR in the member's app, or search the VIP Number.")).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(calls.some((call) => /lookup|scan/.test(call.path))).toBe(false);
+  });
+
   it("does not search or scan an unfinished code", async () => {
     const { calls } = open("dev-super-admin");
     fireEvent.change(await box(), { target: { value: CODE.slice(0, 20) } });

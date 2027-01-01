@@ -68,6 +68,8 @@ import { Button } from "@/shared/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { Label } from "@/shared/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/shared/ui/radio-group";
+import { useAccessSnapshot } from "@/data/access-snapshot";
+import { useDevIdentity } from "@/shared/providers/identity-provider";
 import {
   useDeleteSalesNetworkMemberAvatar,
   useEligibleSalesNetworkParents,
@@ -147,6 +149,10 @@ function EditMemberLoader({ member, onDone }: { member: OrgMember; onDone: () =>
 }
 
 function EditMemberForm({ member, onDone }: { member: OrgMember; onDone: () => void }) {
+  const access = useAccessSnapshot();
+  const { identity } = useDevIdentity();
+  // The email is also the seller's sign-in, so a team leader changes only their own.
+  const emailLocked = Boolean(member.accountId) && member.id !== identity.memberId && access.ready && !access.can("accounts", "edit");
   const updateMember = useUpdateSalesNetworkMember();
   const uploadAvatar = useUploadSalesNetworkMemberAvatar();
   const deleteAvatar = useDeleteSalesNetworkMemberAvatar();
@@ -384,7 +390,7 @@ function EditMemberForm({ member, onDone }: { member: OrgMember; onDone: () => v
           <SuffixField id="edit-suffix" value={suffix || undefined} onChange={setSuffix} error={visible("suffix")} />
           <PhilippineMobileField id="edit-mobile" label="Mobile Number" required value={mobileNumber} onChange={setMobileNumber} error={visible("mobile")} />
           <StandardDateField id="edit-dob" label="Birth Date" required value={dateOfBirth} onChange={setDateOfBirth} error={visible("dateOfBirth")} />
-          <EmailField id="edit-email" label="Email" required value={email} onChange={setEmail} error={visible("email")} className="tw:sm:col-span-2" />
+          <EmailField id="edit-email" label="Email" required disabled={emailLocked} hint={emailLocked ? "The seller signs in with this email. Ask an Administrator to change it." : undefined} value={email} onChange={setEmail} error={visible("email")} className="tw:sm:col-span-2" />
         </FormGrid>
       </FormSection>
       <FormSection title="Address Information">

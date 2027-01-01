@@ -186,11 +186,20 @@ describe("buildMemberMenuProps", () => {
     expect(keysOf(noRight)).not.toContain("renew-accreditation");
   });
 
+  it("offers Reset Password only when the person may reset this seller's sign-in", () => {
+    const onResetPassword = vi.fn();
+    const menu = buildMemberMenuProps(member("SM", "active"), { ...FULL_PERMS, canResetPassword: true }, { ...rowCb(), onResetPassword });
+    expect(keysOf(menu)).toEqual(["edit", "transfer", "deactivate", "reset-password"]);
+    menu.extraItems.find((item) => item.key === "reset-password")?.onClick();
+    expect(onResetPassword).toHaveBeenCalledOnce();
+    expect(keysOf(buildMemberMenuProps(member("SM", "active"), FULL_PERMS, { ...rowCb(), onResetPassword }))).not.toContain("reset-password");
+  });
+
   it("uses at most two words and never repeats a color in one menu", () => {
-    const cb = { ...rowCb(), onAccreditationChange: vi.fn(), onDelete: vi.fn(), onDeletePermanently: vi.fn() };
+    const cb = { ...rowCb(), onResetPassword: vi.fn(), onAccreditationChange: vi.fn(), onDelete: vi.fn(), onDeletePermanently: vi.fn() };
     for (const status of ["active", "inactive"] as const) {
       for (const accreditation of [{ accreditationNone: true }, { accreditationEditable: "pending" as const }, { accreditationEditable: "active" as const, renewalAllowed: true }]) {
-        const { extraItems } = buildMemberMenuProps(member("OST", status), { ...FULL_PERMS, canDelete: true, canPurge: true, ...accreditation }, cb);
+        const { extraItems } = buildMemberMenuProps(member("OST", status), { ...FULL_PERMS, canDelete: true, canPurge: true, canResetPassword: true, ...accreditation }, cb);
         expect(extraItems.filter((item) => item.label.split(" ").length > 2)).toEqual([]);
         expect(new Set(extraItems.map((item) => item.variant)).size).toBe(extraItems.length);
       }

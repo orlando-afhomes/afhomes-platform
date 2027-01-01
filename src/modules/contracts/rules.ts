@@ -201,6 +201,21 @@ export function nonStandardStage(contract: Pick<Contract, "classification" | "no
   return contract.nonStandard.confirmedBy ? "approved" : "finance";
 }
 
+/** Finance's queue: Non-Standard terms of a contract in review, or a terms or card level change the Administrator approved (doc 05 §13, doc 06 §9.3). */
+export function termsWaitForFinance(contract: Pick<Contract, "status" | "classification" | "nonStandard" | "termsAmendment" | "tierChange">): boolean {
+  if (contract.status === "cancelled") return false;
+  return ((contract.status === "submitted" || contract.status === "under_review") && nonStandardStage(contract) === "finance")
+    || contract.termsAmendment?.status === "pending_finance" || contract.tierChange?.status === "pending_finance";
+}
+
+/** The approver's queue: a requested terms or card level change. A Non-Standard level change is for the Super Administrator alone. */
+export function changeWaitsForApproval(contract: Pick<Contract, "status" | "classification" | "termsAmendment" | "tierChange">, isSuperAdmin: boolean): boolean {
+  if (contract.status === "cancelled") return false;
+  const special = contract.classification === "N" && !isSuperAdmin;
+  return (contract.termsAmendment?.status === "pending_admin" && !(special && contract.termsAmendment.productCode))
+    || (contract.tierChange?.status === "pending_admin" && !special);
+}
+
 /**
  * Reasons a contract cannot be finalized yet. Finalization is held, never
  * silently fixed, while source conflicts or undecided rules remain (05 sections 6, 10.2, 11).

@@ -1,11 +1,12 @@
 "use client";
 
 import { useMemo } from "react";
-import { ChartColumn, ClipboardCheck, Coins, FileText, Layers, ListChecks, UserPlus, Users, Wallet } from "lucide-react";
-import { useEffectiveModuleIds, useMembers } from "@/data/queries";
+import { Building2, ChartColumn, ClipboardCheck, Coins, FilePenLine, FileText, Layers, ListChecks, UserCog, UserPlus, Users, Wallet } from "lucide-react";
+import { useEffectiveModuleIds, useMembers, useRoleApprovals } from "@/data/queries";
 import { useDashboardOverview, useMemberships, useOperation, useVipProducts } from "@/data/business-queries";
 import { useIgpRegister } from "@/data/igp-queries";
 import { confirmedValueInPeriod } from "@/modules/sales/rules";
+import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { Money } from "@/shared/components/modern/money";
 import { InfoNote } from "@/shared/components/modern/detail-list";
 import { DashboardActivityList } from "@/shared/components/dashboard/activity-list";
@@ -21,6 +22,7 @@ import {
   countVisibleMembers,
   dailyConfirmedSales,
   dateSpan,
+  hasIgpReceiptToVerify,
   tierDistributionFromCounts,
   type DashboardActivityItem,
 } from "../dashboard-metrics";
@@ -39,6 +41,9 @@ export function AdminDashboard() {
   const canViewCollections = useOperation("finance.reports.view");
   const canActivate = useOperation("membership.activate");
   const canVerifyPayments = useOperation("finance.verify");
+  const canManageIgp = useOperation("igp.manage");
+  const { identity } = useDevIdentity();
+  const isSuperAdmin = identity.status === "active" && identity.roles.includes("super_admin");
 
   const canSeeCustomers = granted.has("customers");
   const canSeeMembers = granted.has("sales-network");
@@ -56,6 +61,7 @@ export function AdminDashboard() {
   const igp = useIgpRegister(canSeeSales);
   const igpSales = useMemo(() => igp.data?.sales ?? [], [igp.data]);
   const memberships = useMemberships();
+  const roleApprovals = useRoleApprovals({ enabled: isSuperAdmin });
   const data = overview.data;
 
   const dates = useMemo(() => (range.valid ? dateSpan(range.from, range.to) : []), [range.valid, range.from, range.to]);
@@ -98,7 +104,8 @@ export function AdminDashboard() {
   const activity = useMemo(() => toActivityEntries(feed.items), [feed.items]);
 
   const kpiCount = [canSeeCustomers, canSeeMembers, canReview, canSeeSales].filter(Boolean).length;
-  const hasQueues = canReview || canSeePaymentQueue || canSeeActivation;
+  const canApproveIgp = canSeeSales && canManageIgp;
+  const hasQueues = canReview || canSeePaymentQueue || canSeeActivation || canApproveIgp || isSuperAdmin;
   const chartLoading = overview.isLoading;
   const chartError = overview.error;
 
@@ -231,6 +238,39 @@ export function AdminDashboard() {
                     error={overview.error}
                   />
                 ) : null}
+                {canReview ? (
+                  <DashboardPendingItem
+                    href="/admin/sales?tab=contracts&status=changes-to-approve"
+                    label="Contract Changes To Approve"
+                    count={data?.contracts.changesToApprove ?? 0}
+                    icon={FilePenLine}
+                    tone="accent"
+                    loading={overview.isLoading}
+                    error={overview.error}
+                  />
+                ) : null}
+                {canApproveIgp ? (
+                  <DashboardPendingItem
+                    href="/admin/sales?tab=igp&status=pending"
+                    label="Property Sales To Approve"
+                    count={igpSales.filter((sale) => sale.status === "pending").length}
+                    icon={Building2}
+                    tone="accent"
+                    loading={igp.isLoading}
+                    error={igp.error}
+                  />
+                ) : null}
+                {isSuperAdmin ? (
+                  <DashboardPendingItem
+                    href="/admin/organization?tab=staff"
+                    label="Role Requests To Approve"
+                    count={(roleApprovals.data?.approvals ?? []).filter((item) => item.status === "pending").length}
+                    icon={UserCog}
+                    tone="brand"
+                    loading={roleApprovals.isLoading}
+                    error={roleApprovals.error}
+                  />
+                ) : null}
                 {canSeePaymentQueue ? (
                   <DashboardPendingItem
                     href="/admin/finance?tab=verification&show=waiting"
@@ -240,6 +280,17 @@ export function AdminDashboard() {
                     tone="info"
                     loading={overview.isLoading}
                     error={overview.error}
+                  />
+                ) : null}
+                {canSeeSales && canVerifyPayments ? (
+                  <DashboardPendingItem
+                    href="/admin/sales?tab=igp&status=receipts-to-verify"
+                    label="Property Receipts To Verify"
+                    count={igpSales.filter(hasIgpReceiptToVerify).length}
+                    icon={Building2}
+                    tone="info"
+                    loading={igp.isLoading}
+                    error={igp.error}
                   />
                 ) : null}
                 {canSeeActivation ? (

@@ -76,10 +76,13 @@ export type PortalGift = {
 export type PortalEvent = {
   id: string;
   date: string;
-  kind: "received" | "carried" | "transferred" | "expired";
+  kind: "received" | "carried" | "transferred" | "expired" | "reserved" | "used" | "returned" | "lost" | "corrected";
   weekday: number;
   weekend: number;
   year: number | null;
+  /** The room or counter, and the booking or slip number, of points kept, used, returned or lost. */
+  place?: string;
+  reference?: string;
 };
 
 export type PortalPurchase = {

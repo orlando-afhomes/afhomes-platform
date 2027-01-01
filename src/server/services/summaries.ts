@@ -2,10 +2,11 @@ import "server-only";
 import type { ContractView } from "@/data/contracts/contract-repository";
 import type { DashboardOverview, SalesFigures } from "@/data/contracts/summary-repository";
 import type { SaleView } from "@/data/contracts/sale-repository";
-import { nonStandardStage } from "@/modules/contracts/rules";
+import { changeWaitsForApproval, termsWaitForFinance } from "@/modules/contracts/rules";
 import { collectionStateFor, customerCollections, periodCollections, type CollectionState } from "@/modules/finance/rules";
 import { hasOperationPermission } from "@/modules/identity/permissions";
 import { requireAnyModule, requireModuleAction } from "@/server/auth/authorize";
+import { isSuperAdmin } from "@/server/auth/guards";
 import { previousPeriod } from "@/modules/reports/kpi-comparison";
 import {
   buildActivityFeed,
@@ -53,8 +54,8 @@ export type CollectionRow = CollectionState & { contract: ContractView };
 export type CollectionPage = ListResult<CollectionRow> & { receivablesCentavos: number };
 
 /**
- * Payment Status page: one row per finalized contract with its collection state, or (status `nonstandard`) the Non-Standard contracts waiting for
- * Finance. `on-hold` rows are those whose membership is on a financial hold. Receivables always cover every finalized contract.
+ * Payment Status page: one row per finalized contract with its collection state, or (status `nonstandard`) the contracts whose terms or
+ * card level change wait for Finance. `on-hold` rows are those whose membership is on a financial hold. Receivables always cover every finalized contract.
  */
 export async function collectionsPage(actor: Actor, query: ListQuery): Promise<CollectionPage> {
   requireModuleAction(actor, "finance", "view");
@@ -68,7 +69,7 @@ export async function collectionsPage(actor: Actor, query: ListQuery): Promise<C
   }
   const rowOf = (contract: ContractView): CollectionRow => ({ contract, ...collectionStateFor(contract, byContract.get(contract.id) ?? [], today) });
   const finalized = contracts.filter((contract) => contract.status === "finalized" && !contract.replacedByContractId).map(rowOf);
-  const nonStandard = contracts.filter((contract) => (contract.status === "submitted" || contract.status === "under_review") && nonStandardStage(contract) === "finance").map(rowOf);
+  const nonStandard = contracts.filter(termsWaitForFinance).map(rowOf);
   const held = new Set(memberships.filter((item) => item.financialHold).map((item) => item.contractId));
   const config: ListConfig<CollectionRow> = {
     id: (row) => row.contract.id,
@@ -127,7 +128,8 @@ export async function dashboardOverview(actor: Actor, range: { from: string; to:
       ownReturned: countReturnedContracts(ownContracts),
       open: contracts.filter((contract) => contract.status === "draft" || contract.status === "returned").length,
       cancellationRequests: countCancellationRequests(contracts),
-      nonStandardToConfirm: contracts.filter((contract) => (contract.status === "submitted" || contract.status === "under_review") && nonStandardStage(contract) === "finance").length,
+      nonStandardToConfirm: contracts.filter(termsWaitForFinance).length,
+      changesToApprove: hasOperationPermission(actor.identity, "contracts.approve") ? contracts.filter((contract) => changeWaitsForApproval(contract, isSuperAdmin(actor))).length : 0,
       tierCounts: countByProduct(contracts.filter((contract) => contract.status !== "cancelled")),
       activity: buildActivityFeed({ contracts }, 5),
     },

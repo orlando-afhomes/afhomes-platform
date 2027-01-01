@@ -25,7 +25,6 @@ import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
 import { PageHeader } from "@/shared/components/modern/page-header";
 import { StatusBadge } from "@/shared/components/modern/status-badge";
 import { CardSection } from "@/shared/components/modern/card-section";
-import { Card } from "@/shared/ui/card";
 import { dialingPrefixFor } from "@/shared/data/philippine-locations";
 import { useReferenceOptions } from "@/data/settings-queries";
 import { isFullLandline, landlineWithAreaCode } from "./staff-landline";
@@ -158,12 +157,37 @@ function MyAccountForm({ editing, onEditingChange }: { editing: boolean; onEditi
   const profile = profileQuery.data ?? null;
   if (!profile) {
     return (
-      <Card className="tw:mt-6 tw:p-8 tw:text-center tw:text-muted-foreground">
-        No linked staff or account record found for this identity.
-      </Card>
+      <AccountOnly />
     );
   }
   return <MyAccountProfileForm key={profile.staff.id} staff={profile.staff} linkedAccount={profile.linkedAccount} editing={editing} onEditingChange={onEditingChange} />;
+}
+
+/** An account without a staff record, such as a seller's, may still ask for a password reset (doc 01 section 6.2.1). */
+function AccountOnly() {
+  const { identity } = useDevIdentity();
+  const reset = useRequestPasswordReset();
+  const [notice, setNotice] = useState<string | null>(null);
+  const send = () => reset.mutateAsync(identity.id).then(({ message }) => setNotice(message), (error: unknown) => notify.actionError(error, "Password reset failed."));
+  return (
+    <div className="tw:my-3 tw:flex tw:max-w-3xl tw:flex-col tw:gap-4">
+      <CardSection title="Profile Information">
+        <div className="tw:flex tw:items-center tw:gap-3">
+          <Avatar className="tw:size-16 tw:text-lg"><AvatarFallback>{initials(identity.displayName)}</AvatarFallback></Avatar>
+          <span className="tw:text-lg tw:font-semibold">{identity.displayName}</span>
+        </div>
+      </CardSection>
+      <CardSection title="Change Password">
+        <p className="tw:text-sm tw:text-muted-foreground">Send a secure reset link to your email. Your current password keeps working until you use the link.</p>
+        <div className="tw:flex tw:justify-end">
+          <Button type="button" variant="outline" loading={reset.isPending} onClick={() => void send()} className={BUTTON_CLASS}>
+            <KeyRound aria-hidden="true" /> Send password reset email
+          </Button>
+        </div>
+      </CardSection>
+      <AppAlert open={notice !== null} title="Password reset requested" description={notice ?? ""} confirmText="Done" onConfirm={() => setNotice(null)} onClose={() => setNotice(null)} />
+    </div>
+  );
 }
 
 const STEPS = ["Personal", "Contact & Address", "Employment", "Review"] as const;

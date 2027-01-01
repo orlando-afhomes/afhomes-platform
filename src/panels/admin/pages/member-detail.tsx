@@ -50,6 +50,8 @@ import { AccreditationChangeHost, type AccreditationChangeTarget } from "../comp
 import { AccreditationRenewAction } from "../components/accreditation-renew";
 import { AccreditationDateCorrectionAction } from "../components/accreditation-date";
 import { AccreditationLifecycleActions } from "../components/accreditation-lifecycle";
+import { FillSeatAction } from "../components/fill-seat";
+import { useSellerReset } from "../components/seller-reset";
 import { ACCREDITATION_ROW_BUTTON, AccreditationActionList, AccreditationActionRow } from "../components/accreditation-row";
 import { AccreditedSellerDialog } from "./seller-dialog";
 import { DesignationBadge } from "@/shared/components/business/designation-badge";
@@ -108,6 +110,7 @@ export function SalesNetworkMemberDetailPage() {
     && canReaccreditSeller(currentAccreditation, manilaToday()),
   );
   const { confirmRun, dialog: confirmDialog } = useConfirmRun();
+  const { canReset, resetPassword, resetNotice } = useSellerReset(confirmRun);
   const { mutateAsync: changeStatus } = useChangeSalesNetworkMemberStatus();
   const { mutateAsync: deleteMember } = useDeleteSalesNetworkMember();
   const router = useRouter();
@@ -253,7 +256,8 @@ export function SalesNetworkMemberDetailPage() {
     {
       canManage,
       canTransfer,
-      canChangeStatus,
+      canChangeStatus: canChangeStatus && (member.id !== identity.memberId || isAdmin),
+      canResetPassword: canReset(member),
       canReactivate: isAdmin,
       canEditAccreditation,
       canRenew,
@@ -267,6 +271,7 @@ export function SalesNetworkMemberDetailPage() {
       onEdit: () => setEditOpen(true),
       onTransfer: () => setTransferOpen(true),
       onChangeStatus: toggleStatus,
+      onResetPassword: () => resetPassword(member),
       onDelete: canDelete ? () => {
         const block = memberDeleteBlock(member, members, identity.memberId);
         if (block) setNotice(block);
@@ -387,6 +392,7 @@ export function SalesNetworkMemberDetailPage() {
                 {reminder ? <InfoItem term="Renewal Reminder">{ACCREDITATION_REMINDER_LABELS[reminder]}</InfoItem> : null}
               </InfoGrid>
               <AccreditationActionList>
+                <FillSeatAction vacancy={openVacancy} seat={member} members={members} />
                 <AccreditationRenewAction record={currentAccreditation} memberName={member.displayName} canRenew={canRenew} />
                 <AccreditationDateCorrectionAction record={currentAccreditation} canCorrect={canRenew} />
                 {canReaccredit ? (
@@ -588,6 +594,7 @@ export function SalesNetworkMemberDetailPage() {
         onClose={() => setAccreditOpen(false)}
       />
       {confirmDialog}
+      {resetNotice}
       <ConfirmDialog
         open={renewOpen && renewTarget.record !== null}
         title="Renew Accreditation?"

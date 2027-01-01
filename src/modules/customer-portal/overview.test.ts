@@ -4,6 +4,7 @@ import { computePointsLedger, createStayPointsState } from "@/modules/stay-point
 import type { ReceiptRecord } from "./overview";
 import type { GiftLedgerEntry, ResortSpend, SpendRefund, WaiverRequest } from "@/modules/stay-points/types";
 import { buildOverview } from "./overview";
+import type { PointsUse } from "./points-use";
 
 // Settled and claimed 2024-03-10: the points start 2026-03-10, so year 1 runs to that day and year 2 to 2027-03-10.
 const card: Membership = {
@@ -12,7 +13,7 @@ const card: Membership = {
 };
 const bill = (id: string, date: string, amountCentavos: number, change: Partial<ResortSpend> = {}): ResortSpend => ({ id, membershipId: "m1", date, amountCentavos, description: "Private note", status: "verified", verificationRef: `OR-${id}`, enteredBy: "staff-1", ...change });
 
-function overview(today: string, options: { card?: Partial<Membership>; spends?: ResortSpend[]; refunds?: SpendRefund[]; waivers?: WaiverRequest[]; persisted?: GiftLedgerEntry[]; cycles?: number; noTerms?: boolean; receipts?: ReceiptRecord[]; claimed?: number[]; auto?: boolean; used?: { weekday: number; weekend: number }; percent?: number | null } = {}) {
+function overview(today: string, options: { card?: Partial<Membership>; spends?: ResortSpend[]; refunds?: SpendRefund[]; waivers?: WaiverRequest[]; persisted?: GiftLedgerEntry[]; cycles?: number; noTerms?: boolean; receipts?: ReceiptRecord[]; claimed?: number[]; auto?: boolean; used?: { weekday: number; weekend: number }; percent?: number | null; uses?: PointsUse[] } = {}) {
   const membership = { ...card, ...options.card };
   const { spends = [], refunds = [], waivers = [] } = options;
   const state = { ...createStayPointsState(), ledger: [...(options.persisted ?? [])], refunds, waivers, transferDates: (membership.transferDate ? { m1: membership.transferDate } : {}) as Record<string, string> };
@@ -25,7 +26,7 @@ function overview(today: string, options: { card?: Partial<Membership>; spends?:
   if (ledger && options.used) ledger.balances = { ...ledger.balances, spendableWeekday: ledger.balances.spendableWeekday - options.used.weekday, spendableWeekend: ledger.balances.spendableWeekend - options.used.weekend };
   return buildOverview({
     membership, customer: { displayName: "Ana Reyes Santos", firstName: "Ana" }, photoUrl: null, openedAt: "2026-05-01T17:30:00.000Z", tier: { name: "Bronze", colorKey: "bronze" },
-    ledger, giftPoints: { weekday: 7_000, weekend: 3_000 }, spends, refunds, waivers, places: { b1: "Main Restaurant" }, today,
+    ledger, uses: options.uses ?? [], giftPoints: { weekday: 7_000, weekend: 3_000 }, spends, refunds, waivers, places: { b1: "Main Restaurant" }, today,
     receipts: options.receipts ?? [], claimedGifts: options.claimed ?? [1, 2, 3, 4, 5], autoClaim: options.auto ?? false, cardCode: "AFH1.X.Y", discountPercent: options.percent === undefined ? 15 : options.percent,
   });
 }
@@ -81,6 +82,25 @@ describe("buildOverview", () => {
 
   it("never promises a gift that falls on or after the last date of the card", () => {
     expect(overview("2025-01-01", { cycles: 8 }).gifts.map((gift) => gift.arrivesOn).at(-1)).toBe("2030-03-10");
+  });
+
+  const use = (kind: PointsUse["kind"], date: string, weekday: number, weekend: number, customerId: string | null = "c1"): PointsUse => ({ id: `${kind}-${date}`, date, kind, weekday, weekend, reference: "HS-1", place: "Standard Room", customerId });
+
+  it("tells every change of the points, so the history adds up to the balance", () => {
+    const correction = (bucket: "weekday" | "weekend", points: number): GiftLedgerEntry => ({ membershipId: "m1", vipNumber: card.cardId!, tranche: 1, bucket, type: "correction", points, date: "2026-04-01", reference: bucket, actorId: "staff-1" });
+    const view = overview("2026-06-01", {
+      spends: [bill("b1", "2025-05-05", 120_000)], persisted: [correction("weekday", 500), correction("weekend", -200)], used: { weekday: 1_500, weekend: 300 },
+      uses: [use("returned", "2026-05-02", 1_000, 0), use("used", "2026-05-02", -2_500, 0), use("lost", "2026-04-20", 0, -300)],
+    });
+    expect(view.events.map((event) => [event.kind, event.weekday, event.weekend])).toEqual([["returned", 1_000, 0], ["used", -2_500, 0], ["lost", 0, -300], ["corrected", 500, 0], ["corrected", 0, -200], ["received", 7_000, 3_000]]);
+    expect(view.events.reduce((total, event) => total + event.weekday + event.weekend, 0)).toBe(view.points.total);
+    expect(view.events[0]).toMatchObject({ place: "Standard Room", reference: "HS-1" });
+    expect(JSON.stringify(view.events)).not.toContain("c1");
+  });
+
+  it("never tells the next holder what the former holder did with points", () => {
+    const view = overview("2026-06-01", { card: { customerId: "c2", transferDate: "2026-04-10" }, uses: [use("used", "2026-04-20", -100, 0, "c1"), use("used", "2026-04-09", -100, 0, null), use("used", "2026-05-01", -50, 0, "c2")] });
+    expect(view.events.map((event) => event.date)).toEqual(["2026-05-01"]);
   });
 
   it("hides the former holder's bills, events and gift years after a transfer, but keeps the total of the running year", () => {

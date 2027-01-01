@@ -412,6 +412,7 @@ function StatusEditor({
     setSaving(true);
     try {
       await onSave(status);
+      toast.success("Account status updated.");
     } catch (err) {
       notify.actionError(err, "Status update failed.");
     } finally {

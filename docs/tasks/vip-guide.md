@@ -33,7 +33,9 @@ Where each job is done. Screens show only what your account may do.
 ## Roles to create on the Roles screen
 | Role | Permissions |
 |---|---|
-| VIP Officer | Membership module; Counter approval |
-| Cashier | Membership module; Counter payment |
-| Supervisor | Membership module; Entrance supervisor, Counter supervisor |
+| VIP Officer | Membership module; Counter approval; Record Scope: All sales |
+| Cashier | Membership module; Counter payment; Record Scope: All sales, if this cashier also makes slips |
+| Supervisor | Membership module; Entrance supervisor, Counter supervisor; Record Scope: All sales |
 | Accounting | Membership module; Daily counter check, VIP reports |
+
+Without the record scope **All sales**, the list of cards is empty.

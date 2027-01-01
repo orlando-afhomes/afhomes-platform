@@ -31,6 +31,7 @@ import { RowActionsMenu } from "@/shared/components/modern/row-menu";
 import { AccreditationBadge, AccreditationChangeHost, type AccreditationChangeTarget } from "../components/status-action";
 import { DesignationBadge } from "@/shared/components/business/designation-badge";
 import { AccreditedSellerDialog } from "./seller-dialog";
+import { useSellerReset } from "../components/seller-reset";
 import { PurgeBulkButton, PurgeDialog, usePurgeSelection } from "../components/purge-button";
 
 const SalesNetworkMemberDialogs = dynamic(() => import("./member-dialogs").then((mod) => mod.SalesNetworkMemberDialogs), {
@@ -83,6 +84,7 @@ export function SalesNetworkMembersPage({
   const isRowUnread = useUnreadRows("member");
   const accreditationsQuery = useAccreditations();
   const { confirmRun, dialog: confirmDialog } = useConfirmRun();
+  const { canReset, resetPassword, resetNotice } = useSellerReset(confirmRun);
 
   const [search, setSearch] = useState("");
   const [designationFilter, setDesignationFilter] = useState("all");
@@ -208,7 +210,8 @@ export function SalesNetworkMembersPage({
             {
               canManage,
               canTransfer,
-              canChangeStatus,
+              canChangeStatus: canChangeStatus && (record.id !== identity.memberId || isAdmin),
+              canResetPassword: canReset(record),
               canReactivate: isAdmin,
               canEditAccreditation,
               canRenew,
@@ -222,6 +225,7 @@ export function SalesNetworkMembersPage({
               onEdit: () => setEditMember(record),
               onTransfer: () => setTransferMember(record),
               onChangeStatus: () => toggleStatus(record),
+              onResetPassword: () => resetPassword(record),
               onDelete: canDelete
                 ? () => {
                     const block = memberDeleteBlock(record, members, identity.memberId);
@@ -241,7 +245,7 @@ export function SalesNetworkMembersPage({
         },
       },
     ];
-  }, [members, accreditationRecordsByMember, canEditAccreditation, canDelete, canPurge, canRenew, canManage, canTransfer, canChangeStatus, isAdmin, identity, changeStatus, deleteMember, confirmRun, setEditMember, setTransferMember, setAccreditMember, setRenewTarget, setAccreditationChange]);
+  }, [members, accreditationRecordsByMember, canEditAccreditation, canDelete, canPurge, canRenew, canManage, canTransfer, canChangeStatus, isAdmin, identity, changeStatus, deleteMember, confirmRun, canReset, resetPassword, setEditMember, setTransferMember, setAccreditMember, setRenewTarget, setAccreditationChange]);
 
   if (!access.can("sales-network-members", "view")) {
     return (
@@ -312,6 +316,7 @@ export function SalesNetworkMembersPage({
         />
       ) : null}
       {confirmDialog}
+      {resetNotice}
       <NoticeDialog open={purgeBlock !== null} title="Deletion unavailable" description={purgeBlock ?? ""} onClose={() => setPurgeBlock(null)} />
       {purgingMember ? <PurgeDialog type="member" recordId={purgingMember.id} open onClose={() => setPurgingMember(null)} onDone={() => setPurgingMember(null)} /> : null}
       <AccreditationChangeHost target={accreditationChange} onClose={() => setAccreditationChange(null)} />

@@ -10,7 +10,8 @@ import { PAYOUT_METHODS } from "@/modules/commissions/types";
 import { commissionRateSummary, ratePeriodProblem, ratePeriodStatus, resolveIssuanceCommissionRates } from "@/modules/commissions/rate-schedule";
 import type { Designation } from "@/modules/organization/types";
 import { getCurrentAccreditationRecord, getSellerStanding } from "@/modules/accreditation/eligibility";
-import { clawbackBalance, commissionRateProblem, commissionStageAmount, commissionStageAmounts, meetsPayoutRelease, payoutReleaseDateFor, planClawbackOffsets } from "@/modules/commissions/rules";
+import { clawbackBalance, clawbackOffsetEligible, commissionRateProblem, commissionStageAmount, commissionStageAmounts, meetsPayoutRelease, payoutReleaseDateFor, planClawbackOffsets } from "@/modules/commissions/rules";
+import { approvedIds, OFFSET_PREFIX, OFFSET_REVERSED_PREFIX, offsetTaken, stillPayable } from "@/modules/commissions/payout-net";
 import { calculateAllowances, SHIPPED_ALLOWANCE_TERMS, type AllowanceReview, type AllowanceReviewInput } from "@/modules/commissions/allowances";
 import { assembleAllowanceInputs as assembleInputs } from "@/modules/commissions/allowance-assembly";
 import { mayViewCommissionPayout } from "@/modules/commissions/payout-access";
@@ -59,6 +60,7 @@ export type CommissionState = {
   clawbacks: CommissionClawback[];
   closedMonths: string[];
   members: Map<string, { displayName: string; designation: string; clawbackAddendumSignedDate: string | null }>;
+  payoutOffsets?: PayoutOffsets;
 };
 
 export async function loadSaleCommissionState(saleId: string): Promise<CommissionState> {
@@ -70,7 +72,68 @@ export async function loadSaleCommissionState(saleId: string): Promise<Commissio
     clawbacks,
     closedMonths: closed.map((row) => row.month),
     members: new Map(members.map((member) => [member.id, { displayName: member.displayName, designation: member.designation, clawbackAddendumSignedDate: member.clawbackAddendumSignedDate ?? null }])),
+    payoutOffsets: await loadPayoutOffsets(commissions),
   };
+}
+
+/** The approved payout lists that took a payback out of the given commissions, with every commission and payback on them. */
+type PayoutOffsets = { lists: CommissionPayoutList[]; commissions: Commission[]; clawbacks: CommissionClawback[]; signedDates: Map<string, string | null> };
+
+async function loadPayoutOffsets(own: readonly Commission[]): Promise<PayoutOffsets | undefined> {
+  const unpaid = new Set(own.filter((item) => (item.approvedAt || item.approvedBy) && (item.status === "approved" || item.status === "on_hold")).map((item) => item.id));
+  if (!unpaid.size) return undefined;
+  const lists = (await loadCommissionPayoutLists()).filter((list) => list.approvedAt && list.offsets?.length && approvedIds(list).some((id) => unpaid.has(id)));
+  if (!lists.length) return undefined;
+  const [all, clawbacks, members] = await Promise.all([loadCommissions(), loadCommissionClawbacks(), loadMembersFull()]);
+  return {
+    lists, clawbacks,
+    // The caller's own objects, so a status it changes is seen here.
+    commissions: all.map((item) => own.find(({ id }) => id === item.id) ?? item),
+    signedDates: new Map(members.map((member) => [member.id, member.designation === "OST" ? null : member.clawbackAddendumSignedDate ?? null])),
+  };
+}
+
+/**
+ * Doc 08 section 14.5: a payback taken out of an approved payout list is recovered only while that list still pays enough to
+ * cover it. When a listed commission is held, cancelled or has its payout voided, the part no longer covered opens again; when it
+ * is restored, that part is taken out again. Each change is a new dated entry, and the saved list stays as approved.
+ */
+function settlePayoutOffsetsFx(effects: CommissionEffects, actor: Actor, context: PayoutOffsets | undefined, changed: readonly Commission[]): void {
+  for (const list of context?.lists ?? []) {
+    const listed = new Set(approvedIds(list));
+    for (const memberId of new Set(changed.filter((item) => listed.has(item.id)).map((item) => item.recipientMemberId))) {
+      const payable = context!.commissions.reduce((sum, item) =>
+        item.recipientMemberId === memberId && listed.has(item.id) && stillPayable(item) ? sum + item.amountCentavos : sum, 0);
+      const rows = (list.offsets ?? []).filter((item) => item.recipientMemberId === memberId).flatMap((item) => {
+        const clawback = context!.clawbacks.find(({ id }) => id === item.clawbackId);
+        return clawback ? [{ clawback, planned: item.amountCentavos, taken: offsetTaken(clawback, list.id) }] : [];
+      });
+      let room = payable - rows.reduce((sum, row) => sum + row.taken, 0);
+      const reopening = room < 0;
+      // The oldest payback is taken first, so the newest opens first.
+      for (const { clawback, planned, taken } of reopening ? [...rows].reverse() : rows) {
+        // A written-off or reinstated payback is settled; its balance never opens again.
+        if (clawback.writeOff || clawback.refundDueCentavos !== undefined) continue;
+        const change = reopening ? Math.max(room, -taken)
+          : clawbackOffsetEligible(clawback, context!.signedDates.get(memberId)) ? Math.min(room, planned - taken, clawbackBalance(clawback)) : 0;
+        if (change) {
+          const reference = `${change < 0 ? OFFSET_REVERSED_PREFIX : OFFSET_PREFIX}${list.id}:${clawback.id}`;
+          room -= change;
+          clawback.recoveries = [...clawback.recoveries, { date: today(), actorId: actor.userId, amountCentavos: change, reference }];
+          effects.audits.push({ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_CLAWBACK_OFFSET, entityType: "commission", entityId: clawback.commissionId, details: { module: "commissions", newValue: String(change), reason: reference, relatedRecordIds: [clawback.saleId, clawback.id] } });
+        }
+        // Saved even when unchanged: the version check makes two simultaneous holds on one list take turns.
+        const alias = `lo${clawback.id.replaceAll("-", "")}`;
+        if (!(`${alias}Id` in effects.variables)) {
+          effects.definitions.push(`$${alias}Id: UUID!`, `$${alias}V: Int!`, `$${alias}R: Any!`);
+          effects.variables[`${alias}Id`] = clawback.id;
+          effects.variables[`${alias}V`] = clawback.version ?? 0;
+          effects.fields.push(versionedUpdate("commissionClawback", alias, `${alias}Id`, `${alias}V`, `recoveries: $${alias}R`));
+        }
+        effects.variables[`${alias}R`] = clawback.recoveries;
+      }
+    }
+  }
 }
 
 const eventOf = (commission: Commission, actorId: string, event: string, note: string | null = null) => [
@@ -121,6 +184,7 @@ export function releaseCommissionsFx(
 ): void {
   const releases = input.rates.flatMap((rate) =>
     commissionStageAmounts(input.valueCentavos, rate.rateBp, input.product).map((amount) => ({ ...rate, ...amount })));
+  const restored: Commission[] = [];
   let index = 0;
   for (const release of releases) {
     const date = release.stage === "stage1" ? input.stage1Date : input.fullPaymentDate;
@@ -145,6 +209,7 @@ export function releaseCommissionsFx(
         existing.holdReason = null;
         existing.releaseRestorable = undefined;
         if (restoredDate) existing.releaseDate = restoredDate;
+        restored.push(existing);
       }
       continue;
     }
@@ -170,6 +235,7 @@ export function releaseCommissionsFx(
     // Later passes in the same transaction must see the new row instead of creating it twice.
     state.commissions.push(commission);
   }
+  settlePayoutOffsetsFx(effects, actor, state.payoutOffsets, restored);
 }
 
 /** Holds unpaid commission on a sale event and raises clawbacks for paid stages (doc 08 sections 13 and 14). */
@@ -177,6 +243,7 @@ export function applyCommissionTriggerFx(
   effects: CommissionEffects, actor: Actor, state: CommissionState,
   input: { saleId: string; trigger: CommissionClawbackTrigger; date: string; stages?: CommissionStage[] },
 ): void {
+  const held: Commission[] = [];
   let index = 0;
   for (const commission of state.commissions) {
     if (commission.saleId !== input.saleId || (input.stages && !input.stages.includes(commission.stage ?? "stage1"))) continue;
@@ -216,13 +283,16 @@ export function applyCommissionTriggerFx(
       // Later passes in the same transaction must see the row as held, not re-emit it.
       commission.status = "on_hold";
       commission.holdTrigger = input.trigger;
+      if (previous !== "on_hold") held.push(commission);
       index += 1;
     }
   }
+  settlePayoutOffsetsFx(effects, actor, state.payoutOffsets, held);
 }
 
 /** Holds released or approved commission under a plain reason; the restore flag marks recoverable holds. */
 export function holdUnpaidCommissionsFx(effects: CommissionEffects, actor: Actor, state: CommissionState, saleId: string, reason: string, restoreWhenQualified = false, stages?: CommissionStage[]): void {
+  const held: Commission[] = [];
   let index = 0;
   for (const commission of state.commissions) {
     if (commission.saleId !== saleId || (stages && !stages.includes(commission.stage ?? "stage1"))) continue;
@@ -234,8 +304,10 @@ export function holdUnpaidCommissionsFx(effects: CommissionEffects, actor: Actor
     // Later passes in the same transaction must see the row as held, not re-emit it.
     commission.status = "on_hold";
     commission.holdReason = reason;
+    held.push(commission);
     index += 1;
   }
+  settlePayoutOffsetsFx(effects, actor, state.payoutOffsets, held);
 }
 
 /** Reinstatement of a Defaulted sale: open default clawbacks are written off, recoveries reported for refund (doc 08 section 14.6). */
@@ -1005,8 +1077,8 @@ export function payoutListOf(month: string, commissions: readonly Commission[], 
 export async function payoutLists(actor: Actor): Promise<CommissionPayoutList[]> {
   // Clerk's cross-module payout preparation stays operation-gated until open question 1 is decided.
   requireOperation(actor, "commission.payout.prepare");
-  const [lists, commissions, names, igp] = await Promise.all([
-    loadCommissionPayoutLists(), loadCommissions(),
+  const [lists, commissions, clawbacks, members, names, igp] = await Promise.all([
+    loadCommissionPayoutLists(), loadCommissions(), loadCommissionClawbacks(), loadMembersFull(),
     listAll<{ id: string; displayName: string }>("customers", "id displayName"),
     listAll<{ id: string; seriesNumber: string; customer: Ref }>("igpSales", "id seriesNumber customer { id }"),
   ]);
@@ -1015,12 +1087,34 @@ export async function payoutLists(actor: Actor): Promise<CommissionPayoutList[]>
   const igpLabel = new Map(igp.map((row) => [row.id, row.seriesNumber]));
   return lists.map((list) => ({
     ...list,
+    offsets: payoutListOffsets(list, commissions, clawbacks, members),
     entries: list.entries.map((entry) => ({
       ...entry,
       recipientName: commissions.find((item) => item.id === entry.commissionId)?.recipientName ?? entry.recipientMemberId,
       saleLabel: customerNames.get(igpCustomer.get(entry.saleId) ?? "") ?? igpLabel.get(entry.saleId) ?? entry.saleId,
     })),
   }));
+}
+
+/** Paybacks as they stand today: what an approved list still takes out, or what approving a waiting list would take out. */
+function payoutListOffsets(
+  list: CommissionPayoutList, commissions: readonly Commission[], clawbacks: readonly CommissionClawback[], members: Awaited<ReturnType<typeof loadMembersFull>>,
+): NonNullable<CommissionPayoutList["offsets"]> {
+  if (list.approvedAt) {
+    return (list.offsets ?? []).map((item) => {
+      const clawback = clawbacks.find(({ id }) => id === item.clawbackId);
+      return clawback ? { ...item, amountCentavos: offsetTaken(clawback, list.id) } : item;
+    });
+  }
+  const ids = new Set(list.entries.map(({ commissionId }) => commissionId));
+  const eligible = commissions.filter((item) => ids.has(item.id) && item.status === "released" && item.releaseDate?.slice(0, 7) === list.month);
+  return [...new Set(eligible.map((item) => item.recipientMemberId))].flatMap((recipientMemberId) => {
+    const member = members.find(({ id }) => id === recipientMemberId);
+    if (!member || member.designation === "OST") return [];
+    const payable = eligible.reduce((sum, item) => item.recipientMemberId === recipientMemberId ? sum + item.amountCentavos : sum, 0);
+    return planClawbackOffsets(clawbacks.filter((item) => item.recipientMemberId === recipientMemberId), member.clawbackAddendumSignedDate ?? null, payable)
+      .map((item) => ({ recipientMemberId, ...item }));
+  });
 }
 
 const isRetryConflict = (error: unknown): boolean =>
@@ -1388,8 +1482,12 @@ export async function list(actor: Actor): Promise<CommissionView[]> {
     return all
       .filter((item) => item.recipientMemberId === memberId || visible.has(item.recipientMemberId))
       .map((item) => {
-        // Team views never carry payout reference, method or history (doc 08 section 17.2).
-        return item.recipientMemberId === memberId ? viewOf(item, context) : { ...viewOf(item, context), payout: null, history: [], previousPayouts: [] };
+        if (item.recipientMemberId === memberId) return viewOf(item, context);
+        // Team views never carry payout reference, method, proof or history (doc 08 section 17.2); a paid one keeps its dates for the totals.
+        const payout = item.payout?.confirmedAt
+          ? { reference: "", method: null, payoutDate: item.payout.payoutDate, countedDate: item.payout.countedDate, processedBy: "", initiatedAt: "", confirmedAt: item.payout.confirmedAt }
+          : null;
+        return { ...viewOf(item, context), payout, history: [], previousPayouts: [] };
       });
   }
   if (hasOperationPermission(actor.identity, "commission.viewOwn")) {
@@ -1549,6 +1647,7 @@ export async function resolveHold(actor: Actor, id: string, action: "keep" | "ca
   }
   const history = eventOf(commission, actor.userId, BUSINESS_AUDIT_ACTIONS.COMMISSION_HOLD_RESOLVED, `${action}: ${text}`);
   const effects = commissionEffects();
+  const payoutOffsets = action === "keep" ? undefined : await loadPayoutOffsets([commission]);
   if (action === "restore") {
     commissionUpdate(commission.id, "rho", "on_hold", { status: commission.approvedAt || commission.approvedBy ? "approved" : "released", holdReason: null, holdTrigger: null }, effects);
     appendHistoryFx(commission.id, "rhoh", history, effects);
@@ -1557,6 +1656,10 @@ export async function resolveHold(actor: Actor, id: string, action: "keep" | "ca
     appendHistoryFx(commission.id, "rhoh", history, effects);
   } else {
     appendHistoryFx(commission.id, "rhoh", history, effects);
+  }
+  if (action !== "keep") {
+    commission.status = action === "cancel" ? "cancelled" : commission.approvedAt || commission.approvedBy ? "approved" : "released";
+    settlePayoutOffsetsFx(effects, actor, payoutOffsets, [commission]);
   }
   effects.audits.push({ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_HOLD_RESOLVED, entityType: "commission", entityId: id, details: { module: "commissions", previousValue: "on_hold", newValue: action === "cancel" ? "cancelled" : action === "restore" ? "restored" : "kept", reason: text } });
   await transact(actor, { variableDefinitions: effects.definitions.join(", "), fields: effects.fields.join("\n"), variables: effects.variables, audit: effects.audits });
@@ -1571,11 +1674,16 @@ export async function cancel(actor: Actor, id: string, reason: string): Promise<
   if (commission.status === "paid" || commission.status === "cancelled") throw conflict("not_cancellable", "A paid or cancelled commission cannot be cancelled here.");
   rejectUnresolvedPayout(commission);
   const history = eventOf(commission, actor.userId, BUSINESS_AUDIT_ACTIONS.COMMISSION_CANCELLED, text);
+  const effects = commissionEffects();
+  const payoutOffsets = await loadPayoutOffsets([commission]);
+  const previous = commission.status;
+  commission.status = "cancelled";
+  settlePayoutOffsetsFx(effects, actor, payoutOffsets, [commission]);
   await transact(actor, {
-    variableDefinitions: "$id: UUID!, $h: Any!",
-    fields: 'row: commission_updateMany(where: { id: { eq: $id }, status: { in: ["released", "approved", "on_hold"] } }, data: { status: "cancelled", history: $h })\nquery @redact { c: commission(id: $id) @check(expr: "response.row == 1", message: "NOT_CANCELLABLE") { id } }',
-    variables: { id, h: history },
-    audit: [{ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_CANCELLED, entityType: "commission", entityId: id, details: { module: "commissions", previousValue: commission.status, newValue: "cancelled", reason: text } }],
+    variableDefinitions: ["$id: UUID!", "$h: Any!", ...effects.definitions].join(", "),
+    fields: ['row: commission_updateMany(where: { id: { eq: $id }, status: { in: ["released", "approved", "on_hold"] } }, data: { status: "cancelled", history: $h })\nquery @redact { c: commission(id: $id) @check(expr: "response.row == 1", message: "NOT_CANCELLABLE") { id } }', ...effects.fields].join("\n"),
+    variables: { id, h: history, ...effects.variables },
+    audit: [{ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_CANCELLED, entityType: "commission", entityId: id, details: { module: "commissions", previousValue: previous, newValue: "cancelled", reason: text } }, ...effects.audits],
     markers: { NOT_CANCELLABLE: conflict("not_cancellable", "This commission can no longer be cancelled.") },
   });
   return viewOf((await loadCommission(id))!, await viewContext());
@@ -1714,13 +1822,15 @@ export async function confirmPayout(actor: Actor, id: string): Promise<Commissio
     const countedDate = firstOpenDate(closed, commission.payout.payoutDate);
     // Confirming a payout on a held commission treats it as paid and raises the clawback in the same transaction (doc 08 §11.6).
     const effects = commissionEffects();
-    if (commission.status === "on_hold" && commission.holdTrigger) {
+    if (commission.status === "on_hold") {
       const state = await loadSaleCommissionState(commission.saleId);
       const held = state.commissions.find((item) => item.id === commission.id);
       if (held) {
         held.status = "paid";
         held.payout = commission.payout;
-        applyCommissionTriggerFx(effects, actor, state, { saleId: commission.saleId, trigger: commission.holdTrigger, date: today(), stages: [commission.stage ?? "stage1"] });
+        // A hold saved at the same moment as this payout can have opened a payback the payout already carried; it is taken again.
+        settlePayoutOffsetsFx(effects, actor, state.payoutOffsets, [held]);
+        if (commission.holdTrigger) applyCommissionTriggerFx(effects, actor, state, { saleId: commission.saleId, trigger: commission.holdTrigger, date: today(), stages: [commission.stage ?? "stage1"] });
       }
     }
     try {
@@ -1798,11 +1908,15 @@ export async function voidPayout(actor: Actor, id: string, reason: string): Prom
   if (commission.status !== "on_hold" || !commission.payout || commission.payout.confirmedAt) throw conflict("not_voidable", "Only an unconfirmed payout on a held commission can be voided.");
   const voidedPayouts = [...(commission.previousPayouts ?? []), { ...commission.payout, voidedAt: nowIso(), voidedBy: actor.userId, reason: text }];
   const history = eventOf(commission, actor.userId, "COMMISSION_PAYOUT_VOIDED", text);
+  const effects = commissionEffects();
+  const payoutOffsets = await loadPayoutOffsets([commission]);
+  commission.payout = null;
+  settlePayoutOffsetsFx(effects, actor, payoutOffsets, [commission]);
   await transact(actor, {
-    variableDefinitions: "$id: UUID!, $vp: Any!, $h: Any!",
-    fields: 'row: commission_updateMany(where: { id: { eq: $id }, status: { eq: "on_hold" }, payoutConfirmedAt: { isNull: true }, payoutInitiatedAt: { isNull: false } }, data: { payoutReference: null, payoutMethod: null, payoutDate: null, payoutCountedDate: null, payoutProcessedById: null, payoutInitiatedAt: null, payoutEvidenceFileName: null, payoutEvidence: null, voidedPayouts: $vp, history: $h })\nquery @redact { c: commission(id: $id) @check(expr: "response.row == 1", message: "NOT_VOIDABLE") { id } }',
-    variables: { id, vp: voidedPayouts, h: history },
-    audit: [{ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_PAYOUT_VOIDED, entityType: "commission", entityId: id, details: { module: "commissions", previousValue: "payout_initiated", newValue: "voided", reason: text } }],
+    variableDefinitions: ["$id: UUID!", "$vp: Any!", "$h: Any!", ...effects.definitions].join(", "),
+    fields: ['row: commission_updateMany(where: { id: { eq: $id }, status: { eq: "on_hold" }, payoutConfirmedAt: { isNull: true }, payoutInitiatedAt: { isNull: false } }, data: { payoutReference: null, payoutMethod: null, payoutDate: null, payoutCountedDate: null, payoutProcessedById: null, payoutInitiatedAt: null, payoutEvidenceFileName: null, payoutEvidence: null, voidedPayouts: $vp, history: $h })\nquery @redact { c: commission(id: $id) @check(expr: "response.row == 1", message: "NOT_VOIDABLE") { id } }', ...effects.fields].join("\n"),
+    variables: { id, vp: voidedPayouts, h: history, ...effects.variables },
+    audit: [{ action: BUSINESS_AUDIT_ACTIONS.COMMISSION_PAYOUT_VOIDED, entityType: "commission", entityId: id, details: { module: "commissions", previousValue: "payout_initiated", newValue: "voided", reason: text } }, ...effects.audits],
     markers: { NOT_VOIDABLE: conflict("not_voidable", "This payout was decided by someone else.") },
   });
   return viewOf((await loadCommission(id))!, await viewContext());

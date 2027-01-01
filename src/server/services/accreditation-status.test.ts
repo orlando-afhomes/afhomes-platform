@@ -42,7 +42,7 @@ describe.skipIf(!up)("accreditation rights lifecycle (emulators)", () => {
     admin = await cookie("sample-admin");
     svd = await cookie("sample-svd");
     const members = await network.listMembers(admin);
-    parentId = members.find((member) => member.designation === "SM" && member.status === "active" && members.some((parent) => parent.id === member.parentId && parent.status === "active"))!.id;
+    parentId = members.find((member) => member.designation === "SM" && member.status === "active" && member.aaNumber && members.some((parent) => parent.id === member.parentId && parent.status === "active"))!.id;
   }, 60_000);
 
   afterAll(async () => {
@@ -62,7 +62,7 @@ describe.skipIf(!up)("accreditation rights lifecycle (emulators)", () => {
       await db.dbWrite(`mutation($id: UUID!) { seatVacancy_deleteMany(where: { seatMember: { id: { eq: $id } } }) }`, { id: memberId }).catch(() => undefined);
       await db.dbWrite(`mutation($id: UUID!) { member_delete(id: $id) }`, { id: memberId }).catch(() => undefined);
     }
-    for (const address of ["suspend", "legacy-suspend", "race-suspend", "race-renew", "sales-end", "future-end", "race-return", "multi-return", "delete-version", "mixed-end", "deactivate", "mixed-status", "leader-status", "vacancy-end", "returning", "returning-new", "leader"].map((name) => `status-${name}-${suffix}@afhomes.local`)) {
+    for (const address of ["mistyped", "mistyped-end", "suspend", "legacy-suspend", "race-suspend", "race-renew", "sales-end", "future-end", "race-return", "multi-return", "delete-version", "mixed-end", "deactivate", "mixed-status", "leader-status", "vacancy-end", "returning", "returning-new", "leader"].map((name) => `status-${name}-${suffix}@afhomes.local`)) {
       await getAuth(getAdminApp()).getUserByEmail(address).then((user) => getAuth(getAdminApp()).deleteUser(user.uid)).catch(() => undefined);
     }
   });
@@ -119,6 +119,31 @@ describe.skipIf(!up)("accreditation rights lifecycle (emulators)", () => {
     expect(getSellerStanding(lifted, shift(today, -5))).toEqual({ state: "blocked", reason: "SUSPENDED" });
     expect(getSellerStanding(lifted, today).state).not.toBe("blocked");
     expect(getSuspensionPeriods(lifted)).toEqual([expect.objectContaining({ startDate, endDate: today })]);
+  }, 60_000);
+
+  it("cancels a suspension that has not started, and keeps both entries in the history", async () => {
+    const seller = await createSeller("mistyped", shift(today, -30));
+    const mistyped = shift(today, 364);
+    await accreditation.suspendAccreditation(admin, seller.accreditationId, { startDate: mistyped, reason: "Wrong year" });
+    const lifted = await accreditation.liftSuspension(admin, seller.accreditationId, { liftDate: today, reason: "Typed the wrong year" });
+    expect(lifted).toMatchObject({ adminStatus: "active", suspensionEffectiveDate: null });
+    expect(lifted.history.slice(-2)).toEqual([
+      expect.objectContaining({ operation: "suspended", newValue: mistyped, reason: "Wrong year" }),
+      expect.objectContaining({ operation: "suspension_lifted", newValue: today, reason: "Cancelled before it started. Typed the wrong year" }),
+    ]);
+    for (const date of [today, mistyped]) expect(getSellerStanding(lifted, date).state).not.toBe("blocked");
+
+    // The right date, even a past one, can now be recorded, and that suspension still cannot be lifted before it began.
+    await accreditation.suspendAccreditation(admin, seller.accreditationId, { startDate: shift(today, -2), reason: "Policy review" });
+    await expect(accreditation.liftSuspension(admin, seller.accreditationId, { liftDate: shift(today, -3), reason: "Too early" })).rejects.toMatchObject({ status: 422 });
+  }, 60_000);
+
+  it("records a leaver on the real date over a suspension that has not started", async () => {
+    const seller = await createSeller("mistyped-end", shift(today, -30));
+    await accreditation.suspendAccreditation(admin, seller.accreditationId, { startDate: shift(today, 364), reason: "Wrong year" });
+    const ended = await accreditation.endAccreditation(admin, seller.accreditationId, { kind: "resigned", endDate: today, reason: "Left" });
+    expect(ended).toMatchObject({ adminStatus: "revoked", endDate: today, suspensionEffectiveDate: null });
+    expect(ended.history.map((entry) => entry.operation).slice(-3)).toEqual(["suspended", "suspension_lifted", "revoked"]);
   }, 60_000);
 
   it("refuses a concurrent renewal and lift", async () => {
@@ -302,6 +327,10 @@ describe.skipIf(!up)("accreditation rights lifecycle (emulators)", () => {
     const newMember = await network.getMember(admin, returning.memberId);
     expect(newMember.accountId).toBe(ended.accountId);
     expect(newMember.aaNumber).toBe(returning.aaNumber);
+    // The old and the new record share the email, so an ordinary save of either one must not call it a duplicate.
+    for (const row of [oldAfter, newMember]) {
+      await expect(network.updateMember(admin, row.id, { email: row.sellerProfile!.email, facebook: "returning.seller" })).resolves.toMatchObject({ sellerProfile: { facebook: "returning.seller" } });
+    }
   }, 60_000);
 
   it("allows only one concurrent re-accreditation for the same login", async () => {

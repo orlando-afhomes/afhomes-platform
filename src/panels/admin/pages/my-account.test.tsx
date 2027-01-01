@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import Swal from "sweetalert2";
 import type { LinkedAccountSummary } from "@/modules/accounts/types";
 import type { StaffMember } from "@/modules/organization/types";
-import { ApiWrapper, json, stubApi } from "@/test/api-harness";
+import { ApiWrapper, json, sessionBody, stubApi } from "@/test/api-harness";
 import { useUpdateStaff } from "@/data/queries";
 import { render } from "@testing-library/react";
 import { MyAccountPage } from "./my-account";
@@ -267,6 +267,25 @@ describe("My Account profile", () => {
 
     resolvePost?.(json({ staff: { ...staff, firstName: "Orly" } }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  });
+});
+
+describe("My Account without a staff record", () => {
+  it("shows a seller's name and lets the seller ask for a password reset", async () => {
+    const user = userEvent.setup();
+    const asked: string[] = [];
+    const seller = sessionBody("dev-ost-a1").identity;
+    stubApi("dev-ost-a1", (url, init) => {
+      if (url.pathname === "/api/v1/staff/self") return json({ profile: null });
+      if (init?.method === "POST") { asked.push(url.pathname); return json({ email: "seller@example.test", resetLink: "http://localhost/reset" }); }
+      return undefined;
+    });
+    render(<ApiWrapper><MyAccountPage /></ApiWrapper>);
+    expect(await screen.findByText(seller.displayName)).toBeInTheDocument();
+    expect(screen.queryByText(/No linked staff/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Send password reset email" }));
+    expect(await screen.findByText(/Password reset requested for seller@example\.test/)).toBeInTheDocument();
+    expect(asked).toEqual([`/api/v1/accounts/${seller.id}/password-reset`]);
   });
 });
 

@@ -1,6 +1,7 @@
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import { approvedCollectionMilestone, netVerifiedCentavos } from "@/modules/finance/rules";
 import type { Payment } from "@/modules/finance/types";
+import type { SaleAdjustment } from "@/modules/sales/types";
 import { diffCalendarDays, parseManilaDateOnly } from "@/shared/lib/dates";
 import type { VipTierCode } from "@/modules/vip/types";
 import type { IgpClauses, IgpDocument, IgpDocumentKey, IgpEntry, IgpGrantTierRule, IgpMilestones, IgpReceipt, IgpSale, IgpScheme, JadAccreditation } from "./types";
@@ -159,6 +160,85 @@ export function igpMilestones(
   const reachedAt = (basisPoints: number) => approvedCollectionMilestone(priceCentavos, payments, basisPoints)?.countedDate ?? null;
   return { closedDealDate: reachedAt(thresholdBp), stage1Date: reachedAt(4_000), fullPaymentDate: reachedAt(10_000) };
 }
+
+const sumOf = (entries: readonly SaleAdjustment[]) => entries.reduce((total, entry) => total + entry.amountCentavos, 0);
+
+/**
+ * The dated sales value of one property sale (doc 13 §4, §5; doc 14 §9): its price on the Closed Deal date, taken back on the
+ * day it is cancelled or marked Stopped Paying. Entries stored on the sale are used as they are, so a sale never counts twice
+ * and a past month never changes. A number replaced before its entries were kept counts nothing: its value is on the new number.
+ */
+export function igpSaleAdjustments(
+  sale: Pick<IgpSale, "id" | "status" | "priceCentavos" | "thresholdBp" | "adjustments" | "valueSettled">,
+  payments: readonly Payment[],
+  endedDate: string | null,
+): SaleAdjustment[] {
+  const entries = [...sale.adjustments];
+  if (sale.status === "replaced") return sumOf(entries) === 0 ? entries : [];
+  if (sale.status !== "approved" && (sale.valueSettled || (sale.status !== "defaulted" && sale.status !== "cancelled"))) return entries;
+  const last = entries.at(-1)?.date;
+  const closedDealDate = igpMilestones(sale.priceCentavos, sale.thresholdBp, payments).closedDealDate;
+  // A Stopped Paying sale that only reaches the percent afterwards is not a Closed Deal (doc 13 §4.6).
+  const late = sale.status === "defaulted" && endedDate !== null && closedDealDate !== null && closedDealDate > endedDate;
+  if (closedDealDate && !late && (!last || (sale.status === "approved" && sumOf(entries) === 0))) {
+    entries.push({
+      id: `${sale.id}-confirmation`, date: last && last > closedDealDate ? last : closedDealDate, amountCentavos: sale.priceCentavos,
+      kind: last ? "reconfirmation" : "confirmation", reason: "Approved collections reached the Closed Deal percent", actorId: "system",
+    });
+  }
+  const net = sumOf(entries);
+  if (sale.status !== "approved" && net !== 0) {
+    entries.push({ id: `${sale.id}-reversal`, date: endedDate ?? entries.at(-1)!.date, amountCentavos: -net, kind: "reversal", reason: sale.status === "cancelled" ? "Property sale cancelled" : "Property sale stopped paying", actorId: "system" });
+  }
+  return entries;
+}
+
+/**
+ * The entries to store when a price, status or number change moves the sale's value: what was already reported stays on its own
+ * date, and the difference is dated in the open month of the change (doc 13 §4.5, §6). `sale` is the sale after the change.
+ */
+export function igpChangedValue(
+  reported: readonly SaleAdjustment[],
+  sale: Pick<IgpSale, "status" | "priceCentavos" | "thresholdBp" | "adjustments">,
+  payments: readonly Payment[],
+  change: { id: string; date: string; reason: string; actorId: string },
+): SaleAdjustment[] {
+  const net = sumOf(reported);
+  const value = sale.status === "approved" && igpMilestones(sale.priceCentavos, sale.thresholdBp, payments).closedDealDate ? sale.priceCentavos : 0;
+  // An ended sale keeps even a value already taken back, because its receipts are not worked out again afterwards.
+  if (value === net) return sale.status === "approved" ? [...sale.adjustments] : [...reported];
+  const kind = value === 0 ? "reversal" : net !== 0 ? "amendment" : reported.length > 0 ? "reconfirmation" : "confirmation";
+  return [...reported, { ...change, amountCentavos: value - net, kind }];
+}
+
+/**
+ * The refund of a cancelled sale as dated refunds on its approved receipts, newest first and never more than was collected
+ * (doc 14 §7.6). The reservation fee receipt itself stays whole, because a cancellation does not remove the reservation
+ * (doc 13, 2026-12-23); the part returned from it goes on a separate entry with no amount of its own.
+ */
+export function igpRefundedPayments(payments: readonly Payment[], refund: IgpSale["refund"] | undefined): Payment[] {
+  const date = refund?.countedDate ?? refund?.date;
+  if (!refund || !date || refund.amountCentavos <= 0) return [...payments];
+  let left = refund.amountCentavos;
+  const take = (payment: Payment): Payment["adjustments"] => {
+    const amountCentavos = Math.min(left, netVerifiedCentavos(payment));
+    left -= amountCentavos;
+    return amountCentavos > 0 ? [{ id: `${payment.id}-refund`, kind: "refund", amountCentavos, date, reason: refund.reason, actorId: "system" }] : [];
+  };
+  const refunds = new Map([...payments]
+    .sort((a, b) => Number(a.purpose === "reservation") - Number(b.purpose === "reservation") || (b.countedDate ?? b.paidDate).localeCompare(a.countedDate ?? a.paidDate) || b.id.localeCompare(a.id))
+    .map((payment) => [payment.id, take(payment)]));
+  return payments.flatMap((payment) => {
+    const refunded = refunds.get(payment.id)!;
+    if (refunded.length === 0) return [payment];
+    return payment.purpose === "reservation"
+      ? [payment, { ...payment, id: `${payment.id}-refund`, purpose: "full" as const, amountCentavos: 0, adjustments: refunded }]
+      : [{ ...payment, adjustments: [...payment.adjustments, ...refunded] }];
+  });
+}
+
+/** Shown on the sale form and returned by the server (doc 14 §6.7). */
+export const IGP_SELF_REFERRAL_COPY = "The closing seller is also the referrer. Ask an Administrator to save this sale.";
 
 export function isIgpDefaultReviewDue(sale: IgpSale, payments: readonly Payment[], date: string): boolean {
   if (sale.status !== "approved" || sale.fullPaymentDate) return false;

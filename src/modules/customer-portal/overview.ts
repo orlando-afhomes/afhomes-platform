@@ -3,6 +3,7 @@ import { isGiftRelease, isPointsCredit } from "@/modules/stay-points/engine";
 import type { GiftLedgerEntry, PointsLedger, PointsTranche, ResortSpend, SpendRefund, WaiverRequest } from "@/modules/stay-points/types";
 import { addDaysToDate, manilaDateOf } from "@/shared/lib/dates";
 import { portalNotice } from "./access";
+import type { PointsUse } from "./points-use";
 import { RECEIPT_DECLINED_DAYS, type ReceiptDeclineReason } from "./receipts";
 import type { PortalClaim, PortalEvent, PortalGift, PortalGiftStatus, PortalNotice, PortalOverview, PortalPurchase, PortalReceipt, PortalTier } from "./types";
 
@@ -16,6 +17,8 @@ export type OverviewInput = {
   tier: { name: string; colorKey: string } | null;
   /** Computed on every bill and entry of the card; null when the contract has no gift terms. */
   ledger: PointsLedger | null;
+  /** Every use of points on stays and counter slips of the card, also by a former holder. */
+  uses: readonly PointsUse[];
   /** Points of one yearly gift under the contract. */
   giftPoints: { weekday: number; weekend: number } | null;
   spends: readonly ResortSpend[];
@@ -90,7 +93,8 @@ export function buildOverview(input: OverviewInput): PortalOverview {
     },
     gifts,
     currentYear: notice === "expired" ? null : gifts.find((gift) => within(today, gift))?.year ?? null,
-    events: eventsOf(entries),
+    // The next holder never sees what the former holder did, also when it ended after the transfer.
+    events: eventsOf(entries, input.uses.filter((use) => (use.customerId ? use.customerId === membership.customerId : visible(use.date)))),
     purchases: purchasesOf(spends, input, gifts),
     receipts: receiptsOf(input),
   };
@@ -155,23 +159,28 @@ function statusOf(tranche: PointsTranche, facts: { period: { from: string; to: s
   return tranche.qualifyingCentavos + facts.pendingCentavos >= tranche.minimumCentavos ? "checking" : "not_received";
 }
 
-// shortcut: upgrade holds and staff corrections have no member wording yet, so they are left out of this history.
-const EVENT_KIND: Partial<Record<GiftLedgerEntry["type"], PortalEvent["kind"]>> = { release: "received", waiver_release: "received", carry_in: "carried", transfer: "transferred", expiry: "expired" };
+// shortcut: upgrade holds have no member wording yet, so they are left out of this history.
+const EVENT_KIND: Partial<Record<GiftLedgerEntry["type"], PortalEvent["kind"]>> = { release: "received", waiver_release: "received", carry_in: "carried", transfer: "transferred", expiry: "expired", correction: "corrected" };
+/** Within one day, what happens last comes first. */
+const LATEST: readonly PortalEvent["kind"][] = ["expired", "lost", "returned", "used", "reserved", "corrected"];
+const dayOrder = (kind: PortalEvent["kind"]) => (LATEST.includes(kind) ? LATEST.indexOf(kind) : LATEST.length);
 
 /** The weekday and weekend halves of one gift, or of one closing day, are one line for the member. */
-function eventsOf(entries: readonly GiftLedgerEntry[]): PortalEvent[] {
+function eventsOf(entries: readonly GiftLedgerEntry[], uses: readonly PointsUse[]): PortalEvent[] {
   const events = new Map<string, PortalEvent>();
   for (const entry of entries) {
     const kind = EVENT_KIND[entry.type];
     if (!kind) continue;
     // Only a received gift belongs to a year of this card; carried years are the old card's.
     const year = kind === "received" ? entry.tranche : null;
-    const id = [kind, entry.date, year].filter((part) => part !== null).join("-");
+    // A correction can add to one half and take from the other, so each half is its own line.
+    const id = [kind, entry.date, year, kind === "corrected" ? entry.bucket : null].filter((part) => part !== null).join("-");
     const event = events.get(id) ?? { id, date: entry.date, kind, weekday: 0, weekend: 0, year };
     event[entry.bucket] += entry.points;
     events.set(id, event);
   }
-  return [...events.values()].sort((a, b) => b.date.localeCompare(a.date) || (b.year ?? 0) - (a.year ?? 0));
+  return [...events.values(), ...uses.map(({ customerId: _holder, ...use }) => ({ ...use, year: null }))]
+    .sort((a, b) => b.date.localeCompare(a.date) || dayOrder(a.kind) - dayOrder(b.kind) || (b.year ?? 0) - (a.year ?? 0));
 }
 
 function purchasesOf(spends: readonly ResortSpend[], input: OverviewInput, gifts: readonly PortalGift[]): PortalPurchase[] {

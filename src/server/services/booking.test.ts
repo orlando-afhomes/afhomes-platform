@@ -273,6 +273,14 @@ describe.skipIf(!up)("booking (emulators)", () => {
     };
     try {
       const moved = await newCard();
+      const own = await newCard();
+      await run("admin", "book", null, { card: own.id, room: "Standard Room", checkIn: today, nights: "1", guest: "", pay: "points" });
+      const mine = (who: string) => work.viewArea(actors[who], "stays").then(({ rows }) => rows.find((item) => item.details.some((detail) => detail.value === own.vip))!);
+      // Whoever booked with points does not get the Check In button; a Super Administrator may, with a reason.
+      expect((await mine("admin")).actions.map((item) => item.key)).toEqual(["cancel", "no-show"]);
+      expect((await mine("admin")).details).toContainEqual({ label: "To check in", value: "You booked this stay. Another person must check it in." });
+      expect((await mine("finance")).actions.map((item) => item.key)).toEqual(["check-in", "cancel", "no-show"]);
+      await run("admin", "cancel", (await mine("admin")).id, {});
       const first = await checkedIn(moved);
       await membership.serviceCard(actors.admin, moved.id, { kind: "transfer", requestReference: "REQ", approvalReference: `APR-${uuid()}`, nextCustomerId: await newCustomer(), holderNotified: true });
       await run("finance", "check-out", first.id, { stayed: "1" });
@@ -336,6 +344,71 @@ describe.skipIf(!up)("booking (emulators)", () => {
       expect((await slipOf(card)).status).toBe("voided");
       expect(await available(card)).toEqual(start);
       expect(await report()).toEqual(before);
+    }, 40_000);
+
+    it("starts the yearly gift dates at the first slip paid with points", async () => {
+      // Points of a raised card, used before the second anniversary of its claim.
+      const card = await newCard({ ago: 0, gift: false });
+      const both = ["weekday", "weekend"].map((bucket) => ({ membershipId: card.id, tranche: 1, bucket, type: "carry_in", points: 5_000, date: today }));
+      await db.dbWrite("mutation($d: [StayPointsLedgerEntry_Data!]!) { stayPointsLedgerEntry_insertMany(data: $d) }", { d: both });
+      await run("admin", "slip", null, { card: card.id, counter: "Slip Test", type: "discount", amount: "100" });
+      expect((await records.loadMembership(card.id))!.deemedPadDate ?? null).toBeNull();
+      await pay(card);
+      expect((await records.loadMembership(card.id))!.deemedPadDate).toBe(today);
+    }, 40_000);
+
+    it("tells staff and the member every change, so the history adds up to the balance", async () => {
+      const card = await newCard();
+      await voidSlip((await pay(card)).id);
+      await pay(card);
+      const sumOf = (lines: readonly { weekday: number; weekend: number }[]) => lines.reduce((sum, line) => sum + line.weekday + line.weekend, 0);
+      const seen = await view.loadPortalOverview(await sessionOf(card));
+      expect(seen.events.map((event) => event.kind)).toEqual(["returned", "used", "used", "received"]);
+      expect(seen.points.total).toBe(10_000 - POINTS);
+      expect(sumOf(seen.events)).toBe(seen.points.total);
+      const row = (await (await import("./stay-points")).list(actors.finance)).find((item) => item.membershipId === card.id)!;
+      expect(row.cardClaimDate).toBe("2026-02-01");
+      expect(row.uses).toHaveLength(3);
+      expect(row.uses![0]).toMatchObject({ kind: "returned", place: "Slip Test", reference: expect.stringMatching(/^VS-/) });
+      expect(sumOf(row.uses!)).toBe(-POINTS);
+    }, 40_000);
+
+    it("refuses a card on a day it could not be used, as the entrance does", async () => {
+      const discount = (card: Card) => run("admin", "slip", null, { card: card.id, counter: "Slip Test", type: "discount", amount: "100" });
+      const unclaimed = await newCard({ gift: false, change: { validityEndDate: null, cardClaimDate: null } });
+      await expect(discount(unclaimed)).rejects.toMatchObject({ code: "card_unusable", message: expect.stringContaining("Card has no validity date") });
+      const ended = await newCard({ gift: false, change: { validityEndDate: day(-7), cardClaimDate: day(-30) } });
+      await expect(discount(ended)).rejects.toMatchObject({ code: "card_unusable", message: expect.stringContaining("Card expired on") });
+
+      // A paper slip counts on its own date, not on the day it is encoded.
+      const first = 900_000 + Math.floor(Math.random() * 90_000);
+      await run("admin", "pad", null, { padNumber: `P-${uuid()}`, first: String(first), last: String(first + 9), issuedTo: "Cashier" });
+      const paper = (card: Card, number: number, date: string) => run("admin", "paper", null, { card: card.id, counter: "Slip Test", number: String(first + number), date, time: "10:00", amount: "100" });
+      await expect(paper(ended, 0, day(-6))).rejects.toMatchObject({ code: "card_unusable", message: expect.stringContaining("Card expired on") });
+      await expect(paper(ended, 0, day(-31))).rejects.toMatchObject({ code: "card_unusable", message: expect.stringContaining("Card was claimed on") });
+      expect((await paper(ended, 0, day(-7))).message).toBe("Paper slip encoded.");
+      await change(ended, { validityEndDate: day(100), cardState: { issueNumber: 1, stopped: { date: day(-3), condition: "lost", actorId: "test" } } });
+      await expect(paper(ended, 1, day(-2))).rejects.toMatchObject({ code: "card_unusable", message: expect.stringContaining("Card was stopped") });
+      expect((await paper(ended, 1, day(-4))).message).toBe("Paper slip encoded.");
+      await db.dbWrite('mutation { vipRecord_deleteMany(where: { kind: { eq: "pad" } }) }');
+    }, 40_000);
+
+    it("offers a slip's next steps only to a person who may do them", async () => {
+      const card = await newCard();
+      const slip = await pay(card);
+      await db.dbWrite("mutation($id: UUID!, $d: Any!) { vipRecord_update(id: $id, data: { data: $d }) }", { id: slip.id, d: { ...slip.data, officer: actors.admin.userId } });
+      const rowFor = async (who: string) => (await (await work()).viewArea(actors[who], "counter")).rows.find((row) => row.id === slip.id)!;
+      const own = await rowFor("admin");
+      expect(own.actions).toEqual([]);
+      expect(own.details.filter((item) => item.label.startsWith("To ") && item.value).map((item) => item.value)).toEqual(["You approved this slip. Another person collects the payment.", "You made this slip. Another person must void it."]);
+      expect((await rowFor("super-claud")).actions.map((item) => item.key)).toEqual(["collect", "void"]);
+    }, 40_000);
+
+    it("explains an empty card list to a role without the record scope", async () => {
+      await newCard();
+      const counter = await import("./vip-work/counter");
+      expect((await counter.view(actors.gsd)).notice).toContain("record scope All sales");
+      expect((await counter.view(actors.admin)).notice).toBeUndefined();
     }, 40_000);
 
     it("loses the points after a transfer, and never gives them to the next holder", async () => {

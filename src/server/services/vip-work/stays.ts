@@ -16,7 +16,7 @@ import { queueEmail } from "@/server/services/vip-work/email";
 import type { NightHold, Stay } from "@/server/services/vip-work/movement";
 import { allocate, availablePoints, firstUse, lockCard } from "@/server/services/vip-work/points";
 import {
-  audit, card, count, dateValue, findRecord, insertFx, loadRecords, loadSetting, nextNumber, save, switchedOn, text, updateFx, visibleCards, visibleMemberships, type CardChoice, type Fx,
+  audit, card, count, dateValue, findRecord, insertFx, loadRecords, loadSetting, mayDecide, nextNumber, noCards, save, switchedOn, text, updateFx, visibleCards, visibleMemberships, type CardChoice, type Fx,
 } from "@/server/services/vip-work/store";
 
 export type HotelSetting = { rooms: { name: string; priceCentavos: number; from: string; units?: number }[]; holidays: string[]; cancelDays: number };
@@ -48,7 +48,7 @@ export async function view(actor: Actor): Promise<VipView> {
   const rooms = [...new Set(setting.rooms.map((item) => item.name))];
   return {
     enabled: enabled(),
-    notice: rooms.length ? undefined : "Add room prices in VIP Settings first.",
+    notice: rooms.length ? noCards(actor, cards) : "Add room prices in VIP Settings first.",
     forms: enabled() && rooms.length ? [{
       key: "book", label: "New Booking", description: "Points are held now and used at check-in.",
       fields: [
@@ -64,13 +64,15 @@ export async function view(actor: Actor): Promise<VipView> {
     rows: stays.filter((stay) => names.has(stay.membershipRef ?? "") && (stay.status === "checked_in" || active.has(stay.membershipRef ?? ""))).map((stay) => {
       const owner = names.get(stay.membershipRef!)!;
       const points = stay.data.nights.reduce((sum, night) => sum + night.points, 0);
+      const mayCheckIn = !points || mayDecide(actor, stay.createdByUser);
       return {
         id: stay.id, title: owner.name, kind: stay.data.room, date: stay.data.checkIn, status: humanize(stay.status),
         summary: `${stay.data.nights.length} night(s), ${points} points`,
-        details: [{ label: "Slip", value: stay.data.slip }, { label: "Guest", value: stay.data.guest }, { label: "VIP Number", value: owner.vipNumber }],
+        details: [{ label: "Slip", value: stay.data.slip }, { label: "Guest", value: stay.data.guest }, { label: "VIP Number", value: owner.vipNumber },
+          { label: "To check in", value: enabled() && stay.status === "held" && !mayCheckIn ? "You booked this stay. Another person must check it in." : "" }],
         slip: slipText(owner.name, stay.data),
         actions: !enabled() ? [] : stay.status === "held" ? [
-          { key: "check-in", label: "Check In", fields: [{ name: "idChecked", label: "I checked the guest's photo ID.", type: "checkbox", required: true }, ...(points && stay.createdByUser === actor.userId ? [{ name: "reason", label: "You booked this stay. Reason for checking it in yourself (Super Administrator only)", type: "textarea" as const, required: true }] : [])] },
+          ...(mayCheckIn ? [{ key: "check-in", label: "Check In", fields: [{ name: "idChecked", label: "I checked the guest's photo ID.", type: "checkbox" as const, required: true }, ...(points && stay.createdByUser === actor.userId ? [{ name: "reason", label: "You booked this stay. Reason for checking it in yourself (Super Administrator only)", type: "textarea" as const, required: true }] : [])] }] : []),
           { key: "cancel", label: "Cancel Booking", danger: true, description: `Points are lost when cancelled less than ${setting.cancelDays} day(s) before check-in.`, fields: [] },
           { key: "no-show", label: "No Show", danger: true, description: "The held points are lost.", fields: [] },
         ] : stay.status === "checked_in" ? [

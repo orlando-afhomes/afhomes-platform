@@ -35,7 +35,7 @@ export function FinanceCancellationDetailPage({ contractId }: { contractId: stri
                   <DetailRow term="Status">{request.status === "requested" ? "Awaiting Finance decision" : "Confirmed"}</DetailRow>
                   <DetailRow term="Ground">{CANCELLATION_GROUND_LABELS[request.ground]}</DetailRow>
                   <DetailRow term="Reason">{request.reason}</DetailRow>
-                  <DetailRow term="Requested by">{request.requestedBy}</DetailRow>
+                  <DetailRow term="Requested by">{contract.cancellationRequesterName ?? "Former staff account"}</DetailRow>
                   <DetailRow term="Requested on">{formatDate(request.requestedAt)}</DetailRow>
                   <DetailRow term="Amount the company keeps"><Money value={request.status === "confirmed" ? (request.forfeitedCentavos ?? 0) : totalVerifiedCentavos(record.payments)} /></DetailRow>
                 </DetailList>

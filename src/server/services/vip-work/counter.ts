@@ -14,9 +14,9 @@ import { loadMembership } from "@/server/repositories/records";
 import { assertSecondPerson, conflict, invalid, notFound, today } from "@/server/services/common";
 import { holdReturned } from "@/server/services/stay-ledger";
 import type { PointsSlip } from "@/server/services/vip-work/movement";
-import { allocate, availablePoints, firstUse, lockCard } from "@/server/services/vip-work/points";
+import { allocate, availablePoints, lockCard } from "@/server/services/vip-work/points";
 import {
-  audit, card, count, dateValue, findRecord, insertFx, loadRecords, loadSetting, money, nextNumber, save, switchedOn, text, updateFx, visibleCards, type Fx,
+  audit, card, count, dateValue, findRecord, insertFx, loadRecords, loadSetting, mayDecide, money, nextNumber, noCards, problemOf, save, switchedOn, text, updateFx, visibleCards, type Fx,
 } from "@/server/services/vip-work/store";
 
 export type CounterSetting = { counters: { name: string; hasOfficer: boolean }[]; officers?: string[] };
@@ -35,11 +35,13 @@ export async function view(actor: Actor): Promise<VipView> {
     visibleCards(actor), loadSetting("counter", COUNTER_DEFAULT), loadRecords<Slip>("slip"), loadRecords<Pad>("pad"), loadRecords<Check>("counter_check"),
   ]);
   const can = (operation: "vip.counter.approve" | "vip.counter.collect" | "vip.counter.supervise" | "vip.accounting") => hasOperationPermission(actor.identity, operation);
+  const collectable = (item: (typeof slips)[number]) => enabled() && item.status === "approved" && can("vip.counter.collect");
+  const voidable = (item: (typeof slips)[number]) => enabled() && item.status !== "voided" && item.date === today() && can("vip.counter.supervise");
   const cardField = { name: "card", label: "Card", type: "select" as const, required: true, options: cards.map((item) => ({ value: item.membershipId, label: item.label })) };
   const counterField = { name: "counter", label: "Counter", type: "select" as const, required: true, options: setting.counters.map((item) => ({ value: item.name, label: item.name })) };
   return {
     enabled: enabled(),
-    notice: setting.counters.length ? undefined : "Add the counters in VIP Settings first.",
+    notice: setting.counters.length ? noCards(actor, cards) : "Add the counters in VIP Settings first.",
     forms: !enabled() ? [] : [
       ...(can("vip.counter.approve") || can("vip.counter.collect") ? [{ key: "slip", label: "New Slip", description: "A counter with a VIP Officer needs the officer's approval.", fields: [cardField, counterField, { name: "type", label: "VIP Benefit", type: "select" as const, required: true, initial: "discount", options: [{ value: "discount", label: "VIP discount" }, { value: "points", label: "Pay with Stay Points (1 point = 1 peso)" }] }, { name: "amount", label: "Discount Or Points (pesos)", type: "number" as const, required: true }] }] : []),
       ...(can("vip.counter.supervise") ? [
@@ -55,11 +57,13 @@ export async function view(actor: Actor): Promise<VipView> {
       ...slips.map((item) => ({
         id: item.id, title: item.data.name, kind: item.data.encodedLater ? "Paper Slip" : "Slip", date: item.date, status: humanize(item.status) + (item.data.encodedLater ? " · encoded later" : ""),
         summary: `${item.data.number} · ${item.data.counter} · ${formatPeso(item.data.amountCentavos)}`,
-        details: [{ label: "VIP Number", value: item.data.vipNumber }, { label: "Paid by", value: item.data.method ?? "" }, { label: "Amount collected", value: item.data.collectedCentavos === undefined ? "" : formatPeso(item.data.collectedCentavos) }, { label: "Actual time", value: item.data.actualTime ?? "" }, { label: "Void reason", value: item.data.voidReason ?? "" }],
+        details: [{ label: "VIP Number", value: item.data.vipNumber }, { label: "Paid by", value: item.data.method ?? "" }, { label: "Amount collected", value: item.data.collectedCentavos === undefined ? "" : formatPeso(item.data.collectedCentavos) }, { label: "Actual time", value: item.data.actualTime ?? "" }, { label: "Void reason", value: item.data.voidReason ?? "" },
+          { label: "To collect", value: collectable(item) && item.data.officer === actor.userId ? "You approved this slip. Another person collects the payment." : "" },
+          { label: "To void", value: voidable(item) && !mayDecide(actor, item.createdByUser) ? "You made this slip. Another person must void it." : "" }],
         slip: item.status === "voided" ? undefined : slipText(item.data, item.date),
         actions: !enabled() ? [] : [
-          ...(item.status === "approved" && can("vip.counter.collect") ? [{ key: "collect", label: "Collect Payment", fields: [{ name: "method", label: "Paid By", type: "select" as const, required: true, options: [{ value: "cash", label: "Cash" }, { value: "card", label: "Card" }, { value: "ewallet", label: "E-wallet" }] }, { name: "collected", label: "Amount Collected (pesos)", type: "number" as const, required: true }] }] : []),
-          ...(item.status !== "voided" && item.date === today() && can("vip.counter.supervise") ? [{ key: "void", label: "Void Slip", danger: true, fields: [{ name: "reason", label: "Reason", placeholder: "Why is this slip voided?", type: "textarea" as const, required: true }] }] : []),
+          ...(collectable(item) && item.data.officer !== actor.userId ? [{ key: "collect", label: "Collect Payment", fields: [{ name: "method", label: "Paid By", type: "select" as const, required: true, options: [{ value: "cash", label: "Cash" }, { value: "card", label: "Card" }, { value: "ewallet", label: "E-wallet" }] }, { name: "collected", label: "Amount Collected (pesos)", type: "number" as const, required: true }] }] : []),
+          ...(voidable(item) && mayDecide(actor, item.createdByUser) ? [{ key: "void", label: "Void Slip", danger: true, fields: [{ name: "reason", label: "Reason", placeholder: "Why is this slip voided?", type: "textarea" as const, required: true }] }] : []),
         ],
       })),
       ...pads.map((item) => ({ id: item.id, title: `Pad ${item.data.padNumber}`, kind: "Paper Pad", date: item.date, status: humanize(item.status), summary: `${item.data.first} to ${item.data.last}, ${item.data.issuedTo}`, details: [{ label: "Returned", value: item.data.returnedOn ? formatDate(item.data.returnedOn) : "" }], actions: enabled() && item.status === "issued" && can("vip.counter.supervise") ? [{ key: "return", label: "Mark Returned", fields: [] }] : [] })),
@@ -90,7 +94,8 @@ export async function act(actor: Actor, input: VipActionInput): Promise<VipActio
   if (input.action === "slip") {
     if (!hasOperationPermission(actor.identity, "vip.counter.approve")) requireOperation(actor, "vip.counter.collect");
     const { membership, name } = await card(actor, text(input, "card", "the card"));
-    if (membership.status !== "active" || membership.cardState?.stopped || membership.financialHold) throw conflict("card_unusable", "This card cannot be used now.");
+    const problem = problemOf(membership);
+    if (problem) throw conflict("card_unusable", `${problem}. Give no VIP discount or points, and ask the member to contact the AFhomes office.`);
     const counter = (await loadSetting("counter", COUNTER_DEFAULT)).value.counters.find((item) => item.name === input.values["counter"]);
     if (!counter) throw invalid("Choose a counter.", { counter: "Choose one." });
     if (counter.hasOfficer) requireOperation(actor, "vip.counter.approve");
@@ -107,7 +112,7 @@ export async function act(actor: Actor, input: VipActionInput): Promise<VipActio
       const current = (await card(actor, membership.id)).membership;
       const [parts] = await allocate(actor, membership.id, [{ bucket, points: amountCentavos / 100 }]);
       points = { bucket, parts, customerId: current.customerId };
-      guards.push(lockCard(current), ...firstUse(current));
+      guards.push(lockCard(current, true));
     }
     const slip: Slip = { ...points, number: await nextNumber("slip", "VS"), vipNumber: membership.cardId!, name, counter: counter.name, amountCentavos, officer };
     await save(actor, [...guards, insertFx("row", actor, { kind: "slip", key: slip.number, status: "approved", membershipId: membership.id, data: slip })], [audit(BUSINESS_AUDIT_ACTIONS.COUNTER_SLIP_APPROVED, membership.id, "membership", { displayReference: slip.number, newValue: formatPeso(amountCentavos) })], "Try again: that slip number was just used.");
@@ -167,6 +172,8 @@ export async function act(actor: Actor, input: VipActionInput): Promise<VipActio
     const { membership, name } = await card(actor, text(input, "card", "the card"));
     const date = dateValue(input, "date", "the date");
     if (date > today()) throw invalid("That date has not happened yet.", { date: "Check the date." });
+    const problem = problemOf(membership, date);
+    if (problem) throw conflict("card_unusable", `${problem}, so it could not be used on ${formatDate(date)}. Check the card and the date on the paper slip. If both are right, tell the Administrator.`);
     const slip: Slip = { number: `PAPER-${number}`, vipNumber: membership.cardId!, name, counter: text(input, "counter", "the counter"), amountCentavos: money(input, "amount", "the amount"), officer: "", encodedLater: true, actualTime: text(input, "time", "the time") };
     await save(actor, [insertFx("row", actor, { kind: "slip", key: slip.number, status: "collected", date, membershipId: membership.id, data: slip })], [audit(BUSINESS_AUDIT_ACTIONS.COUNTER_SLIP_APPROVED, membership.id, "membership", { displayReference: slip.number, reason: "Encoded later from a paper slip" })], "That paper slip number is already encoded.");
     return { message: "Paper slip encoded." };

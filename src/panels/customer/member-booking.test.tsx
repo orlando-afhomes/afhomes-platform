@@ -182,6 +182,26 @@ describe("my bookings", () => {
     expect(screen.getByRole("button", { name: "Yes, cancel and lose the points" })).toBeInTheDocument();
   });
 
+  it("says that money was already paid, in the question and after the stay ended", () => {
+    const paid = { ...sampleBookings().stays[0], moneyNights: 1, moneyCentavos: 150_000, moneyPaid: true };
+    const note = "You already paid ₱1,500. AFhomes staff will contact you about it.";
+    const before = view(sampleBookings({ stays: [paid] }));
+    expect(before).toHaveTextContent("You pay₱1,500");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel this stay" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(`Cancel this stay? You will not lose any points. ${note}`);
+    cleanup();
+
+    const after = view(sampleBookings({ stays: [{ ...paid, status: "cancelled", cancel: null }] }));
+    expect(after).toHaveTextContent(note);
+    expect(after).toHaveTextContent("You paid₱1,500");
+    expect(after).not.toHaveTextContent("You pay₱1,500");
+    cleanup();
+    for (const change of [{ status: "completed" as const, cancel: null }, { moneyPaid: false, status: "cancelled" as const, cancel: null }]) {
+      expect(view(sampleBookings({ stays: [{ ...paid, ...change }] }))).not.toHaveTextContent("will contact you");
+      cleanup();
+    }
+  });
+
   it("can still cancel with a stopped card, but asks for nothing new", () => {
     view(sampleBookings({ blocked: "card" }), "en", sampleOverview({ notice: "hold" }));
     expect(screen.queryByRole("link", { name: /Ask for/ })).toBeNull();

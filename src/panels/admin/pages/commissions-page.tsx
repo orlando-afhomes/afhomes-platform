@@ -170,7 +170,7 @@ export function CommissionsPanel({ recipientMemberId, product, compactTotals = f
       {state?.kind === "hold" ? <HoldDialog commission={state.commission} onClose={() => setState(null)} /> : null}
       {state?.kind === "payout" ? <PayoutDialog commissions={[state.commission]} onClose={() => setState(null)} /> : null}
       {state?.kind === "payEarly" ? <PayEarlyDialog commission={state.commission} onClose={() => setState(null)} /> : null}
-      <ReasonDialog placeholder="Why is this payout voided?" open={state?.kind === "void"} title="Void Initiated Payout" description="The voided payout stays in the record." confirmText="Void Payout" danger successText="Payout voided."
+      <ReasonDialog placeholder="Why is this payout voided?" open={state?.kind === "void"} title="Void Initiated Payout" description="The voided payout stays in the record. If a payback was taken out of this seller's payout list, check in Commission Paybacks that the amount still owed is right." confirmText="Void Payout" danger successText="Payout voided."
         onClose={() => setState(null)} onSubmit={(reason) => (state?.kind === "void" ? action.mutateAsync({ id: state.commission.id, action: "void", reason }) : Promise.resolve())} />
     </>
   );
@@ -181,8 +181,9 @@ function recoveredOf(row: CommissionClawback): number {
 }
 
 function recoveryText(item: CommissionClawback["recoveries"][number]): string {
-  if (item.reference.startsWith("PAYOUT-OFFSET:")) return `Taken out of the payout: ${formatPeso(item.amountCentavos)}`;
-  if (item.reference.startsWith("ALLOWANCE-OFFSET:")) return `Taken out of the allowance: ${formatPeso(item.amountCentavos)}`;
+  if (item.reference.startsWith("PAYOUT-OFFSET:") || item.reference.startsWith("EARLY-PAYOUT-OFFSET:")) return `Taken out of the payout: ${formatPeso(item.amountCentavos)}`;
+  if (item.reference.startsWith("PAYOUT-OFFSET-REVERSED:")) return `Owed again: ${formatPeso(-item.amountCentavos)}. The commission it was taken from was held or cancelled before it was paid.`;
+  if (item.reference.startsWith("ALLOWANCE-OFFSET:") || item.reference.startsWith("LEADER-PAYROLL:")) return `Taken out of the allowance: ${formatPeso(item.amountCentavos)}`;
   return `Received ${formatPeso(item.amountCentavos)}, reference ${item.reference}`;
 }
 
@@ -237,7 +238,7 @@ export function CommissionRecoveryPanel() {
   };
   const detail = detailId ? (query.data ?? []).find((row) => row.id === detailId) ?? null : null;
   return (
-    <section className="tw:grid tw:gap-3" aria-label="Commission paybacks">
+    <section className="tw:grid tw:min-w-0 tw:grid-cols-1 tw:gap-3" aria-label="Commission paybacks">
       {canManageRates ? <div className="tw:flex tw:justify-end"><Button type="button" variant="outline" onClick={() => setAddendumOpen(true)}>Addendum Dates</Button></div> : null}
       <QueryState isLoading={query.isLoading} error={query.error}>
         <DataTable data={query.data ?? []} caption="Commission Paybacks" emptyText="No payback records." getRowId={(row) => row.id}

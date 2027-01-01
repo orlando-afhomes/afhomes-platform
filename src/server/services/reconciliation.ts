@@ -18,26 +18,21 @@ import {
   type SourceTotal,
 } from "@/modules/reconciliation/rules";
 import { checkMonthSwitchReady, leadersInPostForSwitch, type MonthSwitchSignOff, type MonthSwitchStatus } from "@/modules/reconciliation/switch-signoff";
-import type { Sale, SaleAdjustment } from "@/modules/sales/types";
+import type { Sale } from "@/modules/sales/types";
 import { loadAllowanceReviews, loadCommissions, loadMembersFull, loadSales, loadSeatVacancies, loadVerifiedPayments } from "@/server/repositories/records";
 import { conflict, invalid, newId, nowIso, transact } from "@/server/services/common";
+import { loadIgpSales } from "@/server/services/igp";
 
-type Json = Record<string, unknown>;
 
 /** Live source data for one month's totals: the same records the reports read (doc 11 section 26). */
 async function loadSourceData() {
-  const [payments, sales, igpRows, commissions] = await Promise.all([
+  const [payments, sales, igpSales, commissions] = await Promise.all([
     loadVerifiedPayments(),
     loadSales(),
-    listAll<{ id: string; details: Json | null }>("igpSales", "id details"),
+    loadIgpSales(),
     loadCommissions(),
   ]);
-  // IGP adjustments live in the sale details until the IGP payment pipeline stores them in a table.
-  const igpSales: Array<Pick<Sale, "id" | "adjustments">> = igpRows.map((row) => ({
-    id: row.id,
-    adjustments: ((row.details ?? {}).adjustments as SaleAdjustment[] | undefined) ?? [],
-  }));
-  const salesForTotals: Array<Pick<Sale, "id" | "adjustments">> = [...sales, ...igpSales];
+  const salesForTotals: Array<Pick<Sale, "id" | "adjustments">> = [...sales, ...igpSales.map(({ id, adjustments }) => ({ id, adjustments }))];
   return { payments, sales: salesForTotals, commissions };
 }
 

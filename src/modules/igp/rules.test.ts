@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_IGP_GRANT_TIER_RULES } from "./types";
-import { buildJadNumber, grantTierRulesProblem, igpGrantTier, defaultJadPrefix, formatIgpSeriesNumber, igpPriceBand, igpChecklist, igpMilestones, isValidJadNumber, jadNumberProblem } from "./rules";
+import { DEFAULT_IGP_GRANT_TIER_RULES, type IgpSale } from "./types";
+import { buildJadNumber, grantTierRulesProblem, igpGrantTier, igpChangedValue, igpRefundedPayments, igpSaleAdjustments, defaultJadPrefix, formatIgpSeriesNumber, igpPriceBand, igpChecklist, igpMilestones, isValidJadNumber, jadNumberProblem } from "./rules";
 import type { Payment } from "@/modules/finance/types";
 
 describe("IGP numbering", () => {
@@ -88,5 +88,83 @@ describe("IGP lifecycle", () => {
     expect(igpMilestones(100_000, 1_000, payments)).toEqual({
       closedDealDate: "2026-11-18", stage1Date: "2026-11-18", fullPaymentDate: null,
     });
+  });
+
+  const paid = (id: string, purpose: string, amountCentavos: number, countedDate: string) => ({
+    id, contractId: "sale", purpose, amountCentavos, status: "verified", paidDate: countedDate, countedDate, verifiedDate: countedDate, adjustments: [],
+  }) as unknown as Payment;
+  const sale = { id: "sale", status: "approved", priceCentavos: 100_000, thresholdBp: 1_000, adjustments: [] } as Pick<IgpSale, "id" | "status" | "priceCentavos" | "thresholdBp" | "adjustments">;
+  const values = (entries: ReturnType<typeof igpSaleAdjustments>) => entries.map(({ date, amountCentavos }) => [date, amountCentavos]);
+
+  it("values a sale at its price on the Closed Deal date and takes it back on the cancellation date", () => {
+    const payments = [paid("fee", "reservation", 4_000, "2026-11-02"), paid("down", "down_payment", 6_000, "2026-11-20")];
+    expect(igpSaleAdjustments(sale, payments.slice(0, 1), null)).toEqual([]);
+    expect(igpSaleAdjustments({ ...sale, status: "pending" }, payments, null)).toEqual([]);
+    expect(values(igpSaleAdjustments(sale, payments, null))).toEqual([["2026-11-20", 100_000]]);
+    expect(values(igpSaleAdjustments({ ...sale, status: "cancelled" }, payments, "2027-01-05"))).toEqual([["2026-11-20", 100_000], ["2027-01-05", -100_000]]);
+    expect(igpSaleAdjustments({ ...sale, status: "cancelled" }, payments.slice(0, 1), "2027-01-05")).toEqual([]);
+  });
+
+  it("never adds to a sale that already stores its adjustment, and leaves a replaced number at zero", () => {
+    const payments = [paid("down", "down_payment", 50_000, "2026-11-20")];
+    const adjustments = [{ id: "seed", date: "2026-11-21", amountCentavos: 100_000, kind: "confirmation" as const, reason: "", actorId: "system" }];
+    expect(igpSaleAdjustments({ ...sale, adjustments }, payments, null)).toEqual(adjustments);
+    expect(values(igpSaleAdjustments({ ...sale, adjustments, status: "cancelled" }, payments, "2027-01-05"))).toEqual([["2026-11-21", 100_000], ["2027-01-05", -100_000]]);
+    expect(igpSaleAdjustments({ ...sale, adjustments, status: "replaced" }, payments, null)).toEqual([]);
+  });
+
+  it("takes the value of a Stopped Paying sale back on the day it was marked, and ignores a percent reached afterwards", () => {
+    const payments = [paid("down", "down_payment", 50_000, "2026-11-20")];
+    expect(values(igpSaleAdjustments({ ...sale, status: "defaulted" }, payments, "2027-03-02"))).toEqual([["2026-11-20", 100_000], ["2027-03-02", -100_000]]);
+    expect(igpSaleAdjustments({ ...sale, status: "defaulted" }, [paid("late", "installment", 50_000, "2027-04-01")], "2027-03-02")).toEqual([]);
+  });
+
+  it("does not work out the value of an ended sale again once it is saved", () => {
+    const late = [paid("late", "installment", 50_000, "2027-04-01")];
+    const change = { id: "change", date: "2027-06-01", reason: "Cancelled", actorId: "admin" };
+    // Stopped below the percent, paid later, then cancelled: it was never a Closed Deal in any month.
+    const stopped = { ...sale, status: "defaulted" as const, valueSettled: true };
+    const cancelled = { ...stopped, status: "cancelled" as const };
+    expect(igpChangedValue(igpSaleAdjustments(stopped, late, null), cancelled, late, change)).toEqual([]);
+    expect(igpSaleAdjustments(cancelled, late, "2027-06-01")).toEqual([]);
+    // Stopped before the value was saved: both reported months are kept when it is cancelled.
+    const reported = igpSaleAdjustments({ ...sale, status: "defaulted" }, [paid("down", "down_payment", 50_000, "2026-10-20")], "2026-12-05");
+    expect(igpChangedValue(reported, { ...sale, status: "cancelled" }, [], change)).toEqual(reported);
+  });
+
+  it("keeps a reported month as it was and dates a price, status or number change in the open month", () => {
+    const payments = [paid("down", "down_payment", 10_500, "2026-10-20")];
+    const change = { id: "change", date: "2026-12-05", reason: "Correction", actorId: "admin" };
+    const reported = igpSaleAdjustments(sale, payments, null);
+    const after = (next: Partial<typeof sale>) => igpChangedValue(reported, { ...sale, ...next }, payments, change);
+    const october = ["2026-10-20", 100_000];
+    expect(values(after({ priceCentavos: 104_000 }))).toEqual([october, ["2026-12-05", 4_000]]);
+    expect(values(after({ priceCentavos: 106_000 }))).toEqual([october, ["2026-12-05", -100_000]]);
+    expect(values(after({ status: "defaulted" }))).toEqual([october, ["2026-12-05", -100_000]]);
+    expect(values(after({ status: "replaced" }))).toEqual([october, ["2026-12-05", -100_000]]);
+    // Nothing is stored when the value did not change.
+    expect(after({})).toEqual([]);
+    expect(values(igpChangedValue([], sale, payments, change))).toEqual([["2026-12-05", 100_000]]);
+
+    // The sale below the percent again becomes a Closed Deal with the next receipt, once, and a stored entry is never rewritten.
+    const below = { ...sale, priceCentavos: 106_000, adjustments: after({ priceCentavos: 106_000 }) };
+    expect(igpSaleAdjustments(below, payments, null)).toEqual(below.adjustments);
+    expect(values(igpSaleAdjustments(below, [...payments, paid("next", "installment", 5_000, "2026-12-20")], null))).toEqual([october, ["2026-12-05", -100_000], ["2026-12-20", 106_000]]);
+    expect(values(igpSaleAdjustments({ ...sale, status: "replaced", adjustments: after({ status: "replaced" }) }, [], null))).toEqual([october, ["2026-12-05", -100_000]]);
+  });
+
+  it("spreads a refund over the receipts, newest first, and never above what was collected", () => {
+    const payments = [paid("fee", "reservation", 1_000, "2026-11-02"), paid("one", "installment", 3_000, "2026-11-10"), paid("two", "installment", 2_000, "2026-12-10")];
+    const refund = (amountCentavos: number, countedDate?: string) => ({ amountCentavos, date: "2026-12-28", reason: "Withdrew", countedDate });
+    const taken = (list: Payment[]) => list.filter((item) => item.adjustments.length > 0).map((item) => [item.id, item.adjustments[0].amountCentavos, item.adjustments[0].date]);
+    expect(taken(igpRefundedPayments(payments, refund(2_500)))).toEqual([["one", 500, "2026-12-28"], ["two", 2_000, "2026-12-28"]]);
+    expect(taken(igpRefundedPayments([...payments].reverse(), refund(2_500)))).toEqual([["two", 2_000, "2026-12-28"], ["one", 500, "2026-12-28"]]);
+    const all = igpRefundedPayments(payments, refund(9_000_000, "2027-01-01"));
+    expect(taken(all)).toEqual([["fee-refund", 1_000, "2027-01-01"], ["one", 3_000, "2027-01-01"], ["two", 2_000, "2027-01-01"]]);
+    // The reservation fee receipt stays whole: a cancellation does not undo the reservation.
+    expect(all.find((item) => item.id === "fee")?.adjustments).toEqual([]);
+    expect(all.reduce((sum, item) => sum + item.amountCentavos, 0)).toBe(6_000);
+    expect(igpRefundedPayments(payments, null)).toEqual(payments);
+    expect(igpRefundedPayments(payments, { amountCentavos: 0, date: null, reason: "Withdrew" })).toEqual(payments);
   });
 });

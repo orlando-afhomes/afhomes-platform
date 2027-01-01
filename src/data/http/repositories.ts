@@ -191,6 +191,12 @@ const customers = (): Partial<CustomerRepository> => ({
   deleteRejected: async (id) => {
     await apiFetch(`/customers/${id}/delete`, { method: "POST" });
   },
+  paymentSlips: (id, options) => apiFetch(`/customers/${id}/payment-slips`, { signal: signalOf(options) }),
+  addPaymentSlip: (id, file) => {
+    const form = new FormData();
+    form.append("file", file, file.name || "payment-slip");
+    return apiFetch(`/customers/${id}/payment-slips`, { method: "POST", form });
+  },
   correct: (id, input, reason) =>
     withFieldErrors(async () => {
       const { body, uploads } = splitCustomerImages(input);

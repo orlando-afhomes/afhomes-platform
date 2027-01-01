@@ -33,8 +33,10 @@ export type DashboardOverview = {
   customers: { total: number; open: number; ownDrafts: number; activity: DashboardActivityItem[] } | null;
   contracts: {
     total: number; pendingReview: number; returned: number; ownReturned: number; open: number; cancellationRequests: number;
-    /** Non-Standard contracts the Administrator approved that wait for Finance. */
+    /** Non-Standard terms, terms changes and card level changes the Administrator approved that wait for Finance. */
     nonStandardToConfirm: number;
+    /** Terms and card level changes this person may approve; 0 without the approval permission. */
+    changesToApprove: number;
     /** Contracts that are not cancelled, per product code. */
     tierCounts: Record<string, number>;
     activity: DashboardActivityItem[];

@@ -1,6 +1,7 @@
 import type { PosUploadInput, PosUploadResult } from "./pos-upload";
 import type { LatePaymentAction, LatePaymentRow } from "./late-payment";
 import type { MockAsyncOptions } from "@/data/contracts/async-options";
+import type { PointsUseLine } from "@/modules/customer-portal/points-use";
 import type { ReceiptDeclineReason } from "@/modules/customer-portal/receipts";
 import type { MemberReceipt } from "@/modules/customer-portal/types";
 import type { PointsLedger, ResortSpend, SpendRefund, WaiverRequest } from "@/modules/stay-points/types";
@@ -12,12 +13,15 @@ export type MembershipPoints = {
   cardId: string | null;
   status: string;
   financialHold: boolean;
+  cardClaimDate?: string | null;
   spends: ResortSpend[];
   refunds: SpendRefund[];
   waivers: WaiverRequest[];
   ledger: PointsLedger | null;
   /** Points of the card this one replaced, held until the Upgrade Agreement. */
   heldFromOldCard?: number;
+  /** Points kept, used, given back or lost on stays and counter slips, newest first. */
+  uses?: PointsUseLine[];
 };
 
 export type StayPointsAction =

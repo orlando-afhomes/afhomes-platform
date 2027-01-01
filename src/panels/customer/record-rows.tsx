@@ -3,7 +3,10 @@ import { portalDate, portalNumber, type PortalTranslate } from "@/modules/custom
 import type { PortalEvent, PortalLanguage, PortalPurchase } from "@/modules/customer-portal/types";
 import { shortPeso } from "./format";
 
-const EVENT_WORD = { carried: "eventCarried", transferred: "eventTransferred", expired: "eventExpired" } as const;
+const EVENT_WORD = {
+  carried: "eventCarried", transferred: "eventTransferred", expired: "eventExpired", corrected: "eventCorrected",
+  reserved: "bookEventReserved", used: "bookEventUsed", returned: "bookEventReturned", lost: "bookEventLost",
+} as const;
 const PURCHASE_STATE = {
   counted: { word: "counted", icon: CircleCheck },
   checking: { word: "beingChecked", icon: Clock },
@@ -25,6 +28,7 @@ export function EventRows({ events, stopped, t, language }: { events: PortalEven
             <div>
               <p className="member-rows__title">{event.kind !== "received" ? t(EVENT_WORD[event.kind]) : event.year ? t("eventReceivedYear", event.year) : t("eventReceived")}</p>
               <p className="member-rows__small">{portalDate(language, event.date)}</p>
+              {event.place || event.reference ? <p className="member-rows__small">{[event.place, event.reference].filter(Boolean).join(" · ")}</p> : null}
               {total ? <p className="member-rows__small">{t("split", portalNumber(weekday), portalNumber(weekend))}</p> : null}
             </div>
             {total ? <p className="member-rows__amount" data-out={out || undefined}>{out ? "−" : "+"}{portalNumber(total)}</p> : null}

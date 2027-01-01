@@ -2,11 +2,12 @@
 
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { Ban, Check, Clock, Coins, Gift, ReceiptText, Search, TriangleAlert, Undo2, Wallet } from "lucide-react";
-import { useMemberships, useOperation, useStayPoints, useStayPointsAction, useStayPointsVenues, useVipProducts } from "@/data/business-queries";
+import { useOperation, useStayPoints, useStayPointsAction, useStayPointsVenues, useVipProducts } from "@/data/business-queries";
 import { useAccessSnapshot } from "@/data/access-snapshot";
 import { LatePaymentsPanel } from "../components/late-panel";
 import { useTierDisplayName } from "../components/use-name";
 import type { MembershipPoints } from "@/data/contracts/stay-points";
+import type { PointsUseLine } from "@/modules/customer-portal/points-use";
 import { manilaToday } from "@/modules/accreditation/dates";
 import { BillDialog, StayPointsDialog, type LoyaltyHolder, type StayPointsDialogKind } from "../components/points-dialog";
 import type { GiftLedgerEntry, PointsTranche, ResortSpend, WaiverRequest } from "@/modules/stay-points/types";
@@ -98,6 +99,16 @@ const giftColumns: ColumnDef<GiftLedgerEntry, unknown>[] = [
   { id: "points", header: "Points", cell: ({ row }) => <span className="tw:font-semibold">{count(row.original.points)}</span> },
 ];
 
+const USE_ACTIONS: Record<PointsUseLine["kind"], string> = { reserved: "Reserved", used: "Used", returned: "Returned", lost: "Lost" };
+const signed = (value: number, day: string) => (value ? [`${value > 0 ? "+" : "−"}${count(Math.abs(value))} ${day}`] : []);
+const useColumns: ColumnDef<PointsUseLine, unknown>[] = [
+  { id: "date", header: "Date", cell: ({ row }) => formatDate(row.original.date) },
+  { id: "number", header: "Number", cell: ({ row }) => <span className="tw:font-semibold">{row.original.reference || EMPTY}</span> },
+  { id: "place", header: "Room Or Counter", cell: ({ row }) => row.original.place || EMPTY },
+  { id: "action", header: "Action", cell: ({ row }) => USE_ACTIONS[row.original.kind] },
+  { id: "points", header: "Points", cell: ({ row }) => <span className="tw:font-semibold">{[...signed(row.original.weekday, "weekday"), ...signed(row.original.weekend, "weekend")].join(", ")}</span> },
+];
+
 /** A bill that was refused before approval is stored as voided; staff see the word of the action. */
 const BillStatus = ({ bill }: { bill: ResortSpend }) => <BizBadge status={bill.status} label={bill.status === "voided" ? "Declined" : undefined} />;
 
@@ -115,6 +126,14 @@ const waiverColumns: ColumnDef<WaiverRequest, unknown>[] = [
   { id: "status", header: "Decision", cell: ({ row }) => <StatusBadge status={decisionStatus(row.original)} label={decisionLabel(row.original)} /> },
   { id: "release", header: "Given on", cell: ({ row }) => formatDate(row.original.decision?.releaseDate ?? null) },
 ];
+
+type Waiting<T> = T & { customerName: string };
+/** What still waits on any card, oldest first, for staff who have not picked a cardholder yet. */
+const waitingOf = <T extends { date: string }>(list: readonly MembershipPoints[], of: (item: MembershipPoints) => T[]): Waiting<T>[] =>
+  list.flatMap((item) => of(item).map((row) => ({ ...row, customerName: item.customerName }))).sort((a, b) => a.date.localeCompare(b.date));
+const cardholderColumn = { id: "cardholder", header: "Cardholder", cell: ({ row }: { row: { original: { customerName: string } } }) => <span className="tw:font-semibold">{row.original.customerName}</span> };
+const waitingBillColumns = [cardholderColumn, ...billColumns.slice(0, 3)] as ColumnDef<Waiting<ResortSpend>, unknown>[];
+const waitingWaiverColumns = [cardholderColumn, ...waiverColumns.slice(0, 3)] as ColumnDef<Waiting<WaiverRequest>, unknown>[];
 
 type Picker = { picked: string | undefined; setPicked: (id: string) => void };
 const PickerContext = createContext<Picker | null>(null);
@@ -142,10 +161,8 @@ function useSelectedMembership() {
 
 /** Name, tier, card number and dates of the chosen cardholder, plus the payment-hold alert when one applies. */
 function CardholderSummary({ current }: { current: MembershipPoints }) {
-  const memberships = useMemberships();
   const tierName = useTierDisplayName();
-  const membership = memberships.data?.find((item) => item.id === current.membershipId);
-  const claimDate = membership?.cardClaimDate ?? null;
+  const claimDate = current.cardClaimDate ?? null;
   const secondAnniversary = claimDate ? addYearsToDate(claimDate, 2) : null;
   const padDate = current.ledger?.padDate;
   const pointsStart = padDate
@@ -280,6 +297,10 @@ export function WelcomeGiftPanel() {
         <DataTable data={ledger?.entries ?? []} columns={giftColumns} getRowId={entryKey} emptyText="No gift movements recorded." caption="Gift History"
           onRowOpen={(row) => setDetail({ kind: "entry", key: entryKey(row) })} getRowLabel={(row) => `Open ${GIFT_ACTIONS[row.type].toLowerCase()} entry for year ${row.tranche}`} />
       </section>
+      <section aria-label="Stays and counter slips" className="tw:flex tw:flex-col tw:gap-3">
+        <h2 className="tw:m-0 tw:text-lg tw:font-semibold">Stays And Counter Slips</h2>
+        <DataTable data={current.uses ?? []} columns={useColumns} getRowId={(row) => row.id} emptyText="No points used on stays or counter slips." caption="Stays And Counter Slips" />
+      </section>
       <RecordDetailsSheet open={detail !== null && sections.length > 0} onClose={() => setDetail(null)} title={sheetTitle} subtitle={current.customerName} badge={sheetBadge} sections={sections} />
     </>
   );
@@ -287,7 +308,7 @@ export function WelcomeGiftPanel() {
 
 /** Resort bill actions are available from both the row menu and details. */
 export function ResortBillsPanel() {
-  const { current, supplementary, points } = useSelectedMembership();
+  const { current, supplementary, points, list, setPicked } = useSelectedMembership();
   const isRowUnread = useUnreadRows<ResortSpend>("resort-spend");
   const action = useStayPointsAction();
   const access = useAccessSnapshot();
@@ -299,7 +320,15 @@ export function ResortBillsPanel() {
   const [dialog, setDialog] = useState<StayPointsDialogKind | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [declineId, setDeclineId] = useState<string | null>(null);
-  if (!current || points.isLoading || points.error) return null;
+  if (points.isLoading || points.error || !list.length) return null;
+  if (!current) return (
+    <section aria-label="Bills waiting for approval" className="tw:flex tw:flex-col tw:gap-3">
+      <h2 className="tw:m-0 tw:text-lg tw:font-semibold">Waiting For Approval</h2>
+      <DataTable data={waitingOf(list, (item) => item.spends.filter((bill) => bill.status === "submitted"))} columns={waitingBillColumns} getRowId={(row) => row.id} isRowUnread={isRowUnread}
+        emptyText="No bills wait for approval." caption="Bills Waiting For Approval" onRowOpen={(row) => { setPicked(row.membershipId); setDetailId(row.id); }}
+        getRowLabel={(row) => `Open resort bill ${row.verificationRef ?? formatDate(row.date)} of ${row.customerName}`} />
+    </section>
+  );
 
   const approve = (bill: ResortSpend) => confirmRun({
     title: "Approve This Resort Bill?", description: "Its amount will count toward the spending that counts in the period of its bill date.",
@@ -372,12 +401,19 @@ export function ResortBillsPanel() {
 
 /** Compassionate Waiver requests of the chosen membership. Recording and deciding need stay-points.waiver. */
 export function WaiversPanel() {
-  const { current, supplementary } = useSelectedMembership();
+  const { current, supplementary, list, setPicked } = useSelectedMembership();
   const action = useStayPointsAction();
   const canWaive = useOperation("stay-points.waiver");
   const [dialog, setDialog] = useState<StayPointsDialogKind | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
-  if (!current) return null;
+  if (!current) return list.length ? (
+    <section aria-label="Exception requests waiting for a decision" className="tw:flex tw:flex-col tw:gap-3">
+      <h2 className="tw:m-0 tw:text-lg tw:font-semibold">Waiting For A Decision</h2>
+      <DataTable data={waitingOf(list, (item) => item.waivers.filter((waiver) => !waiver.decision))} columns={waitingWaiverColumns} getRowId={(row) => row.id}
+        emptyText="No exception requests wait for a decision." caption="Exception Requests Waiting For A Decision" onRowOpen={(row) => { setPicked(row.membershipId); setDetailId(row.id); }}
+        getRowLabel={(row) => `Open exception request for year ${row.tranche} of ${row.customerName}`} />
+    </section>
+  ) : null;
 
   const waiver = detailId ? current.waivers.find((item) => item.id === detailId) : undefined;
   const waiverActions = (target: WaiverRequest): (RowActionItem & { variant?: DetailAction["variant"]; next?: boolean })[] => canWaive && !target.decision ? [
@@ -488,6 +524,8 @@ const STAY_TAB_ACTIONS: Record<string, () => ReactNode> = {
 export function StayPointsAreaPage() {
   const access = useAdminAreaTabAccess("stay-points");
   const work = useVipTabs();
+  // The server gives this list only to a role that sees every sale.
+  const seesReceipts = useOperation("sales.viewAll");
   const withPicker = (panel: ReactNode) => <><StayPointsMembershipPicker />{panel}</>;
   return (
     <StayPointsMembershipProvider>
@@ -498,7 +536,7 @@ export function StayPointsAreaPage() {
         tabs={[
           { value: "welcome-gift", label: "Annual Points", allowed: access["welcome-gift"], render: () => withPicker(<WelcomeGiftPanel />) },
           { value: "resort-bills", label: "Pending Bills", allowed: access["resort-bills"], render: () => withPicker(<ResortBillsPanel />) },
-          { value: "member-receipts", label: "Member Receipts", icon: ReceiptText, allowed: access["member-receipts"], render: () => <MemberReceiptsPanel /> },
+          { value: "member-receipts", label: "Member Receipts", icon: ReceiptText, allowed: access["member-receipts"] && seesReceipts, render: () => <MemberReceiptsPanel /> },
           { value: "waivers", label: "Special Cases", allowed: access.waivers, render: () => withPicker(<WaiversPanel />) },
           { value: "late-payments", label: "Late Payments", allowed: access["late-payments"], render: () => <LatePaymentsPanel /> },
           { value: "stays", label: "Hotel Stays", allowed: access.stays && work.stays, render: () => <VipWorkPanel area="stays" /> },

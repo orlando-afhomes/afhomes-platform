@@ -105,6 +105,36 @@ describe.skipIf(!up)("audit read and reconciliation end to end (emulators)", () 
     await expect(auditRead.listAuditEvents(finance, {})).rejects.toMatchObject({ code: "forbidden" });
   }, 120_000);
 
+  it("names the account, role and person behind an event, but only to someone who may open that record", async () => {
+    const roleId = common.newId();
+    const action = `F8_NAMES_${suffix}`;
+    const roleName = `F8 Names ${suffix}`;
+    const write = (actor: typeof superAdmin | null, spec: Omit<Parameters<typeof common.auditData>[1], "action">) =>
+      db.dbWrite("mutation($d: AuditEvent_Data!) { auditEvent_insert(data: $d) }", { d: common.auditData(actor, { action, ...spec }) });
+    await db.dbWrite("mutation($d: CustomRole_Data!) { customRole_insert(data: $d) }", { d: { id: roleId, name: roleName, grants: ["crud:dashboard:view"], status: "active", version: 1, createdById: superAdmin.userId, updatedById: superAdmin.userId } });
+    const code = `custom:${roleId.replaceAll("-", "")}`;
+    try {
+      for (const actor of [superAdmin, finance]) {
+        await write(actor, { entityType: "custom-role", entityId: roleId, details: { module: "finance" } });
+        await write(actor, { entityType: "account", entityId: clerk.userId, details: { module: "finance", previousValue: "clerk", newValue: code } });
+      }
+      for (const actorClass of ["customer", "system", "public"] as const) await write(null, { actorClass, entityType: "reconciliation", entityId: roleId, details: { module: "finance" } });
+
+      const seen = (await auditRead.listAuditEvents(superAdmin, { action })).items;
+      expect(seen.find((item) => item.entityType === "custom-role")).toMatchObject({ entityName: roleName });
+      expect(seen.find((item) => item.entityType === "account")).toMatchObject({ entityName: clerk.identity.displayName, previousValue: "clerk", newValue: roleName });
+      expect(seen.filter((item) => item.entityType === "reconciliation").map((item) => item.actorName).sort()).toEqual(["System", "VIP member", "Website visitor"]);
+
+      // Finance sees its own action, without a name it could not open.
+      const own = (await auditRead.listActivity(finance, { action })).items.filter((item) => item.actorId === finance.userId);
+      expect(own.find((item) => item.entityType === "custom-role")).toMatchObject({ entityName: null });
+      expect(own.find((item) => item.entityType === "account")).toMatchObject({ entityName: null, newValue: "Custom role" });
+    } finally {
+      await db.dbWrite("mutation($a: String!) { auditEvent_deleteMany(where: { action: { eq: $a } }) }", { a: action }).catch(() => undefined);
+      await db.dbWrite("mutation($id: UUID!) { customRole_delete(id: $id) }", { id: roleId }).catch(() => undefined);
+    }
+  });
+
   it("keeps the collections report to the Administrator and Finance (owner decision 2026-11-26)", async () => {
     const reports = await import("@/server/services/reports");
     const range = { from: `${month}-01`, to: `${month}-31` };

@@ -560,6 +560,7 @@ export function CustomerApplicationWizard({ existing, purchase }: { existing?: C
     if (canPrepare && !resubmitting && canPay && reservationCentavos) {
       if (!proofName) found.proof = "Attach the proof of the reservation fee payment.";
       if (paidDate > manilaToday()) found.paidDate = "The payment date cannot be in the future.";
+      if (method !== "Cash" && !documentNo.trim()) found.documentNo = "Enter the receipt or bank reference number.";
     }
     setReservationErrors(found);
     if (Object.keys(found).length > 0) {
@@ -867,8 +868,10 @@ export function CustomerApplicationWizard({ existing, purchase }: { existing?: C
                     <StandardDateField label="Date on the receipt" required value={paidDate} onChange={setPaidDate} error={reservationErrors.paidDate} />
                     <TextField
                       label="Invoice / Receipt number"
+                      required={method !== "Cash"}
+                      error={method === "Cash" ? undefined : reservationErrors.documentNo}
                       value={method === "Cash" ? "" : documentNo}
-                      onChange={setDocumentNo}
+                      onChange={(value) => { setDocumentNo(value); setReservationErrors((current) => ({ ...current, documentNo: undefined })); }}
                       placeholder={receiptNumberExample(method)}
                       disabled={method === "Cash"}
                       maxLength={40}

@@ -3,7 +3,7 @@ import type { CustomerLookupResult, MembershipView } from "@/data/contracts/memb
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import type { Contract } from "@/modules/contracts/types";
 import { appCodeProblem } from "@/modules/customer-portal/access";
-import { approvedCollectionMilestone } from "@/modules/finance/rules";
+import { approvedCollectionMilestone, isFullySettled } from "@/modules/finance/rules";
 import { canSeeContractRecord } from "@/modules/identity/record-scope";
 import { checkActivationEligibility } from "@/modules/membership/rules";
 import type { CardClaimInput, CardServiceInput, Membership } from "@/modules/membership/types";
@@ -43,6 +43,8 @@ export async function list(actor: Actor): Promise<MembershipView[]> {
     if (!contract || !canSeeContractRecord(actor.identity, contract.contract)) continue;
     const membership = await withDeemedClaim(actor, row);
     const payments = membership.status === "pending" ? await loadPaymentsOfContract(membership.contractId, null) : [];
+    // A reversal before activation reopens the balance: the purchase is back with Finance, so its record stays out of the list (doc 06 §4.1).
+    if (membership.status === "pending" && !isFullySettled(contract.contract, payments)) continue;
     const check = membership.status === "pending" ? checkActivationEligibility(contract.contract, payments) : { eligible: false, reasons: [] as string[] };
     const replacementCode = contract.contract.replacedByContractId ? contract.contract.tierChange?.productCode : undefined;
     views.push({

@@ -19,7 +19,7 @@ export function ClerkDashboard() {
       <div className="tw:mt-6 tw:max-w-2xl">
         <DashboardPendingActions title="To Do" description="Open an item to finish it">
           <DashboardPendingItem
-            href="/admin/sales?tab=contracts"
+            href="/admin/sales?tab=contracts&status=returned-receipts"
             label="Returned Receipts To Correct"
             count={returnedReceipts}
             icon={ReceiptText}
@@ -28,7 +28,7 @@ export function ClerkDashboard() {
             error={overview.error}
           />
           <DashboardPendingItem
-            href="/admin/sales?tab=contracts"
+            href="/admin/sales?tab=contracts&status=open"
             label="Contracts To Finish Or Fix"
             count={openContracts}
             icon={FileText}

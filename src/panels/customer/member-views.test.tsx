@@ -225,6 +225,15 @@ describe("yearly gifts, history and purchases", () => {
     expect(rows[1]).toContain("+25,000");
   });
 
+  it("says in words what happened to points that were used, returned or lost, and where", () => {
+    const line = { date: "2026-12-20", weekend: 0, year: null, place: "Spa", reference: "VS-1" };
+    const events = [{ ...line, id: "a", kind: "returned" as const, weekday: 500 }, { ...line, id: "b", kind: "used" as const, weekday: -500 }, { ...line, id: "c", kind: "lost" as const, weekday: -200 }];
+    const rows = [...show(HistoryView, sampleOverview({ events })).querySelectorAll(".member-rows__item")].map((row) => row.textContent);
+    expect(rows[0]).toMatch(/Points returned to you.*Spa · VS-1.*\+500/);
+    expect(rows[1]).toMatch(/You used points.*−500/);
+    expect(rows[2]).toMatch(/Points lost.*−200/);
+  });
+
   it("shows each purchase with its state in words, and any refund", () => {
     const rows = [...show(PurchasesView).querySelectorAll(".member-rows__item")].map((row) => row.textContent);
     expect(rows[0]).toContain("ALM Japanese Restaurant");

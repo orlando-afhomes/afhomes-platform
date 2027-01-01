@@ -18,11 +18,12 @@ const fake = vi.hoisted(() => ({
     getById: vi.fn(async () => null),
     uploadAvatar: vi.fn(async () => undefined),
   },
+  accounts: { updateStatus: vi.fn(async () => undefined) },
   accreditations: { listByMember: vi.fn(async () => [{ id: "acc-9" }]) },
 }));
 vi.mock("@/data/http/repositories", () => ({ createHttpRepositories: () => fake }));
 
-const { useCreateAccreditedSeller, useUploadSalesNetworkMemberAvatar, useCreateStaff, useUpdateStaff, useUploadStaffAvatar } = await import("./queries");
+const { useCreateAccreditedSeller, useUploadSalesNetworkMemberAvatar, useCreateStaff, useUpdateAccountStatus, useUpdateStaff, useUploadStaffAvatar } = await import("./queries");
 
 afterEach(() => {
   cleanup();
@@ -117,7 +118,7 @@ describe("staff changes and the operator's own access", () => {
         <IdentityContext.Provider value={value}>{children}</IdentityContext.Provider>
       </QueryProvider>
     );
-    const { result } = renderHook(() => ({ client: useQueryClient(), create: useCreateStaff(), update: useUpdateStaff(), avatar: useUploadStaffAvatar() }), { wrapper });
+    const { result } = renderHook(() => ({ client: useQueryClient(), create: useCreateStaff(), update: useUpdateStaff(), avatar: useUploadStaffAvatar(), status: useUpdateAccountStatus() }), { wrapper });
     result.current.client.setQueryData(["members", operator.id], ["private"]);
     return result;
   }
@@ -130,6 +131,7 @@ describe("staff changes and the operator's own access", () => {
     await act(() => result.current.create.mutateAsync({ ...newStaff, provisionPendingAccount: true }));
     await act(() => result.current.update.mutateAsync({ id: "staff-9", position: "Lead" }));
     await act(() => result.current.avatar.mutateAsync({ id: "staff-9", file: new File(["x"], "p.png") }));
+    await act(() => result.current.status.mutateAsync({ id: "account-9", status: "suspended" }));
     expect(kept(result)).toEqual(["private"]);
   });
 
@@ -139,6 +141,7 @@ describe("staff changes and the operator's own access", () => {
       (r: ReturnType<typeof setupStaff>) => r.current.update.mutateAsync({ id: "staff-1", position: "Lead" }),
       (r: ReturnType<typeof setupStaff>) => r.current.update.mutateAsync({ id: "staff-9", accountId: "account-1" }),
       (r: ReturnType<typeof setupStaff>) => r.current.avatar.mutateAsync({ id: "staff-1", file: new File(["x"], "p.png") }),
+      (r: ReturnType<typeof setupStaff>) => r.current.status.mutateAsync({ id: "account-1", status: "suspended" }),
     ]) {
       const result = setupStaff(operator);
       await act(async () => { await run(result); });

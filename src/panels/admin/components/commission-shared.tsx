@@ -4,7 +4,7 @@ import { receiptNumberExample } from "@/shared/forms/example-text";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
-import { useBulkCommissionPayout, useCommissionAction, useCommissionPayoutEvidence, usePayCommissionEarly, type BulkCommissionResult } from "@/data/business-queries";
+import { useBulkCommissionPayout, useCommissionAction, useCommissionPayoutEvidence, useCommissionPayoutLists, useCommissions, useOperation, usePayCommissionEarly, type BulkCommissionResult } from "@/data/business-queries";
 import type { CommissionView } from "@/data/contracts/commission-repository";
 import { formatBasisPoints, formatPeso, parsePercentToBasisPoints } from "@/shared/lib/money";
 import { manilaToday } from "@/shared/lib/dates";
@@ -22,6 +22,7 @@ import { ImagePreview } from "@/shared/components/modern/image-preview";
 import { DetailActions } from "@/shared/components/modern/detail-actions";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
 import { PAYOUT_RELEASE_THRESHOLD_BP } from "@/modules/commissions/rules";
+import { paybackNeedsCheck, selectedPayouts, type SellerPayout } from "@/modules/commissions/payout-net";
 import { PAYOUT_METHODS, commissionRoleLabel, commissionStatusLabel, type PayoutMethod } from "@/modules/commissions/types";
 import { formatDate } from "@/shared/lib/format-date";
 import { designationLabel } from "@/modules/sales-network/display";
@@ -79,7 +80,7 @@ export function payoutNote(item: CommissionView): string | null {
 /** Details sheet shared by Commissions and Commission Payouts; the footer buttons come from the page's own actions. */
 export function CommissionDetailsSheet({ detail, onClose, items }: { detail: CommissionView | null; onClose: () => void; items: CommissionMenuItem[] }): ReactNode {
   // Proof bytes load only for this open panel, never with the commission list.
-  const evidence = useCommissionPayoutEvidence(detail?.payout ? detail.id : null);
+  const evidence = useCommissionPayoutEvidence(detail?.payout?.reference ? detail.id : null);
   const proofSrc = evidence.data?.dataUrl ?? detail?.payout?.evidenceFileDataUrl ?? null;
   const proofName = evidence.data?.fileName ?? detail?.payout?.evidenceFileName ?? null;
   return (
@@ -197,12 +198,25 @@ const PAYOUT_METHOD_ICONS: Record<PayoutMethod, LucideIcon> = {
   Cheque: FileText,
 };
 
+/** One seller's net payout, with the payback taken out of it underneath. */
+export function NetPayout({ row }: { row: SellerPayout }) {
+  return (
+    <span className="tw:grid">
+      <Money value={row.netCentavos} />
+      {row.paybackCentavos ? <span className="tw:text-xs tw:font-normal tw:text-muted-foreground">{formatPeso(row.grossCentavos)} less {formatPeso(row.paybackCentavos)} payback</span> : null}
+    </span>
+  );
+}
+
 /**
  * Records one payout for each commission with the same date, method, reference and proof
  * (doc 08 §11.3). Each commission is recorded on its own, with its own checks and audit entry.
  */
 export function PayoutDialog({ commissions, onClose }: { commissions: CommissionView[]; onClose: () => void }) {
   const bulk = useBulkCommissionPayout();
+  const canSeeLists = useOperation("commission.payout.prepare");
+  const lists = useCommissionPayoutLists(canSeeLists);
+  const all = useCommissions();
   const [reference, setReference] = useState("");
   const [method, setMethod] = useState("");
   const [date, setDate] = useState(manilaToday());
@@ -248,7 +262,11 @@ export function PayoutDialog({ commissions, onClose }: { commissions: Commission
       setError(failure instanceof Error ? failure.message : "Could not record.");
     }
   };
-  const total = commissions.reduce((sum, item) => sum + item.amountCentavos, 0);
+  const gross = commissions.reduce((sum, item) => sum + item.amountCentavos, 0);
+  const sellers = lists.data && all.data ? selectedPayouts(commissions, all.data, lists.data) : null;
+  const payback = sellers?.reduce((sum, row) => sum + row.paybackCentavos, 0) ?? 0;
+  const checkByHand = Boolean(lists.data && all.data && paybackNeedsCheck(commissions, all.data, lists.data));
+  const loadingPaybacks = !sellers && (all.isLoading || (canSeeLists && lists.isLoading));
   return (
     <FormDialog open title={single ? "Record Payout" : `Record Payout for ${commissions.length} commissions`}
       submitText="Record Payout" pending={bulk.isPending} error={error} onClose={onClose} onSubmit={() => void send()}>
@@ -258,8 +276,24 @@ export function PayoutDialog({ commissions, onClose }: { commissions: Commission
           <span className="tw:truncate tw:text-sm tw:font-medium">{single ? commissions[0].recipientName : `${commissions.length} commissions`}</span>
           <span className="tw:text-xs tw:text-muted-foreground">{single ? "Payout total" : "Total payout"}</span>
         </div>
-        <strong className="tw:text-lg tw:tabular-nums">{formatPeso(total)}</strong>
+        <strong className="tw:text-lg tw:tabular-nums">{loadingPaybacks ? "…" : formatPeso(gross - payback)}</strong>
       </div>
+      {payback ? (
+        <dl className="tw:m-0 tw:grid tw:grid-cols-[1fr_auto] tw:gap-x-3 tw:gap-y-1 tw:text-sm">
+          <dt>Commission amount</dt><dd className="tw:m-0 tw:text-right tw:tabular-nums">{formatPeso(gross)}</dd>
+          <dt>Payback taken out</dt><dd className="tw:m-0 tw:text-right tw:tabular-nums">{formatPeso(payback)}</dd>
+          <dt className="tw:font-semibold">Net to pay</dt><dd className="tw:m-0 tw:text-right tw:font-semibold tw:tabular-nums">{formatPeso(gross - payback)}</dd>
+        </dl>
+      ) : null}
+      {!single && sellers ? (
+        <ul aria-label="Net to pay per seller" className="tw:m-0 tw:grid tw:max-h-48 tw:list-none tw:gap-1 tw:overflow-y-auto tw:p-0 tw:text-sm">
+          {sellers.map((row) => (
+            <li key={row.memberId} className="tw:flex tw:items-start tw:justify-between tw:gap-3"><span>{row.name}</span><span className="tw:text-right tw:font-medium tw:tabular-nums"><NetPayout row={row} /></span></li>
+          ))}
+        </ul>
+      ) : null}
+      {checkByHand ? <p role="alert" className="tw:text-sm">A payout on this seller&apos;s list was voided, and the list also takes a payback out. Check how much payback was already taken before you send the money.</p> : null}
+      {!sellers && !loadingPaybacks ? <p role="alert" className="tw:text-sm">The paybacks taken out could not be shown, so this is the full amount. Check the approved payout list before you send the money.</p> : null}
       {!single ? <p className="tw:text-xs tw:text-muted-foreground">To leave a commission out, close this and use Record payout on each row you want to pay.</p> : null}
       <div className="tw:grid tw:gap-3 tw:sm:grid-cols-2">
         <SelectField label="Payment method" required={proofRequired} value={method} placeholder="Search or choose a method"

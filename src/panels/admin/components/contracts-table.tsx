@@ -29,7 +29,10 @@ import { useTierDisplayName } from "./use-name";
 const STATUS_OPTIONS = [
   { value: "all", label: "All statuses" },
   { value: "needs-review", label: "Needs review" },
-  { value: "waiting-finance", label: "Non-Standard, waiting for Finance" },
+  { value: "waiting-finance", label: "Terms waiting for Finance" },
+  { value: "changes-to-approve", label: "Changes to approve" },
+  { value: "returned-receipts", label: "My returned receipts" },
+  { value: "open", label: "Draft or returned" },
   { value: "draft", label: "Draft" },
   { value: "submitted", label: "Submitted" },
   { value: "under_review", label: "Under Review" },

@@ -2,7 +2,7 @@ import "server-only";
 import type { ContractView } from "@/data/contracts/contract-repository";
 import type { PaymentView } from "@/data/contracts/payment-repository";
 import type { SaleView } from "@/data/contracts/sale-repository";
-import { finalizationHolds, nonStandardStage } from "@/modules/contracts/rules";
+import { changeWaitsForApproval, finalizationHolds, termsWaitForFinance } from "@/modules/contracts/rules";
 import { daysPastDue, findSuggestedMatch, isFullySettled, paymentCountedDate, totalVerifiedCentavos } from "@/modules/finance/rules";
 import { mySales, referredSales, teamSales } from "@/modules/sales/rules";
 import type { Payment, PaymentAdjustment } from "@/modules/finance/types";
@@ -14,6 +14,7 @@ import type { OrgMember } from "@/modules/organization/types";
 import { tierDisplayName } from "@/modules/vip/tier-options";
 import type { Actor } from "@/server/auth/actor";
 import { loadScopeMembers, requireAnyModule, requireModuleAction } from "@/server/auth/authorize";
+import { isSuperAdmin } from "@/server/auth/guards";
 import { listAll, dbRead } from "@/server/db";
 import { CONTRACT_FIELDS, PAYMENT_FIELDS, SALE_FIELDS, loadCommissionRatePeriods, loadCommissionRateSettings, loadCustomer, loadMemberDesignations, loadMembersFull, loadMembershipForContract, loadPaymentAdjustments, loadPaymentsOfContract, paymentEvidenceOf, signedAgreementFilesOf, toContract, toPayment, toSale, type ContractRow, type PaymentRow, type SaleRow } from "@/server/repositories/records";
 import type { CommissionRatePeriod, CommissionRateSetting } from "@/modules/commissions/types";
@@ -96,7 +97,7 @@ const CONTRACT_LIST: ListConfig<ContractView> = {
     view.status === status ||
     (status === "open" && (view.status === "draft" || view.status === "returned")) ||
     (status === "needs-review" && inReview(view)) ||
-    (status === "waiting-finance" && inReview(view) && nonStandardStage(view) === "finance") ||
+    (status === "waiting-finance" && termsWaitForFinance(view)) ||
     (status === "cancellation-requested" && view.cancellation?.status === "requested"),
   sorts: { recent: (view) => Date.parse(view.createdAt) || 0, customer: (view) => view.customerName.toLowerCase(), status: (view) => view.status },
   defaultSort: { key: "recent", dir: "desc" },
@@ -131,10 +132,22 @@ export async function visibleContractViews(actor: Actor): Promise<ContractView[]
   return (await contractViewsAndSales(actor)).views;
 }
 
+/** To-do filters that depend on who asks, counted the same way as the dashboard does; null for every other status filter. */
+async function ownWorklist(actor: Actor, views: readonly ContractView[], status: string | undefined): Promise<ContractView[] | null> {
+  if (status === "changes-to-approve") return views.filter((view) => changeWaitsForApproval(view, isSuperAdmin(actor)));
+  if (status !== "returned-receipts") return null;
+  const rows = await listAll<{ contract: { id: string } | null }>("payments", "contract { id }", {
+    where: '{ status: { eq: "returned" }, submittedBy: { id: { eq: $me } } }', variableDefinitions: "$me: UUID!", variables: { me: actor.userId },
+  });
+  const ids = new Set(rows.map((row) => row.contract?.id));
+  return views.filter((view) => ids.has(view.id));
+}
+
 export async function listContractViews(actor: Actor, query: ListQuery) {
   requireAnyModule(actor, ["sales", "vip-products", "finance"]);
   const { views, sales } = await contractViewsAndSales(actor);
-  const result = listPage(views, { ...query, memberId: actor.identity.memberId, userId: actor.userId }, CONTRACT_LIST);
+  const worklist = await ownWorklist(actor, views, query.status);
+  const result = listPage(worklist ?? views, { ...query, ...(worklist ? { status: undefined } : {}), memberId: actor.identity.memberId, userId: actor.userId }, CONTRACT_LIST);
   if (query.page === undefined) return result;
   // The row menu needs verified money and the membership state of this page's contracts only.
   const flags = await Promise.all(result.items.map(async (view): Promise<[string, ContractRowFlags]> => {
@@ -159,8 +172,10 @@ export async function getContractView(actor: Actor, id: string): Promise<Contrac
   if (!view || !canSeeContractRecord(actor.identity, view)) throw notFound("Contract");
   // The detail header uses the same facts as its list row, so both show one action set.
   const [payments, membership] = await Promise.all([loadPaymentsOfContract(view.id, view.sale?.id ?? null), loadMembershipForContract(view.id)]);
+  const requester = [view.cancellation?.requestedBy].find((by) => by && /^[0-9a-f-]{32,36}$/i.test(by));
   return {
     ...view,
+    ...(view.cancellation ? { cancellationRequesterName: !requester ? null : (await dbRead<{ userAccounts: Array<{ displayName: string }> }>("query($ids: [UUID!]!) { userAccounts(where: { id: { in: $ids } }) { displayName } }", { ids: [requester] })).userAccounts[0]?.displayName ?? null } : {}),
     actionFlags: { ...saleActionFacts(sales.get(view.id) ?? null, payments), membershipActive: membership?.status === "active", hasCard: membership?.cardId != null },
   };
 }

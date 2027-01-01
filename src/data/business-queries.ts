@@ -95,6 +95,12 @@ export function useRejectCustomer() {
 export function useDeleteRejectedCustomer() {
   return useBusinessMutation((r, id: string) => r.customers.deleteRejected(id));
 }
+export function usePaymentSlips(customerId: string) {
+  return useBusinessQuery(`payment-slips:${customerId}`, (r, signal) => r.customers.paymentSlips(customerId, { signal }));
+}
+export function useAddPaymentSlip() {
+  return useBusinessMutation((r, v: { customerId: string; file: File }) => r.customers.addPaymentSlip(v.customerId, v.file));
+}
 export function useExportCustomers() {
   return useBusinessMutation((r, v: { format: "xlsx" | "csv" | "pdf"; count: number; ids?: string[] }) => r.customers.exportCustomers(v));
 }
@@ -399,8 +405,8 @@ export function usePaymentAction() {
 }
 
 // Memberships
-export function useMemberships() {
-  return useBusinessQuery("memberships", (r, signal) => r.memberships.list({ signal }));
+export function useMemberships({ enabled = true } = {}) {
+  return useBusinessQuery("memberships", (r, signal) => r.memberships.list({ signal }), enabled);
 }
 /** Staff Customer Search (UI21): runs only from the minimum search length. */
 export function useCustomerLookup(term: string) {
@@ -515,7 +521,7 @@ export function useCommissionClawbacks(enabled: boolean) {
 
 export function useCommissionClawbackAction() {
   return useBusinessMutation((r, input: { kind: "collect"; id: string; amountCentavos: number; reference: string } | { kind: "writeOff"; id: string; reason: string }) => (
-    input.kind === "collect" ? r.commissions.recordRecovery(input.id, input) : r.commissions.writeOff(input.id, input.reason)
+    input.kind === "collect" ? r.commissions.recordRecovery(input.id, { amountCentavos: input.amountCentavos, reference: input.reference }) : r.commissions.writeOff(input.id, input.reason)
   ));
 }
 

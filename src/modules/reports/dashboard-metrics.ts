@@ -6,6 +6,7 @@ import type { MembershipView } from "@/data/contracts/membership-repository";
 import type { PaymentView } from "@/data/contracts/payment-repository";
 import type { SaleView } from "@/data/contracts/sale-repository";
 import type { Customer } from "@/modules/customers/types";
+import type { IgpReceipt, IgpSale } from "@/modules/igp/types";
 import { collectionStateFor, paymentCountedDate } from "@/modules/finance/rules";
 import { confirmedValueInPeriod, teamSales } from "@/modules/sales/rules";
 import type { OrgMember } from "@/modules/organization/types";
@@ -99,6 +100,11 @@ export function countPendingPaymentVerifications(payments: readonly Pick<Payment
 /** The activation queue: pending memberships (doc 06 section 5). */
 export function countPendingMembershipActivations(memberships: readonly Pick<MembershipView, "status">[]) {
   return memberships.filter((membership) => membership.status === "pending").length;
+}
+
+/** A property sale with a receipt Finance can verify now: receipts of a sale still waiting for approval cannot be verified yet. */
+export function hasIgpReceiptToVerify(sale: Pick<IgpSale, "status"> & { receipts: readonly Pick<IgpReceipt, "status">[] }) {
+  return (sale.status === "approved" || sale.status === "defaulted") && sale.receipts.some((receipt) => receipt.status === "submitted");
 }
 
 /** Same filter as the Finance Cancellations page. */

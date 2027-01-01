@@ -5,7 +5,8 @@ import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
 import { Check, CircleCheck, Copy, Pencil, Wrench, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { useRegistrationApplications, useRegistrationReview } from "@/data/queries";
+import { notify } from "@/shared/components/modern/app-toaster";
+import { useRegistrationApplications, useRegistrationReview, useRequestPasswordReset } from "@/data/queries";
 import type { RegistrationApplication, RegistrationStatus } from "@/modules/accreditation/types";
 import {
   REGISTRATION_STATUS_LABEL,
@@ -122,6 +123,7 @@ export function RegistrationApplicationsPage({ embedded = false }: { embedded?: 
   const isRowUnread = useUnreadRows("registration");
   const programOptions = useProgramCategoryLabels();
   const review = useRegistrationReview();
+  const passwordReset = useRequestPasswordReset();
   const canReview = canReviewRegistrations(identity);
   const canDecide = canDecideRegistrations(identity);
   const [search, setSearch] = useState("");
@@ -188,11 +190,22 @@ export function RegistrationApplicationsPage({ embedded = false }: { embedded?: 
     if (!action) return;
     setApproveError(undefined);
     try {
-      await review.approve.mutateAsync({ id: action.id, approvedStart });
+      const approved = await review.approve.mutateAsync({ id: action.id, approvedStart });
       toast.success("Application approved.", { description: "The Outsourced Seller record was created and the accreditation number issued." });
       setAction(null);
+      if (approved.accountId) void sendPasswordEmail(approved.accountId);
     } catch (failure) {
       setApproveError(failure instanceof Error ? failure.message : "Could not approve this application.");
+    }
+  };
+
+  // The approval is already saved here, so a failed email never looks like a failed approval.
+  const sendPasswordEmail = async (accountId: string) => {
+    try {
+      const { message } = await passwordReset.mutateAsync(accountId);
+      toast.success("Password email requested.", { description: message });
+    } catch {
+      notify.warning("The application is approved, but the password email was not sent.", "Open the seller in Sales Network and choose Reset Password.");
     }
   };
 

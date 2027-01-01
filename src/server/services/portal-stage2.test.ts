@@ -254,6 +254,7 @@ describe.skipIf(!up)("member portal stage 2 (emulators)", () => {
 
   it("says plainly that something else is not a card code", async () => {
     for (const text of ["hello", "AFH1.123", "https://example.test/AFH1"]) expect(errorOf(await scan(text))).toMatchObject({ status: 422, error: { code: "validation_failed", message: "This is not an AFhomes card QR code." } });
+    expect(errorOf(await scan(`AFVIP-${"0a1b".repeat(8)}`))).toMatchObject({ status: 422, error: { message: "This is the printed card. Ask for the QR in the member's app, or search the VIP Number." } });
   }, 60_000);
 
   it("shows staff why a stopped card cannot be used, and gives the member no code", async () => {

@@ -12,7 +12,7 @@ import { composeCustomerName, customerRecordName, restrictCustomer, validateCust
 import { isEditableContractStatus, preferOpenContract } from "@/modules/contracts/rules";
 import type { Contract } from "@/modules/contracts/types";
 import type { Customer, CustomerDraftInput } from "@/modules/customers/types";
-import { hasOperationPermission } from "@/modules/identity/permissions";
+import { getGrantedModuleIds, hasOperationPermission } from "@/modules/identity/permissions";
 import { canSeeContractRecord, getCustomerScopeOwners, getVisibleCustomerIds, getVisibleMemberIds } from "@/modules/identity/record-scope";
 import { isSellableProduct } from "@/modules/vip/tier-options";
 import type { Actor } from "@/server/auth/actor";
@@ -140,7 +140,27 @@ async function sqlCustomerPage(actor: Actor, query: ListQuery & { page: number }
   return { items, total, nextCursor: start + items.length < total ? String(query.page + 1) : null, counts: { submitted: statusCounts.submitted ?? 0, draft: statusCounts.draft ?? 0 } };
 }
 
+/**
+ * Finance views every report without the Customers module (doc 11 section 7), so the customer report's own two reads (a page, and the
+ * rows of a period) give it only the columns that report shows. Every other customer read stays closed to Finance.
+ */
+const readsReportOnly = (actor: Actor, query: ListQuery) => {
+  if (query.page === undefined && !(query.from && query.to)) return false;
+  const modules = getGrantedModuleIds(actor.identity);
+  return !modules.has("customers") && modules.has("reports") && hasOperationPermission(actor.identity, "finance.reports.view");
+};
+
+async function customerReportRows(actor: Actor, query: ListQuery) {
+  const result = listPage(await loadCustomersWhere({ statuses: storedStatuses(query.status) }), { ...query, memberId: null, userId: actor.userId }, CUSTOMER_LIST);
+  const items = result.items.map((customer): Customer => ({
+    id: customer.id, displayName: customerRecordName(customer), branchId: customer.branchId, ownerMemberId: customer.ownerMemberId, status: customer.status,
+    customerNumber: customer.customerNumber, vipPlan: customer.vipPlan ?? null, createdAt: customer.createdAt, restricted: true,
+  }));
+  return query.page === undefined ? { ...result, items } : { ...result, items, contractLinks: {} };
+}
+
 export async function listCustomers(actor: Actor, query: ListQuery) {
+  if (readsReportOnly(actor, query)) return customerReportRows(actor, query);
   requireModule(actor, "customers");
   const sql = sqlListEligible(actor, query) ? await sqlCustomerPage(actor, query as ListQuery & { page: number }) : null;
   const members = sql ? [] : await loadScopeMembers();

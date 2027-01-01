@@ -255,7 +255,7 @@ describe.skipIf(!up)("property sales (IGP) on the emulators", () => {
     expect(countedDate.slice(0, 7)).not.toBe(month);
     const sources = await igp.listIgpPayrollSources();
     expect(sources.payments.filter(({ saleId: id }) => id === saleId)).toEqual([expect.objectContaining({ id: waiting.id, verifiedDate: manilaToday(), countedDate })]);
-    expect(sources.unverifiedSaleIds).not.toContain(saleId);
+    expect(sources.unverifiedSaleIds).not.toContain(saleSeriesNumber);
     testMonths.add(countedDate.slice(0, 7));
     const after = await payments.closeMonth(admin, countedDate.slice(0, 7));
     expect(after.igpGrossCollectionsCentavos).toBe(action.amountCentavos);

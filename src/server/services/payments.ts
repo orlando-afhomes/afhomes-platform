@@ -27,6 +27,8 @@ import { loadReservedPaperNumbers, PAPER_CLAIM_DEFINITION, PAPER_CLAIM_FIELD, pa
 import { isFullySettled } from "@/modules/finance/rules";
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+/** Doc 07 sections 5.1 and 8: only Cash gets an automatic number; every other method needs the one on its receipt or transfer. */
+const numberRequired = () => invalid("Enter the receipt or bank reference number.", { documentNo: "Enter the receipt or bank reference number." });
 const REFERENCE_INDEX = "payment_referenceNo_uidx";
 const DOCUMENT_INDEX = "payment_documentNo_uidx";
 
@@ -85,6 +87,7 @@ export async function submitPayment(actor: Actor, input: SubmitPaymentInput): Pr
   await assertActiveBank(input.method, input.bankId);
 
   const typed = input.documentNo?.trim() || null;
+  if (!typed && input.method !== "Cash") throw numberRequired();
   if (typed && (await paperNumberTaken(typed))) throw conflict("duplicate_number", "This OR or reference number is already used by another payment. A duplicate is not accepted.");
 
   const id = newId();
@@ -363,6 +366,7 @@ export async function resubmitPayment(actor: Actor, id: string, input: Partial<O
   if (method === "Cash" && !documentNo) {
     documentNo = await nextFreeCashDocumentNo(paidDate, purpose);
   }
+  if (!documentNo) throw numberRequired();
   if (documentNo && (await paperNumberTaken(documentNo, { paymentId: payment.id }))) {
     throw conflict("duplicate_number", "This OR or reference number is already used by another payment. A duplicate is not accepted.");
   }

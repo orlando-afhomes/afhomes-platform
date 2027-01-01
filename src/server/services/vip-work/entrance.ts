@@ -18,7 +18,7 @@ import { resolveCard } from "@/server/services/card-service";
 import { loadHolidayDates } from "@/server/repositories/booking";
 import { assertSecondPerson, conflict, invalid, today } from "@/server/services/common";
 import {
-  audit, card, count, dateValue, findRecord, insertFx, loadRecords, loadSetting, money, nextNumber, save, switchedOn, text, updateFx, visibleCards, visibleMemberships,
+  audit, card, count, dateValue, findRecord, insertFx, loadRecords, loadSetting, money, nextNumber, noCards, problemOf, save, switchedOn, text, updateFx, visibleCards, visibleMemberships,
 } from "@/server/services/vip-work/store";
 
 export type FeeSetting = { fees: { weekdayCentavos: number; weekendCentavos: number; from: string }[] };
@@ -61,15 +61,6 @@ const visitDetails = (visit: Visit) => [
 ].filter((item) => item.value);
 
 type Card = Awaited<ReturnType<typeof card>>;
-
-/** Why this card cannot be used at the gate today, in words for the guard; null when it can. */
-function problemOf(membership: Card["membership"]): string | null {
-  if (membership.cardState?.stopped) return "Card was stopped";
-  if (membership.status !== "active") return "Card is not active";
-  if (membership.financialHold) return "Card is on payment hold";
-  if (!membership.validityEndDate || membership.validityEndDate < today()) return membership.validityEndDate ? `Card expired on ${formatDate(membership.validityEndDate)}` : "Card has no validity date";
-  return null;
-}
 
 /** Companions get the card's discount only while the companion privilege is active. */
 const discountOf = (membership: Card["membership"], contract: Card["contract"]) =>
@@ -132,8 +123,10 @@ export async function view(actor: Actor): Promise<VipView> {
   const supervisor = hasOperationPermission(actor.identity, "vip.entrance.supervise");
   const record = hasOperationPermission(actor.identity, "vip.entrance.record");
   const cashier = hasOperationPermission(actor.identity, "vip.counter.collect");
+  const voidable = (item: (typeof visits)[number]) => enabled() && supervisor && item.status === "entered" && item.date === today() && !shut.has(item.date);
   return {
     enabled: enabled(),
+    notice: noCards(actor, cards),
     ...(enabled() ? { desk: await deskOf(actor, visits, shut) } : {}),
     forms: !enabled() ? [] : [
       ...(record ? [{ key: "visit", label: "Record Visit", fields: [cardField, { name: "qr", label: "Card QR Code", placeholder: "Scan or paste the card QR code", type: "text" as const },
@@ -149,13 +142,13 @@ export async function view(actor: Actor): Promise<VipView> {
         id: item.id, title: item.data.name, kind: item.status === "refused" ? "Refused" : "Visit", date: item.date,
         status: (item.status === "entered" && item.data.feeCentavos > 0 ? (item.data.paidBy ? `Paid · ${PAY_METHODS[item.data.paidBy]}` : "Waiting For Payment") : humanize(item.status)) + (item.data.secondVisit ? " · second visit today" : ""),
         summary: item.status === "refused" ? item.data.reason ?? "" : `${many(item.data.holders + item.data.companions, "guest")} · ${item.data.feeCentavos ? formatPeso(item.data.feeCentavos) : "Free"}`,
-        details: visitDetails(item.data),
+        details: [...visitDetails(item.data), ...(voidable(item) && !mayPay(actor, item.createdByUser) ? [{ label: "To Void", value: "You recorded this visit. Another person must void it." }] : [])],
         slip: item.status === "refused" ? undefined : slipText(item.data, item.date),
         ticket: item.status === "refused" ? undefined : ticketOf(item.data, item.date),
         actions: [
           ...(enabled() && item.status === "entered" && item.data.feeCentavos > 0 && !shut.has(item.date) && mayPay(actor, item.createdByUser) && (item.data.paidBy ? supervisor : cashier)
             ? [{ key: "pay", label: item.data.paidBy ? "Change Payment" : "Mark Paid", fields: [{ name: "method", label: "Paid By", type: "select" as const, required: true, initial: item.data.paidBy ?? "cash", options: Object.entries(PAY_METHODS).map(([value, label]) => ({ value, label })) }] }] : []),
-          ...(enabled() && supervisor && item.status === "entered" && item.date === today() && !shut.has(item.date)
+          ...(voidable(item) && mayPay(actor, item.createdByUser)
             ? [{ key: "void", label: "Void Visit", danger: true, fields: [{ name: "reason", label: "Reason", placeholder: "Why is this visit voided?", type: "textarea" as const, required: true }] }] : []),
         ],
       })),

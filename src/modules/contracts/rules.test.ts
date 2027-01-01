@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PaymentScheme, VipProduct } from "@/modules/vip/types";
-import { buildNonStandardSchedule, buildSchedule, creditTransferSplit, finalizationHolds, nonStandardPaymentCode, nonStandardTermErrors, preferOpenContract, tierChangeDirection, vipNumberStatus } from "./rules";
+import { buildNonStandardSchedule, buildSchedule, changeWaitsForApproval, creditTransferSplit, finalizationHolds, nonStandardPaymentCode, nonStandardTermErrors, preferOpenContract, termsWaitForFinance, tierChangeDirection, vipNumberStatus } from "./rules";
 import type { Contract } from "./types";
 import { paymentSchemeTierTerms } from "@/modules/vip/rules";
 
@@ -153,6 +153,30 @@ describe("finalizationHolds for Non-Standard contracts", () => {
     expect(finalizationHolds({ ...base, nonStandard: { ...terms, approvedBy: "dev-admin" } })).toEqual(["Non-Standard terms need Finance confirmation."]);
     expect(finalizationHolds({ ...base, nonStandard: { ...terms, approvedBy: "dev-admin", confirmedBy: "dev-finance" } })).toEqual([]);
     expect(finalizationHolds({ ...base, classification: "S" })).toEqual([]);
+  });
+});
+
+describe("queues for terms and card level changes (doc 05 §13, doc 06 §9.3)", () => {
+  const contract = (change: object) => ({ status: "finalized", classification: "S", ...change }) as Contract;
+
+  it("puts Non-Standard terms and both kinds of change in Finance's queue", () => {
+    expect(termsWaitForFinance(contract({ status: "submitted", classification: "N", nonStandard: { approvedBy: "admin", confirmedBy: null } }))).toBe(true);
+    expect(termsWaitForFinance(contract({ termsAmendment: { status: "pending_finance" } }))).toBe(true);
+    expect(termsWaitForFinance(contract({ tierChange: { status: "pending_finance" } }))).toBe(true);
+    for (const status of ["pending_admin", "confirmed", "returned"]) expect(termsWaitForFinance(contract({ termsAmendment: { status }, tierChange: { status } }))).toBe(false);
+    expect(termsWaitForFinance(contract({ status: "cancelled", tierChange: { status: "pending_finance" } }))).toBe(false);
+  });
+
+  it("gives the approver only the changes they may approve", () => {
+    expect(changeWaitsForApproval(contract({ termsAmendment: { status: "pending_admin" } }), false)).toBe(true);
+    expect(changeWaitsForApproval(contract({ tierChange: { status: "pending_admin" } }), false)).toBe(true);
+    expect(changeWaitsForApproval(contract({ tierChange: { status: "pending_finance" } }), true)).toBe(false);
+    const special = [contract({ classification: "N", tierChange: { status: "pending_admin" } }), contract({ classification: "N", termsAmendment: { status: "pending_admin", productCode: "S1" } })];
+    for (const item of special) {
+      expect(changeWaitsForApproval(item, false)).toBe(false);
+      expect(changeWaitsForApproval(item, true)).toBe(true);
+    }
+    expect(changeWaitsForApproval(contract({ classification: "N", termsAmendment: { status: "pending_admin" } }), false)).toBe(true);
   });
 });
 

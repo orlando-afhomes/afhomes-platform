@@ -288,6 +288,27 @@ describe.skipIf(!up)("membership and Stay Points end to end (emulators)", () => 
     expect((await records.loadMemberships()).find((item) => item.id === pending.id)!.financialHold).toBe(false);
   }, 120_000);
 
+  it("keeps a pending membership out of the list while a reversal leaves a balance, and brings the same record back", async () => {
+    if (!createdProduct) await setupFixtures();
+    const { contract } = await settleContract({ schemeId: createdSchemeKey!, customerId: await ownCustomer("reopened") });
+    const pending = (await records.loadMemberships()).find((item) => item.contractId === contract.id)!;
+    createdMembershipIds.push(pending.id);
+    const listed = async () => (await membership.list(admin)).find((item) => item.contractId === contract.id);
+    expect(await listed()).toMatchObject({ id: pending.id, status: "pending" });
+
+    const balanceRow = (await records.loadPaymentsOfContract(contract.id, null)).filter((item) => item.status === "verified").at(-1)!;
+    await payments.adjustPayment(finance, balanceRow.id, { kind: "reversal", amountCentavos: balanceRow.amountCentavos, reason: "F7 test reversal before activation" });
+    expect(await listed()).toBeUndefined();
+    expect((await records.loadMemberships()).some((item) => item.id === pending.id)).toBe(true);
+
+    const replacement = await payments.submitPayment(clerk, {
+      contractId: contract.id, purpose: "full" as never, amountCentavos: balanceRow.amountCentavos, method: "Cash", paidDate: manilaToday(),
+      referenceNo: `F7-${suffix}-reopen-${Math.floor(Math.random() * 1_000_000)}`,
+    });
+    await payments.verifyPayment(finance, replacement.id);
+    expect(await listed()).toMatchObject({ id: pending.id, status: "pending" });
+  }, 120_000);
+
   it("keeps a gift that was due before the hold, even if nobody had recorded it", async () => {
     if (!createdProduct) await setupFixtures();
     const { contract } = await settleContract({ schemeId: createdSchemeKey!, customerId: await ownCustomer("due") });

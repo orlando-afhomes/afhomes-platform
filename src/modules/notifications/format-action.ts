@@ -7,6 +7,8 @@ const ACRONYMS = new Set(["IGP", "VIP", "AA", "OST", "IST", "CSV", "ID", "OR"]);
  * Longer phrases come first so "compassionate waiver" wins over "waiver".
  */
 const PLAIN_WORDS: [RegExp, string][] = [
+  // Deleting a custom role only switches it off; the role stays on record.
+  [/^role deleted$/g, "role deactivated"],
   [/\bcompassionate waiver\b/g, "gift exception"],
   [/\bwaiver\b/g, "gift exception"],
   [/\bclawback\b/g, "payback"],

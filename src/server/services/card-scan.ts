@@ -1,6 +1,6 @@
 import "server-only";
 import { hasPortalAccess, portalNotice } from "@/modules/customer-portal/access";
-import { parseCardCode } from "@/modules/customer-portal/card-code";
+import { looksLikePrintedCode, parseCardCode, PRINTED_CARD } from "@/modules/customer-portal/card-code";
 import type { CardScanResult } from "@/modules/customer-portal/types";
 import type { Membership } from "@/modules/membership/types";
 import type { Actor } from "@/server/auth/actor";
@@ -19,7 +19,7 @@ const oldCode = () => conflict("card_code_old", "This QR code no longer works. A
 /** The card behind a QR code, checked against the present holder, card number and app access on every use. */
 export async function resolveCardCode(code: string): Promise<ScannedCard> {
   const parsed = parseCardCode(code);
-  if (!parsed) throw invalid("This is not an AFhomes card QR code.");
+  if (!parsed) throw invalid(looksLikePrintedCode(code) ? PRINTED_CARD : "This is not an AFhomes card QR code.");
   const { portalAccess } = await dbRead<{ portalAccess: { id: string; version: number; customer: { id: string; displayName: string; customerNumber: string | null }; membership: MembershipRow } | null }>(
     `query($id: UUID!) { portalAccess(id: $id) { id version customer { id displayName customerNumber } membership { ${MEMBERSHIP_FIELDS} } } }`, { id: parsed.accessId });
   if (!portalAccess) throw oldCode();

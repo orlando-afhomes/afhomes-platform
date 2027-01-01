@@ -12,6 +12,8 @@ export type CustomerPage = ListPageResult<Customer> & {
 /** `probe`: the camera's quick read of a live frame. Leave it off for a photo that is saved or uploaded (full read). */
 export type ScanIdOptions = MockAsyncOptions & { probe?: boolean };
 
+export type PaymentSlip = { slipId: string; fileName: string; size: number; contentType: string; uploadedAt: string; url: string };
+
 export interface CustomerRepository {
   list(options?: MockAsyncOptions): Promise<Customer[]>;
   /** Additive cursor API for future large directories; list() remains compatible. Page sizes are 1–100. */
@@ -38,6 +40,9 @@ export interface CustomerRepository {
   correct(id: string, input: CustomerDraftInput, reason: string, options?: MockAsyncOptions): Promise<Customer>;
   /** Audited export of the records visible to the identity (capped at 5,000). */
   exportCustomers(input: { format: "xlsx" | "csv" | "pdf"; count: number; ids?: string[] }, options?: MockAsyncOptions): Promise<Customer[]>;
+  /** Payment slips sent as proof only (07 section 5.1). Empty, with `canAdd` false, for a person who may not see them. */
+  paymentSlips(id: string, options?: MockAsyncOptions): Promise<{ items: PaymentSlip[]; canAdd: boolean }>;
+  addPaymentSlip(id: string, file: File, options?: MockAsyncOptions): Promise<PaymentSlip>;
   /** Reads a Government ID photo for the application form; the photo is not stored. Suggestions only, never identity verification. */
   scanIdPhoto(image: Blob, options?: ScanIdOptions): Promise<ScanResult>;
 }

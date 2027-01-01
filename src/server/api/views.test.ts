@@ -73,7 +73,7 @@ describe.skipIf(!up)("read endpoints for the screens (emulators)", () => {
       payment_insert(data: $payment)
     }`, {
       cancelled: { ...common, id: contractIds[0], classification: "S", priceCentavos: "7200000", status: "cancelled", createdAt, details: { genealogy: details.genealogy } },
-      requested: { ...common, id: contractIds[1], classification: "S", priceCentavos: "7200000", status: "under_review", createdAt, details: { ...details, cancellation: { status: "requested" } } },
+      requested: { ...common, id: contractIds[1], classification: "S", priceCentavos: "7200000", status: "under_review", createdAt, details: { ...details, cancellation: { status: "requested", requestedBy: userAccounts[0].id } } },
       sale: { ...common, contractId: contractIds[1], branchId: "branch-b", valueCentavos: "7200000", recordedDate: date, status: "pending", details: { team: details.genealogy } },
       payment: { customerId: buyer.id, contractId: contractIds[1], purpose: "reservation", amountCentavos: "100000", method: "Cash", paidDate: date, status: "submitted", submittedById: userAccounts[0].id, submittedAt: createdAt },
     });
@@ -120,6 +120,15 @@ describe.skipIf(!up)("read endpoints for the screens (emulators)", () => {
     expect(one.body.contract.id).toBe(id);
     expect((await get(routes.contract.GET, scope.outsider, `/api/v1/contracts/${id}`, { id })).status).toBe(404);
     expect((await get(routes.contract.GET, scope.identity, "/api/v1/contracts/nope", { id: "nope" })).status).toBe(404);
+  }, 60_000);
+
+  it("names the person who asked for a cancellation", async () => {
+    const one = await get(routes.contract.GET, "sample-admin", `/api/v1/contracts/${contractIds[1]}`, { id: contractIds[1] });
+    expect(one.status).toBe(200);
+    const { dbRead } = await import("@/server/db");
+    const { userAccounts } = await dbRead<{ userAccounts: { displayName: string }[] }>("query($ids: [UUID!]!) { userAccounts(where: { id: { in: $ids } }) { displayName } }", { ids: [one.body.contract.cancellation.requestedBy] });
+    expect(userAccounts[0]?.displayName).toBeTruthy();
+    expect(one.body.contract.cancellationRequesterName).toBe(userAccounts[0]!.displayName);
   }, 60_000);
 
   it("lists receipts with the label, submitter and approval-blocked flag", async () => {

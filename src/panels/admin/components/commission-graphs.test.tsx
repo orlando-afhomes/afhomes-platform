@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { CommissionMovement } from "@/modules/reports/commission-movement";
@@ -17,8 +17,15 @@ const movement: CommissionMovement = {
 
 const CommissionGraphs = () => useCommissionGraphs(true).section;
 
+// The sample report is from 2026, so the clock stays in 2026: these screens open on the current month or year.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-23T04:00:00Z"));
+});
+
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   localStorage.clear();
 });
 

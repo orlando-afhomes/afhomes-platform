@@ -130,7 +130,7 @@ describe.skipIf(!up)("VIP rate schedule issuance (emulators)", () => {
       expect(issued.vipNumber).toBeTruthy();
       createdVipNumbers.push(issued.vipNumber!);
       const frozen = (await records.loadSale(sale.id))!;
-      expect(frozen.commissionRates).toEqual([{ memberId: seller.id, role: "DSC", rateBp: 850 }]);
+      expect(frozen.commissionRates).toEqual([{ memberId: seller.id, role: "DSC", rateBp: 850, source: "schedule", issuedOn: today, effectiveFrom: today, effectiveUntil: today }]);
 
       // Editing the current period later must not alter the issued sale's frozen rate.
       const edited = await commissions.editRatePeriod(admin, currentPeriod.id, {
@@ -138,7 +138,7 @@ describe.skipIf(!up)("VIP rate schedule issuance (emulators)", () => {
         effectiveFrom: today, effectiveUntil: today, version: currentPeriod.version, reason: "Rate issuance test edit after issue",
       });
       expect(edited).toMatchObject({ rateBp: 950, version: 2 });
-      expect((await records.loadSale(sale.id))!.commissionRates).toEqual([{ memberId: seller.id, role: "DSC", rateBp: 850 }]);
+      expect((await records.loadSale(sale.id))!.commissionRates).toEqual([{ memberId: seller.id, role: "DSC", rateBp: 850, source: "schedule", issuedOn: today, effectiveFrom: today, effectiveUntil: today }]);
 
       // Reaching 40% releases commission at the frozen 8.5% rate (5,400,000 x 850bp = 459,000 centavos), not 9.5%.
       await payAndVerify(contract.id, "installment", 1_160_000, today);
@@ -177,7 +177,7 @@ describe.skipIf(!up)("VIP rate schedule issuance (emulators)", () => {
     expect((await records.loadContract(overrideContract.id))!.contract.vipNumber).toBeTruthy();
     createdVipNumbers.push((await records.loadContract(overrideContract.id))!.contract.vipNumber!);
     expect((await records.loadSale(overrideSale.id))!.commissionRates).toEqual([
-      { memberId: override.memberId, role: "DSC", rateBp: 700 },
+      { memberId: override.memberId, role: "DSC", rateBp: 700, source: "override", issuedOn: today, effectiveFrom: null },
     ]);
 
     // With no override and no covering period, a paid reservation is verified but no VIP Number is issued.
@@ -209,7 +209,7 @@ describe.skipIf(!up)("VIP rate schedule issuance (emulators)", () => {
       const issued = (await records.loadContract(contract.id))!.contract;
       expect(issued.vipNumber).toBeTruthy();
       createdVipNumbers.push(issued.vipNumber!);
-      expect((await records.loadSale(sale.id))!.commissionRates).toEqual([{ memberId: seller.id, role: "DSC", rateBp: 900 }]);
+      expect((await records.loadSale(sale.id))!.commissionRates).toEqual([{ memberId: seller.id, role: "DSC", rateBp: 900, source: "schedule", issuedOn: today, effectiveFrom: today, effectiveUntil: today }]);
     } finally {
       const latest = (await commissions.rateDirectory(admin)).periods;
       const current = createdPeriod ? latest.find((item) => item.id === createdPeriod!.id) : undefined;

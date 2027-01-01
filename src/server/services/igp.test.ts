@@ -35,6 +35,15 @@ describe.skipIf(!up)("property sales (IGP) on the emulators", () => {
   let sellerMemberId = "";
   let referrerMemberId: string;
 
+  /** The whole frozen rate a sale keeps when the rate comes from today's schedule period (doc 08 §9.3). */
+  async function scheduledRate(memberId: string, designation: "SM" | "SSM", role: "DSC" | "DRI", rateBp: number) {
+    const today = manilaToday();
+    const period = (await commissions.rateDirectory(admin)).periods.find((item) =>
+      item.product === "IGP" && item.designation === designation && item.role === role && item.effectiveFrom <= today
+      && (item.effectiveUntil === null || item.effectiveUntil >= today))!;
+    return { memberId, role, rateBp, source: "schedule", issuedOn: today, effectiveFrom: period.effectiveFrom, effectiveUntil: period.effectiveUntil };
+  }
+
   beforeAll(async () => {
     igp = await import("@/server/services/igp");
     igpCatalogService = await import("@/server/services/igp-catalog");
@@ -100,7 +109,7 @@ describe.skipIf(!up)("property sales (IGP) on the emulators", () => {
     });
     expect(sale?.seriesNumber).toMatch(/^A\d{6}\d{4}\d[CT]\d{2}[SN]$/);
     expect(sale?.status).toBe("pending");
-    expect(sale?.commissionRates).toEqual([{ memberId: seller.id, role: "DSC", rateBp: 300 }]);
+    expect(sale?.commissionRates).toEqual([await scheduledRate(seller.id, "SM", "DSC", 300)]);
     expect(sale?.documents.map((document) => document.key)).toContain("cts");
     saleId = sale!.id;
     saleSeriesNumber = sale!.seriesNumber;
@@ -127,8 +136,8 @@ describe.skipIf(!up)("property sales (IGP) on the emulators", () => {
     const corrected = await igp.actIgp(admin, { type: "correct", id: saleId!, input: { priceCentavos: 199_000_000, referrerMemberId, reason: "Corrected within the same band." } });
     expect(corrected?.priceCentavos).toBe(199_000_000);
     expect(corrected?.commissionRates).toEqual([
-      { memberId: sellerMemberId, role: "DSC", rateBp: 300 },
-      { memberId: referrerMemberId, role: "DRI", rateBp: 100 },
+      await scheduledRate(sellerMemberId, "SM", "DSC", 300),
+      await scheduledRate(referrerMemberId, "SSM", "DRI", 100),
     ]);
     const reloaded = (await igp.igpRegister(admin)).sales.find((item) => item.id === saleId)!;
     expect(reloaded.priceCentavos).toBe(199_000_000);
@@ -143,7 +152,7 @@ describe.skipIf(!up)("property sales (IGP) on the emulators", () => {
     await igp.actIgp(admin, { type: "correct", id: saleId!, input: { priceCentavos: 199_000_000, referrerMemberId: null, reason: "Remove the referrer." } });
     const cleared = (await igp.igpRegister(admin)).sales.find((item) => item.id === saleId)!;
     expect(cleared.referrerMemberId).toBeNull();
-    expect(cleared.commissionRates).toEqual([{ memberId: sellerMemberId, role: "DSC", rateBp: 300 }]);
+    expect(cleared.commissionRates).toEqual([await scheduledRate(sellerMemberId, "SM", "DSC", 300)]);
   }, 60_000);
 
   it("resolves both roles when correcting a legacy IGP sale with no frozen rates", async () => {
@@ -155,8 +164,8 @@ describe.skipIf(!up)("property sales (IGP) on the emulators", () => {
     });
     const corrected = await igp.actIgp(admin, { type: "correct", id: saleId!, input: { priceCentavos: 199_000_000, referrerMemberId, reason: "Legacy rate backfill." } });
     expect(corrected?.commissionRates).toEqual([
-      { memberId: sellerMemberId, role: "DSC", rateBp: 300 },
-      { memberId: referrerMemberId, role: "DRI", rateBp: 100 },
+      await scheduledRate(sellerMemberId, "SM", "DSC", 300),
+      await scheduledRate(referrerMemberId, "SSM", "DRI", 100),
     ]);
     await igp.actIgp(admin, { type: "correct", id: saleId!, input: { priceCentavos: 199_000_000, referrerMemberId: null, reason: "Legacy rate test cleanup." } });
   }, 60_000);
@@ -179,7 +188,7 @@ describe.skipIf(!up)("property sales (IGP) on the emulators", () => {
     });
     try {
       const overridden = await record();
-      expect(overridden?.commissionRates).toEqual([{ memberId: sellerMemberId, role: "DSC", rateBp: 450 }]);
+      expect(overridden?.commissionRates).toEqual([{ memberId: sellerMemberId, role: "DSC", rateBp: 450, source: "override", issuedOn: today, effectiveFrom: null }]);
       if (overridden) {
         createdIgpSaleIds.push(overridden.id);
         createdSeriesNumbers.push(overridden.seriesNumber);

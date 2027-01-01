@@ -16,6 +16,7 @@ describe.skipIf(!up)("permanent data cleanup (emulators)", () => {
   let superAdmin: Awaited<ReturnType<typeof import("@/server/auth/actor").requireActor>>;
   let admin: typeof superAdmin;
   const suffix = Date.now();
+  const payoutListIds: string[] = [];
 
   beforeAll(async () => {
     cleanup = await import("@/server/services/data-cleanup");
@@ -31,6 +32,8 @@ describe.skipIf(!up)("permanent data cleanup (emulators)", () => {
 
   afterAll(async () => {
     await cleanup.setTestingMode(superAdmin, false);
+    // An emptied list for a real month would stop that month's own list from being prepared in the next test file.
+    for (const id of payoutListIds) await db.dbWrite(`mutation($id: UUID!) { commissionPayoutList_delete(id: $id) }`, { id });
     // The disposable test database is reset on emulator restart; notes are removed by the note tests.
     await db.dbWrite(`mutation { auditEvent_deleteMany(where: { action: { in: ["TEST_PURGE", "DATA_CLEANUP_PURGED", "CLOSED_MONTH_CHANGED_AFTER_CLOSE"] } }) }`).catch(() => undefined);
   });
@@ -436,6 +439,7 @@ describe.skipIf(!up)("permanent data cleanup (emulators)", () => {
     const commissionId = newId();
     const clawbackId = newId();
     const payoutListId = newId();
+    payoutListIds.push(payoutListId);
     const relatedAuditId = newId();
     const recipient = (await db.dbRead<{ members: Array<{ id: string }> }>(`query { members(limit: 1) { id } }`)).members[0];
     const displayName = `Full Purge ${suffix}`;
@@ -534,6 +538,7 @@ describe.skipIf(!up)("permanent data cleanup (emulators)", () => {
     const commissionId = newId();
     const clawbackId = newId();
     const payoutListId = newId();
+    payoutListIds.push(payoutListId);
     const now = new Date().toISOString();
     const memberName = `Purge Member ${suffix}`;
     const insertMember = async (id: string, displayName: string, designation: string, parentId: string | null) =>

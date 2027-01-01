@@ -211,7 +211,7 @@ describe.skipIf(!up)("VIP Number post-commit recheck recovery (emulators)", () =
       const issued = (await records.loadContract(contract.id))!.contract;
       expect(issued.vipNumber).toBeTruthy();
       createdVipNumbers.push(issued.vipNumber!);
-      expect((await records.loadSale(sale.id))!.commissionRates).toEqual([{ memberId: seller.id, role: "DSC", rateBp: 900 }]);
+      expect((await records.loadSale(sale.id))!.commissionRates).toEqual([{ memberId: seller.id, role: "DSC", rateBp: 900, source: "schedule", issuedOn: today, effectiveFrom: today, effectiveUntil: today }]);
       const remaining = await db.dbRead<{ vipIssuanceRechecks: Array<{ contractId: string }> }>(`query { vipIssuanceRechecks { contractId } }`);
       expect(remaining.vipIssuanceRechecks.some((job) => job.contractId === "*")).toBe(false);
     } finally {
@@ -254,7 +254,7 @@ describe.skipIf(!up)("VIP Number post-commit recheck recovery (emulators)", () =
       const issued = (await records.loadContract(contract.id))!.contract;
       expect(issued.vipNumber).toBeTruthy();
       createdVipNumbers.push(issued.vipNumber!);
-      expect((await records.loadSale(sale.id))!.commissionRates).toEqual([{ memberId: seller.id, role: "DSC", rateBp: 900 }]);
+      expect((await records.loadSale(sale.id))!.commissionRates).toEqual([{ memberId: seller.id, role: "DSC", rateBp: 900, source: "schedule", issuedOn: today, effectiveFrom: today, effectiveUntil: today }]);
     } finally {
       control.pauseArmed = false;
       control.pauseRateContext = null;

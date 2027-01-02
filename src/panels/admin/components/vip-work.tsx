@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { Banknote, Check, ClipboardCheck, Lock, OctagonX, Printer } from "lucide-react";
+import { Banknote, Check, ClipboardCheck, Lock, OctagonX, Printer, ScanLine } from "lucide-react";
 import { toast } from "sonner";
 import { useOperation, useVipAct, useVipArea } from "@/data/business-queries";
 import type { VipActionResult, VipArea, VipField, VipForm, VipRow } from "@/data/contracts/vip-work";
+import { looksLikePointsCode, looksLikePrintedCode, parseCardCode } from "@/modules/customer-portal/card-code";
 import { VIP_AREA_OPERATIONS } from "@/modules/vip-work/access";
 import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table";
 import { DetailActions } from "@/shared/components/modern/detail-actions";
@@ -21,6 +22,7 @@ import { Button } from "@/shared/ui/button";
 import { CloseDayDialog } from "./close-day";
 import { printTicket } from "./entrance-slip";
 import { RecordVisitDialog } from "./record-visit";
+import { CardScanDialog } from "./scan-dialog";
 import { VipSettingsPanel } from "./vip-settings";
 
 /** Which VIP areas this account may open. */
@@ -84,6 +86,10 @@ const FORM_LOOK: Record<string, { icon: typeof Check; variant: "primary" | "indi
   close: { icon: Lock, variant: "indigo" },
 };
 
+/** Codes the server can read or explain. Any other QR never leaves the device. */
+const isCardCode = (code: string) => looksLikePointsCode(code) || looksLikePrintedCode(code) || parseCardCode(code) !== null;
+const isPayment = (key: string) => key === "pay" || key === "collect-stay";
+
 /** One VIP counter area: its forms and records, as the server describes them. */
 export function VipWorkPanel({ area }: { area: VipArea }) {
   const query = useVipArea(area);
@@ -122,7 +128,7 @@ export function VipWorkPanel({ area }: { area: VipArea }) {
         ] }] : []}
         footer={row && (row.actions.length || row.slip) ? (
           <DetailActions actions={[
-            ...row.actions.map((item) => ({ key: item.key, label: item.label, icon: item.danger ? OctagonX : item.key === "pay" ? Banknote : Check, variant: item.danger ? "destructive" as const : item.key === "pay" ? "primary" as const : undefined, onClick: () => setForm({ form: item, id: row.id }) })),
+            ...row.actions.map((item) => ({ key: item.key, label: item.label, icon: item.danger ? OctagonX : isPayment(item.key) ? Banknote : Check, variant: item.danger ? "destructive" as const : isPayment(item.key) ? "primary" as const : undefined, onClick: () => setForm({ form: item, id: row.id }) })),
             ...(row.slip ? [{ key: "print", label: "Print Slip", icon: Printer, variant: "info" as const, onClick: () => printSlip(row) }] : []),
           ]} />
         ) : undefined} />
@@ -138,6 +144,7 @@ function VipDialog({ area, form, id, onDone, onClose }: { area: VipArea; form: V
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(form.fields.map((field) => [field.name, field.initial ?? ""])));
   const [fileName, setFileName] = useState<string>();
   const [error, setError] = useState<string>();
+  const [scanning, setScanning] = useState<VipField | null>(null);
   const set = (name: string) => (value: string) => setValues((current) => ({ ...current, [name]: value }));
 
   const submit = async () => {
@@ -152,10 +159,27 @@ function VipDialog({ area, form, id, onDone, onClose }: { area: VipArea; form: V
     }
   };
 
+  /** A scan only fills in the card. The form is still checked and saved as usual. */
+  const scan = async (field: VipField, qr: string) => {
+    setError(undefined);
+    try {
+      const { card } = await action.mutateAsync({ action: "scan", id: null, values: { qr } });
+      if (card && field.options?.some((option) => option.value === card)) set(field.name)(card);
+      else setError("This card cannot be used here now.");
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not read the card.");
+    }
+  };
+
   const draw = (field: VipField) => {
     const props = { label: field.label, required: field.required, value: values[field.name] ?? "", onChange: set(field.name) };
     switch (field.type) {
-      case "select": return <SelectField key={field.name} {...props} options={field.options ?? []} />;
+      case "select": return field.scan ? (
+        <div key={field.name} className="tw:flex tw:flex-col tw:gap-2">
+          <SelectField {...props} options={field.options ?? []} />
+          <Button type="button" variant="outline" className="tw:self-start" disabled={action.isPending} onClick={() => setScanning(field)}><ScanLine aria-hidden="true" />Scan Card</Button>
+        </div>
+      ) : <SelectField key={field.name} {...props} options={field.options ?? []} />;
       case "textarea": return <TextAreaField key={field.name} {...props} placeholder={field.placeholder} />;
       case "date": return <StandardDateField key={field.name} {...props} />;
       case "checkbox": return <CheckboxField key={field.name} label={field.label} checked={values[field.name] === "true"} onChange={(checked) => set(field.name)(checked ? "true" : "")} />;
@@ -169,6 +193,7 @@ function VipDialog({ area, form, id, onDone, onClose }: { area: VipArea; form: V
     <FormDialog open title={form.label} description={form.description} submitText={form.label} submitVariant={form.danger ? "destructive" : "default"} scrollBody
       pending={action.isPending} error={error} onClose={onClose} onSubmit={() => void submit()}>
       {form.fields.map(draw)}
+      {scanning ? <CardScanDialog accepts={isCardCode} hint="Hold the QR of the member's app, or their points QR, in front of the camera." onClose={() => setScanning(null)} onScan={(qr) => void scan(scanning, qr)} /> : null}
     </FormDialog>
   );
 }

@@ -55,11 +55,11 @@ export function lockCard(membership: { id: string; version?: number; cardState?:
   };
 }
 
-/** First actual use starts the yearly gift schedule (doc 09, 2026-12-27). */
-export function firstUse(membership: { id: string; deemedPadDate?: string | null }): Fx[] {
+/** First actual use starts the yearly gift schedule (doc 09, 2026-12-27). `on` is the real day, when it is written down later. */
+export function firstUse(membership: { id: string; deemedPadDate?: string | null }, on = today()): Fx[] {
   return membership.deemedPadDate ? [] : [{
     definition: "$padId: UUID!, $pad: Date!",
     field: "pad: membership_updateMany(where: { id: { eq: $padId }, deemedPadDate: { isNull: true } }, data: { deemedPadDate: $pad })",
-    variables: { padId: membership.id, pad: today() },
+    variables: { padId: membership.id, pad: on },
   }];
 }

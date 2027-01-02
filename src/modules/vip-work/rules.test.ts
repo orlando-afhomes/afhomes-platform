@@ -47,4 +47,11 @@ describe("VIP counter and hotel rules", () => {
     expect(problems).toHaveLength(9);
     expect(problems.join(" ")).toContain("SLIP-3: not in the POS lines");
   });
+
+  it("checks an optional slip when a line names it, and does not miss it otherwise", () => {
+    const line = { line: 2, date: "2026-12-27", time: "10:00", counter: "Hotel Front Desk", billNo: "H-1", cashier: "A", officer: "V", type: "VIP Discount", amountCentavos: 10_000, reference: "HS-1", cardNo: "X" };
+    const slip = { number: "HS-1", amountCentavos: 20_000, voided: false, points: false, date: "2026-12-27", optional: true };
+    expect(checkPosLines([{ ...line, billNo: "H-2", reference: "HS-2" }], [slip, { ...slip, number: "HS-2", amountCentavos: 10_000 }], [], [])).toEqual([]);
+    expect(checkPosLines([line], [slip], [], []).join()).toContain("HS-1");
+  });
 });

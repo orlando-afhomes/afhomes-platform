@@ -66,7 +66,7 @@ export function VipSettingsPanel({ settings }: { settings: VipSettings }) {
 
   const addRoom: Edit = { action: "room", title: "Add Room", values: { units: "1", from: today }, fields: [field("name", "Room Name", "text", "Deluxe Suite"), field("units", "Number Of Rooms", "number"), field("price", "Price Per Night", "number"), field("from", "Starts On", "date")] };
   const changeFees: Edit = { action: "fees", title: "Change Fees", description: "The old fees are used until the new ones start.", values: { weekday: centavosToInputText(fee?.weekdayCentavos), weekend: centavosToInputText(fee?.weekendCentavos), from: today }, fields: [field("weekday", "Weekday", "number"), field("weekend", "Weekend And Holiday", "number"), field("from", "Starts On", "date")] };
-  const counterFields = [field("name", "Counter Name", "text", "Front Desk"), field("hasOfficer", "This counter has a VIP Officer", "checkbox")];
+  const counterFields = [field("name", "Counter Name", "text", "Front Desk"), field("hasOfficer", "This counter has a VIP Officer", "checkbox"), field("hotelDesk", "Hotel or resort front desk: may take Stay Points for rooms", "checkbox")];
   const officerFields = [field("name", "Officer Name")];
   const limitFields = [field("visitsPerMonth", "Visits A Month", "number"), field("companionsPerVisit", "Companions A Visit", "number"), field("minutesBetween", "Minutes Between Two Counters", "number"), field("repeatsSameCashier", "Slips With The Same Cashier", "number")];
 
@@ -102,7 +102,7 @@ export function VipSettingsPanel({ settings }: { settings: VipSettings }) {
       note: fees.next && fees.next !== fee ? `${formatPeso(fees.next[key])} starting ${formatDate(fees.next.from)}` : `${fee.from > today ? "Starts" : "Since"} ${formatDate(fee.from)}`,
       value: formatPeso(fee[key]),
     })) : []),
-    counters: () => settings.counters.map((item) => ({ key: item.name, name: item.name, note: item.hasOfficer ? "Has a VIP Officer" : "No VIP Officer", edit: { action: "counter", title: "Edit Counter", values: { previous: item.name, name: item.name, hasOfficer: item.hasOfficer ? "true" : "" }, fields: counterFields }, remove: { what: "counter", key: item.name, label: item.name } })),
+    counters: () => settings.counters.map((item) => ({ key: item.name, name: item.name, note: [item.hasOfficer ? "Has a VIP Officer" : "No VIP Officer", item.hotelDesk ? "Takes Stay Points" : ""].filter(Boolean).join(" · "), edit: { action: "counter", title: "Edit Counter", values: { previous: item.name, name: item.name, hasOfficer: item.hasOfficer ? "true" : "", hotelDesk: item.hotelDesk ? "true" : "" }, fields: counterFields }, remove: { what: "counter", key: item.name, label: item.name } })),
     officers: () => settings.officers.map((name) => ({ key: name, name, edit: { action: "officer", title: "Edit Officer", values: { previous: name, name }, fields: officerFields }, remove: { what: "officer", key: name, label: name } })),
     limits: () => ([["Visits A Month", String(limits.visitsPerMonth)], ["Companions A Visit", String(limits.companionsPerVisit)], ["Minutes Between Two Counters", `${limits.minutesBetween} min`], ["Slips With The Same Cashier", String(limits.repeatsSameCashier)]] as const).map(([name, value]) => ({ key: name, name, value })),
     pos: () => [{ key: "pos", name: "Date Format", value: settings.posDateFormat }],

@@ -5,6 +5,13 @@ import type { VipView } from "@/data/contracts/vip-work";
 import { json, renderWithApi } from "@/test/api-harness";
 import { VipWorkPanel } from "./vip-work";
 
+const scanned = vi.hoisted(() => ({ code: "" }));
+// The camera is tested with its own dialog; here it reads the code at once.
+vi.mock("./scan-dialog", () => ({
+  CardScanDialog: ({ onScan, onClose, accepts }: { onScan: (code: string) => void; onClose: () => void; accepts: (code: string) => unknown }) =>
+    <button type="button" onClick={() => { if (accepts(scanned.code)) onScan(scanned.code); onClose(); }}>Hold QR</button>,
+}));
+
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 afterEach(() => {
@@ -44,4 +51,37 @@ it("sends the values of a new form and of a row action", async () => {
   await user.type(dialog.getByRole("textbox", { name: /Reason/ }), "Wrong card");
   await user.click(dialog.getByRole("button", { name: "Void Visit" }));
   await vi.waitFor(() => expect(sent[1]).toEqual({ action: "void", id: "row-1", values: { reason: "Wrong card" } }));
+}, 60_000);
+
+it("fills in the card from a scan, and tells staff when the card cannot be used", async () => {
+  const user = userEvent.setup();
+  const sent: { action: string; values: Record<string, string> }[] = [];
+  const slip: VipView = { enabled: true, rows: [], forms: [{ key: "slip", label: "New Slip", fields: [
+    { name: "card", label: "Card", type: "select", required: true, scan: true, options: [{ value: "m1", label: "Ana Reyes" }] },
+    { name: "idChecked", label: "I checked the member's photo ID.", type: "checkbox", required: true },
+  ] }] };
+  renderWithApi(<VipWorkPanel area="counter" />, "dev-admin", (url, init) => {
+    if (!url.pathname.startsWith("/api/v1/vip/")) return undefined;
+    if (init?.method !== "POST") return json(slip);
+    const body = JSON.parse(String(init.body));
+    sent.push(body);
+    return json({ message: "Done.", ...(body.action === "scan" ? { card: body.values.qr === "AFPTS-1" ? "m1" : "m2" } : {}) });
+  });
+
+  await user.click(await screen.findByRole("button", { name: "New Slip" }));
+  const scan = async (code: string) => {
+    scanned.code = code;
+    await user.click(screen.getByRole("button", { name: "Scan Card" }));
+    await user.click(await screen.findByRole("button", { name: "Hold QR" }));
+  };
+  await scan("https://example.com");
+  expect(sent).toEqual([]);
+  await scan("AFPTS-2");
+  expect(await screen.findByText("This card cannot be used here now.")).toBeInTheDocument();
+  await scan("AFPTS-1");
+  await vi.waitFor(() => expect(sent.at(-1)).toEqual({ action: "scan", id: null, values: { qr: "AFPTS-1" } }));
+  await vi.waitFor(() => expect(screen.queryByText("This card cannot be used here now.")).not.toBeInTheDocument());
+  await user.click(screen.getByRole("checkbox", { name: /photo id/i }));
+  await user.click(within(screen.getByRole("dialog", { name: "New Slip" })).getByRole("button", { name: "New Slip" }));
+  await vi.waitFor(() => expect(sent.at(-1)).toEqual({ action: "slip", id: null, values: { card: "m1", idChecked: "true" } }));
 }, 60_000);

@@ -51,7 +51,7 @@ export async function act(actor: Actor, input: VipActionInput): Promise<VipActio
       return put(actor, "entrance", FEE_DEFAULT, (value) => ({ fees: [...value.fees.filter((item) => item.from !== fee.from), fee] }));
     }
     case "counter": {
-      const item = { name: text(input, "name", "the counter"), hasOfficer: input.values["hasOfficer"] === "true" };
+      const item = { name: text(input, "name", "the counter"), hasOfficer: input.values["hasOfficer"] === "true", hotelDesk: input.values["hotelDesk"] === "true" };
       // `previous` is the old name when a counter is renamed.
       const previous = text(input, "previous", "the old name", false);
       return put(actor, "counter", COUNTER_DEFAULT, (value) => ({ ...value, counters: [...value.counters.filter((other) => other.name !== item.name && other.name !== previous), item] }));

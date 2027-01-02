@@ -33,7 +33,16 @@ Where each job is done. Screens show only what your account may do.
 ## Roles to create on the Roles screen
 | Role | Permissions |
 |---|---|
-| VIP Officer | Membership module; Counter approval |
-| Cashier | Membership module; Counter payment |
-| Supervisor | Membership module; Entrance supervisor, Counter supervisor |
+| VIP Officer | Membership module; Counter approval; Record Scope: All sales |
+| Cashier | Membership module; Counter payment; Record Scope: All sales, if this cashier also makes slips |
+| Supervisor | Membership module; Entrance supervisor, Counter supervisor; Record Scope: All sales |
 | Accounting | Membership module; Daily counter check, VIP reports |
+
+Without the record scope **All sales**, the list of cards is empty.
+
+## Added on 2027-01-02
+- **Scan Card** is on New Slip, hotel New Booking and the entrance form. It finds the card; still check the ID.
+- **Paper slips after an outage:** type the slip's own number and its real day and time. The system refuses a day on which the card was not valid or belonged to someone else.
+- **Paper entrance visits** are saved as Waiting For Payment. Another person marks them paid.
+- **Ready roles:** on the Roles screen, choose a VIP template (VIP Officer, Cashier, Supervisor, Accounting) instead of ticking each box.
+- **Second cardholder of a Gold card:** give their own app code on the card's page after checking their own ID.

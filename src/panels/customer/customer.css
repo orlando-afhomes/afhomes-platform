@@ -32,6 +32,9 @@ html:has(.member-root[data-size="extra"]:not([style*="none"])) { font-size: 130%
 .member-lead { color: var(--color-text-secondary); }
 .member-main { flex: 1; display: flex; flex-direction: column; min-width: 0; padding-bottom: calc(4.9rem + env(safe-area-inset-bottom, 0px)); }
 
+/* The second cardholder's pages have no tabs to leave room for. */
+.member-main--plain { padding-bottom: env(safe-area-inset-bottom, 0px); }
+
 /* ---- top bar and tabs ---- */
 .member-bar {
   position: sticky;
@@ -67,10 +70,16 @@ html:has(.member-root[data-size="extra"]:not([style*="none"])) { font-size: 130%
   border-top: 1px solid var(--color-border-strong);
   background: var(--color-bg-surface-raised);
 }
-.member-tabs__link { display: grid; justify-items: center; align-content: center; gap: 0.1rem; min-height: 4.5rem; color: var(--color-text-secondary); font-size: 1rem; font-weight: 500; line-height: 1.2; }
-.member-tabs__link svg { width: 1.7rem; height: 1.7rem; }
+.member-tabs__link { position: relative; display: grid; justify-items: center; align-content: center; gap: 0.1rem; min-height: 4.5rem; color: var(--color-text-secondary); font-size: 1rem; font-weight: 500; line-height: 1.2; transition: color 200ms; }
+.member-tabs__link > * { z-index: 2; }
+.member-tabs__link svg { grid-area: 1 / 1; align-self: center; width: 1.7rem; height: 1.7rem; transition: color 200ms; }
 .member-tabs__link[aria-current] { color: var(--color-brand-primary); font-weight: 700; }
-.member-tabs__link[aria-current] svg { width: 3.4rem; height: 1.95rem; padding: 0.22rem 0; border-radius: 999px; background: var(--color-brand-primary); color: var(--color-member-foil); }
+.member-tabs__link[aria-current] svg { scale: 0.89; color: var(--color-member-foil); }
+
+/* The highlight of the chosen tab or choice. It slides (glide.tsx) above the boxes beside it and below their words. */
+.member-pill { position: absolute; z-index: 1; inset: -2px; border-radius: 0.85rem; background: var(--color-brand-primary); transform-origin: 0 0; pointer-events: none; visibility: hidden; }
+:is([aria-current], [aria-pressed="true"]) > .member-pill { visibility: visible; }
+.member-tabs__link > .member-pill { position: static; z-index: 1; grid-area: 1 / 1; width: 3.4rem; height: 1.95rem; border-radius: 999px; }
 .member-tabs__link:focus-visible { outline-color: var(--color-state-focus) !important; outline-offset: -4px !important; }
 
 /* ---- notice and connection ---- */
@@ -118,10 +127,16 @@ html:has(.member-root[data-size="extra"]:not([style*="none"])) { font-size: 130%
 /* Quiet buttons on the dark green. */
 :is(.member-head, .member-wallet) .member-button--quiet { border-color: var(--color-on-dark); color: var(--color-on-dark); }
 :is(.member-head, .member-wallet) .member-button--quiet:hover { background: var(--color-on-dark-hover); }
+/* Fills as each step arrives (send-button.tsx). Both fills keep the words readable. */
+.member-send { position: relative; isolation: isolate; overflow: hidden; }
+.member-send::before { content: ""; position: absolute; inset: 0; z-index: -1; border-bottom: 0.3rem solid var(--color-accent-light); background: var(--color-brand-deep); transform: scaleX(var(--member-sent, 0)); transform-origin: 0 50%; transition: transform 300ms var(--member-ease); }
+.member-send.member-button--gold::before { border-color: var(--color-brand-primary); background: var(--color-accent-light); }
 .member-button--small { width: auto; min-height: 3rem; padding-block: 0.35rem; }
 .member-call__number { display: block; font-size: 1rem; font-weight: 500; }
 .member-more { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 3.25rem; padding: 0.5rem 0.25rem; border-bottom: 1px solid var(--color-border-strong); color: var(--color-brand-primary); font-weight: 600; line-height: 1.3; }
 .member-more svg { flex: none; width: 1.4rem; height: 1.4rem; }
+.member-more > span:first-child { flex: 1; }
+.member-more .member-tag { flex: none; }
 .member-wallet .member-more { border-color: var(--color-on-dark-faint); color: var(--color-on-dark); }
 .member-more:hover span { text-decoration: underline; text-underline-offset: 0.2em; }
 
@@ -215,8 +230,10 @@ html:has(.member-root[data-size="extra"]:not([style*="none"])) { font-size: 130%
 .member-claim__saved:empty { display: none; }
 .member-switch { width: 3.5rem; height: 2rem; background: var(--color-text-muted); }
 .member-switch[data-checked] { background: var(--color-brand-primary); }
-.member-switch [data-slot="switch-thumb"] { width: 1.6rem; height: 1.6rem; translate: 0.2rem; }
+.member-switch [data-slot="switch-thumb"] { width: 1.6rem; height: 1.6rem; translate: 0.2rem; transition: translate 200ms var(--member-ease), scale 200ms var(--member-ease); }
 .member-switch [data-slot="switch-thumb"][data-checked] { translate: 1.7rem; }
+/* The knob is squashed while it is pressed and while the choice is saved, then slides over and settles. */
+:is(.member-tick:active, .member-tick[data-busy]) .member-switch [data-slot="switch-thumb"] { scale: 1.2 0.86; }
 .member-party { position: relative; isolation: isolate; overflow: hidden; justify-items: center; align-content: center; min-height: 24rem; text-align: center; }
 .member-party > * { animation: member-rise 600ms var(--member-ease) both; }
 .member-party > .member-party__sparks { position: absolute; inset: 0; z-index: -1; pointer-events: none; animation: none; }
@@ -245,6 +262,37 @@ html:has(.member-root[data-size="extra"]:not([style*="none"])) { font-size: 130%
 .member-select > svg { position: absolute; top: 1rem; right: 0.9rem; width: 1.5rem; height: 1.5rem; pointer-events: none; }
 .member-thanks { justify-items: center; text-align: center; }
 .member-thanks > svg { width: 3.25rem; height: 3.25rem; color: var(--color-success-strong); }
+
+.member-shot { display: grid; justify-items: start; gap: 0.6rem; }
+.member-shot img { width: auto; max-width: 100%; max-height: 16rem; border: 1px solid var(--color-border-strong); border-radius: 0.85rem; }
+.member-shot__buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+
+/* ---- messages, and places and services ---- */
+.member-message { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.35rem 0.75rem; min-height: 4rem; padding: 0.9rem 0.25rem; border-bottom: 1px solid var(--color-border-strong); line-height: 1.4; }
+.member-message > div { display: grid; gap: 0.25rem; }
+.member-message p { overflow-wrap: anywhere; }
+.member-message[data-new] .member-message__text { font-weight: 700; }
+.member-message__day { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; color: var(--color-text-secondary); font-size: 1.0625rem; }
+.member-message > svg { width: 1.4rem; height: 1.4rem; color: var(--color-brand-primary); }
+.member-place { display: grid; align-content: start; overflow: hidden; border-radius: 1.15rem; background: var(--color-bg-surface-raised); box-shadow: 0 0 0 1px var(--color-border-default), var(--shadow-soft); }
+.member-place__photo { position: relative; aspect-ratio: 16 / 9; background: var(--color-brand-deep); }
+.member-place__photo img { object-fit: cover; }
+.member-place__drawing { position: absolute; right: 0.6rem; bottom: 0.5rem; padding: 0.1rem 0.6rem; border-radius: 999px; background: var(--color-member-photo-shade-strong); color: var(--color-on-dark); font-size: 0.875rem; }
+.member-place__words { display: grid; justify-items: start; gap: 0.6rem; padding: 1rem 1.1rem 1.15rem; }
+.member-place__words h2 { overflow-wrap: anywhere; }
+.member-place__words h3 { font-size: 1.125rem; font-weight: 700; }
+.member-tour { display: grid; justify-items: start; gap: 0.8rem; padding-top: 1.25rem; scroll-margin-top: 4.5rem; }
+.member-tour > .member-columns { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(21rem, 100%), 1fr)); width: 100%; }
+.member-tour figcaption { padding: 0.8rem 1.1rem 1rem; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.member-list { display: grid; gap: 0.35rem; padding-left: 1.25rem; list-style: disc; }
+
+/* ---- rooms and tables ---- */
+.member-wide { grid-column: 1 / -1; }
+.member-booking { display: grid; gap: 0.75rem; padding-block: 1rem; }
+.member-booking h3 { font-size: 1.25rem; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.member-booking__status { font-weight: 700; color: var(--color-brand-primary); }
+.member-booking__confirm { display: grid; gap: 0.75rem; }
+.member-textarea { width: 100%; height: auto; min-height: 6.5rem; padding-block: 0.75rem; }
 
 /* ---- home ---- */
 .member-hero { position: relative; isolation: isolate; overflow: hidden; background: var(--color-brand-deep); color: var(--color-on-dark); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45); }
@@ -304,6 +352,7 @@ html:has(.member-root[data-size="extra"]:not([style*="none"])) { font-size: 130%
 .member-years { display: grid; gap: 0.9rem; }
 .member-years__item { display: grid; align-content: start; gap: 0.3rem; padding: 1rem 1.1rem; border-radius: 1.15rem; background: var(--color-bg-surface-raised); box-shadow: 0 0 0 1px var(--color-border-default), var(--shadow-soft); }
 .member-years__item[data-current] { background: var(--color-brand-soft); box-shadow: 0 0 0 2px var(--color-brand-primary); }
+.member-years__top h3 { font-size: 1.25rem; font-weight: 700; line-height: 1.2; }
 .member-years__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.3rem 0.75rem; }
 .member-years__points { margin-top: 0.35rem; font: 600 1.5rem/1.2 var(--font-display), Georgia, serif; }
 .member-years .member-facts { margin-top: 0.4rem; border-top: 1px solid var(--color-border-strong); }
@@ -370,12 +419,13 @@ html:has(.member-root[data-size="extra"]:not([style*="none"])) { font-size: 130%
 .member-rules li[data-done] { color: var(--color-success-strong); font-weight: 600; }
 
 /* ---- choices, sign out and the picture editor ---- */
-.member-choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); gap: 0.6rem; }
+.member-choice { isolation: isolate; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); gap: 0.6rem; }
 .member-choice--stack { grid-template-columns: minmax(0, 1fr); }
-.member-choice__item { height: auto; min-height: 3.25rem; padding: 0.4rem 0.75rem; border: 2px solid var(--color-text-muted); border-radius: 0.85rem; background: var(--color-bg-surface-raised); color: var(--color-text-primary); font-size: 1.125rem; letter-spacing: 0; text-transform: none; white-space: normal; }
+.member-choice__item { position: relative; height: auto; min-height: 3.25rem; padding: 0.4rem 0.75rem; border: 2px solid var(--color-text-muted); border-radius: 0.85rem; background: var(--color-bg-surface-raised); color: var(--color-text-primary); font-size: 1.125rem; letter-spacing: 0; text-transform: none; white-space: normal; }
 .member-choice__item--large { font-size: 1.3rem; }
 .member-choice__item--extra { font-size: 1.45rem; }
-.member-choice__item[aria-pressed="true"] { border-color: var(--color-brand-primary); background: var(--color-brand-primary); color: var(--color-on-dark); }
+.member-choice__item > span:not(.member-pill) { position: relative; z-index: 2; }
+.member-choice__item[aria-pressed="true"] { border-color: var(--color-brand-primary); color: var(--color-on-dark); }
 .member-leave { display: grid; gap: 0.75rem; margin-top: 0.75rem; padding-top: 1.1rem; border-top: 1px solid var(--color-border-strong); }
 .member-dialog { gap: 0.85rem; width: min(28rem, calc(100% - 1.5rem)); max-width: none; max-height: calc(100dvh - 1.5rem); overflow-y: auto; padding: 1.25rem; font-size: 1.1875rem; line-height: 1.45; }
 .member-dialog__title { font-size: 1.5rem; line-height: 1.2; }
@@ -388,6 +438,10 @@ html:has(.member-root[data-size="extra"]:not([style*="none"])) { font-size: 130%
 
 /* ---- skeletons: the same boxes as the real page ---- */
 .member-loading { display: contents; }
+/* The real page takes over from the gray shapes softly. Only what is inside the boxes fades, so the dark top never blinks. */
+:where(.member-hero__inner, .member-head, .member-wallet, .member-band, .member-years, .member-help) > :where(:not(.member-skeleton)),
+:where(.member-door__panel) > :where(:not([aria-busy])) { animation: member-arrive 200ms ease-out; }
+@keyframes member-arrive { from { opacity: 0.25; } }
 :is(.member-hero, .member-head, .member-wallet) .member-skeleton { opacity: 0.25; animation: none; }
 .member-skeleton--hello { width: min(100%, 20rem); height: 5.4rem; }
 .member-skeleton--figure { width: min(100%, 18rem); height: 9.4rem; }
@@ -401,6 +455,8 @@ html:has(.member-root[data-size="extra"]:not([style*="none"])) { font-size: 130%
 .member-skeleton--steps { width: min(100%, 30rem); height: 27rem; }
 .member-skeleton--claim { width: min(100%, 24rem); height: 8rem; }
 .member-skeleton--bill { min-height: 32rem; }
+.member-skeleton--rooms { grid-column: 1 / -1; height: 13rem; }
+.member-skeleton--place { min-height: 31rem; }
 .member-skeleton--auto { min-height: 7.5rem; }
 .member-skeleton--form { min-height: 35rem; }
 .member-skeleton--face { width: min(100%, 22rem); height: 12.25rem; }
@@ -461,9 +517,10 @@ html:has(.member-root[data-size="extra"]:not([style*="none"])) { font-size: 130%
   .member-tabs { position: static; display: flex; gap: 0.35rem; padding: 0; border: 0; background: none; }
   .member-tabs__link { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 3rem; padding: 0 1rem; border-radius: 0.8rem; color: var(--color-on-dark); font-size: 1.125rem; }
   .member-tabs__link:hover { background: var(--color-on-dark-hover); }
-  .member-tabs__link svg, .member-tabs__link[aria-current] svg { width: 1.4rem; height: 1.4rem; padding: 0; border-radius: 0; background: none; }
-  .member-tabs__link[aria-current] { background: var(--color-on-dark); color: var(--color-brand-deep); }
-  .member-tabs__link[aria-current] svg { color: var(--color-brand-primary); }
+  .member-tabs__link svg { width: 1.4rem; height: 1.4rem; }
+  .member-tabs__link > .member-pill { position: absolute; inset: 0; width: auto; height: auto; border-radius: 0.8rem; background: var(--color-on-dark); }
+  .member-tabs__link[aria-current] { color: var(--color-brand-deep); }
+  .member-tabs__link[aria-current] svg { scale: none; color: var(--color-brand-primary); }
   .member-tabs__link:focus-visible { outline-color: var(--color-on-dark) !important; outline-offset: 2px !important; }
   .member-bar__start, .member-bar__call { flex: 0 0 auto; }
   .member-bar__start { min-width: 9rem; }

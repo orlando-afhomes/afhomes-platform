@@ -628,12 +628,12 @@ Status: **built locally; not released.** The collaborator reported the owner's a
 1. **Customer is now an audit actor.** Events made by a member have the actor class `customer`, no staff account, and the membership as the record.
 2. **Events.** `MEMBER_APP_CODE_GIVEN` (staff), `MEMBER_APP_OPENED`, `MEMBER_APP_SIGN_IN`, `MEMBER_APP_LOCKED` and `MEMBER_APP_PHOTO_CHANGED` (member). Opened, sign-in and locked are security events and do not appear in Activity or the bell.
 3. **Never recorded:** the code, the PIN, a session token or a hash of any of them. Tries on an unknown VIP Number are counted only in the attempt limit.
-4. **Retention: pending owner decision.** Until these rows are decided nothing is deleted automatically, and they are not in `src/modules/audit/retention.ts` or on `/privacy`.
+4. **Retention: decided on 2026-12-31** (see the amendment at the end of this document). Nothing is deleted automatically.
 
 | Record | Kept for | Counted from |
 |---|---|---|
-| Member app picture | Pending owner decision (a replaced or removed picture is deleted at once) | Pending owner decision |
-| Member app access and sign-in session records | Pending owner decision | Pending owner decision |
+| Member app picture | 10 years, as customer personal data (a replaced or removed picture is deleted at once) | End of the relationship |
+| Member app access and sign-in session records | 10 years, as customer personal data | End of the relationship |
 
 5. **Permanent delete** of a customer or sale also removes the member app access, its sessions and the picture, and counts them in the delete note.
 
@@ -644,7 +644,7 @@ Status: **built locally; not released.** The collaborator reported the owner's a
 1. **Member events.** `MEMBER_POINTS_CLAIMED` and `MEMBER_AUTO_CLAIM_CHANGED` are history only and do not appear in Activity or the bell. `MEMBER_RECEIPT_SENT` appears there, because staff have to act on it.
 2. **Staff events.** `MEMBER_RECEIPT_SAVED`, `MEMBER_RECEIPT_DECLINED` and `RESORT_BILL_DECLINED` (with the reason). A bill entered from a scanned card notes "Card QR code scanned". The code itself is never recorded.
 3. **Permanent delete** of a customer or sale also removes the receipts the member sent, and counts them in the delete note.
-4. **Retention of member receipts: pending owner decision,** like the other member app records.
+4. **Retention of member receipts and their photos: 10 years** from the end of the calendar year, like other receipts (decided on 2026-12-31).
 
 ## Owner decision amendment (2026-12-27, VIP cards, Stay Points and counters)
 
@@ -655,3 +655,11 @@ This amendment takes precedence over earlier text in this document where they di
 3. **Email log.** Keep what was sent, to whom and when, without the QR code or keys. Each event sends one email.
 4. **Privacy.** Member name and email pass through the email provider (EmailJS). Turn off its email history, update the public Privacy Policy and have the owner approve the wording before any member email is sent.
 5. **Card misuse.** Findings keep evidence, notice and the member's answer; the member has 7 days. Steps for public offering of the discount: written warning; companion privileges suspended 3 months; suspended 1 year; withdrawn permanently. Termination for impersonation or staff collusion needs management approval and stays switched off until a signed Grant or Terms of Use allows it. **Waiting for company document.** No automatic sanction.
+
+## Amendment (2026-12-31, how long member app records are kept)
+
+Status: **recorded; not released.** Decided by the collaborator. It adds no new period: the member app records join two classes of the 2026-11-22 schedule, so `src/modules/audit/retention.ts` is unchanged. The Data Protection Officer and Legal may replace it.
+
+1. **Receipts members send, and their photos:** class "Payments, receipts, commissions and payouts", 10 years from the end of the calendar year.
+2. **Member picture, app access and sign-in records:** class "Customer and seller personal data", 10 years from the end of the relationship. A replaced or removed picture is deleted at once.
+3. `/privacy` names these records under "What we collect". Set its effective date on the day it is published.

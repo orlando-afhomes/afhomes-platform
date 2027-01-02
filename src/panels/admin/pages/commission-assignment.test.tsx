@@ -51,6 +51,14 @@ it("combines eligible people and commission recipients into one list for the sel
   expect(push).toHaveBeenCalledWith("/admin/commissions/sellers/former?product=VIP&search=Sample");
 });
 
+it("leaves out the two rate columns for people who may not see the rates", async () => {
+  renderWithApi(<SellerCommissionsPanel />, "dev-finance", directoryApi);
+  const table = within(await screen.findByRole("table", { name: "Seller Commissions" }));
+  expect(table.getByText("Position")).toBeInTheDocument();
+  expect(table.queryByText("Today’s DSC")).toBeNull();
+  expect(table.queryByText("Today’s DRI")).toBeNull();
+});
+
 it("shows only the selected person's records for the selected product and restores the list filters", async () => {
   renderWithApi(<SellerCommissionDetails sellerId="former" />, "dev-super-admin", directoryApi);
   expect(await screen.findByRole("heading", { name: "Former Sample Referrer" })).toBeInTheDocument();

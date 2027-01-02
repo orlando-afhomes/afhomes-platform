@@ -16,6 +16,9 @@ export type MembershipView = Membership & {
   appAccess?: AppAccessState | null;
   /** Why no app code may be given now, in words for staff; null when one may be given. */
   appCodeProblem?: string | null;
+  /** The second cardholder of a Gold card and their own app access; filled only for the same staff, and only while that app is on. */
+  familyName?: string | null;
+  familyAccess?: AppAccessState | null;
 };
 
 /** Staff Customer Search card (copied from v2, UI21). Never public (owner ruling R11). */
@@ -60,4 +63,7 @@ export interface MembershipRepository {
   serviceCard(id: string, input: CardServiceInput, options?: MockAsyncOptions): Promise<MembershipView>;
   /** Gives a new one-time member app code. It cancels the previous code, the PIN and every open member session. The code is shown once. */
   issueAppCode(id: string, input: { idChecked: true }): Promise<AppCodeResult>;
+  /** The same for the second cardholder, who can only look. The main cardholder's access does not change. */
+  issueFamilyCode(id: string, input: { idChecked: true }): Promise<AppCodeResult>;
+  stopFamilyAccess(id: string, input: { reason: string }): Promise<{ ok: true }>;
 }

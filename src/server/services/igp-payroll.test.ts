@@ -55,7 +55,7 @@ describe("IGP payroll sources", () => {
 
     expect(result.payments).toEqual([]);
     expect(result.sales[0]).toMatchObject({ closedDealDate: null });
-    expect(result.unverifiedSaleIds).toEqual(["sale-1"]);
+    expect(result.unverifiedSaleIds).toEqual(["A26093000011T12S"]);
   });
 
   it("preserves recorded receipt reversals when calculating milestones", async () => {

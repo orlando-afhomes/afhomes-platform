@@ -8,8 +8,8 @@ configureEmulatorEnv();
 const up = await emulatorsUp();
 const { account } = await import("@/server/testing/sample-accounts");
 // QA1204-002: the first SM in ID order can sit under an ended (inactive) SSM, which the eligibility guard rejects.
-const activeParentSm = <T extends { id: string; designation: string; status: string; parentId?: string | null }>(members: T[]): T =>
-  members.find((member) => member.designation === "SM" && member.status === "active" && members.some((parent) => parent.id === member.parentId && parent.status === "active"))!;
+const activeParentSm = <T extends { id: string; designation: string; status: string; parentId?: string | null; aaNumber?: string | null }>(members: T[]): T =>
+  members.find((member) => member.designation === "SM" && member.status === "active" && member.aaNumber && members.some((parent) => parent.id === member.parentId && parent.status === "active"))!;
 
 describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
   let network: typeof import("@/server/services/sales-network");
@@ -40,6 +40,7 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
   const leaderTargetEmail = `f2-leader-target-${suffix}@afhomes.local`;
   const applicantEmail = `f2-applicant-${suffix}@example.com`;
   const conversionEmail = `f2-convert-${suffix}@afhomes.local`;
+  const clerkSellerEmail = `f2-clerk-seller-${suffix}@afhomes.local`;
   const istNoStaffEmail = `f2-ist-no-staff-${suffix}@afhomes.local`;
   const concurrentEmails = [1, 2].map((index) => `f2-concurrent-${index}-${suffix}@afhomes.local`);
 
@@ -76,7 +77,7 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
     for (const memberId of createdMemberIds) {
       await db.dbWrite(`mutation($id: UUID!) { member_delete(id: $id) }`, { id: memberId }).catch(() => undefined);
     }
-    for (const address of [email, roleTestEmail, workflowLinkEmail, workflowSellerEmail, leaderTargetEmail, applicantEmail, conversionEmail, istNoStaffEmail, ...concurrentEmails]) {
+    for (const address of [email, roleTestEmail, workflowLinkEmail, workflowSellerEmail, leaderTargetEmail, applicantEmail, conversionEmail, clerkSellerEmail, istNoStaffEmail, ...concurrentEmails]) {
       await getAuth(getAdminApp()).getUserByEmail(address).then((user) => getAuth(getAdminApp()).deleteUser(user.uid)).catch(() => undefined);
     }
   });
@@ -512,5 +513,80 @@ describe.skipIf(!up)("sales network and accreditation (emulators)", () => {
 
     const { loadStaffForAccount } = await import("@/server/repositories/organization");
     expect(await loadStaffForAccount(ist.accountId)).toBeNull();
+  });
+
+  it("follows a seller's email at sign-in, for an Administrator but not for the seller's team leader", async () => {
+    const member = (await network.listMembers(svd)).find((item) => item.id === ost.identity.memberId)!;
+    const target = await network.getMember(svd, member.id);
+    const { getAuth } = await import("firebase-admin/auth");
+    const { getAdminApp } = await import("@/server/firebase-admin");
+    const original = account("sample-ost").email;
+    const uid = (await getAuth(getAdminApp()).getUserByEmail(original)).uid;
+    const moved = `f2-moved-${suffix}@afhomes.local`;
+    const mobileNumber = target.sellerProfile!.mobileNumber;
+
+    await expect(network.updateMember(svd, member.id, { email: moved, mobileNumber: "09170000077" })).rejects.toMatchObject({ status: 403, code: "sign_in_email_protected" });
+    expect((await network.getMember(svd, member.id)).sellerProfile).toMatchObject({ email: target.sellerProfile!.email, mobileNumber });
+    await network.updateMember(svd, member.id, { email: target.sellerProfile!.email, mobileNumber: "09170000077" });
+    expect((await network.getMember(svd, member.id)).sellerProfile?.mobileNumber).toBe("09170000077");
+    expect((await getAuth(getAdminApp()).getUser(uid)).email).toBe(original);
+
+    try {
+      await network.updateMember(admin, member.id, { email: moved, mobileNumber });
+      expect((await getAuth(getAdminApp()).getUser(uid)).email).toBe(moved);
+      const { loadAccount } = await import("@/server/repositories/organization");
+      expect((await loadAccount(member.accountId!))?.email).toBe(moved);
+    } finally {
+      await network.updateMember(admin, member.id, { email: original });
+    }
+    expect((await getAuth(getAdminApp()).getUser(uid)).email).toBe(original);
+    // A person may change their own sign-in email.
+    const own = `f2-own-${suffix}@afhomes.local`;
+    const svdMail = account("sample-svd").email;
+    const svdUid = (await getAuth(getAdminApp()).getUserByEmail(svdMail)).uid;
+    try {
+      await network.updateMember(svd, svd.identity.memberId!, { email: own });
+      expect((await getAuth(getAdminApp()).getUser(svdUid)).email).toBe(own);
+    } finally {
+      await network.updateMember(admin, svd.identity.memberId!, { email: svdMail });
+    }
+  }, 60_000);
+
+  it("keeps a clerk's seller pending, and lets the clerk set its photo only until the approval", async () => {
+    const parent = activeParentSm(await network.listMembers(admin));
+    const seller = await network.createAccreditedSeller(clerk, {
+      mode: "OST", sellerIdentity: "new", designation: "OST", parentId: parent.id,
+      firstName: "Photo", middleName: "", noMiddleName: true, lastName: "Pending",
+      mobileNumber: "09170000011", dateOfBirth: "1990-01-01", email: clerkSellerEmail, initialPassword: "Emulator-only-123",
+      street: "1 Test Street", province: "Laguna", city: "Calamba", barangay: "Banlic", postalCode: "4027",
+      cardApplicationDate: "2025-08-01", programCategory: "vip_privilege_card_holder", vipCardLevel: "B1",
+      gender: "Male", civilStatus: "Single", governmentIdType: "Passport", governmentIdNumber: "P7654399",
+      approvedStart: "2025-09-01", accreditationStatus: "accredited", aaMethod: "automatic",
+    });
+    createdMemberIds.push(seller.memberId);
+    createdAccountIds.push(seller.accountId);
+    createdAccreditationIds.push(seller.accreditationId);
+    expect(seller.adminStatus).toBe("pending");
+
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+    const { avatarUrl } = await network.uploadSellerProfilePhoto(clerk, seller.memberId, png, "seller.png");
+    expect((await network.getMember(admin, seller.memberId)).sellerProfile?.profilePhotoUrl).toBe(avatarUrl);
+    await expect(network.uploadSellerProfilePhoto(hr, seller.memberId, png, "seller.png")).rejects.toMatchObject({ status: 403 });
+
+    await accreditation.updateAccreditationStatus(admin, seller.accreditationId, "active");
+    await expect(network.uploadSellerProfilePhoto(clerk, seller.memberId, png, "late.png")).rejects.toMatchObject({ status: 403 });
+    await network.uploadSellerProfilePhoto(admin, seller.memberId, png, "office.png");
+    await network.deleteSellerProfilePhoto(admin, seller.memberId);
+  }, 60_000);
+
+  it("refuses a team leader who deactivates their own record", async () => {
+    const own = svd.identity.memberId!;
+    try {
+      await expect(network.changeMemberStatus(svd, own, "inactive")).rejects.toMatchObject({ status: 403, message: expect.stringContaining("your own seller record") });
+      expect((await network.getMember(admin, own)).status).toBe("active");
+    } finally {
+      // The shared sample leader is always left active for the other tests.
+      if ((await network.getMember(admin, own)).status !== "active") await network.changeMemberStatus(admin, own, "active");
+    }
   });
 });

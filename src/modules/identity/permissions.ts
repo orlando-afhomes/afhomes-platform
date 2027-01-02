@@ -67,6 +67,8 @@ export type AdminOperation =
   | "reconciliation.manage"
   /** Approve a staff history-entry batch before its records are saved (Administrator, Super Administrator; never the person who entered it). Owner decision 2026-12-13. */
   | "history.approve"
+  /** Type and submit old sellers and old VIP sales (Clerk, Administrator, Super Administrator). Saving them needs another person with history.approve. */
+  | "history.enter"
   | "commission.approve"
   | "commission.payout"
   | "commission.payout.prepare"
@@ -351,6 +353,7 @@ export const SPECIAL_PERMISSION_GROUPS: ReadonlyArray<SpecialPermissionGroup> = 
       { operation: "finance.reconcile", label: "Finance reconciliation shortcut", description: "Show the reconciliation shortcut on the Finance dashboard." },
       { operation: "finance.reports.view", label: "Collections report", description: "View the Finance-only Payments Received report." },
       { operation: "reconciliation.manage", label: "Monthly Check", description: "Compare source totals, sign off or explain differences and switch the month." },
+      { operation: "history.enter", label: "Old records entry", description: "Type and submit sellers and VIP sales from before this system. Another Administrator approves them before they are saved." },
       { operation: "history.approve", label: "History approval", description: "Approve a staff history-entry batch before its records are saved. Administrator and Super Administrator only; never the person who entered it." },
       { operation: "commission.approve", label: "Commission approval", description: "Approve, cancel, edit a recorded rate or hold commissions, and save allowance reviews." },
       { operation: "commission.payout", label: "Commission payouts", description: "Record, confirm, bulk and void commission payouts." },
@@ -397,8 +400,8 @@ export const SPECIAL_PERMISSION_GROUPS: ReadonlyArray<SpecialPermissionGroup> = 
       { operation: "settings.security.manage", label: "Public Verify limit", description: "Change the public verification search limit. Super Administrator only." },
       { operation: "audit.read", label: "Read audit history", description: "View the privacy-projected audit log." },
       { operation: "audit.oversight", label: "Security and Compliance", description: "View security and session events in the separate oversight history. Never shows Super Administrator actions to another role." },
-      { operation: "redemption.book", label: "Redemption bookings", description: "Record, cancel or complete points bookings. Retired prototype; live use is not authorized." },
-      { operation: "redemption.configure", label: "Redemption setup", description: "Maintain the points table, holidays and venues. Retired prototype; live use is not authorized." },
+      { operation: "redemption.book", label: "Bookings", description: "Answer and record room stays, restaurant tables and the waiting list." },
+      { operation: "redemption.configure", label: "Booking setup", description: "Open or close a place and change its rooms, prices, table times and holidays." },
       { operation: "promos.manage", label: "Promo setup", description: "Create, edit and end Promo Points promos. Retired with the mock layer." },
       { operation: "promo-points.use", label: "Promo Points use", description: "Record and void Promo Points use. Retired with the mock layer." },
     ],
@@ -420,8 +423,8 @@ const ROLE_MODULE_GRANTS: Record<DevRole, readonly AdminModuleId[]> = {
   super_admin: [...BASE_MODULES, "departments", "roles", "staff", "accounts", "vip-products", "experiences", "sales-network", "sales-network-members", "sales-network-genealogy", "accreditation-registrations", "accreditation-records", "accreditation-renewals", ...BUSINESS_ADMIN_MODULES],
   admin: [...BASE_MODULES, "departments", "roles", "staff", "accounts", "vip-products", "experiences", "sales-network", "sales-network-members", "sales-network-genealogy", "accreditation-registrations", "accreditation-records", "accreditation-renewals", ...BUSINESS_ADMIN_MODULES],
   hr: [...BASE_MODULES, "departments", "staff"],
-  // Prototype-only General Service Department counter identity: scan and Promo Points use, no broad access.
-  gsd: [...BASE_MODULES, "stay-points"],
+  // Prototype-only General Service Department counter identity: scan, bookings and Promo Points use, no broad access.
+  gsd: [...BASE_MODULES, "stay-points", "redemption"],
   // Interim baseline (doc 01 §3.2: module set per role stays open): the Clerk enters customers, contracts, receipts
   // and new sellers. Seller entry needs the Sales Network area and its member list; approval stays with Admin.
   clerk: [...BASE_MODULES, "customers", "sales", "sales-network", "sales-network-members", "accreditation-registrations", "stay-points"],
@@ -642,7 +645,7 @@ export const MODULE_CATALOG: ReadonlyArray<{ id: AdminModuleId; label: string; g
   { id: "commissions", label: "Commissions", group: "Finance" },
   { id: "membership", label: "Membership", group: "Member Programs" },
   { id: "stay-points", label: "Stay Points", group: "Member Programs" },
-  { id: "redemption", label: "Redemption", group: "Member Programs" },
+  { id: "redemption", label: "Bookings", group: "Member Programs" },
   { id: "reports", label: "Reports", group: "Reports and Audit" },
   { id: "audit-logs", label: "Audit Logs", group: "Reports and Audit" },
 ];
@@ -710,6 +713,7 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
     "finance.reports.view",
     "reconciliation.manage",
     "history.approve",
+    "history.enter",
     "commission.approve",
     "commission.payout",
     "commission.payout.prepare",
@@ -795,6 +799,7 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
     "finance.reports.view",
     "reconciliation.manage",
     "history.approve",
+    "history.enter",
     "sales-network.create",
     "sales-network.manage",
     "sales-network.transfer",
@@ -845,7 +850,7 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
   // Prototype counter actions are scoped to a scanned cardholder in the repositories.
   gsd: ["customers.lookup", "stay-points.enter", "promo-points.use", "redemption.book"],
   // Doc 01 §3.7/§3.8: the Clerk enters and completes; never approves (no finance.verify, contracts.approve, membership.activate).
-  clerk: ["vip.datefix.request", "customers.manage", "customers.draft", "customers.lookup", "sales.viewAll", "customers.viewAll", "contracts.prepare", "payments.submit", "stay-points.enter", "vip.pos.upload", "vip.stay.manage", "vip.entrance.record", "commission.payout.prepare", "igp.enter", "promo-points.use", "sales-network.create"],
+  clerk: ["vip.datefix.request", "customers.manage", "customers.draft", "customers.lookup", "sales.viewAll", "customers.viewAll", "contracts.prepare", "payments.submit", "stay-points.enter", "vip.pos.upload", "vip.stay.manage", "vip.entrance.record", "commission.payout.prepare", "igp.enter", "promo-points.use", "sales-network.create", "history.enter"],
   finance: [
     "sales.viewAll",
     "commission.viewAll",

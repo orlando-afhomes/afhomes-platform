@@ -130,6 +130,13 @@ describe("buildContractMenuProps", () => {
     expect(keysOf(buildContractMenuProps(contractFixture({ classification: "N" }), { ...reviewerPerms, canRequestNonStandardLevelChange: true }, allContractCallbacks()))).toContain("change-card-level");
   });
 
+  it("keeps Change Terms for contract preparers; a seller's level request is Change Card", () => {
+    const seller: ContractMenuPerms = { ...reviewerPerms, canApprove: false, canApproveCustomer: false, isSuperAdmin: false, canRequestNonStandardLevelChange: true };
+    expect(keysOf(buildContractMenuProps(contractFixture(), seller, allContractCallbacks()))).toEqual([]);
+    expect(keysOf(buildContractMenuProps(contractFixture({ classification: "N" }), seller, allContractCallbacks()))).toEqual(["change-card-level"]);
+    expect(keysOf(buildContractMenuProps(contractFixture(), { ...seller, canPrepare: true }, allContractCallbacks()))).toContain("amend-terms");
+  });
+
   it("exposes the review action set for a submitted contract", () => {
     const contract = contractFixture({ arrangement: { schemeLabel: "Move A", status: "pending", approvedBy: null, approvedAt: null, approvalReference: null } });
     const menu = buildContractMenuProps(contract, { ...reviewerPerms, saleUnapproved: true }, allContractCallbacks());

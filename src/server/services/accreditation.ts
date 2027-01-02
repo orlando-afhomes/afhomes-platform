@@ -217,8 +217,8 @@ export async function suspendAccreditation(actor: Actor, recordId: string, input
   const reason = lifecycleReason(input.reason);
   const periods = getSuspensionPeriods(record);
   if (periods.some((period) => period.endDate === null)) throw conflict("suspension_open", "This seller already has an open suspension.");
-  // The new suspension is open, so any earlier period that ends after its start overlaps it.
-  if (periods.some((period) => (period.endDate ?? "9999-12-31") > startDate)) throw invalid("The suspension overlaps an earlier period.");
+  // The new suspension is open, so any earlier period that ends after its start overlaps it. A suspension cancelled before it began never ran.
+  if (periods.some((period) => (period.endDate ?? "9999-12-31") > startDate && (period.endDate ?? "9999-12-31") > period.startDate)) throw invalid("The suspension overlaps an earlier period.");
   const history: AccreditationRecord["history"] = [
     ...record.history,
     { operation: "suspended", newValue: startDate, reason, actorId: actor.userId, changedAt: nowIso() },
@@ -244,10 +244,12 @@ export async function liftSuspension(actor: Actor, recordId: string, input: Lift
   const reason = lifecycleReason(input.reason);
   const open = findOpenSuspension(getSuspensionPeriods(record));
   if (!open) throw conflict("no_open_suspension", "This seller has no open suspension to lift.");
-  if (liftDate < open.startDate) throw invalid("The lift date cannot be before the suspension start.");
+  // A suspension that has not started yet (a mistyped date) is cancelled; both entries stay in the history.
+  const cancelled = open.startDate > manilaToday();
+  if (!cancelled && liftDate < open.startDate) throw invalid("The lift date cannot be before the suspension start.");
   const history: AccreditationRecord["history"] = [
     ...historyWithOpenSuspension(record, open),
-    { operation: "suspension_lifted", newValue: liftDate, reason, actorId: actor.userId, changedAt: nowIso() },
+    { operation: "suspension_lifted", newValue: liftDate, reason: cancelled ? `Cancelled before it started. ${reason}` : reason, actorId: actor.userId, changedAt: nowIso() },
   ];
   await transact(actor, {
     variableDefinitions: "$id: UUID!, $liftDate: Date!, $history: Any!, $startDate: Date!, $version: Int!",
@@ -269,7 +271,7 @@ export async function endAccreditation(actor: Actor, recordId: string, input: En
   const reason = lifecycleReason(input.reason);
   if (record.effectiveDate && endDate < record.effectiveDate) throw invalid("The end date cannot be before the accreditation start.");
   const open = findOpenSuspension(getSuspensionPeriods(record));
-  if (open && endDate < open.startDate) throw invalid("The end date cannot be before the suspension start.");
+  if (open && endDate < open.startDate && open.startDate <= manilaToday()) throw invalid("The end date cannot be before the suspension start.");
   const history: AccreditationRecord["history"] = open ? historyWithOpenSuspension(record, open) : [...record.history];
   if (open) {
     history.push({ operation: "suspension_lifted", newValue: endDate, reason: `Accreditation ended (${input.kind}). ${reason}`, actorId: actor.userId, changedAt: nowIso() });

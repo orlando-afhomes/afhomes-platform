@@ -6,6 +6,7 @@ import { hasOperationPermission } from "@/modules/identity/permissions";
 import { looksLikeCardCode } from "@/modules/customer-portal/card-code";
 import { companionFee, companionNow, nightBucket } from "@/modules/vip-work/rules";
 import { composeCustomerName } from "@/modules/customers/rules";
+import { addDaysToDate, manilaDateOf } from "@/shared/lib/dates";
 import { formatDate } from "@/shared/lib/format-date";
 import { humanize } from "@/shared/lib/humanize";
 import { formatPeso } from "@/shared/lib/money";
@@ -14,23 +15,27 @@ import { requireOperation } from "@/server/auth/authorize";
 import { loadProducts } from "@/server/repositories/catalog";
 import { resolveCardCode } from "@/server/services/card-scan";
 import { resolveCard } from "@/server/services/card-service";
-import { conflict, invalid, today } from "@/server/services/common";
+import { loadHolidayDates } from "@/server/repositories/booking";
+import { assertSecondPerson, conflict, invalid, today } from "@/server/services/common";
+import { manilaTime, PAPER_FIELDS, paperProblem, paperReason, paperSlip } from "@/server/services/vip-work/paper";
 import {
-  audit, card, count, dateValue, findRecord, insertFx, loadRecords, loadSetting, money, nextNumber, save, switchedOn, text, updateFx, visibleCards, visibleMemberships,
+  audit, card, count, dateValue, findRecord, insertFx, loadRecords, loadSetting, money, nextNumber, noCards, problemOf, save, switchedOn, text, updateFx, visibleCards, visibleMemberships,
 } from "@/server/services/vip-work/store";
 
 export type FeeSetting = { fees: { weekdayCentavos: number; weekendCentavos: number; from: string }[] };
 export const FEE_DEFAULT: FeeSetting = { fees: [] };
 
-export type Visit = { slip: string; vipNumber: string; name: string; holders: number; companions: number; feeCentavos: number; waivedCentavos: number; secondVisit: boolean; reEntry: boolean; time: string; departure?: string; originalSlip?: string; reason?: string; voidReason?: string; paidBy?: PayMethod; cashier?: string; level?: string };
-const PAY_METHODS = { cash: "Cash", card: "Card", ewallet: "E-wallet" } as const;
-type PayMethod = keyof typeof PAY_METHODS;
+export type Visit = { slip: string; vipNumber: string; name: string; holders: number; companions: number; feeCentavos: number; waivedCentavos: number; secondVisit: boolean; reEntry: boolean; time: string; departure?: string; originalSlip?: string; reason?: string; voidReason?: string; paidBy?: PayMethod; cashier?: string; level?: string;
+  /** Written on paper while the system was down. The fee is the one on the paper; `expectedCentavos` is the fee of that day. */
+  encodedLater?: boolean; expectedCentavos?: number; paperPayment?: string; note?: string };
+export const PAY_METHODS = { cash: "Cash", card: "Card", ewallet: "E-wallet" } as const;
+export type PayMethod = keyof typeof PAY_METHODS;
+export const PAY_OPTIONS = Object.entries(PAY_METHODS).map(([value, label]) => ({ value, label }));
 type Close = { visits: number; tickets: number; note: string; dueCentavos?: number; collectedCentavos?: number };
 
 const enabled = () => switchedOn("AFHOMES_ENTRANCE_LIVE");
 /** Whoever recorded a visit does not mark it paid; a Super Administrator may (owner, 2026-12-29). */
 const mayPay = (actor: Actor, recordedBy: string) => recordedBy !== actor.userId || activeRoles(actor.identity).includes("super_admin");
-const manilaTime = () => new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
 const closed = async (date: string) => (await loadRecords<Close>("entrance_close")).some((item) => item.date === date);
 
 const slipText = (visit: Visit, date: string) => [
@@ -55,33 +60,31 @@ const visitDetails = (visit: Visit) => [
   { label: "Slip", value: visit.slip }, { label: "Time", value: visit.time },
   { label: "Overnight Until", value: visit.departure ? formatDate(visit.departure) : "" },
   { label: "Re-entry Of", value: visit.originalSlip ?? "" },
+  { label: "Paid On Paper", value: visit.paperPayment ?? "" },
+  { label: "Fee That Day", value: visit.expectedCentavos === undefined || visit.expectedCentavos === visit.feeCentavos ? "" : formatPeso(visit.expectedCentavos) },
+  { label: "Note", value: visit.note ?? "" },
   { label: "Void Reason", value: visit.voidReason ?? "" },
 ].filter((item) => item.value);
 
 type Card = Awaited<ReturnType<typeof card>>;
 
-/** Why this card cannot be used at the gate today, in words for the guard; null when it can. */
-function problemOf(membership: Card["membership"]): string | null {
-  if (membership.cardState?.stopped) return "Card was stopped";
-  if (membership.status !== "active") return "Card is not active";
-  if (membership.financialHold) return "Card is on payment hold";
-  if (!membership.validityEndDate || membership.validityEndDate < today()) return membership.validityEndDate ? `Card expired on ${formatDate(membership.validityEndDate)}` : "Card has no validity date";
-  return null;
-}
-
 /** Companions get the card's discount only while the companion privilege is active. */
-const discountOf = (membership: Card["membership"], contract: Card["contract"]) =>
-  companionNow(membership.cardState?.companion, today()) === "active" ? contract.benefits?.vipDiscountPercent ?? 0 : 0;
+const discountOf = (membership: Card["membership"], contract: Card["contract"], date = today()) =>
+  companionNow(membership.cardState?.companion, date) === "active" ? contract.benefits?.vipDiscountPercent ?? 0 : 0;
 
 /** The overnight visit a re-entry can be recorded against. */
 const overnight = (visits: Awaited<ReturnType<typeof loadRecords<Visit>>>) =>
   visits.filter((item) => item.status === "entered" && !item.data.reEntry && (item.data.departure ?? "") >= today());
 
-async function todaysFee(): Promise<number | null> {
-  const [{ value: setting }, { value: hotel }] = await Promise.all([loadSetting("entrance", FEE_DEFAULT), loadSetting("hotel", { holidays: [] as string[] })]);
-  const fee = setting.fees.filter((item) => item.from <= today()).sort((a, b) => b.from.localeCompare(a.from))[0];
+/** A visit is voided on the day it was recorded; one from a paper slip, on the day it was encoded. */
+const recordedOn = (visit: { date: string; createdAt: string; data: Visit }) => (visit.data.encodedLater ? manilaDateOf(visit.createdAt) : visit.date);
+
+/** The full fee for one person on a date. */
+async function feeOn(date = today()): Promise<number | null> {
+  const [{ value: setting }, holidays] = await Promise.all([loadSetting("entrance", FEE_DEFAULT), loadHolidayDates()]);
+  const fee = setting.fees.filter((item) => item.from <= date).sort((a, b) => b.from.localeCompare(a.from))[0];
   if (!fee) return null;
-  return nightBucket(today(), hotel.holidays) === "weekend" ? fee.weekendCentavos : fee.weekdayCentavos;
+  return nightBucket(date, holidays) === "weekend" ? fee.weekendCentavos : fee.weekdayCentavos;
 }
 
 /** One day's totals from its recorded visits. */
@@ -107,7 +110,7 @@ async function deskOf(actor: Actor, visits: Awaited<ReturnType<typeof loadRecord
     const { tickets, cardCentavos, ewalletCentavos, unpaid } = dayOf(date, visits);
     return { date, tickets, cardCentavos, ewalletCentavos, unpaid };
   });
-  const [found, products, feeCentavos] = await Promise.all([record ? visibleMemberships(actor) : [], loadProducts(), todaysFee()]);
+  const [found, products, feeCentavos] = await Promise.all([record ? visibleMemberships(actor) : [], loadProducts(), feeOn()]);
   const cards = found.map(({ membership, contract, customer }) => {
     const extra = contract.benefits?.supplementaryHolders ? customer?.supplementaryHolder : null;
     const name = customer?.displayName ?? "Unknown customer";
@@ -130,8 +133,10 @@ export async function view(actor: Actor): Promise<VipView> {
   const supervisor = hasOperationPermission(actor.identity, "vip.entrance.supervise");
   const record = hasOperationPermission(actor.identity, "vip.entrance.record");
   const cashier = hasOperationPermission(actor.identity, "vip.counter.collect");
+  const voidable = (item: (typeof visits)[number]) => enabled() && supervisor && item.status === "entered" && recordedOn(item) === today() && !shut.has(item.date);
   return {
     enabled: enabled(),
+    notice: noCards(actor, cards),
     ...(enabled() ? { desk: await deskOf(actor, visits, shut) } : {}),
     forms: !enabled() ? [] : [
       ...(record ? [{ key: "visit", label: "Record Visit", fields: [cardField, { name: "qr", label: "Card QR Code", placeholder: "Scan or paste the card QR code", type: "text" as const },
@@ -140,26 +145,86 @@ export async function view(actor: Actor): Promise<VipView> {
         { name: "companions", label: "Companions", type: "number" as const, required: true, initial: "0" },
         { name: "departure", label: "Overnight Until (If Staying)", type: "date" as const },
         { name: "reEntry", label: "Re-entry of an overnight guest (no fee)", type: "checkbox" as const }] }] : []),
-      ...(supervisor ? [{ key: "close", label: "Close Day", description: "A closed day can no longer be changed.", fields: [{ name: "date", label: "Date", type: "date" as const, required: true, initial: today() }, { name: "tickets", label: "Tickets Counted", type: "number" as const, required: true }, { name: "cash", label: "Cash", type: "number" as const, required: true, initial: "0" }, { name: "card", label: "Card Payments", type: "number" as const, required: true, initial: "0" }, { name: "ewallet", label: "E-wallet", type: "number" as const, required: true, initial: "0" }, { name: "note", label: "Note If Tickets Or Money Differ", placeholder: "Two tickets short, counted twice with the guard", type: "textarea" as const }] }] : []),
+      ...(supervisor ? [{ key: "close", label: "Close Day", description: "A closed day can no longer be changed.", fields: [{ name: "date", label: "Date", type: "date" as const, required: true, initial: today() }, { name: "tickets", label: "Tickets Counted", type: "number" as const, required: true }, { name: "cash", label: "Cash", type: "number" as const, required: true, initial: "0" }, { name: "card", label: "Card Payments", type: "number" as const, required: true, initial: "0" }, { name: "ewallet", label: "E-wallet", type: "number" as const, required: true, initial: "0" }, { name: "note", label: "Note If Tickets Or Money Differ", placeholder: "Two tickets short, counted twice with the guard", type: "textarea" as const }] },
+      { key: "paper-visit", label: "Encode Paper Visit", description: "For visits written on paper while the system was down. Another person marks the visit paid.", fields: [
+        { name: "card", label: "Card", type: "select" as const, required: true, options: cardField.options, scan: true }, ...PAPER_FIELDS,
+        { name: "holders", label: "Cardholders Who Came", type: "select" as const, required: true, initial: "1", options: [{ value: "1", label: "One" }, { value: "2", label: "Two" }] },
+        { name: "companions", label: "Companions", type: "number" as const, required: true, initial: "0" },
+        { name: "departure", label: "Overnight Until (If Staying)", type: "date" as const },
+        { name: "amount", label: "Amount On The Paper Slip (pesos)", type: "number" as const, required: true, initial: "0" },
+        { name: "method", label: "Paid By", type: "select" as const, required: true, initial: "none", options: [{ value: "none", label: "Not paid" }, ...PAY_OPTIONS] },
+        { name: "cashier", label: "Cashier On The Paper Slip", placeholder: "Name written on the slip", type: "text" as const },
+        { name: "note", label: "Note If The Amount Differs", placeholder: "Why is the amount not the fee of that day?", type: "textarea" as const }] }] : []),
     ],
     rows: [
       ...visits.map((item) => ({
         id: item.id, title: item.data.name, kind: item.status === "refused" ? "Refused" : "Visit", date: item.date,
-        status: (item.status === "entered" && item.data.feeCentavos > 0 ? (item.data.paidBy ? `Paid · ${PAY_METHODS[item.data.paidBy]}` : "Waiting For Payment") : humanize(item.status)) + (item.data.secondVisit ? " · second visit today" : ""),
+        status: (item.status === "entered" && item.data.feeCentavos > 0 ? (item.data.paidBy ? `Paid · ${PAY_METHODS[item.data.paidBy]}` : "Waiting For Payment") : humanize(item.status)) + (item.data.secondVisit ? (item.data.encodedLater ? " · second visit that day" : " · second visit today") : "") + (item.data.encodedLater ? " · encoded later" : ""),
         summary: item.status === "refused" ? item.data.reason ?? "" : `${many(item.data.holders + item.data.companions, "guest")} · ${item.data.feeCentavos ? formatPeso(item.data.feeCentavos) : "Free"}`,
-        details: visitDetails(item.data),
+        details: [...visitDetails(item.data), ...(voidable(item) && !mayPay(actor, item.createdByUser) ? [{ label: "To Void", value: "You recorded this visit. Another person must void it." }] : [])],
         slip: item.status === "refused" ? undefined : slipText(item.data, item.date),
         ticket: item.status === "refused" ? undefined : ticketOf(item.data, item.date),
         actions: [
           ...(enabled() && item.status === "entered" && item.data.feeCentavos > 0 && !shut.has(item.date) && mayPay(actor, item.createdByUser) && (item.data.paidBy ? supervisor : cashier)
-            ? [{ key: "pay", label: item.data.paidBy ? "Change Payment" : "Mark Paid", fields: [{ name: "method", label: "Paid By", type: "select" as const, required: true, initial: item.data.paidBy ?? "cash", options: Object.entries(PAY_METHODS).map(([value, label]) => ({ value, label })) }] }] : []),
-          ...(enabled() && supervisor && item.status === "entered" && item.date === today() && !shut.has(item.date)
+            ? [{ key: "pay", label: item.data.paidBy ? "Change Payment" : "Mark Paid", fields: [{ name: "method", label: "Paid By", type: "select" as const, required: true, initial: item.data.paidBy ?? "cash", options: PAY_OPTIONS }] }] : []),
+          ...(voidable(item) && mayPay(actor, item.createdByUser)
             ? [{ key: "void", label: "Void Visit", danger: true, fields: [{ name: "reason", label: "Reason", placeholder: "Why is this visit voided?", type: "textarea" as const, required: true }] }] : []),
         ],
       })),
       ...closes.map((item) => ({ id: item.id, title: `Day closed ${formatDate(item.date)}`, kind: "Day Close", date: item.date, status: "Closed", summary: `${many(item.data.tickets, "ticket")} · ${formatPeso(item.data.collectedCentavos ?? 0)} of ${formatPeso(item.data.dueCentavos ?? 0)}`, details: [{ label: "Note", value: item.data.note }], actions: [] })),
     ],
   };
+}
+
+const levelOf = async (membership: Card["membership"]) => (await loadProducts()).find((item) => item.code === membership.productCode)?.name ?? membership.productCode;
+
+/** How many people came on the card. */
+function guestsOf(input: VipActionInput, contract: Card["contract"]) {
+  const holders = count(input, "holders", "the cardholders", 1, 2);
+  if (holders === 2 && !contract.benefits?.supplementaryHolders) throw invalid("This card has one cardholder.", { holders: "One cardholder only." });
+  return { holders, companions: count(input, "companions", "the companions", 0, 100) };
+}
+
+/** The last day of an overnight stay that began on `date`, or an empty text. */
+function departureOf(input: VipActionInput, date: string): string {
+  if (!text(input, "departure", "the departure date", false)) return "";
+  const departure = dateValue(input, "departure", "the departure date");
+  if (departure <= date) throw invalid(date === today() ? "An overnight stay ends after today." : "An overnight stay ends after the day of the visit.", { departure: "Choose a later date." });
+  if (departure > addDaysToDate(date, 30)!) throw invalid("An overnight stay can be at most 30 days. Check the departure date.", { departure: "Within 30 days." });
+  return departure;
+}
+
+/**
+ * A visit written on paper during an outage, with the facts of that day. The payment on the paper is only noted: the visit waits
+ * for payment, so another person still marks it paid. A closed day never changes.
+ */
+async function encodeVisit(actor: Actor, input: VipActionInput): Promise<VipActionResult> {
+  requireOperation(actor, "vip.entrance.supervise");
+  const { membership, contract, name } = await card(actor, text(input, "card", "the card"));
+  const slip = paperSlip(input);
+  const { number, date, time } = slip;
+  if (await closed(date)) throw conflict("day_closed", "That day is already closed.");
+  const problem = paperProblem(membership, date);
+  if (problem) throw conflict("card_unusable", `${problem}, so it could not be used on ${formatDate(date)}. Check the card and the date on the paper slip. If both are right, tell the Administrator.`);
+  const { holders, companions } = guestsOf(input, contract);
+  const departure = departureOf(input, date);
+  const full = await feeOn(date);
+  if (full === null) throw conflict("no_fees", "VIP Settings has no entrance fee for that date.");
+  const expectedCentavos = companions * companionFee(full, discountOf(membership, contract, date));
+  const feeCentavos = money(input, "amount", "the amount");
+  const note = text(input, "note", "a note", false);
+  if (feeCentavos !== expectedCentavos && !note) throw invalid(`The fee that day was ${formatPeso(expectedCentavos)}. Explain the difference.`, { note: "Required when the amount differs." });
+  const method = input.values["method"] || "none";
+  if (method !== "none" && !Object.hasOwn(PAY_METHODS, method)) throw invalid("Choose Not paid, Cash, Card or E-wallet.", { method: "Choose one." });
+  const paperPayment = method === "none" ? "" : [PAY_METHODS[method as PayMethod], text(input, "cashier", "the cashier", false)].filter(Boolean).join(", ");
+  const secondVisit = (await loadRecords<Visit>("visit", { membershipId: membership.id })).some((item) => item.status === "entered" && item.date === date);
+  const visit: Visit = {
+    slip: `PAPER-EN-${number}`, level: await levelOf(membership), vipNumber: membership.cardId!, name, holders, companions, feeCentavos, expectedCentavos, waivedCentavos: Math.max(0, (holders + companions) * full - feeCentavos),
+    secondVisit, reEntry: false, time, encodedLater: true, ...(departure ? { departure } : {}), ...(paperPayment ? { paperPayment } : {}), ...(note ? { note } : {}),
+  };
+  await save(actor, [insertFx("row", actor, { kind: "visit", key: `paper:entrance:${number}`, status: "entered", date, membershipId: membership.id, data: visit })],
+    [audit(BUSINESS_AUDIT_ACTIONS.ENTRANCE_RECORDED, membership.id, "membership", { displayReference: visit.slip, newValue: `${holders} holders, ${companions} companions`, reason: paperReason(slip) })], "That paper slip number is already encoded.");
+  return { message: secondVisit ? "Paper visit encoded. This card already came in that day." : "Paper visit encoded." };
 }
 
 export async function act(actor: Actor, input: VipActionInput): Promise<VipActionResult> {
@@ -200,12 +265,16 @@ export async function act(actor: Actor, input: VipActionInput): Promise<VipActio
   if (input.action === "void") {
     requireOperation(actor, "vip.entrance.supervise");
     const visit = await findRecord<Visit>(input.id, "visit");
-    if (visit.status !== "entered" || visit.date !== today() || await closed(visit.date)) throw conflict("not_voidable", "Only today's visit on an open day can be voided.");
+    if (visit.status !== "entered" || recordedOn(visit) !== today() || await closed(visit.date)) throw conflict("not_voidable", "Only today's visit on an open day can be voided.");
     const reason = text(input, "reason", "the reason");
+    assertSecondPerson(actor, visit.createdByUser, reason);
+    if ((await loadRecords<Visit>("visit")).some((item) => item.status === "entered" && item.data.originalSlip === visit.data.slip)) throw conflict("has_re_entry", "Void the free re-entry of this visit first.");
     await save(actor, [updateFx("row", visit, "voided", { ...visit.data, voidReason: reason })], [audit(BUSINESS_AUDIT_ACTIONS.ENTRANCE_VOIDED, visit.membershipRef ?? visit.id, "membership", { displayReference: visit.data.slip, reason })]);
     return { message: "Visit voided." };
   }
-  requireOperation(actor, "vip.entrance.record");
+  if (input.action === "paper-visit") return encodeVisit(actor, input);
+  // Supervisors scan a card for a paper slip.
+  if (input.action !== "scan" || !hasOperationPermission(actor.identity, "vip.entrance.supervise")) requireOperation(actor, "vip.entrance.record");
   // A scanned code from the member's app or from the printed card; it only finds the card.
   if (input.action === "scan") {
     const code = text(input, "qr", "the QR");
@@ -228,21 +297,18 @@ export async function act(actor: Actor, input: VipActionInput): Promise<VipActio
     throw conflict("card_unusable", "This card cannot be used today. Record it under Refused Entry.");
   }
   if (input.values["idChecked"] !== "true") throw invalid("Check the holder's ID first.", { idChecked: "Required." });
-  const holders = count(input, "holders", "the cardholders", 1, 2);
-  if (holders === 2 && !contract.benefits?.supplementaryHolders) throw invalid("This card has one cardholder.", { holders: "One cardholder only." });
-  const companions = count(input, "companions", "the companions", 0, 100);
+  const { holders, companions } = guestsOf(input, contract);
   const reEntry = input.values["reEntry"] === "true";
-  const full = await todaysFee();
+  const full = await feeOn();
   if (full === null) throw conflict("no_fees", "Add the entrance fees in VIP Settings first.");
   const due = reEntry ? 0 : companions * companionFee(full, discountOf(membership, contract));
-  const departure = !reEntry && text(input, "departure", "the departure date", false) ? dateValue(input, "departure", "the departure date") : "";
-  if (departure && departure <= today()) throw invalid("An overnight stay ends after today.", { departure: "Choose a later date." });
+  const departure = reEntry ? "" : departureOf(input, today());
   const earlier = (await loadRecords<Visit>("visit", { membershipId })).filter((item) => item.status === "entered");
   // A re-entry is free only against an overnight visit of this card, for no more people than it recorded.
   const stay = reEntry ? overnight(earlier).find((item) => holders <= item.data.holders && companions <= item.data.companions) : undefined;
   if (reEntry && !stay) throw conflict("no_overnight_visit", "No overnight visit on this card covers this re-entry. Record it as a new visit.");
   const secondVisit = earlier.some((item) => item.date === today());
-  const level = (await loadProducts()).find((item) => item.code === membership.productCode)?.name ?? membership.productCode;
+  const level = await levelOf(membership);
   const visit: Visit = { slip: await nextNumber("visit", "EN"), level, vipNumber: membership.cardId!, name, holders, companions, feeCentavos: due, waivedCentavos: reEntry ? 0 : (holders + companions) * full - due, secondVisit, reEntry, time: manilaTime(), ...(departure ? { departure } : {}), ...(stay ? { originalSlip: stay.data.slip } : {}) };
   await save(actor, [insertFx("row", actor, { kind: "visit", key: visit.slip, status: "entered", membershipId, data: visit })], [audit(BUSINESS_AUDIT_ACTIONS.ENTRANCE_RECORDED, membershipId, "membership", { displayReference: visit.slip, newValue: `${holders} holders, ${companions} companions` })], "Try again: that slip number was just used.");
   return { message: secondVisit ? "Recorded. This card already came in today." : "Visit recorded.", slip: slipText(visit, today()), ticket: ticketOf(visit, today()) };

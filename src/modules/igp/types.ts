@@ -137,7 +137,14 @@ export type IgpSale = IgpIntake & IgpMilestones & {
   grantTier?: VipTierCode | null;
   replacesId: string | null;
   replacedById: string | null;
-  refund: { amountCentavos: number; date: string | null; reason: string } | null;
+  /** `countedDate`: the month the refund counts in, moved to the first open month when its own month is closed. */
+  refund: { amountCentavos: number; date: string | null; reason: string; countedDate?: string | null } | null;
+  /** Manila date the sale was cancelled; absent on sales cancelled before it was kept (the history has it). */
+  cancelledDate?: string | null;
+  /** The sale was cancelled or stopped with its dated sales value already saved in `adjustments`, so nothing is worked out again. */
+  valueSettled?: boolean;
+  /** When Create Commissions was last used on this sale. */
+  commissionsCreatedAt?: string;
 };
 
 export type IgpState = {

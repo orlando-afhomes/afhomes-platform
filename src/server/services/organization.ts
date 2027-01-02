@@ -13,7 +13,7 @@ import { type Department, type StaffActionPolicy, type StaffMember } from "@/mod
 import type { StaffProfileInput, StaffSelfProfile } from "@/data/contracts/staff-repository";
 import { validateGovIdNumber } from "@/shared/forms/validation/identification";
 import type { Actor } from "@/server/auth/actor";
-import { createFirebaseLogin } from "@/server/auth/firebase-login";
+import { createFirebaseLogin, firebaseErrorCode, hasStartingPassword, withSignInEmail } from "@/server/auth/firebase-login";
 import { requireModuleAction, requireOperation, requireModule } from "@/server/auth/authorize";
 import { getAdminApp } from "@/server/firebase-admin";
 import {
@@ -298,6 +298,30 @@ async function uniqueEmail(email: string, exceptStaffId: string | null, exceptAc
   const { staffIds, accountIds } = await findIdsByEmail(email);
   if (staffIds.some((id) => id !== exceptStaffId)) throw conflict("staff_email_exists", "An employee with this email already exists.");
   if (accountIds.some((id) => id !== exceptAccountId)) throw conflict("account_email_exists", "An account with this email already exists.");
+}
+
+/**
+ * Saves a changed account email together with the sign-in email. Whoever sets that email decides who can sign in, so only the person,
+ * a Super Administrator, or an Administrator for anyone who is not an Administrator may change it. HR may correct the email of office
+ * staff only until the person sets their own password.
+ */
+export async function saveWithSignInEmail<T>(actor: Actor, account: Account, email: string, save: () => Promise<T>): Promise<T> {
+  const { userAccount } = await dbRead<{ userAccount: { firebaseUid: string | null; member: { id: string } | null } | null }>(
+    "query($id: UUID!) { userAccount(id: $id) { firebaseUid member { id } } }",
+    { id: account.id },
+  );
+  if (!userAccount?.firebaseUid) return save();
+  const managed = account.roleIds.includes("super_admin") || account.roleIds.includes("admin");
+  const allowed = actor.userId === account.id || isSuperAdmin(actor)
+    || (hasActiveRole(actor, "admin") && canEditAccounts(actor) && !managed)
+    || (hasOfficeApproval(actor) && !userAccount.member && !account.roleIds.some((role) => NON_HR_ACTIVATION_ROLES.includes(role))
+      && (await hasStartingPassword(userAccount.firebaseUid)));
+  if (!allowed) {
+    const who = managed ? "a Super Administrator" : "an Administrator or Super Administrator";
+    const message = `Only ${who} can change the email this person signs in with. Put the old email back to save your other changes.`;
+    throw new ApiError(403, "sign_in_email_protected", message, { email: message });
+  }
+  return withSignInEmail(userAccount.firebaseUid, email, save);
 }
 
 async function createFirebaseUser(email: string, displayName: string, password?: string): Promise<string | undefined> {
@@ -684,19 +708,21 @@ export async function updateStaff(
   const nextIdNumber = (nextProfile.governmentIdNumber as string | undefined) ?? null;
   if (nextIdType !== previousIdType || nextIdNumber !== previousIdNumber) validateGovernmentIdProfile(nextProfile as Record<string, string | null>);
   const syncAccount = Boolean(linked && identityChanged);
-  await transact(actor, {
+  const emailChanged = next.email.toLowerCase() !== staff.email.toLowerCase();
+  const save = () => transact(actor, {
     variableDefinitions: ["$id: UUID!", "$staff: StaffMember_Data!", ...(syncAccount ? ["$syncId: UUID!", "$sync: UserAccount_Data!"] : [])].join(", "),
     fields: ["staff: staffMember_update(id: $id, data: $staff)", ...(syncAccount ? ["account: userAccount_update(id: $syncId, data: $sync)"] : [])].join("\n"),
     variables: {
       id,
       staff: { displayName: next.displayName, position: next.position, email: next.email, departmentId: next.departmentId, profile: nextProfile },
-      ...(syncAccount ? { syncId: linked!.id, sync: { displayName: next.displayName, email: next.email } } : {}),
+      ...(syncAccount ? { syncId: linked!.id, sync: { displayName: next.displayName, ...(emailChanged ? { email: next.email } : {}) } } : {}),
     },
     audit:
       changes.length > 0
         ? [{ action: AUDIT_ACTIONS.STAFF_UPDATED, entityType: "staff", entityId: id, details: { module: "organization", previousValue: changes.map(([field, before]) => `${field}:${describe(before)}`).join(";"), newValue: changes.map(([field, , after]) => `${field}:${describe(after)}`).join(";") } }]
         : [],
   });
+  await (linked && emailChanged ? saveWithSignInEmail(actor, linked, next.email, save) : save());
   if (input.avatarUrl === null) await deleteStaffAvatar(latest);
   return { ...staff, ...next, ...profileData(input) } as StaffMember;
 }
@@ -748,13 +774,14 @@ export async function deleteStaff(actor: Actor, id: string): Promise<void> {
   if (block) throw new ApiError(409, "deletion_blocked", block);
   const removal = account ? accountRemovalFields("account", account.id, account) : null;
   await transact(actor, {
-    variableDefinitions: ["$id: UUID!", "$email: String!", ...(removal?.variableDefinitions ?? [])].join(", "),
+    // headStaffId is plain text (no foreign key), so the head filter takes a String, not a UUID.
+    variableDefinitions: ["$id: UUID!", "$idText: String!", "$email: String!", ...(removal?.variableDefinitions ?? [])].join(", "),
     fields: [
       `staff: staffMember_update(id: $id, data: { status: "${DELETED_STATUS}", email: $email })`,
-      "heads: department_updateMany(where: { headStaffId: { eq: $id } }, data: { headStaffId: null })",
+      "heads: department_updateMany(where: { headStaffId: { eq: $idText } }, data: { headStaffId: null })",
       ...(removal?.fields ?? []),
     ].join("\n"),
-    variables: { id, email: deletedEmail(id), ...(removal?.variables(actor.userId) ?? {}) },
+    variables: { id, idText: id, email: deletedEmail(id), ...(removal?.variables(actor.userId) ?? {}) },
     markers: SUPER_ADMIN_MARKERS,
     audit: [{ action: AUDIT_ACTIONS.STAFF_DELETED, entityType: "staff", entityId: id, details: { module: "organization", previousValue: staff.email, newValue: DELETED_STATUS, ...(account ? { accountId: account.id } : {}) } }],
   });
@@ -856,19 +883,20 @@ export async function updateAccount(actor: Actor, id: string, input: { displayNa
     const email = text(input.email);
     if (!email) throw invalid("Email is required.");
     if (staff && email.toLowerCase() !== account.email.toLowerCase()) throw invalid(LINKED_ACCOUNT_ERROR);
-    if (next.email.toLowerCase() !== account.email.toLowerCase()) await uniqueEmail(email, staff?.id ?? null, account.id);
+    if (email.toLowerCase() !== account.email.toLowerCase()) await uniqueEmail(email, staff?.id ?? null, account.id);
     next.email = email;
   }
   if (input.departmentId !== undefined && input.departmentId !== account.departmentId) throw invalid("The department is managed through the linked staff record in Staff & Access.");
   const changes: Array<[string, string, string]> = [];
   if (next.displayName !== account.displayName) changes.push(["displayName", account.displayName, next.displayName]);
   if (next.email.toLowerCase() !== account.email.toLowerCase()) changes.push(["email", account.email, next.email]);
-  await transact(actor, {
+  const save = () => transact(actor, {
     variableDefinitions: "$id: UUID!, $data: UserAccount_Data!",
     fields: "account: userAccount_update(id: $id, data: $data)",
     variables: { id, data: next },
     audit: changes.length > 0 ? [{ action: AUDIT_ACTIONS.ACCOUNT_UPDATED, entityType: "account", entityId: id, details: { module: "organization", previousValue: changes.map(([field, before]) => `${field}:${before}`).join(";"), newValue: changes.map(([field, , after]) => `${field}:${after}`).join(";") } }] : [],
   });
+  await (next.email.toLowerCase() !== account.email.toLowerCase() ? saveWithSignInEmail(actor, account, next.email, save) : save());
   return { ...account, ...next };
 }
 
@@ -923,6 +951,16 @@ export async function updateAccountStatus(actor: Actor, id: string, status: Acco
   return { ...account, status };
 }
 
+/** Why no sign-in matches the account's email: an email changed before both were kept in step, or no sign-in at all. */
+async function missingSignIn(accountId: string): Promise<ApiError> {
+  const row = await dbRead<{ userAccount: { firebaseUid: string | null } | null }>("query($id: UUID!) { userAccount(id: $id) { firebaseUid } }", { id: accountId });
+  const uid = row.userAccount?.firebaseUid;
+  const user = uid ? await getAuth(getAdminApp()).getUser(uid).catch(() => null) : null;
+  return conflict("sign_in_not_found", user?.email
+    ? `This person still signs in with ${user.email}. Save that email on their record first, then change it to the new one and request the reset again.`
+    : "This account has no sign-in, so there is no password to reset. Ask a Super Administrator to remove it and create a new account.");
+}
+
 /** Requests a Firebase password-reset email. A signed-in user may reset their own; managing another account needs Accounts authority. Never generates, returns or stores a password. */
 export async function requestPasswordReset(actor: Actor, id: string): Promise<{ email: string; resetLink?: string }> {
   const self = actor.userId === id;
@@ -934,7 +972,10 @@ export async function requestPasswordReset(actor: Actor, id: string): Promise<{ 
   const account = await loadAccount(id);
   if (!account) throw notFound("Account");
   if (!self) assertAccountEditable(actor, account);
-  const link = await getAuth(getAdminApp()).generatePasswordResetLink(account.email);
+  const link = await getAuth(getAdminApp()).generatePasswordResetLink(account.email).catch(async (error: unknown) => {
+    if (!["auth/user-not-found", "auth/email-not-found"].includes(firebaseErrorCode(error))) throw error;
+    throw await missingSignIn(id);
+  });
   await transact(actor, {
     variableDefinitions: "",
     fields: "",

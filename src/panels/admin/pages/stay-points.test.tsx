@@ -2,8 +2,14 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import type { MembershipPoints } from "@/data/contracts/stay-points";
+import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { json, renderWithApi } from "@/test/api-harness";
-import { ResortBillsPanel, StayPointsMembershipPicker, StayPointsMembershipProvider, WaiversPanel } from "./stay-points";
+import { ResortBillsPanel, StayPointsAreaPage, StayPointsMembershipPicker, StayPointsMembershipProvider, WaiversPanel } from "./stay-points";
+
+const nav = vi.hoisted(() => ({ query: "" }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/admin/stay-points", useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams(nav.query),
+}));
 
 const member: MembershipPoints = {
   membershipId: "member", customerName: "Sample Member", productCode: "B1", cardId: "SAMPLE", status: "active",
@@ -67,4 +73,42 @@ it("declines a waiting bill with a written reason and shows declined bills as De
   await user.type(dialog.getByLabelText(/Reason/), "Wrong amount");
   await user.click(dialog.getByRole("button", { name: "Decline Bill" }));
   await waitFor(() => expect(sent).toEqual([{ action: "decline", spendId: "pending", reason: "Wrong amount" }]));
+});
+
+/** The whole page, as one role sees it. */
+function openPage(identity: string, tab: string, items: MembershipPoints[]) {
+  nav.query = `tab=${tab}`;
+  const SignedIn = () => (useDevIdentity().identity.id === identity ? <StayPointsAreaPage /> : null);
+  renderWithApi(<SignedIn />, identity, (url) => (url.pathname === "/api/v1/stay-points" ? json({ items }) : undefined));
+}
+
+it("lists every bill and exception that waits before a cardholder is picked, and opens one", async () => {
+  const user = userEvent.setup();
+  const other = { ...member, membershipId: "other", customerName: "Other Member", waivers: [], spends: [{ ...member.spends[0], id: "older", membershipId: "other", date: "2025-12-01", verificationRef: "OR-9" }] };
+  renderWithApi(<StayPointsMembershipProvider><StayPointsMembershipPicker /><ResortBillsPanel /><WaiversPanel /></StayPointsMembershipProvider>, "dev-super-admin", (url) => (url.pathname === "/api/v1/stay-points" ? json({ items: [member, other] }) : undefined));
+  const bills = within(await screen.findByRole("region", { name: "Bills waiting for approval" }));
+  expect(bills.getAllByRole("row").slice(1).map((row) => row.textContent)).toEqual([expect.stringMatching(/Other Member.*OR-9/), expect.stringMatching(/Sample Member.*OR-1/)]);
+  expect(within(screen.getByRole("region", { name: "Exception requests waiting for a decision" })).getByText("Sample Member")).toBeInTheDocument();
+  await user.click(bills.getByText("OR-9"));
+  expect(within(await screen.findByRole("dialog", { name: "OR-9" })).getByRole("button", { name: "Approve Bill" })).toBeInTheDocument();
+});
+
+it("shows a Clerk the card claim date and every use of points, without the memberships list", async () => {
+  const user = userEvent.setup();
+  const uses = [{ id: "returned-1", date: "2026-12-20", kind: "returned" as const, weekday: 300, weekend: 0, reference: "VS-1", place: "Spa" }, { id: "used-1", date: "2026-12-20", kind: "used" as const, weekday: -300, weekend: 0, reference: "VS-1", place: "Spa" }];
+  openPage("dev-clerk", "welcome-gift", [{ ...member, cardClaimDate: "2024-06-28", uses }]);
+  await user.click(await screen.findByRole("combobox", { name: /Find a cardholder/i }));
+  await user.click(await screen.findByRole("option", { name: /Sample Member/ }));
+  expect(within(await screen.findByLabelText("Cardholder summary")).getByText("Jun 28, 2024")).toBeInTheDocument();
+  const rows = within(screen.getByRole("region", { name: "Stays and counter slips" })).getAllByRole("row").slice(1).map((row) => row.textContent);
+  expect(rows).toEqual([expect.stringMatching(/VS-1Spa.*Returned\+300 weekday/), expect.stringMatching(/VS-1Spa.*Used−300 weekday/)]);
+});
+
+it("shows the Member Receipts tab only to a role the server gives the list to", async () => {
+  openPage("dev-clerk", "welcome-gift", []);
+  expect(await screen.findByRole("tab", { name: /Member Receipts/ })).toBeInTheDocument();
+  cleanup();
+  openPage("dev-gsd", "welcome-gift", []);
+  expect(await screen.findByRole("tab", { name: /Pending Bills/ })).toBeInTheDocument();
+  expect(screen.queryByRole("tab", { name: /Member Receipts/ })).toBeNull();
 });

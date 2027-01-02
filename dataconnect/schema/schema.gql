@@ -252,6 +252,11 @@ type IssuedNumberReservation @table @unique(fields: ["numberType", "month", "seq
   number: String! @unique
   month: String!
   sequence: Int!
+  # paper = used on paper with no full record yet; old-record = held by an approved old record. Null for every other number.
+  source: String
+  note: String
+  reservedByUser: String
+  reservedAt: Timestamp
 }
 
 # One sale per contract, created when the contract is submitted (doc 13).
@@ -283,6 +288,20 @@ type PaymentAdjustment @table {
   date: Date!
   reason: String!
   actor: UserAccount
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+# A follow-up call or message about a customer's payments (doc 07 sections 12 and 13). Append-only.
+type CollectionFollowUp @table {
+  contract: Contract!
+  contactDate: Date!
+  # reached | promised | no_answer | wrong_number | disputed | other
+  result: String!
+  note: String
+  nextCallDate: Date
+  # Plain reference and name at the time, so account cleanup is not blocked.
+  recordedByUser: String!
+  recordedByName: String!
   createdAt: Timestamp! @default(expr: "request.time")
 }
 
@@ -500,6 +519,8 @@ type CommissionClawback @table {
   recoveries: Any
   writeOff: Any
   refundDueCentavos: Int64
+  # The refund in refundDueCentavos was paid to the seller: { date, method, reference, amountCentavos, actorId, actorName, at }. Null until recorded.
+  refundPaid: Any
   # Bumped by every save of the recoveries or write-off. A save commits only if the version it read is still current, so two people never overwrite each other (IR-8C34).
   version: Int! @default(value: 0)
 }
@@ -543,6 +564,8 @@ type Membership @table {
   validityEndDate: Date
   # The deemed Points Activation Date once it occurs; recorded as a business date (doc 09 §8.5).
   deemedPadDate: Date
+  # What set that date when it was not the date itself: stay = the first stay with points (doc 10 §11). Empty for the deemed date.
+  padCause: String
   # The issued VIP Number used on the card; never regenerated.
   cardId: String @unique
   raNumber: String
@@ -672,6 +695,8 @@ type PortalAccess @table {
   claimedGifts: [Int!]
   # The member asked the app to claim new points by itself.
   autoClaim: Boolean! @default(value: false)
+  # Ids of the messages the member has already seen. The messages themselves are made from the card's records and never stored.
+  seenMessages: [String!]
   # Bumped by every new code and every activation. Sessions keep the version they were opened with.
   version: Int! @default(value: 0)
   createdAt: Timestamp! @default(expr: "request.time")
@@ -680,6 +705,44 @@ type PortalAccess @table {
 # One signed-in member device. Only the SHA-256 of the cookie token is stored.
 type PortalSession @table {
   access: PortalAccess!
+  tokenHash: String! @unique
+  accessVersion: Int!
+  expiresAt: Timestamp!
+  revokedAt: Timestamp
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+# Member app access of the second (supplementary) cardholder of one VIP membership, view only (docs/implementation/member-portal).
+# Kept apart from PortalAccess on purpose: no page or endpoint of the main cardholder ever reads it.
+type PortalFamilyAccess @table {
+  membership: Membership! @unique
+  # The main holder whose record names the second cardholder. A transfer changes the membership's customer, which ends this access.
+  customer: Customer!
+  # Keyed hash of the second cardholder's name and birth date. Another person, or nobody, on the record ends this access.
+  holderKey: String!
+  codeHash: String
+  codeExpiresAt: Timestamp
+  codeUsedAt: Timestamp
+  # Wrong tries on the current code; five cancel it.
+  codeAttempts: Int! @default(value: 0)
+  codeIssuedAt: Timestamp
+  # Plain user account id, so removing an account never blocks on this row.
+  codeIssuedById: String
+  pinHash: String
+  pinSalt: String
+  # Version of the server secret used for the hashes.
+  keyVersion: Int! @default(value: 1)
+  # Wrong PINs in a row; five lock sign-in until staff give a new code.
+  failedAttempts: Int! @default(value: 0)
+  openedAt: Timestamp
+  # Bumped by every new code, activation and stop. Sessions keep the version they were opened with.
+  version: Int! @default(value: 0)
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+# One signed-in device of a second cardholder. Only the SHA-256 of the cookie token is stored.
+type PortalFamilySession @table {
+  access: PortalFamilyAccess!
   tokenHash: String! @unique
   accessVersion: Int!
   expiresAt: Timestamp!
@@ -710,6 +773,164 @@ type PortalReceipt @table {
   decidedAt: Timestamp
   # The resort bill made from it.
   billId: String
+  # The member's photo of the paper, in the private bucket. It helps staff and proves nothing by itself.
+  photoPath: String
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+# ---------------------------------------------------------------- member portal stage 3: booking (docs/implementation/member-portal)
+# The settings of one place. A place without a row is closed.
+type BookingVenue @table(key: "key") {
+  # hotel | resort | alm
+  key: String!
+  # open | closed
+  status: String!
+  closedDates: [Date!]
+  # Rooms: free cancelling ends this many hours before check-in.
+  cutoffHours: Int!
+  # Manila time, HH:MM.
+  checkInTime: String!
+  # Tables: 0 = Sunday.
+  closedWeekdays: [Int!]
+  tableTimes: [String!]
+  # Tables: guests who can sit at one time.
+  tableSeats: Int!
+  # Bumped by every table booking, so two bookings never take the same last seats.
+  tableSequence: Int! @default(value: 0)
+  version: Int! @default(value: 1)
+}
+
+# The settings of one room type.
+type BookingRoom @table(key: "key") {
+  key: String!
+  units: Int!
+  maxGuests: Int!
+  version: Int! @default(value: 1)
+}
+
+# Changes to the holiday list the owner adopted: a day added, or an adopted day removed.
+type BookingHoliday @table(key: "date") {
+  date: Date!
+  name: String!
+  removed: Boolean! @default(value: false)
+}
+
+# A room stay (doc 10, 2026-12-27). The published price is fixed when it is asked for.
+type StayBooking @table {
+  membership: Membership!
+  # The holder who booked. After a transfer the next holder never sees it.
+  customer: Customer!
+  reference: String! @unique
+  vipNumber: String!
+  venueKey: String!
+  roomKey: String!
+  roomName: String!
+  checkIn: Date!
+  checkOut: Date!
+  guests: Int!
+  note: String
+  # Each night with its date, bucket, points and money.
+  nights: Any!
+  weekdayPoints: Int!
+  weekendPoints: Int!
+  moneyNights: Int!
+  # The money part, set when staff accept.
+  moneyCentavos: Int64
+  # The receipt Finance approved.
+  moneyReference: String @unique
+  moneyApprovedById: String
+  # Finance settled the money of a stay that ended.
+  moneySettledAt: Timestamp
+  moneySettledNote: String
+  # The first gift had not arrived: no points are reserved until check-in (doc 10 §11 item 4).
+  provisional: Boolean! @default(value: false)
+  # requested | pending_payment | confirmed | checked_in | completed | cancelled | late_cancelled | no_show | declined | lapsed | transfer_cancelled
+  status: String!
+  # The last moment to cancel for free, fixed when it is asked for.
+  cutoffAt: Timestamp!
+  # membership:room:arrival:departure while open, so the same stay is never asked for twice.
+  openKey: String @unique
+  # member | staff
+  createdVia: String!
+  # Plain user account id of the staff member who asked for it. Someone else accepts a stay that uses points.
+  createdById: String
+  # primary | supplementary: who stayed, recorded at check-in.
+  holder: String
+  # member | afhomes
+  endedBy: String
+  endReason: String
+  # Plain user account id, so removing an account never blocks on this row.
+  decidedById: String
+  # When AFhomes answered, or when either side cancelled.
+  decidedAt: Timestamp
+  version: Int! @default(value: 0)
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+# One room on one night. The key lets a room be given only once. It belongs to a stay (bookingId: a StayBooking, or the VipRecord of a
+# hotel stay booked at the desk), or to a waiting-list offer until heldUntil.
+type StayNightClaim @table(key: ["roomKey", "unit", "date"]) {
+  roomKey: String!
+  unit: Int!
+  date: Date!
+  membership: Membership!
+  bookingId: String
+  waitId: String
+  heldUntil: Timestamp
+}
+
+# Insert-only movements of Stay Points for a stay (doc 10 §13).
+type StayPointsMovement @table(key: ["booking", "tranche", "bucket", "type"]) {
+  booking: StayBooking!
+  membership: Membership!
+  tranche: Int!
+  # weekday | weekend
+  bucket: String!
+  # reserve | return | consume | forfeit
+  type: String!
+  points: Int!
+  vipNumber: String!
+  date: Date!
+  reason: String
+  actorId: String
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+# A member who wants a room on a full night.
+type StayWait @table {
+  membership: Membership!
+  customer: Customer!
+  roomKey: String!
+  date: Date!
+  # waiting | offered | booked | ended
+  status: String!
+  offeredAt: Timestamp
+  offeredUntil: Timestamp
+  # membership:room:date while waiting or offered.
+  openKey: String @unique
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+# A restaurant table. No points and no money (owner decision, 2026-11-23).
+type TableBooking @table {
+  membership: Membership!
+  customer: Customer!
+  reference: String! @unique
+  venueKey: String!
+  date: Date!
+  time: String!
+  people: Int!
+  occasion: String
+  note: String
+  # requested | confirmed | completed | missed | cancelled | declined
+  status: String!
+  # membership:venue:date:time while open.
+  openKey: String @unique
+  createdVia: String!
+  endReason: String
+  decidedById: String
+  decidedAt: Timestamp
+  version: Int! @default(value: 0)
   createdAt: Timestamp! @default(expr: "request.time")
 }
 
@@ -1163,5 +1384,14 @@ type HistoryBatchRow @table {
   totalPaidCentavos: Int64! @default(value: 0)
   payload: Any
   savedRecordId: String
+  # "sale:<VIP NUMBER>" or "accreditation:<AA NUMBER>", so a number is open in one batch only. Null after a reject.
+  openKey: String @unique
+  # User id of the last person who typed this record.
+  enteredByUser: String
+  savedAt: Timestamp
+  # Plain reason why the last save of this record failed.
+  lastError: String
+  # Notes on an old sale that reached 40% or 100% or ended after entry: [{ stage, note, by, at }].
+  followUp: Any
   createdAt: Timestamp! @default(expr: "request.time")
 }

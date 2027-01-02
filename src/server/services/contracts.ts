@@ -21,6 +21,7 @@ import { isSuperAdmin } from "@/server/auth/guards";
 import { listAll } from "@/server/db";
 import { centavosToInt64 } from "@/server/money";
 import { CONTRACT_SIGNED_FILES, contractColumns, loadContract, loadContractSignedFiles, loadContractsOfCustomer, loadCustomer, loadMembershipForContract, loadSaleForContract, loadPaymentsOfContract, type SignedAgreementFileMeta, type ContractWithSignedFiles } from "@/server/repositories/records";
+import { endCardBookings } from "@/server/services/booking-write";
 import { deleteSignedAgreementFile, storeSignedAgreementFile } from "@/server/storage";
 import { loadPaymentSchemes, loadProducts } from "@/server/repositories/catalog";
 import { loadAccreditations } from "@/server/repositories/sales-network";
@@ -35,7 +36,7 @@ const isBroad = (actor: Actor) => hasOperationPermission(actor.identity, "sales.
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** The seller and their upline at recording time (doc 02, 13 section 4.3); later transfers never change it. */
-function genealogyOf(members: OrgMember[], memberId: string | null): GenealogyEntry[] {
+export function genealogyOf(members: OrgMember[], memberId: string | null): GenealogyEntry[] {
   const chain: GenealogyEntry[] = [];
   const seen = new Set<string>();
   let current = memberId ? members.find((member) => member.id === memberId) : undefined;
@@ -519,11 +520,13 @@ async function cancelMembershipExtra(actor: Actor, contract: Contract, reason: s
   const membership = await loadMembershipForContract(contract.id);
   if (!membership || membership.status === "cancelled") return null;
   const history = [...(membership.history ?? []), { at: nowIso(), actorId: actor.userId, event: BUSINESS_AUDIT_ACTIONS.MEMBERSHIP_CANCELLED, note: reason }];
+  // Stays, tables and waiting-list entries of the card end in the same step, so no room stays taken.
+  const { draft } = await endCardBookings(membership, "contract_cancelled", actor);
   return {
-    definitions: "$mid: UUID!, $mh: Any!",
-    fields: 'membership: membership_updateMany(where: { id: { eq: $mid }, status: { ne: "cancelled" } }, data: { status: "cancelled", history: $mh, version_update: { inc: 1 } })',
-    variables: { mid: membership.id, mh: history },
-    audits: [{ action: BUSINESS_AUDIT_ACTIONS.MEMBERSHIP_CANCELLED, entityType: "membership", entityId: membership.id, details: { module: "membership", previousValue: membership.status, newValue: "cancelled", reason, relatedRecordIds: [contract.id] } }],
+    definitions: ["$mid: UUID!, $mv: Int!, $mh: Any!", ...draft.definitions].join(", "),
+    fields: ['membership: membership_updateMany(where: { id: { eq: $mid }, version: { eq: $mv }, status: { ne: "cancelled" } }, data: { status: "cancelled", history: $mh, version_update: { inc: 1 } }) @check(expr: "this == 1", message: "STALE_ROW")', ...draft.fields].join("\n"),
+    variables: { mid: membership.id, mv: membership.version ?? 0, mh: history, ...draft.variables },
+    audits: [...draft.audits, { action: BUSINESS_AUDIT_ACTIONS.MEMBERSHIP_CANCELLED, entityType: "membership", entityId: membership.id, details: { module: "membership", previousValue: membership.status, newValue: "cancelled", reason, relatedRecordIds: [contract.id] } }],
   };
 }
 

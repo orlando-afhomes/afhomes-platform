@@ -163,6 +163,8 @@ export type AccreditedSellerResult = {
   accreditationId: string;
   aaNumber: string;
   expiryDate: string;
+  /** The saved status: a Clerk's entry stays pending whatever the form asked for. */
+  adminStatus: "active" | "pending";
 };
 
 /**

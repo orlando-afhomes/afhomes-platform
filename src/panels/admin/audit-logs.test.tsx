@@ -27,7 +27,7 @@ describe("audit logs page", () => {
       if (url.pathname === "/api/v1/audit") return auditRoutes();
       return undefined;
     });
-    expect(await screen.findByText("Payment verified")).toBeInTheDocument();
+    expect(await screen.findByText("Payment Verified")).toBeInTheDocument();
     expect(screen.getByText("Eduardo Ocampo")).toBeInTheDocument();
     expect(screen.getByText("Matching Events")).toBeInTheDocument();
   }, 30_000);
@@ -44,7 +44,7 @@ describe("audit logs page", () => {
       if (url.pathname === "/api/v1/audit") return auditRoutes();
       return undefined;
     });
-    expect(await screen.findByText("Payment verified")).toBeInTheDocument();
+    expect(await screen.findByText("Payment Verified")).toBeInTheDocument();
     const user = userEvent.setup();
     await user.click(await screen.findByRole("checkbox", { name: /select every selectable row/i }));
     expect(await screen.findByRole("button", { name: /^delete \(1\)$/i })).toBeInTheDocument();

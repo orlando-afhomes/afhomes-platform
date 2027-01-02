@@ -5,7 +5,8 @@ import type { PortalLanguage, PortalOverview, PortalPurchase, PortalReceipt } fr
 import { shortPeso } from "./format";
 import { PurchaseLine } from "./record-rows";
 
-const DECLINED = { not_found: "declinedNotFound", duplicate: "declinedDuplicate", not_eligible: "declinedNotEligible" } as const satisfies Record<ReceiptDeclineReason, PortalTextKey>;
+/** Why staff could not add a receipt, in the member's words. */
+export const DECLINED = { not_found: "declinedNotFound", duplicate: "declinedDuplicate", not_eligible: "declinedNotEligible" } as const satisfies Record<ReceiptDeclineReason, PortalTextKey>;
 
 /** Every bill on the card. Each one opens to show what is on it. */
 export function PurchaseList({ overview, t, language }: { overview: PortalOverview; t: PortalTranslate; language: PortalLanguage }) {

@@ -22,6 +22,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
     title: "What we collect",
     items: [
       "Customers and cardholders: name, contact details, address, date of birth, government ID details where the law or our contract needs them, payment records, and your VIP membership and Stay Points activity.",
+      "VIP member app: the picture you choose to add, the photos of receipts you send, and records of when your app was opened and when you signed in. We keep receipt photos as long as receipts, and the picture and sign-in records as long as customer personal data. A picture you replace or remove is deleted at once.",
       "Sales representatives: identity and contact details, accreditation records, network position, and commission and allowance records.",
       "Website visitors: the name, email address and mobile number you give us before an accreditation check result is shown. To limit repeated searches we also keep a one-way coded tag of your browser and of your internet address until your search allowance resets (at most 7 days more). Cloudflare Turnstile checks that you are not a robot on this check, the login pages and the seller application.",
       "Support tickets: the reply email, request type, title, description, and any page or feature you name, the screenshots you attach, and the Google account name and email recorded with the upload, when you use the Help Center. Please do not include passwords, customer details, ID numbers, or payment information.",

@@ -86,6 +86,16 @@ extend type ClosedMonth {
   """
   closedById: UUID @fdc_generated(from: "ClosedMonth.closedBy", purpose: IMPLICIT_REF_FIELD)
 }
+extend type CollectionFollowUp {
+  """
+  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
+  """
+  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "CollectionFollowUp", purpose: IMPLICIT_KEY_FIELD)
+  """
+  ✨ Implicit foreign key field based on `CollectionFollowUp`.`contract`. It must match the value of `Contract`.`id`. See `@ref` for how to customize it.
+  """
+  contractId: UUID! @fdc_generated(from: "CollectionFollowUp.contract", purpose: IMPLICIT_REF_FIELD)
+}
 extend type Commission {
   """
   ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
@@ -434,6 +444,30 @@ extend type PortalAccess {
   """
   membershipId: UUID! @fdc_generated(from: "PortalAccess.membership", purpose: IMPLICIT_REF_FIELD)
 }
+extend type PortalFamilyAccess {
+  """
+  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
+  """
+  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "PortalFamilyAccess", purpose: IMPLICIT_KEY_FIELD)
+  """
+  ✨ Implicit foreign key field based on `PortalFamilyAccess`.`customer`. It must match the value of `Customer`.`id`. See `@ref` for how to customize it.
+  """
+  customerId: UUID! @fdc_generated(from: "PortalFamilyAccess.customer", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `PortalFamilyAccess`.`membership`. It must match the value of `Membership`.`id`. See `@ref` for how to customize it.
+  """
+  membershipId: UUID! @fdc_generated(from: "PortalFamilyAccess.membership", purpose: IMPLICIT_REF_FIELD)
+}
+extend type PortalFamilySession {
+  """
+  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
+  """
+  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "PortalFamilySession", purpose: IMPLICIT_KEY_FIELD)
+  """
+  ✨ Implicit foreign key field based on `PortalFamilySession`.`access`. It must match the value of `PortalFamilyAccess`.`id`. See `@ref` for how to customize it.
+  """
+  accessId: UUID! @fdc_generated(from: "PortalFamilySession.access", purpose: IMPLICIT_REF_FIELD)
+}
 extend type PortalReceipt {
   """
   ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
@@ -660,6 +694,26 @@ extend type StaffMember {
   """
   departmentRoleId: UUID @fdc_generated(from: "StaffMember.departmentRole", purpose: IMPLICIT_REF_FIELD)
 }
+extend type StayBooking {
+  """
+  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
+  """
+  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "StayBooking", purpose: IMPLICIT_KEY_FIELD)
+  """
+  ✨ Implicit foreign key field based on `StayBooking`.`customer`. It must match the value of `Customer`.`id`. See `@ref` for how to customize it.
+  """
+  customerId: UUID! @fdc_generated(from: "StayBooking.customer", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `StayBooking`.`membership`. It must match the value of `Membership`.`id`. See `@ref` for how to customize it.
+  """
+  membershipId: UUID! @fdc_generated(from: "StayBooking.membership", purpose: IMPLICIT_REF_FIELD)
+}
+extend type StayNightClaim {
+  """
+  ✨ Implicit foreign key field based on `StayNightClaim`.`membership`. It must match the value of `Membership`.`id`. See `@ref` for how to customize it.
+  """
+  membershipId: UUID! @fdc_generated(from: "StayNightClaim.membership", purpose: IMPLICIT_REF_FIELD)
+}
 extend type StayPointsLedgerEntry {
   """
   ✨ Implicit foreign key field based on `StayPointsLedgerEntry`.`membership`. It must match the value of `Membership`.`id`. See `@ref` for how to customize it.
@@ -669,6 +723,16 @@ extend type StayPointsLedgerEntry {
   ✨ Implicit foreign key field based on `StayPointsLedgerEntry`.`actor`. It must match the value of `UserAccount`.`id`. See `@ref` for how to customize it.
   """
   actorId: UUID @fdc_generated(from: "StayPointsLedgerEntry.actor", purpose: IMPLICIT_REF_FIELD)
+}
+extend type StayPointsMovement {
+  """
+  ✨ Implicit foreign key field based on `StayPointsMovement`.`booking`. It must match the value of `StayBooking`.`id`. See `@ref` for how to customize it.
+  """
+  bookingId: UUID! @fdc_generated(from: "StayPointsMovement.booking", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `StayPointsMovement`.`membership`. It must match the value of `Membership`.`id`. See `@ref` for how to customize it.
+  """
+  membershipId: UUID! @fdc_generated(from: "StayPointsMovement.membership", purpose: IMPLICIT_REF_FIELD)
 }
 extend type StayPointsWaiver {
   """
@@ -684,11 +748,39 @@ extend type StayPointsWaiver {
   """
   requestedById: UUID! @fdc_generated(from: "StayPointsWaiver.requestedBy", purpose: IMPLICIT_REF_FIELD)
 }
+extend type StayWait {
+  """
+  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
+  """
+  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "StayWait", purpose: IMPLICIT_KEY_FIELD)
+  """
+  ✨ Implicit foreign key field based on `StayWait`.`customer`. It must match the value of `Customer`.`id`. See `@ref` for how to customize it.
+  """
+  customerId: UUID! @fdc_generated(from: "StayWait.customer", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `StayWait`.`membership`. It must match the value of `Membership`.`id`. See `@ref` for how to customize it.
+  """
+  membershipId: UUID! @fdc_generated(from: "StayWait.membership", purpose: IMPLICIT_REF_FIELD)
+}
 extend type SystemRoleAccess {
   """
   ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
   """
   id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "SystemRoleAccess", purpose: IMPLICIT_KEY_FIELD)
+}
+extend type TableBooking {
+  """
+  ✨ Implicit primary key field. It's a UUID column default to a generated new value. See `@table` for how to customize it.
+  """
+  id: UUID! @default(expr: "uuidV4()") @fdc_generated(from: "TableBooking", purpose: IMPLICIT_KEY_FIELD)
+  """
+  ✨ Implicit foreign key field based on `TableBooking`.`customer`. It must match the value of `Customer`.`id`. See `@ref` for how to customize it.
+  """
+  customerId: UUID! @fdc_generated(from: "TableBooking.customer", purpose: IMPLICIT_REF_FIELD)
+  """
+  ✨ Implicit foreign key field based on `TableBooking`.`membership`. It must match the value of `Membership`.`id`. See `@ref` for how to customize it.
+  """
+  membershipId: UUID! @fdc_generated(from: "TableBooking.membership", purpose: IMPLICIT_REF_FIELD)
 }
 extend type TierLevel {
   """

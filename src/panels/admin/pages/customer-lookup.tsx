@@ -10,7 +10,7 @@ import { Button } from "@/shared/ui/button";
 import { EnterResortBillButton } from "./stay-points";
 import { BadgeCheck, BriefcaseBusiness, CalendarDays, ChevronRight, Coins, CreditCard, Crown, IdCard, Mail, Percent, QrCode, ShieldCheck, Sun, UserRound, X, type LucideIcon } from "lucide-react";
 import { useCardScan, useCustomerLookup, useVipProducts } from "@/data/business-queries";
-import { looksLikeCardCode, parseCardCode } from "@/modules/customer-portal/card-code";
+import { looksLikeCardCode, looksLikePrintedCode, parseCardCode, PRINTED_CARD } from "@/modules/customer-portal/card-code";
 import type { CardScanResult, PortalNotice } from "@/modules/customer-portal/types";
 import { InfoNote } from "@/shared/components/modern/detail-list";
 import { StatusBadge } from "@/shared/components/modern/status-badge";
@@ -47,6 +47,9 @@ function cardCodeIn(text: string): string | null {
   const code = start < 0 ? "" : text.slice(start);
   return looksLikeCardCode(code) ? code : null;
 }
+
+/** The code printed on the plastic card, which this box cannot open. */
+const printedIn = (text: string) => looksLikePrintedCode(text.slice(Math.max(0, text.toUpperCase().lastIndexOf("AFVIP-"))));
 
 export function CustomerLookupPage() {
   const allowed = useRoleAwareAdminNavigation().some((item) => item.id === "customer-lookup");
@@ -97,7 +100,7 @@ function CustomerLookupSession({ counter }: { counter: boolean }) {
 
   useEffect(() => {
     // A card code is never searched as a name, not even while a scanner is still typing it.
-    const timer = window.setTimeout(() => setTerm(cardCodeIn(input) ? "" : input), DEBOUNCE_MS);
+    const timer = window.setTimeout(() => setTerm(cardCodeIn(input) || printedIn(input) ? "" : input), DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
   }, [input]);
 
@@ -181,7 +184,9 @@ function CustomerLookupSession({ counter }: { counter: boolean }) {
         </div>
       </section>
       <div role="status" aria-live="polite">
-        {cardCode ? (
+        {printedIn(input) ? (
+          <p className="customer-lookup__results customer-lookup__message">{PRINTED_CARD}</p>
+        ) : cardCode ? (
           <p className="customer-lookup__results customer-lookup__message">Reading the card code. If nothing opens, clear the box and scan again.</p>
         ) : scan.isPending ? (
           <div className="customer-lookup__results customer-lookup__message"><TextLinesSkeleton lines={2} /></div>

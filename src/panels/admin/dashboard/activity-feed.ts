@@ -21,7 +21,7 @@ export function toActivityItems(events: readonly AuditEventView[], include: (ite
  * shortcut: filters the newest 100 events in the browser; add a server filter if a role's rows fall outside them.
  */
 export function useDashboardActivity(include: (item: DashboardActivityItem) => boolean) {
-  const result = useAuditEvents({ surface: "activity", pageSize: AUDIT_MAX_PAGE_SIZE });
+  const result = useAuditEvents({ surface: "activity", pageSize: AUDIT_MAX_PAGE_SIZE, latest: true });
   const items = useMemo(() => toActivityItems(result.data?.items ?? [], include), [result.data, include]);
   return { items, isLoading: result.isLoading, error: result.error };
 }

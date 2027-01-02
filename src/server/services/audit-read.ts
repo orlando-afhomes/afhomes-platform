@@ -3,12 +3,13 @@ import { ApiError } from "@/server/api/errors";
 import type { Actor } from "@/server/auth/actor";
 import { requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import { activeRoles } from "@/modules/identity/active-roles";
-import { getGrantedModuleIds, hasOperationPermission } from "@/modules/identity/permissions";
+import { getGrantedModuleIds, hasOperationPermission, type AdminModuleId } from "@/modules/identity/permissions";
 import { canSeeAuditEvent, isSellerActivityModule, type AuditSurface, type AuditViewer } from "@/modules/audit/event-access";
 import { hasContinuousSupervision, type ReportingEdge } from "@/modules/audit/team-scope";
 import { listAll } from "@/server/db";
 import {
   AUDIT_DEFAULT_PAGE_SIZE,
+  AUDIT_MAX_LATEST,
   AUDIT_MAX_PAGE_SIZE,
   AUDIT_MODULE_BY_ENTITY,
   SYSTEM_ACTOR_ID,
@@ -60,11 +61,14 @@ function relatedIdsOf(row: AuditRow): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 }
 
+/** Who acted, for an event that never had a staff account behind it. */
+const ACTOR_NAME: Record<string, string | undefined> = { customer: "VIP member", system: "System", public: "Website visitor" };
+
 function viewOf(row: AuditRow, rolesByActor: Map<string, string[]>): AuditEventView {
   const name = entityNameOf(row);
   const actorId = row.actor?.id ?? SYSTEM_ACTOR_ID;
   const actorName = row.actor?.displayName
-    ?? (row.entityType === "registration_application" ? "Applicant" : "Deleted user");
+    ?? (row.entityType === "registration_application" ? "Applicant" : ACTOR_NAME[row.actorClass ?? ""] ?? "Deleted user");
   return {
     id: row.id,
     timestamp: row.occurredAt,
@@ -102,29 +106,32 @@ type ValidatedQuery = {
   from?: string;
   to?: string;
   surface: AuditSurface;
+  latest: boolean;
 };
 
 /** Validates paging and filter values; an invalid audit query is a controlled 422, never a 500. */
 function validateQuery(query: AuditQuery): ValidatedQuery {
-  const page = query.page ?? 1;
+  const latest = query.latest === true;
+  const page = latest ? 1 : query.page ?? 1;
+  const maxSize = latest ? AUDIT_MAX_LATEST : AUDIT_MAX_PAGE_SIZE;
   const pageSize = query.pageSize ?? AUDIT_DEFAULT_PAGE_SIZE;
   if (!Number.isInteger(page) || page < 1) throw new ApiError(422, "invalid_audit_query", "page must be a whole number of 1 or more.");
-  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > AUDIT_MAX_PAGE_SIZE) throw new ApiError(422, "invalid_audit_query", `pageSize must be a whole number between 1 and ${AUDIT_MAX_PAGE_SIZE}.`);
+  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > maxSize) throw new ApiError(422, "invalid_audit_query", `pageSize must be a whole number between 1 and ${maxSize}.`);
   if (query.from !== undefined && Number.isNaN(Date.parse(query.from))) throw new ApiError(422, "invalid_audit_query", "from must be a valid date or timestamp.");
   if (query.to !== undefined && Number.isNaN(Date.parse(query.to))) throw new ApiError(422, "invalid_audit_query", "to must be a valid date or timestamp.");
   if (query.from !== undefined && query.to !== undefined && Date.parse(query.from) > Date.parse(query.to)) {
     throw new ApiError(422, "invalid_audit_query", "from must not be later than to.");
   }
   return {
-    page, pageSize,
+    page, pageSize, latest,
     module: query.module, entityType: query.entityType, action: query.action,
     actorId: query.actorId, entityId: query.entityId, from: query.from, to: query.to,
     surface: query.surface === "security" ? "security" : query.surface === "activity" ? "activity" : "audit",
   };
 }
 
-/** Only the caller's own filters. Visibility is applied to the returned rows by the shared policy. */
-function filterOf(query: ValidatedQuery): { where: string; variableDefinitions: string; variables: Record<string, unknown> } {
+/** The caller's own filters, and `ownerId` when the viewer can see only their own rows. Visibility is applied to the returned rows by the shared policy. */
+function filterOf(query: ValidatedQuery, ownerId: string | null): { where: string; variableDefinitions: string; variables: Record<string, unknown> } {
   const clauses: string[] = [];
   const definitions: string[] = [];
   const variables: Record<string, unknown> = {};
@@ -140,6 +147,7 @@ function filterOf(query: ValidatedQuery): { where: string; variableDefinitions: 
   if (query.entityType) { definitions.push("$entityType: String!"); variables.entityType = query.entityType; clauses.push("{ entityType: { eq: $entityType } }"); }
   if (query.action) { definitions.push("$action: String!"); variables.action = query.action; clauses.push("{ action: { eq: $action } }"); }
   if (query.actorId) { definitions.push("$actor: UUID!"); variables.actor = query.actorId; clauses.push("{ actor: { id: { eq: $actor } } }"); }
+  if (ownerId) { definitions.push("$owner: UUID!"); variables.owner = ownerId; clauses.push("{ actor: { id: { eq: $owner } } }"); }
   if (query.entityId) { definitions.push("$entityId: String!"); variables.entityId = query.entityId; clauses.push("{ entityId: { eq: $entityId } }"); }
   if (query.from) { definitions.push("$from: Timestamp!"); variables.from = startOfDay(query.from); clauses.push("{ occurredAt: { ge: $from } }"); }
   if (query.to) { definitions.push("$to: Timestamp!"); variables.to = endOfDay(query.to); clauses.push("{ occurredAt: { le: $to } }"); }
@@ -191,15 +199,10 @@ async function visibleRows(actor: Actor, query: ValidatedQuery): Promise<{ viewe
   if (query.surface === "security" && !viewer.oversight) {
     throw new ApiError(403, "forbidden", "You do not have permission to view security history.");
   }
-  const fetched = await listAll<AuditRow>("auditEvents", ROW_FIELDS, {
-    ...filterOf(query),
-    orderBy: "[{ occurredAt: DESC }, { id: DESC }]",
-  });
-
   const leader = isSalesLeader(viewer);
   const tree = leader ? supervisionTree(await listAll<MemberRow>("members", "id parent { id } parentHistory")) : null;
   const supervision = new Map<string, boolean>();
-  const rows = fetched.filter((row) => {
+  const visible = (row: AuditRow) => {
     const sellerId = actingSellerId(row);
     let supervised = false;
     if (leader && tree && sellerId && row.actorClass === "operator") {
@@ -215,8 +218,20 @@ async function visibleRows(actor: Actor, query: ValidatedQuery): Promise<{ viewe
       action: row.action,
       supervised,
     }, query.surface);
+  };
+  // canSeeAuditEvent shows other people's rows only to an administrator or a sales leader.
+  const ownOnly = !leader && !viewer.roles.some((role) => role === "super_admin" || role === "admin");
+  const rows: AuditRow[] = [];
+  await listAll<AuditRow>("auditEvents", ROW_FIELDS, {
+    ...filterOf(query, ownOnly ? viewer.id : null),
+    orderBy: "[{ occurredAt: DESC }, { id: DESC }]",
+    pageSize: 500,
+    until: (page) => {
+      rows.push(...page.filter(visible));
+      return query.latest && rows.length >= query.pageSize;
+    },
   });
-  return { viewer, rows };
+  return { viewer, rows: query.latest ? rows.slice(0, query.pageSize) : rows };
 }
 
 async function rolesByActor(actorIds: readonly string[]): Promise<Map<string, string[]>> {
@@ -232,10 +247,41 @@ async function rolesByActor(actorIds: readonly string[]): Promise<Map<string, st
   return grouped;
 }
 
-function pageOf(rows: readonly AuditRow[], query: ValidatedQuery, roles: Map<string, string[]>): AuditPage {
+const recordId = (value: string) => value.replaceAll("-", "").toLowerCase();
+const CUSTOM_ROLE = /custom:([0-9a-f]{32})/gi;
+
+/**
+ * Puts the present name on account, staff, role and department events, which record only an id, and a role's name in place of its
+ * code. A viewer gets a name only when one of their own modules already shows that record.
+ */
+async function withRecordNames(viewer: AuditViewer, items: AuditEventView[]): Promise<AuditEventView[]> {
+  const may = (...modules: AdminModuleId[]) => modules.some((id) => viewer.modules.has(id));
+  const unnamed = (type: string) => items.filter((item) => item.entityType === type && !item.entityName).map((item) => recordId(item.entityId));
+  const coded = items.flatMap((item) => [...`${item.previousValue ?? ""} ${item.newValue ?? ""}`.matchAll(CUSTOM_ROLE)].map((match) => match[1].toLowerCase()));
+  const named = async <T extends { id: string }>(field: string, selection: string, ids: string[], nameOf: (row: T) => string | null) => {
+    const wanted = [...new Set(ids.filter((id) => /^[0-9a-f]{32}$/.test(id)))];
+    const rows = wanted.length ? await listAll<T>(field, `id ${selection}`, { where: "{ id: { in: $ids } }", variableDefinitions: "$ids: [UUID!]!", variables: { ids: wanted } }) : [];
+    return new Map(rows.map((row) => [recordId(row.id), nameOf(row)]));
+  };
+  type Named = { id: string; name: string };
+  const [account, staff, role, department] = await Promise.all([
+    named<{ id: string; displayName: string; staff: { id: string } | null }>("userAccounts", "displayName staff { id }", may("accounts", "staff") ? unnamed("account") : [], (row) => (may("accounts") || row.staff ? row.displayName : null)),
+    named<{ id: string; displayName: string }>("staffMembers", "displayName", may("staff") ? unnamed("staff") : [], (row) => row.displayName),
+    named<Named>("customRoles", "name", may("roles", "accounts") ? [...unnamed("custom-role"), ...coded] : [], (row) => row.name),
+    named<Named>("departments", "name", may("departments") ? unnamed("department") : [], (row) => row.name),
+  ]);
+  const names: Record<string, Map<string, string | null> | undefined> = { account, staff, "custom-role": role, department };
+  const readable = (value: string | null) => value?.replace(CUSTOM_ROLE, (_code, id: string) => role.get(id.toLowerCase()) ?? "Custom role") ?? null;
+  return items.map((item) => {
+    const name = item.entityName ?? (item.entityType === "system-role" ? humanize(item.entityId) : names[item.entityType]?.get(recordId(item.entityId)) ?? null);
+    return { ...item, entityName: name, entityLabel: recordLabel(humanize(item.entityType), name), previousValue: readable(item.previousValue), newValue: readable(item.newValue) };
+  });
+}
+
+async function pageOf(viewer: AuditViewer, rows: readonly AuditRow[], query: ValidatedQuery, roles: Map<string, string[]>): Promise<AuditPage> {
   const start = (query.page - 1) * query.pageSize;
   return {
-    items: rows.slice(start, start + query.pageSize).map((row) => viewOf(row, roles)),
+    items: await withRecordNames(viewer, rows.slice(start, start + query.pageSize).map((row) => viewOf(row, roles))),
     page: query.page,
     pageSize: query.pageSize,
     total: rows.length,
@@ -251,9 +297,9 @@ export async function listAuditEvents(actor: Actor, query: AuditQuery = {}): Pro
   requireOperation(actor, "audit.read");
   requireModuleAction(actor, "audit-logs", "view");
   const validated = validateQuery(query);
-  const { rows } = await visibleRows(actor, validated);
+  const { viewer, rows } = await visibleRows(actor, validated);
   const roles = await rolesByActor(rows.map((row) => row.actor?.id).filter((id): id is string => Boolean(id)));
-  return pageOf(rows, validated, roles);
+  return pageOf(viewer, rows, validated, roles);
 }
 
 /**
@@ -264,9 +310,9 @@ export async function listAuditEvents(actor: Actor, query: AuditQuery = {}): Pro
  */
 export async function listActivity(actor: Actor, query: AuditQuery = {}): Promise<AuditPage> {
   const validated = validateQuery({ ...query, surface: "activity" });
-  const { rows } = await visibleRows(actor, validated);
+  const { viewer, rows } = await visibleRows(actor, validated);
   const roles = await rolesByActor(rows.map((row) => row.actor?.id).filter((id): id is string => Boolean(id)));
-  return pageOf(rows, validated, roles);
+  return pageOf(viewer, rows, validated, roles);
 }
 
 async function actorOptions(actor: Actor, query: AuditQuery): Promise<AuditActorOption[]> {

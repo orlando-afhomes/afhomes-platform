@@ -10,7 +10,7 @@ import { conflict, nowIso, today, transact } from "@/server/services/common";
  * Records the Card Claim Date and starts validity from it (doc 06 §4.3, 2026-12-27).
  * On or after the first settlement anniversary the claim is deemed on that day.
  */
-export async function writeClaim(actor: Actor, membership: Membership, input: CardClaimInput = {}): Promise<Membership> {
+export async function writeClaim(actor: Actor | null, membership: Membership, input: CardClaimInput = {}): Promise<Membership> {
   const deadline = membership.fullSettlementDate ? deemedClaimDate(membership.fullSettlementDate) : null;
   if (!deadline) throw conflict("invalid_dates", "The full settlement date is invalid.");
   const current = today();
@@ -21,7 +21,7 @@ export async function writeClaim(actor: Actor, membership: Membership, input: Ca
   const validityEndDate = years ? computeValidityEnd(claimDate, years + extraYearsOf(membership.cardState)) : null;
   if (!validityEndDate) throw conflict("terms_missing", "The contract's validity years are missing.");
   const action = deemed ? BUSINESS_AUDIT_ACTIONS.CARD_CLAIM_DEEMED : BUSINESS_AUDIT_ACTIONS.CARD_CLAIM_RECORDED;
-  const history = [...(membership.history ?? []), { at: nowIso(), actorId: actor.userId, event: action, note: claimDate }];
+  const history = [...(membership.history ?? []), { at: nowIso(), actorId: actor?.userId ?? "system", event: action, note: claimDate }];
   const termsVersion = input.termsVersion?.trim();
   const signatureReference = input.signatureReference?.trim();
   const details = { ...(termsVersion ? { termsVersion } : {}), ...(signatureReference ? { signatureReference } : {}) };
@@ -39,7 +39,7 @@ export async function writeClaim(actor: Actor, membership: Membership, input: Ca
  * There is no scheduled job yet, so a deemed claim is recorded the first time the card is read
  * on or after its deadline.
  */
-export async function withDeemedClaim(actor: Actor, membership: Membership): Promise<Membership> {
+export async function withDeemedClaim(actor: Actor | null, membership: Membership): Promise<Membership> {
   if (membership.status !== "active" || !membership.cardId || membership.cardClaimDate || !membership.fullSettlementDate) return membership;
   const deadline = deemedClaimDate(membership.fullSettlementDate);
   if (!deadline || today() < deadline) return membership;

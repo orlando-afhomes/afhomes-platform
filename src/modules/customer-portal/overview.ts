@@ -3,8 +3,9 @@ import { isGiftRelease, isPointsCredit } from "@/modules/stay-points/engine";
 import type { GiftLedgerEntry, PointsLedger, PointsTranche, ResortSpend, SpendRefund, WaiverRequest } from "@/modules/stay-points/types";
 import { addDaysToDate, manilaDateOf } from "@/shared/lib/dates";
 import { portalNotice } from "./access";
+import type { PointsUse } from "./points-use";
 import { RECEIPT_DECLINED_DAYS, type ReceiptDeclineReason } from "./receipts";
-import type { PortalClaim, PortalEvent, PortalGift, PortalGiftStatus, PortalNotice, PortalOverview, PortalPurchase, PortalReceipt, PortalTier } from "./types";
+import type { PortalCardNotice, PortalClaim, PortalEvent, PortalGift, PortalGiftStatus, PortalNotice, PortalOverview, PortalPurchase, PortalReceipt, PortalTier } from "./types";
 
 export type ReceiptRecord = { id: string; customerId: string; date: string; place: string | null; number: string; grossCentavos: number; status: string; reason: ReceiptDeclineReason | null; decidedAt: string | null };
 
@@ -16,6 +17,8 @@ export type OverviewInput = {
   tier: { name: string; colorKey: string } | null;
   /** Computed on every bill and entry of the card; null when the contract has no gift terms. */
   ledger: PointsLedger | null;
+  /** Every use of points on stays and counter slips of the card, also by a former holder. */
+  uses: readonly PointsUse[];
   /** Points of one yearly gift under the contract. */
   giftPoints: { weekday: number; weekend: number } | null;
   spends: readonly ResortSpend[];
@@ -49,18 +52,20 @@ const points = (entries: readonly GiftLedgerEntry[], bucket: GiftLedgerEntry["bu
 export function buildOverview(input: OverviewInput): PortalOverview {
   const { membership, ledger, today } = input;
   const notice = portalNotice(membership, today);
+  // A stopped card still receives its gifts on time, so only the gift years look at `notice` without it.
+  const shownNotice: PortalCardNotice = notice ?? (membership.cardState?.stopped ? "stopped" : null);
   const transferDate = membership.transferDate ?? null;
   const visible = (date: string) => !transferDate || date > transferDate;
   const spends = input.spends.filter((bill) => visible(bill.date));
   const entries = (ledger?.entries ?? []).filter((entry) => visible(entry.date));
-  // A gift that falls on or after the last date of the card can never arrive, so it is not promised.
-  const tranches = (ledger?.tranches ?? []).filter((tranche) => visible(tranche.dueDate) && !(membership.validityEndDate && tranche.dueDate >= membership.validityEndDate));
+  // The last date of the card is still a valid day. A gift that falls after it can never arrive, so it is not promised.
+  const tranches = (ledger?.tranches ?? []).filter((tranche) => visible(tranche.dueDate) && !(membership.validityEndDate && tranche.dueDate > membership.validityEndDate));
   const gifts = tranches.map((tranche) => giftOf(tranche, entries, spends, input, notice));
 
   const arrived = entries.some(isGiftRelease);
   // A gift year that closed below its goal can still have a later date, but spending now cannot earn it.
   const nextGift = arrived ? undefined : gifts.find((gift) => gift.arrivesOn > today && gift.status !== "ended" && gift.status !== "not_received");
-  const claim = claimOf(input, entries, notice);
+  const claim = claimOf(input, entries, shownNotice);
   const weekday = (ledger?.balances.spendableWeekday ?? 0) - claim.weekday;
   const weekend = (ledger?.balances.spendableWeekend ?? 0) - claim.weekend;
   return {
@@ -78,8 +83,8 @@ export function buildOverview(input: OverviewInput): PortalOverview {
       appOpenedOn: input.openedAt ? manilaDateOf(input.openedAt) : null,
       discountPercent: input.discountPercent,
     },
-    notice,
-    cardCode: notice ? null : input.cardCode,
+    notice: shownNotice,
+    cardCode: shownNotice ? null : input.cardCode,
     claim,
     points: {
       state: !ledger ? "unavailable" : entries.some(isPointsCredit) ? "ready" : "waiting",
@@ -90,7 +95,8 @@ export function buildOverview(input: OverviewInput): PortalOverview {
     },
     gifts,
     currentYear: notice === "expired" ? null : gifts.find((gift) => within(today, gift))?.year ?? null,
-    events: eventsOf(entries),
+    // The next holder never sees what the former holder did, also when it ended after the transfer.
+    events: eventsOf(entries, input.uses.filter((use) => (use.customerId ? use.customerId === membership.customerId : visible(use.date)))),
     purchases: purchasesOf(spends, input, gifts),
     receipts: receiptsOf(input),
   };
@@ -99,7 +105,7 @@ export function buildOverview(input: OverviewInput): PortalOverview {
 /** The yearly gifts that arrived on this card. Points carried from an old card were already the member's, so they are not claimed again. */
 export const receivedGiftYears = (entries: readonly GiftLedgerEntry[]): number[] => [...new Set(entries.filter(isGiftRelease).map((entry) => entry.tranche))].sort((a, b) => a - b);
 
-function claimOf(input: OverviewInput, entries: readonly GiftLedgerEntry[], notice: PortalNotice): PortalClaim {
+function claimOf(input: OverviewInput, entries: readonly GiftLedgerEntry[], notice: PortalCardNotice): PortalClaim {
   const none = { weekday: 0, weekend: 0, total: 0, years: [], auto: input.autoClaim };
   if (notice || input.autoClaim || !input.ledger) return none;
   const waiting = entries.filter((entry) => isGiftRelease(entry) && !input.claimedGifts.includes(entry.tranche));
@@ -155,23 +161,28 @@ function statusOf(tranche: PointsTranche, facts: { period: { from: string; to: s
   return tranche.qualifyingCentavos + facts.pendingCentavos >= tranche.minimumCentavos ? "checking" : "not_received";
 }
 
-// shortcut: upgrade holds and staff corrections have no member wording yet, so they are left out of this history.
-const EVENT_KIND: Partial<Record<GiftLedgerEntry["type"], PortalEvent["kind"]>> = { release: "received", waiver_release: "received", carry_in: "carried", transfer: "transferred", expiry: "expired" };
+// shortcut: upgrade holds have no member wording yet, so they are left out of this history.
+const EVENT_KIND: Partial<Record<GiftLedgerEntry["type"], PortalEvent["kind"]>> = { release: "received", waiver_release: "received", carry_in: "carried", transfer: "transferred", expiry: "expired", correction: "corrected" };
+/** Within one day, what happens last comes first. */
+const LATEST: readonly PortalEvent["kind"][] = ["expired", "lost", "returned", "used", "reserved", "corrected"];
+const dayOrder = (kind: PortalEvent["kind"]) => (LATEST.includes(kind) ? LATEST.indexOf(kind) : LATEST.length);
 
 /** The weekday and weekend halves of one gift, or of one closing day, are one line for the member. */
-function eventsOf(entries: readonly GiftLedgerEntry[]): PortalEvent[] {
+function eventsOf(entries: readonly GiftLedgerEntry[], uses: readonly PointsUse[]): PortalEvent[] {
   const events = new Map<string, PortalEvent>();
   for (const entry of entries) {
     const kind = EVENT_KIND[entry.type];
     if (!kind) continue;
     // Only a received gift belongs to a year of this card; carried years are the old card's.
     const year = kind === "received" ? entry.tranche : null;
-    const id = [kind, entry.date, year].filter((part) => part !== null).join("-");
+    // A correction can add to one half and take from the other, so each half is its own line.
+    const id = [kind, entry.date, year, kind === "corrected" ? entry.bucket : null].filter((part) => part !== null).join("-");
     const event = events.get(id) ?? { id, date: entry.date, kind, weekday: 0, weekend: 0, year };
     event[entry.bucket] += entry.points;
     events.set(id, event);
   }
-  return [...events.values()].sort((a, b) => b.date.localeCompare(a.date) || (b.year ?? 0) - (a.year ?? 0));
+  return [...events.values(), ...uses.map(({ customerId: _holder, ...use }) => ({ ...use, year: null }))]
+    .sort((a, b) => b.date.localeCompare(a.date) || dayOrder(a.kind) - dayOrder(b.kind) || (b.year ?? 0) - (a.year ?? 0));
 }
 
 function purchasesOf(spends: readonly ResortSpend[], input: OverviewInput, gifts: readonly PortalGift[]): PortalPurchase[] {

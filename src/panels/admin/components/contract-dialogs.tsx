@@ -8,11 +8,12 @@ import { usePaymentSchemes } from "@/data/business-queries";
 import type { ContractView } from "@/data/contracts/contract-repository";
 import type { PaymentView } from "@/data/contracts/payment-repository";
 import { CANCELLATION_GROUNDS, CANCELLATION_GROUND_LABELS, type ContractCancellationGround } from "@/modules/contracts/types";
-import { creditTransferSplit } from "@/modules/contracts/rules";
+import { buildNonStandardSchedule, buildSchedule, creditTransferSplit } from "@/modules/contracts/rules";
 import { totalVerifiedCentavos } from "@/modules/finance/rules";
 import { schemePriceCentavos } from "@/modules/vip/rules";
 import { CheckboxField, MoneyField, SelectField, StandardDateField, TextAreaField, TextField } from "@/shared/forms/modern";
-import { centavosToInputText, parsePesoToCentavos } from "@/shared/lib/money";
+import { manilaToday } from "@/shared/lib/dates";
+import { centavosToInputText, formatPeso, parsePesoToCentavos } from "@/shared/lib/money";
 import { FormDialog, ReasonDialog } from "@/shared/components/modern/form-dialog";
 import { NonStandardTermsList } from "./contract-sections";
 
@@ -46,12 +47,31 @@ export function EditContractDialog({ contract, onClose }: DialogProps) {
 export function ProposeTermsAmendmentDialog({ contract, onClose }: DialogProps) {
   const action = useContractAction();
   const schemes = usePaymentSchemes();
+  const product = (useVipProducts().data ?? []).find((item) => item.code === contract.productCode);
   const [price, setPrice] = useState(centavosToInputText(contract.priceCentavos));
   const [schemeId, setSchemeId] = useState(contract.schemeId);
   const [reason, setReason] = useState("");
   const [months, setMonths] = useState(String(contract.schedule.filter((line) => line.purpose === "installment").length));
-  const [dates, setDates] = useState<Record<number, string>>(() => Object.fromEntries(contract.schedule.map((line) => [line.seq, line.dueDate ?? ""])));
+  const currentDates = () => Object.fromEntries(contract.schedule.map((line) => [line.seq, line.dueDate ?? ""]));
+  const [dates, setDates] = useState<Record<number, string>>(currentDates);
   const [error, setError] = useState<string | undefined>();
+  const scheme = schemes.data?.find((item) => item.id === schemeId);
+  const normalPrice = product && scheme ? schemePriceCentavos(product, scheme) : null;
+  // Another plan has its own payments and due dates, counted from the reservation date (doc 05 item 27). Only dates typed here are sent.
+  const planChanged = schemeId !== contract.schemeId;
+  const reservationDate = contract.schedule.find((line) => line.purpose === "reservation")?.dueDate ?? manilaToday();
+  const lines = !planChanged ? contract.schedule
+    : !product || !scheme ? []
+      : contract.classification === "N" ? buildNonStandardSchedule(parsePesoToCentavos(price) ?? 0, scheme.reservationCentavos ?? 0, Number(months), reservationDate).schedule
+        : buildSchedule(product, scheme, reservationDate).schedule;
+  const choosePlan = (value: string) => {
+    setSchemeId(value);
+    setDates(value === contract.schemeId ? currentDates() : {});
+    const next = schemes.data?.find((item) => item.id === value);
+    // A Non-Standard price is agreed with the customer, so a plan change never replaces it.
+    if (contract.classification === "N" || !product || !next) return;
+    setPrice(centavosToInputText(value === contract.schemeId ? contract.priceCentavos : schemePriceCentavos(product, next)));
+  };
   const send = async () => {
     const parsed = Number(price.replace(/,/g, ""));
     if (!Number.isFinite(parsed) || parsed <= 0) return setError("Enter a total price greater than zero.");
@@ -66,9 +86,10 @@ export function ProposeTermsAmendmentDialog({ contract, onClose }: DialogProps) 
   };
   return <FormDialog open title="Change Contract Terms" description="The current price, payment plan, and payment history will be reviewed before any change takes effect." submitText="Submit Terms Change" pending={action.isPending} error={error} onClose={onClose} onSubmit={() => void send()}>
     <MoneyField label="New total price" required value={price} onChange={setPrice} />
-    <SelectField label="Payment plan" required value={schemeId} options={(schemes.data ?? []).filter((item) => item.availability === "available" && item.applicableTiers.includes(contract.productCode)).map((item) => ({ value: item.id, label: item.label }))} onChange={setSchemeId} />
+    {normalPrice !== null && parsePesoToCentavos(price) !== normalPrice ? <p className="tw:m-0 tw:text-sm tw:text-muted-foreground">Normal price for this plan: {formatPeso(normalPrice)}</p> : null}
+    <SelectField label="Payment plan" required value={schemeId} options={(schemes.data ?? []).filter((item) => item.availability === "available" && item.applicableTiers.includes(contract.productCode)).map((item) => ({ value: item.id, label: item.label }))} onChange={choosePlan} />
     {contract.classification === "N" ? <TextField label="Monthly payments (1 to 12)" required value={months} onChange={setMonths} inputMode="numeric" /> : null}
-    {contract.schedule.map((line) => <StandardDateField key={line.seq} label={`Payment ${line.seq} due date`} value={dates[line.seq] ?? ""} onChange={(value) => setDates((current) => ({ ...current, [line.seq]: value }))} />)}
+    {lines.map((line) => <StandardDateField key={line.seq} label={`Payment ${line.seq} due date`} value={dates[line.seq] ?? line.dueDate ?? ""} onChange={(value) => setDates((current) => ({ ...current, [line.seq]: value }))} />)}
     <TextAreaField placeholder="Why are the price or payments changing?" label="Reason" required value={reason} onChange={setReason} />
     {contract.signedAgreementRecordedDate ? <TextField label="Signed Reference" value="Assigned Automatically" onChange={() => undefined} disabled hint="The system numbers the signed terms change." /> : null}
   </FormDialog>;

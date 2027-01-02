@@ -27,14 +27,17 @@ import { RowActionsMenu, type RowActionTone } from "@/shared/components/modern/r
 import { DetailActions } from "@/shared/components/modern/detail-actions";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
 import { PurgeDialog, usePurgeSelection } from "./purge-button";
+import { useTierDisplayName } from "./use-name";
 import { BizBadge } from "@/shared/components/business/biz-badge";
 import { formatDate } from "@/shared/lib/format-date";
 import { humanize } from "@/shared/lib/humanize";
 import { formatNotificationAction } from "@/modules/notifications/format-action";
 import { shortHistoryNote } from "@/modules/audit/self-approval";
 import { EMPTY } from "@/shared/lib/empty-value";
+import { recordLabel } from "@/shared/lib/record-label";
 
 const PURPOSE_LABELS: Record<PaymentPurpose, string> = { reservation: "Reservation", down_payment: "Down payment", installment: "Installment", full: "Full payment", credit_transfer: "Credit transfer" };
+const NUMBER_REQUIRED = "Enter the receipt or bank reference number.";
 
 /** Submit a payment for a contract (Staff, IST and OST for their own scope). The receipt is kept for the Finance viewer. */
 export function PaymentSubmitDialog({ contractId, open, onClose }: { contractId: string; open: boolean; onClose: () => void }) {
@@ -73,6 +76,10 @@ export function PaymentSubmitDialog({ contractId, open, onClose }: { contractId:
     const amountCentavos = parsePesoToCentavos(amount);
     if (!amountCentavos) {
       setError("Enter a valid amount.");
+      return;
+    }
+    if (method !== "Cash" && !documentNo.trim()) {
+      setError(NUMBER_REQUIRED);
       return;
     }
     try {
@@ -121,6 +128,7 @@ export function PaymentSubmitDialog({ contractId, open, onClose }: { contractId:
       <StandardDateField label="Date on the receipt" required value={paidDate} onChange={setPaidDate} />
       <TextField
         label="Invoice / Receipt number"
+        required={method !== "Cash"}
         value={method === "Cash" ? "" : documentNo}
         onChange={setDocumentNo}
         placeholder={receiptNumberExample(method)}
@@ -151,7 +159,6 @@ export function UnmatchedReceiptDialog({ open, onClose }: { open: boolean; onClo
   const [paidDate, setPaidDate] = useState(manilaToday());
   const [orNumber, setOrNumber] = useState("");
   const [reason, setReason] = useState("");
-  const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
   const [error, setError] = useState<string | undefined>();
 
   const send = async () => {
@@ -169,37 +176,22 @@ export function UnmatchedReceiptDialog({ open, onClose }: { open: boolean; onClo
       return;
     }
     try {
-      // Read at submit so a quick click never races the file read.
-      const evidenceDataUrl = evidenceFile ? await readFileAsDataUrl(evidenceFile) : null;
       await submit.mutateAsync({
         amountCentavos,
         method,
         paidDate,
         orNumber: orNumber.trim(),
         reason: reason.trim(),
-        evidenceFileName: evidenceFile?.name ?? null,
-        evidenceDataUrl,
       });
       toast.success("Unmatched receipt recorded for Finance review.");
       setAmount("");
       setOrNumber("");
       setReason("");
-      setEvidenceFile(null);
       setError(undefined);
       onClose();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Could not save.");
     }
-  };
-
-  const chooseEvidence = (file: File | undefined) => {
-    if (!file) return;
-    if (file.size > MAX_UPLOAD_BYTES) {
-      setError(`Choose a receipt file up to ${MAX_UPLOAD_LABEL}.`);
-      return;
-    }
-    setError(undefined);
-    setEvidenceFile(file);
   };
 
   return (
@@ -216,14 +208,6 @@ export function UnmatchedReceiptDialog({ open, onClose }: { open: boolean; onClo
         hint="The number on the receipt slip. A number already used anywhere in the system is refused."
       />
       <TextAreaField placeholder="Why does no contract or payment match?" label="Why no match was found" required value={reason} onChange={setReason} />
-      <ReceiptUploader
-        label="Receipt file"
-        file={evidenceFile}
-        accept="image/*,application/pdf"
-        disabled={submit.isPending}
-        onSelect={chooseEvidence}
-        onClear={() => { setEvidenceFile(null); setError(undefined); }}
-      />
     </FormDialog>
   );
 }
@@ -231,6 +215,7 @@ export function UnmatchedReceiptDialog({ open, onClose }: { open: boolean; onClo
 /** Finance links an unmatched receipt to a contract (F6.5). The money stays frozen; only the contract and purpose are assigned. */
 function MatchUnmatchedDialog({ record, onClose }: { record: UnmatchedReceiptView; onClose: () => void }) {
   const action = usePaymentAction();
+  const tierName = useTierDisplayName();
   // The contracts come from the server, searched by customer name (never the whole list).
   const [find, setFind] = useState("");
   const contracts = useContractsPage({ limit: 50, page: 1, q: find.trim() || undefined });
@@ -240,9 +225,9 @@ function MatchUnmatchedDialog({ record, onClose }: { record: UnmatchedReceiptVie
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | undefined>();
   const options = useMemo(() => {
-    const found = (contracts.data?.items ?? []).map((contract) => ({ value: contract.id, label: `${contract.customerName} · ${contract.id}` }));
+    const found = (contracts.data?.items ?? []).map((contract) => ({ value: contract.id, label: recordLabel(contract.customerName, contract.vipNumber ?? `No VIP Number yet, prepared ${formatDate(contract.createdAt)}`, tierName(contract.productCode), formatPeso(contract.priceCentavos)) }));
     return chosen && !found.some((option) => option.value === chosen.value) ? [chosen, ...found] : found;
-  }, [contracts.data, chosen]);
+  }, [contracts.data, chosen, tierName]);
 
   const send = async () => {
     if (!contractId) {
@@ -280,6 +265,7 @@ function MatchUnmatchedDialog({ record, onClose }: { record: UnmatchedReceiptVie
   const send = async () => {
     const amountCentavos = parsePesoToCentavos(amount);
     if (!amountCentavos) return setError("Enter a valid amount.");
+    if (method !== "Cash" && !documentNo.trim()) return setError(NUMBER_REQUIRED);
     try {
       // Read at submit so a quick click never races the file read.
       const evidenceDataUrl = evidenceFile ? await readFileAsDataUrl(evidenceFile) : undefined;
@@ -320,6 +306,7 @@ function MatchUnmatchedDialog({ record, onClose }: { record: UnmatchedReceiptVie
       </div>
       <TextField
         label="Invoice / Receipt number"
+        required={method !== "Cash"}
         value={method === "Cash" ? "" : documentNo}
         onChange={setDocumentNo}
         placeholder={receiptNumberExample(method)}

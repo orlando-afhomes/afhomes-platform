@@ -6,7 +6,7 @@ import type { PurgePreview, PurgeRecordView, PurgeSettings } from "@/modules/dat
 import { CustomerImageUploadError, CustomerValidationError, type CustomerPage, type CustomerRepository } from "@/data/contracts/customer-repository";
 import type { ApproveDealResult, ContractPage, ContractRepository, ContractView } from "@/data/contracts/contract-repository";
 import type { ListPageQuery, ListPageResult } from "@/data/contracts/list-page";
-import type { CollectionPage, DashboardOverview, ReceiptsSummary, SalesSummary, SummaryRepository } from "@/data/contracts/summary-repository";
+import type { CollectionPage, CollectionRow, DashboardOverview, ReceiptsSummary, SalesSummary, SummaryRepository } from "@/data/contracts/summary-repository";
 import type { DepartmentRepository } from "@/data/contracts/department-repository";
 import type { ExperienceInput, ExperienceRepository } from "@/data/contracts/experience-repository";
 import type { MemberRepository, UplineSummary } from "@/data/contracts/member-repository";
@@ -16,6 +16,8 @@ import type { ReferenceEntryView, ReferenceListRepository } from "@/data/contrac
 import type { ProductRepository } from "@/data/contracts/product-repository";
 import type { TierLevelRepository, TierLevelView } from "@/data/contracts/tier-level";
 import type { MembershipRepository, MembershipView, CustomerLookupResult } from "@/data/contracts/membership-repository";
+import type { BookingRepository } from "@/data/contracts/booking-repository";
+import type { BookingMember, BookingMemberPlan, StaffBookings } from "@/modules/booking/types";
 import type { CardScanResult, MemberReceipt } from "@/modules/customer-portal/types";
 import type { CardInfo, PosListFile, PosListStatus } from "@/data/contracts/card-service";
 import type { LatePaymentRow } from "@/data/contracts/late-payment";
@@ -50,8 +52,12 @@ import type { Department, OrgMember, StaffMember } from "@/modules/organization/
 import type { AccreditedSellerResult, ReferralSponsorVerificationResult } from "@/modules/sales-network/types";
 import type { SeatVacancy } from "@/modules/sales-network/vacancy";
 import type { PaymentScheme, VipProduct } from "@/modules/vip/types";
+import type { DuplicateResult } from "@/modules/customers/duplicates";
+import type { FollowUp } from "@/modules/finance/follow-up";
 import { ApiRequestError, NotConnectedError, apiFetch, fetchAllPages, fetchOrNull } from "./client";
 
+import type { OldRecordsRepository } from "@/data/contracts/old-records";
+import type { OldBatchView, OldRecordsOverview, OldRecordsResult } from "@/modules/history/types";
 import type { NoticeUploadResult, VipRequestResult, VipRequestsOverview } from "@/data/contracts/vip-requests";
 import type { PosUploadResult } from "@/data/contracts/pos-upload";
 import { vipAreaPath, type VipActionResult, type VipView } from "@/data/contracts/vip-work";
@@ -128,6 +134,7 @@ async function uploadCustomerIdImages(customerId: string, uploads: IdUpload[]): 
 const customerView = async (id: string) => (await apiFetch<{ customer: Customer }>(`/customers/${id}`)).customer;
 
 const customers = (): Partial<CustomerRepository> => ({
+  duplicates: (input, options) => apiFetch<DuplicateResult>("/customers/duplicate-check", { method: "POST", body: input, signal: signalOf(options) }),
   scanIdPhoto: (image, options) => {
     const form = new FormData();
     form.append("file", image, "government-id");
@@ -188,6 +195,12 @@ const customers = (): Partial<CustomerRepository> => ({
   reject: async (id, reason) => (await apiFetch<{ customer: Customer }>(`/customers/${id}/reject`, { method: "POST", body: { reason } })).customer,
   deleteRejected: async (id) => {
     await apiFetch(`/customers/${id}/delete`, { method: "POST" });
+  },
+  paymentSlips: (id, options) => apiFetch(`/customers/${id}/payment-slips`, { signal: signalOf(options) }),
+  addPaymentSlip: (id, file) => {
+    const form = new FormData();
+    form.append("file", file, file.name || "payment-slip");
+    return apiFetch(`/customers/${id}/payment-slips`, { method: "POST", form });
   },
   correct: (id, input, reason) =>
     withFieldErrors(async () => {
@@ -620,6 +633,7 @@ const accounts = (): Partial<AccountRepository> => ({
 const reports = (): Partial<ReportRepository> => ({
   teams: (range, options) => apiFetch(`/reports/teams?${new URLSearchParams(range)}`, { signal: signalOf(options) }),
   commissions: (range, options) => apiFetch(`/reports/commissions?${new URLSearchParams(range)}`, { signal: signalOf(options) }),
+  propertyPayments: (range, options) => apiFetch(`/reports/property-payments?${new URLSearchParams(range)}`, { signal: signalOf(options) }),
   recordExport: async (input) => {
     await apiFetch("/reports/export", { method: "POST", body: input });
   },
@@ -631,6 +645,11 @@ const summaries = (): Partial<SummaryRepository> => ({
   sales: (query, options) => apiFetch<SalesSummary>(`/summaries/sales?${rangeQuery(query)}${query.scope ? `&scope=${query.scope}` : ""}`, { signal: signalOf(options) }),
   receipts: (query, options) => apiFetch<ReceiptsSummary>(`/summaries/receipts?${rangeQuery(query)}`, { signal: signalOf(options) }),
   collections: (query, options) => apiFetch<CollectionPage>(`/collections?${pageQueryString(query)}`, { signal: signalOf(options) }),
+  collectionsAll: ({ q, status }, options) => fetchAllPages<CollectionRow>("/collections", 500, signalOf(options), { ...(q ? { q } : {}), ...(status ? { status } : {}) }),
+  followUps: async (contractId, options) => (await apiFetch<{ items: FollowUp[] }>(`/collections/${contractId}/follow-ups`, { signal: signalOf(options) })).items,
+  recordFollowUp: async (contractId, input) => {
+    await apiFetch(`/collections/${contractId}/follow-ups`, { method: "POST", body: input });
+  },
 });
 
 // F6: the commissions module reads and writes through the /api/v1/commissions routes.
@@ -679,6 +698,12 @@ const commissions = (): Partial<CommissionRepository> => ({
   writeOff: async (id, reason) => {
     await apiFetch(`/commissions/clawbacks/${id}/write-off`, { method: "POST", body: { reason } });
   },
+  recordRefundPaid: async (id, input) => {
+    await apiFetch(`/commissions/clawbacks/${id}/refund-paid`, { method: "POST", body: input });
+  },
+  undoRefundPaid: async (id, reason) => {
+    await apiFetch(`/commissions/clawbacks/${id}/refund-undo`, { method: "POST", body: { reason } });
+  },
   allowanceReviews: (options) => apiFetch<Awaited<ReturnType<CommissionRepository["allowanceReviews"]>>>("/commissions/allowances", { signal: signalOf(options) }),
   assembleAllowanceInputs: (month, options) => apiFetch<Awaited<ReturnType<CommissionRepository["assembleAllowanceInputs"]>>>(`/commissions/allowances/assemble?month=${encodeURIComponent(month)}`, { signal: signalOf(options) }),
   saveAllowanceReview: async (input) => (await apiFetch<{ review: Awaited<ReturnType<CommissionRepository["saveAllowanceReview"]>> }>("/commissions/allowances", { method: "POST", body: input })).review,
@@ -714,6 +739,8 @@ const memberships = (): Partial<MembershipRepository> => ({
   },
   serviceCard: async (id, input) => (await apiFetch<{ membership: MembershipView }>(`/memberships/${id}/service`, { method: "POST", body: input })).membership,
   issueAppCode: (id, input) => apiFetch<AppCodeResult>(`/memberships/${id}/app-code`, { method: "POST", body: input }),
+  issueFamilyCode: (id, input) => apiFetch<AppCodeResult>(`/memberships/${id}/family-access`, { method: "POST", body: input }),
+  stopFamilyAccess: (id, input) => apiFetch<{ ok: true }>(`/memberships/${id}/family-access/stop`, { method: "POST", body: input }),
 });
 
 const stayPoints = (): Partial<StayPointsRepository> => ({
@@ -750,6 +777,20 @@ const reconciliation = (): Partial<ReconciliationRepository> => ({
   recordMonthSwitch: async (month) => (await apiFetch<{ signOff: MonthSwitchSignOff }>("/reconciliation/switch", { method: "POST", body: { month } })).signOff,
 });
 
+const bookings = (): BookingRepository => ({
+  list: (options) => apiFetch<StaffBookings>("/bookings", { signal: signalOf(options) }),
+  members: async (options) => (await apiFetch<{ items: BookingMember[] }>("/bookings/members", { signal: signalOf(options) })).items,
+  memberPlan: (id, options) => apiFetch<BookingMemberPlan>(`/bookings/members/${encodeURIComponent(id)}`, { signal: signalOf(options) }),
+  act: async (action) => { await apiFetch("/bookings/act", { method: "POST", body: action }); },
+  changeSetup: async (action) => { await apiFetch("/bookings/setup", { method: "POST", body: action }); },
+});
+
+const oldRecords = (): OldRecordsRepository => ({
+  overview: (options) => apiFetch<OldRecordsOverview>("/old-records", { signal: options?.signal }),
+  batch: (id, options) => apiFetch<OldBatchView>(`/old-records/${encodeURIComponent(id)}`, { signal: options?.signal }),
+  act: (input) => apiFetch<OldRecordsResult>("/old-records", { method: "POST", body: input }),
+});
+
 const NOT_IN_PILOT = [
   "memberQr", "redemption",
   "reservations", "promos",
@@ -777,6 +818,8 @@ export function createHttpRepositories(): Repositories {
     commissions: partial("commissions", commissions()),
     memberships: partial("memberships", memberships()),
     stayPoints: partial("stayPoints", stayPoints()),
+    bookings: bookings(),
+    oldRecords: oldRecords(),
     audit: partial("audit", audit()),
     reconciliation: partial("reconciliation", reconciliation()),
     experiences: partial("experiences", experiences()),

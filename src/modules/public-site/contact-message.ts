@@ -20,7 +20,8 @@ export function validateContactMessage(value: ContactMessage): ContactErrors {
   if (email) errors.email = email;
   const phone = validateMobileNumber(value.phone);
   if (phone) errors.phone = phone;
-  if (value.subject.trim().length < 3) errors.subject = "Subject is required.";
+  const subject = value.subject.trim();
+  if (subject.length < 3) errors.subject = subject ? "Use at least 3 characters for the subject." : "Subject is required.";
   if (value.subject.trim().length > 150) errors.subject = "Subject must be 150 characters or fewer.";
   if (value.message.length > 2000) errors.message = "Message must be 2000 characters or fewer.";
   return errors;

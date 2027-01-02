@@ -2,10 +2,13 @@
 
 import { useMemo, useState } from "react";
 import { BadgeCheck, Clock, TrendingUp } from "lucide-react";
-import { usePeriodSales, useSalesSummary } from "@/data/business-queries";
+import { useOperation, usePeriodSales, useSalesSummary } from "@/data/business-queries";
 import { useIgpRegister } from "@/data/igp-queries";
 import { igpSalesReportRows } from "@/modules/igp/rules";
-import { confirmedCountInPeriod, confirmedValueInPeriod } from "@/modules/sales/rules";
+import { confirmedCountInPeriod, confirmedValueInPeriod, mySales, teamSales } from "@/modules/sales/rules";
+import type { Sale } from "@/modules/sales/types";
+import { useDevIdentity } from "@/shared/providers/identity-provider";
+import { InfoNote } from "@/shared/components/modern/detail-list";
 import { Money } from "@/shared/components/modern/money";
 import { AdminPage, AdminStatCard, AdminStatGrid } from "@/shared/components/admin";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
@@ -29,21 +32,37 @@ const COLUMNS: ReportColumn<SalesRow>[] = [
   { header: "Period Confirmed", value: (row) => formatPeso(row.periodCentavos), screen: false },
 ];
 
+/** A seller's report counts their own sales, a team manager's their team. Sales they only referred are listed apart (docs 11, 13). The office counts everything. */
+function useReportScope() {
+  const { identity } = useDevIdentity();
+  const viewAll = useOperation("sales.viewAll");
+  const viewTeam = useOperation("sales.viewTeam");
+  const memberId = viewAll ? null : identity.memberId;
+  const scope = !memberId ? undefined : viewTeam ? "team" as const : "mine" as const;
+  return useMemo(() => ({
+    scope,
+    ownVip: <T extends Sale>(sales: readonly T[]) => !scope ? [...sales] : scope === "team" ? teamSales(sales, memberId) : mySales(sales, memberId),
+    ownIgp: (sale: { sellerMemberId: string; genealogy: readonly { memberId: string }[] }) => !scope || sale.sellerMemberId === memberId || (scope === "team" && sale.genealogy.some((entry) => entry.memberId === memberId)),
+  }), [scope, memberId]);
+}
+
 /**
  * VIP and IGP sales figures. VIP sales count at 25% approved collection; IGP sales use the threshold set
  * when their series number was issued (docs 07, 13, 14). The period figure nets adjustments in the range.
  */
 export function useSalesFigures(range: { from: string; to: string }) {
   // IR-4B0E: the VIP sales are added up on the server; the IGP register is read here and added on top.
-  const sales = useSalesSummary({ from: range.from, to: range.to }, { enabled: range.from <= range.to });
+  const { scope, ownIgp } = useReportScope();
+  const sales = useSalesSummary({ from: range.from, to: range.to, ...(scope ? { scope } : {}) }, { enabled: range.from <= range.to });
   const igp = useIgpRegister(true);
-  const igpSales = useMemo(() => igp.data?.sales ?? [], [igp.data]);
+  const visibleIgp = useMemo(() => igp.data?.sales ?? [], [igp.data]);
+  const igpSales = useMemo(() => visibleIgp.filter(ownIgp), [visibleIgp, ownIgp]);
   const totals = sales.data?.totals ?? { confirmed: 0, pending: 0, overall: 0, confirmedCount: 0, pendingCount: 0 };
   const confirmedInPeriod = (sales.data?.inPeriod ?? 0) + confirmedValueInPeriod(igpSales, range.from, range.to);
   const confirmedIgp = igpSales.filter((item) => item.status === "approved" && item.closedDealDate);
   const pendingIgp = igpSales.filter((item) => item.status === "pending" || (item.status === "approved" && !item.closedDealDate));
   return {
-    igpSales,
+    visibleIgp,
     confirmedInPeriod,
     periodCount: (sales.data?.periodCount ?? 0) + confirmedCountInPeriod(igpSalesReportRows(igpSales), range.from, range.to),
     confirmedValue: totals.confirmed + confirmedIgp.reduce((sum, item) => sum + item.priceCentavos, 0),
@@ -62,20 +81,24 @@ export function SalesReportPanel() {
   const figures = useSalesFigures(range);
   const periodSales = usePeriodSales(range, { enabled: range.from <= range.to });
   const saleList = useMemo(() => periodSales.data ?? [], [periodSales.data]);
-  const { igpSales } = figures;
+  const { visibleIgp } = figures;
+  const { ownVip, ownIgp } = useReportScope();
   const loading = figures.loading || periodSales.isLoading;
   const error = figures.error ?? periodSales.error;
-  const allRows = useMemo<SalesRow[]>(
+  const allRows = useMemo<(SalesRow & { referred: boolean })[]>(
     () => {
+      const own = new Set(ownVip(saleList).map((sale) => sale.id));
       const periodNet = (adjustments: { date: string; amountCentavos: number }[]) => adjustments.filter((item) => item.date >= range.from && item.date <= range.to).reduce((sum, item) => sum + item.amountCentavos, 0);
       return [
-      ...saleList.map((sale) => ({ id: sale.id, kind: "VIP" as const, customer: sale.customerName, product: tierName(sale.productCode) ?? "", seller: sale.sellerName ?? "Company", recorded: sale.recordedDate, status: sale.status, valueCentavos: sale.valueCentavos, periodCentavos: periodNet(sale.adjustments) })),
-      ...igpSales.map((sale) => ({ id: sale.id, kind: "IGP" as const, customer: sale.buyerName, product: sale.seriesNumber, seller: sale.genealogy[0]?.displayName ?? "", recorded: sale.date, status: sale.status, valueCentavos: sale.priceCentavos, periodCentavos: periodNet(sale.adjustments) })),
+      ...saleList.map((sale) => ({ id: sale.id, kind: "VIP" as const, customer: sale.customerName, product: tierName(sale.productCode) ?? "", seller: sale.sellerName ?? "Company", recorded: sale.recordedDate, status: sale.status, valueCentavos: sale.valueCentavos, periodCentavos: periodNet(sale.adjustments), referred: !own.has(sale.id) })),
+      ...visibleIgp.map((sale) => ({ id: sale.id, kind: "IGP" as const, customer: sale.buyerName, product: sale.seriesNumber, seller: sale.genealogy[0]?.displayName ?? "", recorded: sale.date, status: sale.status, valueCentavos: sale.priceCentavos, periodCentavos: periodNet(sale.adjustments), referred: !ownIgp(sale) })),
       ];
     },
-    [saleList, igpSales, range.from, range.to, tierName],
+    [saleList, visibleIgp, ownVip, ownIgp, range.from, range.to, tierName],
   );
-  const inPeriod = useMemo(() => allRows.filter((row) => row.periodCentavos !== 0 || (row.recorded >= range.from && row.recorded <= range.to)), [allRows, range.from, range.to]);
+  const periodRows = useMemo(() => allRows.filter((row) => row.periodCentavos !== 0 || (row.recorded >= range.from && row.recorded <= range.to)), [allRows, range.from, range.to]);
+  const inPeriod = useMemo(() => periodRows.filter((row) => !row.referred), [periodRows]);
+  const referred = useMemo(() => periodRows.filter((row) => row.referred), [periodRows]);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [kind, setKind] = useState("all");
@@ -105,6 +128,10 @@ export function SalesReportPanel() {
           { label: "Sale status filter", value: status, onChange: setStatus, options: optionsFrom("All statuses", inPeriod.map((row) => row.status), humanize) },
           { label: "Seller filter", value: seller, onChange: setSeller, options: optionsFrom("All sellers", inPeriod.map((row) => row.seller)) },
         ]}>{range.dateFields}{exportButton}</FilterBar>} />
+      {referred.length > 0 ? <>
+        <InfoNote title="Referred by Me">Another seller closed these sales. They are not added to your totals.</InfoNote>
+        <ReportTable report="Referred by Me" fileName="referred-sales" range={range} columns={COLUMNS} rows={referred} getRowId={(row) => `${row.kind}-${row.id}`} getRowTitle={(row) => row.customer} loading={loading} error={error} emptyText="No sales match." />
+      </> : null}
     </ReportFrame>
   );
 }

@@ -59,7 +59,7 @@ import {
 } from "@/server/storage";
 import { loadAccount } from "@/server/repositories/organization";
 import { loadAssignment, workflowRoleChangeFields, remainingSuperAdmin, SUPER_ADMIN_MARKERS, superAdminLock } from "@/server/services/role-approval";
-import { assertCanChangeSalesAccountRole, planLinkedAccountRemoval } from "@/server/services/organization";
+import { assertCanChangeSalesAccountRole, planLinkedAccountRemoval, saveWithSignInEmail } from "@/server/services/organization";
 import { loadReferenceEntries } from "@/server/repositories/content";
 import { dbRead, listAll, uniqueViolation } from "@/server/db";
 import { timed } from "@/server/api/timing";
@@ -187,7 +187,7 @@ export async function resolveReferralSponsor(code: string): Promise<ReferralSpon
 }
 
 // ---------------------------------------------------------------- member writes
-const newBranchId = () => `branch-${newId().slice(0, 8)}`;
+export const newBranchId = () => `branch-${newId().slice(0, 8)}`;
 
 async function hasActiveCustomRole(roleIds: readonly string[]): Promise<boolean> {
   const ids = [...new Set(roleIds.map(customRoleIdOf).filter((id): id is string => id !== null))];
@@ -199,7 +199,7 @@ async function hasActiveCustomRole(roleIds: readonly string[]): Promise<boolean>
   return result.customRoles.some((role) => role.status === "active");
 }
 
-function createHistoryEntry(actor: Actor, parentId: string | null, branchId: string): NonNullable<OrgMember["parentHistory"]>[number] {
+export function createHistoryEntry(actor: Actor, parentId: string | null, branchId: string): NonNullable<OrgMember["parentHistory"]>[number] {
   return { previousParentId: null, newParentId: parentId, previousBranchId: branchId, newBranchId: branchId, operation: "create", actorId: actor.userId, changedAt: nowIso() };
 }
 
@@ -337,10 +337,11 @@ export async function updateMember(actor: Actor, id: string, input: UpdateSalesN
       const email = input.email.trim();
       const normalizedEmail = email.toLowerCase();
       if (!normalizedEmail) throw invalid("Email is required.");
-      if (members.some((item) => item.id !== id && item.sellerProfile?.email.toLowerCase() === normalizedEmail)) throw conflict("seller_email_exists", "Email already has seller.");
-      const result = await dbRead<{ userAccounts: Array<{ id: string }> }>(`query($email: String!) { userAccounts(where: { email: { eq: $email } }) { id } }`, { email });
-      if (result.userAccounts.some((item) => item.id !== member.accountId)) throw conflict("account_email_exists", "Email already has account.");
+      // Checked only on a change: a re-accredited seller shares the email with their own earlier record.
       if (profile.email.toLowerCase() !== normalizedEmail) {
+        if (members.some((item) => item.id !== id && item.sellerProfile?.email.toLowerCase() === normalizedEmail)) throw conflict("seller_email_exists", "Email already has seller.");
+        const result = await dbRead<{ userAccounts: Array<{ id: string }> }>(`query($email: String!) { userAccounts(where: { email: { eq: $email } }) { id } }`, { email });
+        if (result.userAccounts.some((item) => item.id !== member.accountId)) throw conflict("account_email_exists", "Email already has account.");
         profile.email = email;
         changed = true;
         emailChanged = true;
@@ -403,7 +404,7 @@ export async function updateMember(actor: Actor, id: string, input: UpdateSalesN
   if (!changed) return member;
   const { columns, details } = memberColumns(member);
   const syncAccount = Boolean(account && (account.displayName !== member.displayName || emailChanged));
-  await transact(actor, {
+  const save = () => transact(actor, {
     variableDefinitions: ["$id: UUID!", "$d: Member_Data!", ...(syncAccount ? ["$accountId: UUID!", "$account: UserAccount_Data!"] : [])].join(", "),
     fields: ["member: member_update(id: $id, data: $d)", ...(syncAccount ? ["account: userAccount_update(id: $accountId, data: $account)"] : [])].join("\n"),
     variables: {
@@ -413,15 +414,29 @@ export async function updateMember(actor: Actor, id: string, input: UpdateSalesN
         ? { accountId: account!.id, account: { displayName: member.displayName, ...(emailChanged && profile ? { email: profile.email } : {}) } }
         : {}),
     },
-    audit: [audit("MEMBER_UPDATED", "member", id, { newValue: member.displayName })],
+    audit: [
+      audit("MEMBER_UPDATED", "member", id, { newValue: member.displayName }),
+      ...(account && profile && emailChanged
+        ? [{ action: AUDIT_ACTIONS.ACCOUNT_UPDATED, entityType: "account", entityId: account.id, details: { module: "organization", previousValue: `email:${account.email}`, newValue: `email:${profile.email}` } }]
+        : []),
+    ],
   });
+  await (account && profile && emailChanged ? saveWithSignInEmail(actor, account, profile.email, save) : save());
   return member;
+}
+
+/** The Clerk who enters sellers also sets the photo, but only until the accreditation is approved (doc 03 section 9.1). */
+async function canPhotoPendingSeller(actor: Actor, id: string): Promise<boolean> {
+  if (!getGrantedOperations(actor.identity).has("sales-network.create") || !hasModuleAction(actor.identity, "sales-network-members", "create")) return false;
+  return getCurrentAccreditationRecord(await loadAccreditationsByMember(id, { includeNumberHistory: false }))?.adminStatus === "pending";
 }
 
 /** Uploads one seller profile photo to private storage and points the seller profile at it. */
 export async function uploadSellerProfilePhoto(actor: Actor, id: string, bytes: Buffer, originalName: string | null): Promise<{ avatarUrl: string }> {
-  requireManager(actor);
-  requireModuleAction(actor, "sales-network-members", "edit");
+  if (canManageNetwork(actor) || !(await canPhotoPendingSeller(actor, id))) {
+    requireManager(actor);
+    requireModuleAction(actor, "sales-network-members", "edit");
+  }
   const visible = visibleMember(actor, await loadMembers(), id);
   if (!visible.sellerProfile) throw invalid("This member has no seller profile.");
   const { meta, photoUrl } = await writeSellerAvatarObject(actor.userId, id, bytes, originalName);
@@ -696,6 +711,9 @@ export async function changeMemberStatus(actor: Actor, id: string, status: OrgMe
   const members = await loadMembers();
   const member = visibleMember(actor, members, id);
   const admin = isAdmin(actor);
+  if (status !== "active" && actor.identity.memberId === member.id && !admin) {
+    throw new ApiError(403, "forbidden", "You cannot deactivate your own seller record. Ask an Administrator to do it.");
+  }
   if (status === "active" && (member.status === "inactive" || member.status === "suspended") && !admin) {
     throw new ApiError(403, "forbidden", "Reactivation requires administrator authorization.");
   }
@@ -1157,7 +1175,7 @@ async function saveAccreditedSeller(
       audit: audits,
       markers: { STALE_RETURN: conflict("already_reaccredited", "This seller was already re-accredited. Reload and check the new record.") },
     });
-    return { memberId, accountId, accreditationId, aaNumber, expiryDate };
+    return { memberId, accountId, accreditationId, aaNumber, expiryDate, adminStatus };
   });
 }
 

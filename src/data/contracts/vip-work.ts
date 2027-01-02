@@ -13,6 +13,8 @@ export type VipField = {
   options?: { value: string; label: string }[];
   initial?: string;
   placeholder?: string;
+  /** The card can also be found by scanning its QR code. */
+  scan?: boolean;
 };
 
 /** A form the server offers; the screen only draws it and sends the values back. */
@@ -52,12 +54,15 @@ export type EntranceDesk = { today: string; feeCentavos: number | null; cards: E
 export type VipSettings = {
   today: string;
   rooms: { name: string; priceCentavos: number; from: string; units?: number }[];
-  holidays: string[];
+  holidays: { date: string; name: string }[];
   cancelDays: number;
   fees: { weekdayCentavos: number; weekendCentavos: number; from: string }[];
-  counters: { name: string; hasOfficer: boolean }[];
+  /** `hotelDesk`: the counter may take Stay Points, which pay for rooms only. */
+  counters: { name: string; hasOfficer: boolean; hotelDesk?: boolean }[];
   officers: string[];
   limits: { visitsPerMonth: number; companionsPerVisit: number; minutesBetween: number; repeatsSameCashier: number };
+  /** How the cashier system writes dates in its files. */
+  posDateFormat: string;
 };
 
 export type VipView = { enabled: boolean; notice?: string; forms: VipForm[]; rows: VipRow[]; desk?: EntranceDesk; settings?: VipSettings };

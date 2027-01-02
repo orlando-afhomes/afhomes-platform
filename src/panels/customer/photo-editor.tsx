@@ -6,12 +6,11 @@ import type { PortalLanguage } from "@/modules/customer-portal/types";
 import { Button } from "@/shared/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/ui/dialog";
 import { clampView, cropSide, dragView, firstView, MAX_ZOOM, touchSpan, type CropView } from "./crop";
+import { openPicture, PICTURE_MAX_BYTES, PICTURE_TYPES } from "./open-picture";
 import type { PhotoText } from "./photo-text";
 import { portalCall, type PortalReply } from "./portal-call";
 import { Problem } from "./text-field";
 
-const TYPES = ["image/jpeg", "image/png", "image/webp"];
-const MAX_BYTES = 25_000_000;
 /** Long side kept in memory while editing; a phone photo is far larger than the circle needs. */
 const WORK_SIZE = 1600;
 /** Side of the saved square; the server stores the same size. */
@@ -44,9 +43,9 @@ export function PhotoEditor({ hasPhoto, language, text, onClose, onSaved }: Prop
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    if (!TYPES.includes(file.type)) return setFailure(text.pictureType);
-    if (file.size > MAX_BYTES) return setFailure(text.pictureBig);
-    const opened = await openPicture(file);
+    if (!PICTURE_TYPES.includes(file.type)) return setFailure(text.pictureType);
+    if (file.size > PICTURE_MAX_BYTES) return setFailure(text.pictureBig);
+    const opened = await openPicture(file, (width, height) => WORK_SIZE / Math.max(width, height));
     if (!opened) return setFailure(text.pictureBroken);
     setFailure(null);
     setPicture(opened);
@@ -105,7 +104,7 @@ export function PhotoEditor({ hasPhoto, language, text, onClose, onSaved }: Prop
         <DialogTitle className="member-dialog__title">{picture ? text.movePicture : text.myPicture}</DialogTitle>
         <DialogDescription className="member-dialog__text">{picture ? text.movePictureText : text.pictureWhy}</DialogDescription>
         {failure ? <Problem>{failure}</Problem> : null}
-        <input ref={fileRef} type="file" accept={TYPES.join(",")} className="tw:sr-only" tabIndex={-1} aria-label={text.choosePicture} onChange={choose} />
+        <input ref={fileRef} type="file" accept={PICTURE_TYPES.join(",")} className="tw:sr-only" tabIndex={-1} aria-label={text.choosePicture} onChange={choose} />
         {picture ? (
           <>
             <canvas
@@ -158,24 +157,4 @@ function paint(target: HTMLCanvasElement, picture: HTMLCanvasElement, view: Crop
   context.fillRect(0, 0, target.width, target.height);
   context.imageSmoothingQuality = "high";
   context.drawImage(picture, view.x - side / 2, view.y - side / 2, side, side, 0, 0, target.width, target.height);
-}
-
-/** Reads the chosen file and shrinks it, so an old phone does not run out of memory. Null when it is not a readable picture. */
-async function openPicture(file: File): Promise<HTMLCanvasElement | null> {
-  const address = URL.createObjectURL(file);
-  try {
-    const image = new Image();
-    image.src = address;
-    await image.decode();
-    const scale = Math.min(1, WORK_SIZE / Math.max(image.naturalWidth, image.naturalHeight));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-    canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height);
-    return canvas;
-  } catch {
-    return null;
-  } finally {
-    URL.revokeObjectURL(address);
-  }
 }

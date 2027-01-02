@@ -49,7 +49,7 @@ const series = (groups: readonly Group[]) => [
   { key: "paid", label: "Paid", color: graphColor(1), values: groups.map((item) => item.paid) },
 ];
 
-/** VIP commission graphs for management: Approved and Paid, never added together. */
+/** Commission graphs for management: Approved and Paid, never added together. */
 export function useCommissionGraphs(enabled: boolean) {
   const period = useGraphPeriod();
   const query = useCommissionMovement(period.range, enabled && period.valid);
@@ -88,7 +88,7 @@ export function useCommissionGraphs(enabled: boolean) {
   const sharedLabel = sharesBy === "team" ? "Team" : "Role";
 
   const state = { loading: enabled && period.valid && query.isLoading, error: period.valid ? query.error : null };
-  const empty = period.valid ? "No VIP commission was approved or paid in this period." : "Choose a From date and a To date no more than five years apart.";
+  const empty = period.valid ? `No ${data?.property ? "" : "VIP "}commission was approved or paid in this period.` : "Choose a From date and a To date no more than five years apart.";
   const span = period.valid ? `${monthLabel(months[0])} to ${monthLabel(months[months.length - 1])}` : "";
   const approvedOnly = `Approved only, ${span}`;
   const top = compareBy === "person" ? "Top 10 by Approved, " : "";
@@ -114,7 +114,7 @@ export function useCommissionGraphs(enabled: boolean) {
 
   const section = (
     <section aria-label="Commission graphs" className="report-print__hide tw:grid tw:min-w-0 tw:gap-4">
-      <h2 className="tw:m-0 tw:text-lg tw:font-semibold">Graphs (VIP commissions)</h2>
+      <h2 className="tw:m-0 tw:text-lg tw:font-semibold">Graphs ({data?.property ? "VIP and property commissions" : "VIP commissions"})</h2>
       <FilterBar
         filters={[
           { label: "Compare by", value: compareBy, onChange: setCompareBy, options: COMPARE },

@@ -5,7 +5,9 @@ import { useSearchParams } from "next/navigation";
 import { useMemberships, useOperation } from "@/data/business-queries";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { AdminStatGrid, AdminStatCard, AreaPage } from "@/shared/components/admin";
-import { BadgeCheck, CircleCheck, Clock, Hourglass } from "lucide-react";
+import { endsWithin } from "@/modules/membership/rules";
+import { manilaToday } from "@/shared/lib/dates";
+import { BadgeCheck, CalendarClock, CircleCheck, Clock, Hourglass } from "lucide-react";
 import { MembershipTable } from "../components/membership-table";
 import { ExtraYearsButton, VipRequestsPanel } from "../components/vip-changes";
 import { useVipTabs, VipWorkPanel } from "../components/vip-work";
@@ -50,6 +52,7 @@ export function MembershipsPanel() {
         <AdminStatCard label="Active" value={all.filter((item) => item.status === "active").length} icon={BadgeCheck} tone="success" />
         <AdminStatCard label="Pending Activation" value={pending.length} icon={Clock} tone="violet" />
         <AdminStatCard label="Ready" value={pending.filter((item) => item.eligible).length} icon={CircleCheck} tone="info" />
+        <AdminStatCard label="Ending in 60 Days" value={all.filter((item) => endsWithin(item, manilaToday(), 60)).length} icon={CalendarClock} tone="accent" />
         <AdminStatCard label="Payment Holds" value={all.filter((item) => item.financialHold).length} icon={Hourglass} tone="warning" />
       </AdminStatGrid>
       <QueryState isLoading={memberships.isLoading} error={memberships.error}>

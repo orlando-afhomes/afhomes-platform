@@ -20,6 +20,12 @@ export function deemedClaimDate(fullSettlementDate: string): string | null {
   return addYearsToDate(fullSettlementDate, 1);
 }
 
+/** An active card whose validity ends from today through `days` days from now, both included. */
+export function endsWithin(membership: { status: string; validityEndDate: string | null }, today: string, days: number): boolean {
+  const last = addDaysToDate(today, days);
+  return membership.status === "active" && Boolean(membership.validityEndDate && last && membership.validityEndDate >= today && membership.validityEndDate <= last);
+}
+
 export const VALIDITY_NOT_STARTED = "Starts when the card is claimed";
 
 /** What staff read as "Valid Until". A card that is not yet claimed has no end date. */

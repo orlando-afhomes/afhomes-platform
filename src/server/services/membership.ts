@@ -3,7 +3,7 @@ import type { CustomerLookupResult, MembershipView } from "@/data/contracts/memb
 import { BUSINESS_AUDIT_ACTIONS } from "@/modules/audit/types";
 import type { Contract } from "@/modules/contracts/types";
 import { appCodeProblem } from "@/modules/customer-portal/access";
-import { approvedCollectionMilestone } from "@/modules/finance/rules";
+import { approvedCollectionMilestone, isFullySettled } from "@/modules/finance/rules";
 import { canSeeContractRecord } from "@/modules/identity/record-scope";
 import { checkActivationEligibility } from "@/modules/membership/rules";
 import type { CardClaimInput, CardServiceInput, Membership } from "@/modules/membership/types";
@@ -11,10 +11,13 @@ import type { Actor } from "@/server/auth/actor";
 import { requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import { withDeemedClaim, writeClaim } from "@/server/services/card-claim";
 import type { CommissionEffects } from "@/server/services/commissions";
+import { familyAppOn } from "@/server/auth/family-session";
+import { familyAccessOf, loadFamilyAccess } from "@/server/services/family-access";
 import { appAccessOf, canGiveAppCode, endPortalFields, loadAppAccess, removeFormerPhotos } from "@/server/services/portal-access";
+import { endCardBookings } from "@/server/services/booking-write";
 import { nextIssue } from "@/server/services/card-service";
 import { ledgerOf, transferClosure, upgradeHoldFx } from "@/server/services/stay-ledger";
-import { movementOf } from "@/server/services/vip-work/movement";
+import { movementWith } from "@/server/services/vip-work/movement";
 import { loadContract, loadCustomers, loadMembership, loadMembershipForContract, loadMemberships, loadPaymentsOfContract } from "@/server/repositories/records";
 import { loadProducts } from "@/server/repositories/catalog";
 import { conflict, invalid, newId, notFound, nowIso, today, transact, versionedUpdate, type AuditSpec } from "@/server/services/common";
@@ -34,7 +37,7 @@ const visibleContract = async (actor: Actor, contractId: string): Promise<Contra
 export async function list(actor: Actor): Promise<MembershipView[]> {
   requireModuleAction(actor, "membership", "view");
   // The app access of every card is one extra read, and only for people who may give codes.
-  const [memberships, customers, products, appAccess] = await Promise.all([loadMemberships(), loadCustomers(), loadProducts(), canGiveAppCode(actor) ? loadAppAccess() : null]);
+  const [memberships, customers, products, appAccess, familyAccess] = await Promise.all([loadMemberships(), loadCustomers(), loadProducts(), canGiveAppCode(actor) ? loadAppAccess() : null, canGiveAppCode(actor) && familyAppOn() ? loadFamilyAccess() : null]);
   const asOf = today();
   const views: MembershipView[] = [];
   for (const row of memberships) {
@@ -42,6 +45,8 @@ export async function list(actor: Actor): Promise<MembershipView[]> {
     if (!contract || !canSeeContractRecord(actor.identity, contract.contract)) continue;
     const membership = await withDeemedClaim(actor, row);
     const payments = membership.status === "pending" ? await loadPaymentsOfContract(membership.contractId, null) : [];
+    // A reversal before activation reopens the balance: the purchase is back with Finance, so its record stays out of the list (doc 06 §4.1).
+    if (membership.status === "pending" && !isFullySettled(contract.contract, payments)) continue;
     const check = membership.status === "pending" ? checkActivationEligibility(contract.contract, payments) : { eligible: false, reasons: [] as string[] };
     const replacementCode = contract.contract.replacedByContractId ? contract.contract.tierChange?.productCode : undefined;
     views.push({
@@ -56,6 +61,7 @@ export async function list(actor: Actor): Promise<MembershipView[]> {
       blockers: check.reasons,
       appAccess: appAccess ? appAccessOf(membership, appAccess.get(membership.id)) : null,
       appCodeProblem: appAccess ? appCodeProblem({ ...membership, replaced: Boolean(contract.contract.replacedByContractId) }, asOf) : null,
+      ...(familyAccess ? familyAccessOf(membership, contract.contract, customers.find((item) => item.id === membership.customerId)?.supplementaryHolder, familyAccess.get(membership.id)) : {}),
     });
   }
   return views;
@@ -198,8 +204,10 @@ export async function serviceCard(actor: Actor, id: string, input: CardServiceIn
   const history = historyEvent(membership, actor.userId, action, approvalReference);
   // A transfer or inheritance closes unused released points as not transferred; later tranches continue (doc 09 §18).
   const nextCustomerId = input.nextCustomerId;
+  // Bookings the former holder still has end with it, and their reserved points are lost (doc 10 section 12).
   const ledger = await ledgerOf(actor, membership, contract);
-  const closures = ledger ? transferClosure(ledger, membership, date, approvalReference, actor.userId, await movementOf(membership.id)) : [];
+  const ended = await endCardBookings(membership, "transfer", actor);
+  const closures = ledger ? transferClosure(ledger, membership, date, approvalReference, actor.userId, await movementWith(membership.id, ended.movements, date, ended.desk)) : [];
   const definitions = ["$id: UUID!", "$v: Int!", "$services: Any!", "$h: Any!", "$next: UUID!", "$transferDate: Date!", "$state: Any!", "$portalNow: Timestamp!"];
   const variables: Record<string, unknown> = { id, v: membership.version ?? 0, services: cardServices, h: history, next: nextCustomerId, transferDate: date, state: nextIssue(membership.cardState), portalNow: nowIso() };
   const fields = [versionedUpdate("membership", "row", "id", "v", "customerId: $next, cardServices: $services, history: $h, transferDate: $transferDate, cardState: $state"), endPortalFields(true)];
@@ -211,7 +219,10 @@ export async function serviceCard(actor: Actor, id: string, input: CardServiceIn
     fields.push(`${alias}: stayPointsLedgerEntry_insert(data: $${alias})`);
     audits.push({ action: BUSINESS_AUDIT_ACTIONS.STAY_POINTS_TRANSFERRED, entityType: "membership", entityId: membership.id, details: { module: "stay-points", displayReference: membership.cardId, newValue: JSON.stringify({ tranche: entry.tranche, bucket: entry.bucket, points: entry.points }), reason: approvalReference } });
   });
-  await transact(actor, { variableDefinitions: definitions.join(", "), fields: fields.join("\n"), variables, audit: audits });
+  await transact(actor, {
+    variableDefinitions: [...definitions, ...ended.draft.definitions].join(", "), fields: [...fields, ...ended.draft.fields].join("\n"),
+    variables: { ...variables, ...ended.draft.variables }, audit: [...audits, ...ended.draft.audits],
+  });
   await removeFormerPhotos(id);
   return viewOf((await loadMembership(id))!, await customerName(nextCustomerId));
 }

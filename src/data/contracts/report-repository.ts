@@ -11,7 +11,14 @@ export type ReportExportInput = {
   rowCount: number;
 };
 
+/** Approved property (IGP) receipts of a period. `undated` approved receipts have no accounting date, so they are left out. */
+export type PropertyPaymentsReport = {
+  received: number; refunded: number; net: number; undated: number;
+  rows: { id: string; countedDate: string | null; paidDate: string; customerName: string; property: string; seriesNumber: string; purpose: string; method: string; referenceNo: string | null; amountCentavos: number; refundedCentavos: number }[];
+};
+
 export interface ReportRepository {
+  propertyPayments(range: { from: string; to: string }, options?: MockAsyncOptions): Promise<PropertyPaymentsReport>;
   /** Monthly team figures; management only. */
   teams(range: { from: string; to: string }, options?: MockAsyncOptions): Promise<TeamMovement>;
   /** Monthly VIP commission figures for the graphs; management only. */

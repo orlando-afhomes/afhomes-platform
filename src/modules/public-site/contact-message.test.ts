@@ -14,6 +14,12 @@ describe("contact message", () => {
     expect(Object.keys(errors).sort()).toEqual(["email", "name", "phone", "subject"]);
   });
 
+  it("says that a short subject needs more letters, not that it is missing", () => {
+    expect(validateContactMessage({ ...VALID, subject: " " }).subject).toBe("Subject is required.");
+    expect(validateContactMessage({ ...VALID, subject: "Hi" }).subject).toBe("Use at least 3 characters for the subject.");
+    expect(validateContactMessage({ ...VALID, subject: "VIP" }).subject).toBeUndefined();
+  });
+
   it("builds an encoded mailto link to the company email", () => {
     const link = buildContactMailto(VALID);
     expect(link.startsWith("mailto:info@afhomes.com.ph?subject=VIP%20card&body=")).toBe(true);

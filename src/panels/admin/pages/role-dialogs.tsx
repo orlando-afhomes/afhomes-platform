@@ -21,6 +21,7 @@ import {
   type ModuleAction,
   type SpecialPermissionEntry,
 } from "@/modules/identity/permissions";
+import { ROLE_TEMPLATES } from "@/modules/identity/role-templates";
 import type { BuiltInRoleAccess } from "@/data/contracts/role-access";
 import type { CustomRole } from "@/data/contracts/custom-role";
 import { ApiRequestError } from "@/data/http/client";
@@ -37,7 +38,7 @@ import { StatusBadge, ToneBadge } from "@/shared/components/modern/status-badge"
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
-import { RadioCardField, TextField } from "@/shared/forms/modern";
+import { RadioCardField, SelectField, TextField } from "@/shared/forms/modern";
 import { useFormDirty } from "@/shared/forms/modern/use-dirty";
 const STATUS_OPTIONS = [
   { value: "active" as const, label: "Active", description: "The role grants access to assigned accounts.", icon: <CircleCheck className="tw:size-4" /> },
@@ -413,6 +414,7 @@ function RoleForm({ editRole, onDone, onDirtyChange }: { editRole: CustomRole | 
   const modulesErrorId = useId();
 
   const [name, setName] = useState(editRole?.name ?? "");
+  const [template, setTemplate] = useState("none");
   const [grants, setGrants] = useState<string[]>(editRole ? normalizeAccessGrants(editRole.grants) : []);
   const [status, setStatus] = useState<"active" | "deactivated">(editRole?.status ?? "active");
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -430,6 +432,14 @@ function RoleForm({ editRole, onDone, onDirtyChange }: { editRole: CustomRole | 
   const requestClose = () => {
     if (dirty) setConfirmDiscard(true);
     else onDone();
+  };
+
+  const startFrom = (next: string) => {
+    const chosen = ROLE_TEMPLATES.find((item) => item.name === next);
+    setTemplate(next);
+    setName(chosen?.name ?? "");
+    setGrants(chosen ? normalizeAccessGrants(chosen.grants) : []);
+    setErrors({});
   };
 
   const validate = (): FieldErrors => {
@@ -479,6 +489,15 @@ function RoleForm({ editRole, onDone, onDirtyChange }: { editRole: CustomRole | 
 
   return (
     <form onSubmit={handleSubmit} noValidate className="tw:flex tw:flex-col tw:gap-5">
+      {!editRole && canAccess && canScope ? (
+        <SelectField
+          label="Start From A Template"
+          value={template}
+          options={[{ value: "none", label: "No template" }, ...ROLE_TEMPLATES.map((item) => ({ value: item.name, label: item.name }))]}
+          hint={["Fills in the name and the boxes. Nothing is saved until you press Create.", ROLE_TEMPLATES.find((item) => item.name === template)?.hint].filter(Boolean).join(" ")}
+          onChange={startFrom}
+        />
+      ) : null}
       <TextField
         label="Role Name"
         placeholder="Front Desk"

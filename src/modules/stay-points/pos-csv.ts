@@ -49,8 +49,21 @@ export function pesosToCentavos(value: string): number | null {
   return Number.isSafeInteger(centavos) ? centavos : null;
 }
 
+export const POS_DATE_FORMATS = ["YYYY-MM-DD", "MM/DD/YYYY"] as const;
+export type PosDateFormat = (typeof POS_DATE_FORMATS)[number];
+/** Set in VIP Settings, never guessed: 01/02/2027 alone does not say which part is the month. */
+export type PosSetting = { dateFormat: PosDateFormat };
+export const POS_DEFAULT: PosSetting = { dateFormat: "YYYY-MM-DD" };
+
+/** A POS date as YYYY-MM-DD; null when it is not a date. YYYY-MM-DD is always read, month first only when it is the chosen format. */
+export function posDate(value: string, format: PosDateFormat): string | null {
+  const slashed = format === "MM/DD/YYYY" ? /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value) : null;
+  const date = slashed ? `${slashed[3]}-${slashed[1].padStart(2, "0")}-${slashed[2].padStart(2, "0")}` : value;
+  return parseManilaDateOnly(date) ? date : null;
+}
+
 /** Reads a POS file and marks what is wrong inside the file itself. Throws when the file cannot be read at all. */
-export function parsePosCsv(text: string, today: string): PosRow[] {
+export function parsePosCsv(text: string, today: string, format: PosDateFormat = POS_DEFAULT.dateFormat): PosRow[] {
   const [header, ...body] = readCsv(text);
   const names = (header ?? []).map((name) => name.trim().toLowerCase());
   const missing = REQUIRED.filter((name) => !names.includes(name));
@@ -65,11 +78,12 @@ export function parsePosCsv(text: string, today: string): PosRow[] {
     const points = pesosToCentavos(at("points_amount") || "0");
     const holder = at("holder").toLowerCase() || "primary";
     const receiptNo = at("receipt_no");
-    const date = at("date");
+    const read = posDate(at("date"), format);
+    const date = read ?? at("date");
     let error: string | null = null;
     if (!receiptNo || receiptNo.length > 60) error = "No receipt number, or it is too long.";
     else if (seen.has(receiptNo.toLowerCase())) error = "This receipt number is twice in the file.";
-    else if (!parseManilaDateOnly(date) || date > today) error = "Date must be YYYY-MM-DD, today or earlier.";
+    else if (!read || read > today) error = `Date must be ${format}, today or earlier.`;
     else if (!at("vip_number")) error = "No VIP Number.";
     else if (!at("outlet")) error = "No outlet.";
     else if (gross === null || gross <= 0 || excluded === null || points === null) error = "An amount is not a valid number.";

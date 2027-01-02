@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { portalDate } from "@/modules/customer-portal/text";
@@ -21,7 +22,8 @@ export function greetingKey(now: Date): "morning" | "afternoon" | "evening" {
   return hour >= 12 && hour < 18 ? "afternoon" : "evening";
 }
 
-export function HomeView({ overview, t, language, now }: ViewProps) {
+/** `messages` is the link with the number of new messages; it arrives a moment after the rest of the page. */
+export function HomeView({ overview, t, language, now, messages }: ViewProps & { messages?: ReactNode }) {
   const { member, notice, events, purchases, points } = overview;
   const seen = { t, language };
   return (
@@ -48,6 +50,13 @@ export function HomeView({ overview, t, language, now }: ViewProps) {
         <p className="member-hero__note">{t("rendering")}</p>
       </section>
       <div className="member-band member-columns">
+        {/* Open to a stopped card too: a member can always cancel. */}
+        <div className="member-wide">
+          {messages ?? <PageLink href="/customer/messages">{t("msgTitle")}</PageLink>}
+          <PageLink href="/customer/bookings">{t("bookLink")}</PageLink>
+          <PageLink href="/customer/plan">{t("planTitle")}</PageLink>
+          <PageLink href="/customer/places">{t("placesTitle")}</PageLink>
+        </div>
         {points.state === "unavailable" ? null : (
           <section aria-labelledby="home-year" className="member-column">
             <h2 id="home-year">{t("thisYear")}</h2>

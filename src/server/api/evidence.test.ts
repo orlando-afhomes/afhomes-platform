@@ -86,7 +86,7 @@ describe.skipIf(!up || !storageUp)("receipt evidence (emulators)", () => {
     fileRoute = await import("@/app/api/v1/payments/[id]/evidence/[fileId]/route");
     verify = await import("@/app/api/v1/payments/[id]/verify/route");
     db = await import("@/server/db");
-    for (const identity of ["sample-admin", "test-outsider"]) {
+    for (const identity of ["sample-admin", "sample-sm", "sample-ost", "test-outsider"]) {
       cookies[identity] = await sessionCookieFor(session.POST, account(identity).email, account(identity).password);
     }
     target = { id: await createReceipt() };
@@ -150,6 +150,53 @@ describe.skipIf(!up || !storageUp)("receipt evidence (emulators)", () => {
     expect((detail.body.payment as Json).status).toBe("verified");
     expect((detail.body.payment as Json).evidenceFileDataUrl).toBe(`/api/v1/payments/${paymentId}/evidence/${fileId}`);
     expect((await fetchFile(cookies["sample-admin"], paymentId, fileId)).status).toBe(200);
+  }, 90_000);
+
+  it("lets only the office or the closing seller change an undecided receipt's proof and keeps each earlier file private", async () => {
+    const paymentId = await createReceipt();
+    const first = (await upload(cookies["sample-admin"], paymentId, PNG, `first-${Date.now()}`)).body as { fileId: string };
+    // The manager above the closing seller sees the receipt but may not touch its proof.
+    const admin = { cookie: cookies["sample-admin"] };
+    const view = (cookie: string) => call(payment.GET as never, { path: `/api/v1/payments/${paymentId}`, params: { id: paymentId }, cookie });
+    expect((await view(cookies["sample-sm"])).status).toBe(200);
+    expect((await upload(cookies["sample-sm"], paymentId, PDF, `manager-${Date.now()}`, "swap.pdf")).status).toBe(403);
+    expect((await upload(cookies["sample-ost"], paymentId, PDF, `seller-${Date.now()}`, "slip.pdf")).status).toBe(201);
+
+    const { payments: [row] } = await db.dbRead<{ payments: { details: Json }[] }>(`query($id: UUID!) { payments(where: { id: { eq: $id } }) { details } }`, { id: paymentId });
+    expect(row.details.evidence.earlier.map((file: Json) => file.fileId)).toEqual([first.fileId]);
+    const { getStorage } = await import("firebase-admin/storage");
+    const { getAdminApp } = await import("@/server/firebase-admin");
+    const kept = getStorage(getAdminApp()).bucket(process.env.FIREBASE_STORAGE_BUCKET ?? "demo-afhomes.appspot.com").file(row.details.evidence.earlier[0].storagePath);
+    expect((await kept.exists())[0]).toBe(true);
+    const shown = await view(cookies["sample-ost"]);
+    expect(JSON.stringify(shown.body)).not.toMatch(/storagePath|"earlier"|payments\/[^"]+\.png/);
+
+    expect((await call(verify.POST as never, { method: "POST", path: `/api/v1/payments/${paymentId}/verify`, params: { id: paymentId }, ...admin, body: {} })).status).toBe(200);
+    for (const person of ["sample-admin", "sample-ost"]) {
+      const late = await upload(cookies[person], paymentId, PNG, `late-${person}-${Date.now()}`);
+      expect(late.status).toBe(409);
+      expect((late.body as Json).error.code).toBe("proof_locked");
+    }
+  }, 90_000);
+
+  it("takes new payment slips again once the clerk has entered a receipt", async () => {
+    const { uploadPaymentSlip } = await import("@/server/services/payment-slips");
+    const { resolveActorFromSessionCookie } = await import("@/server/auth/actor");
+    const admin = (await resolveActorFromSessionCookie(cookies["sample-admin"]))!;
+    await createReceipt();
+    const contractId = contractIds[contractIds.length - 1];
+    const { contract } = await db.dbRead<{ contract: { customer: { id: string } } }>(`query($id: UUID!) { contract(id: $id) { customer { id } } }`, { id: contractId });
+    const customerId = contract.customer.id;
+    try {
+      for (let index = 0; index < 10; index += 1) await uploadPaymentSlip(admin, customerId, PNG, "slip.png");
+      await expect(uploadPaymentSlip(admin, customerId, PNG, "slip.png")).rejects.toMatchObject({ code: "too_many_slips" });
+      const entered = await call(payments.POST as never, { path: "/api/v1/payments", method: "POST", cookie: cookies["sample-admin"], body: { contractId, purpose: "installment", amountCentavos: 500_000, method: "Cash", paidDate: manilaToday() } });
+      expect(entered.status, JSON.stringify(entered.body)).toBe(201);
+      await expect(uploadPaymentSlip(admin, customerId, PNG, "slip.png")).resolves.toMatchObject({ fileName: "slip.png" });
+    } finally {
+      const { deleteCustomerIdentityFiles } = await import("@/server/storage");
+      expect(await deleteCustomerIdentityFiles(null, customerId)).toMatchObject({ failures: [] });
+    }
   }, 90_000);
 
   it("replays the same key once and refuses the same key with a different file", async () => {

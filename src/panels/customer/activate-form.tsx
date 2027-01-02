@@ -19,8 +19,8 @@ type Text = FailureText & Record<
   string
 > & { step1: string; step2: string };
 
-/** Opens the app the first time: the VIP Number and code first, then the member's own PIN typed twice. */
-export function ActivateForm({ language, text }: { language: PortalLanguage; text: Text }) {
+/** Opens the app the first time: the VIP Number and code first, then the member's own PIN typed twice. `family`: for the second cardholder. */
+export function ActivateForm({ language, text, family = false }: { language: PortalLanguage; text: Text; family?: boolean }) {
   const [step, setStep] = useState<1 | 2>(1);
   const [vipNumber, setVipNumber] = useState("");
   const [code, setCode] = useState("");
@@ -83,12 +83,12 @@ export function ActivateForm({ language, text }: { language: PortalLanguage; tex
     setBusy(true);
     const number = normalizeVipNumber(vipNumber);
     const online = navigator.onLine;
-    const reply = await portalCall("activate", { json: { vipNumber: number, code: normalizeCode(code), pin, turnstileToken: token } });
+    const reply = await portalCall(family ? "family/activate" : "activate", { json: { vipNumber: number, code: normalizeCode(code), pin, turnstileToken: token } });
     setPin("");
     setAgain("");
     if (reply.ok) {
       setCode("");
-      return openPage("/customer");
+      return openPage(family ? "/customer/family" : "/customer");
     }
     setBusy(false);
     setToken(null);
@@ -112,7 +112,7 @@ export function ActivateForm({ language, text }: { language: PortalLanguage; tex
   const problemBox = failure ? (
     <>
       <Problem>{failure}</Problem>
-      {failure === text.maybeOpen ? <Link href="/customer/sign-in" className="member-button">{text.signIn}</Link> : null}
+      {failure === text.maybeOpen ? <Link href={family ? "/customer/family/sign-in" : "/customer/sign-in"} className="member-button">{text.signIn}</Link> : null}
     </>
   ) : null;
 

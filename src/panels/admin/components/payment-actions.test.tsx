@@ -103,6 +103,24 @@ describe("PaymentSubmitDialog", () => {
     expect(receipt).toHaveAttribute("placeholder", "Bank reference, e.g. FT26121301234");
   });
 
+  it("asks for the receipt or reference number of every method except Cash", async () => {
+    const user = userEvent.setup();
+    render(<PaymentSubmitDialog contractId={contract.id} open onClose={vi.fn()} />);
+    const receipt = screen.getByLabelText(/Invoice \/ Receipt number/i);
+    expect(receipt).not.toHaveAttribute("aria-required");
+    await user.click(screen.getByRole("combobox", { name: "Method" }));
+    await user.click(await screen.findByRole("option", { name: "GCash" }));
+    expect(receipt).toHaveAttribute("aria-required", "true");
+
+    await user.click(screen.getByRole("button", { name: "Submit Payment" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter the receipt or bank reference number.");
+    expect(mocks.submit).not.toHaveBeenCalled();
+
+    await user.type(receipt, "9001234567890");
+    await user.click(screen.getByRole("button", { name: "Submit Payment" }));
+    expect(mocks.submit).toHaveBeenCalledWith(expect.objectContaining({ method: "GCash", documentNo: "9001234567890" }));
+  });
+
   it("renders the redesigned receipt file card", () => {
     render(<PaymentSubmitDialog contractId={contract.id} open onClose={vi.fn()} />);
     expect(screen.getByText("No image selected")).toBeVisible();

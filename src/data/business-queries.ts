@@ -4,6 +4,10 @@ import { useAccessSnapshot } from "@/data/access-snapshot";
 import { manilaToday } from "@/shared/lib/dates";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
+import { notify } from "@/shared/components/modern/app-toaster";
+import type { FollowUpInput } from "@/modules/finance/follow-up";
+import { duplicateText, type DuplicateInput } from "@/modules/customers/duplicates";
 import type { VipRequestAction } from "@/data/contracts/vip-requests";
 import type { PosUploadInput } from "@/data/contracts/pos-upload";
 import type { VipActionInput, VipArea } from "@/data/contracts/vip-work";
@@ -18,6 +22,7 @@ import type { SubmitUnmatchedReceiptInput } from "@/modules/finance/types";
 import { CUSTOMER_LOOKUP_MIN_LENGTH } from "@/data/contracts/membership-repository";
 import type { CardAction } from "@/data/contracts/card-service";
 import type { LatePaymentAction } from "@/data/contracts/late-payment";
+import type { BookingAction, BookingSetupAction } from "@/modules/booking/types";
 import type { StayPointsAction } from "@/data/contracts/stay-points";
 import type { Repositories } from "@/data/contracts/repositories";
 import { useRepositories } from "@/data/queries";
@@ -29,6 +34,7 @@ import type { CustomerDraftInput } from "@/modules/customers/types";
 import type { VipTierCode } from "@/modules/vip/types";
 import type { CardClaimInput, CardServiceInput } from "@/modules/membership/types";
 import { type AdminOperation } from "@/modules/identity/permissions";
+import type { OldRecordsAction } from "@/modules/history/types";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 
 /**
@@ -94,11 +100,39 @@ export function useRejectCustomer() {
 export function useDeleteRejectedCustomer() {
   return useBusinessMutation((r, id: string) => r.customers.deleteRejected(id));
 }
+export function usePaymentSlips(customerId: string) {
+  return useBusinessQuery(`payment-slips:${customerId}`, (r, signal) => r.customers.paymentSlips(customerId, { signal }));
+}
+/** Other customers with the same details, for the notice on a submitted customer's page. */
+export function useDuplicates(customerId: string, enabled: boolean) {
+  return useBusinessQuery(`duplicates:${customerId}`, (r, signal) => r.customers.duplicates({ customerId }, { signal }), enabled);
+}
+/**
+ * Warning text to show before a submit or an approval, or undefined when nothing matches. It only warns: a check that fails or takes
+ * over 5 seconds says so and lets the work go on.
+ */
+export function useDuplicateCheck() {
+  const repositories = useRepositories();
+  return useCallback(async (input: DuplicateInput): Promise<string | undefined> => {
+    try {
+      return duplicateText(await repositories.customers.duplicates(input, { signal: AbortSignal.timeout(5000) }));
+    } catch {
+      notify.warning("The duplicate check could not run.", "You can still continue.");
+      return undefined;
+    }
+  }, [repositories]);
+}
+export function useAddPaymentSlip() {
+  return useBusinessMutation((r, v: { customerId: string; file: File }) => r.customers.addPaymentSlip(v.customerId, v.file));
+}
 export function useExportCustomers() {
   return useBusinessMutation((r, v: { format: "xlsx" | "csv" | "pdf"; count: number; ids?: string[] }) => r.customers.exportCustomers(v));
 }
 export function useTeamsReport(range: { from: string; to: string }, enabled: boolean) {
   return useBusinessQuery(`teams-report:${range.from}:${range.to}`, (r, signal) => r.reports.teams(range, { signal }), enabled);
+}
+export function usePropertyPayments(range: { from: string; to: string }, enabled: boolean) {
+  return useBusinessQuery(`property-payments:${range.from}:${range.to}`, (r, signal) => r.reports.propertyPayments(range, { signal }), enabled);
 }
 export function useCommissionMovement(range: { from: string; to: string }, enabled: boolean) {
   return useBusinessQuery(`commission-movement:${range.from}:${range.to}`, (r, signal) => r.reports.commissions(range, { signal }), enabled);
@@ -301,14 +335,31 @@ export function useReceiptsSummary(range: { from: string; to: string }, { enable
 }
 
 /** One page of the Payment Status list (finalized contracts with their collection state). */
-export function useCollectionsPage(query: ListPageQuery) {
+export function useCollectionsPage(query: ListPageQuery, { enabled = true } = {}) {
   const repositories = useRepositories();
   const { identity } = useDevIdentity();
   return useQuery({
     queryKey: [...queryKeys.business.list("collections-page", identity.id), query],
     queryFn: ({ signal }) => repositories.summaries.collections(query, { signal }),
+    enabled,
     placeholderData: keepPreviousData,
   });
+}
+
+/** The notes of one contract, read only while its details are open. */
+export function useFollowUps(contractId: string | null) {
+  return useBusinessQuery(`follow-ups:${contractId}`, (r, signal) => r.summaries.followUps(contractId!, { signal }), contractId !== null);
+}
+export function useRecordFollowUp() {
+  return useBusinessMutation((r, input: FollowUpInput & { contractId: string }) => {
+    const { contractId, ...note } = input;
+    return r.summaries.recordFollowUp(contractId, note);
+  });
+}
+/** Every Payment Status row of the filter on screen, read when a download is prepared. */
+export function useCollectionsFile() {
+  const repositories = useRepositories();
+  return useMutation({ mutationFn: (query: { q?: string; status?: string }) => repositories.summaries.collectionsAll(query) });
 }
 
 /** One payment by id, fresh after any business change (the details panel of a receipt). */
@@ -398,8 +449,8 @@ export function usePaymentAction() {
 }
 
 // Memberships
-export function useMemberships() {
-  return useBusinessQuery("memberships", (r, signal) => r.memberships.list({ signal }));
+export function useMemberships({ enabled = true } = {}) {
+  return useBusinessQuery("memberships", (r, signal) => r.memberships.list({ signal }), enabled);
 }
 /** Staff Customer Search (UI21): runs only from the minimum search length. */
 export function useCustomerLookup(term: string) {
@@ -430,14 +481,19 @@ export function useServiceCard() {
  * A new member app code. The result holds the code, so it is never kept after use (`gcTime: 0`, then `issue.reset()`).
  * The caller runs `refresh` once the code is off the screen.
  */
-export function useIssueAppCode() {
+export function useIssueAppCode(secondHolder = false) {
   const repositories = useRepositories();
   const queryClient = useQueryClient();
   const issue = useMutation({
-    mutationFn: (id: string) => repositories.memberships.issueAppCode(id, { idChecked: true }),
+    mutationFn: (id: string) => (secondHolder ? repositories.memberships.issueFamilyCode(id, { idChecked: true }) : repositories.memberships.issueAppCode(id, { idChecked: true })),
     gcTime: 0,
   });
   return { issue, refresh: () => invalidateBusiness(queryClient) };
+}
+
+/** Ends the member app access of the second cardholder of a card. */
+export function useStopFamily() {
+  return useBusinessMutation((r, { id, reason }: { id: string; reason: string }) => r.memberships.stopFamilyAccess(id, { reason }));
 }
 
 // Commissions
@@ -513,8 +569,11 @@ export function useCommissionClawbacks(enabled: boolean) {
 }
 
 export function useCommissionClawbackAction() {
-  return useBusinessMutation((r, input: { kind: "collect"; id: string; amountCentavos: number; reference: string } | { kind: "writeOff"; id: string; reason: string }) => (
-    input.kind === "collect" ? r.commissions.recordRecovery(input.id, input) : r.commissions.writeOff(input.id, input.reason)
+  return useBusinessMutation((r, input: { kind: "collect"; id: string; amountCentavos: number; reference: string } | { kind: "writeOff" | "refundUndo"; id: string; reason: string } | { kind: "refundPaid"; id: string; date: string; method: string; reference: string }) => (
+    input.kind === "collect" ? r.commissions.recordRecovery(input.id, { amountCentavos: input.amountCentavos, reference: input.reference })
+      : input.kind === "refundPaid" ? r.commissions.recordRefundPaid(input.id, { date: input.date, method: input.method, reference: input.reference })
+        : input.kind === "refundUndo" ? r.commissions.undoRefundPaid(input.id, input.reason)
+          : r.commissions.writeOff(input.id, input.reason)
   ));
 }
 
@@ -604,11 +663,41 @@ export function useVipArea(area: VipArea) {
 export function useVipAct(area: VipArea) {
   return useBusinessMutation((r, input: VipActionInput) => r.memberships.vipAct(area, input));
 }
+export function useOldRecords() {
+  return useBusinessQuery("old-records", (r, signal) => r.oldRecords.overview({ signal }));
+}
+export function useOldBatch(id: string) {
+  return useBusinessQuery(`old-batch-${id}`, (r, signal) => r.oldRecords.batch(id, { signal }));
+}
+export function useOldAction() {
+  return useBusinessMutation((r, input: OldRecordsAction) => r.oldRecords.act(input));
+}
 export function useLatePayments() {
   return useBusinessQuery("late-payments", (r, signal) => r.stayPoints.latePayments({ signal }));
 }
 export function useLatePaymentAction() {
   return useBusinessMutation((r, input: LatePaymentAction) => r.stayPoints.lateAction(input));
+}
+export function useBookings(enabled = true) {
+  return useBusinessQuery("bookings", (r, signal) => r.bookings.list({ signal }), enabled);
+}
+export function useBookingMembers() {
+  return useBusinessQuery("booking-members", (r, signal) => r.bookings.members({ signal }));
+}
+export function useBookingMemberPlan(membershipId: string | undefined) {
+  const repositories = useRepositories();
+  const { identity } = useDevIdentity();
+  return useQuery({
+    queryKey: [...queryKeys.business.list("booking-member", identity.id), membershipId],
+    queryFn: ({ signal }) => repositories.bookings.memberPlan(membershipId!, { signal }),
+    enabled: Boolean(membershipId),
+  });
+}
+export function useBookingAction() {
+  return useBusinessMutation((r, input: BookingAction) => r.bookings.act(input));
+}
+export function useBookingSetupAction() {
+  return useBusinessMutation((r, input: BookingSetupAction) => r.bookings.changeSetup(input));
 }
 export function useStayPointsAction() {
   return useBusinessMutation((r, input: StayPointsAction) => r.stayPoints.act(input));

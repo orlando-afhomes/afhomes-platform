@@ -54,11 +54,11 @@ export async function storageEmulatorUp() {
 type RouteHandler = (request: NextRequest, context: { params: Promise<Record<string, string>> }) => Promise<Response>;
 
 /** Calls a Route Handler directly with a realistic request. A write gets a fresh Idempotency-Key unless one is given. */
-export async function call(handler: RouteHandler, init: { path: string; method?: string; params?: Record<string, string>; body?: unknown; cookie?: string; memberCookie?: string; key?: string | null; origin?: string | null }) {
+export async function call(handler: RouteHandler, init: { path: string; method?: string; params?: Record<string, string>; body?: unknown; cookie?: string; memberCookie?: string; familyCookie?: string; key?: string | null; origin?: string | null }) {
   const method = init.method ?? "GET";
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (init.origin !== null) headers.origin = init.origin ?? ORIGIN;
-  const cookies = [init.cookie && `afhomes_session=${init.cookie}`, init.memberCookie && `afhomes_member=${init.memberCookie}`].filter(Boolean);
+  const cookies = [init.cookie && `afhomes_session=${init.cookie}`, init.memberCookie && `afhomes_member=${init.memberCookie}`, init.familyCookie && `afhomes_family=${init.familyCookie}`].filter(Boolean);
   if (cookies.length) headers.cookie = cookies.join("; ");
   if (method !== "GET" && init.key !== null) headers["idempotency-key"] = init.key ?? randomUUID();
   const request = new NextRequest(`${ORIGIN}${init.path.startsWith("/") ? init.path : `/${init.path}`}`, { method, headers, body: init.body === undefined ? undefined : JSON.stringify(init.body) });

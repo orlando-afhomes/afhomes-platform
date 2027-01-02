@@ -6,6 +6,7 @@ import type { MembershipView } from "@/data/contracts/membership-repository";
 import type { PaymentView } from "@/data/contracts/payment-repository";
 import type { SaleView } from "@/data/contracts/sale-repository";
 import type { Customer } from "@/modules/customers/types";
+import type { IgpReceipt, IgpSale } from "@/modules/igp/types";
 import { collectionStateFor, paymentCountedDate } from "@/modules/finance/rules";
 import { confirmedValueInPeriod, teamSales } from "@/modules/sales/rules";
 import type { OrgMember } from "@/modules/organization/types";
@@ -99,6 +100,11 @@ export function countPendingPaymentVerifications(payments: readonly Pick<Payment
 /** The activation queue: pending memberships (doc 06 section 5). */
 export function countPendingMembershipActivations(memberships: readonly Pick<MembershipView, "status">[]) {
   return memberships.filter((membership) => membership.status === "pending").length;
+}
+
+/** A property sale with a receipt Finance can verify now: receipts of a sale still waiting for approval cannot be verified yet. */
+export function hasIgpReceiptToVerify(sale: Pick<IgpSale, "status"> & { receipts: readonly Pick<IgpReceipt, "status">[] }) {
+  return (sale.status === "approved" || sale.status === "defaulted") && sale.receipts.some((receipt) => receipt.status === "submitted");
 }
 
 /** Same filter as the Finance Cancellations page. */
@@ -317,12 +323,38 @@ const ACTIVITY_LABELS: Record<string, string> = {
   PAYMENT_REFUNDED: "Payment refunded",
   MEMBERSHIP_ACTIVATED: "Membership activated",
   MEMBER_APP_CODE_GIVEN: "Member app code given",
+  MEMBER_APP_STOPPED: "Member app access stopped",
   MEMBER_POINTS_CLAIMED: "Member claimed points",
   MEMBER_AUTO_CLAIM_CHANGED: "Member changed automatic claiming",
   MEMBER_RECEIPT_SENT: "Member sent a receipt",
   MEMBER_RECEIPT_SAVED: "Member receipt saved as bill",
   MEMBER_RECEIPT_DECLINED: "Member receipt declined",
   RESORT_BILL_DECLINED: "Resort bill declined",
+  STAY_REQUESTED: "Room stay asked for",
+  STAY_CONFIRMED: "Room stay confirmed",
+  STAY_PAYMENT_NEEDED: "Room stay waiting for payment",
+  STAY_PAYMENT_APPROVED: "Room stay payment approved",
+  STAY_MONEY_SETTLED: "Room stay money settled",
+  STAY_DECLINED: "Room stay declined",
+  STAY_CANCELLED: "Room stay cancelled",
+  STAY_CANCELLED_LATE: "Room stay cancelled late",
+  STAY_CHECKED_IN: "Guest checked in",
+  STAY_COMPLETED: "Room stay completed",
+  STAY_NO_SHOW: "Guest did not come",
+  POINTS_ACTIVATION_FIRST_STAY: "First stay with points",
+  TABLE_REQUESTED: "Table asked for",
+  TABLE_CONFIRMED: "Table confirmed",
+  TABLE_DECLINED: "Table declined",
+  TABLE_CANCELLED: "Table cancelled",
+  TABLE_COMPLETED: "Table guests came",
+  TABLE_MISSED: "Table guests did not come",
+  ROOM_WAIT_JOINED: "Joined the waiting list",
+  ROOM_WAIT_OFFERED: "Room offered from the waiting list",
+  ROOM_WAIT_ENDED: "Left the waiting list",
+  BOOKING_PLACE_CHANGED: "Booking place changed",
+  BOOKING_ROOM_CHANGED: "Booking room changed",
+  BOOKING_HOLIDAY_ADDED: "Holiday added",
+  BOOKING_HOLIDAY_REMOVED: "Holiday removed",
   COMMISSION_PAYOUT_RECORDED: "Payout recorded, not confirmed",
   COMMISSION_PAID: "Commission payout confirmed",
 };

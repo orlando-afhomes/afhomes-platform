@@ -12,6 +12,7 @@ import { AdminStatCard, AdminStatGrid } from "@/shared/components/admin";
 import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table";
 import { DetailActions, type DetailAction } from "@/shared/components/modern/detail-actions";
 import { InfoNote } from "@/shared/components/modern/detail-list";
+import { ImagePreview } from "@/shared/components/modern/image-preview";
 import { FormDialog } from "@/shared/components/modern/form-dialog";
 import { Money } from "@/shared/components/modern/money";
 import { QueryState } from "@/shared/components/modern/query-state";
@@ -116,6 +117,7 @@ export function MemberReceiptsPanel() {
               { label: "Place", value: receipt.venueName },
               { label: "Bill date", value: formatDate(receipt.date) },
               { label: "Total bill amount", value: <Money value={receipt.grossCentavos} /> },
+              { label: "Photo from the member", value: receipt.photoUrl ? <ImagePreview src={receipt.photoUrl} contentType="image/webp" label={`Receipt ${receipt.receiptNumber}`} /> : "None sent" },
             ],
           },
           {

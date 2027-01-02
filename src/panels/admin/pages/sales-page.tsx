@@ -5,7 +5,7 @@ import { ReadOpenedRecord, useMarkRecordRead, useUnreadRows } from "../notificat
 import { useDeferredValue, useMemo, useState } from "react";
 import { BadgeCheck, CalendarCheck, Clock, Receipt } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useApproveDeal, useCorrectVipCommission, useMarkSaleDefaulted, useOperation, useSalesPage, useSalesSummary } from "@/data/business-queries";
+import { useApproveDeal, useDuplicateCheck, useCorrectVipCommission, useMarkSaleDefaulted, useOperation, useSalesPage, useSalesSummary } from "@/data/business-queries";
 import { useAccessSnapshot } from "@/data/access-snapshot";
 import { useTierDisplayName } from "../components/use-name";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm";
@@ -96,6 +96,7 @@ export function SalesTab() {
   const router = useRouter();
   const tierName = useTierDisplayName();
   const approveDeal = useApproveDeal();
+  const checkDuplicates = useDuplicateCheck();
   const markDefaulted = useMarkSaleDefaulted();
   const [defaultSale, setDefaultSale] = useState<SaleView | null>(null);
   const { confirmRun, dialog } = useConfirmRun();
@@ -147,7 +148,7 @@ export function SalesTab() {
   // One list for the row menu and the sheet footer: same labels, same order, same gates.
   const saleItems = (sale: SaleView) => buildSalesMenuProps(sale, { canApprove, canApproveCustomer, canPrepare, canEditSales, canOpenContract: !referredView, canPurge: canSelectRows }, {
     onOpenContract: () => router.push(contractHref(sale.contractId)),
-    onApproveDeal: () => confirmRun(approveDealConfirm(() => approveDeal.mutateAsync({ contractId: sale.contractId }))),
+    onApproveDeal: () => void checkDuplicates({ customerId: sale.customerId }).then((warning) => confirmRun(approveDealConfirm(() => approveDeal.mutateAsync({ contractId: sale.contractId }), warning))),
     onMarkDefaulted: () => setDefaultSale(sale),
     onCorrectCommission: () => setCorrection(sale),
     onPurge: () => setPurgeSale(sale),

@@ -519,3 +519,18 @@ Planned permissions. Names and default holders are set when each phase is built;
 New VIP permissions are delegable to Custom roles.
 
 Built (local, 2026-12-27): `vip.change.request` (Finance, Administrator, Super Admin) and `vip.change.approve` (Administrator, Super Admin) cover extra card years, points correction and contact change. Extra years stay off on the live site until `AFHOMES_EXTRA_YEARS_LIVE=true`, which waits for the signed notice.
+
+## Daily follow-up work and old records (2027-01-02)
+
+| Action | Needs |
+|---|---|
+| Add a follow-up note | `finance.verify`, and the contract must be in the person's record scope |
+| See follow-up notes | Finance View, within the record scope |
+| See customers with a payment slip to enter | `customers.viewAll` and `payments.submit` |
+| See property payments in reports | `finance.reports.view` and the Reports View box |
+| Duplicate warning | Searches only the customers the person may already open; it never blocks |
+| Record a paid refund to a seller | `commission.payout`; the amount always comes from the server |
+| Undo a paid refund | `commission.clawback.writeOff` **and** the Administrator or Super Administrator role |
+| Type and submit old records | `history.enter` (Clerk, Administrator, Super Administrator) and `customers.viewAll` |
+| Approve old records | `history.approve`, by someone who typed nothing in the batch |
+| Give or stop the second cardholder's app code | Same as the main cardholder's app code |

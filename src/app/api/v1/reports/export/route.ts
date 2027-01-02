@@ -5,7 +5,8 @@ import { route } from "@/server/api/route";
 import { ReportExportBody } from "@/server/api/schemas";
 import { parse } from "@/server/api/validate";
 import { recordAudit } from "@/server/audit";
-import { requireModule } from "@/server/auth/authorize";
+import { requireModule, requireOperation } from "@/server/auth/authorize";
+import { EXPORT_OPERATION } from "@/modules/reports/export-access";
 
 /**
  * Audits one report export. Only the report name, format, range and row count are
@@ -14,6 +15,8 @@ import { requireModule } from "@/server/auth/authorize";
 export const POST = route({ write: true, template: "POST /reports/export" }, async ({ actor, body }) => {
   const input = parse(ReportExportBody, body);
   requireModule(actor, "reports");
+  const operation = EXPORT_OPERATION[input.report];
+  if (operation) requireOperation(actor, operation);
   await recordAudit({
     actorUserId: actor.userId,
     actorClass: auditActorClass(activeRoles(actor.identity)),

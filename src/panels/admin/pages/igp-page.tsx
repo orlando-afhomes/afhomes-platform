@@ -3,7 +3,8 @@
 import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
 
 import { useMemo, useState } from "react";
-import { ArrowLeft, BadgeCheck, Ban, Check, Crown, FileSignature, FileText, Gift, History, Info, KeyRound, Landmark, Plus, Receipt, ReceiptText, RefreshCw, ScrollText, ShieldAlert, Wrench, type LucideIcon } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { ArrowLeft, BadgeCheck, Ban, Check, Crown, FileSignature, FileText, Gift, HandCoins, History, Info, KeyRound, Landmark, Plus, Receipt, ReceiptText, RefreshCw, ScrollText, ShieldAlert, Wrench, type LucideIcon } from "lucide-react";
 import { DetailActions } from "@/shared/components/modern/detail-actions";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
 import { matchesSearch } from "@/shared/lib/search";
@@ -14,7 +15,10 @@ import type { TableOrder } from "@/shared/lib/table-order";
 import { useIgpAction, useIgpRegister } from "@/data/igp-queries";
 import { useEffectiveModuleIds } from "@/data/queries";
 import { IGP_DOCUMENT_LABELS, IGP_BUYER_NO_POINTS_COPY } from "@/modules/igp/rules";
+import { IGP_STAGE_LABELS } from "@/modules/igp/commissions";
+import { commissionStatusLabel, type CommissionRole, type CommissionStage } from "@/modules/commissions/types";
 import type { IgpDocumentKey, IgpStatus } from "@/modules/igp/types";
+import { hasIgpReceiptToVerify } from "@/modules/reports/dashboard-metrics";
 import { AdminPage } from "@/shared/components/admin";
 import { BizBadge } from "@/shared/components/business/biz-badge";
 import { DataTable, type ColumnDef } from "@/shared/components/modern/data-table";
@@ -25,6 +29,7 @@ import { RowActionsMenu, type RowActionItem } from "@/shared/components/modern/r
 import { useConfirmRun } from "@/shared/components/modern/use-confirm";
 import { EMPTY, displayValue } from "@/shared/lib/empty-value";
 import { formatDate } from "@/shared/lib/format-date";
+import { formatPeso, sumCentavos } from "@/shared/lib/money";
 import { Button } from "@/shared/ui/button";
 import { ReasonDialog } from "@/shared/components/modern/form-dialog";
 import { IgpReceiptDialog, IgpRecordDetailDialog, IgpSaleDialog, IgpSettingsDialog } from "../components/igp-dialogs";
@@ -51,6 +56,20 @@ type IgpDialog = "reissue" | "correct" | "cancel" | "default" | "document" | "re
 /** Row menu items carry the same shape as the detail footer, plus the next-step hint. */
 type SaleAction = RowActionItem & { next?: boolean };
 
+/** "Closing seller: Ana Cruz (40% collected)" on one commission line of a sale. One person can have both stages and both roles. */
+const commissionLine = (item: { role: CommissionRole; recipientName: string; stage: CommissionStage }) =>
+  `${item.role === "DSC" ? "Closing seller" : "Referrer"}: ${item.recipientName} (${IGP_STAGE_LABELS[item.stage]})`;
+
+/** What the person creating older commissions must check before confirming. */
+function createCommissionsText(sale: IgpSaleView): string {
+  const due = sale.commission?.due ?? [];
+  const total = formatPeso(sumCentavos(due.map((item) => item.amountCentavos)));
+  return [
+    `This creates ${due.length === 1 ? "1 commission" : `${due.length} commissions`}, total ${total}, in the current open month. First check that ${due.length === 1 ? "it was" : "they were"} not already paid outside the system.`,
+    ...(due.some((item) => item.checkFirst) ? ["An earlier number of this sale already reached this stage. The amount shown is not reduced by money paid outside the system."] : []),
+  ].join(" ");
+}
+
 function isClosedSale(sale: IgpSaleView) {
   return sale.status === "cancelled" || sale.status === "replaced" || sale.status === "pending_review";
 }
@@ -72,7 +91,7 @@ const REGISTER_COLUMNS: ColumnDef<IgpSaleView, unknown>[] = [
   { accessorKey: "buyerName", header: "Buyer" },
   { id: "project", header: "Project", meta: { className: "tw:hidden tw:md:table-cell" }, cell: ({ row }) => displayValue(row.original.project) },
   { id: "price", header: "Contract Price", meta: { className: "tw:hidden tw:sm:table-cell" }, cell: ({ row }) => <Money value={row.original.priceCentavos} /> },
-  { id: "status", header: "Status", cell: ({ row }) => <SaleStatusBadge sale={row.original} /> },
+  { id: "status", header: "Status", cell: ({ row }) => <span className="tw:flex tw:flex-wrap tw:gap-1"><SaleStatusBadge sale={row.original} />{hasIgpReceiptToVerify(row.original) ? <BizBadge status="pending" label="Receipt Waiting" /> : null}</span> },
 ];
 
 /** Heading buttons of the IGP tab (Sales area). Same permissions as before; the area page opens the dialogs. */
@@ -112,19 +131,26 @@ export function IgpTab({ headerDialog, onHeaderDialogClose, historyOpen, onHisto
   const { confirmRun, dialog: confirmation } = useConfirmRun();
   const action = useIgpAction();
   const [dialog, setDialog] = useState<IgpDialog | null>(null);
+  // The sale of an open form. Kept apart from `selected`, so a form opened from the row menu does not open the detail panel over itself.
+  const [formId, setFormId] = useState<string | null>(null);
   const [document, setDocument] = useState<IgpDocumentKey>();
   const [rejectingReceipt, setRejectingReceipt] = useState<string | null>(null);
+  const [creatingId, setCreatingId] = useState<string | null>(null);
   const register = registerQuery.data;
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const requestedStatus = useSearchParams()?.get("status") ?? "all";
+  const [statusFilter, setStatusFilter] = useState(() => (requestedStatus === "receipts-to-verify" || requestedStatus === "no-payment" || requestedStatus in STATUS_LABELS ? requestedStatus : "all"));
   const visibleSales = useMemo(
-    () => (register?.sales ?? []).filter((item) => (statusFilter === "all" || item.status === statusFilter) && matchesSearch(search, item.seriesNumber, item.buyerName, item.project, item.unit)),
+    () => (register?.sales ?? []).filter((item) => (statusFilter === "all" || (statusFilter === "receipts-to-verify" ? hasIgpReceiptToVerify(item) : statusFilter === "no-payment" ? item.defaultReviewDue : item.status === statusFilter)) && matchesSearch(search, item.seriesNumber, item.buyerName, item.project, item.unit)),
     [register, search, statusFilter],
   );
-  const statusOptions = [{ value: "all", label: "All statuses" }, ...(Object.keys(STATUS_LABELS) as IgpStatus[]).map((value) => ({ value, label: STATUS_LABELS[value] }))];
+  const statusOptions = [{ value: "all", label: "All statuses" }, { value: "receipts-to-verify", label: "Receipts to verify" }, { value: "no-payment", label: "No payment for 90 days" }, ...(Object.keys(STATUS_LABELS) as IgpStatus[]).map((value) => ({ value, label: STATUS_LABELS[value] }))];
   const sale = register?.sales.find(({ id }) => id === selected);
+  const formSale = register?.sales.find(({ id }) => id === formId);
+  const creatingSale = register?.sales.find(({ id }) => id === creatingId);
   const closed = sale ? isClosedSale(sale) : false;
-  const close = () => setDialog(null);
+  const openForm = (id: string, form: IgpDialog) => { setFormId(id); setDialog(form); };
+  const close = () => { setDialog(null); setFormId(null); };
   const receipts = sale?.receipts ?? [];
   const sellerAccreditations = canManage && sale ? (register?.accreditations ?? []).filter(({ memberId }) => memberId === sale.sellerMemberId) : [];
   const sellerName = (memberId: string) => register?.sellers.find(({ value }) => value === memberId)?.label ?? "Former seller";
@@ -137,13 +163,14 @@ export function IgpTab({ headerDialog, onHeaderDialogClose, historyOpen, onHisto
         title: "Approve Property Sale (IGP)?", description: "Finance can approve receipts after the sale is approved.", confirmText: "Approve Sale", tone: "success",
         action: () => action.mutateAsync({ type: "approve", id: item.id }), successTitle: "Property sale (IGP) approved.", errorTitle: "Could not approve the property sale (IGP).",
       }) } : null,
-      !closed && canSubmit ? { key: "receipt", label: "Add Receipt", next: true, icon: ReceiptText, onClick: () => { setSelected(item.id); setDialog("receipt"); } } : null,
-      !closed && canEnter && !item.stage1Date && (canManage || item.collectedCentavos === 0) ? { key: "correct", label: "Correct Sale", variant: "warning", icon: Wrench, onClick: () => { setSelected(item.id); setDialog("correct"); } } : null,
-      !closed && canManage ? { key: "reissue", label: "Reissue Number", variant: "rose", icon: RefreshCw, onClick: () => { setSelected(item.id); setDialog("reissue"); } } : null,
+      !closed && canSubmit ? { key: "receipt", label: "Add Receipt", next: true, icon: ReceiptText, onClick: () => openForm(item.id, "receipt") } : null,
+      item.commission?.due.length ? { key: "commissions", label: "Create Commissions", variant: "success", icon: HandCoins, onClick: () => setCreatingId(item.id) } : null,
+      !closed && canEnter && !item.stage1Date && (canManage || item.collectedCentavos === 0) ? { key: "correct", label: "Correct Sale", variant: "warning", icon: Wrench, onClick: () => openForm(item.id, "correct") } : null,
+      !closed && canManage ? { key: "reissue", label: "Reissue Number", variant: "rose", icon: RefreshCw, onClick: () => openForm(item.id, "reissue") } : null,
       item.replacesId ? { key: "previous", label: "Previous Number", variant: "indigo", icon: ArrowLeft, onClick: () => setSelected(item.replacesId) } : null,
       item.replacedById ? { key: "replacement", label: "New Number", next: closed, variant: "violet", icon: Plus, onClick: () => setSelected(item.replacedById) } : null,
-      !closed && canManage && item.defaultReviewDue ? { key: "default", label: "Stopped Paying", variant: "burgundy", icon: ShieldAlert, onClick: () => { setSelected(item.id); setDialog("default"); } } : null,
-      !closed && canManage ? { key: "cancel", label: "Cancel Sale", variant: "destructive", icon: Ban, onClick: () => { setSelected(item.id); setDialog("cancel"); } } : null,
+      !closed && canManage && item.defaultReviewDue ? { key: "default", label: "Stopped Paying", variant: "burgundy", icon: ShieldAlert, onClick: () => openForm(item.id, "default") } : null,
+      !closed && canManage ? { key: "cancel", label: "Cancel Sale", variant: "destructive", icon: Ban, onClick: () => openForm(item.id, "cancel") } : null,
     ];
     return items.filter((entry): entry is SaleAction => entry !== null);
   };
@@ -228,8 +255,8 @@ export function IgpTab({ headerDialog, onHeaderDialogClose, historyOpen, onHisto
                       <BizBadge status={receipt.status} label={receipt.status === "verified" ? "Approved" : undefined} />
                       {receipt.countedDate && <span>Counted {formatDate(receipt.countedDate)}</span>}
                       {receipt.decisionReason && <span>{receipt.decisionReason}</span>}
-                      {!closed && canVerify && receipt.status === "submitted" && <>
-                        {sale.status !== "pending" && <Button size="sm" variant="success" disabled={action.isPending} onClick={() => confirmRun({
+                      {(!closed || sale.status === "cancelled") && canVerify && receipt.status === "submitted" && <>
+                        {!closed && sale.status !== "pending" && <Button size="sm" variant="success" disabled={action.isPending} onClick={() => confirmRun({
                           title: "Verify IGP receipt?", description: "This receipt will count toward approved collections.", confirmText: "Verify", tone: "success",
                           action: () => action.mutateAsync({ type: "verifyReceipt", saleId: sale.id, receiptId: receipt.id }),
                           successTitle: "Receipt verified.", errorTitle: "Could not verify the receipt.",
@@ -239,6 +266,26 @@ export function IgpTab({ headerDialog, onHeaderDialogClose, historyOpen, onHisto
                     </span>,
                   })),
               },
+              ...(sale.commission ? [{
+                title: "Commissions",
+                layout: "list" as const,
+                rows: [
+                  ...sale.commission.rows.map((item) => ({
+                    label: commissionLine(item),
+                    value: <span className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+                      <Money value={item.amountCentavos} />
+                      <BizBadge status={item.status} label={commissionStatusLabel(item.status)} />
+                    </span>,
+                  })),
+                  ...sale.commission.due.map((item) => ({
+                    label: commissionLine(item),
+                    value: <span className="tw:flex tw:flex-wrap tw:items-center tw:gap-2"><Money value={item.amountCentavos} />Not created yet</span>,
+                  })),
+                  ...(sale.commission.problem ? [{ label: "Cannot be created", value: sale.commission.problem }] : []),
+                  ...(sale.commission.rows.length + sale.commission.due.length === 0 && !sale.commission.problem
+                    ? [{ label: "Commissions", value: "No commission yet. 40% of it is created when approved payments reach 40%, and the rest at full payment." }] : []),
+                ],
+              }] : []),
               {
                 title: "Document Checklist",
                 layout: "list",
@@ -248,18 +295,21 @@ export function IgpTab({ headerDialog, onHeaderDialogClose, historyOpen, onHisto
                   return {
                     label: name,
                     value: signedDate ? `Signed ${formatDate(signedDate)} by ${signers}` : `Waiting for ${signedBy}`,
-                      action: canEnter && !closed ? <Button variant={signedDate ? "warning" : "default"} size="sm" className="tw:min-h-11 tw:sm:min-h-8" aria-label={`${signedDate ? "Edit" : "Record"} Signature for ${name}`} onClick={() => { setDocument(key); setDialog("document"); }}><DocumentIcon aria-hidden="true" />{signedDate ? "Edit Signature" : "Record Signature"}</Button> : null,
+                      action: canEnter && !closed ? <Button variant={signedDate ? "warning" : "default"} size="sm" className="tw:min-h-11 tw:sm:min-h-8" aria-label={`${signedDate ? "Edit" : "Record"} Signature for ${name}`} onClick={() => { setDocument(key); openForm(sale.id, "document"); }}><DocumentIcon aria-hidden="true" />{signedDate ? "Edit Signature" : "Record Signature"}</Button> : null,
                   };
                 }),
               },
             ] : []}
             footer={footer} />
-          {headerDialog === "record" && <IgpSaleDialog mode="record" register={register} onClose={onHeaderDialogClose} />}
-          {(dialog === "correct" || dialog === "reissue") && sale && <IgpSaleDialog mode={dialog} register={register} sale={sale} onClose={close} />}
+          {headerDialog === "record" && <IgpSaleDialog mode="record" register={register} canManage={canManage} onClose={onHeaderDialogClose} />}
+          {(dialog === "correct" || dialog === "reissue") && formSale && <IgpSaleDialog mode={dialog} register={register} sale={formSale} canManage={canManage} onClose={close} />}
           {(headerDialog === "accredit" || headerDialog === "threshold" || headerDialog === "grant-tiers") && <IgpSettingsDialog mode={headerDialog} register={register} onClose={onHeaderDialogClose} />}
-          {sale && (dialog === "cancel" || dialog === "default" || dialog === "document") &&
-            <IgpRecordDetailDialog sale={sale} mode={dialog} documentKey={document} onClose={close} />}
-          {sale && dialog === "receipt" && <IgpReceiptDialog sale={sale} onClose={close} />}
+          {formSale && (dialog === "cancel" || dialog === "default" || dialog === "document") &&
+            <IgpRecordDetailDialog sale={formSale} mode={dialog} documentKey={document} onClose={close} />}
+          {formSale && dialog === "receipt" && <IgpReceiptDialog sale={formSale} onClose={close} />}
+          {creatingSale && <ReasonDialog open title="Create Commissions?" description={createCommissionsText(creatingSale)} placeholder="Why are these created now?"
+            confirmText="Create Commissions" successText="Commissions created." tone="success" onClose={() => setCreatingId(null)}
+            onSubmit={(reason) => action.mutateAsync({ type: "createCommissions", id: creatingSale.id, reason })} />}
           {sale && rejectingReceipt && <ReasonDialog placeholder="Why is this receipt not valid?" open title="Reject IGP receipt" description="A rejected receipt stays in history and never counts toward collections."
             confirmText="Reject" successText="Receipt rejected." danger onClose={() => setRejectingReceipt(null)}
             onSubmit={(reason) => action.mutateAsync({ type: "rejectReceipt", saleId: sale.id, receiptId: rejectingReceipt, reason })} />}

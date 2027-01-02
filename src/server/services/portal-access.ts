@@ -9,6 +9,7 @@ import type { MembershipStatus } from "@/modules/membership/types";
 import { ApiError } from "@/server/api/errors";
 import type { Actor } from "@/server/auth/actor";
 import { requireModuleAction, requireOperation } from "@/server/auth/authorize";
+import { familyAppOn } from "@/server/auth/family-session";
 import { hasActiveRole } from "@/server/auth/guards";
 import { PORTAL_MAX_AGE_SECONDS } from "@/server/auth/session-constants";
 import { dbRead, dbWrite, listAll, uniqueViolation } from "@/server/db";
@@ -16,15 +17,15 @@ import { loadContract, loadMembership } from "@/server/repositories/records";
 import { appCodeHash, dummyPinCheck, newAppCode, newSalt, newSessionToken, pinHash, PORTAL_KEY_VERSION, sameHash, sessionTokenHash } from "@/server/security/portal-secret";
 import { conflict, newId, notFound, today, transact, type AuditSpec } from "@/server/services/common";
 
-const iso = (ms: number) => new Date(ms).toISOString();
+export const iso = (ms: number) => new Date(ms).toISOString();
 
 /** One answer for an unknown number, a wrong or used code, a locked card and a card with no app access, so nobody can test VIP Numbers. */
-const codeFailed = () => new ApiError(401, "code_failed", "The VIP Number or code is not correct, or the code can no longer be used. Ask the office for a new code.");
-const signInFailed = () => new ApiError(401, "sign_in_failed", "The VIP Number or PIN is not correct. If you cannot sign in, ask the office for a new code.");
-const weakPin = (message: string) => new ApiError(422, "weak_pin", message, { pin: message });
+export const codeFailed = () => new ApiError(401, "code_failed", "The VIP Number or code is not correct, or the code can no longer be used. Ask the office for a new code.");
+export const signInFailed = () => new ApiError(401, "sign_in_failed", "The VIP Number or PIN is not correct. If you cannot sign in, ask the office for a new code.");
+export const weakPin = (message: string) => new ApiError(422, "weak_pin", message, { pin: message });
 
 /** A database error can repeat the values it was given. Hashes, tokens and salts must not reach the server log. */
-async function safely<T>(work: () => Promise<T>): Promise<T> {
+export async function safely<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {
@@ -82,7 +83,7 @@ export async function issueAppCode(actor: Actor, id: string, nowMs = Date.now())
     await safely(() => (existing
       ? transact(actor, {
         variableDefinitions: "$id: UUID!, $v: Int!, $customer: UUID!, $code: String!, $expires: Timestamp!, $now: Timestamp!, $by: String!, $key: Int!",
-        fields: `row: portalAccess_updateMany(where: { id: { eq: $id }, version: { eq: $v } }, data: { customerId: $customer, codeHash: $code, codeExpiresAt: $expires, codeUsedAt: null, codeAttempts: 0, codeIssuedAt: $now, codeIssuedById: $by, pinHash: null, pinSalt: null, keyVersion: $key, failedAttempts: 0, ${newHolder ? "photoFileId: null, photoPath: null, openedAt: null, claimedGifts: null, autoClaim: false, " : ""}version_update: { inc: 1 } }) @check(expr: "this == 1", message: "STALE_ROW")
+        fields: `row: portalAccess_updateMany(where: { id: { eq: $id }, version: { eq: $v } }, data: { customerId: $customer, codeHash: $code, codeExpiresAt: $expires, codeUsedAt: null, codeAttempts: 0, codeIssuedAt: $now, codeIssuedById: $by, pinHash: null, pinSalt: null, keyVersion: $key, failedAttempts: 0, ${newHolder ? NEW_HOLDER : ""}version_update: { inc: 1 } }) @check(expr: "this == 1", message: "STALE_ROW")
           sessions: portalSession_updateMany(where: { access: { id: { eq: $id } }, revokedAt: { isNull: true } }, data: { revokedAt: $now })`,
         variables: { id: accessId, v: existing.version, customer: given.customerId, code: given.codeHash, expires: expiresAt, now: given.codeIssuedAt, by: given.codeIssuedById, key: given.keyVersion },
         audit,
@@ -97,6 +98,9 @@ export async function issueAppCode(actor: Actor, id: string, nowMs = Date.now())
   return { code, expiresAt };
 }
 
+/** What the former holder left behind on the access row. */
+const NEW_HOLDER = "photoFileId: null, photoPath: null, openedAt: null, claimedGifts: null, seenMessages: null, autoClaim: false, ";
+
 async function removePhotos(accessId: string) {
   // Loaded only here, so sign-in never loads the storage client.
   await (await import("@/server/storage")).deletePortalFolder(accessId);
@@ -104,12 +108,17 @@ async function removePhotos(accessId: string) {
 
 /**
  * Card servicing ends the app access inside its own transaction. Needs `$id` (the membership) and `$portalNow` in the caller's
- * definitions. A new holder starts with nothing; a replaced card keeps the member's own picture.
+ * definitions. A new holder starts with nothing; a replaced card keeps the member's own picture. The second cardholder's access ends
+ * too, but only while that app is on: until then its tables may not be in the database.
  */
 export function endPortalFields(newHolder: boolean): string {
-  return `portal: portalAccess_updateMany(where: { membership: { id: { eq: $id } } }, data: { codeHash: null, codeExpiresAt: null, codeUsedAt: null, codeAttempts: 0, pinHash: null, pinSalt: null, failedAttempts: 0, ${newHolder ? "photoFileId: null, photoPath: null, openedAt: null, claimedGifts: null, autoClaim: false, " : ""}version_update: { inc: 1 } })
-    portalSessions: portalSession_updateMany(where: { access: { membership: { id: { eq: $id } } }, revokedAt: { isNull: true } }, data: { revokedAt: $portalNow })`;
+  return `portal: portalAccess_updateMany(where: { membership: { id: { eq: $id } } }, data: { codeHash: null, codeExpiresAt: null, codeUsedAt: null, codeAttempts: 0, pinHash: null, pinSalt: null, failedAttempts: 0, ${newHolder ? NEW_HOLDER : ""}version_update: { inc: 1 } })
+    portalSessions: portalSession_updateMany(where: { access: { membership: { id: { eq: $id } } }, revokedAt: { isNull: true } }, data: { revokedAt: $portalNow })${familyAppOn() ? END_FAMILY : ""}`;
 }
+
+const END_FAMILY = `
+    family: portalFamilyAccess_updateMany(where: { membership: { id: { eq: $id } } }, data: { codeHash: null, codeExpiresAt: null, codeUsedAt: null, codeAttempts: 0, pinHash: null, pinSalt: null, failedAttempts: 0, openedAt: null, version_update: { inc: 1 } })
+    familySessions: portalFamilySession_updateMany(where: { access: { membership: { id: { eq: $id } } }, revokedAt: { isNull: true } }, data: { revokedAt: $portalNow })`;
 
 /**
  * Deletes the former holder's pictures. Call it after the transfer commits: from then on a picture still being uploaded is refused,
@@ -164,10 +173,10 @@ async function reserveTry(counter: Counter, access: { id: string; version: numbe
   return row === 1;
 }
 
-const memberAudit = (card: PortalCard, action: string, reason?: string): AuditSpec => ({ action, actorClass: "customer", entityType: "membership", entityId: card.membershipId, details: { module: "membership", displayReference: card.cardId, ...(reason ? { reason } : {}) } });
+export const memberAudit = (card: Pick<PortalCard, "membershipId" | "cardId">, action: string, reason?: string): AuditSpec => ({ action, actorClass: "customer", entityType: "membership", entityId: card.membershipId, details: { module: "membership", displayReference: card.cardId, ...(reason ? { reason } : {}) } });
 
 /** Runs `work` once the answer is sent, so its time never shows in the answer. Outside a Next request (tests, scripts) it runs at once. */
-async function afterAnswer(work: () => Promise<void>): Promise<void> {
+export async function afterAnswer(work: () => Promise<void>): Promise<void> {
   const logged = () => safely(work).catch((error: unknown) => console.error("[portal] the lock was not written to the audit history:", error instanceof Error ? error.message : "unknown error"));
   try {
     after(logged);

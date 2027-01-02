@@ -13,6 +13,7 @@ import { matchesSearch, optionsFrom } from "@/shared/lib/search";
 import { InfoNote } from "@/shared/components/modern/detail-list";
 import { Money } from "@/shared/components/modern/money";
 import { AdminPage, AdminStatCard, AdminStatGrid } from "@/shared/components/admin";
+import { PropertyPayments } from "../components/property-payments";
 import { describeFilters, ReportFrame, ReportTable, useReportRange, type ReportColumn, type ReportTotal } from "../components/report-shell";
 
 const collectionColumns = (from: string, to: string): ReportColumn<PaymentView>[] => [
@@ -74,6 +75,7 @@ export function CollectionsReportPanel() {
           { label: "Payment method filter", value: method, onChange: setMethod, options: optionsFrom("All methods", inPeriod.map((payment) => payment.method)) },
           { label: "Payment purpose filter", value: purpose, onChange: setPurpose, options: optionsFrom("All purposes", inPeriod.map((payment) => payment.purpose), humanize) },
         ]}>{range.dateFields}{exportButton}</FilterBar>} />
+      <PropertyPayments range={range} />
     </ReportFrame>
   );
 }

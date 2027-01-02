@@ -100,17 +100,18 @@ export function ImagePreview({
           <DialogTitle className="tw:px-2 tw:pt-1 tw:text-sm tw:wrap-anywhere">
             {label}{fileName ? ` (${fileName})` : ""}
           </DialogTitle>
-          <div className="tw:flex tw:max-h-[78vh] tw:items-center tw:justify-center tw:overflow-auto tw:rounded-md tw:bg-muted/60">
+          <div className="tw:flex tw:max-h-[78vh] tw:overflow-auto tw:rounded-md tw:bg-muted/60">
             {/* eslint-disable-next-line @next/next/no-img-element -- private API route or in-memory data URL, never a public asset */}
             <img
               src={href}
               alt={label}
               title={zoomed ? "Click to fit the window" : "Click to view at full size"}
               onClick={() => setZoomed((current) => !current)}
+              // The automatic margin centres a small picture; centring on the box would put the top and left of a large one out of reach.
               className={
                 zoomed
-                  ? "tw:max-w-none tw:cursor-zoom-out"
-                  : "tw:max-h-[76vh] tw:w-full tw:cursor-zoom-in tw:object-contain"
+                  ? "tw:m-auto tw:max-w-none tw:cursor-zoom-out"
+                  : "tw:m-auto tw:max-h-[76vh] tw:w-full tw:cursor-zoom-in tw:object-contain"
               }
             />
           </div>

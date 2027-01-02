@@ -68,3 +68,29 @@ describe("built-in role access dismissal", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("starting a role from a template", () => {
+  const open = (identityId: string) => renderWithApi(<RoleDialogs open editRole={null} viewRole={null} viewActions={[]} onCloseForm={() => undefined} onCloseView={() => undefined} />, identityId);
+
+  it("fills in the name and the boxes, and clears them again", async () => {
+    const user = userEvent.setup();
+    open("dev-super-admin");
+    const box = () => screen.getByRole("checkbox", { name: /Counter payment \(cashier\)/ });
+    await user.click(await screen.findByRole("combobox", { name: /Start From A Template/ }));
+    await user.click(await screen.findByRole("option", { name: "VIP Cashier" }));
+    expect(screen.getByRole("textbox", { name: /Role Name/ })).toHaveValue("VIP Cashier");
+    expect(box()).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: /Counter approval/ })).not.toBeChecked();
+    expect(screen.getByText(/Do not give one person both/)).toBeInTheDocument();
+    await user.click(screen.getByRole("combobox", { name: /Start From A Template/ }));
+    await user.click(await screen.findByRole("option", { name: "No template" }));
+    expect(screen.getByRole("textbox", { name: /Role Name/ })).toHaveValue("");
+    expect(box()).not.toBeChecked();
+  }, 60_000);
+
+  it("is not offered to someone who cannot give access", async () => {
+    open("dev-clerk");
+    await screen.findByRole("textbox", { name: /Role Name/ });
+    expect(screen.queryByText("Start From A Template")).not.toBeInTheDocument();
+  });
+});

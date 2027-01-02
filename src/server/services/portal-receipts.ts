@@ -14,14 +14,17 @@ import { loadContract } from "@/server/repositories/records";
 import { quotaKey } from "@/server/security/client-identity";
 import { conflict, invalid, newId, notFound, nowIso, today, transact } from "@/server/services/common";
 import { paperNumberTaken } from "@/server/services/payments";
+import { inPhotoSlot, toReceiptPhoto } from "@/server/services/portal-photo";
 import { consumeMemberQuota } from "@/server/services/verify-quota";
+import { deletePortalPhoto, readPortalPhoto, writeReceiptPhoto } from "@/server/storage";
 
 // ---------------------------------------------------------------- member
 
 export type ReceiptInput = { venueId: string; date: string; grossCentavos: number; receiptNumber: string };
 
 const tooMany = () => new ApiError(429, "too_many_receipts", "Staff are still checking the receipts you sent. Try again later.");
-const alreadyHere = () => conflict("receipt_exists", "We already have this receipt.");
+/** `receiptId`: this member's own receipt that still waits without a photo, so a photo can follow it. */
+const alreadyHere = (receiptId?: string) => new ApiError(409, "receipt_exists", "We already have this receipt.", receiptId ? { receiptId } : undefined);
 
 /** The places a receipt can come from. */
 export async function receiptPlaces(): Promise<Array<{ id: string; name: string }>> {
@@ -33,7 +36,7 @@ export async function receiptPlaces(): Promise<Array<{ id: string; name: string 
 export async function sendReceipt(session: PortalSession, input: ReceiptInput): Promise<{ id: string }> {
   const { membership } = session;
   const asOf = today();
-  if (portalNotice(membership, asOf)) throw conflict("card_stopped", "The card cannot be used right now. Call AFhomes.");
+  if (portalNotice(membership, asOf) || membership.cardState?.stopped) throw conflict("card_stopped", "The card cannot be used right now. Call AFhomes.");
   const problem = receiptProblem(input, receiptDates(membership, asOf));
   if (problem) throw invalid("Check the receipt.", { [problem]: "Check this." });
   const number = cleanReceiptNumber(input.receiptNumber)!;
@@ -51,7 +54,15 @@ export async function sendReceipt(session: PortalSession, input: ReceiptInput): 
   );
   if (!outlets[0]) throw invalid("Choose the place.", { venueId: "Choose the place." });
   if (found?.bills.some((bill) => bill.verificationRef && receiptKey(bill.verificationRef) === key)) throw alreadyHere();
-  if ((found?.waiting.length ?? 0) >= RECEIPT_MAX_WAITING) throw tooMany();
+  // The answer to an earlier try of the same receipt may have been lost on the way, and its photo with it. Another receipt that
+  // only has the same digits is never taken for it.
+  const waitingTwin = async () => (await dbRead<{ portalReceipts: Array<{ id: string }> }>(
+    `query($key: String!, $customer: UUID!, $venue: UUID!, $date: Date!, $gross: Int64!) { portalReceipts(where: { openKey: { eq: $key }, customer: { id: { eq: $customer } }, venue: { id: { eq: $venue } }, date: { eq: $date }, grossCentavos: { eq: $gross }, status: { eq: "sent" }, photoPath: { isNull: true } }, limit: 1) { id } }`,
+    { key: `${membership.id}:${key}`, customer: session.customerId, venue: input.venueId, date: input.date, gross: centavosToInt64(input.grossCentavos) })).portalReceipts[0]?.id;
+  if ((found?.waiting.length ?? 0) >= RECEIPT_MAX_WAITING) {
+    const twin = await waitingTwin();
+    throw twin ? alreadyHere(twin) : tooMany();
+  }
   const id = newId();
   try {
     await transact(null, {
@@ -67,7 +78,7 @@ export async function sendReceipt(session: PortalSession, input: ReceiptInput): 
   } catch (error) {
     // Sent twice, for example by a second tap: the database keeps only the first.
     // Read this first: a duplicate makes the database report every check above as failed too.
-    if (uniqueViolation(error)) throw alreadyHere();
+    if (uniqueViolation(error)) throw alreadyHere(await waitingTwin());
     if (failedCheck(error, "ACCESS_CHANGED")) throw conflict("retry", "Your app access changed at the same moment. Try again.");
     if (failedCheck(error, "TOO_MANY_WAITING")) throw tooMany();
     throw error;
@@ -75,18 +86,64 @@ export async function sendReceipt(session: PortalSession, input: ReceiptInput): 
   return { id };
 }
 
+/**
+ * Adds the member's photo to a receipt that still waits. The receipt is already saved without it, so a photo that fails loses
+ * nothing. One receipt keeps one photo: the same one sent again, because the first answer was lost, changes nothing.
+ */
+export async function addReceiptPhoto(session: PortalSession, id: string, bytes: Buffer): Promise<{ ok: true }> {
+  const { portalReceipt: found } = await dbRead<{ portalReceipt: { status: string; photoPath: string | null; membership: { id: string }; customer: { id: string } } | null }>(
+    "query($id: UUID!) { portalReceipt(id: $id) { status photoPath membership { id } customer { id } } }", { id });
+  // The same answer for a receipt of someone else as for one that does not exist.
+  if (!found || found.membership.id !== session.membership.id || found.customer.id !== session.customerId) throw notFound("Receipt");
+  if (found.photoPath) return { ok: true };
+  if (found.status !== "sent") throw receiptDecided();
+  const storagePath = await writeReceiptPhoto(id, await inPhotoSlot(session.accessId, "member-receipt-photo", () => toReceiptPhoto(bytes)));
+  try {
+    await transact(null, {
+      variableDefinitions: "$id: UUID!, $path: String!, $access: UUID!, $v: Int!, $customer: UUID!",
+      fields: `access: portalAccess_updateMany(where: { id: { eq: $access }, version: { eq: $v }, customer: { id: { eq: $customer } } }, data: { version: $v }) @check(expr: "this == 1", message: "ACCESS_CHANGED")
+        receipt: portalReceipt_updateMany(where: { id: { eq: $id }, status: { eq: "sent" }, photoPath: { isNull: true } }, data: { photoPath: $path }) @check(expr: "this == 1", message: "RECEIPT_DECIDED")`,
+      variables: { id, path: storagePath, access: session.accessId, v: session.accessVersion, customer: session.customerId },
+      audit: [],
+      markers: { ACCESS_CHANGED: conflict("retry", "Your app access changed at the same moment. Try again."), RECEIPT_DECIDED: receiptDecided() },
+    });
+  } catch (error) {
+    // An unclear answer, such as a timeout, may hide a photo that was saved. The file goes only when the receipt does not use it.
+    const saved = await dbRead<{ portalReceipt: { photoPath: string | null } | null }>("query($id: UUID!) { portalReceipt(id: $id) { photoPath } }", { id }).catch(() => null);
+    if (saved?.portalReceipt?.photoPath === storagePath) return { ok: true };
+    if (saved) await deletePortalPhoto(storagePath);
+    throw error;
+  }
+  return { ok: true };
+}
+
 // ---------------------------------------------------------------- staff
 
+/** Only people who enter bills see what members sent. */
+function requireReceipts(actor: Actor): void {
+  requireOperation(actor, "stay-points.enter");
+  requireModuleAction(actor, "stay-points", "view");
+}
+
+/** The photo of one receipt, only for a contract this person may see. */
+export async function readReceiptPhoto(actor: Actor, id: string): Promise<Buffer> {
+  requireReceipts(actor);
+  const { portalReceipt } = await dbRead<{ portalReceipt: { photoPath: string | null; membership: { contract: { id: string } } } | null }>(
+    "query($id: UUID!) { portalReceipt(id: $id) { photoPath membership { contract { id } } } }", { id });
+  const contract = portalReceipt ? (await loadContract(portalReceipt.membership.contract.id))?.contract : null;
+  if (!portalReceipt?.photoPath || !contract || !canSeeContractRecord(actor.identity, contract)) throw notFound("Picture");
+  return readPortalPhoto(portalReceipt.photoPath);
+}
+
 type ReceiptRow = {
-  id: string; date: string; grossCentavos: string; receiptNumber: string; status: MemberReceipt["status"]; declineReason: ReceiptDeclineReason | null; createdAt: string;
+  id: string; date: string; grossCentavos: string; receiptNumber: string; status: MemberReceipt["status"]; declineReason: ReceiptDeclineReason | null; photoPath: string | null; createdAt: string;
   customer: { displayName: string }; venue: { id: string; name: string } | null; membership: { id: string; cardId: string | null; contract: { id: string } };
 };
-const RECEIPT_FIELDS = "id date grossCentavos receiptNumber status declineReason createdAt customer { displayName } venue { id name } membership { id cardId contract { id } }";
+const RECEIPT_FIELDS = "id date grossCentavos receiptNumber status declineReason photoPath createdAt customer { displayName } venue { id name } membership { id cardId contract { id } }";
 
 /** The receipts members sent, newest first. Only people who enter bills see them, and only for contracts they may see. */
 export async function listMemberReceipts(actor: Actor): Promise<MemberReceipt[]> {
-  requireOperation(actor, "stay-points.enter");
-  requireModuleAction(actor, "stay-points", "view");
+  requireReceipts(actor);
   const rows = await listAll<ReceiptRow>("portalReceipts", RECEIPT_FIELDS);
   const contracts = new Map(await Promise.all([...new Set(rows.map((row) => row.membership.contract.id))].map(async (id) => [id, (await loadContract(id))?.contract ?? null] as const)));
   const visible = rows.filter((row) => {
@@ -116,6 +173,7 @@ export async function listMemberReceipts(actor: Actor): Promise<MemberReceipt[]>
       id: row.id, membershipId: row.membership.id, customerName: row.customer.displayName, vipNumber: row.membership.cardId,
       venueId: row.venue?.id ?? null, venueName: row.venue?.name ?? null, date: row.date, grossCentavos: int64ToCentavos(row.grossCentavos),
       receiptNumber: row.receiptNumber, sentAt: row.createdAt, status: row.status, declineReason: row.declineReason,
+      photoUrl: row.photoPath ? `/api/v1/stay-points/receipts/${row.id}/photo` : null,
       numberUsed: used.has(row.id), similarBill: row.status === "sent" ? similarTo(row) : null,
     };
   }).sort((a, b) => Number(b.status === "sent") - Number(a.status === "sent") || b.sentAt.localeCompare(a.sentAt));

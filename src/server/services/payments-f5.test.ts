@@ -90,7 +90,7 @@ describe.skipIf(!up)("finance receipt decisions and closed months (emulators)", 
     await payments.rejectPayment(finance, submitted.id, "Wrong receipt date.");
     await expect(payments.verifyPayment(finance, submitted.id)).rejects.toMatchObject({ status: 409 });
 
-    const installment = await payments.submitPayment(clerk, { contractId: contractId!, purpose: "installment", amountCentavos: installmentCentavos, method: "Bank Transfer", paidDate: manilaToday(), bankId: "ref-bank-1" });
+    const installment = await payments.submitPayment(clerk, { contractId: contractId!, purpose: "installment", amountCentavos: installmentCentavos, method: "Bank Transfer", paidDate: manilaToday(), bankId: "ref-bank-1", documentNo: `BT-F5-${suffix}` });
     paymentIds.push(installment.id);
     const verified = await payments.verifyPayment(finance, installment.id);
     expect(verified.payment.status).toBe("verified");
@@ -98,6 +98,20 @@ describe.skipIf(!up)("finance receipt decisions and closed months (emulators)", 
     const auditRows = await db.dbRead<{ auditEvents: Array<{ action: string }> }>(`query($id: String!) { auditEvents(where: { entityId: { eq: $id } }) { action } }`, { id: installment.id });
     expect(auditRows.auditEvents.some((row) => row.action === "PAYMENT_VERIFIED")).toBe(true);
     await expect(payments.verifyPayment(finance, installment.id)).rejects.toMatchObject({ status: 409 });
+  }, 60_000);
+
+  it("refuses a non-cash receipt without a receipt or reference number, on entry and on resend", async () => {
+    const missing = { status: 422, fields: { documentNo: "Enter the receipt or bank reference number." } };
+    for (const method of ["Bank Transfer", "GCash", "Maya", "Card", "Cheque"] as const) {
+      await expect(payments.submitPayment(clerk, { contractId: contractId!, purpose: "installment", amountCentavos: 1_000, method, paidDate: manilaToday(), documentNo: "  " }), method).rejects.toMatchObject(missing);
+    }
+    const transfer = await payments.submitPayment(clerk, { contractId: contractId!, purpose: "installment", amountCentavos: 1_000, method: "GCash", paidDate: manilaToday(), documentNo: `GC-F5-${suffix}` });
+    paymentIds.push(transfer.id);
+    await payments.returnPayment(finance, transfer.id, "Check the number.");
+    await expect(payments.resubmitPayment(clerk, transfer.id, { documentNo: null })).rejects.toMatchObject(missing);
+    // Without a change the stored number stays valid.
+    expect((await payments.resubmitPayment(clerk, transfer.id, {})).documentNo).toBe(`GC-F5-${suffix}`);
+    await payments.rejectPayment(finance, transfer.id, "Number test only.");
   }, 60_000);
 
   it("counts a receipt admitted after its month closed in the first open month", async () => {

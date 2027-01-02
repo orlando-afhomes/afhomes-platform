@@ -7,14 +7,14 @@ import { useIgpCatalog } from "@/data/igp-catalog";
 import { useIgpAction } from "@/data/igp-queries";
 import { PAYMENT_METHODS, type PaymentMethod } from "@/modules/finance/types";
 import { referralDateOf, referralNumberOf } from "@/modules/customers/referral-number";
-import { IGP_DOCUMENT_LABELS, JAD_PREFIXES, buildJadNumber, defaultJadPrefix, jadNumberProblem, jadYearMonth, type JadPrefix } from "@/modules/igp/rules";
+import { IGP_DOCUMENT_LABELS, IGP_SELF_REFERRAL_COPY, JAD_PREFIXES, buildJadNumber, defaultJadPrefix, jadNumberProblem, jadYearMonth, type JadPrefix } from "@/modules/igp/rules";
 import type { IgpClauses, IgpDocumentKey, IgpEntry, IgpScheme } from "@/modules/igp/types";
 import type { ConfirmTone } from "@/shared/components/modern/app-alert";
 import { FormDialog } from "@/shared/components/modern/form-dialog";
 import { CASH_RECEIPT_HINT, receiptNumberExample } from "@/shared/forms/example-text";
 import { MoneyField, PercentField, SelectField, StandardDateField, TextAreaField, TextField } from "@/shared/forms/modern";
 import { manilaToday } from "@/shared/lib/dates";
-import { centavosToInputText, parsePesoToCentavos } from "@/shared/lib/money";
+import { centavosToInputText, formatPeso, parsePesoToCentavos } from "@/shared/lib/money";
 
 function IgpForm({ title, submitText, submitVariant, description, successText = "Property sale (IGP) record saved.", build, onClose, children }: {
   title: string; submitText: string; submitVariant?: ConfirmTone; description?: string; successText?: string; build: () => IgpAction; onClose: () => void; children: ReactNode;
@@ -37,8 +37,8 @@ function IgpForm({ title, submitText, submitVariant, description, successText = 
   );
 }
 
-export function IgpSaleDialog({ register, sale, mode, onClose }: {
-  register: IgpRegister; sale?: IgpSaleView; mode: "record" | "reissue" | "correct"; onClose: () => void;
+export function IgpSaleDialog({ register, sale, mode, canManage = true, onClose }: {
+  register: IgpRegister; sale?: IgpSaleView; mode: "record" | "reissue" | "correct"; canManage?: boolean; onClose: () => void;
 }) {
   const [buyer, setBuyer] = useState("");
   const [projectId, setProjectId] = useState(sale?.projectId ?? "");
@@ -68,11 +68,13 @@ export function IgpSaleDialog({ register, sale, mode, onClose }: {
     return sale && !options.some(({ value }) => value === sale.projectId) ? [...options, { value: sale.projectId, label: `${sale.project} (inactive)` }] : options;
   }, [catalog.data, sale]);
   const unitRecords = useMemo(() => {
+    // A warning only: the same lot may still be chosen.
+    const activeSale = (id: string) => (register.sales ?? []).find((item) => item.unitId === id && item.id !== sale?.id && (item.status === "pending" || item.status === "approved" || item.status === "defaulted"));
     const options = (catalog.data?.units ?? []).filter(({ projectId: owner, status, id }) => owner === projectId && (status === "active" || id === sale?.unitId))
-      .map(({ id, unitOrLot, status, propertyOwner }) => ({ value: id, label: status === "active" ? unitOrLot : `${unitOrLot} (inactive)`, propertyOwner }));
+      .map(({ id, unitOrLot, status, propertyOwner }) => ({ value: id, label: `${unitOrLot}${status === "active" ? "" : " (inactive)"}${activeSale(id) ? ` (already in sale ${activeSale(id)!.seriesNumber})` : ""}`, propertyOwner }));
     return sale && projectId === sale.projectId && !options.some(({ value }) => value === sale.unitId)
       ? [...options, { value: sale.unitId, label: `${sale.unit} (inactive)`, propertyOwner: sale.propertyOwner }] : options;
-  }, [catalog.data, projectId, sale]);
+  }, [catalog.data, projectId, register.sales, sale]);
   const propertyOwner = unitRecords.find(({ value }) => value === unitId)?.propertyOwner ?? "";
   const build = (): IgpAction => {
     const priceCentavos = parsePesoToCentavos(price) ?? 0;
@@ -88,7 +90,7 @@ export function IgpSaleDialog({ register, sale, mode, onClose }: {
     };
   };
   return (
-    <IgpForm title={title} submitText={title} submitVariant={mode === "record" ? "default" : "warning"} description={mode === "reissue" ? "The old number stays in history. Its receipts move to the new number." : undefined} build={build} onClose={onClose}>
+    <IgpForm title={title} submitText={title} submitVariant={mode === "record" ? "default" : "warning"} description={mode === "reissue" ? "The old number stays in history. Its receipts move to the new number. Unpaid commission is recalculated on the new number." : undefined} build={build} onClose={onClose}>
       {mode === "record" && <SelectField label="Buyer" value={buyer} options={register.buyers} required onChange={setBuyer} />}
       {mode !== "correct" && <>
         <SelectField label="Project" value={projectId} options={projectOptions} required loading={catalog.isLoading} onChange={(value) => { setProjectId(value); setUnitId(""); }} />
@@ -105,7 +107,9 @@ export function IgpSaleDialog({ register, sale, mode, onClose }: {
       {mode !== "reissue" && <SelectField label="Referrer" value={referrer} options={sellers} allowClear onChange={setReferrer} />}
       {mode !== "reissue" && seller && seller === referrer && <>
         <TextField label="Referral number" value={referralNumberOf(sale?.referralReference) ?? "Assigned when you save (RF-YYYY-NNNN)"} disabled onChange={() => undefined} hint={sale?.referralReference && !referralNumberOf(sale.referralReference) ? `Earlier reference: ${sale.referralReference}` : undefined} />
-        <StandardDateField label="Referral form date" value={referralDate} required onChange={setReferralDate} hint="The date on the separate referral. The approver checks the form." />
+        {canManage
+          ? <StandardDateField label="Referral form date" value={referralDate} required onChange={setReferralDate} hint="The date on the separate referral. The approver checks the form." />
+          : <p role="alert" className="tw:m-0 tw:text-sm tw:text-destructive">{IGP_SELF_REFERRAL_COPY}</p>}
       </>}
       {mode === "record" && scheme === "T" && <SelectField label="Issue at" value={entry} options={[{ value: "reservation", label: "Reservation fee payment" }, { value: "cts", label: "Contract to Sell signing" }]} onChange={setEntry} />}
       {mode !== "correct" && <StandardDateField label={mode === "reissue" ? "New issue date" : entry === "cts" ? "Contract to Sell signing date" : "Reservation payment date"} value={date} required onChange={setDate} />}
@@ -251,13 +255,13 @@ export function IgpRecordDetailDialog({ sale, mode, documentKey, onClose }: {
   };
   return (
     <IgpForm title={title} submitText={mode === "document" ? "Save Document Details" : title} submitVariant={mode === "cancel" ? "destructive" : mode === "default" ? "warning" : "default"} build={build} onClose={onClose}
-      description={mode === "cancel" ? "Enter the refund decided by JA&D or the Property Owner." : undefined}>
+      description={mode === "cancel" ? "Enter the refund decided by JA&D or the Property Owner. Unpaid commission is put on hold. Paid commission must be paid back." : undefined}>
       {mode === "document" && document ? <>
         <StandardDateField label="Signature date" value={date} required onChange={setDate} />
         <TextField label="Signers" value={signers} required hint={`Expected signer: ${IGP_DOCUMENT_LABELS[document.key].signedBy}`} onChange={setSigners} />
       </> : <>
         {mode === "cancel" && <>
-          <MoneyField label="Refund amount" value={amount} required onChange={setAmount} />
+          <MoneyField label="Refund amount" value={amount} required hint={`Approved payments on this sale: ${formatPeso(sale.collectedCentavos)}. The refund cannot be more.`} onChange={setAmount} />
           <StandardDateField label="Refund date" value={date} onChange={setDate} />
         </>}
         <TextAreaField placeholder={mode === "default" ? "Why is this sale marked as stopped paying?" : "Why is this sale being cancelled?"} label="Reason" value={reason} required onChange={setReason} />

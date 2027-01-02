@@ -2,6 +2,7 @@ import { downPaymentCentavos, paymentSchemeTierTerms } from "@/modules/vip/rules
 import type { CustomerStatus } from "@/modules/customers/types";
 import type { SaleStatus } from "@/modules/sales/types";
 import type { PaymentScheme, VipProduct, VipTierCode } from "@/modules/vip/types";
+import { vipNumberIssueDate } from "@/modules/membership/rules";
 import { addDaysToDate, addMonthsToDate } from "@/shared/lib/dates";
 import type { BenefitsSnapshot, Contract, ScheduleItem } from "./types";
 
@@ -199,6 +200,29 @@ export function nonStandardStage(contract: Pick<Contract, "classification" | "no
   if (contract.classification !== "N") return null;
   if (!contract.nonStandard?.approvedBy) return "admin";
   return contract.nonStandard.confirmedBy ? "approved" : "finance";
+}
+
+/** Finance's queue: Non-Standard terms of a contract in review, or a terms or card level change the Administrator approved (doc 05 §13, doc 06 §9.3). */
+export function termsWaitForFinance(contract: Pick<Contract, "status" | "classification" | "nonStandard" | "termsAmendment" | "tierChange">): boolean {
+  if (contract.status === "cancelled") return false;
+  return ((contract.status === "submitted" || contract.status === "under_review") && nonStandardStage(contract) === "finance")
+    || contract.termsAmendment?.status === "pending_finance" || contract.tierChange?.status === "pending_finance";
+}
+
+/** Since when the signed agreement is missing, counted from the VIP Number; null when it is recorded or not expected (the same cases as the Record Agreement button). */
+export function agreementWaitingSince(contract: Pick<Contract, "status" | "vipNumber" | "vipNumberIssuedDate" | "signedAgreementRecordedDate" | "replacedByContractId" | "cancellation">, saleStatus: string | null | undefined): string | null {
+  const open = contract.status === "submitted" || contract.status === "under_review" || contract.status === "finalized";
+  const saleOpen = saleStatus === "pending" || saleStatus === "confirmed" || saleStatus === "defaulted";
+  if (!open || !saleOpen || !contract.vipNumber || contract.signedAgreementRecordedDate || contract.replacedByContractId || contract.cancellation?.status === "requested") return null;
+  return contract.vipNumberIssuedDate ?? vipNumberIssueDate(contract.vipNumber);
+}
+
+/** The approver's queue: a requested terms or card level change. A Non-Standard level change is for the Super Administrator alone. */
+export function changeWaitsForApproval(contract: Pick<Contract, "status" | "classification" | "termsAmendment" | "tierChange">, isSuperAdmin: boolean): boolean {
+  if (contract.status === "cancelled") return false;
+  const special = contract.classification === "N" && !isSuperAdmin;
+  return (contract.termsAmendment?.status === "pending_admin" && !(special && contract.termsAmendment.productCode))
+    || (contract.tierChange?.status === "pending_admin" && !special);
 }
 
 /**

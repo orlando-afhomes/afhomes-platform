@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { portalTranslate, PORTAL_TEXT } from "@/modules/customer-portal/text";
-import type { PortalLanguage, PortalNotice, PortalOverview } from "@/modules/customer-portal/types";
+import type { PortalCardNotice, PortalLanguage, PortalOverview } from "@/modules/customer-portal/types";
 import type { ViewProps } from "./member-screen";
 import { NoticeBand } from "./notice-band";
 import { sampleOverview } from "./sample.fixture";
@@ -110,7 +110,7 @@ describe("points states", () => {
 });
 
 describe("a card that cannot be used", () => {
-  const cases: [Exclude<PortalNotice, null>, string, string][] = [["hold", "Your card is on hold", "On hold"], ["suspended", "Your card is suspended", "Suspended"], ["expired", "Your card has expired", "Expired"]];
+  const cases: [Exclude<PortalCardNotice, null>, string, string][] = [["hold", "Your card is on hold", "On hold"], ["suspended", "Your card is suspended", "Suspended"], ["expired", "Your card has expired", "Expired"], ["stopped", "Your card is stopped", "Stopped"]];
 
   it.each(cases)("%s: every page says so and offers the phone number", (notice, title) => {
     for (const View of Object.values(VIEWS)) {
@@ -133,10 +133,10 @@ describe("a card that cannot be used", () => {
     const page = show(CardView, sampleOverview({ notice }));
     expect(within(page.querySelector(".member-facts") as HTMLElement).getByText(state)).toBeInTheDocument();
     // On the card and in the list below it.
-    const words = notice === "expired" ? "Expired on" : "Expires on";
+    const words = notice === "expired" ? "Was valid until" : "Valid until";
     expect(page.querySelector(".member-vip")).toHaveTextContent(`${words} March 15, 2046`);
     expect(page.querySelector(".member-facts")).toHaveTextContent(`${words}March 15, 2046`);
-    expect(page).not.toHaveTextContent(/Good until|Show this QR code|bank card/);
+    expect(page).not.toHaveTextContent(/Good until|this QR code|bank card/);
     expect(screen.queryByRole("img", { name: "Your QR code" })).toBeNull();
     expect(page).toHaveTextContent("Please call us before you use your card.");
   });
@@ -145,13 +145,13 @@ describe("a card that cannot be used", () => {
 describe("the card", () => {
   it("shows the name, number, dates, the QR code and the steps at the counter", () => {
     const page = show(CardView);
-    expect(page.querySelector(".member-vip--gold")).toHaveTextContent("Rosa Maria Santos26031500012G1C01SExpires on March 15, 2046");
+    expect(page.querySelector(".member-vip--gold")).toHaveTextContent("Rosa Maria Santos26031500012G1C01SValid until March 15, 2046");
     expect(screen.getByRole("img", { name: "Your QR code" })).toBeInTheDocument();
     expect(page.querySelector(".member-qr")).toHaveTextContent("Rosa Maria Santos26031500012G1C01S");
     expect([...page.querySelectorAll(".member-steps li")].map((step) => step.textContent)).toEqual([
-      "Show this QR code and a valid ID to our staff before you pay.",
+      "Show your VIP card, this QR code and a valid photo ID to our staff before you pay.",
       "Our staff take 25% off your bill. Taxes, tips and sale items have no discount.",
-      "Pay in cash or by bank card, and keep your receipt.",
+      "Pay in cash, by bank card or by e-wallet, and keep your receipt.",
     ]);
     // The code comes before the details, so a phone shows it without a long scroll.
     expect(page.querySelector(".member-qr")!.compareDocumentPosition(page.querySelector(".member-facts")!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
@@ -174,10 +174,10 @@ describe("the card", () => {
   });
 });
 
-it("words the last date of the card as an expiry date in Filipino too", () => {
+it("words the last date of the card as the last valid day in Filipino too", () => {
   const page = show(CardView, sampleOverview(), "fil");
-  expect(page.querySelector(".member-vip")).toHaveTextContent("Mag-e-expire sa Marso 15, 2046");
-  expect(page.querySelector(".member-facts")).toHaveTextContent("Mag-e-expire saMarso 15, 2046");
+  expect(page.querySelector(".member-vip")).toHaveTextContent("May bisa hanggang Marso 15, 2046");
+  expect(page.querySelector(".member-facts")).toHaveTextContent("May bisa hanggangMarso 15, 2046");
   expect(page).not.toHaveTextContent("Magagamit hanggang");
 });
 
@@ -223,6 +223,15 @@ describe("yearly gifts, history and purchases", () => {
     expect(rows[0]).toContain("−25,000");
     expect(rows[1]).toContain("You received points for year 1");
     expect(rows[1]).toContain("+25,000");
+  });
+
+  it("says in words what happened to points that were used, returned or lost, and where", () => {
+    const line = { date: "2026-12-20", weekend: 0, year: null, place: "Spa", reference: "VS-1" };
+    const events = [{ ...line, id: "a", kind: "returned" as const, weekday: 500 }, { ...line, id: "b", kind: "used" as const, weekday: -500 }, { ...line, id: "c", kind: "lost" as const, weekday: -200 }];
+    const rows = [...show(HistoryView, sampleOverview({ events })).querySelectorAll(".member-rows__item")].map((row) => row.textContent);
+    expect(rows[0]).toMatch(/Points returned to you.*Spa · VS-1.*\+500/);
+    expect(rows[1]).toMatch(/You used points.*−500/);
+    expect(rows[2]).toMatch(/Points lost.*−200/);
   });
 
   it("shows each purchase with its state in words, and any refund", () => {

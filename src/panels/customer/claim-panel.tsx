@@ -6,10 +6,10 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { Gift } from "lucide-react";
 import { fillText, portalNumber } from "@/modules/customer-portal/fill-text";
 import type { PortalClaim } from "@/modules/customer-portal/types";
-import { Button } from "@/shared/ui/button";
 import { Switch } from "@/shared/ui/switch";
 import type { ClaimText } from "./claim-text";
 import { portalCall, type PortalReply } from "./portal-call";
+import { SendButton, showCheck } from "./send-button";
 import { Problem } from "./text-field";
 
 type Props = {
@@ -29,6 +29,7 @@ export function ClaimPanel({ claim, text, nothing, children }: Props) {
   const [got, setGot] = useState<PortalClaim | null>(null);
   const [auto, setAuto] = useState(claim.auto);
   const [busy, setBusy] = useState<"claim" | "auto" | null>(null);
+  const [arrived, setArrived] = useState(false);
   const [failure, setFailure] = useState<{ at: "claim" | "auto"; words: string } | null>(null);
   const [saved, setSaved] = useState(false);
   /** A second tap can come before the screen shows that the first one is running. */
@@ -47,6 +48,11 @@ export function ClaimPanel({ claim, text, nothing, children }: Props) {
     setFailure(null);
     setSaved(false);
     const reply = await portalCall<PortalClaim>("claim", { json });
+    if (at === "claim" && reply.ok && reply.data.total > 0) {
+      setArrived(true);
+      await showCheck();
+      setArrived(false);
+    }
     running.current = false;
     setBusy(null);
     if (!reply.ok) return setFailure({ at, words: failureWords(reply, text) });
@@ -69,17 +75,17 @@ export function ClaimPanel({ claim, text, nothing, children }: Props) {
           </div>
           <p>{text.years} {text.claimSafe}</p>
           {failure?.at === "claim" ? <Problem>{failure.words}</Problem> : null}
-          <Button type="button" loading={busy === "claim"} disabled={busy !== null} data-needs-internet="" className="member-button member-button--gold member-claim__go" onClick={() => send("claim", {})}>
-            <Gift aria-hidden="true" />
+          <SendButton type="button" sent={arrived ? 1 : 0} loading={busy === "claim"} disabled={busy !== null} data-needs-internet="" className="member-button--gold member-claim__go" onClick={() => send("claim", {})}>
+            {arrived ? null : <Gift aria-hidden="true" />}
             <span>{text.claimNow}</span>
-          </Button>
+          </SendButton>
         </section>
       ) : nothing}
       <div className="member-band member-columns">
         <section aria-labelledby="claim-auto" className="member-column">
           <h2 id="claim-auto">{text.claimForYou}</h2>
           <div className="member-panel">
-            <label className="member-tick" data-needs-internet="">
+            <label className="member-tick" data-busy={busy === "auto" || undefined} data-needs-internet="">
               <Switch checked={auto} disabled={busy !== null} aria-label={text.claimAuto} className="member-switch" onCheckedChange={(next) => send("auto", { auto: next })} />
               <span>{text.claimAuto}</span>
             </label>

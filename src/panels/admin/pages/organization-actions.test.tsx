@@ -1,5 +1,6 @@
-import { configure, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, configure, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { json, renderWithApi, type ApiHandler } from "@/test/api-harness";
 import { DepartmentsPage } from "./departments-page";
@@ -102,6 +103,25 @@ describe("Organization record actions", { timeout: 60_000 }, () => {
   it("keeps the Staff-only status shortcut in both action lists without granting permanent delete", async () => {
     renderWithApi(<StaffPage embedded />, "dev-hr", api);
     await expectMatchingActions(employee.displayName, "Employee Profile", ["Edit", "Activate Account"], false);
+  });
+
+  it("says that the account status was saved", async () => {
+    const user = userEvent.setup();
+    const success = vi.spyOn(toast, "success");
+    const sent: unknown[] = [];
+    renderWithApi(<StaffPage embedded />, "dev-super-admin", (url, init) => {
+      if (init?.method && init.method !== "GET" && url.pathname.startsWith("/api/v1/accounts/")) { sent.push(JSON.parse(String(init.body))); return json({ account: { ...standalone, status: "active" } }); }
+      return api(url, init);
+    });
+    await user.click(await screen.findByRole("button", { name: `Actions for ${standalone.displayName}` }));
+    await user.click(await screen.findByRole("menuitem", { name: /Change Status/ }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Account Status" }));
+    await user.click(dialog.getByRole("radio", { name: /Active/ }));
+    await user.click(dialog.getByRole("button", { name: /Save|Update/ }));
+    await waitFor(() => expect(success).toHaveBeenCalledWith("Account status updated."));
+    expect(sent).toHaveLength(1);
+    expect(screen.queryByRole("dialog", { name: "Account Status" })).toBeNull();
+    cleanup();
   });
 
   it("matches account-only row and footer actions across the overflow", async () => {

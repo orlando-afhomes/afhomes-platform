@@ -4,7 +4,7 @@ import { isPendingChange } from "@/modules/contracts/rules";
 import Link from "next/link";
 import { useContractHref } from "../components/use-href";
 import { useState } from "react";
-import { useApproveDeal, useContractAction, useMarkSaleDefaulted, useOperation, useSaleOfContract } from "@/data/business-queries";
+import { useApproveDeal, useDuplicateCheck, useContractAction, useMarkSaleDefaulted, useOperation, useSaleOfContract } from "@/data/business-queries";
 import { useAccessSnapshot } from "@/data/access-snapshot";
 import { canConfirmNonStandardLevelChange, canCorrectPayment } from "@/modules/identity/record-scope";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
@@ -41,6 +41,7 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
   const canVerify = useOperation("finance.verify");
   const { sale: saleOfContract } = useSaleOfContract(contractId);
   const approveDeal = useApproveDeal();
+  const checkDuplicates = useDuplicateCheck();
   const markDefaulted = useMarkSaleDefaulted();
   const isSuperAdmin = identity.status === "active" && identity.roles.includes("super_admin");
   const [dialogKind, setDialogKind] = useState<"payment" | "edit" | "amend" | "cancel" | "return" | "requestCancel" | "approveArrangement" | "resolvePaymentCode" | "approveNonStandard" | "sendBack" | "tierChange" | "approveLevelChange" | "returnLevelChange" | "recordAgreement" | null>(null);
@@ -70,7 +71,7 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
           onAmendTerms: () => setDialogKind("amend"),
           onSubmitPayment: () => setDialogKind("payment"),
           onSubmitContract: () => confirmRun({ title: "Submit This Contract?", description: "It will be sent to Admin review and a Pending sale will be recorded.", confirmText: "Submit This Contract", action: () => action.mutateAsync({ id: contract.id, action: "submit" }), successTitle: "Contract submitted.", errorTitle: "Action failed" }),
-          onApproveDeal: () => needsNonStandardApproval(contract) ? setDialogKind("approveNonStandard") : confirmRun(approveDealConfirm(() => approveDeal.mutateAsync({ contractId: contract.id }))),
+          onApproveDeal: () => needsNonStandardApproval(contract) ? setDialogKind("approveNonStandard") : void checkDuplicates({ customerId: contract.customerId }).then((warning) => confirmRun(approveDealConfirm(() => approveDeal.mutateAsync({ contractId: contract.id }), warning))),
           onRecordSignedAgreement: () => setDialogKind("recordAgreement"),
           onFinalize: () => confirmRun(finalizeContractConfirm(() => action.mutateAsync({ id: contract.id, action: "finalize" }))),
           onConfirmNonStandard: () => confirmRun(confirmNonStandardConfirm(() => action.mutateAsync({ id: contract.id, action: "confirmNonStandard" }))),
@@ -123,6 +124,7 @@ export function SalesContractDetailPage({ contractId }: { contractId: string }) 
               {canVerify && contract.tierChange.status === "pending_finance" && (!special || canConfirmNonStandardLevelChange(identity, contract.tierChange.approvedBy)) ? <Button type="button" className={BUTTON} onClick={() => confirmRun(confirmTierChangeConfirm(() => action.mutateAsync({ id: contract.id, action: "confirmTierChange" })))}>Confirm Level Change</Button> : null}
               {mayReturn && change === contract.tierChange ? <Button type="button" variant="outline" onClick={() => setDialogKind("returnLevelChange")}>Return Level Change</Button> : null}
             </>} /> : null}
+          {contract.oldRecord ? <InfoNote title="Old Record">This sale came from company records. The system does not compute commission for it.</InfoNote> : null}
           {contract.replacedByContractId ? <InfoNote title="Replaced by a Card Level Change">No payment is due on this contract. Any excess that has not been refunded stays here for Finance review. <Link href={contractHref(contract.replacedByContractId)} className="tw:font-semibold tw:underline">Open replacement contract</Link>.</InfoNote> : null}
           {canApprove && inReview && contract.holds.length > 0 ? (
             <InfoNote tone="warning" title="Finalization Is on Hold">

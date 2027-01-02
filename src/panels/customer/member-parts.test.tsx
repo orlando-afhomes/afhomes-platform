@@ -22,6 +22,8 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  // jsdom has no animations; the tests of the highlight add their own.
+  Reflect.deleteProperty(Element.prototype, "animate");
 });
 
 describe("top bar and tabs", () => {
@@ -43,7 +45,7 @@ describe("top bar and tabs", () => {
     expect(nav.back).toHaveBeenCalledTimes(1);
   });
 
-  it.each([["/customer/claim", "/customer/points", "Points"], ["/customer/receipt", "/customer/purchases", "Points"], ["/customer/buy", "/customer/card", "Card"]])("knows the tab and the parent of %s", (path, up, tab) => {
+  it.each([["/customer/claim", "/customer/points", "Points"], ["/customer/receipt", "/customer/purchases", "Points"], ["/customer/buy", "/customer/card", "Card"], ["/customer/bookings", "/customer", "Home"], ["/customer/bookings/room", "/customer/bookings", "Home"], ["/customer/bookings/table", "/customer/bookings", "Home"]])("knows the tab and the parent of %s", (path, up, tab) => {
     nav.path = path;
     render(<TopBar text={barText} phoneHref="tel:1" />);
     expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", up);
@@ -62,6 +64,35 @@ describe("top bar and tabs", () => {
     }
     expect(nav.back).not.toHaveBeenCalled();
     expect(screen.queryByRole("link", { name: "Back" })).toBeNull();
+  });
+});
+
+describe("the highlight", () => {
+  const start = () => {
+    // Every box is 40 px lower than the one before, so a slide from the first to the second starts 40 px up.
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const top = ["normal", "large", "extra"].indexOf((this as HTMLElement).dataset.pill ?? "") * 40;
+      return { left: 0, top, width: 100, height: 30 } as DOMRect;
+    });
+    const animate = vi.fn();
+    Element.prototype.animate = animate;
+    render(<SizeChoice size="normal" label="Text size" text={{ normal: "Normal", large: "Large", extra: "Extra large" }} />);
+    expect(animate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Large" }));
+    return animate;
+  };
+
+  it("slides from the last choice to the new one", () => {
+    const animate = start();
+    expect(animate).toHaveBeenCalledTimes(1);
+    expect(animate.mock.contexts[0]).toHaveAttribute("data-pill", "large");
+    expect(animate.mock.calls[0]![0][0].transform).toBe("translate(0px, -40px) scale(1, 1)");
+  });
+
+  it("only changes place for a member who asked for less motion", () => {
+    vi.spyOn(window, "matchMedia").mockReturnValue({ matches: true } as MediaQueryList);
+    expect(start()).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Large" })).toHaveAttribute("aria-pressed", "true");
   });
 });
 

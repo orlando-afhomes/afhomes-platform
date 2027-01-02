@@ -150,6 +150,8 @@ export function AccreditedSellerDialog({
 
   // The Clerk, Administrator and Super Administrator may enter a seller (doc 03 section 9.1).
   const canCreate = access.can("sales-network-members", "create");
+  // Linking an employee needs the staff list and the account emails.
+  const noEmployeeList = access.ready && !(access.can("staff", "view") && access.can("accounts", "view"));
 
   // A returning leaver mounts this dialog fresh; initialize from the old person
   // record instead of setting state inside an effect.
@@ -528,11 +530,13 @@ export function AccreditedSellerDialog({
       onCreated?.(result.aaNumber ?? result.memberId);
       // The photo uploads after the seller page is open; a failure is shown with Retry and never undoes the saved seller.
       if (photoToUpload) void uploadPhotoInBackground(() => uploadMemberAvatar.mutateAsync({ id: result.memberId, file: photoToUpload })).catch(() => undefined);
+      // The saved status decides the message: a Clerk's entry waits for approval whatever the form asked for.
+      const accredited = result.adminStatus === "active";
       toast.success(
-        payload.accreditationStatus === "accredited" ? "Seller successfully created and accredited" : "Seller created with Pending accreditation",
+        accredited ? "Seller successfully created and accredited" : payload.accreditationStatus === "accredited" ? "Seller saved. Waiting for the Administrator's approval." : "Seller created with Pending accreditation",
         {
           description:
-            payload.accreditationStatus === "accredited"
+            accredited
               ? `Issued ${result.aaNumber}, valid until ${result.expiryDate}.${signInEmail}`
               : `Reserved ${result.aaNumber}; accreditation stays Pending.${signInEmail}`,
         },
@@ -600,8 +604,9 @@ export function AccreditedSellerDialog({
                       className="tw:xl:grid-cols-2"
                       value={sellerIdentity}
                       onChange={handleIdentityChange}
-                      options={SELLER_IDENTITY_CARDS}
+                      options={noEmployeeList ? SELLER_IDENTITY_CARDS.map((card) => ({ ...card, disabled: card.value === "existing" })) : SELLER_IDENTITY_CARDS}
                     />
+                    {noEmployeeList ? <p className="tw:text-sm tw:text-muted-foreground">To add an existing employee as a seller, ask the Administrator.</p> : null}
                     {sellerIdentity === "existing" ? (
                       <SelectField
                         id="existing-employee"

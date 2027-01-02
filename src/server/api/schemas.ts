@@ -1,9 +1,11 @@
 import { z } from "zod";
 import type { PrepareContractInput } from "@/data/contracts/contract-repository";
 import type { SubmitPaymentInput } from "@/data/contracts/payment-repository";
-import { AUDIT_ENTITY_TYPES, AUDIT_MODULES } from "@/modules/audit/types";
+import { AUDIT_ENTITY_TYPES, AUDIT_MAX_LATEST, AUDIT_MODULES } from "@/modules/audit/types";
+import { TABLE_OCCASIONS } from "@/modules/booking/types";
 import { RECEIPT_DECLINE_REASONS } from "@/modules/customer-portal/receipts";
 import type { CustomerDraftInput } from "@/modules/customers/types";
+import { FOLLOW_UP_RESULTS, type FollowUpResult } from "@/modules/finance/follow-up";
 import { PAYMENT_METHODS, PAYMENT_PURPOSES } from "@/modules/finance/types";
 import { RECONCILIATION_MEASURES } from "@/modules/reconciliation/rules";
 import { isHexColor, isPresetColor } from "@/modules/vip/tier-levels";
@@ -185,7 +187,8 @@ export const ClosedMonthBody = z.strictObject({ month: monthField });
 /** Audit history filters and paging (doc 12 section 19). Unknown fields are refused. */
 export const AuditQuerySchema = z.strictObject({
   page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+  pageSize: z.coerce.number().int().min(1).max(AUDIT_MAX_LATEST).default(25),
+  latest: z.literal("true").transform(() => true).optional(),
   module: z.enum(AUDIT_MODULES).optional(),
   entityType: z.enum(AUDIT_ENTITY_TYPES).optional(),
   action: z.string().min(1).max(120).optional(),
@@ -686,6 +689,7 @@ export const IgpActionBody = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("cancel"), id: idField, refundCentavos: money, refundDate: dateOnly.nullable(), reason: z.string().min(1).max(500) }),
   z.strictObject({ type: z.literal("reissue"), id: idField, input: IgpReissueBody }),
   z.strictObject({ type: z.literal("correct"), id: idField, input: IgpCorrectBody }),
+  z.strictObject({ type: z.literal("createCommissions"), id: idField, reason: z.string().min(1).max(500) }),
   z.strictObject({ type: z.literal("document"), id: idField, key: z.enum(["reservation", "cts", "goodwill_grant", "deed", "formal_grant", "lease", "spa"]), signedDate: dateOnly, signers: z.string().min(1).max(200) }),
 ]);
 
@@ -751,6 +755,17 @@ export const CommissionRatePairRemoveBody = z.strictObject({ periods: ratePairOf
 export const ClawbackAddendumBody = z.strictObject({ memberId: idField, signedDate: dateOnly.nullable() });
 export const ContractStartBody = z.strictObject({ memberId: idField, startDate: dateOnly.nullable() });
 export const PreparePayoutListBody = z.strictObject({ month: MONTH });
+export const DuplicateCheckBody = z.strictObject({
+  customerId: idField.optional(),
+  fields: z.strictObject({
+    firstName: text.optional(), lastName: text.optional(), dateOfBirth: optText, mobileNumber: optText, email: optText, governmentIdType: optText, governmentIdNumber: optText,
+  }).optional(),
+}).refine((value) => value.customerId || value.fields, "Choose a customer or type the details.");
+export const FollowUpBody = z.strictObject({
+  contactDate: dateOnly, result: z.enum(FOLLOW_UP_RESULTS.map((item) => item.value) as [FollowUpResult, ...FollowUpResult[]]),
+  note: z.string().max(1000).default(""), nextCallDate: dateOnly.nullable().default(null),
+});
+export const RefundPaidBody = z.strictObject({ date: dateOnly, method: z.string().min(1).max(40), reference: z.string().min(1).max(200) });
 export const ClawbackRecoveryBody = z.strictObject({ amountCentavos: z.number().int().min(1), reference: z.string().min(1).max(200) });
 export const CommissionAdjustBody = z.strictObject({ percentBp: z.number().int().min(0).max(10_000), reason: z.string().min(1).max(500) });
 export const CommissionHoldBody = z.strictObject({ action: z.enum(["keep", "cancel", "restore"]), reason: z.string().min(1).max(500) });
@@ -786,12 +801,59 @@ export const CardServiceBody = z.strictObject({
 });
 /** Staff must state that they checked a valid ID in person; anything else is refused. */
 export const AppCodeBody = z.strictObject({ idChecked: z.literal(true, "Check the member's valid ID first.") });
+export const FamilyStopBody = z.strictObject({ reason: z.string().trim().min(1, "Write a reason.").max(500) });
 // Wrong shapes of a number, code or PIN are not named here: the member gets the one generic answer instead.
 export const PortalActivateBody = z.strictObject({ vipNumber: z.string().max(60), code: z.string().max(40), pin: z.string().max(40), turnstileToken: z.string().max(4096) });
 export const PortalSignInBody = z.strictObject({ vipNumber: z.string().max(60), pin: z.string().max(40), turnstileToken: z.string().max(4096) });
 /** `auto` turns automatic claiming on or off; without it this only claims. */
 export const PortalClaimBody = z.strictObject({ auto: z.boolean().optional() });
+/** Ids of the messages the member's screen showed. */
+export const PortalMessagesBody = z.strictObject({ seen: z.array(z.string().min(1).max(120)).max(100) });
 export const PortalReceiptBody = z.strictObject({ venueId: idField, date: dateOnly, grossCentavos: z.number().int().min(1), receiptNumber: z.string().min(1).max(60) });
+const stayRequest = {
+  roomKey: z.string().min(1).max(60), checkIn: dateOnly, checkOut: dateOnly, guests: z.number().int().min(1).max(50), usePoints: z.boolean(), note: z.string().max(500).optional(),
+  expected: z.strictObject({ weekdayPoints: z.number().int().min(0), weekendPoints: z.number().int().min(0), moneyNights: z.number().int().min(0), moneyCentavos: z.number().int().min(0).nullable() }),
+};
+const tableRequest = {
+  venueKey: z.enum(["hotel", "resort", "alm"]), date: dateOnly, time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Choose a time."), people: z.number().int().min(1).max(50),
+  occasion: z.enum(TABLE_OCCASIONS).optional(), note: z.string().max(500).optional(),
+};
+export const PortalStayBody = z.strictObject(stayRequest);
+export const PortalTableBody = z.strictObject(tableRequest);
+export const PortalWaitBody = z.strictObject({ roomKey: z.string().min(1).max(60), date: dateOnly });
+export const PortalCancelBody = z.strictObject({ expected: z.enum(["free", "late"]) });
+const bookingReason = z.string().trim().min(1, "Write the reason.").max(300);
+export const BookingActionBody = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("stay-accept"), id: idField, moneyCentavos: z.number().int().min(1).max(1_000_000_000).optional(), reason: z.string().trim().max(300).optional() }),
+  z.strictObject({ action: z.literal("stay-decline"), id: idField, reason: bookingReason }),
+  z.strictObject({ action: z.literal("stay-payment"), id: idField, reference: z.string().trim().min(1).max(60) }),
+  z.strictObject({ action: z.literal("stay-settled"), id: idField, note: bookingReason }),
+  z.strictObject({ action: z.literal("stay-cancel"), id: idField, by: z.enum(["member", "afhomes"]), reason: bookingReason, expected: z.enum(["free", "late"]) }),
+  z.strictObject({ action: z.literal("stay-check-in"), id: idField, holder: z.enum(["primary", "supplementary"]), idChecked: z.literal(true, "Check the guest's valid ID first.") }),
+  z.strictObject({ action: z.literal("stay-complete"), id: idField, nightsStayed: z.number().int().min(1).max(31) }),
+  z.strictObject({ action: z.literal("stay-no-show"), id: idField, reason: bookingReason }),
+  z.strictObject({ action: z.literal("table-confirm"), id: idField }),
+  z.strictObject({ action: z.literal("table-decline"), id: idField, reason: bookingReason }),
+  z.strictObject({ action: z.literal("table-cancel"), id: idField, reason: bookingReason }),
+  z.strictObject({ action: z.literal("table-came"), id: idField }),
+  z.strictObject({ action: z.literal("table-missed"), id: idField }),
+  z.strictObject({ action: z.literal("wait-offer"), id: idField }),
+  z.strictObject({ action: z.literal("wait-end"), id: idField }),
+  z.strictObject({ action: z.literal("stay-new"), membershipId: idField, ...stayRequest }),
+  z.strictObject({ action: z.literal("table-new"), membershipId: idField, ...tableRequest }),
+]);
+const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use the time format HH:MM.");
+export const BookingSetupBody = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("venue"), key: z.enum(["hotel", "resort", "alm"]), version: z.number().int().min(0), open: z.boolean(), closedDates: z.array(dateOnly).max(400), cutoffHours: z.number().int().min(0).max(720),
+    checkInTime: clock, closedWeekdays: z.array(z.number().int().min(0).max(6)).max(7), tableTimes: z.array(clock).max(48), tableSeats: z.number().int().min(0).max(1000),
+  }),
+  z.strictObject({
+    action: z.literal("room"), key: z.string().min(1).max(60), version: z.number().int().min(0), units: z.number().int().min(0).max(200), maxGuests: z.number().int().min(1).max(50),
+  }),
+  z.strictObject({ action: z.literal("holiday-add"), date: dateOnly, name: z.string().trim().min(1).max(80) }),
+  z.strictObject({ action: z.literal("holiday-remove"), date: dateOnly }),
+]);
 export const CardScanBody = z.strictObject({ code: z.string().min(1).max(200) });
 export const CardActionBody = z.discriminatedUnion("action", [
   z.object({ action: z.literal("report"), condition: z.enum(["lost", "stolen", "damaged"]), reason: z.string().max(500), idCheck: z.string().max(200), feeReceipt: z.string().max(100) }),
@@ -831,4 +893,40 @@ export const StayPointsActionBody = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("refund"), spendId: idField, date: dateOnly, amountCentavos: z.number().int().min(1), reason: z.string().min(1).max(500) }),
   z.strictObject({ action: z.literal("request-waiver"), membershipId: idField, tranche: z.number().int().min(1), date: dateOnly, ground: z.string().min(1).max(120), supportingReference: z.string().min(1).max(200) }),
   z.strictObject({ action: z.literal("decide-waiver"), waiverId: idField, granted: z.boolean(), releaseDate: dateOnly.nullable(), reason: z.string().min(1).max(500) }),
+]);
+
+const oldText = (max = 120) => z.string().max(max);
+const oldPerson = z.object({ firstName: oldText(), middleName: oldText(), lastName: oldText(), suffix: oldText(20), mobile: oldText(30), email: oldText(200), birthDate: oldText(10) });
+const oldAnswers = { different: z.array(z.string().max(64)).max(100), confirmed: z.array(z.string().max(20)).max(10) };
+const oldCentavos = z.number().int().min(0).max(100_000_000_000);
+const oldPoints = z.number().int().min(0).max(1_000_000);
+const OldSellerInput = z.object({
+  ...oldAnswers, memberId: oldText(64), person: oldPerson, designation: z.enum(["SVD", "SSM", "SM", "OST", ""]), parentId: oldText(64), teamName: oldText(), aaNumber: oldText(40), startDate: oldText(10), validUntil: oldText(10),
+  previous: z.array(z.object({ number: oldText(40), date: oldText(10), replacedOn: oldText(10) })).max(10), endedOn: oldText(10), endReason: oldText(500),
+}).strict();
+const OldSaleInput = z.object({
+  ...oldAnswers, customerId: oldText(64), person: oldPerson, customerNumber: oldText(20), vipNumber: oldText(40), contractDate: oldText(10), productCode: oldText(20), schemeId: oldText(64), classification: z.enum(["S", "N"]),
+  priceCentavos: oldCentavos, reservationCentavos: oldCentavos, downCentavos: oldCentavos, months: z.number().int().min(0).max(60), dueDates: z.record(z.string().max(3), oldText(10)), validityYears: z.number().int().min(0).max(50),
+  raNumber: oldText(40), sellerId: oldText(64), referrerId: oldText(64),
+  receipts: z.array(z.object({ number: oldText(60), noNumber: z.boolean(), date: oldText(10), amountCentavos: oldCentavos, method: oldText(60), purpose: oldText(30) })).max(60), receiptNote: oldText(500),
+  card: z.enum(["none", "pending", "active"]), activationDate: oldText(10), claimDate: oldText(10), endDate: oldText(10), padDate: oldText(10), padStay: z.boolean(),
+  gifts: z.array(z.object({ weekday: oldPoints, weekend: oldPoints }).nullable()).max(50),
+}).strict();
+const oldId = z.string().regex(/^[0-9a-f-]{32,36}$/i);
+const oldBatchRef = { batchId: oldId, version: z.number().int().min(0) };
+const oldNumberType = z.enum(["AA", "VIP"]);
+const oldNumbers = z.array(oldText(40)).min(1).max(200);
+export const OldRecordsBody = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("create-batch"), title: oldText(), kind: z.enum(["accreditation", "sale"]) }),
+  z.object({ action: z.literal("save-row"), ...oldBatchRef, rowId: oldId.nullable(), input: z.union([OldSellerInput, OldSaleInput]) }),
+  z.object({ action: z.literal("remove-row"), ...oldBatchRef, rowId: oldId }),
+  z.object({ action: z.literal("remove-batch"), ...oldBatchRef }),
+  z.object({ action: z.literal("save-official"), ...oldBatchRef, official: z.object({ rows: z.number().int().min(0).max(1000), receipts: z.number().int().min(0).max(100_000), priceCentavos: oldCentavos, paidCentavos: oldCentavos, source: oldText(200) }), note: oldText(500) }),
+  z.object({ action: z.literal("submit"), ...oldBatchRef }),
+  z.object({ action: z.literal("decide"), ...oldBatchRef, decision: z.enum(["approve", "return", "reject"]), reason: oldText(500) }),
+  z.object({ action: z.literal("save-remaining"), batchId: oldId }),
+  z.object({ action: z.literal("move-failed"), ...oldBatchRef }),
+  z.object({ action: z.literal("check-numbers"), type: oldNumberType, numbers: oldNumbers }),
+  z.object({ action: z.literal("keep-numbers"), type: oldNumberType, numbers: oldNumbers, note: oldText(500), confirmed: z.boolean() }),
+  z.object({ action: z.literal("handled"), rowId: oldId, stage: oldText(20), note: oldText(500) }),
 ]);

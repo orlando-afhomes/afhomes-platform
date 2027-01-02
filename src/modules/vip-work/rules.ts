@@ -10,6 +10,10 @@ export function nightBucket(date: string, holidays: readonly string[]): PointsBu
 /** What one companion pays at the gate: today's fee less the card's VIP discount. */
 export const companionFee = (fullCentavos: number, discountPercent: number) => fullCentavos - Math.floor((fullCentavos * discountPercent) / 100);
 
+/** The published price on a date: the newest one that has started. */
+export const publishedPrice = (prices: readonly { priceCentavos: number; from: string }[], date: string): number | undefined =>
+  prices.filter((item) => item.from <= date).sort((a, b) => b.from.localeCompare(a.from))[0]?.priceCentavos;
+
 export type Night = { date: string; bucket: PointsBucket; priceCentavos: number; points: number; cashCentavos: number };
 
 /**
@@ -52,7 +56,8 @@ export function ladderStep(findingDates: readonly string[], date: string): { ste
 
 export type PosLine = { line: number; date: string; time: string; counter: string; billNo: string; cashier: string; officer: string; type: string; amountCentavos: number; reference: string; cardNo: string };
 
-export type SlipLike = { number: string; amountCentavos: number; voided: boolean; points: boolean; date: string };
+/** `optional` slips are checked when a line names them, and are not missed when none does. */
+export type SlipLike = { number: string; amountCentavos: number; voided: boolean; points: boolean; date: string; optional?: boolean };
 
 /**
  * The daily VIP check of the company's front-of-house rules: what the POS VIP lines and the recorded slips
@@ -88,7 +93,7 @@ export function checkPosLines(lines: readonly PosLine[], slips: readonly SlipLik
   for (const [bill, types] of bills) if (types.has("stay points") && types.has("vip discount")) problems.push(`Bill ${bill}: both points and a VIP discount.`);
   const days = new Set(lines.map((line) => line.date));
   for (const slip of slips) {
-    if (!slip.voided && days.has(slip.date) && !used.has(slip.number.toLowerCase())) problems.push(`Slip ${slip.number}: not in the POS lines.`);
+    if (!slip.voided && !slip.optional && days.has(slip.date) && !used.has(slip.number.toLowerCase())) problems.push(`Slip ${slip.number}: not in the POS lines.`);
   }
   return problems;
 }

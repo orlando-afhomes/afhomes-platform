@@ -21,7 +21,7 @@ const SECTION_HREFS: Record<string, string> = {
   Membership: "/admin/membership",
   "Stay Points": "/admin/stay-points",
   Promos: "/admin/promos",
-  Redemption: "/admin/redemption",
+  Bookings: "/admin/bookings",
   Management: "/admin/organization",
   Organization: "/admin/organization",
   Settings: "/admin/vip-products",

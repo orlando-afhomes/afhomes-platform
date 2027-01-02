@@ -37,7 +37,7 @@ function NavIcon({ icon: Icon, selected, unread, nested }: { icon: LucideIcon; s
 // Group icons never repeat an item icon (see nav-icons.test.ts).
 export const NAV_GROUPS: { label: string; icon: LucideIcon; members: readonly AdminNavItem["id"][] }[] = [
   { label: "Finance", icon: Landmark, members: ["finance", "commissions"] },
-  { label: "Member Programs", icon: HeartHandshake, members: ["membership", "stay-points", "redemption"] },
+  { label: "Member Programs", icon: HeartHandshake, members: ["membership", "stay-points", "bookings"] },
   { label: "Management", icon: Briefcase, members: ["sales-network", "organization", "vip-products"] },
   { label: "Reports and Audit", icon: ShieldCheck, members: ["reports", "audit-logs", "activity"] },
 ];

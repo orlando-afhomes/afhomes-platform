@@ -12,7 +12,7 @@ import { composeCustomerName, customerRecordName, restrictCustomer, validateCust
 import { isEditableContractStatus, preferOpenContract } from "@/modules/contracts/rules";
 import type { Contract } from "@/modules/contracts/types";
 import type { Customer, CustomerDraftInput } from "@/modules/customers/types";
-import { hasOperationPermission } from "@/modules/identity/permissions";
+import { getGrantedModuleIds, hasOperationPermission } from "@/modules/identity/permissions";
 import { canSeeContractRecord, getCustomerScopeOwners, getVisibleCustomerIds, getVisibleMemberIds } from "@/modules/identity/record-scope";
 import { isSellableProduct } from "@/modules/vip/tier-options";
 import type { Actor } from "@/server/auth/actor";
@@ -37,7 +37,9 @@ import { type IdentityHolder, attachCustomerIdentityImage, customerIdentityFileO
 import { manilaDateOf } from "@/shared/lib/dates";
 import { normalizePhilippineMobile } from "@/shared/utils/input-sanitizers";
 import { conflict, invalid, newId, notFound, nowIso, today, transact } from "@/server/services/common";
+import { endFormerFamily } from "@/server/services/family-access";
 import { listPage, type ListConfig, type ListQuery } from "@/server/services/list-page";
+import { customersWithWaitingSlips, seesWaitingSlips } from "@/server/services/waiting-slips";
 import { REFERRAL_CLAIM, referralConflict, settleReferralReference, type ReferralIssue } from "@/server/services/referral-numbers";
 import type { OrgMember } from "@/modules/organization/types";
 
@@ -126,7 +128,7 @@ function storedStatuses(status: string | undefined): string[] | undefined {
  * reconcileCustomerListColumns reports no mismatch and the parity test passes.
  */
 function sqlListEligible(actor: Actor, query: ListQuery): boolean {
-  return process.env.AFHOMES_CUSTOMERS_SQL_LIST === "1" && query.page !== undefined && !query.sort && !query.q?.trim() && !query.from && !query.to && isBroad(actor);
+  return query.status !== "payment-slips" && process.env.AFHOMES_CUSTOMERS_SQL_LIST === "1" && query.page !== undefined && !query.sort && !query.q?.trim() && !query.from && !query.to && isBroad(actor);
 }
 
 async function sqlCustomerPage(actor: Actor, query: ListQuery & { page: number }) {
@@ -140,14 +142,37 @@ async function sqlCustomerPage(actor: Actor, query: ListQuery & { page: number }
   return { items, total, nextCursor: start + items.length < total ? String(query.page + 1) : null, counts: { submitted: statusCounts.submitted ?? 0, draft: statusCounts.draft ?? 0 } };
 }
 
+/**
+ * Finance views every report without the Customers module (doc 11 section 7), so the customer report's own two reads (a page, and the
+ * rows of a period) give it only the columns that report shows. Every other customer read stays closed to Finance.
+ */
+const readsReportOnly = (actor: Actor, query: ListQuery) => {
+  if (query.page === undefined && !(query.from && query.to)) return false;
+  const modules = getGrantedModuleIds(actor.identity);
+  return !modules.has("customers") && modules.has("reports") && hasOperationPermission(actor.identity, "finance.reports.view");
+};
+
+async function customerReportRows(actor: Actor, query: ListQuery) {
+  const result = listPage(await loadCustomersWhere({ statuses: storedStatuses(query.status) }), { ...query, memberId: null, userId: actor.userId }, CUSTOMER_LIST);
+  const items = result.items.map((customer): Customer => ({
+    id: customer.id, displayName: customerRecordName(customer), branchId: customer.branchId, ownerMemberId: customer.ownerMemberId, status: customer.status,
+    customerNumber: customer.customerNumber, vipPlan: customer.vipPlan ?? null, createdAt: customer.createdAt, restricted: true,
+  }));
+  return query.page === undefined ? { ...result, items } : { ...result, items, contractLinks: {} };
+}
+
 export async function listCustomers(actor: Actor, query: ListQuery) {
+  if (readsReportOnly(actor, query)) return customerReportRows(actor, query);
   requireModule(actor, "customers");
   const sql = sqlListEligible(actor, query) ? await sqlCustomerPage(actor, query as ListQuery & { page: number }) : null;
   const members = sql ? [] : await loadScopeMembers();
   // Narrow in SQL what the person may see and the status asked for; search, date, sort and counts stay in listPage so the result is unchanged.
   const ownerIds = isBroad(actor) ? (query.owner === "me" ? (actor.identity.memberId ? [actor.identity.memberId] : []) : undefined) : [...getCustomerScopeOwners(actor.identity, { members })];
-  const visible = sql ? [] : visibleTo(actor, await loadCustomersWhere({ ownerIds, statuses: storedStatuses(query.status) }), members);
-  const result = sql ?? listPage(visible, { ...query, memberId: actor.identity.memberId, userId: actor.userId }, CUSTOMER_LIST);
+  // "Payment slip to enter" is not a stored status: the office sees the customers whose slip still waits for a receipt.
+  const slips = query.status === "payment-slips" ? (seesWaitingSlips(actor) ? await customersWithWaitingSlips() : new Set<string>()) : null;
+  const all = sql ? [] : visibleTo(actor, await loadCustomersWhere({ ownerIds, statuses: slips ? undefined : storedStatuses(query.status) }), members);
+  const visible = slips ? all.filter((customer) => slips.has(customer.id) && customer.status !== "rejected") : all;
+  const result = sql ?? listPage(visible, { ...query, ...(slips ? { status: undefined } : {}), memberId: actor.identity.memberId, userId: actor.userId }, CUSTOMER_LIST);
   const items = result.items.map(clientCustomer);
   if (query.page === undefined) return { ...result, items };
   // The table's row menu needs each customer's open contract and whether any contract exists; one read covers this page's customers.
@@ -470,6 +495,7 @@ export async function correctCustomer(actor: Actor, id: string, input: CustomerD
       : { newValue: customer.status };
     try {
       await saveCustomer(actor, customer, [customer.status], { action: BUSINESS_AUDIT_ACTIONS.CUSTOMER_CORRECTED, details: { ...details, reason: reason.trim() } }, referral);
+      await endFormerFamily(actor, customer.id);
       return clientCustomer(customer);
     } catch (error) {
       if (referral && referralConflict(error)) continue;

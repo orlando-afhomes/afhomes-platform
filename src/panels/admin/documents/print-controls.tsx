@@ -10,6 +10,7 @@ import { Button, buttonVariants } from "@/shared/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/shared/ui/dialog";
 import { FilePicker } from "@/shared/forms/modern/file-picker";
 import { SignedAgreementDialog } from "../components/signed-agreement";
+import { InfoNote } from "@/shared/components/modern/detail-list";
 import { grantPrintBlockReason, templateKeyFor } from "@/modules/contracts/print-data";
 import type { CustomerDraftInput } from "@/modules/customers/types";
 import type { ContractView } from "@/data/contracts/contract-repository";
@@ -37,6 +38,7 @@ const pdfError = "The PDF Could Not Be Prepared. Try Again.";
 function shortGrantReason(reason: string): string {
   const exact: Record<string, string> = {
     "This contract has been replaced.": "Contract replaced.",
+    "The Grant says the customer is Filipino, but the customer record says something else. Ask Legal for the right wording.": "Customer is not recorded as Filipino. Ask Legal.",
     "This contract has been cancelled.": "Contract cancelled.",
     "A cancellation request is awaiting a decision.": "Cancellation awaiting decision.",
     "There is no Grant for this card level.": "No Grant for this card level.",
@@ -371,7 +373,8 @@ export function ContractPrintControls({ contract, payments, summaryControl }: { 
   const canApprove = useOperation("contracts.approve") && status === "signed-in";
   if (!canPrint && !summaryControl) return null;
   const available = canPrint && Boolean(templateKeyFor("reservation", contract) && contract.schedule.length && contract.priceCentavos > 0 && contract.status !== "cancelled" && !contract.replacedByContractId);
-  const grantReason = canPrint ? grantPrintBlockReason(contract, payments) : null;
+  const citizenship = canPrint ? contract.grantCitizenship : null;
+  const grantReason = canPrint ? grantPrintBlockReason(contract, payments) ?? (citizenship?.block ? citizenship.text : null) : null;
   const signedFiles = contract.signedAgreementFiles ?? [];
   const storedSigned = signedFiles.length > 0 ? signedFiles[signedFiles.length - 1] : null;
   const canReplaceSigned = canApprove && !contract.replacedByContractId && contract.status !== "cancelled" && contract.cancellation?.status !== "requested";
@@ -395,7 +398,7 @@ export function ContractPrintControls({ contract, payments, summaryControl }: { 
             {shortGrantReason(grantReason)}
           </p>
         </div>
-      ) : null}
+      ) : citizenship ? <InfoNote tone="warning" title="Check Before Printing the Grant">{citizenship.text}</InfoNote> : null}
     </div>
   );
 }

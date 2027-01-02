@@ -15,6 +15,12 @@ export function getCurrentAccreditationRecord(
   );
 }
 
+/** Renewal reminder of a seller who is still serving: approved or suspended, and not resigned or terminated. */
+export function renewalReminder(records: readonly AccreditationRecord[] | undefined, today: string): AccreditationReminder | null {
+  const current = getCurrentAccreditationRecord(records ?? []);
+  return current && !current.endDate && (current.adminStatus === "active" || current.adminStatus === "suspended") ? getAccreditationReminder(current.expiryDate, today) : null;
+}
+
 // True when two or more records share the latest effective-date key, meaning
 // no single record can be established as current from dates alone.
 export function hasAmbiguousAccreditation(records: readonly AccreditationRecord[]): boolean {

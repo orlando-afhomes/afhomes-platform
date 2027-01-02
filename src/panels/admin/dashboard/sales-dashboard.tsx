@@ -3,9 +3,11 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BadgeCheck, ChartColumn, Coins, FilePenLine, Hourglass, Layers, UserPen, UserPlus, UsersRound } from "lucide-react";
-import { useEffectiveModuleIds, useMembers, useRepositories } from "@/data/queries";
+import { useEffectiveModuleIds, useMemberAccreditations, useMembers, useRepositories } from "@/data/queries";
 import { useDashboardOverview, useOperation, useVipProducts } from "@/data/business-queries";
 import { useIgpRegister } from "@/data/igp-queries";
+import { getCurrentAccreditationRecord, renewalReminder } from "@/modules/accreditation/eligibility";
+import { manilaToday } from "@/shared/lib/dates";
 import { igpSalesReportRows } from "@/modules/igp/rules";
 import type { DevIdentity } from "@/modules/identity/types";
 import { confirmedCountInPeriod, confirmedValueInPeriod } from "@/modules/sales/rules";
@@ -86,6 +88,7 @@ export function SalesDashboard({ identity }: { identity: DevIdentity }) {
   });
 
   const memberId = identity.memberId;
+  const ownAccreditations = useMemberAccreditations(memberId ?? "");
   const igpRows = useMemo(() => igpSalesReportRows(igp.data?.sales ?? []), [igp.data]);
   const igpMine = useMemo(() => igpRows.filter((item) => item.sellerMemberId === memberId), [igpRows, memberId]);
   const igpTeam = useMemo(() => (isManager ? igpRows.filter((item) => item.team.some((entry) => entry.memberId === memberId)) : igpMine), [isManager, igpRows, memberId, igpMine]);
@@ -281,6 +284,7 @@ export function SalesDashboard({ identity }: { identity: DevIdentity }) {
             periodLabel={periodScope(range).toLowerCase()}
             loading={members.isLoading || uplines.isLoading}
             error={members.error ?? uplines.error}
+            accreditation={{ validUntil: getCurrentAccreditationRecord(ownAccreditations.data ?? [])?.expiryDate ?? null, reminder: renewalReminder(ownAccreditations.data, manilaToday()) }}
             links={{ members: granted.has("sales-network-members"), genealogy: granted.has("sales-network-genealogy") }}
           />
         ) : null}

@@ -1,3 +1,4 @@
+import type { BookingRepository } from "@/data/contracts/booking-repository";
 import type { MemberQrRepository } from "@/data/contracts/member-qr";
 import type { CustomerRepository } from "@/data/contracts/customer-repository";
 import type { MemberRepository } from "@/data/contracts/member-repository";
@@ -11,6 +12,7 @@ import type { ContractRepository } from "@/data/contracts/contract-repository";
 import type { SaleRepository } from "@/data/contracts/sale-repository";
 import type { PaymentRepository } from "@/data/contracts/payment-repository";
 import type { MembershipRepository } from "@/data/contracts/membership-repository";
+import type { OldRecordsRepository } from "./old-records";
 import type { CommissionRepository } from "@/data/contracts/commission-repository";
 import type { StayPointsRepository } from "@/data/contracts/stay-points";
 import type { RedemptionRepository } from "@/data/contracts/redemption-repository";
@@ -51,6 +53,8 @@ export type Repositories = {
   memberships: MembershipRepository;
   commissions: CommissionRepository;
   stayPoints: StayPointsRepository;
+  bookings: BookingRepository;
+  oldRecords: OldRecordsRepository;
   redemption: RedemptionRepository;
   reservations: ReservationRepository;
   referenceLists: ReferenceListRepository;

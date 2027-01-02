@@ -4,8 +4,10 @@ import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
 
 import { Check, CircleCheck, Copy, Pencil, Wrench, X } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { useRegistrationApplications, useRegistrationReview } from "@/data/queries";
+import { notify } from "@/shared/components/modern/app-toaster";
+import { useRegistrationApplications, useRegistrationReview, useRequestPasswordReset } from "@/data/queries";
 import type { RegistrationApplication, RegistrationStatus } from "@/modules/accreditation/types";
 import {
   REGISTRATION_STATUS_LABEL,
@@ -43,6 +45,7 @@ const APPLICATION_ORDER: TableOrder<RegistrationApplication> = {
 const ALL = "all";
 const STATUS_FILTER = [
   { value: ALL, label: "All statuses" },
+  { value: "waiting", label: "Waiting for the office" },
   ...(["submitted", "pending_review", "needs_info", "approved", "rejected"] as const).map((status) => ({ value: status, label: REGISTRATION_STATUS_LABEL[status] })),
 ];
 
@@ -122,10 +125,12 @@ export function RegistrationApplicationsPage({ embedded = false }: { embedded?: 
   const isRowUnread = useUnreadRows("registration");
   const programOptions = useProgramCategoryLabels();
   const review = useRegistrationReview();
+  const passwordReset = useRequestPasswordReset();
   const canReview = canReviewRegistrations(identity);
   const canDecide = canDecideRegistrations(identity);
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState(ALL);
+  const requested = useSearchParams()?.get("status");
+  const [status, setStatus] = useState(() => STATUS_FILTER.find((item) => item.value === requested)?.value ?? ALL);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [action, setAction] = useState<Action | null>(null);
   const [approvedStart, setApprovedStart] = useState(manilaToday());
@@ -135,7 +140,7 @@ export function RegistrationApplicationsPage({ embedded = false }: { embedded?: 
   const rows = useMemo(() => {
     const term = search.trim().toLowerCase();
     return all
-      .filter((item) => status === ALL || item.status === status)
+      .filter((item) => status === ALL || (status === "waiting" ? isAwaitingOffice(item.status) : item.status === status))
       .filter((item) => !term || [item.reference, applicantDisplayName(item.applicant), item.applicant.email, item.sponsorLabel].some((text) => text.toLowerCase().includes(term)))
       .sort((a, b) => (b.submittedAt ?? "").localeCompare(a.submittedAt ?? ""));
   }, [all, search, status]);
@@ -188,11 +193,22 @@ export function RegistrationApplicationsPage({ embedded = false }: { embedded?: 
     if (!action) return;
     setApproveError(undefined);
     try {
-      await review.approve.mutateAsync({ id: action.id, approvedStart });
+      const approved = await review.approve.mutateAsync({ id: action.id, approvedStart });
       toast.success("Application approved.", { description: "The Outsourced Seller record was created and the accreditation number issued." });
       setAction(null);
+      if (approved.accountId) void sendPasswordEmail(approved.accountId);
     } catch (failure) {
       setApproveError(failure instanceof Error ? failure.message : "Could not approve this application.");
+    }
+  };
+
+  // The approval is already saved here, so a failed email never looks like a failed approval.
+  const sendPasswordEmail = async (accountId: string) => {
+    try {
+      const { message } = await passwordReset.mutateAsync(accountId);
+      toast.success("Password email requested.", { description: message });
+    } catch {
+      notify.warning("The application is approved, but the password email was not sent.", "Open the seller in Sales Network and choose Reset Password.");
     }
   };
 

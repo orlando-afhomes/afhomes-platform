@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, type MouseEvent } from "react";
 import { ArrowLeft, Coins, CreditCard, House, Phone, UserRound } from "lucide-react";
+import { Pill, useGlide } from "./glide";
 
 const HOME = "/customer";
 const TABS = [
@@ -21,9 +22,27 @@ const INSIDE: Record<string, { tab: (typeof TABS)[number]["key"]; up: string }> 
   "/customer/claim": { tab: "points", up: "/customer/points" },
   "/customer/receipt": { tab: "points", up: "/customer/purchases" },
   "/customer/buy": { tab: "card", up: "/customer/card" },
+  "/customer/messages": { tab: "home", up: HOME },
+  "/customer/places": { tab: "home", up: HOME },
+  "/customer/tour": { tab: "home", up: "/customer/places" },
+  "/customer/plan": { tab: "home", up: HOME },
+  "/customer/bookings": { tab: "home", up: HOME },
+  "/customer/bookings/room": { tab: "home", up: "/customer/bookings" },
+  "/customer/bookings/table": { tab: "home", up: "/customer/bookings" },
 };
 
 type Text = Record<(typeof TABS)[number]["key"] | "back" | "menu" | "call" | "callShort" | "appName", string>;
+
+/** A page the browser kept from before a sign-out must ask the server again. */
+export function useFreshPage() {
+  useEffect(() => {
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) window.location.reload();
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
+}
 
 /** The top bar and the four tabs. Back is always at the top left of every page except Home. */
 export function TopBar({ text, phoneHref }: { text: Text; phoneHref: string }) {
@@ -32,6 +51,7 @@ export function TopBar({ text, phoneHref }: { text: Text; phoneHref: string }) {
   const trail = useRef<string[]>([]);
   const inside = INSIDE[path];
   const parent = inside?.up ?? HOME;
+  const tabs = useGlide<HTMLElement>(TABS.find(({ href }) => href === path)?.key ?? inside?.tab);
 
   useEffect(() => {
     const visited = trail.current;
@@ -40,14 +60,7 @@ export function TopBar({ text, phoneHref }: { text: Text; phoneHref: string }) {
     else visited.push(path);
   }, [path]);
 
-  useEffect(() => {
-    // A page the browser kept from before a sign-out must ask the server again.
-    const onShow = (event: PageTransitionEvent) => {
-      if (event.persisted) window.location.reload();
-    };
-    window.addEventListener("pageshow", onShow);
-    return () => window.removeEventListener("pageshow", onShow);
-  }, []);
+  useFreshPage();
 
   function goBack(event: MouseEvent) {
     if (event.metaKey || event.ctrlKey || event.shiftKey) return;
@@ -75,11 +88,12 @@ export function TopBar({ text, phoneHref }: { text: Text; phoneHref: string }) {
           </Link>
         )}
       </div>
-      <nav aria-label={text.menu} className="member-tabs">
+      <nav ref={tabs} aria-label={text.menu} className="member-tabs">
         {TABS.map(({ href, key, icon: Icon }) => {
           const current = path === href ? "page" : key === inside?.tab ? "true" : undefined;
           return (
             <Link key={href} href={href} aria-current={current} className="member-tabs__link">
+              <Pill of={key} />
               <Icon aria-hidden="true" />
               <span>{text[key]}</span>
             </Link>

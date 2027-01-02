@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { PORTAL_COOKIE, SESSION_COOKIE } from "@/server/auth/session-constants";
+import { FAMILY_COOKIE, PORTAL_COOKIE, SESSION_COOKIE } from "@/server/auth/session-constants";
 
 /**
  * Convenience redirect only: an /admin visitor with no session cookie goes to sign-in, and a member page without the
@@ -45,7 +45,13 @@ function isRestricted(): boolean {
 }
 
 /** Member pages that work without a session. */
-const MEMBER_OPEN_PATHS = ["/customer/sign-in", "/customer/activate"];
+const MEMBER_OPEN_PATHS = ["/customer/sign-in", "/customer/activate", "/customer/family/sign-in", "/customer/family/activate"];
+
+/** The pages of the second cardholder of a Gold card have their own cookie and sign-in; neither person's cookie opens the other's pages. */
+const memberDoor = (pathname: string): { cookie: string; signIn: string } =>
+  pathname === "/customer/family" || pathname.startsWith("/customer/family/")
+    ? { cookie: FAMILY_COOKIE, signIn: "/customer/family/sign-in" }
+    : { cookie: PORTAL_COOKIE, signIn: "/customer/sign-in" };
 
 /**
  * The address this app answers on. Behind App Hosting the request URL is the private Cloud Run address, which
@@ -90,8 +96,9 @@ export async function proxy(request: NextRequest) {
     const blocked = await restrictedGate(request);
     if (blocked) return blocked;
   }
-  if ((pathname === "/customer" || pathname.startsWith("/customer/")) && !MEMBER_OPEN_PATHS.includes(pathname) && !request.cookies.has(PORTAL_COOKIE)) {
-    return NextResponse.redirect(new URL("/customer/sign-in", request.url));
+  if ((pathname === "/customer" || pathname.startsWith("/customer/")) && !MEMBER_OPEN_PATHS.includes(pathname)) {
+    const door = memberDoor(pathname);
+    if (!request.cookies.has(door.cookie)) return NextResponse.redirect(new URL(door.signIn, request.url));
   }
   if (pathname !== "/admin" && !pathname.startsWith("/admin/") && !pathname.startsWith("/experiences/")) {
     return NextResponse.next();

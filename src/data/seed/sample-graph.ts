@@ -56,7 +56,19 @@ export async function selectSample({ listAll, query, schema, roots, staffIds, sa
     await include("portalAccess", [["membership", "membership"]]);
     await include("portalSession", [["access", "portalAccess"]]);
   }
+  if (schema.includes("type PortalFamilyAccess @table")) {
+    await include("portalFamilyAccess", [["membership", "membership"]]);
+    await include("portalFamilySession", [["access", "portalFamilyAccess"]]);
+  }
+  if (schema.includes("type CollectionFollowUp @table")) await include("collectionFollowUp", [["contract", "contract"]]);
   if (schema.includes("type PortalReceipt @table")) await include("portalReceipt", [["membership", "membership"]]);
+  if (schema.includes("type StayBooking @table")) {
+    await include("stayBooking", [["membership", "membership"]]);
+    await include("stayPointsMovement", [["membership", "membership"]], "tranche");
+    await include("stayNightClaim", [["membership", "membership"]], "roomKey");
+    await include("stayWait", [["membership", "membership"]]);
+    await include("tableBooking", [["membership", "membership"]]);
+  }
   await include("accreditation", [["member", "member"]]);
   await include("accreditationNumber", [["accreditation", "accreditation"], ["member", "member"]], "id", true);
   await include("igpAccreditation", [["member", "member"]]);

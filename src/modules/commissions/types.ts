@@ -92,12 +92,14 @@ export type CommissionClawback = {
   recoveries: { date: string; amountCentavos: number; reference: string; actorId: string }[];
   writeOff: { date: string; actorId: string; reason: string } | null;
   refundDueCentavos?: number;
+  /** The refund was paid to the seller. A record only: it changes no balance, payout list or month total. */
+  refundPaid?: { date: string; method: string; reference: string; amountCentavos: number; actorId: string; actorName: string; at: string };
 };
 
 export type CommissionPayoutList = {
   id: string;
   month: string;
-  entries: { commissionId: string; saleId: string; recipientMemberId: string; amountCentavos: number; recipientName?: string; saleLabel?: string }[];
+  entries: { commissionId: string; saleId: string; recipientMemberId: string; amountCentavos: number; recipientName?: string; recipientAaNumber?: string | null; saleLabel?: string }[];
   preparedBy: string;
   preparedAt: string;
   approvedBy: string | null;
@@ -129,6 +131,10 @@ export type CommissionEvent = {
   note: string | null;
   /** Scheduled end date at issuance. Null means explicitly open-ended. */
   rateEffectiveUntil?: string | null;
+  /** Property (IGP) only, on the release entry: already paid to the same person on the old number and taken out of this amount. */
+  carriedCentavos?: number;
+  /** Property (IGP) only, on the cancel entry: cancelled by a reissue, which calculates it again on the new number. */
+  reissued?: true;
 };
 
 /** One record per released stage and DSC or DRI role. */

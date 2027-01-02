@@ -42,20 +42,24 @@ export async function allocate(actor: Actor, membershipId: string, wanted: { buc
   });
 }
 
-/** Saving a use of points bumps the membership version, so two uses never take the same points. */
-export function lockCard(membership: { id: string; version?: number; cardState?: unknown }): Fx {
+/**
+ * Saving a use of points bumps the membership version, so two uses never take the same points. When the points are used now, the
+ * first use date goes into this same update: a second update of the row in one transaction would be lost.
+ */
+export function lockCard(membership: { id: string; version?: number; cardState?: unknown; deemedPadDate?: string | null }, usedNow = false): Fx {
+  const starts = usedNow && !membership.deemedPadDate;
   return {
-    definition: "$member: UUID!, $mv: Int!, $state: Any!",
-    field: versionedUpdate("membership", "member", "member", "mv", "cardState: $state"),
-    variables: { member: membership.id, mv: membership.version ?? 0, state: membership.cardState ?? { issueNumber: 1 } },
+    definition: `$member: UUID!, $mv: Int!, $state: Any!${starts ? ", $pad: Date!" : ""}`,
+    field: versionedUpdate("membership", "member", "member", "mv", `cardState: $state${starts ? ", deemedPadDate: $pad" : ""}`),
+    variables: { member: membership.id, mv: membership.version ?? 0, state: membership.cardState ?? { issueNumber: 1 }, ...(starts ? { pad: today() } : {}) },
   };
 }
 
-/** First actual use starts the yearly gift schedule (doc 09, 2026-12-27). */
-export function firstUse(membership: { id: string; deemedPadDate?: string | null }): Fx[] {
+/** First actual use starts the yearly gift schedule (doc 09, 2026-12-27). `on` is the real day, when it is written down later. */
+export function firstUse(membership: { id: string; deemedPadDate?: string | null }, on = today()): Fx[] {
   return membership.deemedPadDate ? [] : [{
     definition: "$padId: UUID!, $pad: Date!",
     field: "pad: membership_updateMany(where: { id: { eq: $padId }, deemedPadDate: { isNull: true } }, data: { deemedPadDate: $pad })",
-    variables: { padId: membership.id, pad: today() },
+    variables: { padId: membership.id, pad: on },
   }];
 }

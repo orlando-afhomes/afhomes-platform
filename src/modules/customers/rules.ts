@@ -132,7 +132,7 @@ export function validateCustomerForSubmit(input: CustomerDraftInput, existing: r
   return errors;
 }
 
-/** Downline view (04 section 11): name, plan and status only; no contact, ID, or address details. */
+/** Downline view (04 section 11): name, plan and status only; no contact, ID, or address details. The entry date lets a leader's report count new customers. */
 export function restrictCustomer(customer: Customer): Customer {
   return {
     id: customer.id,
@@ -141,6 +141,7 @@ export function restrictCustomer(customer: Customer): Customer {
     ownerMemberId: customer.ownerMemberId,
     status: customer.status,
     vipPlan: customer.vipPlan ?? null,
+    createdAt: customer.createdAt,
     restricted: true,
   };
 }

@@ -85,14 +85,22 @@ export const PHOTO_LIMIT: VerifyLimit = { maxSearches: 20, resetHours: 1 };
 /** Receipts one member may send in a day. */
 export const RECEIPT_LIMIT: VerifyLimit = { maxSearches: 20, resetHours: 24 };
 
+/** Photos of receipts one member may send in a day: one for each receipt, and some to try again. */
+export const RECEIPT_PHOTO_LIMIT: VerifyLimit = { maxSearches: 40, resetHours: 24 };
+
 /** Changes of the automatic claiming switch: each one is kept in the audit history. */
 export const CLAIM_LIMIT: VerifyLimit = { maxSearches: 30, resetHours: 1 };
+
+/** Bookings, cancellations and waiting-list changes one member may send in an hour. */
+export const BOOKING_LIMIT: VerifyLimit = { maxSearches: 30, resetHours: 1 };
 
 const MEMBER_QUOTAS = {
   "member-signin": { limit: MEMBER_LIMIT, message: "Too many tries from this device. Wait one hour, then try again." },
   "member-activate": { limit: MEMBER_LIMIT, message: "Too many tries from this device. Wait one hour, then try again." },
   "member-photo": { limit: PHOTO_LIMIT, message: "You changed your picture many times. Wait one hour, then try again." },
   "member-receipt": { limit: RECEIPT_LIMIT, message: "You sent many receipts today. Try again tomorrow." },
+  "member-receipt-photo": { limit: RECEIPT_PHOTO_LIMIT, message: "You sent many photos today. Try again tomorrow." },
+  "member-booking": { limit: BOOKING_LIMIT, message: "You sent many bookings. Wait one hour, then try again." },
   "member-claim": { limit: CLAIM_LIMIT, message: "You changed this many times. Wait one hour, then try again." },
 } as const;
 

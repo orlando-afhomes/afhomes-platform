@@ -601,3 +601,17 @@ The owner chose to retire customer, historical receipt and IGP history imports (
 - **Package versus platform:** the package starts validity at claim (now followed), closes old points on upgrade, marks B1, S1 and G1 as "Legacy" and four new levels as "Open" (not followed), puts card and issue number in the QR (platform uses a random code), and cites numbering guide v5.0 (platform keeps v6.2). It is a test version, not an approved release.
 - **Waiting for company documents:** see `docs/tasks/company-requests.md`.
 - **Recorded in:** docs 01, 05, 06, 07, 09, 10, 11 and 12 amendments (2026-12-27), the permission matrix, `docs/tasks/vip-plan.md` and `docs/tasks/todo.md`. Approval of the plan does not authorize building a phase.
+
+### Missing daily work built (2027-01-02)
+
+- **Request, reported by the collaborator:** build what was missing and can be built without company papers, with the member portal first. Nothing existing was to be changed. The project owner confirms this through the Pull Request.
+- **Built:** the rest of the member portal, VIP desk work (paper slips, scanning, role templates, statements), property (IGP) seller commission, old records, and the daily follow-up work.
+- **Repair to existing code:** after a defaulted sale was reinstated, each later receipt could release the same commission again. It is now released once more only, as doc 08 section 14.6 says.
+- **Questions for the owner:**
+  1. Doc 08 section 14.6 says that after a reinstatement the recovered amount is refunded **and** the commission pays once more. The seller then gets the same commission twice. Is that intended?
+  2. A reinstated sale that is stopped a second time raises no new payback for a commission that already had one. Should it? Until then, the system refuses to record the old refund while the sale is stopped.
+  3. Each old record is saved on its own: one record that fails does not stop the others. Is that acceptable?
+  4. An old card keeps the points that its member has not used yet. Is that right?
+  5. An old sale that first reached 25% in January 2027 or later counts as a Closed Deal in Leader Allowances for that month. Is that right?
+  6. The first use of a yearly gift is not undone when its counter slip is voided (doc 09). Keep it?
+- **Recorded in:** `docs/implementation/follow-up.md`, `docs/implementation/member-portal/README.md`, the permission matrix and `docs/deployment/deployment-record.md`. The business rules were not changed.

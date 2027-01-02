@@ -86,7 +86,7 @@ export function TeamsReportPanel() {
         <div className="tw:grid tw:min-w-0 tw:gap-1 tw:text-sm">
           <p className="tw:m-0 tw:font-semibold">How teams are counted</p>
           <p className="tw:m-0 tw:text-muted-foreground">By seller&apos;s team: each sale counts once, under the closing seller&apos;s team at the time of the sale.</p>
-          {data && data.igpCollectionsCentavos !== 0 ? <p className="tw:m-0 tw:text-muted-foreground">Company Collections include <strong className="tw:font-semibold tw:text-foreground">{formatPeso(data.igpCollectionsCentavos)}</strong> from IGP, which Payments Received does not list.</p> : null}
+          {data && data.igpCollectionsCentavos !== 0 ? <p className="tw:m-0 tw:text-muted-foreground">Company Collections include <strong className="tw:font-semibold tw:text-foreground">{formatPeso(data.igpCollectionsCentavos)}</strong> from IGP. Payments Received lists them in their own Property Payments table.</p> : null}
         </div>
       </div>
       <GraphImageAudit><GraphBoard board={board} specs={specs} /></GraphImageAudit>

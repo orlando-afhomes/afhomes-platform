@@ -30,7 +30,7 @@ describe.skipIf(!up)("server-side totals, lists and filters (emulators)", () => 
       customers: await import("@/app/api/v1/customers/route"),
       numberPreview: await import("@/app/api/v1/customers/number-preview/route"),
     };
-    for (const identity of ["sample-admin", "sample-finance", "sample-svd", "sample-ost"]) {
+    for (const identity of ["sample-admin", "sample-finance", "sample-clerk", "sample-super-claud", "sample-svd", "sample-ost"]) {
       cookies[identity] = await sessionCookieFor(session.POST, account(identity).email, account(identity).password);
     }
   }, 60_000);
@@ -134,6 +134,61 @@ describe.skipIf(!up)("server-side totals, lists and filters (emulators)", () => 
     const own = (await get(routes.numberPreview.GET, "sample-admin", `/api/v1/customers/number-preview?check=${existing.customerNumber}&selfId=${existing.id}`)).body;
     expect(own.taken).toBe(false);
   }, 60_000);
+
+  it("lists exactly the contracts each to-do count stands for, by the same rule", async () => {
+    const { dbRead, dbWrite } = await import("@/server/db");
+    const today = manilaToday();
+    const counts = async (identity: string) => await summary("overview", identity, `from=${today}&to=${today}`);
+    const filtered = async (identity: string, status: string): Promise<Json> => (await get(routes.contracts.GET, identity, `/api/v1/contracts?limit=100&page=1&status=${status}`)).body;
+    const collections = async (): Promise<Json> => (await get(routes.collections.GET, "sample-finance", "/api/v1/collections?limit=100&page=1&status=nonstandard")).body;
+    const ids = (page: Json) => page.items.map((item: Json) => item.id as string);
+
+    const payment = (await all(routes.payments.GET, "sample-admin", "/api/v1/payments"))[0]!;
+    const contract = (await all(routes.contracts.GET, "sample-admin", "/api/v1/contracts")).find((item) => item.id === payment.contractId)!;
+    const clerk = (await dbRead<{ userAccounts: { id: string }[] }>("query($email: String!) { userAccounts(where: { email: { eq: $email } }) { id } }", { email: account("sample-clerk").email })).userAccounts[0]!.id;
+    const before = (await dbRead<{ contract: { classification: string; status: string; details: Json }; payment: { status: string; submittedBy: { id: string } | null } }>(
+      "query($c: UUID!, $p: UUID!) { contract(id: $c) { classification status details } payment(id: $p) { status submittedBy { id } } }", { c: contract.id, p: payment.id }))!;
+    const setContract = (classification: string, status: string, details: Json) => dbWrite("mutation($id: UUID!, $n: String!, $s: String!, $d: Any!) { contract_update(id: $id, data: { classification: $n, status: $s, details: $d }) }", { id: contract.id, n: classification, s: status, d: details });
+    const setPayment = (status: string, by: string | null) => dbWrite("mutation($id: UUID!, $s: String!, $by: UUID) { payment_update(id: $id, data: { status: $s, submittedById: $by }) }", { id: payment.id, s: status, by });
+    const change = (status: string) => ({ status, productCode: "S1", reason: "Test", proposedBy: clerk, proposedAt: "2026-12-01T00:00:00Z" });
+    const start = { admin: (await counts("sample-admin")).contracts.changesToApprove, finance: (await counts("sample-finance")).contracts.nonStandardToConfirm, clerk: (await counts("sample-clerk")).payments.returnedByMe };
+    try {
+      // A card level change waiting for the Administrator, on a contract that is already finalized.
+      await setContract("S", "finalized", { ...before.contract.details, tierChange: change("pending_admin") });
+      expect((await counts("sample-admin")).contracts.changesToApprove).toBe(start.admin + 1);
+      const toApprove = await filtered("sample-admin", "changes-to-approve");
+      expect(toApprove.total).toBe(start.admin + 1);
+      expect(ids(toApprove)).toContain(contract.id);
+      expect((await counts("sample-clerk")).contracts.changesToApprove).toBe(0);
+
+      // The same change on a Non-Standard contract is the Super Administrator's alone.
+      await setContract("N", "finalized", { ...before.contract.details, tierChange: change("pending_admin") });
+      expect((await counts("sample-admin")).contracts.changesToApprove).toBe(start.admin);
+      expect(ids(await filtered("sample-admin", "changes-to-approve"))).not.toContain(contract.id);
+      const superAdmin = await filtered("sample-super-claud", "changes-to-approve");
+      expect(ids(superAdmin)).toContain(contract.id);
+      expect((await counts("sample-super-claud")).contracts.changesToApprove).toBe(superAdmin.total);
+
+      // Approved: the change moves to Finance, in the count, the Payment Status filter and the contract filter.
+      for (const details of [{ tierChange: change("pending_finance") }, { termsAmendment: { ...change("pending_finance"), priceCentavos: 100, previousPriceCentavos: 200 } }]) {
+        await setContract("S", "finalized", { ...before.contract.details, ...details });
+        expect((await counts("sample-finance")).contracts.nonStandardToConfirm).toBe(start.finance + 1);
+        const waiting = await collections();
+        expect(waiting.total).toBe(start.finance + 1);
+        expect(waiting.items.map((row: Json) => row.contract.id)).toContain(contract.id);
+        expect(ids(await filtered("sample-finance", "waiting-finance"))).toContain(contract.id);
+      }
+
+      // A returned receipt is listed for the person who entered it and nobody else.
+      await setPayment("returned", clerk);
+      expect((await counts("sample-clerk")).payments.returnedByMe).toBe(start.clerk + 1);
+      expect(ids(await filtered("sample-clerk", "returned-receipts"))).toContain(contract.id);
+      expect(ids(await filtered("sample-admin", "returned-receipts"))).not.toContain(contract.id);
+    } finally {
+      await setContract(before.contract.classification, before.contract.status, before.contract.details);
+      await setPayment(before.payment.status, before.payment.submittedBy?.id ?? null);
+    }
+  }, 120_000);
 
   it("keeps a seller's totals inside their own scope", async () => {
     const admin = await summary("overview", "sample-admin", `from=${manilaToday()}&to=${manilaToday()}`);

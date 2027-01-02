@@ -35,7 +35,7 @@ export function AdminAuthGate({ children }: { children: ReactNode }) {
 /** Keeps protected portals and page siblings inside the same access boundary. */
 function AdminAccessGate({ children }: { children: ReactNode }) {
   const access = useAccessSnapshot();
-  const { identity } = useDevIdentity();
+  const { identity, signOut } = useDevIdentity();
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams()?.toString();
@@ -52,6 +52,13 @@ function AdminAccessGate({ children }: { children: ReactNode }) {
   if (expired) return <AdminShellSkeleton />;
   if (access.isError) return <StatusPage variant="403" description="Access could not be verified."><Button onClick={() => void access.refetch()}>Try again</Button></StatusPage>;
   if (!access.ready) return <AdminShellSkeleton />;
-  if (access.modules.size === 0) return <StatusPage variant="403" />;
+  if (access.modules.size === 0) {
+    return (
+      <StatusPage variant="403" title="No access yet" description="No page is open to your account right now. Try again. If this stays, your role may still be waiting for approval by the office: ask an Administrator.">
+        <Button onClick={() => void access.refetch()}>Try again</Button>
+        <Button variant="outline" onClick={signOut}>Log Out</Button>
+      </StatusPage>
+    );
+  }
   return <>{children}</>;
 }

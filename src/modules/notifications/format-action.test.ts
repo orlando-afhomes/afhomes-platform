@@ -20,6 +20,10 @@ describe("formatNotificationAction", () => {
     expect(formatNotificationAction("CARD_CLAIM_RECORDED")).toBe("Card Claim Recorded");
   });
 
+  it("says deactivated for a custom role, which stays on record", () => {
+    expect(formatNotificationAction("ROLE_DELETED")).toBe("Role Deactivated");
+  });
+
   it("handles single words and empty input", () => {
     expect(formatNotificationAction("MONTH_CLOSED")).toBe("Month Closed");
     expect(formatNotificationAction("")).toBe("");

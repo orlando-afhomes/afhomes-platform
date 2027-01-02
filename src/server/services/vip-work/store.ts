@@ -1,7 +1,10 @@
 import "server-only";
 import type { VipActionInput } from "@/data/contracts/vip-work";
 import { canSeeContractRecord } from "@/modules/identity/record-scope";
+import { activeRoles } from "@/modules/identity/active-roles";
+import { hasOperationPermission } from "@/modules/identity/permissions";
 import { parseManilaDateOnly } from "@/shared/lib/dates";
+import { formatDate } from "@/shared/lib/format-date";
 import type { Actor } from "@/server/auth/actor";
 import { listAll, uniqueViolation } from "@/server/db";
 import { loadContract, loadCustomers, loadMembership, loadMemberships } from "@/server/repositories/records";
@@ -113,6 +116,28 @@ export async function card(actor: Actor, membershipId: string) {
   const customer = (await loadCustomers()).find((item) => item.id === membership.customerId);
   return { membership, contract: found.contract, customer, name: customer?.displayName ?? "Unknown customer" };
 }
+
+/**
+ * Why this card cannot be used on a date, in words for the desk; null when it can. Status and payment hold are known only as they are
+ * now, so an earlier date is checked against the card's own dates.
+ */
+export function problemOf(membership: Awaited<ReturnType<typeof card>>["membership"], date = today()): string | null {
+  const now = date >= today();
+  const stopped = membership.cardState?.stopped;
+  if (stopped && (now || stopped.date <= date)) return "Card was stopped";
+  if (now && membership.status !== "active") return "Card is not active";
+  if (now && membership.financialHold) return "Card is on payment hold";
+  if (!membership.validityEndDate || membership.validityEndDate < date) return membership.validityEndDate ? `Card expired on ${formatDate(membership.validityEndDate)}` : "Card has no validity date";
+  if (membership.cardClaimDate && membership.cardClaimDate > date) return `Card was claimed on ${formatDate(membership.cardClaimDate)}`;
+  return null;
+}
+
+/** The same rule as assertSecondPerson, for leaving out an action before its form is filled in. */
+export const mayDecide = (actor: Actor, recordedBy: string) => recordedBy !== actor.userId || activeRoles(actor.identity).includes("super_admin");
+
+/** A card list follows the record scope, so a role without it sees none. */
+export const noCards = (actor: Actor, cards: CardChoice[]) =>
+  cards.length || hasOperationPermission(actor.identity, "sales.viewAll") ? undefined : "No cards are shown. Your role also needs the record scope All sales. Ask an Administrator to add it.";
 
 // ---------------------------------------------------------------- form values
 export const text = (input: VipActionInput, name: string, label: string, required = true): string => {

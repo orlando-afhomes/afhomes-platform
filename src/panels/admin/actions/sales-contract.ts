@@ -56,11 +56,12 @@ export type SalesMenuProps = {
 };
 
 /** Approval does not attest to a signed agreement. */
-export function approveDealConfirm(approve: () => Promise<ApproveDealOutcome>): ConfirmRunInput {
+/** `warning` is the possible-duplicate text; without it the wording stays the same. */
+export function approveDealConfirm(approve: () => Promise<ApproveDealOutcome>, warning?: string): ConfirmRunInput {
   return {
     title: "Approve This Deal?",
-    description: "Approves the customer and sale. Record the signed agreement separately.",
-    confirmText: "Approve Deal",
+    description: `Approves the customer and sale. Record the signed agreement separately.${warning ? ` ${warning}` : ""}`,
+    confirmText: warning ? "Approve Anyway" : "Approve Deal",
     tone: "success",
     action: approve,
     successTitle: "Deal approved.",
@@ -265,7 +266,8 @@ export function buildContractMenuProps(contract: ContractMenuContract, perms: Co
   if (perms.canPrepare && editable && cb.onEdit) {
     add(extraItems, { key: "edit-details", label: "Edit Details", tone: "warning", icon: Pencil, onClick: cb.onEdit });
   }
-  if ((perms.canPrepare || perms.canRequestNonStandardLevelChange) && !isPendingChange(contract.termsAmendment) && cb.onAmendTerms) {
+  // Only a contract preparer may propose new terms (doc 05 section 13 item 1); a seller's Non-Standard request is Change Card below.
+  if (perms.canPrepare && !isPendingChange(contract.termsAmendment) && cb.onAmendTerms) {
     add(extraItems, { key: "amend-terms", label: "Change Terms", tone: "warning", icon: Pencil, onClick: cb.onAmendTerms });
   }
   const mayCancel = perms.canApprove || (perms.canCancel ?? perms.canPrepare);

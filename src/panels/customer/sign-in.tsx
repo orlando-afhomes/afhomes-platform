@@ -12,11 +12,15 @@ import { PinField } from "./pin-field";
 import { openPage, portalCall } from "./portal-call";
 import { Problem, TextField } from "./text-field";
 
+/** Each person's own key, so the second cardholder's door never shows what the main cardholder saved. */
 const REMEMBER_KEY = "afhomes_vip_number";
+const FAMILY_KEY = "afhomes_family_number";
 
 type Text = FailureText & Record<"vipNumber" | "vipNumberHint" | "vipNumberExample" | "pinExample" | "pin" | "pinHint" | "showPin" | "hidePin" | "remember" | "signIn" | "needVip" | "needPin" | "signInFailed", string>;
 
-export function SignInForm({ language, text }: { language: PortalLanguage; text: Text }) {
+/** `family`: the sign-in of the second cardholder, with their own PIN and pages. */
+export function SignInForm({ language, text, family = false }: { language: PortalLanguage; text: Text; family?: boolean }) {
+  const rememberKey = family ? FAMILY_KEY : REMEMBER_KEY;
   const [vipNumber, setVipNumber] = useState("");
   const [pin, setPin] = useState("");
   const [remember, setRemember] = useState(false);
@@ -29,7 +33,7 @@ export function SignInForm({ language, text }: { language: PortalLanguage; text:
   const pinRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const saved = readRemembered();
+    const saved = readRemembered(rememberKey);
     if (saved) {
       // The saved number is only known in the browser, after the server's page is shown.
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -38,7 +42,7 @@ export function SignInForm({ language, text }: { language: PortalLanguage; text:
     }
     // Next.js keeps a page it left in memory; the PIN must not wait there.
     return () => setPin("");
-  }, []);
+  }, [rememberKey]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -54,11 +58,11 @@ export function SignInForm({ language, text }: { language: PortalLanguage; text:
     if (!token) return setFailure(text.robotWait);
 
     setBusy(true);
-    const reply = await portalCall("sign-in", { json: { vipNumber: number, pin, turnstileToken: token } });
+    const reply = await portalCall(family ? "family/sign-in" : "sign-in", { json: { vipNumber: number, pin, turnstileToken: token } });
     setPin("");
     if (reply.ok) {
-      saveRemembered(remember ? number : null);
-      return openPage("/customer");
+      saveRemembered(rememberKey, remember ? number : null);
+      return openPage(family ? "/customer/family" : "/customer");
     }
     setBusy(false);
     setToken(null);
@@ -79,7 +83,7 @@ export function SignInForm({ language, text }: { language: PortalLanguage; text:
           checked={remember}
           onCheckedChange={(checked) => {
             setRemember(checked);
-            if (!checked) saveRemembered(null);
+            if (!checked) saveRemembered(rememberKey, null);
           }}
         />
         <span>{text.remember}</span>
@@ -92,18 +96,18 @@ export function SignInForm({ language, text }: { language: PortalLanguage; text:
 }
 
 // Private browsing can refuse storage; signing in must still work.
-function readRemembered(): string | null {
+function readRemembered(key: string): string | null {
   try {
-    return window.localStorage.getItem(REMEMBER_KEY);
+    return window.localStorage.getItem(key);
   } catch {
     return null;
   }
 }
 
-function saveRemembered(number: string | null) {
+function saveRemembered(key: string, number: string | null) {
   try {
-    if (number) window.localStorage.setItem(REMEMBER_KEY, number);
-    else window.localStorage.removeItem(REMEMBER_KEY);
+    if (number) window.localStorage.setItem(key, number);
+    else window.localStorage.removeItem(key);
   } catch {
     // Not remembered; the member types it next time.
   }

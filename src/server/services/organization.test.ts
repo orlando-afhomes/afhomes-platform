@@ -359,4 +359,126 @@ describe.skipIf(!up)("organization services (emulators)", () => {
       expect(text).not.toMatch(/resetLink|password|oobCode/i);
     }
   });
+
+  describe("sign-in email", () => {
+    const password = "Emulator-only-123";
+    const created: Array<{ staffId: string; accountId: string }> = [];
+    const firebaseAuth = async () => (await import("firebase-admin/auth")).getAuth((await import("@/server/firebase-admin")).getAdminApp());
+    const address = (name: string) => `f1-signin-${name}-${suffix}@afhomes.local`;
+    const signIn = (mail: string) => sessionCookieFor(sessionRoute.POST, mail, password);
+
+    async function employee(name: string, role: string) {
+      const staff = await org.createStaff(superAdmin, {
+        displayName: `Sign In ${name}`, position: "Tester", departmentId: departmentId!, email: address(name), provisionPendingAccount: true, initialPassword: password, systemRoleIds: [role],
+      });
+      const row = { staffId: staff.id, accountId: staff.accountId! };
+      created.push(row);
+      await org.updateAccountStatus(superAdmin, row.accountId, "active");
+      return row;
+    }
+
+    afterAll(async () => {
+      for (const row of created) {
+        const { userAccount } = await db.dbRead<{ userAccount: { firebaseUid: string | null } | null }>("query($id: UUID!) { userAccount(id: $id) { firebaseUid } }", { id: row.accountId });
+        if (userAccount?.firebaseUid) await (await firebaseAuth()).deleteUser(userAccount.firebaseUid).catch(() => undefined);
+        for (const table of ["accountStatusEvent_deleteMany(where: { accountId: { eq: $id } })", "roleAssignment_deleteMany(where: { userId: { eq: $id } })", "userAccount_delete(id: $id)"]) {
+          await db.dbWrite(`mutation($id: UUID!) { ${table} }`, { id: row.accountId }).catch(() => undefined);
+        }
+        await db.dbWrite("mutation($id: UUID!) { staffMember_delete(id: $id) }", { id: row.staffId }).catch(() => undefined);
+      }
+    });
+
+    it("follows an employee's email when HR changes it, and ends the open session", async () => {
+      const { staffId, accountId } = await employee("clerk", "clerk");
+      const cookie = await signIn(address("clerk"));
+      const staleReset = (await org.requestPasswordReset(admin, accountId)).resetLink!;
+      // Firebase compares whole seconds when it checks whether a session is older than the change.
+      await new Promise((resolve) => setTimeout(resolve, 1100));
+      await org.updateStaff(hr, staffId, { email: address("clerk-new") });
+
+      const user = await (await firebaseAuth()).getUserByEmail(address("clerk-new"));
+      expect(user).toMatchObject({ emailVerified: false, customClaims: { mustChangePassword: true } });
+      await expect(signIn(address("clerk"))).rejects.toThrow();
+      const again = (await auth.resolveActorFromSessionCookie(await signIn(address("clerk-new"))))!;
+      expect(again).toMatchObject({ userId: accountId, email: address("clerk-new") });
+      expect(await auth.resolveActorFromSessionCookie(cookie)).toBeNull();
+      expect((await org.requestPasswordReset(admin, accountId)).email).toBe(address("clerk-new"));
+      // A reset link sent to the old address no longer sets a password.
+      const code = new URL(staleReset).searchParams.get("oobCode");
+      const used = await fetch(`http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:resetPassword?key=demo`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ oobCode: code, newPassword: "Another-only-123" }),
+      });
+      expect(used.ok).toBe(false);
+    }, 60_000);
+
+    it("refuses an email another sign-in uses and keeps both records as they were", async () => {
+      const { staffId, accountId } = await employee("taken", "clerk");
+      const other = await (await firebaseAuth()).createUser({ email: address("orphan") });
+      try {
+        await expect(org.updateStaff(superAdmin, staffId, { email: address("orphan") })).rejects.toMatchObject({ status: 409, code: "account_email_exists" });
+        expect((await org.getAccount(superAdmin, accountId)).email).toBe(address("taken"));
+        expect((await org.getStaff(superAdmin, staffId)).email).toBe(address("taken"));
+      } finally {
+        await (await firebaseAuth()).deleteUser(other.uid);
+      }
+    }, 60_000);
+
+    it("keeps HR away from an Administrator's sign-in email but lets the other fields save", async () => {
+      const { staffId, accountId } = await employee("admin", "admin");
+      await expect(org.updateStaff(hr, staffId, { email: address("hijack"), position: "Changed" })).rejects.toMatchObject({ status: 403, code: "sign_in_email_protected" });
+      expect((await org.getStaff(hr, staffId)).position).toBe("Tester");
+      await org.updateStaff(hr, staffId, { email: address("admin"), position: "Changed" });
+      expect((await org.getStaff(hr, staffId)).position).toBe("Changed");
+      expect((await (await firebaseAuth()).getUserByEmail(address("admin"))).email).toBe(address("admin"));
+      // Nor may another Administrator take an Administrator's sign-in.
+      await expect(org.updateStaff(admin, staffId, { email: address("hijack") })).rejects.toMatchObject({ status: 403, message: expect.stringContaining("Only a Super Administrator") });
+      await org.updateStaff(superAdmin, staffId, { email: address("admin-new") });
+      expect((await org.getAccount(admin, accountId)).email).toBe(address("admin-new"));
+    }, 60_000);
+
+    it("stops HR from changing the sign-in email once the person set their own password", async () => {
+      const { staffId, accountId } = await employee("settled", "finance");
+      const user = await (await firebaseAuth()).getUserByEmail(address("settled"));
+      await (await firebaseAuth()).setCustomUserClaims(user.uid, {});
+      await expect(org.updateStaff(hr, staffId, { email: address("hijack") })).rejects.toMatchObject({ status: 403, code: "sign_in_email_protected" });
+      await org.updateStaff(admin, staffId, { email: address("settled-new") });
+      expect((await org.getAccount(admin, accountId)).email).toBe(address("settled-new"));
+    }, 60_000);
+
+    it("keeps an Administrator away from a suspended Super Administrator's sign-in email", async () => {
+      const mail = address("super");
+      const target = await org.createAccount(superAdmin, { displayName: "Sign In Super", email: mail, roleIds: ["super_admin"], initialPassword: password });
+      created.push({ staffId: target.id, accountId: target.id });
+      await org.updateAccountStatus(superAdmin, target.id, "active");
+      await org.updateAccountStatus(superAdmin, target.id, "suspended");
+      await expect(org.updateAccount(admin, target.id, { email: address("hijack") })).rejects.toMatchObject({ status: 403, code: "sign_in_email_protected" });
+      await org.updateAccount(superAdmin, target.id, { email: address("super-new") });
+      expect((await (await firebaseAuth()).getUserByEmail(address("super-new"))).email).toBe(address("super-new"));
+    }, 60_000);
+
+    it("answers a duplicate account email with a clear conflict", async () => {
+      const [target] = await Promise.all(["duplicate", "other"].map(async (name) => {
+        const row = await org.createAccount(superAdmin, { displayName: `Sign In ${name}`, email: address(name), roleIds: [], initialPassword: password });
+        created.push({ staffId: row.id, accountId: row.id });
+        return row;
+      }));
+      await expect(org.updateAccount(admin, target.id, { email: address("other") })).rejects.toMatchObject({ status: 409, code: "account_email_exists" });
+    }, 60_000);
+
+    it("tells the Administrator which email still signs in when the two differ", async () => {
+      const { accountId } = await employee("drift", "clerk");
+      await db.dbWrite("mutation($id: UUID!, $email: String!) { userAccount_update(id: $id, data: { email: $email }) }", { id: accountId, email: address("drift-new") });
+      await expect(org.requestPasswordReset(admin, accountId)).rejects.toMatchObject({ status: 409, code: "sign_in_not_found", message: expect.stringContaining(address("drift")) });
+    }, 60_000);
+
+    it("archives an employee, ends the sign-in and clears the department head", async () => {
+      const { staffId, accountId } = await employee("leaver", "clerk");
+      await db.dbWrite("mutation($id: UUID!, $head: String!) { department_update(id: $id, data: { headStaffId: $head }) }", { id: departmentId!, head: staffId });
+      await org.deleteStaff(admin, staffId);
+      await expect(org.getStaff(admin, staffId)).rejects.toMatchObject({ status: 404 });
+      await expect(org.getAccount(admin, accountId)).rejects.toMatchObject({ status: 404 });
+      await expect(signIn(address("leaver"))).rejects.toThrow();
+      expect((await org.getDepartment(admin, departmentId!)).headStaffId).toBeNull();
+    }, 60_000);
+  });
 });

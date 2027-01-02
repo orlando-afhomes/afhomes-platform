@@ -69,12 +69,6 @@ export function formatManilaDateTime(value: string): string {
   });
 }
 
-function isStepDone(status: string | null | undefined): boolean {
-  if (status == null) return false;
-  const normalized = status.trim().toLowerCase();
-  return normalized !== "" && normalized !== "pending";
-}
-
 function CardHeading({ icon: Icon, title, action }: { icon: LucideIcon; title: string; action?: React.ReactNode }) {
   return (
     <CardHeader className="tw:flex-row tw:items-center tw:justify-between tw:gap-2">
@@ -219,14 +213,17 @@ export function CustomerProgressCard({
   contractDate,
   membershipStatus,
   membershipDate,
+  membershipHidden = false,
 }: {
   submittedAt: string | null | undefined;
-  /** Null (or "pending") renders the amber Pending pill; any other value renders Done. */
+  /** Done once the contract is finalized, also when it was cancelled later (`contractDate` is kept). */
   contractStatus: string | null;
   contractDate?: string | null;
-  /** Null (or "pending") renders the amber Pending pill; any other value renders Done. */
+  /** Done once the membership is active, also when it ended later (`membershipDate` is kept). */
   membershipStatus: string | null;
   membershipDate?: string | null;
+  /** True when this account cannot read the membership, so the step claims nothing. */
+  membershipHidden?: boolean;
 }) {
   return (
     <Card className="customer-detail__card tw:rounded-2xl">
@@ -234,8 +231,8 @@ export function CustomerProgressCard({
       <CardContent>
         <ol className="tw:m-0 tw:grid tw:list-none tw:grid-cols-1 tw:gap-4 tw:p-0 tw:sm:grid-cols-3">
           <ProgressStep number={1} title="Application Submitted" done date={submittedAt} />
-          <ProgressStep number={2} title="Contract Finalized" done={isStepDone(contractStatus)} date={contractDate} />
-          <ProgressStep number={3} last title="Membership Activated" done={isStepDone(membershipStatus)} date={membershipDate} />
+          <ProgressStep number={2} title="Contract Finalized" done={contractStatus === "finalized" || Boolean(contractDate)} date={contractDate} />
+          <ProgressStep number={3} last title="Membership Activated" done={membershipStatus === "active" || Boolean(membershipDate)} date={membershipDate} badge={membershipHidden ? <ToneBadge tone="neutral">Not Shown</ToneBadge> : undefined} />
         </ol>
       </CardContent>
     </Card>
@@ -255,7 +252,7 @@ export type LinkedRecord = {
   details: readonly { label: string; value: string; icon: LucideIcon }[];
 };
 
-function RecordBox({ icon: Icon, title, record, action, onOpen }: { icon: LucideIcon; title: string; record: LinkedRecord | null; action: string; onOpen: () => void }) {
+function RecordBox({ icon: Icon, title, record, note, action, onOpen }: { icon: LucideIcon; title: string; record: LinkedRecord | null; /** Shown instead of the record when it cannot be read. */ note?: string | null; action: string; onOpen: () => void }) {
   return (
     <InfoBox label={title} icon={Icon} badge={record?.status ? <StatusBadge status={record.status} /> : null}>
       {record ? (
@@ -267,16 +264,16 @@ function RecordBox({ icon: Icon, title, record, action, onOpen }: { icon: Lucide
           ))}
         </dl>
       ) : (
-        <p className="tw:m-0 tw:flex-1 tw:px-4 tw:py-3 tw:text-sm tw:text-muted-foreground">Not created yet.</p>
+        <p className="tw:m-0 tw:flex-1 tw:px-4 tw:py-3 tw:text-sm tw:text-muted-foreground">{note ?? "Not created yet."}</p>
       )}
-      <button
+      {note ? null : <button
         type="button"
         onClick={onOpen}
         className="tw:flex tw:min-h-11 tw:w-full tw:cursor-pointer tw:items-center tw:justify-center tw:gap-1 tw:border-t tw:border-border tw:text-sm tw:font-semibold tw:text-primary tw:transition-colors tw:hover:bg-muted/60 tw:focus-visible:ring-3 tw:focus-visible:ring-ring/40 tw:focus-visible:outline-none tw:focus-visible:ring-inset"
       >
         {action}
         <ChevronRight aria-hidden="true" className="tw:size-4" />
-      </button>
+      </button>}
     </InfoBox>
   );
 }
@@ -286,11 +283,14 @@ export function LinkedRecordsCard({
   contract,
   sale,
   membership,
+  membershipNote,
   onOpen,
 }: {
   contract: LinkedRecord | null;
   sale: LinkedRecord | null;
   membership: LinkedRecord | null;
+  /** Why the membership cannot be shown; replaces the box content and its button. */
+  membershipNote?: string | null;
   onOpen: (tab: LinkedRecordTab) => void;
 }) {
   return (
@@ -300,7 +300,7 @@ export function LinkedRecordsCard({
         <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:md:grid-cols-3">
           <RecordBox icon={FileText} title="Contract" record={contract} action="Open Contract" onOpen={() => onOpen("contract")} />
           <RecordBox icon={ShoppingCart} title="Sale" record={sale} action="Open Sale" onOpen={() => onOpen("sales")} />
-          <RecordBox icon={Crown} title="VIP Membership" record={membership} action="Open Membership" onOpen={() => onOpen("membership")} />
+          <RecordBox icon={Crown} title="VIP Membership" record={membership} note={membershipNote} action="Open Membership" onOpen={() => onOpen("membership")} />
         </div>
       </CardContent>
     </Card>

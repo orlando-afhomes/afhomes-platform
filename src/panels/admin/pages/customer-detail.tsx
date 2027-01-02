@@ -13,7 +13,8 @@ import { recordLabel } from "@/shared/lib/record-label";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Crown, BadgeCheck, CalendarDays, Coins, CreditCard, FileText, IdCard, Trash2 } from "lucide-react";
-import { useApproveCustomer, useContractsPage, useDeleteRejectedCustomer, useDiscardCustomerDraft, useMemberships, useOperation, usePaymentSchemes, usePaymentsPage, useRejectCustomer, useSaleOfContract, useSendBackCustomer } from "@/data/business-queries";
+import { DuplicateNotice } from "../components/duplicate-notice";
+import { useApproveCustomer, useContractsPage, useDeleteRejectedCustomer, useDiscardCustomerDraft, useDuplicateCheck, useMemberships, useOperation, usePaymentSchemes, usePaymentsPage, useRejectCustomer, useSaleOfContract, useSendBackCustomer } from "@/data/business-queries";
 import { useAccessSnapshot } from "@/data/access-snapshot";
 import { canPrepareVipContract, isEditableContractStatus, preferOpenContract } from "@/modules/contracts/rules";
 import { supportedPrintTier } from "@/modules/contracts/print-data";
@@ -43,6 +44,7 @@ import { useTierDisplayName } from "../components/use-name";
 import { CustomerDetailHero } from "../components/customer-hero";
 import { CustomerDetailTabs, type CustomerDetailTab } from "../components/customer-tabs";
 import { CustomerFilesSection } from "../components/contract-files";
+import { PaymentSlipsSection } from "../components/payment-slips";
 import {
   AuditTabPanel,
   ContractTabPanel,
@@ -65,19 +67,27 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
   const tierName = useTierDisplayName();
   const members = useMembers();
   const contracts = useContractsPage({ limit: 500, page: 1, customerId });
-  const memberships = useMemberships();
   const schemes = usePaymentSchemes();
   const access = useAccessSnapshot();
+  const canSeeMembership = access.can("membership", "view");
+  const memberships = useMemberships({ enabled: canSeeMembership });
+  // Without the data the page says so; it never shows an active member as pending.
+  const membershipHidden = access.ready && !canSeeMembership;
+  const membershipNote = membershipHidden ? "This account cannot view membership and card details."
+    : memberships.isError && !memberships.data ? "Membership details could not be loaded. Reload the page to try again." : null;
   const canManage = access.can("customers", "edit");
   const canDraft = access.can("customers", "edit");
   const canDelete = access.can("customers", "delete");
   const canApprove = useOperation("customers.approve");
+  const officeManages = useOperation("customers.manage");
   const approve = useApproveCustomer();
   const discard = useDiscardCustomerDraft();
   const deleteRejected = useDeleteRejectedCustomer();
   const sendBack = useSendBackCustomer();
   const reject = useRejectCustomer();
   const [review, setReview] = useState<"approve" | "send_back" | "reject" | null>(null);
+  const [duplicate, setDuplicate] = useState<string>();
+  const checkDuplicates = useDuplicateCheck();
   const [discarding, setDiscarding] = useState(false);
   const [showDeleteRestriction, setShowDeleteRestriction] = useState(false);
   const canPrepare = useOperation("contracts.prepare");
@@ -187,7 +197,7 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
       onEdit: () => router.push(`/admin/customers/${customer.id}/edit`),
       onDiscard: () => discard.mutateAsync(customer.id),
       onDeleteRejected: () => deleteRejected.mutateAsync(customer.id),
-      onApprove: () => setReview("approve"),
+      onApprove: () => void checkDuplicates({ customerId: customer.id }).then((warning) => { setDuplicate(warning); setReview("approve"); }),
       onSendBack: () => setReview("send_back"),
       onReject: () => setReview("reject"),
       onContinueContract: currentPurchase && isEditableContractStatus(currentPurchase.status) ? openPurchase : undefined,
@@ -214,6 +224,7 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
       {customer.status === "sent_back" && customer.reviewReason ? <InfoNote title="Sent Back to the Clerk">{customer.reviewReason}</InfoNote> : null}
       {customer.status === "rejected" && customer.reviewReason ? <InfoNote title="Rejected">{customer.reviewReason}</InfoNote> : null}
       {customer.restricted ? <InfoNote title="Summary View">This customer belongs to someone in your team. Contact details, address, government ID and payment details are not shown.</InfoNote> : null}
+      {customer.status === "submitted" && (canApprove || officeManages) ? <DuplicateNotice customerId={customer.id} /> : null}
       <CustomerDetailHero
         displayName={customerRecordName(customer)}
         status={customer.status}
@@ -239,9 +250,10 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
           <CustomerProgressCard
             submittedAt={customer.submittedAt ?? null}
             contractStatus={contract?.status ?? null}
-            contractDate={contract?.history.findLast((event) => event.event === "CONTRACT_FINALIZED")?.at}
+            contractDate={contract?.history.findLast((event) => event.event === "CONTRACT_FINALIZED")?.at ?? contract?.finalizedAt}
             membershipStatus={membership?.status ?? null}
-            membershipDate={membershipActivatedAt}
+            membershipDate={membershipActivatedAt ?? membership?.activationDate}
+            membershipHidden={membershipNote !== null}
           />
           <LinkedRecordsCard
             contract={contract ? {
@@ -268,6 +280,7 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
                 { icon: CalendarDays, label: "Valid Until", value: validUntilText(membership) },
               ],
             } : null}
+            membershipNote={membershipNote}
             onOpen={setTab}
           />
           <RecentActivityCard items={activity} onViewAll={() => setTab("audit")} />
@@ -299,7 +312,9 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
           saleValueCentavos={ownRecord ? (sale?.valueCentavos ?? null) : null}
         />
       ) : null}
-      {tab === "membership" ? (
+      {tab === "membership" ? membershipNote ? (
+        <InfoNote title={membershipHidden ? "Membership data is hidden" : "Membership data is not available"}>{membershipNote}</InfoNote>
+      ) : (
         <MembershipTabPanel
           status={membership?.status ?? "pending"}
           cardId={ownRecord ? (membership?.cardId ?? null) : null}
@@ -307,6 +322,7 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
           onHold={membership?.financialHold ?? false}
         />
       ) : null}
+      {tab === "files" ? <PaymentSlipsSection customerId={customer.id} /> : null}
       {tab === "files" ? (
         <CustomerFilesSection
           customer={customer}
@@ -351,8 +367,8 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
       <ConfirmDialog
         open={review === "approve"}
         title="Approve This Registration?"
-        description="The customer registration is approved. This does not activate a VIP membership."
-        confirmText="Approve" tone="success"
+        description={`The customer registration is approved. This does not activate a VIP membership.${duplicate ? ` ${duplicate}` : ""}`}
+        confirmText={duplicate ? "Approve Anyway" : "Approve"} tone="success"
         pending={approve.isPending}
         onClose={() => setReview(null)}
         onConfirm={() => {

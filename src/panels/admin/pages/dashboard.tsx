@@ -5,7 +5,6 @@ import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { PageContainer } from "@/shared/components/modern/page-container";
 import { PageHeader } from "@/shared/components/modern/page-header";
 import { Breadcrumbs } from "@/shared/components/modern/breadcrumbs";
-import { InfoNote } from "@/shared/components/modern/detail-list";
 import { getRoleAwareAdminBreadcrumbs } from "@/panels/admin/navigation";
 import { AdminDashboard } from "../dashboard/admin-dashboard";
 import { ClerkDashboard } from "../dashboard/clerk-dashboard";
@@ -13,6 +12,7 @@ import { FinanceDashboard } from "../dashboard/finance-dashboard";
 import { GsdDashboard } from "../dashboard/gsd-dashboard";
 import { HrDashboard } from "../dashboard/hr-dashboard";
 import { SalesDashboard } from "../dashboard/sales-dashboard";
+import { TaskDashboard } from "../dashboard/task-dashboard";
 import { resolveDashboard } from "../dashboard/resolve-dashboard";
 
 /** Dashboard home: picks the Admin, Finance, Sales, Clerk, GSD, or HR layout. The layout grants nothing by itself. */
@@ -39,17 +39,7 @@ export function AdminDashboardPage() {
       ) : kind === "hr" ? (
         <HrDashboard />
       ) : (
-        <>
-          <PageHeader
-            title="Overview"
-            description="Your authorized administration modules are available in the navigation."
-          />
-          <div className="tw:mt-5">
-            <InfoNote title="No Dashboard Metrics">
-              No operational dashboard metrics are available for this role. Authorized modules remain available in the navigation.
-            </InfoNote>
-          </div>
-        </>
+        <TaskDashboard />
       )}
     </PageContainer>
   );

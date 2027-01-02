@@ -2,20 +2,41 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { useCommissions, useOperation } from "@/data/business-queries";
 import { AreaPage } from "@/shared/components/admin";
 import { ADMIN_AREA_TABS, type AdminAreaTabValue } from "../navigation";
 import { useAdminAreaTabAccess } from "../use-navigation";
+import { Button } from "@/shared/ui/button";
+import { ContractStartDialog } from "../components/contract-dialog";
 import { LeaderPayrollPanel } from "./leader-payroll";
 import { AllowanceRatesPanel } from "./allowance-rates";
 import { CommissionRatesPanel, type RateSaleContext } from "./commission-assignment";
 import { CommissionRecoveryPanel, useCommissionRecoveryVisible } from "./commissions-page";
 import { SellerCommissionsPanel } from "./seller-commissions";
 
+/** Leader payroll with the start date each leader needs before a month can be prepared (doc 08 section 15.3). */
+function LeaderAllowancesTab() {
+  const canSetStart = useOperation("commission.rates.manage");
+  const client = useQueryClient();
+  const [startOpen, setStartOpen] = useState(false);
+  return (
+    <>
+      {canSetStart ? <div className="tw:flex tw:justify-end"><Button type="button" variant="outline" onClick={() => setStartOpen(true)}>Contract Start Dates</Button></div> : null}
+      {startOpen ? <ContractStartDialog onClose={() => { setStartOpen(false); void client.invalidateQueries({ queryKey: ["leader-payroll"] }); }} /> : null}
+      <LeaderPayrollPanel />
+    </>
+  );
+}
+
 export function CommissionsAreaPage() {
   const access = useAdminAreaTabAccess("commissions");
-  const recoveryVisible = useCommissionRecoveryVisible();
+  const recoveryAllowed = useCommissionRecoveryVisible();
+  const commissionsLoading = useCommissions().isLoading;
   const router = useRouter();
   const params = useSearchParams();
+  // A direct link stays on its tab until the commission list can answer.
+  const recoveryVisible = recoveryAllowed || (commissionsLoading && params?.get("tab") === "recovery");
   const saleId = access.commissions && ["commissions", "rates"].includes(params?.get("tab") ?? "")
     ? params.get("sale") : null;
   const saleRole = params?.get("role") === "DRI" ? "DRI" : "DSC";
@@ -53,7 +74,7 @@ export function CommissionsAreaPage() {
     ),
     recovery: () => <CommissionRecoveryPanel />,
     rates: () => <CommissionRatesPanel editing={false} onEditingChange={onEditingChange} />,
-    allowances: () => <LeaderPayrollPanel />,
+    allowances: () => <LeaderAllowancesTab />,
     "allowance-rates": () => <AllowanceRatesPanel />,
   };
   const tabs = ADMIN_AREA_TABS.commissions.map(({ label, value }) => ({

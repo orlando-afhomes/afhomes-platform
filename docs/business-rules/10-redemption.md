@@ -426,3 +426,21 @@ These decisions replace sections 4, 8, 9 and 10 where they differ. Live Redempti
 8. **Designated guest.** Allowed with the member's verified permission and the guest's photo ID, unless companion privileges are suspended or withdrawn.
 9. **Money.** The cashier collects the balance shown on the numbered slip (doc 07, 2026-12-27 amendment).
 10. **Double booking.** Two bookings can never use the same points.
+
+## Proposed amendment (2026-12-28, member portal stage 3)
+
+Status: **built locally; not released; the project owner has not confirmed it yet.** Until the owner confirms it, Live Redemption and bookings stay disabled in production, and every place is closed by default. Design: `docs/implementation/member-portal/README.md`, section "Stage 3".
+
+1. Members may ask for a room or a restaurant table in the member app; staff accept or decline.
+2. The rules of sections 7 to 14 apply to these stays, except where the owner decision amendment of 2026-12-27 differs: that amendment takes precedence. Items 1 to 4 of that amendment are now built in the member booking too: Saturday, Sunday and holiday nights are weekend nights, one point pays one peso of the published price, points and money may pay the same night, points are taken at check-in, and the points of nights not stayed go back. Services and Promo Points stay disabled.
+3. Points used by a member booking and points used by a hotel stay or a counter slip are counted together, so the same points are never used twice (item 10 of that amendment). Both desks also share one list of rooms, prices and holidays.
+4. From the VIP staff package v1.9 (built locally, waiting for the owner): a stay paid with points needs a second person (whoever booked it does not check it in or accept it); whoever recorded a visit or a slip does not void it; whoever recorded a visit does not mark it paid (a Super Administrator may, as the Entrance screen of 2026-12-29 allows); and someone who recorded no points that day signs the points of each finished day. A Super Administrator may do both steps of these with a written reason, except the points day, which nobody signs for a day they took part in.
+5. Free re-entry of an overnight guest needs a recorded overnight visit, which the system finds and links, on the same card, before the departure date ends, with no more companions than on that first visit.
+
+## Amendment (2026-12-31, late arrival and voided slips)
+
+Status: **built locally; not released.** The collaborator decided items 1 and 2 on 2026-12-31. Terms of Use v4, once received, replaces them where it differs.
+
+1. **Late arrival.** The room is kept for the guest until the last booked night, unless staff record a no-show. A first night the guest missed counts as used, so its points are not returned. The nights after it continue as booked, and the departure day does not move.
+2. **Counting at departure.** Nights are counted from the booked arrival day, at both desks. Only the nights after the guest left go back, as points. Staff therefore enter 2 for a guest who booked 3 nights, missed the first, slept one and left.
+3. **Voided counter slip.** Points of a slip voided on the same day follow the hotel stay: they go back to the card, are lost when the card has another holder by then, and are held for the new card after a level change. A slip made before this change does not name its holder, so its points go back to the card.

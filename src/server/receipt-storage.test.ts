@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { attachCustomerIdentityImage, attachPaymentEvidence, attachStaffAvatar, deleteCustomerIdentityFile, deleteStaffAvatar, downloadCustomerIdentityImage, downloadPaymentEvidence, downloadStaffAvatar, mergeStaffProfile } from "./storage";
+import { attachCustomerIdentityImage, attachPaymentEvidence, attachStaffAvatar, deleteCustomerIdentityFile, deletePaymentEvidenceFile, deleteStaffAvatar, downloadCustomerIdentityImage, downloadPaymentEvidence, downloadStaffAvatar, mergeStaffProfile } from "./storage";
+import { ApiError } from "@/server/api/errors";
 
 const mocks = vi.hoisted(() => ({ read: vi.fn(), transact: vi.fn(), firebaseFile: vi.fn() }));
 vi.mock("@/server/db", () => ({ dbRead: mocks.read }));
@@ -13,7 +14,11 @@ vi.mock("firebase-admin/storage", () => ({
 }));
 vi.mock("@/server/firebase-admin", () => ({ getAdminApp: () => ({}) }));
 
-const actor = { userId: "test-user" } as Parameters<typeof attachPaymentEvidence>[0];
+const as = (role: string, memberId: string | null = null) => ({
+  userId: "test-user", identity: { id: "test-user", displayName: "Test", status: "active", roles: [role], memberId },
+}) as unknown as Parameters<typeof attachPaymentEvidence>[0];
+const actor = as("clerk");
+const contract = { id: "test-contract", collectionVersion: 3, sellerMember: { id: "seller-1" } };
 const pdf = Buffer.from("%PDF-1.7");
 const old = { fileId: "old", storagePath: "payments/test-payment/old.pdf", contentType: "application/pdf" };
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=", "base64");
@@ -24,7 +29,7 @@ beforeEach(() => {
   vi.stubEnv("FIREBASE_AUTH_EMULATOR_HOST", undefined);
   vi.stubEnv("DATA_CONNECT_EMULATOR_HOST", undefined);
   vi.stubEnv("FIREBASE_STORAGE_EMULATOR_HOST", undefined);
-  mocks.read.mockResolvedValue({ payment: { details: {}, contract: null } });
+  mocks.read.mockResolvedValue({ payment: { status: "submitted", details: {}, contract } });
 });
 
 afterEach(() => vi.unstubAllEnvs());
@@ -44,21 +49,72 @@ describe("private receipt storage", () => {
     expect((await downloadPaymentEvidence("test-payment", uploaded.fileId)).bytes).toEqual(pdf);
   });
 
-  it("replaces a receipt and deletes the previous object only after the replacement is saved", async () => {
-    const save = vi.fn();
+  it("keeps every replaced file, notes it in the receipt history, and removes them all on a permanent delete", async () => {
     const remove = vi.fn();
-    mocks.read.mockResolvedValue({ payment: { details: { evidence: old } } });
-    mocks.firebaseFile.mockReturnValue({ save, delete: remove });
-    await attachPaymentEvidence(actor, "test-payment", pdf, "receipt.pdf");
-    expect(mocks.firebaseFile).toHaveBeenLastCalledWith(old.storagePath);
+    mocks.read.mockResolvedValue({ payment: { status: "returned", details: { history: [{ event: "first" }], evidence: old }, contract } });
+    mocks.firebaseFile.mockReturnValue({ save: vi.fn(), delete: remove });
+    const second = await attachPaymentEvidence(actor, "test-payment", pdf, "second.pdf");
+    const afterSecond = mocks.transact.mock.calls[0][1].variables.details;
+    mocks.read.mockResolvedValue({ payment: { status: "submitted", details: afterSecond, contract } });
+    await attachPaymentEvidence(actor, "test-payment", png, "third.png");
+    const details = mocks.transact.mock.calls[1][1].variables.details;
+    expect(details.evidence.earlier.map((file: { fileId: string }) => file.fileId)).toEqual([old.fileId, second.fileId]);
+    expect(details.evidence.earlier[1]).not.toHaveProperty("earlier");
+    expect(details.history).toEqual([{ event: "first" }, ...Array(2).fill(expect.objectContaining({ event: "PAYMENT_EVIDENCE_UPLOADED", actorId: "test-user" }))]);
+    expect(remove).not.toHaveBeenCalled();
+
+    mocks.firebaseFile.mockClear();
+    await expect(deletePaymentEvidenceFile(details)).resolves.toBe(true);
+    expect(mocks.firebaseFile.mock.calls.flat().sort()).toEqual([details.evidence, ...details.evidence.earlier].map((file) => file.storagePath).sort());
+    remove.mockRejectedValue(new Error("storage is down"));
+    await expect(deletePaymentEvidenceFile(details)).resolves.toBe(false);
+  });
+
+  it("accepts a file only from people who enter receipts and from the closing seller", async () => {
+    mocks.firebaseFile.mockReturnValue({ save: vi.fn() });
+    for (const allowed of [as("clerk"), as("admin"), as("super_admin"), as("ost", "seller-1")]) {
+      await expect(attachPaymentEvidence(allowed, "test-payment", pdf, null)).resolves.toBeTruthy();
+    }
+    mocks.firebaseFile.mockClear();
+    for (const refused of [as("sm", "manager-1"), as("svd", "director-1"), as("ost"), as("finance")]) {
+      await expect(attachPaymentEvidence(refused, "test-payment", pdf, null)).rejects.toMatchObject({ status: 403 });
+    }
+    expect(mocks.firebaseFile).not.toHaveBeenCalled();
+  });
+
+  it("refuses a file for everyone once the receipt is decided", async () => {
+    for (const status of ["verified", "rejected"]) {
+      mocks.read.mockResolvedValue({ payment: { status, details: { evidence: old }, contract } });
+      for (const person of [as("super_admin"), as("ost", "seller-1")]) {
+        await expect(attachPaymentEvidence(person, "test-payment", pdf, null)).rejects.toMatchObject({ status: 409, code: "proof_locked" });
+      }
+    }
+    expect(mocks.firebaseFile).not.toHaveBeenCalled();
+  });
+
+  it("reads the receipt again when another change is saved at the same moment", async () => {
+    const remove = vi.fn();
+    mocks.firebaseFile.mockReturnValue({ save: vi.fn(), delete: remove });
+    const stale = new ApiError(409, "retry", "stale");
+    const other = { ...old, fileId: "other", storagePath: "payments/test-payment/other.pdf" };
+    mocks.transact.mockRejectedValueOnce(stale);
+    mocks.read.mockResolvedValueOnce({ payment: { status: "submitted", details: {}, contract } })
+      .mockResolvedValueOnce({ payment: { status: "submitted", details: { evidence: other }, contract: { ...contract, collectionVersion: 4 } } });
+    await attachPaymentEvidence(actor, "test-payment", pdf, null);
+    expect(mocks.transact.mock.calls[1][1].variables).toMatchObject({ version: 4, details: { evidence: { earlier: [other] } } });
+
+    // Finance approved it in between: the new file is refused and cleaned up.
+    mocks.transact.mockRejectedValueOnce(stale);
+    mocks.read.mockResolvedValueOnce({ payment: { status: "submitted", details: {}, contract } })
+      .mockResolvedValueOnce({ payment: { status: "verified", details: {}, contract } });
+    await expect(attachPaymentEvidence(actor, "test-payment", pdf, null)).rejects.toMatchObject({ code: "proof_locked" });
     expect(remove).toHaveBeenCalledOnce();
-    expect(mocks.transact.mock.invocationCallOrder[0]).toBeLessThan(remove.mock.invocationCallOrder[0]);
   });
 
   it("cleans the new upload after a failed database save without deleting the previous file", async () => {
     const save = vi.fn();
     const remove = vi.fn();
-    mocks.read.mockResolvedValue({ payment: { details: { evidence: old } } });
+    mocks.read.mockResolvedValue({ payment: { status: "submitted", details: { evidence: old }, contract } });
     mocks.firebaseFile.mockReturnValue({ save, delete: remove });
     mocks.transact.mockRejectedValue(new Error("database write failed"));
     await expect(attachPaymentEvidence(actor, "test-payment", pdf, null)).rejects.toThrow("database write failed");

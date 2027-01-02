@@ -43,6 +43,9 @@ const columns: ColumnDef<SellerRow, unknown>[] = [
   { id: "records", header: "Records", cell: ({ row }) => row.original.records.length },
 ];
 
+// Rates are shown only to people who may manage them; for others a dash would read as "no rate set".
+const columnsWithoutRates = columns.filter((column) => !("accessorKey" in column) || (column.accessorKey !== "dsc" && column.accessorKey !== "dri"));
+
 function rateToday(directory: CommissionRateDirectory | undefined, member: Member | undefined, product: CommissionProduct, role: CommissionRole, date: string): string {
   if (!directory || !member?.eligibleProducts.includes(product)) return "—";
   const override = directory.rates.find((rate) => rate.memberId === member.id && rate.product === product && rate.role === role);
@@ -114,7 +117,7 @@ export function SellerCommissionsPanel({ tableActions }: { tableActions?: ReactN
       {canManageRates && rates.error ? <p role="alert">Today’s seller rates could not be loaded.</p> : null}
       <QueryState isLoading={commissions.isLoading || (canManageRates && rates.isLoading)} error={commissions.error}>
         <DataTable
-          caption="Seller Commissions" data={rows} columns={columns}
+          caption="Seller Commissions" data={rows} columns={canManageRates ? columns : columnsWithoutRates}
           getRowId={(row) => row.id}
           isRowUnread={(row) => row.records.some(unread)}
           emptyText="No sellers or referrers match the filters."

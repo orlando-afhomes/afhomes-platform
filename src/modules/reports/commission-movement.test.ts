@@ -46,4 +46,17 @@ describe("commissionMovement", () => {
     expect(result.rows).toEqual([{ month: "2026-01", svdId: null, recipientId: "m-1", role: "DSC", position: "SM", approvedCentavos: 1000, paidCentavos: 0 }]);
     expect(result.teams).toEqual([]);
   });
+
+  it("counts IGP commissions in the team of their own sale once property commissions are created here", () => {
+    const result = commissionMovement({
+      from: "2026-01-01", to: "2026-02-28", sales: [], contracts: [], igpSales: [{ id: "igp-1", genealogy: team as never }],
+      commissions: [
+        item({ product: "IGP", saleId: "igp-1", contractId: "", approvedAt: "2026-01-10T00:00:00.000Z" }),
+        item({ product: "IGP", saleId: "deleted", contractId: "", approvedAt: "2026-01-11T00:00:00.000Z" }),
+      ],
+    });
+    expect(result.rows.map((row) => [row.svdId, row.approvedCentavos])).toEqual([["svd-1", 1000], [null, 1000]]);
+    expect(result.property).toBe(true);
+    expect(run([]).property).toBeUndefined();
+  });
 });

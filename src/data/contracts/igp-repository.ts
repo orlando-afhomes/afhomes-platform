@@ -1,4 +1,6 @@
 import type { PaymentMethod } from "@/modules/finance/types";
+import type { CommissionRole, CommissionStage, CommissionStatus } from "@/modules/commissions/types";
+import type { IgpCommissionDue } from "@/modules/igp/commissions";
 import type { IgpBuyerMembership, IgpDocumentKey, IgpGrantTierRule, IgpIntake, IgpReceipt, IgpSale, JadAccreditation } from "@/modules/igp/types";
 import type { Designation } from "@/modules/organization/types";
 import type { MockAsyncOptions } from "./async-options";
@@ -8,6 +10,15 @@ export type IgpSaleView = IgpSale & {
   buyerName: string; referrerName: string | null; collectedCentavos: number; defaultReviewDue: boolean;
   /** The sale's receipts, kept in its details until a receipt table exists. */
   receipts: IgpReceipt[];
+  /** Seller commission of this number. Only for people who may approve or see all commissions. */
+  commission?: IgpSaleCommission;
+};
+export type IgpSaleCommission = {
+  rows: Array<{ id: string; role: CommissionRole; recipientName: string; stage: CommissionStage; amountCentavos: number; status: CommissionStatus; releaseDate: string | null }>;
+  /** Reached but not created yet. Filled only for a person who may create them. */
+  due: Array<Omit<IgpCommissionDue, "memberId"> & { recipientName: string }>;
+  /** Why a commission that is due cannot be created. */
+  problem: string | null;
 };
 export type IgpRegister = {
   sales: IgpSaleView[];
@@ -48,6 +59,7 @@ export type IgpAction =
   | { type: "cancel"; id: string; refundCentavos: number; refundDate: string | null; reason: string }
   | { type: "reissue"; id: string; input: ReissueIgpSale }
   | { type: "correct"; id: string; input: CorrectIgpSale }
+  | { type: "createCommissions"; id: string; reason: string }
   | { type: "document"; id: string; key: IgpDocumentKey; signedDate: string; signers: string };
 
 export interface IgpRepository {

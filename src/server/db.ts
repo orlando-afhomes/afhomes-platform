@@ -44,19 +44,20 @@ const PAGE_SIZE = 100;
 /**
  * Reads EVERY row of a list. SQL Connect returns at most 100 rows when a query names no limit, and the rest
  * are dropped silently, so any list that must be complete (totals, scope, duplicate checks) goes through here.
- * Rows are fetched in pages in a stable order.
+ * Rows are fetched in pages in a stable order. `until` sees each page and returns true to stop early.
  */
 export async function listAll<T>(
   field: string,
   selection: string,
-  options: { where?: string; orderBy?: string; variableDefinitions?: string; variables?: Record<string, unknown> } = {},
+  options: { where?: string; orderBy?: string; variableDefinitions?: string; variables?: Record<string, unknown>; pageSize?: number; until?: (page: T[]) => boolean } = {},
 ): Promise<T[]> {
   const rows: T[] = [];
+  const size = options.pageSize ?? PAGE_SIZE;
   const args = [options.where ? `where: ${options.where}` : "", `orderBy: ${options.orderBy ?? "[{ id: ASC }]"}`, "limit: $limit", "offset: $offset"].filter(Boolean).join(", ");
   const definitions = ["$limit: Int!", "$offset: Int!", options.variableDefinitions].filter(Boolean).join(", ");
-  for (let offset = 0; ; offset += PAGE_SIZE) {
-    const page = await dbRead<Record<string, T[]>>(`query(${definitions}) { ${field}(${args}) { ${selection} } }`, { ...options.variables, limit: PAGE_SIZE, offset });
+  for (let offset = 0; ; offset += size) {
+    const page = await dbRead<Record<string, T[]>>(`query(${definitions}) { ${field}(${args}) { ${selection} } }`, { ...options.variables, limit: size, offset });
     rows.push(...page[field]);
-    if (page[field].length < PAGE_SIZE) return rows;
+    if (options.until?.(page[field]) || page[field].length < size) return rows;
   }
 }

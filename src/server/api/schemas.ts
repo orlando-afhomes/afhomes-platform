@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { PrepareContractInput } from "@/data/contracts/contract-repository";
 import type { SubmitPaymentInput } from "@/data/contracts/payment-repository";
-import { AUDIT_ENTITY_TYPES, AUDIT_MODULES } from "@/modules/audit/types";
+import { AUDIT_ENTITY_TYPES, AUDIT_MAX_LATEST, AUDIT_MODULES } from "@/modules/audit/types";
 import { TABLE_OCCASIONS } from "@/modules/booking/types";
 import { RECEIPT_DECLINE_REASONS } from "@/modules/customer-portal/receipts";
 import type { CustomerDraftInput } from "@/modules/customers/types";
@@ -187,7 +187,8 @@ export const ClosedMonthBody = z.strictObject({ month: monthField });
 /** Audit history filters and paging (doc 12 section 19). Unknown fields are refused. */
 export const AuditQuerySchema = z.strictObject({
   page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+  pageSize: z.coerce.number().int().min(1).max(AUDIT_MAX_LATEST).default(25),
+  latest: z.literal("true").transform(() => true).optional(),
   module: z.enum(AUDIT_MODULES).optional(),
   entityType: z.enum(AUDIT_ENTITY_TYPES).optional(),
   action: z.string().min(1).max(120).optional(),

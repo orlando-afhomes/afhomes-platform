@@ -9,6 +9,7 @@ import { hasContinuousSupervision, type ReportingEdge } from "@/modules/audit/te
 import { listAll } from "@/server/db";
 import {
   AUDIT_DEFAULT_PAGE_SIZE,
+  AUDIT_MAX_LATEST,
   AUDIT_MAX_PAGE_SIZE,
   AUDIT_MODULE_BY_ENTITY,
   SYSTEM_ACTOR_ID,
@@ -105,29 +106,32 @@ type ValidatedQuery = {
   from?: string;
   to?: string;
   surface: AuditSurface;
+  latest: boolean;
 };
 
 /** Validates paging and filter values; an invalid audit query is a controlled 422, never a 500. */
 function validateQuery(query: AuditQuery): ValidatedQuery {
-  const page = query.page ?? 1;
+  const latest = query.latest === true;
+  const page = latest ? 1 : query.page ?? 1;
+  const maxSize = latest ? AUDIT_MAX_LATEST : AUDIT_MAX_PAGE_SIZE;
   const pageSize = query.pageSize ?? AUDIT_DEFAULT_PAGE_SIZE;
   if (!Number.isInteger(page) || page < 1) throw new ApiError(422, "invalid_audit_query", "page must be a whole number of 1 or more.");
-  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > AUDIT_MAX_PAGE_SIZE) throw new ApiError(422, "invalid_audit_query", `pageSize must be a whole number between 1 and ${AUDIT_MAX_PAGE_SIZE}.`);
+  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > maxSize) throw new ApiError(422, "invalid_audit_query", `pageSize must be a whole number between 1 and ${maxSize}.`);
   if (query.from !== undefined && Number.isNaN(Date.parse(query.from))) throw new ApiError(422, "invalid_audit_query", "from must be a valid date or timestamp.");
   if (query.to !== undefined && Number.isNaN(Date.parse(query.to))) throw new ApiError(422, "invalid_audit_query", "to must be a valid date or timestamp.");
   if (query.from !== undefined && query.to !== undefined && Date.parse(query.from) > Date.parse(query.to)) {
     throw new ApiError(422, "invalid_audit_query", "from must not be later than to.");
   }
   return {
-    page, pageSize,
+    page, pageSize, latest,
     module: query.module, entityType: query.entityType, action: query.action,
     actorId: query.actorId, entityId: query.entityId, from: query.from, to: query.to,
     surface: query.surface === "security" ? "security" : query.surface === "activity" ? "activity" : "audit",
   };
 }
 
-/** Only the caller's own filters. Visibility is applied to the returned rows by the shared policy. */
-function filterOf(query: ValidatedQuery): { where: string; variableDefinitions: string; variables: Record<string, unknown> } {
+/** The caller's own filters, and `ownerId` when the viewer can see only their own rows. Visibility is applied to the returned rows by the shared policy. */
+function filterOf(query: ValidatedQuery, ownerId: string | null): { where: string; variableDefinitions: string; variables: Record<string, unknown> } {
   const clauses: string[] = [];
   const definitions: string[] = [];
   const variables: Record<string, unknown> = {};
@@ -143,6 +147,7 @@ function filterOf(query: ValidatedQuery): { where: string; variableDefinitions: 
   if (query.entityType) { definitions.push("$entityType: String!"); variables.entityType = query.entityType; clauses.push("{ entityType: { eq: $entityType } }"); }
   if (query.action) { definitions.push("$action: String!"); variables.action = query.action; clauses.push("{ action: { eq: $action } }"); }
   if (query.actorId) { definitions.push("$actor: UUID!"); variables.actor = query.actorId; clauses.push("{ actor: { id: { eq: $actor } } }"); }
+  if (ownerId) { definitions.push("$owner: UUID!"); variables.owner = ownerId; clauses.push("{ actor: { id: { eq: $owner } } }"); }
   if (query.entityId) { definitions.push("$entityId: String!"); variables.entityId = query.entityId; clauses.push("{ entityId: { eq: $entityId } }"); }
   if (query.from) { definitions.push("$from: Timestamp!"); variables.from = startOfDay(query.from); clauses.push("{ occurredAt: { ge: $from } }"); }
   if (query.to) { definitions.push("$to: Timestamp!"); variables.to = endOfDay(query.to); clauses.push("{ occurredAt: { le: $to } }"); }
@@ -194,15 +199,10 @@ async function visibleRows(actor: Actor, query: ValidatedQuery): Promise<{ viewe
   if (query.surface === "security" && !viewer.oversight) {
     throw new ApiError(403, "forbidden", "You do not have permission to view security history.");
   }
-  const fetched = await listAll<AuditRow>("auditEvents", ROW_FIELDS, {
-    ...filterOf(query),
-    orderBy: "[{ occurredAt: DESC }, { id: DESC }]",
-  });
-
   const leader = isSalesLeader(viewer);
   const tree = leader ? supervisionTree(await listAll<MemberRow>("members", "id parent { id } parentHistory")) : null;
   const supervision = new Map<string, boolean>();
-  const rows = fetched.filter((row) => {
+  const visible = (row: AuditRow) => {
     const sellerId = actingSellerId(row);
     let supervised = false;
     if (leader && tree && sellerId && row.actorClass === "operator") {
@@ -218,8 +218,20 @@ async function visibleRows(actor: Actor, query: ValidatedQuery): Promise<{ viewe
       action: row.action,
       supervised,
     }, query.surface);
+  };
+  // canSeeAuditEvent shows other people's rows only to an administrator or a sales leader.
+  const ownOnly = !leader && !viewer.roles.some((role) => role === "super_admin" || role === "admin");
+  const rows: AuditRow[] = [];
+  await listAll<AuditRow>("auditEvents", ROW_FIELDS, {
+    ...filterOf(query, ownOnly ? viewer.id : null),
+    orderBy: "[{ occurredAt: DESC }, { id: DESC }]",
+    pageSize: 500,
+    until: (page) => {
+      rows.push(...page.filter(visible));
+      return query.latest && rows.length >= query.pageSize;
+    },
   });
-  return { viewer, rows };
+  return { viewer, rows: query.latest ? rows.slice(0, query.pageSize) : rows };
 }
 
 async function rolesByActor(actorIds: readonly string[]): Promise<Map<string, string[]>> {

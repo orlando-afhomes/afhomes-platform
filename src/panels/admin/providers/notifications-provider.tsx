@@ -5,7 +5,7 @@ import { recordKey } from "@/modules/notifications/unread";
 import { usePathname } from "next/navigation";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { loadActionableIds } from "../notifications/actionable-rows";
-import type { AuditEventView } from "@/modules/audit/types";
+import { AUDIT_MAX_LATEST, type AuditEventView } from "@/modules/audit/types";
 import { useRepositories } from "@/data/queries";
 import { useCommissions } from "@/data/business-queries";
 import { hasCommissionActions } from "../components/commission-shared";
@@ -19,10 +19,6 @@ import { findSelectedKeys } from "@/panels/admin/components/nav-match";
 import { ADMIN_AREA_TABS, adminNavigation, isNavRuleAllowed, normalizePath, type AdminAreaTabRule, type AdminNavKey } from "@/panels/admin/navigation";
 
 import { NotificationsContext, type NotificationsValue } from "@/shared/providers/notifications-provider";
-
-const FEED_PAGE_SIZE = 100;
-/** A hard stop so a very large history cannot lock the shell in request loops. */
-const FEED_MAX_PAGES = 20;
 
 function readStorageKey(identityId: string) {
   return `afhomes:notifications:read:${identityId}`;
@@ -79,16 +75,8 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const feed = useQuery({
     queryKey: [...queryKeys.audit.all, identity.id, identity.roles.join(","), "activity-feed"] as const,
     queryFn: async ({ signal }) => {
-      const byId = new Map<string, AuditEventView>();
-      let page = 1;
-      let total = 0;
-      for (; page <= FEED_MAX_PAGES; page += 1) {
-        const result = await repositories.audit.list({ page, pageSize: FEED_PAGE_SIZE, surface: "activity" }, { signal });
-        total = result.total;
-        for (const event of result.items) byId.set(event.id, event);
-        if (result.items.length === 0 || page * FEED_PAGE_SIZE >= total) break;
-      }
-      return { items: [...byId.values()], total: Math.max(total, byId.size) };
+      const { items } = await repositories.audit.list({ pageSize: AUDIT_MAX_LATEST, surface: "activity", latest: true }, { signal });
+      return { items: [...new Map(items.map((event) => [event.id, event])).values()] };
     },
     enabled: access.ready && identity.status === "active",
     retry: false,

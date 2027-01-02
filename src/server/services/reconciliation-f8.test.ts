@@ -80,6 +80,13 @@ describe.skipIf(!up)("audit read and reconciliation end to end (emulators)", () 
     expect(second.items).toHaveLength(1);
     expect(second.items[0].id).not.toBe(first.items[0].id);
 
+    // The bell asks for the newest entries in one read, and only that read may ask for more than 100.
+    const latest = await auditRead.listAuditEvents(superAdmin, { action: "F8_AUDIT_READ_TEST", pageSize: 1, latest: true });
+    expect(latest).toMatchObject({ items: [{ id: first.items[0].id }], total: 1 });
+    expect((await auditRead.listAuditEvents(superAdmin, { action: "F8_AUDIT_READ_TEST", pageSize: 2000, latest: true })).items.map((item) => item.id)).toEqual([first.items[0].id, second.items[0].id]);
+    await expect(auditRead.listAuditEvents(superAdmin, { pageSize: 101 })).rejects.toMatchObject({ code: "invalid_audit_query" });
+    await expect(auditRead.listAuditEvents(superAdmin, { pageSize: 2001, latest: true })).rejects.toMatchObject({ code: "invalid_audit_query" });
+
     // The date filter covers the events just written; a date-only bound means the whole Manila day.
     const today = manilaToday();
     const todayPage = await auditRead.listAuditEvents(superAdmin, { action: "F8_AUDIT_READ_TEST", from: today, to: today });
@@ -127,6 +134,7 @@ describe.skipIf(!up)("audit read and reconciliation end to end (emulators)", () 
 
       // Finance sees its own action, without a name it could not open.
       const own = (await auditRead.listActivity(finance, { action })).items.filter((item) => item.actorId === finance.userId);
+      expect((await auditRead.listActivity(finance, { action })).items.every((item) => item.actorId === finance.userId)).toBe(true);
       expect(own.find((item) => item.entityType === "custom-role")).toMatchObject({ entityName: null });
       expect(own.find((item) => item.entityType === "account")).toMatchObject({ entityName: null, newValue: "Custom role" });
     } finally {

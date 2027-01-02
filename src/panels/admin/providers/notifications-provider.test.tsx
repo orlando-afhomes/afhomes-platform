@@ -98,6 +98,19 @@ it("counts a record with an unopened detail view but not an export or an event w
   expect(result.current.unreadByNavKey).toEqual({ organization: 1 });
 });
 
+it("reads the whole feed in one request", async () => {
+  const many = Array.from({ length: 250 }, (_, index) => ({ ...events[0], id: `event-${index}` }));
+  const requests: string[] = [];
+  function wrapper({ children }: { children: ReactNode }) { return <ApiWrapper><NotificationsProvider>{children}</NotificationsProvider></ApiWrapper>; }
+  stubApi("dev-super-admin", (url) => {
+    if (url.pathname === "/api/v1/audit") { requests.push(url.search); return feed(many); }
+    return existingDetails(url);
+  });
+  const { result } = renderHook(useNotifications, { wrapper });
+  await waitFor(() => expect(result.current.unreadTotal).toBe(250));
+  expect(requests).toEqual(["?pageSize=2000&surface=activity&latest=true"]);
+});
+
 it("does not mark a record when Activity is denied", async () => {
   renderWithApi(<NotificationsProvider><Probe /><ReadOpenedRecord type="customer" id="one" /></NotificationsProvider>, "dev-admin", (url) => url.pathname.startsWith("/api/v1/audit") ? json({ error: { code: "forbidden", message: "Denied" } }, 403) : undefined);
   await waitFor(() => expect(screen.getByLabelText("unread state")).toHaveTextContent("denied"));

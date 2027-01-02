@@ -81,6 +81,8 @@ export const AUDIT_ENTITY_LABELS: Partial<Record<AuditEvent["entityType"], strin
 
 export const AUDIT_DEFAULT_PAGE_SIZE = 25;
 export const AUDIT_MAX_PAGE_SIZE = 100;
+/** The most entries one `latest` read returns (the bell). */
+export const AUDIT_MAX_LATEST = 2000;
 
 /**
  * Owning module of a record type, used only when an audit payload carries no module value.
@@ -139,6 +141,8 @@ export type AuditQuery = {
   to?: string;
   /** `activity` (default) is business history; `security` is the oversight-only Security and Compliance view. */
   surface?: "activity" | "security";
+  /** The newest `pageSize` entries in one read. Older history is not read, so `total` counts only these. */
+  latest?: boolean;
 };
 
 /**

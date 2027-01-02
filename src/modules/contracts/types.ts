@@ -154,6 +154,8 @@ export type Contract = {
   termsAmendment?: ContractTermsAmendment | null;
   /** Card level change after the VIP Number exists (doc 06 §9.3); absent until requested. */
   tierChange?: TierChangeRequest | null;
+  /** Set when the sale came from company records before this system: no commission is computed for it. Lives in details JSON. */
+  oldRecord?: { batchId: string; rowId: string; percentAtEntryBp: number; paidAtEntryCentavos: number };
   /** The earlier contract this one replaces after a card level change; lives in details JSON. */
   replacesContractId?: string;
   /** The later contract that replaced this one after a card level change; lives in details JSON. */

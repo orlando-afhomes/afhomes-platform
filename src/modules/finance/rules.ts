@@ -1,5 +1,5 @@
 import type { Contract } from "@/modules/contracts/types";
-import { diffCalendarDays, manilaDateOf, parseManilaDateOnly } from "@/shared/lib/dates";
+import { addDaysToDate, diffCalendarDays, manilaDateOf, parseManilaDateOnly } from "@/shared/lib/dates";
 import type { Payment, PaymentPurpose, ScheduleLineState } from "./types";
 import { humanize } from "@/shared/lib/humanize";
 
@@ -69,6 +69,15 @@ export function buildScheduleState(contract: Pick<Contract, "schedule">, payment
     else status = allocated > 0 ? "partial" : "upcoming";
     return { seq: line.seq, label: line.label, amountCentavos: line.amountCentavos, dueDate: line.dueDate, allocatedCentavos: allocated, status };
   });
+}
+
+/** What falls due from today through `days` days from now (both included): the earliest date and the unpaid amount of every line in that window. */
+export function dueWithin(contract: Pick<Contract, "schedule">, payments: readonly Payment[], today: string, days: number): { date: string; amountCentavos: number } | null {
+  const last = addDaysToDate(today, days);
+  if (!last) return null;
+  const lines = buildScheduleState(contract, payments, today).filter((line) => line.status !== "paid" && line.dueDate && line.dueDate >= today && line.dueDate <= last);
+  if (!lines.length) return null;
+  return { date: lines.map((line) => line.dueDate!).sort()[0], amountCentavos: lines.reduce((sum, line) => sum + line.amountCentavos - line.allocatedCentavos, 0) };
 }
 
 /** Lateness kept from a payment schedule that was replaced (doc 07, 2026-12-27). Lines due on or before `through` are already counted. */

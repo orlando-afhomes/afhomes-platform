@@ -5,7 +5,7 @@ import { useMarkRecordRead, useUnreadRows } from "../notifications/record-read";
 import { useDeferredValue, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Hourglass } from "lucide-react";
-import { useApproveDeal, useContractAction, useContractsPage, useMarkSaleDefaulted, useOperation } from "@/data/business-queries";
+import { useApproveDeal, useDuplicateCheck, useContractAction, useContractsPage, useMarkSaleDefaulted, useOperation } from "@/data/business-queries";
 import { useAccessSnapshot } from "@/data/access-snapshot";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm";
@@ -18,6 +18,7 @@ import { FilterBar } from "@/shared/components/modern/filter-bar";
 import { Money } from "@/shared/components/modern/money";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { ReasonDialog } from "@/shared/components/modern/form-dialog";
+import { diffCalendarDays, manilaToday, parseManilaDateOnly } from "@/shared/lib/dates";
 import { recordLabel } from "@/shared/lib/record-label";
 import { approveDealConfirm, approveTierChangeConfirm, buildContractMenuProps, confirmNonStandardConfirm, confirmTierChangeConfirm, contractMenuInputs, finalizeContractConfirm, needsNonStandardApproval, orderActionItems } from "../actions/sales-contract";
 import { ApproveArrangementDialog, ApproveLevelChangeDialog, ApproveNonStandardDealDialog, CancelContractDialog, EditContractDialog, ProposeTermsAmendmentDialog, RequestCancellationDialog, ResolvePaymentCodeDialog, ReturnContractDialog, SendBackNonStandardDialog, TierChangeDialogForContract } from "./contract-dialogs";
@@ -31,6 +32,7 @@ const STATUS_OPTIONS = [
   { value: "needs-review", label: "Needs review" },
   { value: "waiting-finance", label: "Terms waiting for Finance" },
   { value: "changes-to-approve", label: "Changes to approve" },
+  { value: "awaiting-agreement", label: "Awaiting signed agreement" },
   { value: "returned-receipts", label: "My returned receipts" },
   { value: "open", label: "Draft or returned" },
   { value: "draft", label: "Draft" },
@@ -40,6 +42,11 @@ const STATUS_OPTIONS = [
   { value: "finalized", label: "Finalized" },
   { value: "cancelled", label: "Cancelled" },
 ];
+
+function waitingText(since: string) {
+  const days = diffCalendarDays(parseManilaDateOnly(since)!, parseManilaDateOnly(manilaToday())!);
+  return days < 1 ? "Since today" : `Waiting ${days} day${days === 1 ? "" : "s"}`;
+}
 
 /** Contract list with search and status filter, scoped by the repository to what the viewer may see. */
 export function ContractsTable({ initialStatus = "all" }: { initialStatus?: string }) {
@@ -51,7 +58,7 @@ export function ContractsTable({ initialStatus = "all" }: { initialStatus?: stri
   const [status, setStatus] = useState(() => STATUS_OPTIONS.find((option) => option.value === initialStatus)?.value ?? "all");
   const [page, setPage] = useState(1);
   const term = useDeferredValue(search.trim());
-  const contracts = useContractsPage({ limit: TABLE_PAGE_SIZE, page, q: term || undefined, status: status === "all" ? undefined : status });
+  const contracts = useContractsPage({ limit: TABLE_PAGE_SIZE, page, q: term || undefined, status: status === "all" ? undefined : status, ...(status === "awaiting-agreement" ? { sort: "agreement", dir: "asc" as const } : {}) });
   const tierName = useTierDisplayName();
   const canPrepare = useOperation("contracts.prepare");
   const canApprove = useOperation("contracts.approve");
@@ -60,6 +67,7 @@ export function ContractsTable({ initialStatus = "all" }: { initialStatus?: stri
   const canVerify = useOperation("finance.verify");
   const access = useAccessSnapshot();
   const approveDeal = useApproveDeal();
+  const checkDuplicates = useDuplicateCheck();
   const contractsAction = useContractAction();
   const markDefaulted = useMarkSaleDefaulted();
   const { confirmRun, dialog: confirmDialog } = useConfirmRun();
@@ -77,10 +85,10 @@ export function ContractsTable({ initialStatus = "all" }: { initialStatus?: stri
       { id: "customer", header: "Customer", cell: ({ row }) => <span className="tw:font-semibold">{row.original.customerName}</span> },
       { id: "plan", header: "Plan", meta: { className: "tw:hidden tw:md:table-cell" }, cell: ({ row }) => tierName(row.original.productCode) },
       { id: "price", header: "Price", meta: { className: "tw:hidden tw:sm:table-cell" }, cell: ({ row }) => <Money value={row.original.priceCentavos} /> },
-      { id: "status", header: "Status", cell: ({ row }) => row.original.replacedByContractId ? <BizBadge status="replaced" label="Replaced" /> : <BizBadge status={row.original.status} /> },
+      { id: "status", header: "Status", cell: ({ row }) => row.original.replacedByContractId ? <BizBadge status="replaced" label="Replaced" /> : <span className="tw:grid tw:justify-items-start tw:gap-1"><BizBadge status={row.original.status} />{status === "awaiting-agreement" && row.original.agreementWaitingSince ? <span className="tw:text-xs tw:text-muted-foreground">{waitingText(row.original.agreementWaitingSince)}</span> : null}</span> },
       { id: "holds", header: "Holds", meta: { className: "tw:hidden tw:lg:table-cell" }, cell: ({ row }) => (["submitted", "under_review"].includes(row.original.status) && row.original.holds.length > 0 ? <StatusPill tone="warning" icon={Hourglass}>{`${row.original.holds.length} hold${row.original.holds.length > 1 ? "s" : ""}`}</StatusPill> : "—") },
     ],
-    [tierName],
+    [tierName, status],
   );
 
   return (
@@ -114,7 +122,7 @@ export function ContractsTable({ initialStatus = "all" }: { initialStatus?: stri
               onAmendTerms: () => setTarget({ contract: row, kind: "amend" }),
               onSubmitPayment: () => setTarget({ contract: row, kind: "payment" }),
               onSubmitContract: () => confirmRun({ title: "Submit This Contract?", description: "It will be sent to Admin review and a Pending sale will be recorded.", confirmText: "Submit This Contract", action: () => contractsAction.mutateAsync({ id: row.id, action: "submit" }), successTitle: "Contract submitted.", errorTitle: "Action failed" }),
-              onApproveDeal: () => needsNonStandardApproval(row) ? setTarget({ contract: row, kind: "approveNonStandard" }) : confirmRun(approveDealConfirm(() => approveDeal.mutateAsync({ contractId: row.id }))),
+              onApproveDeal: () => needsNonStandardApproval(row) ? setTarget({ contract: row, kind: "approveNonStandard" }) : void checkDuplicates({ customerId: row.customerId }).then((warning) => confirmRun(approveDealConfirm(() => approveDeal.mutateAsync({ contractId: row.id }), warning))),
               onRecordSignedAgreement: () => setTarget({ contract: row, kind: "recordAgreement" }),
               onFinalize: () => confirmRun(finalizeContractConfirm(() => contractsAction.mutateAsync({ id: row.id, action: "finalize" }))),
               onConfirmNonStandard: () => confirmRun(confirmNonStandardConfirm(() => contractsAction.mutateAsync({ id: row.id, action: "confirmNonStandard" }))),

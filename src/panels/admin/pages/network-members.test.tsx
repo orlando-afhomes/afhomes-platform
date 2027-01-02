@@ -1,16 +1,19 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import Swal from "sweetalert2";
 import { afterEach, expect, it, vi } from "vitest";
+import { addDaysToDate, manilaToday } from "@/shared/lib/dates";
 import type { OrgMember } from "@/modules/organization/types";
 import { json, renderWithApi, type ApiHandler } from "@/test/api-harness";
 import { SalesNetworkMembersPage } from "./network-members";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/admin/sales-network", useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
+const query = vi.hoisted(() => ({ value: "" }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/admin/sales-network", useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams(query.value) }));
 
 afterEach(() => {
   cleanup();
   Swal.close();
   vi.unstubAllGlobals();
+  query.value = "";
 });
 
 const members = [
@@ -63,4 +66,23 @@ it("hides Deactivate on a team leader's own row but keeps it for the team", asyn
   const team = await openMenu("Jose Seller");
   expect(team.getByRole("menuitem", { name: "Deactivate" })).toBeInTheDocument();
   expect(team.queryByRole("menuitem", { name: "Reset Password" })).toBeNull();
+});
+
+it("opens on the sellers whose renewal is due and counts each kind", async () => {
+  query.value = "accreditation=renewal_due";
+  const today = manilaToday();
+  const record = (memberId: string, expiryDate: string) => ({ id: `acc-${memberId}`, memberId, aaNumber: `AAI-${memberId}`, classification: "IST", adminStatus: "active", effectiveDate: "2026-01-01", expiryDate, endDate: null, history: [] });
+  renderList("dev-admin", (url) => url.pathname === "/api/v1/accreditations" ? json({ items: [record("mem-sm-a", addDaysToDate(today, 5)!), record("mem-sm-b", addDaysToDate(today, -5)!)] }) : undefined);
+  expect(await screen.findByText("Jose Seller")).toBeInTheDocument();
+  expect(screen.queryByText("Nora Nologin")).toBeNull();
+  expect(screen.queryByText("Ramon Leader")).toBeNull();
+  expect(screen.getByText("Renewal Due").closest("[class*=rounded]")).toHaveTextContent("1");
+  expect(screen.getByRole("button", { name: /Download List/ })).toBeEnabled();
+});
+
+it("gives a team leader no company counts and no download", async () => {
+  renderList("dev-svd-a");
+  expect(await screen.findByText("Jose Seller")).toBeInTheDocument();
+  expect(screen.queryByText("Closed, Not Renewed")).toBeNull();
+  expect(screen.queryByRole("button", { name: /Download List/ })).toBeNull();
 });

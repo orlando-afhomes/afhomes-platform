@@ -27,6 +27,10 @@ export type ContractView = Contract & {
   missingCommissionRates: { role: CommissionRole; memberName: string | null }[];
   /** Stored signed Reservation Agreement PDFs in upload order. */
   signedAgreementFiles?: SignedAgreementFileView[];
+  /** Since when the signed agreement is missing; null when it is recorded or not expected. */
+  agreementWaitingSince?: string | null;
+  /** Detail endpoint only: why the Grant cannot print, or what to check first, because of the citizenship on record. */
+  grantCitizenship?: { block: boolean; text: string } | null;
   /** Detail endpoint only: who asked for the cancellation; null when that account no longer exists. */
   cancellationRequesterName?: string | null;
   /** Detail endpoint only; the paged list returns the same facts in `rowFlags`. */

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AreaPage } from "@/shared/components/admin";
 import { ADMIN_AREA_TABS } from "../navigation";
 import { useAdminAreaTabAccess } from "../use-navigation";
+import { OldRecordsTab } from "../components/old-records";
 import { ContractsActions, ContractsTab } from "./contracts-page";
 import { IgpActions, IgpTab, type IgpHeaderDialog } from "./igp-page";
 import { SalesTab } from "./sales-page";
@@ -18,6 +19,7 @@ export function SalesAreaPage() {
     contracts: () => <ContractsTab />,
     igp: () => <IgpTab headerDialog={igpDialog} onHeaderDialogClose={() => setIgpDialog(null)} historyOpen={igpHistoryOpen} onHistoryClose={() => setIgpHistoryOpen(false)} />,
     "scheme-guide": () => <SchemeGuidePanel />,
+    "old-records": () => <OldRecordsTab />,
   };
   const tabs = ADMIN_AREA_TABS.sales.map(({ value, label }) => ({ value, label, allowed: access[value], render: panels[value] }));
   return (

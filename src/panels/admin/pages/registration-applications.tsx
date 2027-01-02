@@ -4,6 +4,7 @@ import { ReadOpenedRecord, useUnreadRows } from "../notifications/record-read";
 
 import { Check, CircleCheck, Copy, Pencil, Wrench, X } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
 import { useRegistrationApplications, useRegistrationReview, useRequestPasswordReset } from "@/data/queries";
@@ -44,6 +45,7 @@ const APPLICATION_ORDER: TableOrder<RegistrationApplication> = {
 const ALL = "all";
 const STATUS_FILTER = [
   { value: ALL, label: "All statuses" },
+  { value: "waiting", label: "Waiting for the office" },
   ...(["submitted", "pending_review", "needs_info", "approved", "rejected"] as const).map((status) => ({ value: status, label: REGISTRATION_STATUS_LABEL[status] })),
 ];
 
@@ -127,7 +129,8 @@ export function RegistrationApplicationsPage({ embedded = false }: { embedded?: 
   const canReview = canReviewRegistrations(identity);
   const canDecide = canDecideRegistrations(identity);
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState(ALL);
+  const requested = useSearchParams()?.get("status");
+  const [status, setStatus] = useState(() => STATUS_FILTER.find((item) => item.value === requested)?.value ?? ALL);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [action, setAction] = useState<Action | null>(null);
   const [approvedStart, setApprovedStart] = useState(manilaToday());
@@ -137,7 +140,7 @@ export function RegistrationApplicationsPage({ embedded = false }: { embedded?: 
   const rows = useMemo(() => {
     const term = search.trim().toLowerCase();
     return all
-      .filter((item) => status === ALL || item.status === status)
+      .filter((item) => status === ALL || (status === "waiting" ? isAwaitingOffice(item.status) : item.status === status))
       .filter((item) => !term || [item.reference, applicantDisplayName(item.applicant), item.applicant.email, item.sponsorLabel].some((text) => text.toLowerCase().includes(term)))
       .sort((a, b) => (b.submittedAt ?? "").localeCompare(a.submittedAt ?? ""));
   }, [all, search, status]);

@@ -11,7 +11,7 @@ import {
  */
 export const TAB_ICONS: Record<string, LucideIcon> = {
   // Customers and sales
-  customers: Users, teams: UsersRound, import: Upload, export: Download, sales: ShoppingCart, contracts: FileText, schemes: Layers, "scheme-guide": ListChecks,
+  customers: Users, teams: UsersRound, import: Upload, export: Download, sales: ShoppingCart, contracts: FileText, schemes: Layers, "scheme-guide": ListChecks, "old-records": History,
   registrations: UserPlus,
   // Finance
   verification: ReceiptText, collections: Wallet, cancellations: CircleX, "month-end-close": CalendarDays, reconciliation: Scale,

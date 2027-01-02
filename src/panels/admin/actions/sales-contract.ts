@@ -56,11 +56,12 @@ export type SalesMenuProps = {
 };
 
 /** Approval does not attest to a signed agreement. */
-export function approveDealConfirm(approve: () => Promise<ApproveDealOutcome>): ConfirmRunInput {
+/** `warning` is the possible-duplicate text; without it the wording stays the same. */
+export function approveDealConfirm(approve: () => Promise<ApproveDealOutcome>, warning?: string): ConfirmRunInput {
   return {
     title: "Approve This Deal?",
-    description: "Approves the customer and sale. Record the signed agreement separately.",
-    confirmText: "Approve Deal",
+    description: `Approves the customer and sale. Record the signed agreement separately.${warning ? ` ${warning}` : ""}`,
+    confirmText: warning ? "Approve Anyway" : "Approve Deal",
     tone: "success",
     action: approve,
     successTitle: "Deal approved.",

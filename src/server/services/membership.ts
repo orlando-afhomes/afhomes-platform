@@ -11,6 +11,8 @@ import type { Actor } from "@/server/auth/actor";
 import { requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import { withDeemedClaim, writeClaim } from "@/server/services/card-claim";
 import type { CommissionEffects } from "@/server/services/commissions";
+import { familyAppOn } from "@/server/auth/family-session";
+import { familyAccessOf, loadFamilyAccess } from "@/server/services/family-access";
 import { appAccessOf, canGiveAppCode, endPortalFields, loadAppAccess, removeFormerPhotos } from "@/server/services/portal-access";
 import { endCardBookings } from "@/server/services/booking-write";
 import { nextIssue } from "@/server/services/card-service";
@@ -35,7 +37,7 @@ const visibleContract = async (actor: Actor, contractId: string): Promise<Contra
 export async function list(actor: Actor): Promise<MembershipView[]> {
   requireModuleAction(actor, "membership", "view");
   // The app access of every card is one extra read, and only for people who may give codes.
-  const [memberships, customers, products, appAccess] = await Promise.all([loadMemberships(), loadCustomers(), loadProducts(), canGiveAppCode(actor) ? loadAppAccess() : null]);
+  const [memberships, customers, products, appAccess, familyAccess] = await Promise.all([loadMemberships(), loadCustomers(), loadProducts(), canGiveAppCode(actor) ? loadAppAccess() : null, canGiveAppCode(actor) && familyAppOn() ? loadFamilyAccess() : null]);
   const asOf = today();
   const views: MembershipView[] = [];
   for (const row of memberships) {
@@ -59,6 +61,7 @@ export async function list(actor: Actor): Promise<MembershipView[]> {
       blockers: check.reasons,
       appAccess: appAccess ? appAccessOf(membership, appAccess.get(membership.id)) : null,
       appCodeProblem: appAccess ? appCodeProblem({ ...membership, replaced: Boolean(contract.contract.replacedByContractId) }, asOf) : null,
+      ...(familyAccess ? familyAccessOf(membership, contract.contract, customers.find((item) => item.id === membership.customerId)?.supplementaryHolder, familyAccess.get(membership.id)) : {}),
     });
   }
   return views;

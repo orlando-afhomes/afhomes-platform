@@ -1036,12 +1036,13 @@ export function useAccreditationRecord(id: string) {
   });
 }
 
-export function useRegistrationApplications() {
+export function useRegistrationApplications({ enabled = true } = {}) {
   const repositories = useRepositories();
   const { identity } = useDevIdentity();
   return useQuery({
     queryKey: ["registration-applications", identity.id],
     queryFn: ({ signal }) => repositories.registrations.list({ signal }),
+    enabled,
   });
 }
 
@@ -1115,11 +1116,12 @@ export function useRegistrationReview() {
   };
 }
 
-export function useAccreditations() {
+export function useAccreditations({ enabled = true } = {}) {
   const repositories = useRepositories();
   const { identity } = useDevIdentity();
   return useQuery({
     queryKey: ["accreditations", identity.id],
     queryFn: ({ signal }) => repositories.accreditations.list({ signal }),
+    enabled,
   });
 }

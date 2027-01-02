@@ -2,6 +2,7 @@ import { downPaymentCentavos, paymentSchemeTierTerms } from "@/modules/vip/rules
 import type { CustomerStatus } from "@/modules/customers/types";
 import type { SaleStatus } from "@/modules/sales/types";
 import type { PaymentScheme, VipProduct, VipTierCode } from "@/modules/vip/types";
+import { vipNumberIssueDate } from "@/modules/membership/rules";
 import { addDaysToDate, addMonthsToDate } from "@/shared/lib/dates";
 import type { BenefitsSnapshot, Contract, ScheduleItem } from "./types";
 
@@ -206,6 +207,14 @@ export function termsWaitForFinance(contract: Pick<Contract, "status" | "classif
   if (contract.status === "cancelled") return false;
   return ((contract.status === "submitted" || contract.status === "under_review") && nonStandardStage(contract) === "finance")
     || contract.termsAmendment?.status === "pending_finance" || contract.tierChange?.status === "pending_finance";
+}
+
+/** Since when the signed agreement is missing, counted from the VIP Number; null when it is recorded or not expected (the same cases as the Record Agreement button). */
+export function agreementWaitingSince(contract: Pick<Contract, "status" | "vipNumber" | "vipNumberIssuedDate" | "signedAgreementRecordedDate" | "replacedByContractId" | "cancellation">, saleStatus: string | null | undefined): string | null {
+  const open = contract.status === "submitted" || contract.status === "under_review" || contract.status === "finalized";
+  const saleOpen = saleStatus === "pending" || saleStatus === "confirmed" || saleStatus === "defaulted";
+  if (!open || !saleOpen || !contract.vipNumber || contract.signedAgreementRecordedDate || contract.replacedByContractId || contract.cancellation?.status === "requested") return null;
+  return contract.vipNumberIssuedDate ?? vipNumberIssueDate(contract.vipNumber);
 }
 
 /** The approver's queue: a requested terms or card level change. A Non-Standard level change is for the Super Administrator alone. */

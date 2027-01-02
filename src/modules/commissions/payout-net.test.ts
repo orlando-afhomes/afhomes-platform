@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { listPayouts, paybackNeedsCheck, selectedPayouts } from "./payout-net";
+import { listPayouts, paybackNeedsCheck, paybackStillPlanned, selectedPayouts } from "./payout-net";
 import type { CommissionPayoutList } from "./types";
 
 const item = (id: string, amountCentavos: number, extra = {}) => ({
@@ -13,6 +13,17 @@ const list = (offset: number, extra: Partial<CommissionPayoutList> = {}): Commis
 });
 
 describe("net payouts", () => {
+  it("does not treat a payback as taken until the payout it comes out of was sent", () => {
+    const clawback = (id: string, amountCentavos: number) => ({ id, recipientMemberId: "m1", recoveries: [{ date: "", actorId: "", amountCentavos, reference: `PAYOUT-OFFSET:list:${id}` }] }) as never;
+    const planned = (commissions: object[], own = clawback("k", 9_000), all = [own]) => paybackStillPlanned(own, [list(9_000)], commissions as never, all);
+    expect(planned([item("a", 10_000), item("b", 5_000)])).toBe(true);
+    expect(planned([item("a", 10_000, { status: "paid", payout }), item("b", 5_000, { status: "on_hold" })])).toBe(false);
+    expect(planned([item("a", 10_000, { status: "on_hold" }), item("b", 5_000, { status: "paid", payout })])).toBe(true);
+    // Two paybacks on one list: the sent payout must cover both.
+    expect(planned([item("a", 10_000, { status: "paid", payout }), item("b", 5_000)], clawback("k", 9_000), [clawback("k", 9_000), clawback("k2", 4_000)])).toBe(true);
+    expect(planned([], clawback("k", 0))).toBe(false);
+  });
+
   it("takes the payback out per seller and leaves held commissions out of the list", () => {
     expect(listPayouts(list(12_000), [item("a", 10_000), item("b", 5_000)])).toEqual([{ memberId: "m1", name: "Ana", grossCentavos: 15_000, paybackCentavos: 12_000, netCentavos: 3_000 }]);
     expect(listPayouts(list(5_000), [item("a", 10_000, { status: "on_hold" }), item("b", 5_000)])).toMatchObject([{ grossCentavos: 5_000, netCentavos: 0 }]);

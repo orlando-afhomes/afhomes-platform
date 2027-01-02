@@ -111,6 +111,7 @@ export const ADMIN_AREA_TABS = {
     { value: "igp", label: "Property Sales", formerHref: "/admin/sales/igp", rule: { grants: ["sales", "finance"] } },
     // Moved from VIP Products so sellers and the Clerk reach it without the Settings area.
     { value: "scheme-guide", label: "Payment Plans", formerHref: "/admin/sales", rule: { grants: ["vip-products", "sales"] } },
+    { value: "old-records", label: "Old Records", formerHref: "/admin/sales", rule: { grants: ["sales"], anyOf: ["history.enter", "history.approve"] } },
   ],
   finance: [
     { value: "verification", label: "Receipts", formerHref: "/admin/finance", rule: { grants: ["finance", "sales"], operation: "finance.verify" } },

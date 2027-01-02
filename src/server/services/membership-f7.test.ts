@@ -534,6 +534,8 @@ describe.skipIf(!up)("membership and Stay Points end to end (emulators)", () => 
     await run(admin, "settings", "remove", { what: "counter", key: "F7 Temp" });
     expect((await settings()).counters.map((item) => item.name)).not.toContain("F7 Temp");
     await run(admin, "settings", "counter", { name: "F7 Spa", hasOfficer: "true" });
+    // Points pay for rooms, so only this counter takes them.
+    await run(admin, "settings", "counter", { name: "F7 Hotel", hasOfficer: "true", hotelDesk: "true" });
 
     // Holidays are one list with Bookings: a removed day is gone there too, and adding it again brings it back.
     const { loadHolidayDates } = await import("@/server/repositories/booking");
@@ -602,13 +604,14 @@ describe.skipIf(!up)("membership and Stay Points end to end (emulators)", () => 
     await run(superAdmin, "entrance", "void", { reason: "F7 test" }, await visitRow(mistake));
 
     // Counter: the officer who approved cannot collect; the POS lines and daily check are recorded.
-    const slip = await run(admin, "counter", "slip", { card: pending.id, counter: "F7 Spa", type: "discount", amount: "500" });
+    const slip = await run(admin, "counter", "slip", { card: pending.id, counter: "F7 Spa", type: "discount", amount: "500", idChecked: "true" });
     const slipRow = (await rows("counter")).find((row) => row.kind === "Slip")!;
     await expect(run(admin, "counter", "collect", { method: "cash", collected: "100" }, slipRow.id)).rejects.toMatchObject({ code: "same_person" });
     await run(superAdmin, "counter", "collect", { method: "cash", collected: "100" }, slipRow.id);
     const number = /VS-\d{8}-\d{4}/.exec(slip.slip!)![0];
     const before = await spendable();
-    await run(admin, "counter", "slip", { card: pending.id, counter: "F7 Spa", type: "points", amount: "300" });
+    await expect(run(admin, "counter", "slip", { card: pending.id, counter: "F7 Spa", type: "points", amount: "300", idChecked: "true" })).rejects.toMatchObject({ code: "points_rooms_only" });
+    await run(admin, "counter", "slip", { card: pending.id, counter: "F7 Hotel", type: "points", amount: "300", idChecked: "true" });
     expect(await spendable()).toBe(before - 300);
     const paid = (await rows("counter")).find((row) => row.kind === "Slip" && row.summary.includes("300"))!;
     await expect(run(admin, "counter", "void", { reason: "F7 wrong amount" }, paid.id)).rejects.toMatchObject({ code: "second_person_required" });

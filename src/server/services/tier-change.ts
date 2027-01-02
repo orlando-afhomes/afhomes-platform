@@ -111,6 +111,7 @@ export async function requestTierChange(actor: Actor, id: string, input: TierCha
     if (!isPreparer(actor, contract)) throw invalid("Requesting a card level change is not allowed for this identity.");
   }
   if (!contract.vipNumber) throw conflict("vip_number_missing", "No VIP Number is issued yet. Change the level through Change Terms instead.");
+  if (contract.oldRecord) throw conflict("old_record", "This is an old record. A card level change would make new commission. Ask the company how to handle it first.");
   if (contract.status === "cancelled") throw conflict("contract_closed", "A cancelled contract cannot change its card level.");
   if (contract.replacedByContractId) throw conflict("already_replaced", "This contract was already replaced by a card level change.");
   if (isPendingChange(contract.tierChange)) throw conflict("tier_change_pending", "Resolve the current card level change before requesting another.");

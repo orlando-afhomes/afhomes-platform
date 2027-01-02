@@ -18,6 +18,20 @@ export function offsetTaken(clawback: CommissionClawback, listId: string): numbe
   return clawback.recoveries.reduce((sum, item) => sum + (references.includes(item.reference) ? item.amountCentavos : 0), 0);
 }
 
+/**
+ * True while a payback was planned out of a payout that has not reached the seller: nothing was taken from them yet, so that part
+ * cannot be given back.
+ */
+export function paybackStillPlanned(clawback: CommissionClawback, lists: readonly CommissionPayoutList[], commissions: readonly Commission[], clawbacks: readonly CommissionClawback[]): boolean {
+  const own = (item: { recipientMemberId: string }) => item.recipientMemberId === clawback.recipientMemberId;
+  return lists.some((list) => {
+    if (offsetTaken(clawback, list.id) <= 0) return false;
+    const listed = new Set(approvedIds(list));
+    const sent = totalOf(commissions.filter((item) => own(item) && listed.has(item.id) && item.payout));
+    return sent < clawbacks.filter(own).reduce((sum, item) => sum + offsetTaken(item, list.id), 0);
+  });
+}
+
 const totalOf = (items: readonly { amountCentavos: number }[]) => items.reduce((sum, item) => sum + item.amountCentavos, 0);
 
 function toRow(memberId: string, name: string, grossCentavos: number, taken: number): SellerPayout {

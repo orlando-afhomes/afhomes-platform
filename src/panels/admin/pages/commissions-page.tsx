@@ -17,8 +17,10 @@ import { AdminStatGrid, AdminStatCard } from "@/shared/components/admin";
 import { Ban, BadgeCheck, Check, CircleCheck, CircleSlash, Clock, HandCoins, ReceiptText, RotateCcw, SlidersHorizontal, X } from "lucide-react";
 import { AdjustDialog, awaitingConfirmation, canAdjustCommission, canCancelCommission, COMMISSION_COLUMNS, CommissionDetailsSheet, HoldDialog, menuItemButtons, PayEarlyDialog, PayoutDialog, readyToPay, type CommissionMenuItem } from "../components/commission-shared";
 import { clawbackBalance } from "@/modules/commissions/rules";
-import type { CommissionClawback, CommissionProduct } from "@/modules/commissions/types";
-import { MoneyField, TextField } from "@/shared/forms/modern";
+import { PAYOUT_METHODS, type CommissionClawback, type CommissionProduct } from "@/modules/commissions/types";
+import { MoneyField, SelectField, StandardDateField, TextField } from "@/shared/forms/modern";
+import { manilaToday } from "@/shared/lib/dates";
+import { ReportExport, type ReportColumn } from "../components/report-shell";
 import { formatBasisPoints, formatPeso, parsePesoToCentavos } from "@/shared/lib/money";
 import { formatDate } from "@/shared/lib/format-date";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
@@ -188,7 +190,7 @@ function recoveryText(item: CommissionClawback["recoveries"][number]): string {
 }
 
 function recoveryStatus(row: CommissionClawback): string {
-  return row.refundDueCentavos ? "Refund due" : row.writeOff ? "Not collected" : clawbackBalance(row) === 0 ? "Paid back" : "Owed";
+  return row.refundPaid ? "Refund paid" : row.refundDueCentavos ? "Refund due" : row.writeOff ? "Not collected" : clawbackBalance(row) === 0 ? "Paid back" : "Owed";
 }
 
 /** Recovery is shown to people who approve commissions or who have commission records of their own. */
@@ -205,7 +207,10 @@ export function useCommissionRecoveryVisible(): boolean {
 export function CommissionRecoveryPanel() {
   const canCollect = useOperation("commission.clawback.collect");
   const canWriteOff = useOperation("commission.clawback.writeOff");
-  const canManageRates = useAccessSnapshot().can("commissions", "edit");
+  const canPayout = useOperation("commission.payout");
+  const access = useAccessSnapshot();
+  const canDownload = access.operations.has("commission.approve") && access.can("reports", "view");
+  const canManageRates = access.can("commissions", "edit");
   const [addendumOpen, setAddendumOpen] = useState(false);
   const commissionsQuery = useCommissions();
   const commissions = useMemo(() => commissionsQuery.data ?? [], [commissionsQuery.data]);
@@ -214,6 +219,10 @@ export function CommissionRecoveryPanel() {
   const action = useCommissionClawbackAction();
   const [collecting, setCollecting] = useState<CommissionClawback | null>(null);
   const [writeOff, setWriteOff] = useState<CommissionClawback | null>(null);
+  const [refunding, setRefunding] = useState<CommissionClawback | null>(null);
+  const [undoing, setUndoing] = useState<CommissionClawback | null>(null);
+  const [paidDate, setPaidDate] = useState(manilaToday);
+  const [method, setMethod] = useState("");
   const [detailId, setDetailId] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [reference, setReference] = useState("");
@@ -228,10 +237,26 @@ export function CommissionRecoveryPanel() {
     { header: "Status", cell: ({ row }) => recoveryStatus(row.original) },
   ], [commissions]);
   if (!enabled) return null;
+  const paybackFile: ReportColumn<CommissionClawback>[] = [
+    { header: "Seller", value: (row) => sellerOf(row) },
+    { header: "Reason", value: (row) => humanize(row.trigger) },
+    { header: "Raised On", value: (row) => formatDate(row.raisedDate) },
+    { header: "Original Amount", value: (row) => formatPeso(row.amountCentavos) },
+    { header: "Paid Back", value: (row) => formatPeso(recoveredOf(row)) },
+    { header: "Balance", value: (row) => formatPeso(clawbackBalance(row)) },
+    { header: "Status", value: recoveryStatus },
+    { header: "Refund Due", value: (row) => (row.refundDueCentavos ? formatPeso(row.refundDueCentavos) : "") },
+    { header: "Refund Paid On", value: (row) => (row.refundPaid ? formatDate(row.refundPaid.date) : "") },
+    { header: "Refund Method", value: (row) => row.refundPaid?.method ?? "" },
+    { header: "Refund Reference", value: (row) => row.refundPaid?.reference ?? "" },
+  ];
   const sellerOf = (row: CommissionClawback) => commissions.find((item) => item.id === row.commissionId)?.recipientName ?? EMPTY;
   const itemsFor = (row: CommissionClawback): CommissionMenuItem[] => {
-    if (clawbackBalance(row) <= 0) return [];
     const items: CommissionMenuItem[] = [];
+    // A refund row has no balance left, so its actions come before the balance check.
+    if (canPayout && row.refundDueCentavos && !row.refundPaid) items.push({ key: "refundPaid", label: "Refund Paid", tone: "success", icon: HandCoins, onClick: () => { setDetailId(null); setError(undefined); setPaidDate(manilaToday()); setMethod(""); setReference(""); setRefunding(row); } });
+    if (canWriteOff && row.refundPaid) items.push({ key: "refundUndo", label: "Undo Refund Paid", tone: "danger", icon: RotateCcw, onClick: () => { setDetailId(null); setUndoing(row); } });
+    if (clawbackBalance(row) <= 0) return items;
     if (canCollect) items.push({ key: "collect", label: "Payback Received", tone: "success", icon: HandCoins, onClick: () => { setDetailId(null); setError(undefined); setAmount(""); setReference(""); setCollecting(row); } });
     if (canWriteOff) items.push({ key: "writeOff", label: "Not Collected", tone: "danger", icon: CircleSlash, onClick: () => { setDetailId(null); setWriteOff(row); } });
     return items;
@@ -239,7 +264,10 @@ export function CommissionRecoveryPanel() {
   const detail = detailId ? (query.data ?? []).find((row) => row.id === detailId) ?? null : null;
   return (
     <section className="tw:grid tw:min-w-0 tw:grid-cols-1 tw:gap-3" aria-label="Commission paybacks">
-      {canManageRates ? <div className="tw:flex tw:justify-end"><Button type="button" variant="outline" onClick={() => setAddendumOpen(true)}>Addendum Dates</Button></div> : null}
+      {canManageRates || (canDownload && query.data?.length) ? <div className="tw:flex tw:flex-wrap tw:justify-end tw:gap-2">
+        {canManageRates ? <Button type="button" variant="outline" onClick={() => setAddendumOpen(true)}>Addendum Dates</Button> : null}
+        {canDownload && query.data?.length ? <ReportExport report="Commission Paybacks" fileName="commission-paybacks" columns={paybackFile} rows={query.data} range={null} label="Download List" /> : null}
+      </div> : null}
       <QueryState isLoading={query.isLoading} error={query.error}>
         <DataTable data={query.data ?? []} caption="Commission Paybacks" emptyText="No payback records." getRowId={(row) => row.id}
           onRowOpen={(row) => setDetailId(row.id)} getRowLabel={(row) => `Open payback for ${sellerOf(row)}`}
@@ -260,6 +288,12 @@ export function CommissionRecoveryPanel() {
               { label: "Status", value: recoveryStatus(detail) },
               { label: "Raised on", value: formatDate(detail.raisedDate) },
               { label: "Refund due", value: detail.refundDueCentavos ? <Money value={detail.refundDueCentavos} /> : null },
+              ...(detail.refundPaid ? [
+                { label: "Refund paid on", value: formatDate(detail.refundPaid.date) },
+                { label: "Method", value: detail.refundPaid.method },
+                { label: "Reference", value: detail.refundPaid.reference },
+                { label: "Recorded by", value: detail.refundPaid.actorName },
+              ] : []),
             ],
           },
           {
@@ -286,6 +320,19 @@ export function CommissionRecoveryPanel() {
         <MoneyField label="Amount received" required value={amount} onChange={setAmount} />
         <TextField placeholder="How the seller paid it back, with its reference" label="Payback reference" required value={reference} onChange={setReference} />
       </FormDialog> : null}
+      {refunding ? <FormDialog open title="Refund Paid" description={`${sellerOf(refunding)}: ${formatPeso(refunding.refundDueCentavos ?? 0)}. Record this only after the money has reached the seller.`} submitText="Record Refund" pending={action.isPending} error={error}
+        onClose={() => setRefunding(null)} onSubmit={() => {
+          if (!paidDate || !method || !reference.trim()) { setError("Enter the date, the method and the reference."); return; }
+          void action.mutateAsync({ kind: "refundPaid", id: refunding.id, date: paidDate, method, reference })
+            .then(() => setRefunding(null)).catch((failure: Error) => setError(failure.message));
+        }}>
+        <StandardDateField label="Date Paid" required value={paidDate} onChange={setPaidDate} />
+        <SelectField label="Method" required value={method || undefined} options={PAYOUT_METHODS.map((item) => ({ value: item, label: item }))} onChange={setMethod} />
+        <TextField placeholder="Receipt or transfer number" label="Reference" required value={reference} onChange={setReference} />
+      </FormDialog> : null}
+      <ReasonDialog placeholder="Why was this record wrong?" open={undoing !== null} title="Undo Refund Paid" description="The refund shows as due again. The history keeps both records." confirmText="Undo Refund Paid" danger
+        successText="The refund is due again." onClose={() => setUndoing(null)}
+        onSubmit={(reason) => undoing ? action.mutateAsync({ kind: "refundUndo", id: undoing.id, reason }) : Promise.resolve()} />
       <ReasonDialog placeholder="Why can this balance not be collected?" open={writeOff !== null} title="Mark Balance as Not Collected" description="The original amount and collections stay in history." confirmText="Not Collected" danger
         successText="Marked as not collected." onClose={() => setWriteOff(null)}
         onSubmit={(reason) => writeOff ? action.mutateAsync({ kind: "writeOff", id: writeOff.id, reason }) : Promise.resolve()} />

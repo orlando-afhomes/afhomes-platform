@@ -1,9 +1,10 @@
 import "server-only";
 import type { ContractView } from "@/data/contracts/contract-repository";
-import type { DashboardOverview, SalesFigures } from "@/data/contracts/summary-repository";
+import type { CollectionRow, DashboardOverview, SalesFigures } from "@/data/contracts/summary-repository";
 import type { SaleView } from "@/data/contracts/sale-repository";
 import { changeWaitsForApproval, termsWaitForFinance } from "@/modules/contracts/rules";
-import { collectionStateFor, customerCollections, periodCollections, type CollectionState } from "@/modules/finance/rules";
+import { callDue } from "@/modules/finance/follow-up";
+import { collectionStateFor, customerCollections, dueWithin, periodCollections } from "@/modules/finance/rules";
 import { hasOperationPermission } from "@/modules/identity/permissions";
 import { requireAnyModule, requireModuleAction } from "@/server/auth/authorize";
 import { isSuperAdmin } from "@/server/auth/guards";
@@ -25,6 +26,9 @@ import { confirmedCountInPeriod, confirmedValueInPeriod, mySales, snapshotCounts
 import type { Actor } from "@/server/auth/actor";
 import { loadMembersFull, loadMemberships } from "@/server/repositories/records";
 import { visibleCustomerList } from "@/server/services/customers";
+import { latestFollowUps } from "@/server/services/follow-ups";
+import { loadVerifiedIgpPayments } from "@/server/services/igp-receipts";
+import { customersWithWaitingSlips, seesWaitingSlips } from "@/server/services/waiting-slips";
 import { listPage, type ListConfig, type ListQuery, type ListResult } from "@/server/services/list-page";
 import { paymentWithoutScope, salesInScope, visibleContractViews, visiblePaymentViews, visibleSaleViews } from "@/server/services/views";
 import { manilaToday } from "@/shared/lib/dates";
@@ -50,7 +54,8 @@ export async function receiptsSummary(actor: Actor, query: { from: string; to: s
   return { awaiting: payments.filter((payment) => payment.status === "submitted" || payment.status === "under_review").length, received, refunded, net };
 }
 
-export type CollectionRow = CollectionState & { contract: ContractView };
+const DUE_SOON_DAYS = 7;
+export type { CollectionRow };
 export type CollectionPage = ListResult<CollectionRow> & { receivablesCentavos: number };
 
 /**
@@ -59,7 +64,7 @@ export type CollectionPage = ListResult<CollectionRow> & { receivablesCentavos: 
  */
 export async function collectionsPage(actor: Actor, query: ListQuery): Promise<CollectionPage> {
   requireModuleAction(actor, "finance", "view");
-  const [contracts, payments, memberships] = await Promise.all([visibleContractViews(actor), visiblePaymentViews(actor), loadMemberships()]);
+  const [contracts, payments, memberships, followUps] = await Promise.all([visibleContractViews(actor), visiblePaymentViews(actor), loadMemberships(), latestFollowUps()]);
   const today = manilaToday();
   const byContract = new Map<string, ReturnType<typeof paymentWithoutScope>[]>();
   for (const payment of payments) {
@@ -67,15 +72,23 @@ export async function collectionsPage(actor: Actor, query: ListQuery): Promise<C
     list.push(paymentWithoutScope(payment));
     byContract.set(payment.contractId, list);
   }
-  const rowOf = (contract: ContractView): CollectionRow => ({ contract, ...collectionStateFor(contract, byContract.get(contract.id) ?? [], today) });
+  const rowOf = (contract: ContractView): CollectionRow => {
+    const rows = byContract.get(contract.id) ?? [];
+    return { contract, ...collectionStateFor(contract, rows, today), dueSoon: dueWithin(contract, rows, today, DUE_SOON_DAYS), followUp: followUps.get(contract.id) ?? null };
+  };
   const finalized = contracts.filter((contract) => contract.status === "finalized" && !contract.replacedByContractId).map(rowOf);
   const nonStandard = contracts.filter(termsWaitForFinance).map(rowOf);
   const held = new Set(memberships.filter((item) => item.financialHold).map((item) => item.contractId));
   const config: ListConfig<CollectionRow> = {
     id: (row) => row.contract.id,
     text: (row) => [row.contract.customerName],
-    status: (row, status) => (status === "on-hold" ? held.has(row.contract.id) : row.state === status),
-    sorts: { customer: (row) => row.contract.customerName.toLowerCase(), balance: (row) => row.balance, overdue: (row) => row.overdue },
+    status: (row, status) => (
+      status === "on-hold" ? held.has(row.contract.id)
+        : status === "due-soon" ? row.dueSoon !== null
+          : status === "call-due" ? row.state !== "settled" && callDue(row.followUp, today)
+            : row.state === status
+    ),
+    sorts: { customer: (row) => row.contract.customerName.toLowerCase(), balance: (row) => row.balance, overdue: (row) => row.overdue, due: (row) => row.dueSoon?.date ?? "9999-12-31", call: (row) => row.followUp?.nextCallDate ?? "9999-12-31" },
   };
   const nonStandardOnly = query.status === "nonstandard";
   const page = listPage(nonStandardOnly ? nonStandard : finalized, nonStandardOnly ? { ...query, status: undefined } : query, config);
@@ -106,7 +119,11 @@ export async function dashboardOverview(actor: Actor, range: { from: string; to:
   const today = manilaToday();
   const dates = dateSpan(from, to);
   const previous = previousPeriod(from, to);
-  const [customers, contracts, paymentRows, sales, members] = await Promise.all([visibleCustomerList(actor), visibleContractViews(actor), visiblePaymentViews(actor), visibleSaleViews(actor), loadMembersFull()]);
+  const seesCollections = hasOperationPermission(actor.identity, "finance.reports.view");
+  const [customers, contracts, paymentRows, sales, members, slips, property] = await Promise.all([
+    visibleCustomerList(actor), visibleContractViews(actor), visiblePaymentViews(actor), visibleSaleViews(actor), loadMembersFull(),
+    seesWaitingSlips(actor) ? customersWithWaitingSlips() : null, seesCollections ? loadVerifiedIgpPayments() : null,
+  ]);
   const payments = paymentRows.map(paymentWithoutScope);
   const isManager = hasOperationPermission(actor.identity, "sales.viewTeam");
   const mine = mySales(sales, memberId);
@@ -117,6 +134,7 @@ export async function dashboardOverview(actor: Actor, range: { from: string; to:
   return {
     customers: customers && {
       total: customers.length,
+      submitted: hasOperationPermission(actor.identity, "customers.approve") ? customers.filter((customer) => customer.status === "submitted").length : null,
       open: customers.filter((customer) => customer.status === "draft" || customer.status === "sent_back").length,
       ownDrafts: memberId ? customers.filter((customer) => customer.ownerMemberId === memberId && customer.status === "draft").length : 0,
       activity: buildActivityFeed({ customers }, 5),
@@ -128,6 +146,7 @@ export async function dashboardOverview(actor: Actor, range: { from: string; to:
       ownReturned: countReturnedContracts(ownContracts),
       open: contracts.filter((contract) => contract.status === "draft" || contract.status === "returned").length,
       cancellationRequests: countCancellationRequests(contracts),
+      awaitingAgreement: hasOperationPermission(actor.identity, "contracts.approve") ? contracts.filter((contract) => contract.agreementWaitingSince != null).length : null,
       nonStandardToConfirm: contracts.filter(termsWaitForFinance).length,
       changesToApprove: hasOperationPermission(actor.identity, "contracts.approve") ? contracts.filter((contract) => changeWaitsForApproval(contract, isSuperAdmin(actor))).length : 0,
       tierCounts: countByProduct(contracts.filter((contract) => contract.status !== "cancelled")),
@@ -135,6 +154,8 @@ export async function dashboardOverview(actor: Actor, range: { from: string; to:
     },
     payments: {
       pendingVerification: countPendingPaymentVerifications(payments),
+      slipsWaiting: slips && (customers ?? []).filter((customer) => slips.has(customer.id) && customer.status !== "rejected").length,
+      property: property && { gross: periodCollections(property, from, to).gross, adjusted: periodCollections(property, from, to).adjusted },
       returnedByMe: payments.filter((payment) => payment.status === "returned" && payment.submittedBy === actor.userId).length,
       dailyGross: dailySeries.gross,
       dailyAdjustments: dailySeries.adjustments,

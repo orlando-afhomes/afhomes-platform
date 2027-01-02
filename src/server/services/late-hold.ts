@@ -9,7 +9,7 @@ import { loadMembership, loadPaymentsOfContract } from "@/server/repositories/re
 import { today, transact, versionedUpdate } from "@/server/services/common";
 
 /** Saves the late payment review with its audit entry, only if the membership was not changed since it was read. */
-export async function saveLateReview(actor: Actor, membership: Membership, review: LateReview, action: string): Promise<Membership> {
+export async function saveLateReview(actor: Actor | null, membership: Membership, review: LateReview, action: string): Promise<Membership> {
   await transact(actor, {
     variableDefinitions: "$id: UUID!, $v: Int!, $review: Any!",
     fields: versionedUpdate("membership", "row", "id", "v", "lateReview: $review"),
@@ -23,13 +23,13 @@ export async function saveLateReview(actor: Actor, membership: Membership, revie
  * Puts the yearly gifts on hold the first time the limit is passed (doc 09, 2026-12-27). There is no scheduled job,
  * so it is recorded when the membership is read. Only Recheck or Confirm loss moves it afterwards.
  */
-export async function withLateHold(actor: Actor, membership: Membership, contract: Contract, payments?: Payment[]): Promise<Membership> {
+export async function withLateHold(actor: Actor | null, membership: Membership, contract: Contract, payments?: Payment[]): Promise<Membership> {
   const status = membership.lateReview?.status;
   // An older contract saved without a payment schedule has nothing that can be late.
   if (status === "held" || status === "lost" || membership.status === "cancelled" || !contract.schedule) return membership;
   const summary = lateSummary(contract, payments ?? await loadPaymentsOfContract(contract.id, null), today());
   if (!exceedsLateLimit(summary)) return membership;
-  const review: LateReview = { status: "held", date: today(), count: summary.count, days: summary.days, actorId: actor.userId };
+  const review: LateReview = { status: "held", date: today(), count: summary.count, days: summary.days, actorId: actor?.userId ?? "system" };
   try {
     return await saveLateReview(actor, membership, review, BUSINESS_AUDIT_ACTIONS.LATE_PAYMENT_HOLD_APPLIED);
   } catch (error) {

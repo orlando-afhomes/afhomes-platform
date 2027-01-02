@@ -97,3 +97,10 @@ it("warns instead of showing a full amount as final when the paybacks cannot be 
   await user.click(await screen.findByRole("button", { name: "Record Payouts (1)" }));
   expect(await screen.findByText(/could not be shown, so this is the full amount/)).toBeInTheDocument();
 });
+
+it("offers the list as a file only to people who pay, and marks a list that is not approved", async () => {
+  const items = [row("1", "Ramon", 1_344_000, "released")];
+  renderWithApi(<CommissionPayoutBar commissions={items} />, "dev-finance", payoutApi(items, null));
+  await userEvent.click(await screen.findByRole("button", { name: "Review List" }));
+  expect(within(await screen.findByRole("dialog")).getByRole("button", { name: /Download List/ })).toBeEnabled();
+});

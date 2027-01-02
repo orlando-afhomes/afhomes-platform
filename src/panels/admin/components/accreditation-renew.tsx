@@ -1,16 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { toast } from "sonner";
-import { notify } from "@/shared/components/modern/app-toaster";
 import { RefreshCw } from "lucide-react";
 import type { AccreditationRecord } from "@/modules/accreditation/types";
 import { isRenewalAllowed, manilaToday, parseManilaDateOnly } from "@/modules/accreditation/dates";
-import { useRenewAccreditation } from "@/data/queries";
-import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
 import { Button } from "@/shared/ui/button";
 import { ACCREDITATION_ROW_BUTTON, AccreditationActionRow } from "./accreditation-row";
-import { formatDate } from "@/shared/lib/format-date";
+import { RenewDialog } from "./renew-dialog";
 
 function openingMonth(expiryDate: string): string {
   const parts = parseManilaDateOnly(expiryDate);
@@ -24,7 +20,6 @@ function openingMonth(expiryDate: string): string {
  * A renewal issues a new AA number; the current number moves into the AA Number History.
  */
 export function AccreditationRenewAction({ record, memberName, canRenew }: { record: AccreditationRecord | null; memberName: string; canRenew: boolean }) {
-  const renew = useRenewAccreditation();
   const [open, setOpen] = useState(false);
 
   // Leavers and unapproved records are never renewed. A rights suspension does
@@ -37,31 +32,12 @@ export function AccreditationRenewAction({ record, memberName, canRenew }: { rec
   return (
     <>
       <AccreditationActionRow title="Renewal" description={allowed ? "Open now" : `Opens ${openingMonth(record.expiryDate)}`}>
-        <Button type="button" variant="outline" disabled={!allowed || renew.isPending} className={ACCREDITATION_ROW_BUTTON} onClick={() => setOpen(true)}>
+        <Button type="button" variant="outline" disabled={!allowed} className={ACCREDITATION_ROW_BUTTON} onClick={() => setOpen(true)}>
           <RefreshCw aria-hidden="true" />
           Renew
         </Button>
       </AccreditationActionRow>
-      <ConfirmDialog
-        open={open}
-        title="Renew Accreditation?"
-        description={`Renew the accreditation of ${memberName} today? A new accreditation number is issued for this month and is valid for one year from today. The current number ${record.aaNumber} is kept in the Accreditation Number History, and all sales, team and referrer links carry over.`}
-        confirmText="Renew" tone="success"
-        pending={renew.isPending}
-        onConfirm={() => {
-          void renew.mutateAsync({ recordId: record.id, expectedAaNumber: record.aaNumber ?? undefined }).then(
-            (renewed) => {
-              setOpen(false);
-              toast.success("Accreditation renewed.", { description: `New accreditation number ${renewed.aaNumber ?? ""}, valid until ${formatDate(renewed.expiryDate)}.` });
-            },
-            (err: unknown) => {
-              setOpen(false);
-              notify.actionError(err, "Renewal failed.");
-            },
-          );
-        }}
-        onClose={() => setOpen(false)}
-      />
+      {open ? <RenewDialog record={record} memberName={memberName} onClose={() => setOpen(false)} /> : null}
     </>
   );
 }

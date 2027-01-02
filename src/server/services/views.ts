@@ -2,11 +2,13 @@ import "server-only";
 import type { ContractView } from "@/data/contracts/contract-repository";
 import type { PaymentView } from "@/data/contracts/payment-repository";
 import type { SaleView } from "@/data/contracts/sale-repository";
-import { changeWaitsForApproval, finalizationHolds, termsWaitForFinance } from "@/modules/contracts/rules";
+import { grantCitizenship } from "@/modules/contracts/print-data";
+import { agreementWaitingSince, changeWaitsForApproval, finalizationHolds, termsWaitForFinance } from "@/modules/contracts/rules";
 import { daysPastDue, findSuggestedMatch, isFullySettled, paymentCountedDate, totalVerifiedCentavos } from "@/modules/finance/rules";
 import { mySales, referredSales, teamSales } from "@/modules/sales/rules";
 import type { Payment, PaymentAdjustment } from "@/modules/finance/types";
 import { hasOperationPermission } from "@/modules/identity/permissions";
+import { ApiError } from "@/server/api/errors";
 import { canSeeContractRecord, getCustomerScopeOwners, getVisibleCustomerIds, getVisibleMemberIds } from "@/modules/identity/record-scope";
 import type { Customer } from "@/modules/customers/types";
 import { restrictCustomer } from "@/modules/customers/rules";
@@ -68,6 +70,7 @@ function contractViewOf(row: ContractViewJoin, sales: Awaited<ReturnType<typeof 
   const sale = sales.get(row.id);
   return {
     ...contract,
+    agreementWaitingSince: agreementWaitingSince(contract, sale?.status),
     customerName: row.customer?.displayName ?? "Unknown customer",
     sellerName: row.sellerMember?.displayName ?? null,
     sale: sale ? { id: sale.id, status: sale.status as never, confirmedDate: sale.confirmedDate } : null,
@@ -98,8 +101,9 @@ const CONTRACT_LIST: ListConfig<ContractView> = {
     (status === "open" && (view.status === "draft" || view.status === "returned")) ||
     (status === "needs-review" && inReview(view)) ||
     (status === "waiting-finance" && termsWaitForFinance(view)) ||
+    (status === "awaiting-agreement" && view.agreementWaitingSince != null) ||
     (status === "cancellation-requested" && view.cancellation?.status === "requested"),
-  sorts: { recent: (view) => Date.parse(view.createdAt) || 0, customer: (view) => view.customerName.toLowerCase(), status: (view) => view.status },
+  sorts: { recent: (view) => Date.parse(view.createdAt) || 0, customer: (view) => view.customerName.toLowerCase(), status: (view) => view.status, agreement: (view) => view.agreementWaitingSince ?? "9999-12-31" },
   defaultSort: { key: "recent", dir: "desc" },
 };
 
@@ -176,6 +180,7 @@ export async function getContractView(actor: Actor, id: string): Promise<Contrac
   return {
     ...view,
     ...(view.cancellation ? { cancellationRequesterName: !requester ? null : (await dbRead<{ userAccounts: Array<{ displayName: string }> }>("query($ids: [UUID!]!) { userAccounts(where: { id: { in: $ids } }) { displayName } }", { ids: [requester] })).userAccounts[0]?.displayName ?? null } : {}),
+    ...(await grantNote(actor, view.customerId)),
     actionFlags: { ...saleActionFacts(sales.get(view.id) ?? null, payments), membershipActive: membership?.status === "active", hasCard: membership?.cardId != null },
   };
 }
@@ -365,6 +370,16 @@ export async function getSaleView(actor: Actor, id: string): Promise<SaleView> {
   const view = saleViewOf(result.sale, await adjustmentsBySale(result.sale.id));
   if (!canSeeSale(actor, view)) throw notFound("Sale");
   return view;
+}
+
+/** For the person who prints the Grant and may open this customer: only the sentence, never the citizenship itself. */
+async function grantNote(actor: Actor, customerId: string): Promise<Pick<ContractView, "grantCitizenship">> {
+  if (!hasOperationPermission(actor.identity, "vip-documents.print")) return {};
+  const customer = await getCustomerView(actor, customerId).catch((error: unknown) => {
+    if (error instanceof ApiError && (error.status === 403 || error.status === 404)) return null;
+    throw error;
+  });
+  return customer && !customer.restricted ? { grantCitizenship: grantCitizenship(customer) } : {};
 }
 
 // ---------------------------------------------------------------- customers and members

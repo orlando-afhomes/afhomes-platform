@@ -8,6 +8,7 @@ import { canSeeContractRecord } from "@/modules/identity/record-scope";
 import type { CardState, Membership } from "@/modules/membership/types";
 import { composeCustomerName } from "@/modules/customers/rules";
 import { hasOperationPermission } from "@/modules/identity/permissions";
+import { companionNow } from "@/modules/vip-work/rules";
 import type { Actor } from "@/server/auth/actor";
 import { requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import { dbRead, listAll } from "@/server/db";
@@ -210,7 +211,7 @@ export async function exportPosList(actor: Actor): Promise<PosListFile> {
     }
     const level = products.find((item) => item.code === membership.productCode)?.name ?? membership.productCode;
     for (const holder of holders) {
-      lines.push([holder.code, membership.cardId!, level, card.contract.benefits?.vipDiscountPercent ?? 0, holder.holderName, holder.holder, membership.cardState?.companion?.status ?? "active", membership.validityEndDate!].map(csvCell).join(","));
+      lines.push([holder.code, membership.cardId!, level, card.contract.benefits?.vipDiscountPercent ?? 0, holder.holderName, holder.holder, companionNow(membership.cardState?.companion, today()), membership.validityEndDate!].map(csvCell).join(","));
     }
     keys.push(cardKey(membership));
   }
@@ -227,7 +228,7 @@ export async function resolveCard(actor: Actor, code: string): Promise<CardLooku
   // shortcut: reads every membership; add an indexed code column when counter scanning gets busy (phase 9).
   for (const { membership, contract } of await usableCards(actor)) {
     const holder = (await holdersOf(membership, contract)).find((item) => item.code === code.trim());
-    if (holder) return { membershipId: membership.id, holder: holder.holder, holderName: holder.holderName, vipNumber: membership.cardId!, companionStatus: membership.cardState?.companion?.status ?? "active", validUntil: membership.validityEndDate };
+    if (holder) return { membershipId: membership.id, holder: holder.holder, holderName: holder.holderName, vipNumber: membership.cardId!, companionStatus: companionNow(membership.cardState?.companion, today()), validUntil: membership.validityEndDate };
   }
   throw notFound("Card");
 }

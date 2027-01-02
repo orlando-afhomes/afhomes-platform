@@ -4,6 +4,8 @@ import Link from "next/link";
 import { ArrowRight, Network } from "lucide-react";
 import type { UplineSummary } from "@/data/contracts/member-repository";
 import type { OrgMember } from "@/modules/organization/types";
+import type { AccreditationReminder } from "@/modules/accreditation/dates";
+import { formatDate } from "@/shared/lib/format-date";
 import { aaDisplay, teamDisplayName } from "@/modules/sales-network/display";
 import { DesignationBadge } from "@/shared/components/business/designation-badge";
 import { DetailList, DetailRow } from "@/shared/components/modern/detail-list";
@@ -14,6 +16,12 @@ import type { TeamContribution } from "../dashboard-metrics";
 
 const LINK_CLASS =
   "tw:inline-flex tw:min-h-11 tw:items-center tw:gap-1 tw:whitespace-nowrap tw:rounded-md tw:text-sm tw:font-medium tw:text-primary tw:underline-offset-4 tw:hover:underline tw:focus-visible:ring-3 tw:focus-visible:ring-ring/50 tw:focus-visible:outline-none tw:sm:min-h-8";
+
+const RENEWAL_TEXT: Record<AccreditationReminder, string> = {
+  renewal_due: "Renew now. Send your renewal papers to the office.",
+  expired_grace: "Expired. Send your renewal papers to the office this month.",
+  closed_not_renewed: "Expired and not renewed. Ask the office what to do next.",
+};
 
 function SubHeading({ children }: { children: string }) {
   return <h3 className="tw:mb-2 tw:text-sm tw:font-semibold tw:text-foreground">{children}</h3>;
@@ -33,6 +41,7 @@ export function SalesTeamOverview({
   loading,
   error,
   links,
+  accreditation,
 }: {
   currentMember: OrgMember | null;
   members: readonly OrgMember[];
@@ -43,6 +52,8 @@ export function SalesTeamOverview({
   loading: boolean;
   error: unknown;
   links: { members: boolean; genealogy: boolean };
+  /** The seller's own accreditation dates. */
+  accreditation?: { validUntil: string | null; reminder: AccreditationReminder | null };
 }) {
   const actions =
     links.members || links.genealogy ? (
@@ -84,6 +95,8 @@ export function SalesTeamOverview({
                 </DetailRow>
                 <DetailRow term="Team">{teamDisplayName(currentMember, members)}</DetailRow>
                 <DetailRow term="Accreditation Number">{aaDisplay(currentMember)}</DetailRow>
+                {accreditation?.validUntil ? <DetailRow term="Valid Until">{formatDate(accreditation.validUntil)}</DetailRow> : null}
+                {accreditation?.reminder ? <DetailRow term="Renewal">{RENEWAL_TEXT[accreditation.reminder]}</DetailRow> : null}
               </DetailList>
             ) : (
               <DashboardEmptyState>No account context is available.</DashboardEmptyState>

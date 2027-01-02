@@ -1,11 +1,15 @@
 "use client";
 
 import { useMemo } from "react";
-import { Building2, ChartColumn, ClipboardCheck, Coins, FilePenLine, FileText, Layers, ListChecks, UserCog, UserPlus, Users, Wallet } from "lucide-react";
-import { useEffectiveModuleIds, useMembers, useRoleApprovals } from "@/data/queries";
+import { Ban, Building2, CalendarClock, ChartColumn, CircleAlert, ClipboardCheck, CreditCard, Coins, FilePenLine, FileSignature, FileText, Layers, ListChecks, UserCheck, UserCog, UserPlus, UserRoundPen, Users, Wallet } from "lucide-react";
+import { useAccreditations, useEffectiveModuleIds, useMembers, useRegistrationApplications, useRoleApprovals } from "@/data/queries";
 import { useDashboardOverview, useMemberships, useOperation, useVipProducts } from "@/data/business-queries";
 import { useIgpRegister } from "@/data/igp-queries";
+import { canDecideRegistrations, isAwaitingOffice } from "@/modules/accreditation/registration";
+import { renewalReminder } from "@/modules/accreditation/eligibility";
+import { endsWithin } from "@/modules/membership/rules";
 import { confirmedValueInPeriod } from "@/modules/sales/rules";
+import { manilaToday } from "@/shared/lib/dates";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
 import { Money } from "@/shared/components/modern/money";
 import { InfoNote } from "@/shared/components/modern/detail-list";
@@ -42,6 +46,9 @@ export function AdminDashboard() {
   const canActivate = useOperation("membership.activate");
   const canVerifyPayments = useOperation("finance.verify");
   const canManageIgp = useOperation("igp.manage");
+  const canApproveCustomers = useOperation("customers.approve");
+  const canDecideCancellations = useOperation("finance.refund");
+  const canOversee = useOperation("sales-network.oversight");
   const { identity } = useDevIdentity();
   const isSuperAdmin = identity.status === "active" && identity.roles.includes("super_admin");
 
@@ -103,9 +110,25 @@ export function AdminDashboard() {
   const feed = useDashboardActivity(isAdminActivity);
   const activity = useMemo(() => toActivityEntries(feed.items), [feed.items]);
 
+  const today = manilaToday();
+  const queues = {
+    customers: canSeeCustomers && canApproveCustomers,
+    applications: granted.has("accreditation-registrations") && canDecideRegistrations(identity),
+    cancellations: granted.has("finance") && canDecideCancellations,
+    renewals: granted.has("sales-network-members") && canOversee,
+  };
+  const applications = useRegistrationApplications({ enabled: queues.applications });
+  const accreditations = useAccreditations({ enabled: queues.renewals });
+  const accreditationRecords = accreditations.data;
+  const renewalsDue = useMemo(() => {
+    const byMember = new Map<string, NonNullable<typeof accreditationRecords>>();
+    for (const record of accreditationRecords ?? []) byMember.set(record.memberId, [...(byMember.get(record.memberId) ?? []), record]);
+    return (members.data ?? []).filter((member) => renewalReminder(byMember.get(member.id), today) === "renewal_due").length;
+  }, [accreditationRecords, members.data, today]);
+
   const kpiCount = [canSeeCustomers, canSeeMembers, canReview, canSeeSales].filter(Boolean).length;
   const canApproveIgp = canSeeSales && canManageIgp;
-  const hasQueues = canReview || canSeePaymentQueue || canSeeActivation || canApproveIgp || isSuperAdmin;
+  const hasQueues = canReview || canSeePaymentQueue || canSeeActivation || canApproveIgp || isSuperAdmin || granted.has("membership") || Object.values(queues).some(Boolean);
   const chartLoading = overview.isLoading;
   const chartError = overview.error;
 
@@ -227,6 +250,28 @@ export function AdminDashboard() {
           secondary={
             hasQueues ? (
               <DashboardPendingActions>
+                {queues.customers ? (
+                  <DashboardPendingItem
+                    href="/admin/customers?status=submitted"
+                    label="Customers To Approve"
+                    count={data?.customers?.submitted ?? 0}
+                    icon={UserCheck}
+                    tone="brand"
+                    loading={overview.isLoading}
+                    error={overview.error}
+                  />
+                ) : null}
+                {queues.applications ? (
+                  <DashboardPendingItem
+                    href="/admin/sales-network?tab=registrations&status=waiting"
+                    label="Seller Applications"
+                    count={(applications.data ?? []).filter((application) => isAwaitingOffice(application.status)).length}
+                    icon={UserRoundPen}
+                    tone="brand"
+                    loading={applications.isLoading}
+                    error={applications.error}
+                  />
+                ) : null}
                 {canReview ? (
                   <DashboardPendingItem
                     href="/admin/sales?tab=contracts&status=needs-review"
@@ -258,6 +303,39 @@ export function AdminDashboard() {
                     tone="accent"
                     loading={igp.isLoading}
                     error={igp.error}
+                  />
+                ) : null}
+                {canReview ? (
+                  <DashboardPendingItem
+                    href="/admin/sales?tab=contracts&status=awaiting-agreement"
+                    label="Awaiting Signed Agreement"
+                    count={data?.contracts.awaitingAgreement ?? 0}
+                    icon={FileSignature}
+                    tone="accent"
+                    loading={overview.isLoading}
+                    error={overview.error}
+                  />
+                ) : null}
+                {canApproveIgp ? (
+                  <DashboardPendingItem
+                    href="/admin/sales?tab=igp&status=no-payment"
+                    label="Property Sales With No Payment for 90 Days"
+                    count={igpSales.filter((sale) => sale.defaultReviewDue).length}
+                    icon={CircleAlert}
+                    tone="accent"
+                    loading={igp.isLoading}
+                    error={igp.error}
+                  />
+                ) : null}
+                {queues.cancellations ? (
+                  <DashboardPendingItem
+                    href="/admin/finance?tab=cancellations"
+                    label="Cancellation Requests"
+                    count={data?.contracts.cancellationRequests ?? 0}
+                    icon={Ban}
+                    tone="accent"
+                    loading={overview.isLoading}
+                    error={overview.error}
                   />
                 ) : null}
                 {isSuperAdmin ? (
@@ -300,6 +378,28 @@ export function AdminDashboard() {
                     count={countPendingMembershipActivations(memberships.data ?? [])}
                     icon={ListChecks}
                     tone="brand"
+                    loading={memberships.isLoading}
+                    error={memberships.error}
+                  />
+                ) : null}
+                {queues.renewals ? (
+                  <DashboardPendingItem
+                    href="/admin/sales-network?tab=members&accreditation=renewal_due"
+                    label="Accreditations To Renew"
+                    count={renewalsDue}
+                    icon={CalendarClock}
+                    tone="info"
+                    loading={accreditations.isLoading}
+                    error={accreditations.error}
+                  />
+                ) : null}
+                {granted.has("membership") ? (
+                  <DashboardPendingItem
+                    href="/admin/membership?status=ending-soon"
+                    label="Cards Ending in 60 Days"
+                    count={(memberships.data ?? []).filter((membership) => endsWithin(membership, today, 60)).length}
+                    icon={CreditCard}
+                    tone="info"
                     loading={memberships.isLoading}
                     error={memberships.error}
                   />

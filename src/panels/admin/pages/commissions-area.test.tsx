@@ -90,3 +90,36 @@ it("lets an Administrator record a leader's contract start date from Leader Allo
   expect(await screen.findByLabelText(/payroll month/i)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Contract Start Dates" })).toBeNull();
 });
+
+it("records a due refund as paid without sending an amount, and only an Administrator may undo it", async () => {
+  const user = userEvent.setup();
+  nav.tab = "recovery";
+  const due = { ...clawback, recoveries: [], amountCentavos: 0, refundDueCentavos: 45_000 };
+  const bodies: Record<string, unknown>[] = [];
+  const withRefund = (row: CommissionClawback) => (url: URL, init?: RequestInit) => {
+    if (url.pathname.startsWith("/api/v1/commissions/clawbacks/cb1/refund")) { bodies.push({ path: url.pathname, ...JSON.parse(String(init?.body)) }); return json({ ok: true }); }
+    return url.pathname === "/api/v1/commissions/clawbacks" ? json({ items: [row] }) : api(url);
+  };
+  renderWithApi(<CommissionsAreaPage />, "dev-finance", withRefund(due));
+  await user.click(await screen.findByRole("button", { name: /Actions for payback for Lucia Echo/ }));
+  await user.click(await screen.findByRole("menuitem", { name: "Refund Paid" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Refund Paid" }));
+  expect(dialog.getByText(/₱450\.00/)).toBeInTheDocument();
+  await user.click(dialog.getByRole("combobox"));
+  await user.click(await screen.findByRole("option", { name: "Cash" }));
+  await user.type(dialog.getByLabelText(/Reference/i), "RF-1");
+  await user.click(dialog.getByRole("button", { name: "Record Refund" }));
+  await waitFor(() => expect(bodies).toEqual([{ path: "/api/v1/commissions/clawbacks/cb1/refund-paid", date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), method: "Cash", reference: "RF-1" }]));
+  cleanup();
+
+  const paid = { ...due, refundPaid: { date: "2026-12-30", method: "Cash", reference: "RF-1", amountCentavos: 45_000, actorId: "f", actorName: "Finance", at: "2026-12-30T00:00:00Z" } };
+  for (const [who, offered] of [["dev-finance", false], ["dev-admin", true]] as const) {
+    renderWithApi(<CommissionsAreaPage />, who, withRefund(paid));
+    await user.click(await screen.findByRole("row", { name: "Open payback for Lucia Echo" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    expect(sheet.getByText("RF-1")).toBeInTheDocument();
+    expect(sheet.queryByRole("button", { name: "Refund Paid" })).toBeNull();
+    expect(Boolean(sheet.queryByRole("button", { name: "Undo Refund Paid" }))).toBe(offered);
+    cleanup();
+  }
+});

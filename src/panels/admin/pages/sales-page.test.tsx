@@ -13,6 +13,7 @@ vi.mock("@/data/access-snapshot", () => ({ useAccessSnapshot: () => ({ can: () =
 vi.mock("@/data/queries", () => ({ useEffectiveModuleIds: () => new Set(["sales"]), usePurgeSettings: () => ({}) }));
 vi.mock("@/data/business-queries", () => ({
   useApproveDeal: () => ({}),
+  useDuplicateCheck: () => async () => undefined,
   useMarkSaleDefaulted: () => ({}),
   useOperation: (operation: Parameters<typeof hasOperationPermission>[1]) => hasOperationPermission(test.identity!, operation),
   useSalesPage: test.salesPage,

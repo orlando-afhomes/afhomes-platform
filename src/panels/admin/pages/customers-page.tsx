@@ -8,8 +8,8 @@ import { customerRecordName } from "@/modules/customers/rules";
 import { useDeferredValue, useMemo, useState } from "react";
 import Link from "next/link";
 import { FileCheck, FileText, Plus, Users } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useApproveCustomer, useDeleteRejectedCustomer, useDiscardCustomerDraft, useOperation, useRejectCustomer, useSendBackCustomer } from "@/data/business-queries";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useApproveCustomer, useDeleteRejectedCustomer, useDiscardCustomerDraft, useDuplicateCheck, useOperation, useRejectCustomer, useSendBackCustomer } from "@/data/business-queries";
 import { useAccessSnapshot } from "@/data/access-snapshot";
 import { RowActionsMenu } from "@/shared/components/modern/row-menu";
 import { ConfirmDialog } from "@/shared/components/modern/confirm-dialog";
@@ -41,6 +41,8 @@ const STATUS_OPTIONS = [
   { value: "active_member", label: "Active Member" },
   { value: "inactive", label: "Inactive" },
 ];
+/** Not a stored status: customers whose payment slip still waits for a receipt. Only for people who enter receipts for everyone. */
+const SLIPS_OPTION = { value: "payment-slips", label: "Payment slip to enter" };
 
 const SORT_OPTIONS = [
   { value: "newest", label: "Newest first" },
@@ -64,7 +66,11 @@ export function CustomersTab() {
   const contractHref = useContractHref();
   // IR-4B0E: the server searches, filters, orders (newest first, sent-back and submitted ahead) and pages the directory.
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("all");
+  const access = useAccessSnapshot();
+  const seesSlips = access.operations.has("customers.viewAll") && access.operations.has("payments.submit");
+  const statusOptions = seesSlips ? [...STATUS_OPTIONS, SLIPS_OPTION] : STATUS_OPTIONS;
+  const requested = useSearchParams()?.get("status");
+  const [status, setStatus] = useState(() => [...STATUS_OPTIONS, SLIPS_OPTION].find((option) => option.value === requested)?.value ?? "all");
   const [sort, setSort] = useState("newest");
   const [page, setPage] = useState(1);
   const term = useDeferredValue(search.trim());
@@ -78,7 +84,6 @@ export function CustomersTab() {
   const approve = useApproveCustomer();
   const sendBack = useSendBackCustomer();
   const reject = useRejectCustomer();
-  const access = useAccessSnapshot();
   const canManage = access.can("customers", "edit");
   // Sellers start and edit only their own draft (doc 04 section 5).
   const canDraft = access.can("customers", "edit");
@@ -86,7 +91,8 @@ export function CustomersTab() {
   const canApprove = useOperation("customers.approve");
   const canPrepare = useOperation("contracts.prepare");
   const contractLinks = customers.data?.contractLinks;
-  const [reviewTarget, setReviewTarget] = useState<{ customer: Customer; action: "approve" | "send_back" | "reject" } | null>(null);
+  const [reviewTarget, setReviewTarget] = useState<{ customer: Customer; action: "approve" | "send_back" | "reject"; warning?: string } | null>(null);
+  const checkDuplicates = useDuplicateCheck();
   const [preparingCustomer, setPreparingCustomer] = useState<Customer | null>(null);
   const [purgingCustomer, setPurgingCustomer] = useState<Customer | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -133,7 +139,7 @@ export function CustomersTab() {
         />
         <AdminStatCard label="Draft Records" value={draftCount.toLocaleString()} icon={FileText} tone="accent" loading={customers.isLoading} error={customers.error} />
       </AdminStatGrid>
-      <AdminFilterBar search={search} onSearch={(value) => { setSearch(value); setPage(1); setSelected(new Set()); }} searchLabel="Search customers" searchPlaceholder="Customer name or ID" filters={[{ label: "Customer status filter", value: status, onChange: (value) => { setStatus(value); setPage(1); setSelected(new Set()); }, options: STATUS_OPTIONS }, { label: "Sort customers", value: sort, onChange: (value) => { setSort(value); setPage(1); setSelected(new Set()); }, options: SORT_OPTIONS }]} />
+      <AdminFilterBar search={search} onSearch={(value) => { setSearch(value); setPage(1); setSelected(new Set()); }} searchLabel="Search customers" searchPlaceholder="Customer name or ID" filters={[{ label: "Customer status filter", value: status, onChange: (value) => { setStatus(value); setPage(1); setSelected(new Set()); }, options: statusOptions }, { label: "Sort customers", value: sort, onChange: (value) => { setSort(value); setPage(1); setSelected(new Set()); }, options: SORT_OPTIONS }]} />
       <div className="tw:flex tw:justify-end">
         <PurgeBulkButton type="customer" ids={[...selected]} onDone={() => setSelected(new Set())} />
       </div>
@@ -161,7 +167,7 @@ export function CustomersTab() {
                 onEdit: () => router.push(`/admin/customers/${row.id}/edit`),
                 onDiscard: () => discard.mutateAsync(row.id),
                 onDeleteRejected: () => deleteRejected.mutateAsync(row.id),
-                onApprove: () => setReviewTarget({ customer: row, action: "approve" }),
+                onApprove: () => void checkDuplicates({ customerId: row.id }).then((warning) => setReviewTarget({ customer: row, action: "approve", warning })),
                 onSendBack: () => setReviewTarget({ customer: row, action: "send_back" }),
                 onReject: () => setReviewTarget({ customer: row, action: "reject" }),
                 onContinueContract: link?.openContractEditable ? openContract : undefined,
@@ -179,8 +185,8 @@ export function CustomersTab() {
       <ConfirmDialog
         open={reviewTarget?.action === "approve"}
         title="Approve This Registration?"
-        description="The customer registration is approved. This does not activate a VIP membership."
-        confirmText="Approve" tone="success"
+        description={`The customer registration is approved. This does not activate a VIP membership.${reviewTarget?.warning ? ` ${reviewTarget.warning}` : ""}`}
+        confirmText={reviewTarget?.warning ? "Approve Anyway" : "Approve"} tone="success"
         pending={approve.isPending}
         onClose={() => setReviewTarget(null)}
         onConfirm={() => {

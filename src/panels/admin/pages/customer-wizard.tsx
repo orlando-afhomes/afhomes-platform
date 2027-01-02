@@ -11,7 +11,7 @@ import { ArrowLeft, ArrowRight, ArrowLeftRight, Banknote, CalendarClock, Calenda
 import { CustomerImageUploadError, CustomerValidationError } from "@/data/contracts/customer-repository";
 import { useAccreditations, useCreateCustomerDraft, useCustomerNumberPreview, useMembers } from "@/data/queries";
 import type { Customer } from "@/modules/customers/types";
-import { useCorrectCustomer, useOperation, usePaymentSchemes, useRegisterCustomer, useUpdateCustomerDraft, useVipProducts } from "@/data/business-queries";
+import { useCorrectCustomer, useDuplicateCheck, useOperation, usePaymentSchemes, useRegisterCustomer, useUpdateCustomerDraft, useVipProducts } from "@/data/business-queries";
 import { customerAttributionErrors, pendingAttributionMemberIds } from "@/modules/customers/attribution";
 import { validateCustomerForSubmit } from "@/modules/customers/rules";
 import { isEditableRegistration } from "@/modules/customers/review";
@@ -65,6 +65,7 @@ import { PaymentOptionGrid, type PaymentOption } from "../components/payment-car
 import { schemeCardContent } from "../components/scheme-content";
 import { VipCardChoiceGrid } from "../components/vip-choice";
 import { useAdminSidebar } from "../layouts/sidebar-context";
+import type { DuplicateFields } from "@/modules/customers/duplicates";
 
 /** Every way out of the new-customer wizard that is not a link elsewhere lands here, never on a half-reset earlier step. */
 const CUSTOMERS_HOME = "/admin/customers";
@@ -100,6 +101,9 @@ const STEP_KEYS: Record<number, string[]> = {
   [STEP_CUSTOMER]: ["firstName", "lastName", "dateOfBirth", "gender", "civilStatus", "mobileNumber", "address", "email", "citizenship", "tinNumber", "landline", "governmentIdNumber", "supplementaryHolder"],
   [STEP_SALES]: ["recommenderMemberId", "referrerMemberId", "referralDate", "referralReference", "ownerMemberId", "customerNumber", "consentDataPrivacy", "idReceivedCertified"],
 };
+
+const duplicateFields = ({ firstName, lastName, dateOfBirth, mobileNumber, email, governmentIdType, governmentIdNumber }: DuplicateFields): DuplicateFields =>
+  ({ firstName, lastName, dateOfBirth, mobileNumber, email, governmentIdType, governmentIdNumber });
 
 const LEGACY_WIZARD_STORAGE_KEY = "afhomes.customer-wizard.v1";
 const EMPTY_DRAFT = JSON.stringify(toDraft());
@@ -191,6 +195,8 @@ export function CustomerApplicationWizard({ existing, purchase }: { existing?: C
   // Sellers hold only customers.draft: they start and save their own draft, and the office completes and submits it (doc 04 section 5).
   const canDraft = useOperation("customers.draft");
   const canManage = useOperation("customers.manage");
+  const checkDuplicates = useDuplicateCheck();
+  const [duplicate, setDuplicate] = useState<string>();
   const canPrepare = useOperation("contracts.prepare");
   const canPay = useOperation("payments.submit");
   const products = useVipProducts();
@@ -545,7 +551,7 @@ export function CustomerApplicationWizard({ existing, purchase }: { existing?: C
     }
   };
 
-  const submitApplication = async () => {
+  const submitApplication = async (checked = false) => {
     if (busy) return;
     // Editing a submitted customer is an audited correction: collect the reason
     // first. Reservation evidence and acceptance belong to the original sale and
@@ -575,6 +581,14 @@ export function CustomerApplicationWizard({ existing, purchase }: { existing?: C
 
     setBusy(true);
     setAction("submit");
+    if (canManage && !checked) {
+      const warning = await checkDuplicates({ customerId: existing?.id, fields: duplicateFields(customerInput()) });
+      if (warning) {
+        setBusy(false);
+        setDuplicate(warning);
+        return;
+      }
+    }
     try {
       // Read at submit so a quick click never races the file read.
       const proofDataUrl = proofFile ? await readFileAsDataUrl(proofFile) : null;
@@ -946,6 +960,17 @@ export function CustomerApplicationWizard({ existing, purchase }: { existing?: C
           leave?.();
         }}
         onClose={() => { if (!busy) exit.dismiss(); }}
+      />
+
+      <AppAlert
+        open={duplicate !== undefined}
+        title="Submit This Application?"
+        description={duplicate ?? ""}
+        confirmText="Submit Anyway"
+        cancelText="Go Back"
+        tone="warning"
+        onConfirm={() => { setDuplicate(undefined); void submitApplication(true); }}
+        onClose={() => setDuplicate(undefined)}
       />
 
       {isSubmitted ? (

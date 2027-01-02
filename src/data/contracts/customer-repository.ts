@@ -1,6 +1,7 @@
 import type { MockAsyncOptions } from "@/data/contracts/async-options";
 import type { ListPageQuery, ListPageResult } from "@/data/contracts/list-page";
 import type { Customer, CustomerDraftInput } from "@/modules/customers/types";
+import type { DuplicateInput, DuplicateResult } from "@/modules/customers/duplicates";
 import type { ScanResult } from "@/modules/ocr/types";
 
 /** Stable ID ordering; cursors belong to the current identity's visible collection. */
@@ -15,6 +16,8 @@ export type ScanIdOptions = MockAsyncOptions & { probe?: boolean };
 export type PaymentSlip = { slipId: string; fileName: string; size: number; contentType: string; uploadedAt: string; url: string };
 
 export interface CustomerRepository {
+  /** Customers with some of the same details, among those this person may open. It changes nothing. */
+  duplicates(input: DuplicateInput, options?: MockAsyncOptions): Promise<DuplicateResult>;
   list(options?: MockAsyncOptions): Promise<Customer[]>;
   /** Additive cursor API for future large directories; list() remains compatible. Page sizes are 1–100. */
   listPage(query: CustomerPageQuery, options?: MockAsyncOptions): Promise<CustomerPage>;

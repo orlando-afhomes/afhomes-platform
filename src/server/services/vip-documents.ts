@@ -13,7 +13,7 @@ import { auditActorClass } from "@/modules/audit/event-access";
 import { activeRoles } from "@/modules/identity/active-roles";
 import { canSeeContractRecord } from "@/modules/identity/record-scope";
 import { manilaToday } from "@/modules/accreditation/dates";
-import { grantPrintBlockReason, printCustomerData, supportedPrintTier, templateKeyFor, type PrintDocumentInput, type SaleContacts } from "@/modules/contracts/print-data";
+import { grantCitizenship, grantPrintBlockReason, printCustomerData, supportedPrintTier, templateKeyFor, type PrintDocumentInput, type SaleContacts } from "@/modules/contracts/print-data";
 import { renderVipDocument, type PrintSources } from "@/modules/contracts/print-pdf";
 import { preferOpenContract } from "@/modules/contracts/rules";
 import type { Contract } from "@/modules/contracts/types";
@@ -115,6 +115,8 @@ export async function savedVipDocument(actor: Actor, id: string, kind: PrintDocu
     throw conflict("print_unavailable", "No Reservation Agreement is available for this contract.");
   }
   const customer = await scopedCustomer(actor, contract.customerId);
+  const citizenship = kind === "grant" ? grantCitizenship(customer) : null;
+  if (citizenship?.block) throw conflict("grant_citizenship", citizenship.text);
   const verifiedBy = [...new Set(payments.filter((item) => item.purpose === "reservation" && item.verifiedBy).map((item) => item.verifiedBy!))];
   const [contacts, verifiers] = await Promise.all([
     printContacts(contract.sellerMemberId, sale?.sale.referrerMemberId, contract.genealogy),

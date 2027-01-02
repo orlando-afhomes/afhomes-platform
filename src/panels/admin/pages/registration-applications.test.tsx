@@ -5,7 +5,7 @@ import { AppToaster } from "@/shared/components/modern/app-toaster";
 import { json, renderWithApi } from "@/test/api-harness";
 import { RegistrationApplicationsPage } from "./registration-applications";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/admin/sales-network", useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/admin/sales-network", useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 
 afterEach(() => {
   cleanup();

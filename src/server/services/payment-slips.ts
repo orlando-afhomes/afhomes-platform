@@ -5,6 +5,8 @@ import { getGrantedModuleIds, hasModuleAction, hasOperationPermission } from "@/
 import { ApiError } from "@/server/api/errors";
 import type { Actor } from "@/server/auth/actor";
 import { dbRead } from "@/server/db";
+import { slipWaits } from "@/modules/finance/waiting-slips";
+import { propertyEntries, type PropertyReceipts } from "./waiting-slips";
 import { loadCustomer } from "@/server/repositories/records";
 import { deletePaymentSlip, listPaymentSlips, readPaymentSlip, savePaymentSlip, type PaymentSlipFile } from "@/server/storage";
 import { conflict, notFound, transact } from "./common";
@@ -54,10 +56,10 @@ export async function uploadPaymentSlip(actor: Actor, id: string, bytes: Buffer,
   const customer = await customerFor(actor, id);
   if (!mayAdd(actor, customer)) throw new ApiError(403, "forbidden", "Only the office or the customer's own seller can add a payment slip. Send the slip to the Clerk.");
   if (customer.status === "rejected") throw conflict("customer_rejected", "This application was rejected, so a payment slip cannot be added. Ask the Clerk what to do next.");
-  const latest = await dbRead<{ payments: { submittedAt: string }[] }>(
-    "query($c: UUID!) { payments(where: { contract: { customer: { id: { eq: $c } } } }, orderBy: [{ submittedAt: DESC }], limit: 1) { submittedAt } }", { c: customer.id });
-  const since = Date.parse(latest.payments[0]?.submittedAt ?? "") || 0;
-  if ((await listPaymentSlips(customer.id)).filter((slip) => Date.parse(slip.uploadedAt) > since).length >= MAX_WAITING_SLIPS) {
+  const latest = await dbRead<{ payments: { submittedAt: string }[]; igpSales: PropertyReceipts[] }>(
+    "query($c: UUID!) { payments(where: { contract: { customer: { id: { eq: $c } } } }, orderBy: [{ submittedAt: DESC }], limit: 1) { submittedAt } igpSales(where: { customer: { id: { eq: $c } } }) { customer { id } details } }", { c: customer.id });
+  const lastReceipt = [...latest.payments.map((row) => row.submittedAt), ...latest.igpSales.flatMap(propertyEntries).map((row) => row.at)].sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1);
+  if ((await listPaymentSlips(customer.id)).filter((slip) => slipWaits(slip.uploadedAt, lastReceipt)).length >= MAX_WAITING_SLIPS) {
     throw conflict("too_many_slips", `${MAX_WAITING_SLIPS} payment slips are already waiting. Ask the Clerk to enter the receipt first, then add more.`);
   }
   const meta = await savePaymentSlip(actor, customer.id, bytes, originalName);

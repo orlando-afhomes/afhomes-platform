@@ -730,10 +730,10 @@ export async function loadMemberDesignations(): Promise<Map<string, Designation>
 
 type ClawbackRow = {
   id: string; trigger: string; raisedDate: string; amountCentavos: string; refundDueCentavos: string | null;
-  recoveries: CommissionClawback["recoveries"] | null; writeOff: CommissionClawback["writeOff"] | null; version: number;
+  recoveries: CommissionClawback["recoveries"] | null; writeOff: CommissionClawback["writeOff"] | null; refundPaid: CommissionClawback["refundPaid"] | null; version: number;
   commission: Ref; sale: Ref; igpSale: Ref; recipientMember: Ref;
 };
-export const CLAWBACK_FIELDS = "id trigger raisedDate amountCentavos refundDueCentavos recoveries writeOff version commission { id } sale { id } igpSale { id } recipientMember { id }";
+export const CLAWBACK_FIELDS = "id trigger raisedDate amountCentavos refundDueCentavos recoveries writeOff refundPaid version commission { id } sale { id } igpSale { id } recipientMember { id }";
 
 export function toClawback(row: ClawbackRow): CommissionClawback {
   return {
@@ -742,6 +742,7 @@ export function toClawback(row: ClawbackRow): CommissionClawback {
     raisedDate: row.raisedDate, amountCentavos: int64ToCentavos(row.amountCentavos),
     recoveries: row.recoveries ?? [], writeOff: row.writeOff ?? null, version: row.version,
     ...(row.refundDueCentavos != null ? { refundDueCentavos: int64ToCentavos(row.refundDueCentavos) } : {}),
+    ...(row.refundPaid ? { refundPaid: row.refundPaid } : {}),
   };
 }
 

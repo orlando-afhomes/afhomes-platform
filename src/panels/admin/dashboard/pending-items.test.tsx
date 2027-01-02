@@ -16,14 +16,14 @@ afterEach(() => {
 
 const figures: SalesFigures = { daily: [], value: { current: 0, previous: 0 }, count: { current: 0, previous: 0 }, snapshot: { confirmed: 0, pending: 0, overall: 0 }, confirmedTierCounts: {} };
 const overview: DashboardOverview = {
-  customers: { total: 0, open: 6, ownDrafts: 0, activity: [] },
-  contracts: { total: 0, pendingReview: 0, returned: 0, ownReturned: 0, open: 5, cancellationRequests: 0, nonStandardToConfirm: 3, changesToApprove: 2, tierCounts: {}, activity: [] },
-  payments: { pendingVerification: 0, returnedByMe: 4, dailyGross: [], dailyAdjustments: [], gross: { current: 0, previous: 0 }, adjusted: { current: 0, previous: 0 }, activity: [] },
+  customers: { total: 0, submitted: 7, open: 6, ownDrafts: 0, activity: [] },
+  contracts: { total: 0, pendingReview: 0, returned: 0, ownReturned: 0, open: 5, cancellationRequests: 0, nonStandardToConfirm: 3, changesToApprove: 2, awaitingAgreement: 8, tierCounts: {}, activity: [] },
+  payments: { pendingVerification: 0, returnedByMe: 4, slipsWaiting: 9, property: null, dailyGross: [], dailyAdjustments: [], gross: { current: 0, previous: 0 }, adjusted: { current: 0, previous: 0 }, activity: [] },
   receivables: { rows: [], contractCount: 0, outstandingCentavos: 0, overdueCentavos: 0 },
   sales: { all: figures, mine: figures, team: figures, contributions: [], teamActivity: [], isManager: false },
 };
-const igpSale = (id: string, status: string, receipts: string[]) => ({ id, status, closedDealDate: null, adjustments: [], receipts: receipts.map((receipt) => ({ status: receipt })) });
-const sales = [igpSale("a", "pending", ["submitted"]), igpSale("b", "approved", ["submitted", "submitted"]), igpSale("c", "defaulted", ["submitted"]), igpSale("d", "approved", ["verified"])];
+const igpSale = (id: string, status: string, receipts: string[], defaultReviewDue = false) => ({ id, status, defaultReviewDue, closedDealDate: null, adjustments: [], receipts: receipts.map((receipt) => ({ status: receipt })) });
+const sales = [igpSale("a", "pending", ["submitted"]), igpSale("b", "approved", ["submitted", "submitted"]), igpSale("c", "defaulted", ["submitted"], true), igpSale("d", "approved", ["verified"])];
 
 function open(ui: React.ReactNode, identity: string) {
   const asked: string[] = [];
@@ -31,6 +31,8 @@ function open(ui: React.ReactNode, identity: string) {
     asked.push(url.pathname);
     if (url.pathname === "/api/v1/summaries/overview") return json(overview);
     if (url.pathname === "/api/v1/igp") return json({ sales, buyers: [], sellers: [], accreditations: [], thresholdBp: 0, grantTierRules: [], buyerMemberships: [] });
+    if (url.pathname === "/api/v1/collections") return json({ items: [], total: url.searchParams.get("status") === "due-soon" ? 11 : 12 });
+    if (url.pathname === "/api/v1/registrations") return json({ items: [{ status: "submitted" }, { status: "pending_review" }, { status: "needs_info" }] });
     if (url.pathname === "/api/v1/role-approvals") return json({ approvals: [{ id: "1", status: "pending" }, { id: "2", status: "approved" }], isSuperAdmin: true });
     return undefined;
   });
@@ -43,12 +45,18 @@ describe("to-do lines on the dashboards", () => {
     open(<FinanceDashboard />, "dev-finance");
     expect(await item("Contract Terms To Confirm: 3 pending")).toBe("/admin/finance?tab=collections&state=nonstandard");
     expect(await item("Property Receipts To Verify: 2 pending")).toBe("/admin/sales?tab=igp&status=receipts-to-verify");
+    expect(await item("Payments Due in 7 Days: 11 pending")).toBe("/admin/finance?tab=collections&state=due-soon");
+    expect(await item("Follow-Up Calls Due: 12 pending")).toBe("/admin/finance?tab=collections&state=call-due");
   });
 
   it("shows an Administrator the contract changes and property sales to approve, but not role requests", async () => {
     const asked = open(<AdminDashboard />, "dev-admin");
     expect(await item("Contract Changes To Approve: 2 pending")).toBe("/admin/sales?tab=contracts&status=changes-to-approve");
     expect(await item("Property Sales To Approve: 1 pending")).toBe("/admin/sales?tab=igp&status=pending");
+    expect(await item("Customers To Approve: 7 pending")).toBe("/admin/customers?status=submitted");
+    expect(await item("Awaiting Signed Agreement: 8 pending")).toBe("/admin/sales?tab=contracts&status=awaiting-agreement");
+    expect(await item("Property Sales With No Payment for 90 Days: 1 pending")).toBe("/admin/sales?tab=igp&status=no-payment");
+    expect(await item("Seller Applications: 2 pending")).toBe("/admin/sales-network?tab=registrations&status=waiting");
     expect(screen.queryByRole("link", { name: /Role Requests/ })).not.toBeInTheDocument();
     expect(asked).not.toContain("/api/v1/role-approvals");
   });
@@ -61,6 +69,7 @@ describe("to-do lines on the dashboards", () => {
   it("opens the matching filtered list from the Clerk's to-do list", async () => {
     open(<ClerkDashboard />, "dev-clerk");
     expect(await item("Returned Receipts To Correct: 4 pending")).toBe("/admin/sales?tab=contracts&status=returned-receipts");
+    expect(await item("Payment Slips To Enter: 9 pending")).toBe("/admin/customers?status=payment-slips");
     expect(await item("Contracts To Finish Or Fix: 5 pending")).toBe("/admin/sales?tab=contracts&status=open");
   });
 });

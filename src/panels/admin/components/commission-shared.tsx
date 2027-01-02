@@ -22,6 +22,7 @@ import { ImagePreview } from "@/shared/components/modern/image-preview";
 import { DetailActions } from "@/shared/components/modern/detail-actions";
 import { RecordDetailsSheet } from "@/shared/components/modern/record-sheet";
 import { PAYOUT_RELEASE_THRESHOLD_BP } from "@/modules/commissions/rules";
+import { IGP_STAGE_LABELS } from "@/modules/igp/commissions";
 import { paybackNeedsCheck, selectedPayouts, type SellerPayout } from "@/modules/commissions/payout-net";
 import { PAYOUT_METHODS, commissionRoleLabel, commissionStatusLabel, type PayoutMethod } from "@/modules/commissions/types";
 import { formatDate } from "@/shared/lib/format-date";
@@ -74,7 +75,7 @@ export const COMMISSION_COLUMNS: ColumnDef<CommissionView, unknown>[] = [
 
 
 export function payoutNote(item: CommissionView): string | null {
-  return item.status === "approved" && !item.payout && !releaseOpen(item) ? (item.payoutReleaseDate ? `Payout opens ${formatDate(item.payoutReleaseDate)}` : `Payout opens the month after ${RELEASE_PERCENT}% is verified`) : null;
+  return item.status === "approved" && !item.payout && !releaseOpen(item) ? (item.payoutReleaseDate ? `Payout opens ${formatDate(item.payoutReleaseDate)}` : `Payout opens the month after ${item.stage === "full" ? "full payment" : `${RELEASE_PERCENT}%`} is verified`) : null;
 }
 
 /** Details sheet shared by Commissions and Commission Payouts; the footer buttons come from the page's own actions. */
@@ -99,9 +100,11 @@ export function CommissionDetailsSheet({ detail, onClose, items }: { detail: Com
                   rows: [
                     { label: "Position", value: designationLabel(detail.recipientDesignation) },
                     { label: "Commission type", value: detail.role ? `${commissionRoleLabel(detail.role)} (${detail.role})` : null },
+                    ...(detail.product === "IGP" && detail.stage ? [{ label: "Stage", value: IGP_STAGE_LABELS[detail.stage] }] : []),
                     { label: "Contract value", value: <Money value={detail.basisCentavos} /> },
                     { label: "Sale number", value: detail.saleReference },
                     { label: "Rate", value: formatBasisPoints(detail.percentBp) },
+                    ...(detail.carriedCentavos ? [{ label: "Already paid on the old number", value: <Money value={detail.carriedCentavos} /> }] : []),
                     { label: "Amount", value: <Money value={detail.amountCentavos} /> },
                   ],
                 },

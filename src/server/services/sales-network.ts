@@ -187,7 +187,7 @@ export async function resolveReferralSponsor(code: string): Promise<ReferralSpon
 }
 
 // ---------------------------------------------------------------- member writes
-const newBranchId = () => `branch-${newId().slice(0, 8)}`;
+export const newBranchId = () => `branch-${newId().slice(0, 8)}`;
 
 async function hasActiveCustomRole(roleIds: readonly string[]): Promise<boolean> {
   const ids = [...new Set(roleIds.map(customRoleIdOf).filter((id): id is string => id !== null))];
@@ -199,7 +199,7 @@ async function hasActiveCustomRole(roleIds: readonly string[]): Promise<boolean>
   return result.customRoles.some((role) => role.status === "active");
 }
 
-function createHistoryEntry(actor: Actor, parentId: string | null, branchId: string): NonNullable<OrgMember["parentHistory"]>[number] {
+export function createHistoryEntry(actor: Actor, parentId: string | null, branchId: string): NonNullable<OrgMember["parentHistory"]>[number] {
   return { previousParentId: null, newParentId: parentId, previousBranchId: branchId, newBranchId: branchId, operation: "create", actorId: actor.userId, changedAt: nowIso() };
 }
 

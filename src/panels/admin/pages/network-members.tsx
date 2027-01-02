@@ -4,13 +4,13 @@ import { useUnreadRows } from "../notifications/record-read";
 
 import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { useRouter } from "next/navigation";
-import { ArrowDownAZ, ArrowUpAZ } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowDownAZ, ArrowUpAZ, CalendarClock, CircleX, Hourglass } from "lucide-react";
 import type { OrgMember } from "@/modules/organization/types";
 import type { TableOrder } from "@/shared/lib/table-order";
 import type { AccreditationRecord } from "@/modules/accreditation/types";
 import { useDevIdentity } from "@/shared/providers/identity-provider";
-import { useAccreditations, useChangeSalesNetworkMemberStatus, useDeleteSalesNetworkMember, useIssuePendingAccreditation, useMembers, useRenewAccreditation } from "@/data/queries";
+import { useAccreditations, useChangeSalesNetworkMemberStatus, useDeleteSalesNetworkMember, useIssuePendingAccreditation, useMembers } from "@/data/queries";
 import { designationLabel, resolveAccreditationDisplay, teamDisplayName } from "@/modules/sales-network/display";
 import { resolveRenewTarget, buildMemberMenuProps, memberDeleteBlock, memberDeleteConfirmation } from "../actions/sales-network";
 import { ConfirmDialog, NoticeDialog } from "@/shared/components/modern/confirm-dialog";
@@ -23,7 +23,12 @@ import { PageHeader } from "@/shared/components/modern/page-header";
 import { QueryState } from "@/shared/components/modern/query-state";
 import { DataTable, type ColumnDef, type DataTableColumnMeta } from "@/shared/components/modern/data-table";
 import { FilterBar } from "@/shared/components/modern/filter-bar";
-import { AdminPage } from "@/shared/components/admin";
+import { AdminPage, AdminStatCard, AdminStatGrid } from "@/shared/components/admin";
+import { getCurrentAccreditationRecord, renewalReminder } from "@/modules/accreditation/eligibility";
+import { ACCREDITATION_REMINDER_LABELS, manilaToday, type AccreditationReminder } from "@/modules/accreditation/dates";
+import { ReportExport, type ReportColumn } from "../components/report-shell";
+import { RenewDialog } from "../components/renew-dialog";
+import { humanize } from "@/shared/lib/humanize";
 import { StatusBadge } from "@/shared/components/modern/status-badge";
 import { useConfirmRun } from "@/shared/components/modern/use-confirm";
 import { Button } from "@/shared/ui/button";
@@ -59,7 +64,24 @@ const ACCREDITATION_ITEMS = withAll("All accreditation", [
   { value: "ended", label: "Ended" },
   { value: "cancelled", label: "Cancelled" },
   { value: "none", label: "No record" },
+  { value: "renewal_due", label: "Renewal due" },
+  { value: "expired_grace", label: "Expired, in grace" },
+  { value: "closed_not_renewed", label: "Closed, not renewed" },
 ]);
+const isReminder = (value: string): value is AccreditationReminder => value in ACCREDITATION_REMINDER_LABELS;
+type MemberFileRow = { member: OrgMember; team: string; record: AccreditationRecord | null; accreditation: string; reminder: AccreditationReminder | null };
+/** Work details only: no phone number, email address, birth date or home address. */
+const FILE_COLUMNS: ReportColumn<MemberFileRow>[] = [
+  { header: "Name", value: (row) => row.member.displayName },
+  { header: "Accreditation Number", value: (row) => row.member.aaNumber ?? "" },
+  { header: "Position", value: (row) => designationLabel(row.member.designation) },
+  { header: "Seller Type", value: (row) => (row.record ? designationLabel(row.record.classification) : "") },
+  { header: "Team", value: (row) => row.team },
+  { header: "Member Status", value: (row) => humanize(row.member.status) },
+  { header: "Accreditation", value: (row) => row.accreditation },
+  { header: "Valid Until", value: (row) => (row.record?.expiryDate ? formatDate(row.record.expiryDate) : "") },
+  { header: "Renewal", value: (row) => (row.reminder ? ACCREDITATION_REMINDER_LABELS[row.reminder] : "") },
+];
 
 /** Newest membership event first; suspended and inactive members rise ahead on the same date. */
 const MEMBER_ORDER: TableOrder<OrgMember> = {
@@ -86,11 +108,12 @@ export function SalesNetworkMembersPage({
   const { confirmRun, dialog: confirmDialog } = useConfirmRun();
   const { canReset, resetPassword, resetNotice } = useSellerReset(confirmRun);
 
+  const requested = useSearchParams()?.get("accreditation");
   const [search, setSearch] = useState("");
   const [designationFilter, setDesignationFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [teamFilter, setTeamFilter] = useState("all");
-  const [accreditationFilter, setAccreditationFilter] = useState("all");
+  const [accreditationFilter, setAccreditationFilter] = useState(() => ACCREDITATION_ITEMS.find((item) => item.value === requested)?.value ?? "all");
   const [sort, setSort] = useState<"newest" | "asc" | "desc">("newest");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const canSelectRows = usePurgeSelection();
@@ -105,7 +128,6 @@ export function SalesNetworkMembersPage({
   const { mutateAsync: changeStatus } = useChangeSalesNetworkMemberStatus();
   const { mutateAsync: deleteMember } = useDeleteSalesNetworkMember();
   const issuePending = useIssuePendingAccreditation();
-  const renewAccreditation = useRenewAccreditation();
 
   const members = useMemo(() => membersQuery.data ?? [], [membersQuery.data]);
 
@@ -130,6 +152,8 @@ export function SalesNetworkMembersPage({
     return map;
   }, [accreditationsQuery.data, members]);
 
+  const today = manilaToday();
+  const reminders = useMemo(() => new Map(members.map((member) => [member.id, renewalReminder(accreditationRecordsByMember.get(member.id), today)])), [members, accreditationRecordsByMember, today]);
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     return members
@@ -139,6 +163,7 @@ export function SalesNetworkMembersPage({
         if (teamFilter !== "all" && teamDisplayName(member, members) !== teamFilter) return false;
         if (accreditationFilter !== "all") {
           const state = resolveAccreditationDisplay(accreditationRecordsByMember.get(member.id));
+          if (isReminder(accreditationFilter) && reminders.get(member.id) !== accreditationFilter) return false;
           if (accreditationFilter === "none" && state.kind !== "none") return false;
           if (accreditationFilter === "pending" && !(state.kind === "action" && state.value === "pending")) return false;
           if (accreditationFilter === "accredited" && !(state.kind === "action" && state.value === "active")) return false;
@@ -152,7 +177,16 @@ export function SalesNetworkMembersPage({
         return term === "" || member.displayName.toLowerCase().includes(term) || (member.aaNumber ?? "").toLowerCase().includes(term) || oldNumberMatches;
       })
       .sort((a, b) => (sort === "asc" ? 1 : sort === "desc" ? -1 : 0) * a.displayName.localeCompare(b.displayName));
-  }, [members, search, designationFilter, statusFilter, teamFilter, accreditationFilter, accreditationRecordsByMember, sort]);
+  }, [members, search, designationFilter, statusFilter, teamFilter, accreditationFilter, accreditationRecordsByMember, reminders, sort]);
+
+  const canOversee = access.operations.has("sales-network.oversight");
+  const reminderCount = (reminder: AccreditationReminder) => [...reminders.values()].filter((value) => value === reminder).length;
+  const fileRows = useMemo<MemberFileRow[]>(() => filtered.map((member) => {
+    const records = accreditationRecordsByMember.get(member.id) ?? [];
+    const state = resolveAccreditationDisplay(records);
+    const accreditation = state.kind === "static" ? state.label : state.kind === "none" ? "No record" : state.kind === "ambiguous" ? "Review records" : state.value === "active" ? "Accredited" : humanize(state.value);
+    return { member, team: teamDisplayName(member, members), record: getCurrentAccreditationRecord(records), accreditation, reminder: reminders.get(member.id) ?? null };
+  }), [filtered, members, accreditationRecordsByMember, reminders]);
 
   const teamItems = useMemo(
     () => withAll("All teams", Array.from(new Set(members.map((member) => teamDisplayName(member, members)))).sort().map((team) => ({ value: team, label: team }))),
@@ -264,6 +298,13 @@ export function SalesNetworkMembersPage({
       title="Sales Network Members"
       crumbs={[{ label: "Sales Network" }, { label: "Members" }]}
     >
+      {canOversee ? (
+        <AdminStatGrid columns={3}>
+          <AdminStatCard label="Renewal Due" value={reminderCount("renewal_due").toLocaleString()} icon={CalendarClock} tone="warning" loading={accreditationsQuery.isLoading} error={accreditationsQuery.error} />
+          <AdminStatCard label="Expired, In Grace" value={reminderCount("expired_grace").toLocaleString()} icon={Hourglass} tone="accent" loading={accreditationsQuery.isLoading} error={accreditationsQuery.error} />
+          <AdminStatCard label="Closed, Not Renewed" value={reminderCount("closed_not_renewed").toLocaleString()} icon={CircleX} tone="danger" loading={accreditationsQuery.isLoading} error={accreditationsQuery.error} />
+        </AdminStatGrid>
+      ) : null}
       <FilterBar
         search={search}
         onSearch={(value) => { setSearch(value); setSelected(new Set()); }}
@@ -279,6 +320,7 @@ export function SalesNetworkMembersPage({
           {sort === "desc" ? <ArrowUpAZ aria-hidden="true" /> : <ArrowDownAZ aria-hidden="true" />}
           {sortLabel}
         </Button>
+        {canOversee && access.can("reports", "view") ? <ReportExport report="Sales Network Members" fileName="sales-network-members" label="Download List" columns={FILE_COLUMNS} rows={fileRows} range={null} disabled={membersQuery.isLoading || accreditationsQuery.isLoading} /> : null}
       </FilterBar>
       <div className="tw:flex tw:justify-end">
         <PurgeBulkButton type="member" ids={[...selected]} onDone={() => setSelected(new Set())} />
@@ -344,28 +386,7 @@ export function SalesNetworkMembersPage({
         }}
         onClose={() => setAccreditMember(null)}
       />
-      <ConfirmDialog
-        open={renewTarget !== null}
-        title="Renew Accreditation?"
-        description={`Renew the accreditation of ${renewTarget?.memberName ?? ""} today? A new accreditation number is issued for this month and is valid for one year from today. The current number ${renewTarget?.record.aaNumber} is kept in the Accreditation Number History, and all sales, team and referrer links carry over.`}
-        confirmText="Renew" tone="success"
-        pending={renewAccreditation.isPending}
-        onConfirm={() => {
-          const target = renewTarget;
-          if (!target) return;
-          void renewAccreditation.mutateAsync({ recordId: target.record.id, expectedAaNumber: target.record.aaNumber ?? undefined }).then(
-            (renewed) => {
-              setRenewTarget(null);
-              toast.success("Accreditation renewed.", { description: `New accreditation number ${renewed.aaNumber ?? ""}, valid until ${formatDate(renewed.expiryDate)}.` });
-            },
-            (err: unknown) => {
-              setRenewTarget(null);
-              notify.actionError(err, "Renewal failed.");
-            },
-          );
-        }}
-        onClose={() => setRenewTarget(null)}
-      />
+      {renewTarget ? <RenewDialog record={renewTarget.record} memberName={renewTarget.memberName} onClose={() => setRenewTarget(null)} /> : null}
     </AdminPage>
   );
 }

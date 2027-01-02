@@ -19,6 +19,8 @@ export type CommissionView = Commission & {
   rateAdjusted?: boolean;
   /** First date a payout may be recorded after the release month. */
   payoutReleaseDate: string | null;
+  /** Property (IGP) only: paid to the same person on the old number and already taken out of the amount. */
+  carriedCentavos?: number;
 };
 
 export interface CommissionRepository {
@@ -40,6 +42,9 @@ export interface CommissionRepository {
   setContractStartDate(memberId: string, startDate: string | null, options?: MockAsyncOptions): Promise<void>;
   recordRecovery(id: string, input: { amountCentavos: number; reference: string }, options?: MockAsyncOptions): Promise<void>;
   writeOff(id: string, reason: string, options?: MockAsyncOptions): Promise<void>;
+  /** The refund owed after a stopped sale was restored was paid to the seller, or that record was a mistake. */
+  recordRefundPaid(id: string, input: { date: string; method: string; reference: string }): Promise<void>;
+  undoRefundPaid(id: string, reason: string): Promise<void>;
   allowanceReviews(options?: MockAsyncOptions): Promise<{ reviews: AllowanceReview[]; members: { id: string; name: string; aaNumber: string | null; position: AllowanceReview["position"] }[] }>;
   /** Month figures per IST leader assembled from the month's business data (doc 08 section 15; F8.6). Read-only. */
   assembleAllowanceInputs(month: string, options?: MockAsyncOptions): Promise<AllowanceAssembly>;

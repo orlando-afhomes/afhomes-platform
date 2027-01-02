@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo } from "react";
-import { Ban, Building2, ChartColumn, Coins, HandCoins, Landmark, ListChecks, PieChart, ReceiptText, Scale, ShieldAlert, Wallet } from "lucide-react";
+import { Ban, BedDouble, Building2, CalendarClock, ChartColumn, Coins, HandCoins, Landmark, ListChecks, PhoneCall, PieChart, Receipt, ReceiptText, Scale, ShieldAlert, Wallet } from "lucide-react";
 import { useEffectiveModuleIds } from "@/data/queries";
-import { useCommissions, useDashboardOverview, useMemberships, useOperation } from "@/data/business-queries";
+import { useBookings, useCollectionsPage, useCommissions, useDashboardOverview, useMemberReceipts, useMemberships, useOperation } from "@/data/business-queries";
 import { useIgpRegister } from "@/data/igp-queries";
 import { Money } from "@/shared/components/modern/money";
 import { InfoNote } from "@/shared/components/modern/detail-list";
@@ -26,6 +26,7 @@ import {
 } from "../dashboard-metrics";
 import { CURRENT_SCOPE, SERIES_COLORS, periodScope, periodTrend, toActivityEntries } from "./dashboard-presentation";
 
+import { useAdminAreaTabAccess } from "../use-navigation";
 import { TeamPerformance } from "./team-performance";
 import { useDashboardActivity } from "./activity-feed";
 const RECEIVABLE_ROWS = [
@@ -97,7 +98,13 @@ export function FinanceDashboard() {
     cancellations: hasFinance && canDecideCancellations,
     holds: hasFinance && canReconcile,
     activation: granted.has("membership") && canActivate,
+    rooms: useAdminAreaTabAccess("bookings").stays && canVerify,
+    receipts: useAdminAreaTabAccess("stay-points")["member-receipts"],
   };
+  const dueSoon = useCollectionsPage({ limit: 1, page: 1, status: "due-soon" }, { enabled: queues.payments });
+  const callsDue = useCollectionsPage({ limit: 1, page: 1, status: "call-due" }, { enabled: queues.payments });
+  const bookings = useBookings(queues.rooms);
+  const memberReceipts = useMemberReceipts(queues.receipts);
   const hasQueues = Object.values(queues).some(Boolean);
 
   return (
@@ -241,6 +248,50 @@ export function FinanceDashboard() {
                     tone="info"
                     loading={igp.isLoading}
                     error={igp.error}
+                  />
+                ) : null}
+                {queues.payments ? (
+                  <DashboardPendingItem
+                    href="/admin/finance?tab=collections&state=due-soon"
+                    label="Payments Due in 7 Days"
+                    count={dueSoon.data?.total ?? 0}
+                    icon={CalendarClock}
+                    tone="info"
+                    loading={dueSoon.isLoading}
+                    error={dueSoon.error}
+                  />
+                ) : null}
+                {queues.payments ? (
+                  <DashboardPendingItem
+                    href="/admin/finance?tab=collections&state=call-due"
+                    label="Follow-Up Calls Due"
+                    count={callsDue.data?.total ?? 0}
+                    icon={PhoneCall}
+                    tone="accent"
+                    loading={callsDue.isLoading}
+                    error={callsDue.error}
+                  />
+                ) : null}
+                {queues.rooms ? (
+                  <DashboardPendingItem
+                    href="/admin/bookings?tab=stays"
+                    label="Room Payments To Approve"
+                    count={(bookings.data?.stays ?? []).filter((booking) => booking.status === "pending_payment").length}
+                    icon={BedDouble}
+                    tone="info"
+                    loading={bookings.isLoading}
+                    error={bookings.error}
+                  />
+                ) : null}
+                {queues.receipts ? (
+                  <DashboardPendingItem
+                    href="/admin/stay-points?tab=member-receipts"
+                    label="Member Receipts To Check"
+                    count={(memberReceipts.data ?? []).filter((receipt) => receipt.status === "sent").length}
+                    icon={Receipt}
+                    tone="info"
+                    loading={memberReceipts.isLoading}
+                    error={memberReceipts.error}
                   />
                 ) : null}
                 {queues.payouts ? (

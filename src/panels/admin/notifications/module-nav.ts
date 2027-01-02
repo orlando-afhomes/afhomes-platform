@@ -107,7 +107,7 @@ const ACTION_TABS: Partial<Record<AuditModule, Readonly<Record<string, string>>>
   },
   finance: {
     MONTH_CLOSED: "month-end-close", RECONCILIATION_SIGNED_OFF: "reconciliation", RECONCILIATION_VARIANCE_EXPLAINED: "reconciliation",
-    FINANCIAL_HOLD_APPLIED: "collections", FINANCIAL_HOLD_RELEASED: "collections",
+    FINANCIAL_HOLD_APPLIED: "collections", FINANCIAL_HOLD_RELEASED: "collections", COLLECTION_FOLLOW_UP_RECORDED: "collections",
     CLOSED_MONTH_CHANGED_AFTER_CLOSE: "month-end-close",
   },
   sales: { IGP_SERIES_ISSUED: "igp", IGP_PROJECT_CREATED: "igp-projects", IGP_UNIT_CREATED: "igp-projects" },
@@ -117,6 +117,7 @@ const ACTION_TABS: Partial<Record<AuditModule, Readonly<Record<string, string>>>
     COMMISSION_RATE_PERIOD_CREATED: "rates", COMMISSION_RATE_PERIOD_UPDATED: "rates", COMMISSION_RATE_PERIOD_REMOVED: "rates",
     // Payout list and payout events open the default Commissions tab, which hosts the payout bar.
     COMMISSION_CLAWBACK_RAISED: "recovery", COMMISSION_CLAWBACK_RECOVERED: "recovery", COMMISSION_CLAWBACK_WRITTEN_OFF: "recovery",
+    COMMISSION_REFUND_PAID: "recovery", COMMISSION_REFUND_UNDONE: "recovery",
     COMMISSION_ALLOWANCE_REVIEWED: "allowances",
   },
   "stay-points": {

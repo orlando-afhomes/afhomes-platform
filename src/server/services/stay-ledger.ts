@@ -64,7 +64,7 @@ export function computeLedger(membership: Membership, contract: Contract, facts:
  * Activation Date is recorded the first time it occurs (doc 09 §8.5, §15.2).
  * `releasedBefore` records only gifts of an earlier date; the others are left for the next read.
  */
-export async function ledgerOf(actor: Actor, membership: Membership, contract: Contract, asOf = today(), releasedBefore?: string): Promise<PointsLedger | null> {
+export async function ledgerOf(actor: Actor | null, membership: Membership, contract: Contract, asOf = today(), releasedBefore?: string): Promise<PointsLedger | null> {
   membership = await withLateHold(actor, await withDeemedClaim(actor, membership), contract);
   if (!termsOf(membership, contract)) return null;
   const [persisted, movements, movement, { spends, refunds }, waivers] = await Promise.all([
@@ -107,7 +107,7 @@ export function entryWrites(membership: Membership, entries: readonly GiftLedger
   return { definitions, fields, variables, audits };
 }
 
-async function persistEntries(actor: Actor, membership: Membership, ledger: PointsLedger, persisted: GiftLedgerEntry[], releasedBefore?: string): Promise<void> {
+async function persistEntries(actor: Actor | null, membership: Membership, ledger: PointsLedger, persisted: GiftLedgerEntry[], releasedBefore?: string): Promise<void> {
   const fresh = unsavedEntries(ledger, persisted).filter((entry) => !(releasedBefore && isGiftRelease(entry) && entry.date >= releasedBefore));
   const deemed = membership.cardClaimDate ? addYearsToDate(membership.cardClaimDate, 2) : null;
   const recordPad = Boolean(ledger.padDate && !membership.deemedPadDate && deemed && ledger.padDate === deemed);

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpCircle, CalendarPlus, Contact, CreditCard, FileText, KeyRound, PackageCheck, Power, QrCode } from "lucide-react";
+import { ArrowUpCircle, CalendarPlus, Contact, CreditCard, FileText, KeyRound, PackageCheck, Power, QrCode, UserX, Users } from "lucide-react";
 import { toast } from "sonner";
 import { notify } from "@/shared/components/modern/app-toaster";
 import { useActivateMembership, useMemberships, useOperation } from "@/data/business-queries";
@@ -26,8 +26,10 @@ import { AppCodeDialog, appAccessText } from "./app-code";
 import { CardServiceDialog } from "./card-dialog";
 import { CardClaimDialog } from "./claim-dialog";
 import { CardQrSheet } from "./card-qr";
+import { FamilyStopDialog } from "./family-stop";
 import { ContactDialog, ExtraYearsDialog, UpgradeDialog } from "./vip-changes";
-import { validUntilText } from "@/modules/membership/rules";
+import { endsWithin, validUntilText } from "@/modules/membership/rules";
+import { manilaToday } from "@/shared/lib/dates";
 
 /** Newest activation first; payment holds and pending activations rise ahead on the same date. */
 const MEMBERSHIP_ORDER: TableOrder<MembershipView> = {
@@ -45,7 +47,9 @@ const STATUS_FILTER_OPTIONS = [
   { value: "expired", label: "Expired" },
   { value: "cancelled", label: "Cancelled" },
   { value: "suspended", label: "Suspended" },
+  { value: "ending-soon", label: "Ending in 60 days" },
 ];
+const matchesStatus = (item: MembershipView, status: string) => status === "all" || (status === "ending-soon" ? endsWithin(item, manilaToday(), 60) : statusKey(item) === status);
 function MembershipStatusBadge({ item }: { item: MembershipView }) {
   if (item.status === "cancelled" && item.replacementPlanName) {
     return <BizBadge status="cancelled" label={`Cancelled · Replaced by ${item.replacementPlanName}`} />;
@@ -71,6 +75,8 @@ export function MembershipTable({ data, caption, emptyText, initialStatus = "all
   const [detailId, setDetailId] = useState<string | null>(null);
   const [servicing, setServicing] = useState<MembershipView | null>(null);
   const [coding, setCoding] = useState<MembershipView | null>(null);
+  const [familyCoding, setFamilyCoding] = useState<MembershipView | null>(null);
+  const [familyStop, setFamilyStop] = useState<MembershipView | null>(null);
   const [codeProblem, setCodeProblem] = useState<string | null>(null);
   const [claiming, setClaiming] = useState<MembershipView | null>(null);
   const [cardFor, setCardFor] = useState<MembershipView | null>(null);
@@ -84,7 +90,7 @@ export function MembershipTable({ data, caption, emptyText, initialStatus = "all
     STATUS_FILTER_OPTIONS.some((option) => option.value === initialStatus) ? initialStatus : "all",
   );
   const visible = useMemo(
-    () => data.filter((item) => (planFilter === "all" || item.productName === planFilter) && (statusFilter === "all" || statusKey(item) === statusFilter) && matchesSearch(search, item.customerName, item.cardId)),
+    () => data.filter((item) => (planFilter === "all" || item.productName === planFilter) && matchesStatus(item, statusFilter) && matchesSearch(search, item.customerName, item.cardId)),
     [data, search, planFilter, statusFilter],
   );
   const planOptions = useMemo(() => optionsFrom("All plans", data.map((item) => item.productName)), [data]);
@@ -120,6 +126,7 @@ export function MembershipTable({ data, caption, emptyText, initialStatus = "all
     if (item.status === "active") {
       if (canActivate && item.fullSettlementDate && !item.cardClaimDate) items.push({ key: "claim", label: "Picked Up", variant: "success", icon: PackageCheck, onClick: () => setClaiming(item) });
       if (canGiveCode && item.cardClaimDate) items.push({ key: "app-code", label: "App Code", variant: "violet", icon: KeyRound, onClick: () => (item.appCodeProblem ? setCodeProblem(item.appCodeProblem) : setCoding(item)) });
+      if (canGiveCode && item.cardClaimDate && item.familyName) items.push({ key: "family-code", label: "Second Holder Code", variant: "cyan", icon: Users, onClick: () => (item.appCodeProblem ? setCodeProblem(item.appCodeProblem) : setFamilyCoding(item)) });
       if ((canRequestCard || canApproveCard) && item.cardId) items.push({ key: "qr", label: "Card QR", icon: QrCode, onClick: () => { setDetailId(null); setCardFor(item); } });
       if (canService && item.cardId) items.push({ key: "service", label: "Transfer Card", variant: "default", icon: CreditCard, onClick: () => setServicing(item) });
       if (canChange && item.cardId) {
@@ -128,6 +135,8 @@ export function MembershipTable({ data, caption, emptyText, initialStatus = "all
         items.push({ key: "upgrade", label: "Upgrade Points", icon: ArrowUpCircle, onClick: () => { setDetailId(null); setUpgradeFor(item); } });
       }
     }
+    // Also for a card that is suspended or expired, because its second cardholder can still look.
+    if (canGiveCode && item.familyAccess && item.familyAccess.state !== "none") items.push({ key: "family-stop", label: "Stop Second Holder App", icon: UserX, danger: true, onClick: () => { setDetailId(null); setFamilyStop(item); } });
     items.push({ key: "contract", label: "Open Contract", variant: "indigo", icon: FileText, onClick: () => router.push(contractHref(item.contractId)) });
     return items;
   };
@@ -148,6 +157,8 @@ export function MembershipTable({ data, caption, emptyText, initialStatus = "all
       {cardFor ? <CardQrSheet membership={cardFor} onClose={() => setCardFor(null)} /> : null}
       {servicing ? <CardServiceDialog membership={servicing} onClose={() => setServicing(null)} /> : null}
       {coding ? <AppCodeDialog membership={coding} onClose={() => setCoding(null)} /> : null}
+      {familyCoding?.familyName ? <AppCodeDialog membership={familyCoding} second={familyCoding.familyName} onClose={() => setFamilyCoding(null)} /> : null}
+      {familyStop ? <FamilyStopDialog membership={familyStop} onClose={() => setFamilyStop(null)} /> : null}
       <NoticeDialog open={codeProblem !== null} title="App code cannot be given" description={codeProblem ?? ""} onClose={() => setCodeProblem(null)} />
       <FilterBar search={search} onSearch={setSearch} searchLabel="Search memberships" searchPlaceholder="Customer name or card ID" filters={[
         { label: "Plan filter", value: planFilter, onChange: setPlanFilter, options: planOptions },
@@ -176,6 +187,7 @@ export function MembershipTable({ data, caption, emptyText, initialStatus = "all
                     ...(detail.termsVersion ? [{ label: "Terms of Use version", value: detail.termsVersion }] : []),
                     ...(detail.signatureReference ? [{ label: "Signature kept at", value: detail.signatureReference }] : []),
                     ...(canGiveCode && detail.appAccess ? [{ label: "App access", value: appAccessText(detail.appAccess) }] : []),
+                    ...(canGiveCode && detail.familyName && detail.familyAccess ? [{ label: "Second cardholder app", value: `${detail.familyName}: ${appAccessText(detail.familyAccess)}` }] : []),
                   ],
                 },
                 ...(detail.status === "pending"

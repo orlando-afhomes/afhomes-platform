@@ -323,6 +323,7 @@ const ACTIVITY_LABELS: Record<string, string> = {
   PAYMENT_REFUNDED: "Payment refunded",
   MEMBERSHIP_ACTIVATED: "Membership activated",
   MEMBER_APP_CODE_GIVEN: "Member app code given",
+  MEMBER_APP_STOPPED: "Member app access stopped",
   MEMBER_POINTS_CLAIMED: "Member claimed points",
   MEMBER_AUTO_CLAIM_CHANGED: "Member changed automatic claiming",
   MEMBER_RECEIPT_SENT: "Member sent a receipt",

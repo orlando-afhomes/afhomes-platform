@@ -67,6 +67,8 @@ export type AdminOperation =
   | "reconciliation.manage"
   /** Approve a staff history-entry batch before its records are saved (Administrator, Super Administrator; never the person who entered it). Owner decision 2026-12-13. */
   | "history.approve"
+  /** Type and submit old sellers and old VIP sales (Clerk, Administrator, Super Administrator). Saving them needs another person with history.approve. */
+  | "history.enter"
   | "commission.approve"
   | "commission.payout"
   | "commission.payout.prepare"
@@ -351,6 +353,7 @@ export const SPECIAL_PERMISSION_GROUPS: ReadonlyArray<SpecialPermissionGroup> = 
       { operation: "finance.reconcile", label: "Finance reconciliation shortcut", description: "Show the reconciliation shortcut on the Finance dashboard." },
       { operation: "finance.reports.view", label: "Collections report", description: "View the Finance-only Payments Received report." },
       { operation: "reconciliation.manage", label: "Monthly Check", description: "Compare source totals, sign off or explain differences and switch the month." },
+      { operation: "history.enter", label: "Old records entry", description: "Type and submit sellers and VIP sales from before this system. Another Administrator approves them before they are saved." },
       { operation: "history.approve", label: "History approval", description: "Approve a staff history-entry batch before its records are saved. Administrator and Super Administrator only; never the person who entered it." },
       { operation: "commission.approve", label: "Commission approval", description: "Approve, cancel, edit a recorded rate or hold commissions, and save allowance reviews." },
       { operation: "commission.payout", label: "Commission payouts", description: "Record, confirm, bulk and void commission payouts." },
@@ -710,6 +713,7 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
     "finance.reports.view",
     "reconciliation.manage",
     "history.approve",
+    "history.enter",
     "commission.approve",
     "commission.payout",
     "commission.payout.prepare",
@@ -795,6 +799,7 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
     "finance.reports.view",
     "reconciliation.manage",
     "history.approve",
+    "history.enter",
     "sales-network.create",
     "sales-network.manage",
     "sales-network.transfer",
@@ -845,7 +850,7 @@ const ROLE_OPERATION_GRANTS: Record<DevRole, readonly AdminOperation[]> = {
   // Prototype counter actions are scoped to a scanned cardholder in the repositories.
   gsd: ["customers.lookup", "stay-points.enter", "promo-points.use", "redemption.book"],
   // Doc 01 §3.7/§3.8: the Clerk enters and completes; never approves (no finance.verify, contracts.approve, membership.activate).
-  clerk: ["vip.datefix.request", "customers.manage", "customers.draft", "customers.lookup", "sales.viewAll", "customers.viewAll", "contracts.prepare", "payments.submit", "stay-points.enter", "vip.pos.upload", "vip.stay.manage", "vip.entrance.record", "commission.payout.prepare", "igp.enter", "promo-points.use", "sales-network.create"],
+  clerk: ["vip.datefix.request", "customers.manage", "customers.draft", "customers.lookup", "sales.viewAll", "customers.viewAll", "contracts.prepare", "payments.submit", "stay-points.enter", "vip.pos.upload", "vip.stay.manage", "vip.entrance.record", "commission.payout.prepare", "igp.enter", "promo-points.use", "sales-network.create", "history.enter"],
   finance: [
     "sales.viewAll",
     "commission.viewAll",

@@ -8,6 +8,7 @@ import { requireModuleAction, requireOperation } from "@/server/auth/authorize";
 import { CONTRACT_FIELDS, loadCommissions, loadSales, loadVerifiedPayments, toContract, type ContractRow } from "@/server/repositories/records";
 import { listAll } from "@/server/db";
 import { loadIgpSales } from "@/server/services/igp";
+import { igpCommissionsOn } from "@/server/services/igp-commissions";
 import { loadVerifiedIgpPayments } from "@/server/services/igp-receipts";
 
 /**
@@ -40,12 +41,12 @@ export async function teamsReport(actor: Actor, range: { from: string; to: strin
   return teamMovement({ ...range, sales, contracts: contracts.map(toContract), payments, igpSales, igpPayments });
 }
 
-/** Monthly Approved and Paid VIP commission for the graphs; the same management permission as the team figures. */
+/** Monthly Approved and Paid commission for the graphs, with property (IGP) rows once they are created here; the same management permission as the team figures. */
 export async function commissionGraphsReport(actor: Actor, range: { from: string; to: string }) {
   requireOperation(actor, "finance.reports.view");
   requireModuleAction(actor, "reports", "view");
-  const [commissions, sales, contracts] = await Promise.all([
-    loadCommissions(), loadSales(), listAll<ContractRow>("contracts", CONTRACT_FIELDS),
+  const [commissions, sales, contracts, igpSales] = await Promise.all([
+    loadCommissions(), loadSales(), listAll<ContractRow>("contracts", CONTRACT_FIELDS), igpCommissionsOn() ? loadIgpSales() : undefined,
   ]);
-  return commissionMovement({ ...range, commissions, sales, contracts: contracts.map(toContract) });
+  return commissionMovement({ ...range, commissions, sales, contracts: contracts.map(toContract), igpSales });
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { switchedOn } from "@/server/services/vip-work/store";
 import { getAuth } from "firebase-admin/auth";
 import { activeRoles } from "@/modules/identity/active-roles";
 import type { Actor } from "@/server/auth/actor";
@@ -441,6 +442,24 @@ async function bookingRows(memberships: string[], customerId?: string): Promise<
 
 const bookingCounts = (rows: BookingRows) => ({ stayBookings: rows.stayBookings.length, stayWaits: rows.stayWaits.length, tableBookings: rows.tableBookings.length });
 
+/**
+ * An old-records batch keeps no name of a deleted record and no account that is gone. Its tables are read only while that feature is on,
+ * because the live database gets them together with the switch.
+ */
+function cleanOldRecords(actor: Actor, target: { savedIds?: string[]; accountIds?: string[] }, definitions: string[], fields: string[], variables: Record<string, unknown>): void {
+  if (!switchedOn("AFHOMES_OLD_RECORDS_LIVE")) return;
+  if (target.savedIds?.length) {
+    definitions.push("$oldSaved: [String!]!");
+    fields.push('oldRows: historyBatchRow_updateMany(where: { savedRecordId: { in: $oldSaved } }, data: { customerName: "Deleted", payload: null, followUp: null, openKey: null })');
+    variables.oldSaved = target.savedIds;
+  }
+  if (target.accountIds?.length) {
+    definitions.push("$oldAccounts: [UUID!]!", "$oldOwner: UUID!");
+    fields.push("oldBatches: historyBatch_updateMany(where: { enteredBy: { id: { in: $oldAccounts } } }, data: { enteredById: $oldOwner })");
+    Object.assign(variables, { oldAccounts: target.accountIds, oldOwner: actor.userId });
+  }
+}
+
 /** Points movements and room nights have no id of their own; they go with their stay or waiting-list entry. */
 function deleteBookings(rows: Record<string, string[]>, definitions: string[], fields: string[], variables: Record<string, unknown>): void {
   // Hotel stays booked at the desk are VIP records and hold rooms too.
@@ -510,6 +529,9 @@ async function planCustomer(customerId: string): Promise<CustomerPlan> {
   const portalAccesses = portalRows.map((row) => row.id);
   const portalSessions = portalAccesses.length ? await listIds("portalSessions", "{ access: { id: { in: $ids } } }", "$ids: [UUID!]!", { ids: portalAccesses }) : [];
   const portalFiles = portalRows.filter((row) => row.photoPath).length;
+  const familyAccesses = await listIds("portalFamilyAccesses", "{ _or: [ { membership: { id: { in: $ids } } }, { customer: { id: { eq: $id } } } ] }", "$ids: [UUID!]!, $id: UUID!", { ids: memberships, id: customerId });
+  const familySessions = familyAccesses.length ? await listIds("portalFamilySessions", "{ access: { id: { in: $ids } } }", "$ids: [UUID!]!", { ids: familyAccesses }) : [];
+  const followUps = contractIds.length ? await listIds("collectionFollowUps", "{ contract: { id: { in: $ids } } }", "$ids: [UUID!]!", { ids: contractIds }) : [];
   const bookings = await bookingRows(memberships, customerId);
   const { portalReceipts, receiptPhotos } = await receiptRows("{ _or: [ { membership: { id: { in: $ids } } }, { customer: { id: { eq: $id } } } ] }", "$ids: [UUID!]!, $id: UUID!", { ids: memberships, id: customerId });
 
@@ -534,7 +556,7 @@ async function planCustomer(customerId: string): Promise<CustomerPlan> {
     };
   }).filter((row) => row.changed);
 
-  const allIds = [customerId, ...contractIds, ...sales, ...paymentIds, ...memberships, ...igpSales, ...igpBuyerMemberships, ...paymentAdjustments, ...saleAdjustments, ...commissions, ...clawbacks, ...resortSpends, ...waivers, ...unmatched, ...portalAccesses, ...portalSessions, ...portalReceipts, ...serviceRequests, ...Object.values(bookings).flat()];
+  const allIds = [customerId, ...contractIds, ...sales, ...paymentIds, ...memberships, ...igpSales, ...igpBuyerMemberships, ...paymentAdjustments, ...saleAdjustments, ...commissions, ...clawbacks, ...resortSpends, ...waivers, ...unmatched, ...portalAccesses, ...portalSessions, ...familyAccesses, ...familySessions, ...followUps, ...portalReceipts, ...serviceRequests, ...Object.values(bookings).flat()];
   const auditIds = await auditIdsFor(allIds);
   const closedMonths = (await listAll<{ month: string }>("closedMonths", "month")).map((row) => row.month);
   const touchedMonths = new Set<string>();
@@ -564,6 +586,9 @@ async function planCustomer(customerId: string): Promise<CustomerPlan> {
     unmatchedReceipts: unmatched.length,
     portalAccesses: portalAccesses.length,
     portalSessions: portalSessions.length,
+    portalFamilyAccesses: familyAccesses.length,
+    portalFamilySessions: familySessions.length,
+    collectionFollowUps: followUps.length,
     portalReceipts: portalReceipts.length,
     ...bookingCounts(bookings),
     igpSales: igpSales.length,
@@ -595,7 +620,7 @@ async function planCustomer(customerId: string): Promise<CustomerPlan> {
     tables: {
       customers: [customerId],
       contracts: contractIds, sales, payments: paymentIds, paymentAdjustments, saleAdjustments, commissions, commissionClawbacks: clawbacks,
-      memberships, resortSpends, stayPointsWaivers: waivers, unmatchedReceipts: unmatched, portalAccesses, portalSessions, portalReceipts, vipServiceRequests: serviceRequests, vipRecords, ...bookings,
+      memberships, resortSpends, stayPointsWaivers: waivers, unmatchedReceipts: unmatched, portalAccesses, portalSessions, portalFamilyAccesses: familyAccesses, portalFamilySessions: familySessions, collectionFollowUps: followUps, portalReceipts, vipServiceRequests: serviceRequests, vipRecords, ...bookings,
       igpSales, igpBuyerMemberships, auditEvents: auditIds,
     },
   };
@@ -646,10 +671,14 @@ export async function purgeCustomer(actor: Actor, input: { customerId: string; c
   deleteStep("portalReceiptIds", "portalReceipt", plan.tables.portalReceipts);
   deleteStep("portalSessionIds", "portalSession", plan.tables.portalSessions);
   deleteStep("portalAccessIds", "portalAccess", plan.tables.portalAccesses);
+  deleteStep("familySessionIds", "portalFamilySession", plan.tables.portalFamilySessions);
+  deleteStep("familyAccessIds", "portalFamilyAccess", plan.tables.portalFamilyAccesses);
   deleteStep("vipRecordIds", "vipRecord", plan.tables.vipRecords);
   deleteStep("membershipIds", "membership", plan.tables.memberships);
   deleteStep("saleIds", "sale", plan.tables.sales);
   deleteStep("serviceRequestIds", "vipServiceRequest", plan.tables.vipServiceRequests);
+  deleteStep("followUpIds", "collectionFollowUp", plan.tables.collectionFollowUps);
+  cleanOldRecords(actor, { savedIds: plan.tables.contracts }, definitions, fields, variables);
   deleteStep("contractIds", "contract", plan.tables.contracts);
   deleteStep("igpBuyerMembershipIds", "igpBuyerMembership", plan.tables.igpBuyerMemberships);
   deleteStep("igpSaleIds", "igpSale", plan.tables.igpSales);
@@ -743,10 +772,13 @@ async function planSale(saleId: string): Promise<SalePlan> {
   const portalAccesses = portalRows.map((row) => row.id);
   const portalSessions = portalAccesses.length ? await listIds("portalSessions", "{ access: { id: { in: $ids } } }", "$ids: [UUID!]!", { ids: portalAccesses }) : [];
   const portalFiles = portalRows.filter((row) => row.photoPath).length;
+  const familyAccesses = memberships.length ? await listIds("portalFamilyAccesses", "{ membership: { id: { in: $ids } } }", "$ids: [UUID!]!", { ids: memberships }) : [];
+  const familySessions = familyAccesses.length ? await listIds("portalFamilySessions", "{ access: { id: { in: $ids } } }", "$ids: [UUID!]!", { ids: familyAccesses }) : [];
+  const followUps = await listIds("collectionFollowUps", "{ contract: { id: { eq: $id } } }", "$id: UUID!", { id: contractId });
   const bookings = await bookingRows(memberships);
   const { portalReceipts, receiptPhotos } = await receiptRows("{ membership: { id: { in: $ids } } }", "$ids: [UUID!]!", { ids: memberships });
   const lists = await payoutRewrites(commissions, clawbacks);
-  const allIds = [saleId, contractId, ...paymentIds, ...memberships, ...paymentAdjustments, ...saleAdjustments, ...unmatched, ...commissions, ...clawbacks, ...portalAccesses, ...portalSessions, ...portalReceipts, ...serviceRequests, ...Object.values(bookings).flat()];
+  const allIds = [saleId, contractId, ...paymentIds, ...memberships, ...paymentAdjustments, ...saleAdjustments, ...unmatched, ...commissions, ...clawbacks, ...portalAccesses, ...portalSessions, ...familyAccesses, ...familySessions, ...followUps, ...portalReceipts, ...serviceRequests, ...Object.values(bookings).flat()];
   const auditIds = await auditIdsFor(allIds);
   const closed = await closedMonthNames();
   const months = [
@@ -758,7 +790,7 @@ async function planSale(saleId: string): Promise<SalePlan> {
   const label = saleLabel(sale.contract?.vipNumber ?? null, sale.customer?.displayName ?? "Customer", sale.productCode);
   const tables = {
     payments: paymentIds, paymentAdjustments, saleAdjustments, commissions, commissionClawbacks: clawbacks,
-    memberships, portalAccesses, portalSessions, portalReceipts, unmatchedReceipts: unmatched, vipServiceRequests: serviceRequests, vipRecords, ...bookings, sales: [saleId], contracts: [contractId], auditEvents: auditIds,
+    memberships, portalAccesses, portalSessions, portalFamilyAccesses: familyAccesses, portalFamilySessions: familySessions, collectionFollowUps: followUps, portalReceipts, unmatchedReceipts: unmatched, vipServiceRequests: serviceRequests, vipRecords, ...bookings, sales: [saleId], contracts: [contractId], auditEvents: auditIds,
   };
   return {
     type: "sale", recordIds: [saleId], recordLabel: label, saleId, contractId,
@@ -766,7 +798,7 @@ async function planSale(saleId: string): Promise<SalePlan> {
     counts: {
       sales: 1, contracts: 1, payments: paymentIds.length, paymentAdjustments: paymentAdjustments.length,
       saleAdjustments: saleAdjustments.length, commissions: commissions.length, commissionClawbacks: clawbacks.length,
-      memberships: memberships.length, portalAccesses: portalAccesses.length, portalSessions: portalSessions.length, portalReceipts: portalReceipts.length, unmatchedReceipts: unmatched.length, vipServiceRequests: serviceRequests.length, vipRecords: vipRecords.length, ...bookingCounts(bookings), auditEvents: auditIds.length,
+      memberships: memberships.length, portalAccesses: portalAccesses.length, portalSessions: portalSessions.length, portalFamilyAccesses: familyAccesses.length, portalFamilySessions: familySessions.length, collectionFollowUps: followUps.length, portalReceipts: portalReceipts.length, unmatchedReceipts: unmatched.length, vipServiceRequests: serviceRequests.length, vipRecords: vipRecords.length, ...bookingCounts(bookings), auditEvents: auditIds.length,
     },
     files: payments.filter((row) => row.details?.evidence).length + contractDetails.reduce((sum, details) => sum + signedAgreementFilesOf(details as never).length, 0) + portalFiles + receiptPhotos,
     moneyCentavos,
@@ -816,10 +848,14 @@ export async function purgeSale(actor: Actor, input: { saleId: string; confirmat
   deleteStep("portalReceiptIds", "portalReceipt", plan.tables.portalReceipts);
   deleteStep("portalSessionIds", "portalSession", plan.tables.portalSessions);
   deleteStep("portalAccessIds", "portalAccess", plan.tables.portalAccesses);
+  deleteStep("familySessionIds", "portalFamilySession", plan.tables.portalFamilySessions);
+  deleteStep("familyAccessIds", "portalFamilyAccess", plan.tables.portalFamilyAccesses);
   deleteStep("vipRecordIds", "vipRecord", plan.tables.vipRecords);
   deleteStep("membershipIds", "membership", plan.tables.memberships);
   deleteStep("saleIds", "sale", plan.tables.sales);
   deleteStep("serviceRequestIds", "vipServiceRequest", plan.tables.vipServiceRequests);
+  deleteStep("followUpIds", "collectionFollowUp", plan.tables.collectionFollowUps);
+  cleanOldRecords(actor, { savedIds: plan.tables.contracts }, definitions, fields, variables);
   deleteStep("contractIds", "contract", plan.tables.contracts);
   deleteStep("auditIds", "auditEvent", plan.tables.auditEvents);
   plan.payoutLists.forEach((list, index) => {
@@ -1037,6 +1073,7 @@ export async function purgeMember(actor: Actor, input: { memberId: string; confi
   deleteStep("igpAccreditationIds", "igpAccreditation", plan.tables.igpAccreditations);
   deleteStep("vacancyIds", "seatVacancy", plan.tables.seatVacancies);
   deleteStep("statusEventIds", "accountStatusEvent", plan.tables.accountStatusEvents);
+  cleanOldRecords(actor, { savedIds: [plan.memberId], accountIds: plan.accountIds }, definitions, fields, variables);
   deleteStep("accountIds", "userAccount", plan.tables.userAccounts);
   deleteStep("memberIds", "member", plan.tables.members);
   deleteStep("auditIds", "auditEvent", plan.tables.auditEvents);
@@ -1153,6 +1190,7 @@ export async function purgeStaff(actor: Actor, input: { staffId: string; confirm
     variables[`department${index}`] = departmentId;
   });
   deleteStep("statusEventIds", "accountStatusEvent", plan.tables.accountStatusEvents);
+  cleanOldRecords(actor, { accountIds: plan.accountIds }, definitions, fields, variables);
   deleteStep("accountIds", "userAccount", plan.tables.userAccounts);
   deleteStep("staffIds", "staffMember", plan.tables.staffMembers);
   deleteStep("auditIds", "auditEvent", plan.tables.auditEvents);
@@ -1573,6 +1611,9 @@ export async function purgeAccount(actor: Actor, input: { accountId: string; con
     variables.waiverIds = plan.waiverIds;
     variables.requester = actor.userId;
   }
+  const handover: string[] = [];
+  cleanOldRecords(actor, { accountIds: plan.accountIds }, definitions, handover, variables);
+  fields.unshift(...handover);
   if (auditIds.length) {
     definitions.push("$auditIds: [UUID!]!");
     fields.push("audits: auditEvent_deleteMany(where: { id: { in: $auditIds } })");

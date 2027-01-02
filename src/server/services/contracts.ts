@@ -36,7 +36,7 @@ const isBroad = (actor: Actor) => hasOperationPermission(actor.identity, "sales.
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** The seller and their upline at recording time (doc 02, 13 section 4.3); later transfers never change it. */
-function genealogyOf(members: OrgMember[], memberId: string | null): GenealogyEntry[] {
+export function genealogyOf(members: OrgMember[], memberId: string | null): GenealogyEntry[] {
   const chain: GenealogyEntry[] = [];
   const seen = new Set<string>();
   let current = memberId ? members.find((member) => member.id === memberId) : undefined;

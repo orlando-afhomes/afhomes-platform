@@ -55,6 +55,20 @@ export function grantSnapshotBlockReason(contract: Pick<Contract, "validityYears
   return null;
 }
 
+/**
+ * The printed Grant says "Filipino". It is refused only for a customer clearly recorded as something else; a blank record and a second
+ * citizenship next to Filipino print with a warning.
+ */
+export function grantCitizenship(customer: { citizenship?: string | null; citizenshipCodes?: string[] | null }): { block: boolean; text: string } | null {
+  const codes = customer.citizenshipCodes ?? [];
+  const text = customer.citizenship?.trim().toLowerCase() ?? "";
+  const filipino = codes.length ? codes.includes("PH") : /filipin|philippine/.test(text);
+  if (!codes.length && !text) return { block: false, text: "The customer's citizenship is blank. The Grant says Filipino, so check it first." };
+  if (!filipino) return { block: true, text: "The Grant says the customer is Filipino, but the customer record says something else. Ask Legal for the right wording." };
+  const second = codes.length > 1 || (!codes.length && /[;,/&]| and /.test(text));
+  return second ? { block: false, text: "The customer has more than one citizenship. The Grant says Filipino only." } : null;
+}
+
 /** The first reason a Grant cannot print, or null when it is ready. */
 export function grantPrintBlockReason(contract: PrintContract, payments: readonly Payment[]): string | null {
   if (contract.replacedByContractId) return "This contract has been replaced.";

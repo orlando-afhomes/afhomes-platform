@@ -28,8 +28,9 @@ Nothing from stages 2 to 4 appears in stage 1: no claim button, QR, booking, buy
 7. **Same answer** (text, status, similar time) for an unknown number, a wrong PIN, a locked card and a card with no app access.
 8. **Sessions:** separate cookie `afhomes_member`, a random 32-byte token of which only the SHA-256 is stored, 30 days, HttpOnly, Secure, SameSite Lax. Staff and member cookies never work for each other.
 9. **Checked on every request:** session not ended or expired, access version unchanged, and the membership still belongs to the customer the access was given to. A transfer therefore cuts off the former holder at once.
-10. **Card states:** hold, suspended and expired may sign in and look, with a clear notice. Cancelled, replaced and transferred cards lose access. A card is expired on its validity end date (`today >= validityEndDate`), as in the points engine.
-11. **Primary cardholder only.** One VIP Number and PIN cannot tell two people apart. Gold family access needs its own design.
+10. **Card states:** hold, suspended and expired may sign in and look, with a clear notice. Cancelled, replaced and transferred cards lose access. The card still works on its validity end date and is expired from the next day (`today > validityEndDate`).
+11. **Primary cardholder only.** One VIP Number and PIN cannot tell two people apart. Gold family access needs its own design: see rule 12.
+12. **Second cardholder of a Gold card (stage 5).** Their own code, PIN, cookie and sessions, kept in two separate tables (`PortalFamilyAccess`, `PortalFamilySession`). The same staff give the code, after checking this person's own ID. View only: no points code, booking, receipt, picture or claim. Each request checks the card, its holder, its issue and the person on the customer record again, so a transfer, a replacement or another person on the record ends the access at once. Off on the live site until `AFHOMES_FAMILY_APP_LIVE=true`.
 
 ## Data rules
 - Member services take only the resolved session. No endpoint accepts a member, card or customer id from the browser.
@@ -142,6 +143,15 @@ Status: **built locally; not released.**
 - Points of nights not stayed, when the card changed during the stay (member bookings and the hotel desk): lost after a transfer; after a level change they join the points held for the new card.
 - The VIP Points Report also counts member bookings, by check-in month.
 - New nullable columns: `PortalAccess.seenMessages`, `PortalReceipt.photoPath`, `StayBooking.decidedAt`, `TableBooking.decidedAt`, `StayWait.offeredAt`. Answers given before these existed show no message.
+
+## Stage 5: second cardholder, planner, tour and booking emails (2027-01-02)
+
+- **Second cardholder (`/customer/family`):** sees the card, the points balance and its use, in neutral words. Bills being checked and late payments are the main cardholder's own matters and are not named. Staff give and stop the code on the card's page. **Stop** signs the person out but does not change the QR code printed on the card.
+- **Visit planner (`/customer/plan`):** the member picks days, people and what they want to do, and sees what each day needs. The plan stays on the phone. It books nothing and promises nothing.
+- **Photo tour (`/customer/tour`):** only pictures that the public site already shows.
+- **Booking emails:** after staff answer a room or table request, a short email with no amount, points, link or staff reason. Sent only when both `AFHOMES_EMAIL_LIVE` and `AFHOMES_BOOKING_EMAIL_LIVE` are on.
+- **Promo Points are not in the app.** The owner keeps them disabled.
+- **Turning the second cardholder app on again after an off period:** first end every open family access and session. Records that changed while it was off were not followed.
 
 ## Before production
 - Owner confirms the texts of the places and services page.

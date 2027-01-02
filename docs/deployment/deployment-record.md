@@ -102,3 +102,22 @@ Sample records use `@sample.afhomes.test` emails and "Sample" in names. They add
 **Email keys (set by the owner, never committed):** `AFHOMES_EMAILJS_SERVICE`, `AFHOMES_EMAILJS_TEMPLATE`, `AFHOMES_EMAILJS_PUBLIC`, `AFHOMES_EMAILJS_PRIVATE`. The template uses `to_email`, `to_name`, `subject`, `message` and, for points codes, `qr`.
 
 **Daily schedule:** `POST /api/v1/scheduled/vip` with header `x-schedule-secret` equal to `AFHOMES_SCHEDULE_SECRET`. Creating the Google schedule is a separate owner command. Without the secret every call is refused.
+
+## Added on 2027-01-02 (built locally, not released)
+
+**Order: update the database schema first, then release the app.** The new app reads the new columns; the old app ignores them.
+
+**Database changes (additive only):** tables `CollectionFollowUp`, `PortalFamilyAccess`, `PortalFamilySession`; columns `CommissionClawback.refundPaid`, four columns on `IssuedNumberReservation` (`source`, `note`, `reservedByUser`, `reservedAt`) and five on `HistoryBatchRow` (`openKey`, `enteredByUser`, `savedAt`, `lastError`, `followUp`).
+
+| Variable | Turns on | Waits for |
+|---|---|---|
+| `AFHOMES_FAMILY_APP_LIVE` | Member app of the second cardholder of a Gold card | Owner approval; end old family access first when turning it on again |
+| `AFHOMES_BOOKING_EMAIL_LIVE` | Emails about room and table requests (also needs `AFHOMES_EMAIL_LIVE`) | Approved email wording |
+| `AFHOMES_IGP_COMMISSION_LIVE` | Property (IGP) seller commission | Company rates, and a check of property sales already paid outside the system |
+| `AFHOMES_OLD_RECORDS_LIVE` | Typing old sellers and old VIP sales | Written totals from the official records |
+
+The follow-up notes, duplicate warning, paid refunds and downloads have no switch.
+
+Once old records are saved, do not use an older app release: it does not know the kept numbers. While Old Records is switched off, do not permanently delete an account that entered a batch.
+
+`GET /api/v1/health` answers only whether the site reaches its database, for an uptime monitor.

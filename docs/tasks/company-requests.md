@@ -25,3 +25,12 @@ If a document differs from the plan, update the plan and rules first, then switc
 > We email members about their VIP card and Stay Points: points released, hotel stay receipts, card and points expiry reminders, monthly statements and points codes. These emails are sent through EmailJS, an email delivery service, which receives the member's name, email address and the message. We do not allow it to use them for any other purpose. Email history is switched off on our templates.
 
 Add this to the Privacy Policy before switching email on. Confirm EmailJS terms and the template's history setting first.
+
+## Added on 2027-01-02
+
+| Needed | Why |
+|---|---|
+| Seller commission rates for property (IGP) sales, and a list of property commission already paid outside the system | Property commission stays off until both are checked |
+| Official totals of old sellers and old VIP sales | Old Records compares each batch with them |
+| Approval of the booking email wording | Booking emails stay off |
+| Approval of the second cardholder app and its Filipino text | The family app stays off |

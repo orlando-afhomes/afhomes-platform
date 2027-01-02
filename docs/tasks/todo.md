@@ -60,7 +60,7 @@ Plan: [allowance-rates.md](allowance-rates.md). Approved 2026-12-22.
 
 ## Phase 12: Staff history entry (separate authorization)
 
-- [ ] Build an in-app staff history-entry screen with one approval per batch. No workbook upload or separate workbook loader.
+- [ ] Build an in-app staff history-entry screen with one approval per batch. No workbook upload or separate workbook loader. (Built locally 2027-01-02, off on the live site until `AFHOMES_OLD_RECORDS_LIVE=true`. Still to do: the release, the entry itself and the comparison with the official records. Paid BA/PA history is not built.)
 - [ ] Scope: IST and OST accreditation and VIP sales with their existing card numbers, from January 2025 to the newest record. No old commissions or payouts. Reconcile the entered totals with the official historical records. Paid BA/PA history is the exception and must include proof of payment. Bring in every receipt with its number, date and amount (decided 2026-12-14).
 - [ ] **Already-paid BA/PA on a removed Closed Deal (deferred by the owner on 2026-12-13).** Offset the paid Business or Performance Allowance from the leader's future allowances instead of collecting cash, using the imported paid-allowance records above. Allowance reviews do not record paid disbursements today, so this cannot be built until that history exists. Paid Personal Bonus stays manual. Tests: a removed deal with paid BA/PA leaves an offset that reduces the next allowance.
 - [ ] Gaps to weigh then: IGP commissions are not built; leader payroll live rollout (Phase 13); reviews-due list; IST monthly summary; exports for payout list, roster, IGP, clawbacks and allowances; scheduled jobs and reminders; a management dashboard.

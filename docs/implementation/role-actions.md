@@ -562,3 +562,6 @@ Only real ambiguities found in the code and documents. **None of these is decide
 | `docs/tasks/todo.md` Phase 4 | Owner decisions 1–7 and Step 1 scope |
 
 **End of draft. No approval is claimed. Step 2 waits for the owner's review of this map.**
+
+## Added on 2027-01-02
+New actions are listed in the permission matrix under "Daily follow-up work and old records". The only new permission is `history.enter`. Every other new action uses an existing one.

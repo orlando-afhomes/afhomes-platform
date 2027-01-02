@@ -90,7 +90,7 @@ export function IgpSaleDialog({ register, sale, mode, canManage = true, onClose 
     };
   };
   return (
-    <IgpForm title={title} submitText={title} submitVariant={mode === "record" ? "default" : "warning"} description={mode === "reissue" ? "The old number stays in history. Its receipts move to the new number." : undefined} build={build} onClose={onClose}>
+    <IgpForm title={title} submitText={title} submitVariant={mode === "record" ? "default" : "warning"} description={mode === "reissue" ? "The old number stays in history. Its receipts move to the new number. Unpaid commission is recalculated on the new number." : undefined} build={build} onClose={onClose}>
       {mode === "record" && <SelectField label="Buyer" value={buyer} options={register.buyers} required onChange={setBuyer} />}
       {mode !== "correct" && <>
         <SelectField label="Project" value={projectId} options={projectOptions} required loading={catalog.isLoading} onChange={(value) => { setProjectId(value); setUnitId(""); }} />
@@ -255,7 +255,7 @@ export function IgpRecordDetailDialog({ sale, mode, documentKey, onClose }: {
   };
   return (
     <IgpForm title={title} submitText={mode === "document" ? "Save Document Details" : title} submitVariant={mode === "cancel" ? "destructive" : mode === "default" ? "warning" : "default"} build={build} onClose={onClose}
-      description={mode === "cancel" ? "Enter the refund decided by JA&D or the Property Owner." : undefined}>
+      description={mode === "cancel" ? "Enter the refund decided by JA&D or the Property Owner. Unpaid commission is put on hold. Paid commission must be paid back." : undefined}>
       {mode === "document" && document ? <>
         <StandardDateField label="Signature date" value={date} required onChange={setDate} />
         <TextField label="Signers" value={signers} required hint={`Expected signer: ${IGP_DOCUMENT_LABELS[document.key].signedBy}`} onChange={setSigners} />

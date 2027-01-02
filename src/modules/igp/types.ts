@@ -143,6 +143,8 @@ export type IgpSale = IgpIntake & IgpMilestones & {
   cancelledDate?: string | null;
   /** The sale was cancelled or stopped with its dated sales value already saved in `adjustments`, so nothing is worked out again. */
   valueSettled?: boolean;
+  /** When Create Commissions was last used on this sale. */
+  commissionsCreatedAt?: string;
 };
 
 export type IgpState = {

@@ -72,4 +72,9 @@ describe("Commission graphs", () => {
     expect(within(lines).getByRole("columnheader", { name: "Ana Svd" })).toBeInTheDocument();
     expect(within(lines).getByRole("row", { name: /Jan 2026/ })).toHaveTextContent("₱10,000.00₱0.00");
   });
+
+  it("says when property commissions are in the figures", async () => {
+    renderWithApi(<CommissionGraphs />, "dev-admin", (url) => (url.pathname === "/api/v1/reports/commissions" ? json({ ...movement, property: true }) : undefined));
+    expect(await screen.findByRole("heading", { name: "Graphs (VIP and property commissions)" })).toBeInTheDocument();
+  });
 });

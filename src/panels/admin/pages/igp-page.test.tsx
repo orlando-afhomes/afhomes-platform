@@ -80,3 +80,41 @@ it("lets Finance reject, but not verify, a receipt left waiting on a cancelled s
   fireEvent.click(within(panel).getByRole("button", { name: "Reject" }));
   expect(await screen.findByRole("dialog", { name: "Reject IGP receipt" })).toBeInTheDocument();
 });
+
+const due = { role: "DSC", recipientName: "Ana Cruz", stage: "stage1", rateBp: 300, amountCentavos: 2_400_000, carriedCentavos: 0, checkFirst: false } as const;
+const made = { id: "c1", role: "DRI", recipientName: "Ben Ramos", stage: "full", amountCentavos: 1_200_000, status: "released", releaseDate: "2026-12-01" } as const;
+
+it("shows the commissions of a sale and creates the missing ones only with a reason", async () => {
+  const sent: unknown[] = [];
+  renderWithApi(<IgpTab headerDialog={null} historyOpen={false} onHeaderDialogClose={() => {}} onHistoryClose={() => {}} />, "dev-admin", (url, init) => {
+    if (url.pathname === "/api/v1/igp") return json({ sales: [{ ...openSale, commission: { rows: [made], due: [due, { ...due, stage: "full", checkFirst: true }], problem: null } }], buyers: [], sellers: [], accreditations: [], thresholdBp: 2500, grantTierRules: [], buyerMemberships: [] });
+    if (url.pathname === "/api/v1/igp/actions") { sent.push(JSON.parse(String(init?.body))); return json({ sale: null }); }
+  });
+  fireEvent.click(await screen.findByText("IGP-1"));
+  const panel = await screen.findByRole("dialog", { name: "IGP-1" });
+  expect(within(panel).getByText("Referrer: Ben Ramos (Full payment)")).toBeInTheDocument();
+  expect(within(panel).getByText("Closing seller: Ana Cruz (40% collected)")).toBeInTheDocument();
+  expect(within(panel).getByText("Closing seller: Ana Cruz (Full payment)")).toBeInTheDocument();
+  expect(within(panel).getAllByText(/Not created yet/)).toHaveLength(2);
+  fireEvent.click(within(panel).getByRole("button", { name: "Create Commissions" }));
+  const form = await screen.findByRole("dialog", { name: "Create Commissions?" });
+  expect(within(form).getByText(/This creates 2 commissions, total ₱48,000.00, in the current open month\. First check that they were not already paid outside the system\. An earlier number of this sale already reached this stage\. The amount shown is not reduced by money paid outside the system\./)).toBeInTheDocument();
+  fireEvent.click(within(form).getByRole("button", { name: "Create Commissions" }));
+  expect(await within(form).findByText("Reason is required.")).toBeInTheDocument();
+  expect(sent).toEqual([]);
+  fireEvent.change(within(form).getByRole("textbox"), { target: { value: "Not paid by Excel." } });
+  fireEvent.click(within(form).getByRole("button", { name: "Create Commissions" }));
+  await waitFor(() => expect(sent).toEqual([{ type: "createCommissions", id: "s1", reason: "Not paid by Excel." }]));
+});
+
+it("offers no Create Commissions when nothing is due, and no commission section to a person who may not see it", async () => {
+  renderTab("dev-admin", [{ ...openSale, commission: { rows: [], due: [], problem: null } }, { ...openSale, id: "s2", seriesNumber: "IGP-2" }]);
+  fireEvent.click(await screen.findByText("IGP-1"));
+  const panel = await screen.findByRole("dialog", { name: "IGP-1" });
+  expect(within(panel).getByText(/No commission yet\. 40% of it is created/)).toBeInTheDocument();
+  expect(within(panel).queryByRole("button", { name: "Create Commissions" })).toBeNull();
+  cleanup();
+  renderTab("dev-clerk", [openSale]);
+  fireEvent.click(await screen.findByText("IGP-1"));
+  expect(within(await screen.findByRole("dialog", { name: "IGP-1" })).queryByRole("heading", { name: "Commissions" })).toBeNull();
+});

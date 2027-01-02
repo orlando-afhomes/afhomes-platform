@@ -1665,6 +1665,125 @@ extend type ClosedMonth {
   """
   _id: ID! @fdc_generated(from: "ClosedMonth.id", purpose: ENTITY_ID)
 }
+extend type CollectionFollowUp {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "CollectionFollowUp", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `CollectionFollowUp` table.
+  """
+  _count: Int! @fdc_generated(from: "CollectionFollowUp.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `CollectionFollowUp` table where the `contactDate` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  contactDate_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "CollectionFollowUp.contactDate", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `CollectionFollowUp` table where the `contractId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  contractId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "CollectionFollowUp.contractId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `CollectionFollowUp` table where the `createdAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  createdAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "CollectionFollowUp.createdAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `CollectionFollowUp` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  id_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "CollectionFollowUp.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `CollectionFollowUp` table where the `nextCallDate` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  nextCallDate_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "CollectionFollowUp.nextCallDate", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `CollectionFollowUp` table where the `note` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  note_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "CollectionFollowUp.note", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `CollectionFollowUp` table where the `recordedByName` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  recordedByName_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "CollectionFollowUp.recordedByName", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `CollectionFollowUp` table where the `recordedByUser` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  recordedByUser_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "CollectionFollowUp.recordedByUser", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `CollectionFollowUp` table where the `result` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  result_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "CollectionFollowUp.result", purpose: QUERY_COUNT)
+  """
+  ✨ Minimum of the `contactDate` field in the `CollectionFollowUp` table.
+  """
+  contactDate_min: Date @fdc_generated(from: "CollectionFollowUp.contactDate", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `createdAt` field in the `CollectionFollowUp` table.
+  """
+  createdAt_min: Timestamp @fdc_generated(from: "CollectionFollowUp.createdAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `nextCallDate` field in the `CollectionFollowUp` table.
+  """
+  nextCallDate_min: Date @fdc_generated(from: "CollectionFollowUp.nextCallDate", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `contactDate` field in the `CollectionFollowUp` table.
+  """
+  contactDate_max: Date @fdc_generated(from: "CollectionFollowUp.contactDate", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `createdAt` field in the `CollectionFollowUp` table.
+  """
+  createdAt_max: Timestamp @fdc_generated(from: "CollectionFollowUp.createdAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `nextCallDate` field in the `CollectionFollowUp` table.
+  """
+  nextCallDate_max: Date @fdc_generated(from: "CollectionFollowUp.nextCallDate", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "CollectionFollowUp.id", purpose: ENTITY_ID)
+}
 extend type Commission {
   """
   ✨ List `CommissionClawback` objects in a one-to-many relationship (where `CommissionClawback`.`commission` is this object).
@@ -2284,6 +2403,15 @@ extend type CommissionClawback {
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "CommissionClawback.refundDueCentavos", purpose: QUERY_COUNT)
   """
+  ✨ Count the number of rows in the `CommissionClawback` table where the `refundPaid` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  refundPaid_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "CommissionClawback.refundPaid", purpose: QUERY_COUNT)
+  """
   ✨ Count the number of rows in the `CommissionClawback` table where the `saleId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
   """
   saleId_count(
@@ -2390,6 +2518,10 @@ extend type CommissionClawback {
   """
   refundDueCentavos_min: Int64 @fdc_generated(from: "CommissionClawback.refundDueCentavos", purpose: QUERY_MIN)
   """
+  ✨ Minimum of the `refundPaid` field in the `CommissionClawback` table.
+  """
+  refundPaid_min: Any @fdc_generated(from: "CommissionClawback.refundPaid", purpose: QUERY_MIN)
+  """
   ✨ Minimum of the `version` field in the `CommissionClawback` table.
   """
   version_min: Int @fdc_generated(from: "CommissionClawback.version", purpose: QUERY_MIN)
@@ -2413,6 +2545,10 @@ extend type CommissionClawback {
   ✨ Maximum of the `refundDueCentavos` field in the `CommissionClawback` table.
   """
   refundDueCentavos_max: Int64 @fdc_generated(from: "CommissionClawback.refundDueCentavos", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `refundPaid` field in the `CommissionClawback` table.
+  """
+  refundPaid_max: Any @fdc_generated(from: "CommissionClawback.refundPaid", purpose: QUERY_MAX)
   """
   ✨ Maximum of the `version` field in the `CommissionClawback` table.
   """
@@ -2945,6 +3081,40 @@ extend type CommissionRateSetting {
   _id: ID! @fdc_generated(from: "CommissionRateSetting.memberId,product,role", purpose: ENTITY_ID)
 }
 extend type Contract {
+  """
+  ✨ List `CollectionFollowUp` objects in a one-to-many relationship (where `CollectionFollowUp`.`contract` is this object).
+  """
+  collectionFollowUps_on_contract(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: CollectionFollowUp_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [CollectionFollowUp_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: CollectionFollowUp_Having
+  ): [CollectionFollowUp!]! @fdc_generated(from: "CollectionFollowUp.contract", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
   """
   ✨ List `Commission` objects in a one-to-many relationship (where `Commission`.`contract` is this object).
   """
@@ -3655,6 +3825,40 @@ extend type Customer {
     """
     having: PortalAccess_Having
   ): [PortalAccess!]! @fdc_generated(from: "PortalAccess.customer", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
+  """
+  ✨ List `PortalFamilyAccess` objects in a one-to-many relationship (where `PortalFamilyAccess`.`customer` is this object).
+  """
+  portalFamilyAccesses_on_customer(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: PortalFamilyAccess_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [PortalFamilyAccess_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: PortalFamilyAccess_Having
+  ): [PortalFamilyAccess!]! @fdc_generated(from: "PortalFamilyAccess.customer", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
   """
   ✨ List `PortalReceipt` objects in a one-to-many relationship (where `PortalReceipt`.`customer` is this object).
   """
@@ -4702,6 +4906,24 @@ extend type HistoryBatchRow {
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "HistoryBatchRow.date", purpose: QUERY_COUNT)
   """
+  ✨ Count the number of rows in the `HistoryBatchRow` table where the `enteredByUser` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  enteredByUser_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "HistoryBatchRow.enteredByUser", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `HistoryBatchRow` table where the `followUp` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  followUp_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "HistoryBatchRow.followUp", purpose: QUERY_COUNT)
+  """
   ✨ Count the number of rows in the `HistoryBatchRow` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
   """
   id_count(
@@ -4720,6 +4942,15 @@ extend type HistoryBatchRow {
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "HistoryBatchRow.kind", purpose: QUERY_COUNT)
   """
+  ✨ Count the number of rows in the `HistoryBatchRow` table where the `lastError` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  lastError_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "HistoryBatchRow.lastError", purpose: QUERY_COUNT)
+  """
   ✨ Count the number of rows in the `HistoryBatchRow` table where the `officialNumber` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
   """
   officialNumber_count(
@@ -4728,6 +4959,15 @@ extend type HistoryBatchRow {
     """
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "HistoryBatchRow.officialNumber", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `HistoryBatchRow` table where the `openKey` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  openKey_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "HistoryBatchRow.openKey", purpose: QUERY_COUNT)
   """
   ✨ Count the number of rows in the `HistoryBatchRow` table where the `payload` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
   """
@@ -4746,6 +4986,15 @@ extend type HistoryBatchRow {
     """
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "HistoryBatchRow.priceCentavos", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `HistoryBatchRow` table where the `savedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  savedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "HistoryBatchRow.savedAt", purpose: QUERY_COUNT)
   """
   ✨ Count the number of rows in the `HistoryBatchRow` table where the `savedRecordId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
   """
@@ -4809,6 +5058,10 @@ extend type HistoryBatchRow {
   """
   date_min: Date @fdc_generated(from: "HistoryBatchRow.date", purpose: QUERY_MIN)
   """
+  ✨ Minimum of the `followUp` field in the `HistoryBatchRow` table.
+  """
+  followUp_min: Any @fdc_generated(from: "HistoryBatchRow.followUp", purpose: QUERY_MIN)
+  """
   ✨ Minimum of the `payload` field in the `HistoryBatchRow` table.
   """
   payload_min: Any @fdc_generated(from: "HistoryBatchRow.payload", purpose: QUERY_MIN)
@@ -4816,6 +5069,10 @@ extend type HistoryBatchRow {
   ✨ Minimum of the `priceCentavos` field in the `HistoryBatchRow` table.
   """
   priceCentavos_min: Int64 @fdc_generated(from: "HistoryBatchRow.priceCentavos", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `savedAt` field in the `HistoryBatchRow` table.
+  """
+  savedAt_min: Timestamp @fdc_generated(from: "HistoryBatchRow.savedAt", purpose: QUERY_MIN)
   """
   ✨ Minimum of the `totalPaidCentavos` field in the `HistoryBatchRow` table.
   """
@@ -4829,6 +5086,10 @@ extend type HistoryBatchRow {
   """
   date_max: Date @fdc_generated(from: "HistoryBatchRow.date", purpose: QUERY_MAX)
   """
+  ✨ Maximum of the `followUp` field in the `HistoryBatchRow` table.
+  """
+  followUp_max: Any @fdc_generated(from: "HistoryBatchRow.followUp", purpose: QUERY_MAX)
+  """
   ✨ Maximum of the `payload` field in the `HistoryBatchRow` table.
   """
   payload_max: Any @fdc_generated(from: "HistoryBatchRow.payload", purpose: QUERY_MAX)
@@ -4836,6 +5097,10 @@ extend type HistoryBatchRow {
   ✨ Maximum of the `priceCentavos` field in the `HistoryBatchRow` table.
   """
   priceCentavos_max: Int64 @fdc_generated(from: "HistoryBatchRow.priceCentavos", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `savedAt` field in the `HistoryBatchRow` table.
+  """
+  savedAt_max: Timestamp @fdc_generated(from: "HistoryBatchRow.savedAt", purpose: QUERY_MAX)
   """
   ✨ Maximum of the `totalPaidCentavos` field in the `HistoryBatchRow` table.
   """
@@ -5862,6 +6127,15 @@ extend type IssuedNumberReservation {
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "IssuedNumberReservation.month", purpose: QUERY_COUNT)
   """
+  ✨ Count the number of rows in the `IssuedNumberReservation` table where the `note` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  note_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "IssuedNumberReservation.note", purpose: QUERY_COUNT)
+  """
   ✨ Count the number of rows in the `IssuedNumberReservation` table where the `numberType` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
   """
   numberType_count(
@@ -5880,6 +6154,24 @@ extend type IssuedNumberReservation {
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "IssuedNumberReservation.number", purpose: QUERY_COUNT)
   """
+  ✨ Count the number of rows in the `IssuedNumberReservation` table where the `reservedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  reservedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "IssuedNumberReservation.reservedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `IssuedNumberReservation` table where the `reservedByUser` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  reservedByUser_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "IssuedNumberReservation.reservedByUser", purpose: QUERY_COUNT)
+  """
   ✨ Count the number of rows in the `IssuedNumberReservation` table where the `sequence` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
   """
   sequence_count(
@@ -5888,6 +6180,15 @@ extend type IssuedNumberReservation {
     """
     distinct: Boolean = false
   ): Int! @fdc_generated(from: "IssuedNumberReservation.sequence", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `IssuedNumberReservation` table where the `source` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  source_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "IssuedNumberReservation.source", purpose: QUERY_COUNT)
   """
   ✨ Sum the `sequence` field in the `IssuedNumberReservation` table.
   """
@@ -5907,9 +6208,17 @@ extend type IssuedNumberReservation {
     distinct: Boolean = false
   ): Float @fdc_generated(from: "IssuedNumberReservation.sequence", purpose: QUERY_AVG)
   """
+  ✨ Minimum of the `reservedAt` field in the `IssuedNumberReservation` table.
+  """
+  reservedAt_min: Timestamp @fdc_generated(from: "IssuedNumberReservation.reservedAt", purpose: QUERY_MIN)
+  """
   ✨ Minimum of the `sequence` field in the `IssuedNumberReservation` table.
   """
   sequence_min: Int @fdc_generated(from: "IssuedNumberReservation.sequence", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `reservedAt` field in the `IssuedNumberReservation` table.
+  """
+  reservedAt_max: Timestamp @fdc_generated(from: "IssuedNumberReservation.reservedAt", purpose: QUERY_MAX)
   """
   ✨ Maximum of the `sequence` field in the `IssuedNumberReservation` table.
   """
@@ -7196,6 +7505,10 @@ extend type Membership {
   ✨ List `PortalAccess` objects in a one-to-one relationship (where `PortalAccess`.`membership` is this object).
   """
   portalAccess_on_membership: PortalAccess @fdc_generated(from: "PortalAccess.membership", purpose: QUERY_SINGLE_ONE_TO_ONE)
+  """
+  ✨ List `PortalFamilyAccess` objects in a one-to-one relationship (where `PortalFamilyAccess`.`membership` is this object).
+  """
+  portalFamilyAccess_on_membership: PortalFamilyAccess @fdc_generated(from: "PortalFamilyAccess.membership", purpose: QUERY_SINGLE_ONE_TO_ONE)
   """
   Implicit metadata field that cannot be written. It provides extra information about query results.
   """
@@ -9625,6 +9938,478 @@ extend type PortalAccess {
   A generated field that is used for caching results in SDKs.
   """
   _id: ID! @fdc_generated(from: "PortalAccess.id", purpose: ENTITY_ID)
+}
+extend type PortalFamilyAccess {
+  """
+  ✨ List `PortalFamilySession` objects in a one-to-many relationship (where `PortalFamilySession`.`access` is this object).
+  """
+  portalFamilySessions_on_access(
+    """
+    Filter condition to narrow down the query results.
+    """
+    where: PortalFamilySession_Filter
+
+    """
+    Order the query results by specific fields.
+    """
+    orderBy: [PortalFamilySession_Order!]
+
+    """
+    Number of rows to skip before starting to return the results.
+    """
+    offset: Int
+
+    """
+    Maximum number of rows to return (defaults to 100 rows).
+    """
+    limit: Int = 100
+
+    """
+    Set to true to return distinct results.
+    """
+    distinct: Boolean = false
+
+    """
+    Filter condition to apply to the groups of aggregate queries.
+    """
+    having: PortalFamilySession_Having
+  ): [PortalFamilySession!]! @fdc_generated(from: "PortalFamilySession.access", purpose: QUERY_MULTIPLE_ONE_TO_MANY)
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "PortalFamilyAccess", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `PortalFamilyAccess` table.
+  """
+  _count: Int! @fdc_generated(from: "PortalFamilyAccess.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalFamilyAccess` table where the `codeAttempts` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  codeAttempts_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalFamilyAccess.codeAttempts", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalFamilyAccess` table where the `codeExpiresAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  codeExpiresAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalFamilyAccess.codeExpiresAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalFamilyAccess` table where the `codeHash` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  codeHash_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalFamilyAccess.codeHash", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalFamilyAccess` table where the `codeIssuedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  codeIssuedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalFamilyAccess.codeIssuedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalFamilyAccess` table where the `codeIssuedById` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  codeIssuedById_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalFamilyAccess.codeIssuedById", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalFamilyAccess` table where the `codeUsedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  codeUsedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalFamilyAccess.codeUsedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalFamilyAccess` table where the `createdAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  createdAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalFamilyAccess.createdAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalFamilyAccess` table where the `customerId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  customerId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalFamilyAccess.customerId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalFamilyAccess` table where the `failedAttempts` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  failedAttempts_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalFamilyAccess.failedAttempts", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalFamilyAccess` table where the `holderKey` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  holderKey_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalFamilyAccess.holderKey", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalFamilyAccess` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  id_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalFamilyAccess.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalFamilyAccess` table where the `keyVersion` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  keyVersion_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalFamilyAccess.keyVersion", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalFamilyAccess` table where the `membershipId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  membershipId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalFamilyAccess.membershipId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalFamilyAccess` table where the `openedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  openedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalFamilyAccess.openedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalFamilyAccess` table where the `pinHash` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  pinHash_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalFamilyAccess.pinHash", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalFamilyAccess` table where the `pinSalt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  pinSalt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalFamilyAccess.pinSalt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalFamilyAccess` table where the `version` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  version_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalFamilyAccess.version", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `codeAttempts` field in the `PortalFamilyAccess` table.
+  """
+  codeAttempts_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "PortalFamilyAccess.codeAttempts", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `failedAttempts` field in the `PortalFamilyAccess` table.
+  """
+  failedAttempts_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "PortalFamilyAccess.failedAttempts", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `keyVersion` field in the `PortalFamilyAccess` table.
+  """
+  keyVersion_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "PortalFamilyAccess.keyVersion", purpose: QUERY_SUM)
+  """
+  ✨ Sum the `version` field in the `PortalFamilyAccess` table.
+  """
+  version_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "PortalFamilyAccess.version", purpose: QUERY_SUM)
+  """
+  ✨ Average the `codeAttempts` field in the `PortalFamilyAccess` table.
+  """
+  codeAttempts_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "PortalFamilyAccess.codeAttempts", purpose: QUERY_AVG)
+  """
+  ✨ Average the `failedAttempts` field in the `PortalFamilyAccess` table.
+  """
+  failedAttempts_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "PortalFamilyAccess.failedAttempts", purpose: QUERY_AVG)
+  """
+  ✨ Average the `keyVersion` field in the `PortalFamilyAccess` table.
+  """
+  keyVersion_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "PortalFamilyAccess.keyVersion", purpose: QUERY_AVG)
+  """
+  ✨ Average the `version` field in the `PortalFamilyAccess` table.
+  """
+  version_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "PortalFamilyAccess.version", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `codeAttempts` field in the `PortalFamilyAccess` table.
+  """
+  codeAttempts_min: Int @fdc_generated(from: "PortalFamilyAccess.codeAttempts", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `codeExpiresAt` field in the `PortalFamilyAccess` table.
+  """
+  codeExpiresAt_min: Timestamp @fdc_generated(from: "PortalFamilyAccess.codeExpiresAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `codeIssuedAt` field in the `PortalFamilyAccess` table.
+  """
+  codeIssuedAt_min: Timestamp @fdc_generated(from: "PortalFamilyAccess.codeIssuedAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `codeUsedAt` field in the `PortalFamilyAccess` table.
+  """
+  codeUsedAt_min: Timestamp @fdc_generated(from: "PortalFamilyAccess.codeUsedAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `createdAt` field in the `PortalFamilyAccess` table.
+  """
+  createdAt_min: Timestamp @fdc_generated(from: "PortalFamilyAccess.createdAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `failedAttempts` field in the `PortalFamilyAccess` table.
+  """
+  failedAttempts_min: Int @fdc_generated(from: "PortalFamilyAccess.failedAttempts", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `keyVersion` field in the `PortalFamilyAccess` table.
+  """
+  keyVersion_min: Int @fdc_generated(from: "PortalFamilyAccess.keyVersion", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `openedAt` field in the `PortalFamilyAccess` table.
+  """
+  openedAt_min: Timestamp @fdc_generated(from: "PortalFamilyAccess.openedAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `version` field in the `PortalFamilyAccess` table.
+  """
+  version_min: Int @fdc_generated(from: "PortalFamilyAccess.version", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `codeAttempts` field in the `PortalFamilyAccess` table.
+  """
+  codeAttempts_max: Int @fdc_generated(from: "PortalFamilyAccess.codeAttempts", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `codeExpiresAt` field in the `PortalFamilyAccess` table.
+  """
+  codeExpiresAt_max: Timestamp @fdc_generated(from: "PortalFamilyAccess.codeExpiresAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `codeIssuedAt` field in the `PortalFamilyAccess` table.
+  """
+  codeIssuedAt_max: Timestamp @fdc_generated(from: "PortalFamilyAccess.codeIssuedAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `codeUsedAt` field in the `PortalFamilyAccess` table.
+  """
+  codeUsedAt_max: Timestamp @fdc_generated(from: "PortalFamilyAccess.codeUsedAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `createdAt` field in the `PortalFamilyAccess` table.
+  """
+  createdAt_max: Timestamp @fdc_generated(from: "PortalFamilyAccess.createdAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `failedAttempts` field in the `PortalFamilyAccess` table.
+  """
+  failedAttempts_max: Int @fdc_generated(from: "PortalFamilyAccess.failedAttempts", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `keyVersion` field in the `PortalFamilyAccess` table.
+  """
+  keyVersion_max: Int @fdc_generated(from: "PortalFamilyAccess.keyVersion", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `openedAt` field in the `PortalFamilyAccess` table.
+  """
+  openedAt_max: Timestamp @fdc_generated(from: "PortalFamilyAccess.openedAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `version` field in the `PortalFamilyAccess` table.
+  """
+  version_max: Int @fdc_generated(from: "PortalFamilyAccess.version", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "PortalFamilyAccess.id", purpose: ENTITY_ID)
+}
+extend type PortalFamilySession {
+  """
+  Implicit metadata field that cannot be written. It provides extra information about query results.
+  """
+  _metadata: _Metadata @fdc_generated(from: "PortalFamilySession", purpose: METADATA_FIELD)
+  """
+  ✨ Count the number of rows in the `PortalFamilySession` table.
+  """
+  _count: Int! @fdc_generated(from: "PortalFamilySession.", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalFamilySession` table where the `accessId` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  accessId_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalFamilySession.accessId", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalFamilySession` table where the `accessVersion` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  accessVersion_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalFamilySession.accessVersion", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalFamilySession` table where the `createdAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  createdAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalFamilySession.createdAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalFamilySession` table where the `expiresAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  expiresAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalFamilySession.expiresAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalFamilySession` table where the `id` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  id_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalFamilySession.id", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalFamilySession` table where the `revokedAt` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  revokedAt_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalFamilySession.revokedAt", purpose: QUERY_COUNT)
+  """
+  ✨ Count the number of rows in the `PortalFamilySession` table where the `tokenHash` field is non-null. Pass the `distinct` argument to instead count the number of distinct values.
+  """
+  tokenHash_count(
+    """
+    Set to true to count the number of distinct values.
+    """
+    distinct: Boolean = false
+  ): Int! @fdc_generated(from: "PortalFamilySession.tokenHash", purpose: QUERY_COUNT)
+  """
+  ✨ Sum the `accessVersion` field in the `PortalFamilySession` table.
+  """
+  accessVersion_sum(
+    """
+    Set to true to sum the distinct values.
+    """
+    distinct: Boolean = false
+  ): Int @fdc_generated(from: "PortalFamilySession.accessVersion", purpose: QUERY_SUM)
+  """
+  ✨ Average the `accessVersion` field in the `PortalFamilySession` table.
+  """
+  accessVersion_avg(
+    """
+    Set to true to average the distinct values.
+    """
+    distinct: Boolean = false
+  ): Float @fdc_generated(from: "PortalFamilySession.accessVersion", purpose: QUERY_AVG)
+  """
+  ✨ Minimum of the `accessVersion` field in the `PortalFamilySession` table.
+  """
+  accessVersion_min: Int @fdc_generated(from: "PortalFamilySession.accessVersion", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `createdAt` field in the `PortalFamilySession` table.
+  """
+  createdAt_min: Timestamp @fdc_generated(from: "PortalFamilySession.createdAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `expiresAt` field in the `PortalFamilySession` table.
+  """
+  expiresAt_min: Timestamp @fdc_generated(from: "PortalFamilySession.expiresAt", purpose: QUERY_MIN)
+  """
+  ✨ Minimum of the `revokedAt` field in the `PortalFamilySession` table.
+  """
+  revokedAt_min: Timestamp @fdc_generated(from: "PortalFamilySession.revokedAt", purpose: QUERY_MIN)
+  """
+  ✨ Maximum of the `accessVersion` field in the `PortalFamilySession` table.
+  """
+  accessVersion_max: Int @fdc_generated(from: "PortalFamilySession.accessVersion", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `createdAt` field in the `PortalFamilySession` table.
+  """
+  createdAt_max: Timestamp @fdc_generated(from: "PortalFamilySession.createdAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `expiresAt` field in the `PortalFamilySession` table.
+  """
+  expiresAt_max: Timestamp @fdc_generated(from: "PortalFamilySession.expiresAt", purpose: QUERY_MAX)
+  """
+  ✨ Maximum of the `revokedAt` field in the `PortalFamilySession` table.
+  """
+  revokedAt_max: Timestamp @fdc_generated(from: "PortalFamilySession.revokedAt", purpose: QUERY_MAX)
+  """
+  A generated field that is used for caching results in SDKs.
+  """
+  _id: ID! @fdc_generated(from: "PortalFamilySession.id", purpose: ENTITY_ID)
 }
 extend type PortalReceipt {
   """

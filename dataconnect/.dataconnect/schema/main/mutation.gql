@@ -99,6 +99,15 @@ extend type Mutation {
     data: ClosedMonth_Data!
   ): ClosedMonth_KeyOutput! @fdc_generated(from: "ClosedMonth", purpose: INSERT_SINGLE)
   """
+  ✨ Insert a single `CollectionFollowUp` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  collectionFollowUp_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: CollectionFollowUp_Data!
+  ): CollectionFollowUp_KeyOutput! @fdc_generated(from: "CollectionFollowUp", purpose: INSERT_SINGLE)
+  """
   ✨ Insert a single `Commission` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
   commission_insert(
@@ -404,6 +413,24 @@ extend type Mutation {
     """
     data: PortalAccess_Data!
   ): PortalAccess_KeyOutput! @fdc_generated(from: "PortalAccess", purpose: INSERT_SINGLE)
+  """
+  ✨ Insert a single `PortalFamilyAccess` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  portalFamilyAccess_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: PortalFamilyAccess_Data!
+  ): PortalFamilyAccess_KeyOutput! @fdc_generated(from: "PortalFamilyAccess", purpose: INSERT_SINGLE)
+  """
+  ✨ Insert a single `PortalFamilySession` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  portalFamilySession_insert(
+    """
+    Data object to insert into the table.
+    """
+    data: PortalFamilySession_Data!
+  ): PortalFamilySession_KeyOutput! @fdc_generated(from: "PortalFamilySession", purpose: INSERT_SINGLE)
   """
   ✨ Insert a single `PortalReceipt` into the table and return its key. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
@@ -828,6 +855,15 @@ extend type Mutation {
     data: [ClosedMonth_Data!]!
   ): [ClosedMonth_KeyOutput!]! @fdc_generated(from: "ClosedMonth", purpose: INSERT_MULTIPLE)
   """
+  ✨ Insert `CollectionFollowUp` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  collectionFollowUp_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [CollectionFollowUp_Data!]!
+  ): [CollectionFollowUp_KeyOutput!]! @fdc_generated(from: "CollectionFollowUp", purpose: INSERT_MULTIPLE)
+  """
   ✨ Insert `Commission` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
   commission_insertMany(
@@ -1133,6 +1169,24 @@ extend type Mutation {
     """
     data: [PortalAccess_Data!]!
   ): [PortalAccess_KeyOutput!]! @fdc_generated(from: "PortalAccess", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `PortalFamilyAccess` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  portalFamilyAccess_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [PortalFamilyAccess_Data!]!
+  ): [PortalFamilyAccess_KeyOutput!]! @fdc_generated(from: "PortalFamilyAccess", purpose: INSERT_MULTIPLE)
+  """
+  ✨ Insert `PortalFamilySession` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
+  """
+  portalFamilySession_insertMany(
+    """
+    List of data objects to insert into the table.
+    """
+    data: [PortalFamilySession_Data!]!
+  ): [PortalFamilySession_KeyOutput!]! @fdc_generated(from: "PortalFamilySession", purpose: INSERT_MULTIPLE)
   """
   ✨ Insert `PortalReceipt` objects into the table and return their keys. Columns not specified in `data` will receive defaults (e.g. `null`).
   """
@@ -1557,6 +1611,15 @@ extend type Mutation {
     data: ClosedMonth_Data!
   ): ClosedMonth_KeyOutput! @fdc_generated(from: "ClosedMonth", purpose: UPSERT_SINGLE)
   """
+  ✨ Insert or update a single `CollectionFollowUp` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `CollectionFollowUp`.
+  """
+  collectionFollowUp_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: CollectionFollowUp_Data!
+  ): CollectionFollowUp_KeyOutput! @fdc_generated(from: "CollectionFollowUp", purpose: UPSERT_SINGLE)
+  """
   ✨ Insert or update a single `Commission` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `Commission`.
   """
   commission_upsert(
@@ -1862,6 +1925,24 @@ extend type Mutation {
     """
     data: PortalAccess_Data!
   ): PortalAccess_KeyOutput! @fdc_generated(from: "PortalAccess", purpose: UPSERT_SINGLE)
+  """
+  ✨ Insert or update a single `PortalFamilyAccess` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PortalFamilyAccess`.
+  """
+  portalFamilyAccess_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: PortalFamilyAccess_Data!
+  ): PortalFamilyAccess_KeyOutput! @fdc_generated(from: "PortalFamilyAccess", purpose: UPSERT_SINGLE)
+  """
+  ✨ Insert or update a single `PortalFamilySession` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PortalFamilySession`.
+  """
+  portalFamilySession_upsert(
+    """
+    Data object to insert or update if it already exists.
+    """
+    data: PortalFamilySession_Data!
+  ): PortalFamilySession_KeyOutput! @fdc_generated(from: "PortalFamilySession", purpose: UPSERT_SINGLE)
   """
   ✨ Insert or update a single `PortalReceipt` into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PortalReceipt`.
   """
@@ -2286,6 +2367,15 @@ extend type Mutation {
     data: [ClosedMonth_Data!]!
   ): [ClosedMonth_KeyOutput!]! @fdc_generated(from: "ClosedMonth", purpose: UPSERT_MULTIPLE)
   """
+  ✨ Insert or update `CollectionFollowUp` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `CollectionFollowUp`.
+  """
+  collectionFollowUp_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [CollectionFollowUp_Data!]!
+  ): [CollectionFollowUp_KeyOutput!]! @fdc_generated(from: "CollectionFollowUp", purpose: UPSERT_MULTIPLE)
+  """
   ✨ Insert or update `Commission` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `Commission`.
   """
   commission_upsertMany(
@@ -2591,6 +2681,24 @@ extend type Mutation {
     """
     data: [PortalAccess_Data!]!
   ): [PortalAccess_KeyOutput!]! @fdc_generated(from: "PortalAccess", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `PortalFamilyAccess` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PortalFamilyAccess`.
+  """
+  portalFamilyAccess_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [PortalFamilyAccess_Data!]!
+  ): [PortalFamilyAccess_KeyOutput!]! @fdc_generated(from: "PortalFamilyAccess", purpose: UPSERT_MULTIPLE)
+  """
+  ✨ Insert or update `PortalFamilySession` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PortalFamilySession`.
+  """
+  portalFamilySession_upsertMany(
+    """
+    List of data objects to insert or update if it already exists.
+    """
+    data: [PortalFamilySession_Data!]!
+  ): [PortalFamilySession_KeyOutput!]! @fdc_generated(from: "PortalFamilySession", purpose: UPSERT_MULTIPLE)
   """
   ✨ Insert or update `PortalReceipt` objects into the table, based on the primary key. Returns the key of the newly inserted or existing updated `PortalReceipt`.
   """
@@ -3164,6 +3272,30 @@ extend type Mutation {
     """
     data: ClosedMonth_Data!
   ): ClosedMonth_KeyOutput @fdc_generated(from: "ClosedMonth", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `CollectionFollowUp` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `CollectionFollowUp` or `null` if not found.
+  """
+  collectionFollowUp_update(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: CollectionFollowUp_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: CollectionFollowUp_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: CollectionFollowUp_Data!
+  ): CollectionFollowUp_KeyOutput @fdc_generated(from: "CollectionFollowUp", purpose: UPDATE_SINGLE)
   """
   ✨ Update a single `Commission` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `Commission` or `null` if not found.
   """
@@ -3945,6 +4077,54 @@ extend type Mutation {
     """
     data: PortalAccess_Data!
   ): PortalAccess_KeyOutput @fdc_generated(from: "PortalAccess", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `PortalFamilyAccess` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `PortalFamilyAccess` or `null` if not found.
+  """
+  portalFamilyAccess_update(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: PortalFamilyAccess_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PortalFamilyAccess_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: PortalFamilyAccess_Data!
+  ): PortalFamilyAccess_KeyOutput @fdc_generated(from: "PortalFamilyAccess", purpose: UPDATE_SINGLE)
+  """
+  ✨ Update a single `PortalFamilySession` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `PortalFamilySession` or `null` if not found.
+  """
+  portalFamilySession_update(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: PortalFamilySession_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PortalFamilySession_FirstRow
+
+    """
+    Data object containing fields to be updated.
+    """
+    data: PortalFamilySession_Data!
+  ): PortalFamilySession_KeyOutput @fdc_generated(from: "PortalFamilySession", purpose: UPDATE_SINGLE)
   """
   ✨ Update a single `PortalReceipt` based on `id`, `key` or `first`, setting columns specified in `data`. Returns the key of the updated `PortalReceipt` or `null` if not found.
   """
@@ -4989,6 +5169,25 @@ extend type Mutation {
     data: ClosedMonth_Data!
   ): Int! @fdc_generated(from: "ClosedMonth", purpose: UPDATE_MULTIPLE)
   """
+  ✨ Update `CollectionFollowUp` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  collectionFollowUp_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: CollectionFollowUp_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: CollectionFollowUp_Data!
+  ): Int! @fdc_generated(from: "CollectionFollowUp", purpose: UPDATE_MULTIPLE)
+  """
   ✨ Update `Commission` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
   """
   commission_updateMany(
@@ -5634,6 +5833,44 @@ extend type Mutation {
     """
     data: PortalAccess_Data!
   ): Int! @fdc_generated(from: "PortalAccess", purpose: UPDATE_MULTIPLE)
+  """
+  ✨ Update `PortalFamilyAccess` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  portalFamilyAccess_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: PortalFamilyAccess_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: PortalFamilyAccess_Data!
+  ): Int! @fdc_generated(from: "PortalFamilyAccess", purpose: UPDATE_MULTIPLE)
+  """
+  ✨ Update `PortalFamilySession` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
+  """
+  portalFamilySession_updateMany(
+    """
+    Filter condition to specify which rows to update.
+    """
+    where: PortalFamilySession_Filter
+
+    """
+    Set to true to update all rows.
+    """
+    all: Boolean = false
+
+    """
+    Data object containing fields to update.
+    """
+    data: PortalFamilySession_Data!
+  ): Int! @fdc_generated(from: "PortalFamilySession", purpose: UPDATE_MULTIPLE)
   """
   ✨ Update `PortalReceipt` objects matching `where` conditions (or `all`, if true) according to `data`. Returns the number of rows updated.
   """
@@ -6513,6 +6750,25 @@ extend type Mutation {
     first: ClosedMonth_FirstRow
   ): ClosedMonth_KeyOutput @fdc_generated(from: "ClosedMonth", purpose: DELETE_SINGLE)
   """
+  ✨ Delete a single `CollectionFollowUp` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  collectionFollowUp_delete(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: CollectionFollowUp_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: CollectionFollowUp_FirstRow
+  ): CollectionFollowUp_KeyOutput @fdc_generated(from: "CollectionFollowUp", purpose: DELETE_SINGLE)
+  """
   ✨ Delete a single `Commission` based on `id`, `key` or `first` and return its key (or `null` if not found).
   """
   commission_delete(
@@ -7123,6 +7379,44 @@ extend type Mutation {
     """
     first: PortalAccess_FirstRow
   ): PortalAccess_KeyOutput @fdc_generated(from: "PortalAccess", purpose: DELETE_SINGLE)
+  """
+  ✨ Delete a single `PortalFamilyAccess` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  portalFamilyAccess_delete(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: PortalFamilyAccess_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PortalFamilyAccess_FirstRow
+  ): PortalFamilyAccess_KeyOutput @fdc_generated(from: "PortalFamilyAccess", purpose: DELETE_SINGLE)
+  """
+  ✨ Delete a single `PortalFamilySession` based on `id`, `key` or `first` and return its key (or `null` if not found).
+  """
+  portalFamilySession_delete(
+    """
+    The unique ID of the object.
+    """
+    id: UUID
+
+    """
+    The key used to identify the object.
+    """
+    key: PortalFamilySession_Key
+
+    """
+    Fetch the first row based on the filters and ordering.
+    """
+    first: PortalFamilySession_FirstRow
+  ): PortalFamilySession_KeyOutput @fdc_generated(from: "PortalFamilySession", purpose: DELETE_SINGLE)
   """
   ✨ Delete a single `PortalReceipt` based on `id`, `key` or `first` and return its key (or `null` if not found).
   """
@@ -7932,6 +8226,20 @@ extend type Mutation {
     all: Boolean = false
   ): Int! @fdc_generated(from: "ClosedMonth", purpose: DELETE_MULTIPLE)
   """
+  ✨ Delete `CollectionFollowUp` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  collectionFollowUp_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: CollectionFollowUp_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "CollectionFollowUp", purpose: DELETE_MULTIPLE)
+  """
   ✨ Delete `Commission` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
   """
   commission_deleteMany(
@@ -8407,6 +8715,34 @@ extend type Mutation {
     """
     all: Boolean = false
   ): Int! @fdc_generated(from: "PortalAccess", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `PortalFamilyAccess` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  portalFamilyAccess_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: PortalFamilyAccess_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "PortalFamilyAccess", purpose: DELETE_MULTIPLE)
+  """
+  ✨ Delete `PortalFamilySession` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
+  """
+  portalFamilySession_deleteMany(
+    """
+    Filter condition to specify which rows to delete.
+    """
+    where: PortalFamilySession_Filter
+
+    """
+    Set to true to delete all rows.
+    """
+    all: Boolean = false
+  ): Int! @fdc_generated(from: "PortalFamilySession", purpose: DELETE_MULTIPLE)
   """
   ✨ Delete `PortalReceipt` objects matching `where` conditions (or `all`, if true). Returns the number of rows deleted.
   """

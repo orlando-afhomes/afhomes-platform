@@ -252,6 +252,11 @@ type IssuedNumberReservation @table @unique(fields: ["numberType", "month", "seq
   number: String! @unique
   month: String!
   sequence: Int!
+  # paper = used on paper with no full record yet; old-record = held by an approved old record. Null for every other number.
+  source: String
+  note: String
+  reservedByUser: String
+  reservedAt: Timestamp
 }
 
 # One sale per contract, created when the contract is submitted (doc 13).
@@ -283,6 +288,20 @@ type PaymentAdjustment @table {
   date: Date!
   reason: String!
   actor: UserAccount
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+# A follow-up call or message about a customer's payments (doc 07 sections 12 and 13). Append-only.
+type CollectionFollowUp @table {
+  contract: Contract!
+  contactDate: Date!
+  # reached | promised | no_answer | wrong_number | disputed | other
+  result: String!
+  note: String
+  nextCallDate: Date
+  # Plain reference and name at the time, so account cleanup is not blocked.
+  recordedByUser: String!
+  recordedByName: String!
   createdAt: Timestamp! @default(expr: "request.time")
 }
 
@@ -500,6 +519,8 @@ type CommissionClawback @table {
   recoveries: Any
   writeOff: Any
   refundDueCentavos: Int64
+  # The refund in refundDueCentavos was paid to the seller: { date, method, reference, amountCentavos, actorId, actorName, at }. Null until recorded.
+  refundPaid: Any
   # Bumped by every save of the recoveries or write-off. A save commits only if the version it read is still current, so two people never overwrite each other (IR-8C34).
   version: Int! @default(value: 0)
 }
@@ -684,6 +705,44 @@ type PortalAccess @table {
 # One signed-in member device. Only the SHA-256 of the cookie token is stored.
 type PortalSession @table {
   access: PortalAccess!
+  tokenHash: String! @unique
+  accessVersion: Int!
+  expiresAt: Timestamp!
+  revokedAt: Timestamp
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+# Member app access of the second (supplementary) cardholder of one VIP membership, view only (docs/implementation/member-portal).
+# Kept apart from PortalAccess on purpose: no page or endpoint of the main cardholder ever reads it.
+type PortalFamilyAccess @table {
+  membership: Membership! @unique
+  # The main holder whose record names the second cardholder. A transfer changes the membership's customer, which ends this access.
+  customer: Customer!
+  # Keyed hash of the second cardholder's name and birth date. Another person, or nobody, on the record ends this access.
+  holderKey: String!
+  codeHash: String
+  codeExpiresAt: Timestamp
+  codeUsedAt: Timestamp
+  # Wrong tries on the current code; five cancel it.
+  codeAttempts: Int! @default(value: 0)
+  codeIssuedAt: Timestamp
+  # Plain user account id, so removing an account never blocks on this row.
+  codeIssuedById: String
+  pinHash: String
+  pinSalt: String
+  # Version of the server secret used for the hashes.
+  keyVersion: Int! @default(value: 1)
+  # Wrong PINs in a row; five lock sign-in until staff give a new code.
+  failedAttempts: Int! @default(value: 0)
+  openedAt: Timestamp
+  # Bumped by every new code, activation and stop. Sessions keep the version they were opened with.
+  version: Int! @default(value: 0)
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+# One signed-in device of a second cardholder. Only the SHA-256 of the cookie token is stored.
+type PortalFamilySession @table {
+  access: PortalFamilyAccess!
   tokenHash: String! @unique
   accessVersion: Int!
   expiresAt: Timestamp!
@@ -1325,5 +1384,14 @@ type HistoryBatchRow @table {
   totalPaidCentavos: Int64! @default(value: 0)
   payload: Any
   savedRecordId: String
+  # "sale:<VIP NUMBER>" or "accreditation:<AA NUMBER>", so a number is open in one batch only. Null after a reject.
+  openKey: String @unique
+  # User id of the last person who typed this record.
+  enteredByUser: String
+  savedAt: Timestamp
+  # Plain reason why the last save of this record failed.
+  lastError: String
+  # Notes on an old sale that reached 40% or 100% or ended after entry: [{ stage, note, by, at }].
+  followUp: Any
   createdAt: Timestamp! @default(expr: "request.time")
 }

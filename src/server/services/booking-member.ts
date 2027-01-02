@@ -41,7 +41,7 @@ export async function loadMemberBookings(session: PortalSession): Promise<Member
   const openStays = stays.filter((stay) => OPEN_STAYS.includes(stayStatus(stay, asOf)));
   const opened = new Set(setup.venues.filter((venue) => venue.open).map((venue) => venue.key));
   const nights = window ? nightsOfStay(window.from, window.to) : [];
-  const stopped = Boolean(portalNotice(membership, asOf)) || membership.status !== "active" || !membership.cardClaimDate;
+  const stopped = Boolean(portalNotice(membership, asOf) || membership.cardState?.stopped) || membership.status !== "active" || !membership.cardClaimDate;
   return {
     blocked: stopped || !window ? "card" : openStays.length >= MAX_OPEN_STAYS ? "limit_stays" : null,
     window,

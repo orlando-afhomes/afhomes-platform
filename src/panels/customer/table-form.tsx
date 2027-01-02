@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { MAX_PARTY, NOTE_LENGTH } from "@/modules/booking/rules";
 import { TABLE_OCCASIONS, type MemberBookings, type TableOccasion } from "@/modules/booking/types";
@@ -22,7 +22,9 @@ export function TableForm({ bookings, language, text }: { bookings: MemberBookin
   const router = useRouter();
   const window_ = bookings.window!;
   const places = bookings.venues.filter((venue) => venue.kind === "tables" && venue.open && venue.tableTimes.length);
-  const start = { place: places[0].key as string, date: "", time: "", people: "2", occasion: "", note: "" };
+  // The visit planner sends the day, which may have been typed by hand.
+  const askedDate = useSearchParams().get("date") ?? "";
+  const start = { place: places[0].key as string, date: askedDate >= window_.from && askedDate <= window_.lastDay ? askedDate : "", time: "", people: "2", occasion: "", note: "" };
   const [typed, setTyped] = useState(start);
   const [errors, setErrors] = useState<{ date?: string; time?: string }>({});
   const [failure, setFailure] = useState<string | null>(null);

@@ -44,6 +44,13 @@ export async function pinHash(pin: string, salt: string): Promise<string> {
 export const cardCheck = (access: { id: string; version: number; customerId: string; cardId: string }): string =>
   keyed(`card:${access.id}:${access.version}:${access.customerId}:${access.cardId}`).toString("hex").slice(0, 32);
 
+/**
+ * Ties the second cardholder's app access to one person on one issue of one card. It is made again from the present record at every
+ * request, so a changed name or birth date, another holder and a replaced card each end the access by themselves.
+ */
+export const familyKey = (card: { membershipId: string; customerId: string; issueNumber: number }, person: { displayName: string; birthDate: string | null }): string =>
+  keyed(`family:${JSON.stringify([card.membershipId, card.customerId, card.issueNumber, person.displayName.trim().toLowerCase().replace(/\s+/g, " "), person.birthDate])}`).toString("hex");
+
 /** Does the same work as checking a real PIN, then refuses. */
 export async function dummyPinCheck(pin: string): Promise<false> {
   await pinHash(pin, DUMMY_SALT);

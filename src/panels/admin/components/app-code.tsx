@@ -24,9 +24,13 @@ export function appAccessText(access: AppAccessState): string {
   }
 }
 
-/** Makes a one-time member app code after the ID check, then shows it once. The code lives only in this dialog's state. */
-export function AppCodeDialog({ membership, onClose }: { membership: MembershipView; onClose: () => void }) {
-  const { issue, refresh } = useIssueAppCode();
+/**
+ * Makes a one-time member app code after the ID check, then shows it once. The code lives only in this dialog's state.
+ * `second`: the name of the second cardholder, when the code is for that person.
+ */
+export function AppCodeDialog({ membership, second, onClose }: { membership: MembershipView; second?: string; onClose: () => void }) {
+  const { issue, refresh } = useIssueAppCode(second !== undefined);
+  const person = second === undefined ? "member" : "second cardholder";
   const [idChecked, setIdChecked] = useState(false);
   const [idError, setIdError] = useState<string>();
   const [error, setError] = useState<string>();
@@ -38,7 +42,7 @@ export function AppCodeDialog({ membership, onClose }: { membership: MembershipV
   const submit = async () => {
     if (running.current) return;
     if (!idChecked) {
-      setIdError("Check the member's valid ID in person first.");
+      setIdError(`Check the ${person}'s valid ID in person first.`);
       return;
     }
     running.current = true;
@@ -65,10 +69,12 @@ export function AppCodeDialog({ membership, onClose }: { membership: MembershipV
 
   if (!issued) {
     return (
-      <FormDialog open title="Give App Code" description={`${membership.customerName} · ${membership.cardId}`} submitText="Make Code" pending={issue.isPending} error={error} onClose={close} onSubmit={() => void submit()}>
-        <p>This makes a new one-time code. The member uses it to open the member app and choose a PIN.</p>
-        <p>If the member already uses the app, their current PIN stops working and every phone where the app is open is signed out. Any earlier code stops working too.</p>
-        <CheckboxField label="I checked the member's valid ID in person" checked={idChecked} disabled={issue.isPending} error={idError} onChange={(next) => { setIdChecked(next); setIdError(undefined); }} />
+      <FormDialog open title={second === undefined ? "Give App Code" : "Second Holder App Code"} description={`${second ?? membership.customerName} · ${membership.cardId}`} submitText="Make Code" pending={issue.isPending} error={error} onClose={close} onSubmit={() => void submit()}>
+        {second === undefined
+          ? <p>This makes a new one-time code. The member uses it to open the member app and choose a PIN.</p>
+          : <p>This makes a one-time code for the second cardholder. They can only look: points, gifts, places and their own card QR. The main cardholder is not affected.</p>}
+        <p>If the {person} already uses the app, their current PIN stops working and every phone where {second === undefined ? "the app is open" : "they are signed in"} is signed out. Any earlier code stops working too.</p>
+        <CheckboxField label={`I checked the ${person}'s valid ID in person`} checked={idChecked} disabled={issue.isPending} error={idError} onChange={(next) => { setIdChecked(next); setIdError(undefined); }} />
       </FormDialog>
     );
   }
@@ -79,8 +85,8 @@ export function AppCodeDialog({ membership, onClose }: { membership: MembershipV
     <Dialog open disablePointerDismissal onOpenChange={(next) => (!next ? close() : undefined)}>
       <DialogContent initialFocus={codeRef} className="tw:max-h-[90vh] tw:overflow-y-auto tw:sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>App Code</DialogTitle>
-          <DialogDescription>{membership.customerName}</DialogDescription>
+          <DialogTitle>{second === undefined ? "App Code" : "Second Holder App Code"}</DialogTitle>
+          <DialogDescription>{second ?? membership.customerName}</DialogDescription>
         </DialogHeader>
         <p ref={codeRef} tabIndex={-1} role="status" className="tw:rounded-lg tw:border tw:bg-muted/50 tw:px-3 tw:py-5 tw:text-center tw:font-mono tw:text-4xl tw:font-bold tw:tabular-nums tw:outline-none tw:focus-visible:ring-3 tw:focus-visible:ring-ring/50">
           {/* Screen readers hear single digits, not two large numbers. */}
@@ -88,7 +94,7 @@ export function AppCodeDialog({ membership, onClose }: { membership: MembershipV
           <span aria-hidden="true">{groups.join(" ")}</span>
         </p>
         <p className="tw:text-center tw:text-base">Valid until <strong>{stamp.format(new Date(issued.expiresAt))}</strong> (Manila time)</p>
-        <p className="tw:text-base">Hand this to the member in person. It is shown only once.</p>
+        <p className="tw:text-base">Hand this to the {person} in person. It is shown only once.</p>
         <DialogFooter>
           <Button type="button" className="tw:min-h-11 tw:sm:min-h-8" onClick={close}>Done</Button>
         </DialogFooter>

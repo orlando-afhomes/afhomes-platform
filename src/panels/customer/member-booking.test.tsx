@@ -44,6 +44,31 @@ function chooseStay() {
   set("Day you leave", "2027-06-13");
 }
 
+describe("a day that comes from the visit planner", () => {
+  it("is already chosen for a room, with one night", () => {
+    nav.query = "date=2027-06-11";
+    stayForm();
+    expect(screen.getByLabelText("Day you arrive")).toHaveValue("2027-06-11");
+    expect(screen.getByLabelText("Day you leave")).toHaveValue("2027-06-12");
+  });
+
+  it("is already chosen for a table", () => {
+    nav.query = "date=2027-07-01";
+    tableForm();
+    expect(screen.getByLabelText("Day")).toHaveValue("2027-07-01");
+  });
+
+  it.each(["2027-06-01", "2027-07-02", "x"])("is ignored when it cannot be booked (%s)", (date) => {
+    nav.query = `date=${date}`;
+    stayForm();
+    expect(screen.getByLabelText("Day you arrive")).toHaveValue("");
+    expect(screen.getByLabelText("Day you leave")).toHaveValue("");
+    cleanup();
+    tableForm();
+    expect(screen.getByLabelText("Day")).toHaveValue("");
+  });
+});
+
 describe("asking for a room", () => {
   it("shows the plan and sends exactly it, once, even after a double tap", async () => {
     let finish: (value: Response) => void = () => undefined;

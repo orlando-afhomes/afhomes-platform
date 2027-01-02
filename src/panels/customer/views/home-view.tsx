@@ -54,6 +54,7 @@ export function HomeView({ overview, t, language, now, messages }: ViewProps & {
         <div className="member-wide">
           {messages ?? <PageLink href="/customer/messages">{t("msgTitle")}</PageLink>}
           <PageLink href="/customer/bookings">{t("bookLink")}</PageLink>
+          <PageLink href="/customer/plan">{t("planTitle")}</PageLink>
           <PageLink href="/customer/places">{t("placesTitle")}</PageLink>
         </div>
         {points.state === "unavailable" ? null : (

@@ -30,6 +30,7 @@ const messages: PortalMessage[] = [
   { id: "offer:w", on: "2027-05-31", unread: false, fact: { kind: "offer", place: "AFhomes Smart Wellness Hotel", night: "2027-06-20", until: "2027-06-02T01:00:00Z" } },
   { id: "bill:p", on: "2027-05-30", unread: false, fact: { kind: "bill", grossCentavos: 2_000_050, place: null } },
   { id: "receipt:r", on: "2027-05-29", unread: false, fact: { kind: "receipt", number: "OR 5", reason: "duplicate" } },
+  { id: "lapsed:x", on: "2027-05-28", unread: false, fact: { kind: "lapsed", place: "ALM Japanese Restaurant", date: "2027-05-27" } },
   { id: "points:e", on: "2027-05-28", unread: false, fact: { kind: "points", points: 10000 } },
   { id: "card_ends:2027-08-01", on: "2027-05-03", unread: false, fact: { kind: "card_ends", on: "2027-08-01" } },
 ];
@@ -44,6 +45,7 @@ describe("messages", () => {
       ["A room is free at AFhomes Smart Wellness Hotel on June 20, 2027.", "/customer/bookings"],
       ["We approved your bill of ₱20,000.50 from AFhomes.", "/customer/purchases"],
       ["We could not add your receipt OR 5.This receipt is already recorded.", "/customer/purchases"],
+      ["We did not answer your request at ALM Japanese Restaurant for May 27, 2027 in time.", "/customer/bookings"],
       ["10,000 points arrived on your card.", "/customer/points"],
       ["Your card is valid until August 1, 2027.", "/customer/card"],
     ];

@@ -32,6 +32,9 @@ html:has(.member-root[data-size="extra"]:not([style*="none"])) { font-size: 130%
 .member-lead { color: var(--color-text-secondary); }
 .member-main { flex: 1; display: flex; flex-direction: column; min-width: 0; padding-bottom: calc(4.9rem + env(safe-area-inset-bottom, 0px)); }
 
+/* The second cardholder's pages have no tabs to leave room for. */
+.member-main--plain { padding-bottom: env(safe-area-inset-bottom, 0px); }
+
 /* ---- top bar and tabs ---- */
 .member-bar {
   position: sticky;
@@ -266,6 +269,9 @@ html:has(.member-root[data-size="extra"]:not([style*="none"])) { font-size: 130%
 .member-place__words { display: grid; justify-items: start; gap: 0.6rem; padding: 1rem 1.1rem 1.15rem; }
 .member-place__words h2 { overflow-wrap: anywhere; }
 .member-place__words h3 { font-size: 1.125rem; font-weight: 700; }
+.member-tour { display: grid; justify-items: start; gap: 0.8rem; padding-top: 1.25rem; scroll-margin-top: 4.5rem; }
+.member-tour > .member-columns { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(21rem, 100%), 1fr)); width: 100%; }
+.member-tour figcaption { padding: 0.8rem 1.1rem 1rem; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
 .member-list { display: grid; gap: 0.35rem; padding-left: 1.25rem; list-style: disc; }
 
 /* ---- rooms and tables ---- */
@@ -334,6 +340,7 @@ html:has(.member-root[data-size="extra"]:not([style*="none"])) { font-size: 130%
 .member-years { display: grid; gap: 0.9rem; }
 .member-years__item { display: grid; align-content: start; gap: 0.3rem; padding: 1rem 1.1rem; border-radius: 1.15rem; background: var(--color-bg-surface-raised); box-shadow: 0 0 0 1px var(--color-border-default), var(--shadow-soft); }
 .member-years__item[data-current] { background: var(--color-brand-soft); box-shadow: 0 0 0 2px var(--color-brand-primary); }
+.member-years__top h3 { font-size: 1.25rem; font-weight: 700; line-height: 1.2; }
 .member-years__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.3rem 0.75rem; }
 .member-years__points { margin-top: 0.35rem; font: 600 1.5rem/1.2 var(--font-display), Georgia, serif; }
 .member-years .member-facts { margin-top: 0.4rem; border-top: 1px solid var(--color-border-strong); }
@@ -431,7 +438,7 @@ html:has(.member-root[data-size="extra"]:not([style*="none"])) { font-size: 130%
 .member-skeleton--steps { width: min(100%, 30rem); height: 27rem; }
 .member-skeleton--claim { width: min(100%, 24rem); height: 8rem; }
 .member-skeleton--bill { min-height: 32rem; }
-.member-skeleton--rooms { grid-column: 1 / -1; height: 9.75rem; }
+.member-skeleton--rooms { grid-column: 1 / -1; height: 13rem; }
 .member-skeleton--place { min-height: 31rem; }
 .member-skeleton--auto { min-height: 7.5rem; }
 .member-skeleton--form { min-height: 35rem; }

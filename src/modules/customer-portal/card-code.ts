@@ -18,6 +18,9 @@ export function parseCardCode(text: string): { accessId: string; check: string }
 /** True for anything that starts like a card code, so the staff search box never treats a scan as a name. */
 export const looksLikeCardCode = (text: string): boolean => /^\s*AFH1\./i.test(text);
 
+/** The weekday or weekend points code that is emailed to the member. Like the card code, it only finds the card. */
+export const looksLikePointsCode = (text: string): boolean => /^\s*AFPTS-/i.test(text);
+
 /** The code printed on the plastic card. Only the entrance takes it; the counters need the code of the member's app. */
 export const looksLikePrintedCode = (text: string): boolean => /^\s*AFVIP-/i.test(text);
 export const PRINTED_CARD = "This is the printed card. Ask for the QR in the member's app, or search the VIP Number.";

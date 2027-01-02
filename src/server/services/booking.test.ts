@@ -309,7 +309,7 @@ describe.skipIf(!up)("booking (emulators)", () => {
     const run = async (who: string, action: string, id: string | null, values: Record<string, string>) => (await work()).actArea(actors[who], "counter", { action, id, values });
     const slipOf = async (card: Card) => (await db.dbRead<{ vipRecords: Array<{ id: string; status: string; data: { bucket: "weekday" | "weekend" } }> }>("query($m: String!) { vipRecords(where: { membershipRef: { eq: $m }, kind: { eq: \"slip\" } }) { id status data } }", { m: card.id })).vipRecords[0];
     const pay = async (card: Card) => {
-      await run("admin", "slip", null, { card: card.id, counter: "Slip Test", type: "points", amount: String(POINTS) });
+      await run("admin", "slip", null, { card: card.id, counter: "Slip Test", type: "points", amount: String(POINTS), idChecked: "true" });
       return slipOf(card);
     };
     const voidSlip = (id: string) => run("super-claud", "void", id, { reason: "Wrong amount" });
@@ -325,7 +325,7 @@ describe.skipIf(!up)("booking (emulators)", () => {
       const { vipRecords } = await db.dbRead<{ vipRecords: unknown[] }>('query { vipRecords(where: { key: { eq: "setting:counter" } }) { id kind key status date membershipRef data createdByUser } }');
       counters = vipRecords[0] ?? null;
       await db.dbWrite('mutation($d: VipRecord_Data!) @transaction { vipRecord_deleteMany(where: { key: { eq: "setting:counter" } }) vipRecord_insert(data: $d) }',
-        { d: { id: uuid(), kind: "setting", key: "setting:counter", status: "active", date: today, createdByUser: "test", data: { counters: [{ name: "Slip Test", hasOfficer: false }] } } });
+        { d: { id: uuid(), kind: "setting", key: "setting:counter", status: "active", date: today, createdByUser: "test", data: { counters: [{ name: "Slip Test", hasOfficer: false, hotelDesk: true }] } } });
     });
     afterEach(() => db.dbWrite('mutation($m: [String!]!) { vipRecord_deleteMany(where: { membershipRef: { in: $m } }) }', { m: made.memberships }));
     afterAll(async () => {
@@ -351,7 +351,7 @@ describe.skipIf(!up)("booking (emulators)", () => {
       const card = await newCard({ ago: 0, gift: false });
       const both = ["weekday", "weekend"].map((bucket) => ({ membershipId: card.id, tranche: 1, bucket, type: "carry_in", points: 5_000, date: today }));
       await db.dbWrite("mutation($d: [StayPointsLedgerEntry_Data!]!) { stayPointsLedgerEntry_insertMany(data: $d) }", { d: both });
-      await run("admin", "slip", null, { card: card.id, counter: "Slip Test", type: "discount", amount: "100" });
+      await run("admin", "slip", null, { card: card.id, counter: "Slip Test", type: "discount", amount: "100", idChecked: "true" });
       expect((await records.loadMembership(card.id))!.deemedPadDate ?? null).toBeNull();
       await pay(card);
       expect((await records.loadMembership(card.id))!.deemedPadDate).toBe(today);
@@ -374,7 +374,7 @@ describe.skipIf(!up)("booking (emulators)", () => {
     }, 40_000);
 
     it("refuses a card on a day it could not be used, as the entrance does", async () => {
-      const discount = (card: Card) => run("admin", "slip", null, { card: card.id, counter: "Slip Test", type: "discount", amount: "100" });
+      const discount = (card: Card) => run("admin", "slip", null, { card: card.id, counter: "Slip Test", type: "discount", amount: "100", idChecked: "true" });
       const unclaimed = await newCard({ gift: false, change: { validityEndDate: null, cardClaimDate: null } });
       await expect(discount(unclaimed)).rejects.toMatchObject({ code: "card_unusable", message: expect.stringContaining("Card has no validity date") });
       const ended = await newCard({ gift: false, change: { validityEndDate: day(-7), cardClaimDate: day(-30) } });
@@ -892,6 +892,76 @@ describe.skipIf(!up)("booking (emulators)", () => {
     await waits.offerRoom(actors.gsd, line.id);
     expect(await news(next)).toEqual([`offer:${line.id}`]);
   }, 40_000);
+
+  it("emails the member what AFhomes answered, once, and only when both switches are on", async () => {
+    await openHotel(3);
+    await openAlm();
+    const { tellMember } = await import("./booking-email");
+    const real = globalThis.fetch;
+    let mailWorks = true;
+    const mails: Array<{ to_email: string; subject: string; message: string }> = [];
+    vi.stubGlobal("fetch", async (url: string | URL | Request, init?: RequestInit) => {
+      if (!String(url instanceof Request ? url.url : url).includes("api.emailjs.com")) return real(url, init);
+      mails.push(JSON.parse(String(init!.body)).template_params);
+      return new Response("", { status: mailWorks ? 200 : 500 });
+    });
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const logged = async (card: Card) => (await db.dbRead<{ vipRecords: Array<{ key: string; status: string }> }>('query($m: String!) { vipRecords(where: { kind: { eq: "email" }, membershipRef: { eq: $m } }) { key status } }', { m: card.id })).vipRecords;
+    try {
+      const [quiet, guest, unlucky] = [await newCard(), await newCard(), await newCard()];
+      for (const card of [quiet, guest, unlucky]) {
+        await db.dbWrite("mutation($id: UUID!, $p: Any!) { customer_update(id: $id, data: { profile: $p }) }", { id: card.customerId, p: { firstName: "Booking", mobileNumber: "09170000000", email: `member-${card.id}@example.test` } });
+      }
+      // The booking switch alone is not enough: nothing is logged that could go out later.
+      vi.stubEnv("AFHOMES_BOOKING_EMAIL_LIVE", "true");
+      vi.stubEnv("AFHOMES_EMAIL_LIVE", "");
+      await staff.actOnBooking(actors.gsd, { action: "stay-accept", id: (await ask(quiet, 5)).id });
+      expect(await logged(quiet)).toEqual([]);
+
+      vi.stubEnv("AFHOMES_EMAIL_LIVE", "true");
+      for (const name of ["SERVICE", "TEMPLATE", "PUBLIC", "PRIVATE"]) vi.stubEnv(`AFHOMES_EMAILJS_${name}`, "test");
+      const { id, reference } = await ask(guest, 5);
+      await staff.actOnBooking(actors.gsd, { action: "stay-accept", id });
+      await expect(staff.actOnBooking(actors.gsd, { action: "stay-accept", id })).rejects.toMatchObject({ code: "already_decided" });
+      await tellMember(actors.gsd, { action: "stay-accept", id });
+      expect(await logged(guest)).toEqual([{ key: `email:booking:stay:confirmed:${id}`, status: "sent" }]);
+      expect(mails).toHaveLength(1);
+      expect(mails[0]).toMatchObject({ to_email: `member-${guest.id}@example.test`, subject: "Your room request" });
+      expect(mails[0].message).toContain(`Reference: ${reference}`);
+
+      // A mail service that fails does not undo or stop the answer.
+      mailWorks = false;
+      const table = await tables.requestTable({ actor: null, membershipId: unlucky.id, customerId: unlucky.customerId }, { venueKey: "alm", date: day(4), time: "18:00", people: 2 });
+      await staff.actOnBooking(actors.gsd, { action: "table-confirm", id: table.id });
+      expect((await repo.loadTable(table.id))!.status).toBe("confirmed");
+      expect(await logged(unlucky)).toEqual([{ key: `email:booking:table:confirmed:${table.id}`, status: "failed" }]);
+
+      // The card now belongs to someone else, who must not read about this booking.
+      mailWorks = true;
+      const next = await ask(unlucky, 6);
+      await stays.acceptStay(actors.gsd, next.id);
+      await change(unlucky, { customerId: guest.customerId });
+      await tellMember(actors.gsd, { action: "stay-accept", id: next.id });
+      expect(await logged(unlucky)).toHaveLength(1);
+      expect(mails).toHaveLength(2);
+      expect(log).not.toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+      configureEmulatorEnv();
+      await db.dbWrite("mutation($m: [String!]!) { vipRecord_deleteMany(where: { membershipRef: { in: $m } }) }", { m: made.memberships });
+    }
+  }, 60_000);
+
+  it("stops new bookings of a card that was reported missing", async () => {
+    await openHotel(1);
+    const card = await newCard();
+    expect((await bookings(card)).blocked).toBeNull();
+    await change(card, { cardState: { issueNumber: 1, stopped: { date: today, condition: "lost", actorId: "test" } } });
+    expect((await bookings(card)).blocked).toBe("card");
+    expect(await view.loadPortalOverview(await sessionOf(card))).toMatchObject({ notice: "stopped", cardCode: null, points: { total: 10_000 } });
+  }, 30_000);
 
   it("lets an offer run out after a day", async () => {
     await openHotel(1);

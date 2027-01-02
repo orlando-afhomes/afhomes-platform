@@ -31,7 +31,7 @@ describe("member portal text", () => {
     expect(portalDate("en", "2027-01-05")).toBe("January 5, 2027");
     expect(portalDate("fil", "2027-01-05")).toBe("Enero 5, 2027");
     expect(portalDate("fil", "2026-12-31", "month")).toBe("Disyembre 2026");
-    expect(portalTranslate("fil")("expiresOn", portalDate("fil", "2027-01-05"))).toBe("Mag-e-expire sa Enero 5, 2027");
+    expect(portalTranslate("fil")("expiresOn", portalDate("fil", "2027-01-05"))).toBe("May bisa hanggang Enero 5, 2027");
     expect(portalNumber(25000)).toBe("25,000");
   });
 });

@@ -80,8 +80,24 @@ describe("buildOverview", () => {
     expect(new Set(statuses(view).slice(1))).toEqual(new Set(["ended"]));
   });
 
-  it("never promises a gift that falls on or after the last date of the card", () => {
-    expect(overview("2025-01-01", { cycles: 8 }).gifts.map((gift) => gift.arrivesOn).at(-1)).toBe("2030-03-10");
+  it("still promises a gift that falls on the last day of the card, and never one after it", () => {
+    const last = (validityEndDate: string) => overview("2025-01-01", { cycles: 8, card: { validityEndDate } }).gifts.map((gift) => gift.arrivesOn).at(-1);
+    expect(last("2031-03-10")).toBe("2031-03-10");
+    expect(last("2031-03-09")).toBe("2030-03-10");
+  });
+
+  it("says a reported card is stopped and offers nothing to use or claim, but keeps the points and the gifts", () => {
+    const spends = [bill("b1", "2025-05-05", 120_000)];
+    const cardState = { issueNumber: 1, stopped: { date: "2026-05-20", condition: "lost" as const, actorId: "staff-1" } };
+    const normal = overview("2026-06-01", { spends, claimed: [] });
+    expect(normal).toMatchObject({ notice: null, cardCode: "AFH1.X.Y", claim: { total: 10_000 } });
+    const view = overview("2026-06-01", { spends, claimed: [], card: { cardState } });
+    expect(view).toMatchObject({ notice: "stopped", cardCode: null, claim: { total: 0, years: [] } });
+    expect(view.points.total).toBe(10_000);
+    expect(view.gifts).toEqual(normal.gifts);
+    expect(view.currentYear).toBe(2);
+    // A stronger reason is said first.
+    expect(overview("2026-06-01", { card: { cardState, financialHold: true } }).notice).toBe("hold");
   });
 
   const use = (kind: PointsUse["kind"], date: string, weekday: number, weekend: number, customerId: string | null = "c1"): PointsUse => ({ id: `${kind}-${date}`, date, kind, weekday, weekend, reference: "HS-1", place: "Standard Room", customerId });

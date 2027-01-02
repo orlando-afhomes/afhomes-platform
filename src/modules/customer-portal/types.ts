@@ -7,6 +7,8 @@ export type PortalLanguage = "en" | "fil";
 
 /** Why the card cannot be used now; null when it can. Cancelled, replaced and transferred cards have no access at all. */
 export type PortalNotice = "hold" | "suspended" | "expired" | null;
+/** The same for the member's own pages, which also say that a lost, stolen or damaged card waits for its replacement. */
+export type PortalCardNotice = PortalNotice | "stopped";
 
 export type PortalMember = {
   firstName: string;
@@ -115,7 +117,7 @@ export type PortalReceipt = {
 
 export type PortalOverview = {
   member: PortalMember;
-  notice: PortalNotice;
+  notice: PortalCardNotice;
   /** The text of the card QR code; null while the card cannot be used. */
   cardCode: string | null;
   points: PortalPoints;
@@ -129,6 +131,20 @@ export type PortalOverview = {
   purchases: PortalPurchase[];
   /** Newest first. */
   receipts: PortalReceipt[];
+};
+
+/**
+ * What the second cardholder of a Gold card may see: the shared points, the gift years and their own QR code. No peso amounts, bills,
+ * receipts, bookings or messages, and nothing about the main cardholder.
+ */
+export type FamilyOverview = {
+  member: Pick<PortalMember, "firstName" | "displayName" | "vipNumber" | "tier" | "tierName" | "validUntil" | "discountPercent">;
+  notice: PortalCardNotice;
+  points: Pick<PortalPoints, "state" | "weekday" | "weekend" | "total">;
+  gifts: Pick<PortalGift, "year" | "from" | "to" | "arrivesOn" | "estimated" | "status" | "weekdayPoints" | "weekendPoints">[];
+  currentYear: number | null;
+  /** The code printed for this person; null while the card cannot be used or no code was made yet. */
+  qr: string | null;
 };
 
 /** What staff see after scanning a card QR code. Scanning only finds the card; staff still check the ID (doc 10). */

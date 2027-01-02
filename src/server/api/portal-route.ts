@@ -5,9 +5,11 @@ import { ApiError, errorResponse } from "@/server/api/errors";
 import { assertSameOrigin } from "@/server/api/origin";
 import { parse } from "@/server/api/validate";
 import { readPortalSession, type PortalSession } from "@/server/auth/portal-session";
-import { PORTAL_COOKIE, PORTAL_MAX_AGE_SECONDS } from "@/server/auth/session-constants";
+import { FAMILY_COOKIE, PORTAL_COOKIE, PORTAL_MAX_AGE_SECONDS } from "@/server/auth/session-constants";
 import { clientIp, deviceTag, quotaKey, setDeviceCookie } from "@/server/security/client-identity";
 import { verifyTurnstile } from "@/server/security/turnstile";
+import { signOutFamily } from "@/server/services/family-access";
+import { signOutPortal } from "@/server/services/portal-access";
 import { consumeMemberQuota } from "@/server/services/verify-quota";
 
 // Member answers never carry Server-Timing: the number of database calls would tell a known card from an unknown one.
@@ -26,9 +28,22 @@ export function clearPortalCookie(response: NextResponse): void {
   response.cookies.set(PORTAL_COOKIE, "", { ...cookieOptions, maxAge: 0 });
 }
 
+export function clearFamilyCookie(response: NextResponse): void {
+  response.cookies.set(FAMILY_COOKIE, "", { ...cookieOptions, maxAge: 0 });
+}
+
+/** One phone shows one person: whoever signs in signs the other cardholder out here. A failure never stops the sign-in. */
+async function leaveOther(request: NextRequest, response: NextResponse, family: boolean): Promise<void> {
+  const left = request.cookies.get(family ? PORTAL_COOKIE : FAMILY_COOKIE)?.value;
+  if (!left) return;
+  (family ? clearPortalCookie : clearFamilyCookie)(response);
+  await (family ? signOutPortal : signOutFamily)(left).catch((error: unknown) => console.error("[portal] the other session on this phone was not ended:", error instanceof Error ? error.message : "unknown error"));
+}
+
 /**
  * The two forms that open a session: same origin, then the shape and `check` (which need no database), the robot check, the
  * device limit, and only then the card. `load` runs beside the limit to save a round trip; `open` runs only after the limit allows it.
+ * `family`: the second cardholder's own door. It shares the device limit, so a second door gives no extra guesses.
  */
 export function portalForm<Schema extends z.ZodType<{ turnstileToken: string }>, Card>(options: {
   quota: "member-signin" | "member-activate";
@@ -36,7 +51,9 @@ export function portalForm<Schema extends z.ZodType<{ turnstileToken: string }>,
   check?: (input: z.infer<Schema>) => void;
   load: (input: z.infer<Schema>) => Promise<Card>;
   open: (card: Card, input: z.infer<Schema>) => Promise<string>;
+  family?: boolean;
 }) {
+  const family = options.family ?? false;
   return async (request: NextRequest): Promise<NextResponse> => {
     const device = deviceTag(request);
     let response: NextResponse;
@@ -53,7 +70,8 @@ export function portalForm<Schema extends z.ZodType<{ turnstileToken: string }>,
       ]);
       const token = await options.open(card, input);
       response = NextResponse.json({ ok: true }, { headers: NO_STORE });
-      response.cookies.set(PORTAL_COOKIE, token, { ...cookieOptions, maxAge: PORTAL_MAX_AGE_SECONDS });
+      response.cookies.set(family ? FAMILY_COOKIE : PORTAL_COOKIE, token, { ...cookieOptions, maxAge: PORTAL_MAX_AGE_SECONDS });
+      await leaveOther(request, response, family);
     } catch (error) {
       response = failure(error);
     }

@@ -109,10 +109,16 @@ export const PORTAL_TEXT = {
   suspendedText: { en: "You can look at your records, but the card cannot be used right now. Please call us.", fil: "Makikita ninyo ang mga record ninyo, pero hindi magagamit ang card ngayon. Tawagan po kami." },
   expiredTitle: { en: "Your card has expired", fil: "Expired na ang card ninyo" },
   expiredText: { en: "You can look at your records, but the card and its points cannot be used. Please call us if you have questions.", fil: "Makikita ninyo ang mga record ninyo, pero hindi magagamit ang card at ang points nito. Tawagan po kami kung may tanong kayo." },
+  stoppedTitle: { en: "Your card is stopped", fil: "Nakahinto ang card ninyo" },
+  stoppedText: {
+    en: "It was reported missing or damaged. You can look at your records, but the card cannot be used until the new one is ready. Call us if you did not report it.",
+    fil: "May nag-report po na hindi ito makita o may sira. Makikita ninyo ang mga record ninyo, pero hindi magagamit ang card hanggang handa na ang bago. Tumawag po kung hindi kayo ang nag-report.",
+  },
   stateActive: { en: "Active", fil: "Aktibo" },
   stateHold: { en: "On hold", fil: "Naka-hold" },
   stateSuspended: { en: "Suspended", fil: "Suspendido" },
   stateExpired: { en: "Expired", fil: "Expired" },
+  stateStopped: { en: "Stopped", fil: "Nakahinto" },
 
   // Home
   morning: { en: "Good morning, {0}", fil: "Magandang umaga, {0}" },
@@ -214,11 +220,11 @@ export const PORTAL_TEXT = {
   // Card
   myCard: { en: "My card", fil: "Card ko" },
   cardKind: { en: "VIP Privilege Card", fil: "VIP Privilege Card" },
-  // The card no longer works on this date itself, so the words must not read as "including this day".
-  expires: { en: "Expires on", fil: "Mag-e-expire sa" },
-  expiresOn: { en: "Expires on {0}", fil: "Mag-e-expire sa {0}" },
-  expired: { en: "Expired on", fil: "Nag-expire noong" },
-  expiredOn: { en: "Expired on {0}", fil: "Nag-expire noong {0}" },
+  // The card still works on this date itself (doc 06, 2026-12-27), so the words must read as "including this day".
+  expires: { en: "Valid until", fil: "May bisa hanggang" },
+  expiresOn: { en: "Valid until {0}", fil: "May bisa hanggang {0}" },
+  expired: { en: "Was valid until", fil: "May bisa noon hanggang" },
+  expiredOn: { en: "Was valid until {0}", fil: "May bisa noon hanggang {0}" },
   status: { en: "Status", fil: "Kalagayan" },
   // Not "Activated": after a transfer this is the date the card became this member's.
   activated: { en: "Member since", fil: "Member mula noong" },
@@ -413,6 +419,44 @@ export const PORTAL_TEXT = {
   placeNoCut3: { en: "Shops inside our places that another company runs", fil: "Mga tindahan sa loob ng aming lugar na hawak ng ibang kompanya" },
   placeNoCut4: { en: "Franchise places that only use the AFhomes name", fil: "Mga franchise na gumagamit lang ng pangalang AFhomes" },
 
+  // Plan a visit. Nothing here is a booking, so no key starts with "book".
+  planTitle: { en: "Plan a visit", fil: "Magplano ng punta" },
+  planLead: { en: "Choose a day to see what is open. This is only your own plan. Nothing is sent to us.", fil: "Pumili ng araw para makita ang bukas. Sarili ninyong plano lang ito. Walang ipinapadala sa amin." },
+  planPick: { en: "Choose a day first.", fil: "Pumili po muna ng araw." },
+  planPeople: { en: "Type how many people, from 1 to {0}.", fil: "Ilagay po kung ilan kayo, mula 1 hanggang {0}." },
+  planWeekday: { en: "This is a weekday. Weekday points work for a room.", fil: "Weekday po ito. Weekday points ang magagamit sa kuwarto." },
+  planWeekend: { en: "This is a weekend day. Weekend points work for a room.", fil: "Weekend po ito. Weekend points ang magagamit sa kuwarto." },
+  planHoliday: { en: "This is a holiday ({0}). Weekend points work for a room.", fil: "Holiday po ito ({0}). Weekend points ang magagamit sa kuwarto." },
+  planPoints: { en: "You have {0} points for this kind of day. Points pay only for nights in a room.", fil: "May {0} points kayo para sa ganitong araw. Para lang po sa pagtulog sa kuwarto ang points." },
+  planClosed: { en: "Closed on this day", fil: "Sarado sa araw na ito" },
+  planFull: { en: "No free room on this night", fil: "Walang bakanteng kuwarto sa gabing ito" },
+  planMany: { en: "No single room fits {0} people", fil: "Walang kuwartong kasya ang {0} tao" },
+  planCall: { en: "Open. Please call before you come.", fil: "Bukas po. Tumawag muna bago pumunta." },
+  planGuests: { en: "Your guests may need to pay at the entrance. Please ask our staff.", fil: "Maaaring may bayad sa entrance ang mga kasama ninyo. Magtanong po sa aming staff." },
+  planBring: { en: "What to bring", fil: "Mga dadalhin" },
+  planCard: { en: "My VIP card", fil: "VIP card ko" },
+  planId: { en: "A valid ID with my photo", fil: "Valid ID na may larawan ko" },
+  planAsked: { en: "I asked for a room or table, and AFhomes accepted", fil: "Humiling na ako ng kuwarto o mesa, at tinanggap na ng AFhomes" },
+  planClear: { en: "Clear my plan", fil: "Burahin ang plano ko" },
+
+  // Pictures of the places. The English captions are the approved ones of the public site (tour.test.ts).
+  tourTitle: { en: "Look around", fil: "Silipin ang mga lugar" },
+  tourLead: { en: "Pictures of our places. Most are drawings of the design, so the real place may look different.", fil: "Mga larawan ng aming mga lugar. Karamihan ay disenyo pa lang, kaya maaaring iba ang totoong itsura." },
+  tourMore: { en: "See what you can enjoy", fil: "Tingnan ang mga puwedeng gawin" },
+  tourAlm1: { en: "Teppanyaki dining at the ALM Japanese Restaurant", fil: "Kainan ng teppanyaki sa ALM Japanese Restaurant" },
+  tourHotel1: { en: "A hotel room", fil: "Isang kuwarto sa hotel" },
+  tourHotel2: { en: "The hotel reception", fil: "Ang reception ng hotel" },
+  tourHotel3: { en: "The coffee and wine bar", fil: "Ang coffee at wine bar" },
+  tourHotel4: { en: "A private sauna room", fil: "Isang pribadong sauna room" },
+  tourResort1: { en: "Aerial view of the AFhomes resort grounds", fil: "Ang AFhomes resort mula sa itaas" },
+  tourResort2: { en: "The resort entrance", fil: "Ang pasukan ng resort" },
+  tourResort3: { en: "A natural geothermal hot spring pool", fil: "Isang natural na hot spring pool" },
+  tourResort4: { en: "A pool with slides", fil: "Pool na may slides" },
+  tourResort5: { en: "A pool with a fountain", fil: "Pool na may fountain" },
+  tourResort6: { en: "The glamping pool", fil: "Ang glamping pool" },
+  tourResort7: { en: "The park", fil: "Ang parke" },
+  tourResort8: { en: "The kids playground", fil: "Palaruan ng mga bata" },
+
   // Rooms and tables (stage 3). Every key starts with "book": text.test.ts allows the booking words only there.
   bookMsgStayConfirmed: { en: "Your stay at {0} from {1} to {2} is confirmed.", fil: "Kumpirmado na po ang stay ninyo sa {0} mula {1} hanggang {2}." },
   bookMsgStayPayment: { en: "We accepted your stay at {0} from {1} to {2}. Please pay to keep it.", fil: "Tinanggap na po namin ang stay ninyo sa {0} mula {1} hanggang {2}. Magbayad po para maituloy ito." },
@@ -422,6 +466,7 @@ export const PORTAL_TEXT = {
   bookMsgTableDeclined: { en: "We are sorry. We have no table at {0} on {1}, {2}.", fil: "Paumanhin po. Wala kaming mesa sa {0} sa {1}, {2}." },
   bookMsgTableCancelled: { en: "Your table at {0} on {1}, {2}, was cancelled.", fil: "Nakansela po ang mesa ninyo sa {0} sa {1}, {2}." },
   bookMsgOffer: { en: "A room is free at {0} on {1}. We keep it for you until {2}.", fil: "May bakanteng kuwarto po sa {0} sa {1}. Nakalaan ito sa inyo hanggang {2}." },
+  bookMsgLapsed: { en: "We did not answer your request at {0} for {1} in time. We are sorry. Please call us.", fil: "Hindi po namin nasagot sa oras ang hiling ninyo sa {0} para sa {1}. Paumanhin po. Tumawag po sa amin." },
   bookTitle: { en: "My bookings", fil: "Mga booking ko" },
   bookLink: { en: "Rooms and tables", fil: "Kuwarto at mesa" },
   bookLead: { en: "Ask for a room or a restaurant table. Our staff will answer.", fil: "Humiling po ng kuwarto o mesa sa restaurant. Sasagot ang aming staff." },
@@ -535,6 +580,20 @@ export const PORTAL_TEXT = {
   bookPast: { en: "It is too late to cancel in the app. Please call us.", fil: "Huli na po para magkansela sa app. Tawagan po kami." },
   bookCheck: { en: "Please check your details and try again.", fil: "Pakitingnan po ang mga detalye at subukan ulit." },
   bookTooOften: { en: "You sent many requests. Please wait one hour and try again.", fil: "Marami na po kayong naipadala. Maghintay ng isang oras at subukan ulit." },
+
+  // The second cardholder of a Gold card, who can only look
+  familyDoor: { en: "I am the second cardholder", fil: "Ako ang pangalawang may-ari ng card" },
+  familyMain: { en: "I am the main cardholder", fil: "Ako ang pangunahing may-ari ng card" },
+  familyTitle: { en: "Second cardholder", fil: "Pangalawang may-ari ng card" },
+  familyLead: { en: "For the second person on a Gold card. Use your own PIN.", fil: "Para sa pangalawang tao sa Gold card. Gamitin ang sarili ninyong PIN." },
+  familyOpenLead: { en: "For the second person on a Gold card. Type the VIP Number and the code our staff gave to you.", fil: "Para sa pangalawang tao sa Gold card. Ilagay ang VIP Number at ang code na ibinigay sa inyo ng aming staff." },
+  familyCode: { en: "Our staff check your own ID and hand you your own code in person. The main cardholder's code does not work here.", fil: "Titingnan ng aming staff ang sarili ninyong ID at iaabot ang sarili ninyong code. Hindi gagana rito ang code ng pangunahing may-ari ng card." },
+  familyPoints: { en: "Points you share", fil: "Points na pinaghahatian ninyo" },
+  familyTotal: { en: "All points", fil: "Lahat ng points" },
+  familyPointsText: { en: "You and the main cardholder use the same points. Only the main cardholder can ask for a room or a table here.", fil: "Iisa ang points ninyo at ng pangunahing may-ari. Siya lang po ang puwedeng humiling ng kuwarto o mesa dito." },
+  familyGifts: { en: "Points each year", fil: "Points bawat taon" },
+  familyQr: { en: "Show this at the entrance with a valid photo ID. At a counter, show your card and ID.", fil: "Ipakita ito sa entrance kasama ang valid ID na may larawan. Sa counter, ipakita ang card at ID ninyo." },
+  familyNoQr: { en: "Your QR code is not ready. Please ask our staff.", fil: "Hindi pa handa ang QR code ninyo. Magtanong po sa aming staff." },
 } satisfies Record<string, Record<PortalLanguage, string>>;
 
 export type PortalTextKey = keyof typeof PORTAL_TEXT;

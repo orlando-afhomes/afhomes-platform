@@ -36,7 +36,7 @@ export async function receiptPlaces(): Promise<Array<{ id: string; name: string 
 export async function sendReceipt(session: PortalSession, input: ReceiptInput): Promise<{ id: string }> {
   const { membership } = session;
   const asOf = today();
-  if (portalNotice(membership, asOf)) throw conflict("card_stopped", "The card cannot be used right now. Call AFhomes.");
+  if (portalNotice(membership, asOf) || membership.cardState?.stopped) throw conflict("card_stopped", "The card cannot be used right now. Call AFhomes.");
   const problem = receiptProblem(input, receiptDates(membership, asOf));
   if (problem) throw invalid("Check the receipt.", { [problem]: "Check this." });
   const number = cleanReceiptNumber(input.receiptNumber)!;

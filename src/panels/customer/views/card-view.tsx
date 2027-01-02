@@ -6,7 +6,7 @@ import type { ViewProps } from "../member-screen";
 import { PageLink } from "../page-link";
 import { VipCard } from "../vip-card";
 
-const STATE = { hold: "stateHold", suspended: "stateSuspended", expired: "stateExpired" } as const satisfies Record<string, PortalTextKey>;
+const STATE = { hold: "stateHold", suspended: "stateSuspended", expired: "stateExpired", stopped: "stateStopped" } as const satisfies Record<string, PortalTextKey>;
 
 export function CardView({ overview, t, language }: ViewProps) {
   const { member, notice, cardCode } = overview;

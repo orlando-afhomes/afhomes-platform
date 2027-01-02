@@ -36,10 +36,13 @@ export function StayForm({ bookings, language, text }: Props) {
   const places = bookings.venues.filter((venue) => venue.kind === "rooms" && bookings.rooms.some((room) => room.venueKey === venue.key));
   // "Ask for this room" on the waiting list arrives with the room and the night.
   const asked = bookings.rooms.find((room) => room.key === search.get("room"));
-  const askedDate = search.get("date") ?? "";
+  const lastArrival = addDaysToDate(window_.to, -1)!;
+  // The visit planner sends only the day, which may have been typed by hand.
+  const typedDate = search.get("date") ?? "";
+  const askedDate = asked || (typedDate >= window_.from && typedDate <= lastArrival) ? typedDate : "";
   const start = () => ({
     place: asked?.venueKey ?? (places.length === 1 ? places[0].key : ""), room: asked?.key ?? "",
-    arrive: asked ? askedDate : "", leave: asked && askedDate ? (addDaysToDate(askedDate, 1) ?? "") : "", guests: 1, note: "",
+    arrive: askedDate, leave: askedDate ? (addDaysToDate(askedDate, 1) ?? "") : "", guests: 1, note: "",
   });
   const [typed, setTyped] = useState(start);
   const [pay, setPay] = useState<boolean | null>(null);
@@ -58,7 +61,6 @@ export function StayForm({ bookings, language, text }: Props) {
   const venue = places.find((item) => item.key === typed.place);
   const rooms = bookings.rooms.filter((item) => item.venueKey === venue?.key);
   const room = rooms.find((item) => item.key === typed.room);
-  const lastArrival = addDaysToDate(window_.to, -1)!;
   const earliestLeave = addDaysToDate(typed.arrive || window_.from, 1)!;
   const longest = addDaysToDate(typed.arrive || window_.from, MAX_NIGHTS)!;
   const latestLeave = typed.arrive && longest < window_.to ? longest : window_.to;

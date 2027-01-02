@@ -23,12 +23,25 @@ const INSIDE: Record<string, { tab: (typeof TABS)[number]["key"]; up: string }> 
   "/customer/buy": { tab: "card", up: "/customer/card" },
   "/customer/messages": { tab: "home", up: HOME },
   "/customer/places": { tab: "home", up: HOME },
+  "/customer/tour": { tab: "home", up: "/customer/places" },
+  "/customer/plan": { tab: "home", up: HOME },
   "/customer/bookings": { tab: "home", up: HOME },
   "/customer/bookings/room": { tab: "home", up: "/customer/bookings" },
   "/customer/bookings/table": { tab: "home", up: "/customer/bookings" },
 };
 
 type Text = Record<(typeof TABS)[number]["key"] | "back" | "menu" | "call" | "callShort" | "appName", string>;
+
+/** A page the browser kept from before a sign-out must ask the server again. */
+export function useFreshPage() {
+  useEffect(() => {
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) window.location.reload();
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
+}
 
 /** The top bar and the four tabs. Back is always at the top left of every page except Home. */
 export function TopBar({ text, phoneHref }: { text: Text; phoneHref: string }) {
@@ -45,14 +58,7 @@ export function TopBar({ text, phoneHref }: { text: Text; phoneHref: string }) {
     else visited.push(path);
   }, [path]);
 
-  useEffect(() => {
-    // A page the browser kept from before a sign-out must ask the server again.
-    const onShow = (event: PageTransitionEvent) => {
-      if (event.persisted) window.location.reload();
-    };
-    window.addEventListener("pageshow", onShow);
-    return () => window.removeEventListener("pageshow", onShow);
-  }, []);
+  useFreshPage();
 
   function goBack(event: MouseEvent) {
     if (event.metaKey || event.ctrlKey || event.shiftKey) return;

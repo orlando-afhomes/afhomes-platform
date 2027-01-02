@@ -5,7 +5,7 @@ import { addDaysToDate, manilaDateOf } from "@/shared/lib/dates";
 import { portalNotice } from "./access";
 import type { PointsUse } from "./points-use";
 import { RECEIPT_DECLINED_DAYS, type ReceiptDeclineReason } from "./receipts";
-import type { PortalClaim, PortalEvent, PortalGift, PortalGiftStatus, PortalNotice, PortalOverview, PortalPurchase, PortalReceipt, PortalTier } from "./types";
+import type { PortalCardNotice, PortalClaim, PortalEvent, PortalGift, PortalGiftStatus, PortalNotice, PortalOverview, PortalPurchase, PortalReceipt, PortalTier } from "./types";
 
 export type ReceiptRecord = { id: string; customerId: string; date: string; place: string | null; number: string; grossCentavos: number; status: string; reason: ReceiptDeclineReason | null; decidedAt: string | null };
 
@@ -52,18 +52,20 @@ const points = (entries: readonly GiftLedgerEntry[], bucket: GiftLedgerEntry["bu
 export function buildOverview(input: OverviewInput): PortalOverview {
   const { membership, ledger, today } = input;
   const notice = portalNotice(membership, today);
+  // A stopped card still receives its gifts on time, so only the gift years look at `notice` without it.
+  const shownNotice: PortalCardNotice = notice ?? (membership.cardState?.stopped ? "stopped" : null);
   const transferDate = membership.transferDate ?? null;
   const visible = (date: string) => !transferDate || date > transferDate;
   const spends = input.spends.filter((bill) => visible(bill.date));
   const entries = (ledger?.entries ?? []).filter((entry) => visible(entry.date));
-  // A gift that falls on or after the last date of the card can never arrive, so it is not promised.
-  const tranches = (ledger?.tranches ?? []).filter((tranche) => visible(tranche.dueDate) && !(membership.validityEndDate && tranche.dueDate >= membership.validityEndDate));
+  // The last date of the card is still a valid day. A gift that falls after it can never arrive, so it is not promised.
+  const tranches = (ledger?.tranches ?? []).filter((tranche) => visible(tranche.dueDate) && !(membership.validityEndDate && tranche.dueDate > membership.validityEndDate));
   const gifts = tranches.map((tranche) => giftOf(tranche, entries, spends, input, notice));
 
   const arrived = entries.some(isGiftRelease);
   // A gift year that closed below its goal can still have a later date, but spending now cannot earn it.
   const nextGift = arrived ? undefined : gifts.find((gift) => gift.arrivesOn > today && gift.status !== "ended" && gift.status !== "not_received");
-  const claim = claimOf(input, entries, notice);
+  const claim = claimOf(input, entries, shownNotice);
   const weekday = (ledger?.balances.spendableWeekday ?? 0) - claim.weekday;
   const weekend = (ledger?.balances.spendableWeekend ?? 0) - claim.weekend;
   return {
@@ -81,8 +83,8 @@ export function buildOverview(input: OverviewInput): PortalOverview {
       appOpenedOn: input.openedAt ? manilaDateOf(input.openedAt) : null,
       discountPercent: input.discountPercent,
     },
-    notice,
-    cardCode: notice ? null : input.cardCode,
+    notice: shownNotice,
+    cardCode: shownNotice ? null : input.cardCode,
     claim,
     points: {
       state: !ledger ? "unavailable" : entries.some(isPointsCredit) ? "ready" : "waiting",
@@ -103,7 +105,7 @@ export function buildOverview(input: OverviewInput): PortalOverview {
 /** The yearly gifts that arrived on this card. Points carried from an old card were already the member's, so they are not claimed again. */
 export const receivedGiftYears = (entries: readonly GiftLedgerEntry[]): number[] => [...new Set(entries.filter(isGiftRelease).map((entry) => entry.tranche))].sort((a, b) => a - b);
 
-function claimOf(input: OverviewInput, entries: readonly GiftLedgerEntry[], notice: PortalNotice): PortalClaim {
+function claimOf(input: OverviewInput, entries: readonly GiftLedgerEntry[], notice: PortalCardNotice): PortalClaim {
   const none = { weekday: 0, weekend: 0, total: 0, years: [], auto: input.autoClaim };
   if (notice || input.autoClaim || !input.ledger) return none;
   const waiting = entries.filter((entry) => isGiftRelease(entry) && !input.claimedGifts.includes(entry.tranche));

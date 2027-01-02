@@ -267,6 +267,14 @@ describe.skipIf(!up)("member portal stage 2 (emulators)", () => {
     }
   }, 60_000);
 
+  it("tells the member that a reported card is stopped, and takes no claim or receipt for it", async () => {
+    const card = await openCard();
+    await change(card, { cardState: { issueNumber: 1, stopped: { date: today, condition: "lost", actorId: "test" } } });
+    expect(await overviewOf(card)).toMatchObject({ notice: "stopped", cardCode: null, claim: { total: 0 } });
+    expect(errorOf(await claim(card))).toMatchObject({ status: 409, error: { code: "card_stopped" } });
+    expect(errorOf(await send(card, newNumber()))).toMatchObject({ status: 409, error: { code: "card_stopped" } });
+  }, 60_000);
+
   // ---------------------------------------------------------------- a bill with a scanned card
 
   it("lets GSD enter a bill with the scanned code, and gives nothing else of the record back", async () => {

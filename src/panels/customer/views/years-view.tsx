@@ -1,14 +1,14 @@
 import { portalDate, portalNumber, type PortalTextKey, type PortalTranslate } from "@/modules/customer-portal/text";
-import type { PortalGift, PortalGiftStatus, PortalLanguage, PortalNotice } from "@/modules/customer-portal/types";
+import type { PortalCardNotice, PortalGift, PortalGiftStatus, PortalLanguage } from "@/modules/customer-portal/types";
 import { shortPeso } from "../format";
 import type { ViewProps } from "../member-screen";
 import { PageHead } from "../page-head";
 
-const STATUS: Record<PortalGiftStatus, PortalTextKey> = {
+export const STATUS: Record<PortalGiftStatus, PortalTextKey> = {
   received: "giftReceived", current: "giftCurrent", checking: "giftChecking", on_hold: "giftHold", later: "giftLater", not_received: "giftMissed", ended: "giftEnded",
 };
 /** Years shown before the rest is folded away: up to two after this one, and never fewer than six. */
-const SHOWN = 6;
+export const SHOWN = 6;
 
 export function YearsView({ overview, t, language }: ViewProps) {
   const { gifts, currentYear, notice } = overview;
@@ -31,7 +31,7 @@ export function YearsView({ overview, t, language }: ViewProps) {
   );
 }
 
-function GiftYear({ gift, current, notice, t, language }: { gift: PortalGift; current: boolean; notice: PortalNotice; t: PortalTranslate; language: PortalLanguage }) {
+function GiftYear({ gift, current, notice, t, language }: { gift: PortalGift; current: boolean; notice: PortalCardNotice; t: PortalTranslate; language: PortalLanguage }) {
   const arrives = portalDate(language, gift.arrivesOn);
   // Only a year that can still bring points gets an expected date, and only while the card works.
   const open = !notice && ["current", "checking", "later"].includes(gift.status);

@@ -133,3 +133,23 @@ describe("member pages without a member session", () => {
     expect((await visit("/customer/points", "afhomes_member=x")).headers.get("location")).toBeNull();
   });
 });
+
+describe("the two cardholders' own pages", () => {
+  const open = (path: string, cookie?: string) => proxy(new NextRequest(new URL(path, "http://localhost"), cookie ? { headers: { cookie } } : undefined));
+  const sentTo = (response: Response) => response.headers.get("location");
+
+  it("never lets one person's cookie open the other's pages", async () => {
+    for (const path of ["/customer/family", "/customer/family/places"]) {
+      expect(sentTo(await open(path, "afhomes_member=main"))).toBe("http://localhost/customer/family/sign-in");
+      expect(sentTo(await open(path, "afhomes_family=second"))).toBeNull();
+    }
+    for (const path of ["/customer", "/customer/purchases", "/customer/familyx"]) {
+      expect(sentTo(await open(path, "afhomes_family=second"))).toBe("http://localhost/customer/sign-in");
+    }
+  });
+
+  it("opens both sign-in pages without a cookie", async () => {
+    expect(sentTo(await open("/customer/family/sign-in"))).toBeNull();
+    expect(sentTo(await open("/customer/family/activate"))).toBeNull();
+  });
+});

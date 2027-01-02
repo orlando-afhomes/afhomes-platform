@@ -40,6 +40,9 @@ const PAGES = {
   bookings: { top: "member-head", head: ["title", "lead"], body: "member-band--narrow", blocks: ["links", "list"] },
   messages: { top: "member-head", head: ["title", "lead"], body: "member-band--narrow", blocks: ["events"] },
   places: { top: "member-head", head: ["title", "line"], body: "member-columns", blocks: ["place", "place", "place"] },
+  tour: { top: "member-head", head: ["title", "lead"], body: "member-columns", blocks: ["place", "place", "place"] },
+  plan: { top: "member-head", head: ["title", "lead"], body: "member-band--narrow", blocks: ["form"] },
+  family: { top: "member-wallet", head: ["title", "vip", "qr"], body: "member-columns", blocks: ["kinds", "choices"] },
   stay: { top: "member-head", head: ["title", "lead"], body: "member-band--narrow", blocks: ["form"] },
   table: { top: "member-head", head: ["title", "lead"], body: "member-band--narrow", blocks: ["form"] },
 } as const;

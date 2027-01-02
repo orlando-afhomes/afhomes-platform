@@ -44,6 +44,17 @@ describe("member messages", () => {
     expect(build({ stays: [stay({})], seen })[0].unread).toBe(true);
   });
 
+  it("says sorry for a request nobody answered, from the day after it", () => {
+    const asked = { status: "requested" as const, decidedAt: null, decidedById: null };
+    expect(build({ stays: [stay({ ...asked, checkIn: "2027-05-31", checkOut: "2027-06-01" })] })).toEqual([
+      { id: "lapsed:s", on: "2027-06-01", unread: true, fact: { kind: "lapsed", place: "AFhomes Smart Wellness Hotel", date: "2027-05-31" } },
+    ]);
+    expect(build({ tables: [table({ ...asked, date: "2027-05-20" })] })[0]).toMatchObject({ id: "lapsed:t", on: "2027-05-21" });
+    expect(ids({ stays: [stay({ ...asked, checkIn: today })], tables: [table({ ...asked, date: today })] })).toEqual([]);
+    // AFhomes did answer this one; it was not paid.
+    expect(ids({ stays: [stay({ status: "pending_payment", checkIn: "2027-05-31", checkOut: "2027-06-01" })] })).toEqual([]);
+  });
+
   it("tells of a room only while it is kept", () => {
     expect(build({ waits: [wait({})] })[0].fact).toEqual({ kind: "offer", place: "AFhomes Hotspring & Ecofarm Resort", night: "2027-06-20", until: "2027-06-02T01:00:00Z" });
     expect(ids({ waits: [wait({ offeredUntil: "2027-06-01T03:00:00Z" }), wait({ status: "waiting", offeredUntil: null, offeredAt: null })] })).toEqual([]);

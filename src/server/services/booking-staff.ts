@@ -10,6 +10,7 @@ import type { Actor } from "@/server/auth/actor";
 import { requireOperation } from "@/server/auth/authorize";
 import { listAll } from "@/server/db";
 import { loadBookingSetup, loadNightClaims, STAY_FIELDS, TABLE_FIELDS, takenUnits, toStay, toTable, toWait, WAIT_FIELDS } from "@/server/repositories/booking";
+import { tellMember } from "@/server/services/booking-email";
 import { acceptStay, approveStayPayment, cancelStay, cardFacts, cardStopped, checkInStay, completeStay, declineStay, moneyToSettle, paymentLate, recordNoShow, requestStay, settleStayMoney, usableCard } from "@/server/services/booking-stays";
 import { cancelTable, completeTable, confirmTable, declineTable, missTable, requestTable } from "@/server/services/booking-tables";
 import { cardCanWait, leaveWaitingList, offerRoom } from "@/server/services/booking-waits";
@@ -103,6 +104,11 @@ export async function actOnBooking(actor: Actor, input: BookingAction): Promise<
   // The money part is Finance's step (doc 10 sections 9.3 and 16).
   requireOperation(actor, input.action === "stay-payment" ? "finance.verify" : input.action === "stay-settled" ? "finance.refund" : "redemption.book");
   requireBookingView(actor);
+  await runAction(actor, input);
+  await tellMember(actor, input);
+}
+
+async function runAction(actor: Actor, input: BookingAction): Promise<void> {
   switch (input.action) {
     case "stay-accept": return acceptStay(actor, input.id, input.moneyCentavos, input.reason);
     case "stay-decline": return declineStay(actor, input.id, input.reason);

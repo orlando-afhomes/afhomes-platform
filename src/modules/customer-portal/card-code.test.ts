@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCardCode, looksLikeCardCode, looksLikePrintedCode, parseCardCode } from "./card-code";
+import { formatCardCode, looksLikeCardCode, looksLikePointsCode, looksLikePrintedCode, parseCardCode } from "./card-code";
 
 const accessId = "0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9";
 const check = "00112233445566778899aabbccddeeff";
@@ -34,6 +34,12 @@ describe("card code", () => {
     for (const text of [printed, ` ${printed.toLowerCase()}`]) expect(looksLikePrintedCode(text)).toBe(true);
     for (const text of ["", "AFVIP", "Ana AFVIP-1", code]) expect(looksLikePrintedCode(text)).toBe(false);
     expect(parseCardCode(printed)).toBeNull();
+  });
+
+  it("knows a points code, which is not a card code", () => {
+    for (const text of ["AFPTS-1a2b", " afpts-1a2b"]) expect(looksLikePointsCode(text)).toBe(true);
+    for (const text of ["", "AFPTS", "Ana AFPTS-1", code]) expect(looksLikePointsCode(text)).toBe(false);
+    expect(parseCardCode("AFPTS-1a2b")).toBeNull();
   });
 
   it("knows a damaged scan from a name, so the search box never looks it up as one", () => {

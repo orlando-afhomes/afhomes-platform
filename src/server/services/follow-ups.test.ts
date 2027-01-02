@@ -59,7 +59,7 @@ describe.skipIf(!up)("daily follow-up work (emulators)", () => {
     for (const who of WHO) actors[who] = (await auth.resolveActorFromSessionCookie(await sessionCookieFor(session.POST, account(who).email, account(who).password)))!;
   }, 60_000);
   afterAll(async () => {
-    await db.dbWrite("mutation($ids: [String!]!) { auditEvent_deleteMany(where: { entityId: { in: $ids } }) }", { ids: [...made.customer, ...made.commission] });
+    await db.dbWrite("mutation($ids: [String!]!) { auditEvent_deleteMany(where: { entityId: { in: $ids } }) }", { ids: [...made.customer, ...made.contract, ...made.commission] });
     for (const table of ["collectionFollowUp", "commissionClawback", "commission", "sale", "contract", "igpSale", "customer"] as const) {
       for (const id of made[table]) await db.dbWrite(`mutation($id: UUID!) { ${table}_delete(id: $id) }`, { id });
     }
@@ -68,11 +68,14 @@ describe.skipIf(!up)("daily follow-up work (emulators)", () => {
   it("keeps follow-up notes of finalized contracts, newest first, and never in the list", async () => {
     const finance = actors["sample-finance"];
     const rows = (await summaries.collectionsPage(finance, { limit: 500, page: 1 })).items;
-    const open = rows.find((row) => row.state !== "settled")!.contract.id;
     const settled = rows.find((row) => row.state === "settled")?.contract.id;
-    const other = newId();
-    made.contract.push(other);
-    await db.dbWrite("mutation($d: Contract_Data!) { contract_insert(data: $d) }", { d: { id: other, customerId: await customer("approved", { firstName: "Open", lastName: suffix }), productCode: "B1", priceCentavos: "100000", classification: "S", status: "submitted", createdAt: new Date().toISOString(), details: { schedule: [], genealogy: [] } } });
+    const contract = async (status: string) => {
+      const id = newId();
+      made.contract.push(id);
+      await db.dbWrite("mutation($d: Contract_Data!) { contract_insert(data: $d) }", { d: { id, customerId: await customer("approved", { firstName: "Open", lastName: "Contract" }), productCode: "B1", priceCentavos: "100000", classification: "S", status, createdAt: new Date().toISOString(), details: { schedule: [], genealogy: [] } } });
+      return id;
+    };
+    const [open, other] = [await contract("finalized"), await contract("submitted")];
     const note = { contactDate: today, result: "no_answer" as const, note: `Private ${suffix}`, nextCallDate: null };
     made.collectionFollowUp.push((await followUps.recordFollowUp(finance, open, note)).id);
     made.collectionFollowUp.push((await followUps.recordFollowUp(finance, open, { ...note, result: "promised", nextCallDate: today })).id);

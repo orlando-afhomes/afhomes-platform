@@ -12,6 +12,7 @@ import { Input } from "@/shared/ui/input";
 import { bookingFailure } from "./booking-failure";
 import { BookingSent } from "./booking-sent";
 import type { TableText } from "./booking-text";
+import { Pill, useGlide } from "./glide";
 import { portalCall } from "./portal-call";
 import { Select } from "./stay-form";
 import { Problem, TextField } from "./text-field";
@@ -26,6 +27,7 @@ export function TableForm({ bookings, language, text }: { bookings: MemberBookin
   const askedDate = useSearchParams().get("date") ?? "";
   const start = { place: places[0].key as string, date: askedDate >= window_.from && askedDate <= window_.lastDay ? askedDate : "", time: "", people: "2", occasion: "", note: "" };
   const [typed, setTyped] = useState(start);
+  const times = useGlide<HTMLDivElement>(typed.time);
   const [errors, setErrors] = useState<{ date?: string; time?: string }>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -85,9 +87,9 @@ export function TableForm({ bookings, language, text }: { bookings: MemberBookin
       </TextField>
       <div className="member-field">
         <p id="table-time-label" className="member-field__label">{text.bookTime}</p>
-        <div id="table-time" tabIndex={-1} role="group" aria-labelledby="table-time-label" className="member-choice">
+        <div ref={times} id="table-time" tabIndex={-1} role="group" aria-labelledby="table-time-label" className="member-choice">
           {venue.tableTimes.map((time) => (
-            <Button key={time} type="button" variant="outline" aria-pressed={typed.time === time} className="member-choice__item" onClick={() => change({ time })}><span>{portalTime(time)}</span></Button>
+            <Button key={time} type="button" variant="outline" aria-pressed={typed.time === time} className="member-choice__item" onClick={() => change({ time })}><Pill of={time} /><span>{portalTime(time)}</span></Button>
           ))}
         </div>
         {errors.time ? <Problem>{errors.time}</Problem> : null}

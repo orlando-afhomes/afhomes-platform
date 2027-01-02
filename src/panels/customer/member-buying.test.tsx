@@ -270,6 +270,30 @@ describe("sending a receipt", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("fills the button only as the receipt and then its photo arrive", async () => {
+    const replies: ((reply: Response) => void)[] = [];
+    fetchMock.mockImplementation(() => new Promise((resolve) => replies.push(resolve)));
+    const { container } = render(page(Receipt, sampleOverview()));
+    fill(good);
+    await addPhoto();
+    send();
+    const button = container.querySelector<HTMLElement>(".member-send")!;
+    const filled = () => button.style.getPropertyValue("--member-sent");
+    await waitFor(() => expect(replies).toHaveLength(1));
+    expect(filled()).toBe("0");
+    replies[0](answer(200, { id: "r1" }));
+    await waitFor(() => expect(filled()).toBe("0.5"));
+    await waitFor(() => expect(replies).toHaveLength(2));
+    expect(button.querySelector(".lucide-check")).toBeNull();
+    replies[1](answer(200, { ok: true }));
+    await waitFor(() => expect(filled()).toBe("1"));
+    expect(button.querySelector(".lucide-check")).not.toBeNull();
+    // A tap on the finished button sends nothing more.
+    fireEvent.click(button);
+    await screen.findByRole("heading", { name: "Thank you. We are checking your receipt." });
+    expect(replies).toHaveLength(2);
+  });
+
   it("never calls the receipt lost when only its photo failed, and sends the photo again", async () => {
     fetchMock.mockResolvedValueOnce(answer(200, { id: "r1" })).mockResolvedValueOnce(refuse(500, "internal")).mockResolvedValueOnce(answer(200, { ok: true }));
     render(page(Receipt, sampleOverview()));

@@ -47,6 +47,8 @@ Nothing from stages 2 to 4 appears in stage 1: no claim button, QR, booking, buy
 ## Pages
 `/customer/sign-in`, `/customer/activate`, `/customer` (home), `/customer/card`, `/customer/points`, `/customer/years`, `/customer/history`, `/customer/purchases`, `/customer/profile`. Tabs: Home, Points, Card, Profile. A Back button in the same place on every inside page.
 
+Motion (2027-01-02): the highlight slides between tabs and choices, the page fades in from its gray shapes, the switch knob is squashed while it saves, and the Claim and Send Receipt buttons fill only as the server answers each step, then show a check mark. Everything lasts 0.3 seconds or less, apart from the check mark (0.4), and stops for a member who asked their phone for less motion.
+
 ## Speed targets
 Main content of home within 2.5 seconds on a mid-range phone and normal mobile data, layout shift under 0.1. Member pages are rendered on the server with one membership read, no whole-table loads, and small script islands only.
 

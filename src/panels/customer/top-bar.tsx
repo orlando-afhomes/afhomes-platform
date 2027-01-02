@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, type MouseEvent } from "react";
 import { ArrowLeft, Coins, CreditCard, House, Phone, UserRound } from "lucide-react";
+import { Pill, useGlide } from "./glide";
 
 const HOME = "/customer";
 const TABS = [
@@ -50,6 +51,7 @@ export function TopBar({ text, phoneHref }: { text: Text; phoneHref: string }) {
   const trail = useRef<string[]>([]);
   const inside = INSIDE[path];
   const parent = inside?.up ?? HOME;
+  const tabs = useGlide<HTMLElement>(TABS.find(({ href }) => href === path)?.key ?? inside?.tab);
 
   useEffect(() => {
     const visited = trail.current;
@@ -86,11 +88,12 @@ export function TopBar({ text, phoneHref }: { text: Text; phoneHref: string }) {
           </Link>
         )}
       </div>
-      <nav aria-label={text.menu} className="member-tabs">
+      <nav ref={tabs} aria-label={text.menu} className="member-tabs">
         {TABS.map(({ href, key, icon: Icon }) => {
           const current = path === href ? "page" : key === inside?.tab ? "true" : undefined;
           return (
             <Link key={href} href={href} aria-current={current} className="member-tabs__link">
+              <Pill of={key} />
               <Icon aria-hidden="true" />
               <span>{text[key]}</span>
             </Link>

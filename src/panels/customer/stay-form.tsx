@@ -15,6 +15,7 @@ import { bookingFailure } from "./booking-failure";
 import { BookingSent } from "./booking-sent";
 import type { StayText } from "./booking-text";
 import { shortPeso } from "./format";
+import { Pill, useGlide } from "./glide";
 import { portalCall } from "./portal-call";
 import { Problem, TextField } from "./text-field";
 
@@ -75,6 +76,7 @@ export function StayForm({ bookings, language, text }: Props) {
   const best = room && nights.length ? memberPlan(bookings, room, typed.arrive, typed.leave, true) : null;
   const pointsPay = Boolean(best && best.weekdayPoints + best.weekendPoints);
   const usePoints = hasPoints && (pay ?? pointsPay);
+  const ways = useGlide<HTMLDivElement>(String(usePoints));
   const plan = room && nights.length && !closed && !full.length ? memberPlan(bookings, room, typed.arrive, typed.leave, usePoints) : null;
   const points = plan ? plan.weekdayPoints + plan.weekendPoints : 0;
   const cutoff = venue && plan ? cutoffDeadline(venue, typed.arrive) : 0;
@@ -169,9 +171,9 @@ export function StayForm({ bookings, language, text }: Props) {
       {hasPoints ? (
         <div className="member-field">
           <p id="stay-pay" className="member-field__label">{text.bookHowPay}</p>
-          <div role="group" aria-labelledby="stay-pay" className="member-choice">
+          <div ref={ways} role="group" aria-labelledby="stay-pay" className="member-choice">
             {([[true, text.bookUsePoints], [false, text.bookUseMoney]] as const).map(([value, words]) => (
-              <Button key={words} type="button" variant="outline" aria-pressed={usePoints === value} className="member-choice__item" onClick={() => { setPay(value); setFailure(null); }}><span>{words}</span></Button>
+              <Button key={words} type="button" variant="outline" aria-pressed={usePoints === value} className="member-choice__item" onClick={() => { setPay(value); setFailure(null); }}><Pill of={String(value)} /><span>{words}</span></Button>
             ))}
           </div>
           <p>{fillText(text.bookHave, [portalNumber(bookings.points.weekday), portalNumber(bookings.points.weekend)])}</p>

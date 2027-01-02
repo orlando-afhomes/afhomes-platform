@@ -11,6 +11,7 @@ import { MoneyField, readPeso } from "./money-field";
 import { portalCall, type PortalReply } from "./portal-call";
 import { ReceiptPhoto, type Shot } from "./receipt-photo";
 import type { ReceiptText } from "./receipt-text";
+import { SendButton, showCheck } from "./send-button";
 import { Problem, TextField } from "./text-field";
 
 export type ReceiptDates = { from: string | null; to: string };
@@ -27,6 +28,8 @@ export function ReceiptForm({ places, dates, text }: Props) {
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** The part that arrived, from 0 to 1: the receipt, then its photo. */
+  const [sent, setSent] = useState(0);
   const [done, setDone] = useState(false);
   const [shot, setShot] = useState<Shot | null>(null);
   const [opening, setOpening] = useState(false);
@@ -80,10 +83,16 @@ export function ReceiptForm({ places, dates, text }: Props) {
     const reply = await portalCall<{ id: string }>("receipts", { json: { venueId: typed.place, date: typed.date, grossCentavos, receiptNumber } });
     // The answer to an earlier try was lost, so the receipt is there but its photo is not: only the photo still has to go.
     const id = reply.ok ? reply.data.id : reply.code === "receipt_exists" && shot ? reply.fields?.receiptId : undefined;
+    if (id) setSent(shot ? 0.5 : 1);
     // The receipt counts without its photo, so a photo that fails is never shown as a receipt that failed.
     const photoFailed = id && shot ? !(await sendPhoto(id, shot.file)) : false;
+    if (id && !photoFailed) {
+      setSent(1);
+      await showCheck();
+    }
     running.current = false;
     setBusy(false);
+    setSent(0);
     if (!id) return setFailure(reply.ok ? text.receiptUnsure : failureWords(reply, online, text));
     photoWaits.current = photoFailed;
     setUnsent(photoFailed && shot ? { id, file: shot.file } : null);
@@ -118,7 +127,7 @@ export function ReceiptForm({ places, dates, text }: Props) {
       <ReceiptPhoto shot={shot} text={text} disabled={busy} opening={opening} onOpening={setOpening} onChange={setShot} />
       <p>{text.keepPaper}</p>
       {failure ? <Problem>{failure}</Problem> : null}
-      <Button type="submit" loading={busy || opening} data-needs-internet="" className="member-button"><span>{text.sendReceipt}</span></Button>
+      <SendButton type="submit" sent={sent} loading={busy || opening} data-needs-internet=""><span>{text.sendReceipt}</span></SendButton>
     </form>
   );
 }
